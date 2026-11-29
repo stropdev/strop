@@ -152,6 +152,12 @@ pub(super) fn render_pane(
         now,
         tab: margin_tab,
     };
+    // the content lines the rows show (rows past them are filler)
+    let shown = {
+        let (first, end) =
+            strop_kernel::viewport::rows(view.view_top, rows, buf.last_content_line() + 1);
+        first..end
+    };
     let cells_buf = frame.buffer_mut();
     // the pane's base fill: a cell no row writes reads as the base plane
     cells_buf.set_style(area, Style::default().bg(t.base));
@@ -160,7 +166,7 @@ pub(super) fn render_pane(
             let line_idx = view.view_top.saturating_add(row);
             // `row < area.height`: the narrowing is exact
             let mut out = RowPainter::new(cells_buf, area, row as u16);
-            if line_idx > buf.last_content_line() {
+            if !shown.contains(&line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
                 if directory.is_none() {
                     out.text("~", Style::default().fg(t.faint));
@@ -255,7 +261,7 @@ pub(super) fn render_pane(
     if let Some(analysis) = &analysis {
         for row in 0..rows {
             let line = view.view_top.saturating_add(row);
-            if line > buf.last_content_line() {
+            if !shown.contains(&line) {
                 break;
             }
             for column in analysis.guides.columns(line) {
