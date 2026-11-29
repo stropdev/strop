@@ -24,6 +24,8 @@ pub(crate) struct Matcher<'a> {
 enum Mark {
     Slot(usize, usize),
     Guard(usize, Option<usize>),
+    Pass(usize, u32),
+    PassStart(usize, Option<usize>),
 }
 
 struct Frame {
@@ -33,6 +35,15 @@ struct Frame {
 }
 
 const UNSET: usize = usize::MAX;
+
+thread_local! {
+    /// The differential's switch (#320): report the preferred match even
+    /// when it is empty, as leftmost-first does.
+    pub(crate) static LEFTMOST_FIRST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The differential's switch (#320): a loop pass that matched nothing
+    /// leaves the loop with its groups, as the regex engine's loops do.
+    pub(crate) static LOOP_EXIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 impl<'a> Matcher<'a> {
     pub(crate) fn new(rope: &'a Rope, query: &'a super::CompiledQuery) -> Self {
@@ -151,10 +162,10 @@ impl<'a> Matcher<'a> {
         }
         match class {
             Class::Str { bytes, fold } => {
-                if pos + bytes.len() > self.len {
-                    return None;
-                }
                 if !*fold {
+                    if pos + bytes.len() > self.len {
+                        return None;
+                    }
                     for (i, b) in bytes.iter().enumerate() {
                         if self.byte(pos + i) != *b {
                             return None;
@@ -219,31 +230,6 @@ impl<'a> Matcher<'a> {
         Some(at)
     }
 
-    /// Byte-equal range compare (optional case fold) for backrefs.
-    fn ranges_eq(&self, a: usize, b: usize, len: usize, fold: bool) -> bool {
-        if !fold {
-            for i in 0..len {
-                if self.byte(a + i) != self.byte(b + i) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        let mut x = a;
-        let mut y = b;
-        let end = a + len;
-        while x < end {
-            let (cx, lx) = (self.char_at(x), self.char_len(x));
-            let (cy, ly) = (self.char_at(y), self.char_len(y));
-            if !chars_eq_fold(cx, cy) {
-                return false;
-            }
-            x += lx;
-            y += ly;
-        }
-        true
-    }
-
     /// One match attempt at exactly `start`; errors only on budget.
     pub(super) fn find_at(
         &self,
@@ -267,6 +253,10 @@ impl<'a> Matcher<'a> {
         }
         let mut saves = vec![UNSET; prog.n_slots];
         let mut guards = vec![None; prog.n_loops];
+        let loop_exit = LOOP_EXIT.with(std::cell::Cell::get);
+        let mut passes = vec![0u32; prog.n_loops];
+        let mut back_edge = false;
+        let mut pass_starts: Vec<Option<usize>> = vec![None; prog.n_loops];
         let mut trail: Vec<Mark> = Vec::new();
         let mut stack: Vec<Frame> = vec![Frame {
             pc: 0,
@@ -280,6 +270,8 @@ impl<'a> Matcher<'a> {
                 match trail.pop() {
                     Some(Mark::Slot(s, v)) => saves[s] = v,
                     Some(Mark::Guard(g, v)) => guards[g] = v,
+                    Some(Mark::Pass(g, v)) => passes[g] = v,
+                    Some(Mark::PassStart(g, v)) => pass_starts[g] = v,
                     None => {}
                 }
             }
@@ -308,10 +300,49 @@ impl<'a> Matcher<'a> {
                         });
                         pc = *prefer as usize;
                     }
-                    Inst::Jmp(x) => pc = *x as usize,
+                    Inst::Jmp(x) => {
+                        back_edge = (*x as usize) < pc;
+                        pc = *x as usize;
+                    }
                     Inst::Save(slot) => {
                         trail.push(Mark::Slot(*slot, saves[*slot]));
                         saves[*slot] = pos;
+                        pc += 1;
+                    }
+                    Inst::Guard(id) if loop_exit => {
+                        // the regex engine's loops: the first pass of a
+                        // loop with no mandatory passes may match nothing
+                        // and leave the loop; any later empty pass dies
+                        let back = std::mem::take(&mut back_edge);
+                        if !back && pass_starts[*id] == Some(pos) {
+                            // the last mandatory pass matched nothing: a
+                            // new pass would start where it did, so leave
+                            pc = match &prog.insts[pc + 1] {
+                                Inst::Split { prefer, alt } if *prefer as usize == pc + 2 => {
+                                    *alt as usize
+                                }
+                                Inst::Split { prefer, .. } => *prefer as usize,
+                                _ => break,
+                            };
+                            continue;
+                        }
+                        trail.push(Mark::Pass(*id, passes[*id]));
+                        passes[*id] = if back { passes[*id] + 1 } else { 0 };
+                        if back && guards[*id] == Some(pos) {
+                            if passes[*id] == 1 && prog.loop_min_zero[*id] {
+                                pc = match &prog.insts[pc + 1] {
+                                    Inst::Split { prefer, alt } if *prefer as usize == pc + 2 => {
+                                        *alt as usize
+                                    }
+                                    Inst::Split { prefer, .. } => *prefer as usize,
+                                    _ => break,
+                                };
+                                continue;
+                            }
+                            break;
+                        }
+                        trail.push(Mark::Guard(*id, guards[*id]));
+                        guards[*id] = Some(pos);
                         pc += 1;
                     }
                     Inst::Guard(id) => {
@@ -320,6 +351,13 @@ impl<'a> Matcher<'a> {
                         }
                         trail.push(Mark::Guard(*id, guards[*id]));
                         guards[*id] = Some(pos);
+                        pc += 1;
+                    }
+                    Inst::PassStart(id) => {
+                        if loop_exit {
+                            trail.push(Mark::PassStart(*id, pass_starts[*id]));
+                            pass_starts[*id] = Some(pos);
+                        }
                         pc += 1;
                     }
                     Inst::LineStart => {
@@ -364,26 +402,16 @@ impl<'a> Matcher<'a> {
                             break;
                         }
                     }
-                    Inst::Backref { group } => {
-                        let (s, e) = (saves[2 * group], saves[2 * group + 1]);
-                        if s == UNSET || e == UNSET || pos + (e - s) > self.len {
-                            break;
-                        }
-                        if self.ranges_eq(pos, s, e - s, prog.fold) {
-                            pos += e - s;
-                            pc += 1;
-                        } else {
-                            break;
-                        }
-                    }
-                    Inst::Fail => break,
                     Inst::Match => {
                         let rep_start = if saves[0] != UNSET { saves[0] } else { start };
                         let rep_end = if saves[1] != UNSET { saves[1] } else { pos };
-                        if prog.whole_word && !self.word_flanked(rep_start, rep_end) {
+                        if self.query.whole_word() && !self.word_flanked(rep_start, rep_end) {
                             break; // keep backtracking: another path may fit
                         }
-                        if rep_start == rep_end && empty_fallback.is_none() {
+                        if rep_start == rep_end
+                            && empty_fallback.is_none()
+                            && !LEFTMOST_FIRST.with(std::cell::Cell::get)
+                        {
                             // vim's buffer search prefers a non-empty
                             // match at the same position (`a\{-}` takes
                             // one char, `^$` still matches); keep going

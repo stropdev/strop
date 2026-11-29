@@ -6,6 +6,7 @@ pub(super) struct Emitter {
     pub(super) insts: Vec<Inst>,
     pub(super) n_slots: usize,
     pub(super) n_loops: usize,
+    pub(super) loop_min_zero: Vec<bool>,
     pub(super) fold: bool,
 }
 
@@ -89,14 +90,6 @@ impl Emitter {
             }
             Node::Any { nl } => self.insts.push(Inst::Consume(Class::Any { nl: *nl })),
             Node::Break => self.insts.push(Inst::Consume(Class::Break)),
-            Node::Backref(g) => {
-                if 2 * g + 1 < self.n_slots {
-                    self.insts.push(Inst::Backref { group: *g });
-                } else {
-                    // a backref to a group that doesn't exist never matches
-                    self.insts.push(Inst::Fail);
-                }
-            }
             Node::LineStart => self.insts.push(Inst::LineStart),
             Node::LineEnd => self.insts.push(Inst::LineEnd),
             Node::BufStart => self.insts.push(Inst::BufStart),
@@ -116,14 +109,26 @@ impl Emitter {
         max: Option<u32>,
         greedy: bool,
     ) -> Result<(), QueryError> {
-        for _ in 0..min {
+        let mut pass_start = None;
+        for pass in 0..min {
+            if pass + 1 == min && max.is_none() {
+                // where the loop's last mandatory pass starts (read only
+                // by the differential's loop-exit switch); its loop id is
+                // known once the pass's own loops are numbered
+                pass_start = Some(self.insts.len());
+                self.insts.push(Inst::PassStart(0));
+            }
             self.node(node)?;
+        }
+        if let Some(at) = pass_start {
+            self.insts[at] = Inst::PassStart(self.n_loops);
         }
         match max {
             None => {
                 // unbounded loop with a zero-width guard at the head
                 let id = self.n_loops;
                 self.n_loops += 1;
+                self.loop_min_zero.push(min == 0);
                 let guard = self.insts.len() as u32;
                 self.insts.push(Inst::Guard(id));
                 let split = self.insts.len() as u32;

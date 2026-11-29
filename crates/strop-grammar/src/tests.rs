@@ -400,56 +400,65 @@ mod query_corpus {
         out
     }
 
+    /// strop's answer for a row: a span (-1/-1 = none) or a refusal.
+    fn strop_answer(pat: &str, text: &str) -> Result<(isize, isize), String> {
+        let buf = Buffer::from_text(text);
+        let pat = pat
+            .strip_prefix("\\v")
+            .map_or_else(|| format!("\\C{pat}"), |rest| format!("\\v\\C{rest}"));
+        let q = CompiledQuery::compile(&pat, false).map_err(|e| e.to_string())?;
+        match search_forward(&buf, 0, &q) {
+            Err(e) => Err(format!("engine: {e}")),
+            Ok(Some(m)) => Ok((m.start.get() as isize, m.end.get() as isize)),
+            Ok(None) => Ok((-1, -1)),
+        }
+    }
+
     #[test]
     fn dialect_matches_vim_on_the_corpus() {
         let mut checked = 0usize;
+        let mut listed = 0usize;
         let mut failures = Vec::new();
         for line in CORPUS
             .lines()
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
         {
-            let mut fields = line.split('\t');
-            let (Some(pat), Some(text), Some(start), Some(end)) =
-                (fields.next(), fields.next(), fields.next(), fields.next())
-            else {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [pat, text, start, end, strop @ ..] = fields.as_slice() else {
                 failures.push(format!("malformed row: {line:?}"));
                 continue;
             };
             let (pat, text) = (unescape(pat), unescape(text));
-            let (want_start, want_end) = (
-                start.parse::<isize>().unwrap(),
-                end.parse::<isize>().unwrap(),
-            );
-            let buf = Buffer::from_text(&text);
-            let pat = pat
-                .strip_prefix("\\v")
-                .map_or_else(|| format!("\\C{pat}"), |rest| format!("\\v\\C{rest}"));
-            match CompiledQuery::compile(&pat, false) {
-                // patterns vim runs but this dialect refuses are bugs
-                // here — the corpus contains only supported syntax
-                Err(e) => failures.push(format!("{pat:?} on {text:?}: refused: {e}")),
-                Ok(q) => match search_forward(&buf, 0, &q) {
-                    Err(e) => failures.push(format!("{pat:?} on {text:?}: engine: {e}")),
-                    Ok(Some(m)) => {
-                        let (s, e) = (m.start.get() as isize, m.end.get() as isize);
-                        if (s, e) != (want_start, want_end) {
-                            failures.push(format!(
-                                "{pat:?} on {text:?}: got {s}..{e}, vim says {want_start}..{want_end}"
-                            ));
-                        }
-                    }
-                    Ok(None) => {
-                        if want_start != -1 {
-                            failures.push(format!(
-                                "{pat:?} on {text:?}: no match, vim says {want_start}..{want_end}"
-                            ));
-                        }
-                    }
-                },
-            }
+            let vim: (isize, isize) = (start.parse().unwrap(), end.parse().unwrap());
+            let got = strop_answer(&pat, &text);
             checked += 1;
+            // a listed divergence states strop's own answer, and must
+            // still differ from Vim's
+            let want = match strop {
+                [] => Ok(vim),
+                ["refused"] => Err(()),
+                [start, end] => Ok((start.parse().unwrap(), end.parse().unwrap())),
+                _ => {
+                    failures.push(format!("malformed row: {line:?}"));
+                    continue;
+                }
+            };
+            if !strop.is_empty() {
+                listed += 1;
+                if want == Ok(vim) {
+                    failures.push(format!("{pat:?} on {text:?}: listed, but agrees with vim"));
+                }
+            }
+            match (&want, &got) {
+                (Ok(want), Ok(got)) if want == got => {}
+                (Err(()), Err(e)) if e.contains("back-references") => {}
+                _ => failures.push(format!(
+                    "{pat:?} on {text:?}: got {got:?}, want {want:?} (vim says {vim:?})"
+                )),
+            }
         }
         assert!(checked > 150, "corpus must load (got {checked} rows)");
+        assert_eq!(listed, 10, "the listed divergences are counted");
         assert!(
             failures.is_empty(),
             "{} of {checked} rows diverge:\n{}",
@@ -621,22 +630,36 @@ mod query_dialect {
     }
 
     #[test]
-    fn bounded_engine_errors_on_pathological_patterns() {
-        // \(a\|aa\)\+$ against a long non-matching tail explodes
-        // combinatorially — the budget turns that into TooComplex
-        let text = "a".repeat(60).to_string() + &"b".repeat(200);
+    fn pathological_patterns_finish() {
+        // nested and alternated loops over a long non-matching run
+        // explode a backtracking engine; the regex engine stays linear
+        let text = "a".repeat(60) + &"b".repeat(200);
         let buf = Buffer::from_text(&text);
         let q = CompiledQuery::compile("\\(a\\|aa\\)\\+$", false).unwrap();
-        match search_all(&buf, &q) {
-            Err(QueryError::TooComplex) => {}
-            other => panic!("expected the step budget, got {other:?}"),
+        assert_eq!(search_all(&buf, &q), Ok(vec![]));
+        let buf = Buffer::from_text(&"a".repeat(100_000));
+        let q = CompiledQuery::compile("\\(a*\\)*b", false).unwrap();
+        assert_eq!(search_forward(&buf, 0, &q), Ok(None));
+    }
+
+    #[test]
+    fn back_references_are_refused_in_search() {
+        for pat in ["\\(a\\)\\1", "\\v(a)\\1"] {
+            match CompiledQuery::compile(pat, false).and_then(|q| {
+                search_forward(&Buffer::from_text("aa"), 0, &q)?;
+                Ok(())
+            }) {
+                Err(QueryError::Unsupported { construct, .. }) => {
+                    assert!(construct.contains("back-references"), "{pat}: {construct}");
+                }
+                other => panic!("{pat}: expected a refusal, got {other:?}"),
+            }
         }
     }
 
     #[test]
-    fn unicode_word_boundaries_follow_the_editor_model() {
-        // documented extension: é is a word char for \< \> (it is for
-        // w/b/e and `*` too) — ASCII rows agree with vim in the corpus
+    fn word_boundaries_use_the_unicode_word_class() {
+        // letters agree with the editor's model: é is a word char
         let buf = Buffer::from_text("un café ouvert\n");
         let q = CompiledQuery::compile("\\<caf", false).unwrap();
         let m = search_forward(&buf, 0, &q)
@@ -647,6 +670,14 @@ mod query_dialect {
         assert!(
             search_forward(&buf, 0, &q).unwrap().is_none(),
             "mid-word is not a boundary"
+        );
+        // listed divergence: `²` is alphanumeric to `w`/`b`/`*` but not
+        // a word char to `\<`, so a word starts right after it
+        let buf = Buffer::from_text("x\u{b2}y\n");
+        let q = CompiledQuery::compile("\\<y", false).unwrap();
+        assert_eq!(
+            search_forward(&buf, 0, &q).unwrap().map(|m| m.start.get()),
+            Some(3)
         );
     }
 

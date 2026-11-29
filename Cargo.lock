@@ -1259,6 +1259,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "regex-cursor"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0497c781d2f982ae8284d2932aee6a877e58a4541daa5e8fadc18cc75c23a61d"
+dependencies = [
+ "log",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
+ "ropey",
+]
+
+[[package]]
 name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1703,6 +1716,8 @@ name = "strop-grammar"
 version = "0.78.0"
 dependencies = [
  "memchr",
+ "regex-cursor",
+ "regex-syntax",
  "ropey",
  "serde",
  "strop-core",

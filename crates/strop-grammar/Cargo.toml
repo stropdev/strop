@@ -10,6 +10,10 @@ publish = false
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
 memchr = "2"
+# Vim-syntax patterns run on Rust's regex engine over rope chunks (#320);
+# pinned: the crate calls itself a prototype.
+regex-cursor = { version = "=0.1.5", default-features = false, features = ["perf-inline", "ropey"] }
+regex-syntax = "0.8"
 ropey.workspace = true
 serde = { version = "1", features = ["derive"] }
 unicode-normalization = "0.1"

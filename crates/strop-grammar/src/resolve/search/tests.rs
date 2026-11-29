@@ -256,3 +256,43 @@ fn occurrence_needles_are_plain_bytes() {
     assert_eq!(literal_from(&buf, 9, b"a.b"), None);
     assert_eq!(literal_from(&buf, 0, b""), None);
 }
+
+#[test]
+fn a_cancelled_search_is_an_error_never_a_partial_answer() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    let mut text = "fn work(x: i32) -> i32 { x }\n".repeat(40_000);
+    text.push_str("BadValueError\n");
+    let buf = Buffer::from_text(&text);
+    let want = Some(hit(text.len() - 14, text.len() - 1));
+    let query = CompiledQuery::compile("[A-Z]\\w\\+Error", false).unwrap();
+    // already cancelled: every entry point refuses
+    let stop = Arc::new(AtomicBool::new(true));
+    let cancelled = query.cancellable(stop.clone());
+    assert_eq!(forward(&buf, 0, &cancelled), Err(QueryError::Cancelled));
+    assert_eq!(all(&buf, &cancelled), Err(QueryError::Cancelled));
+    // cancelled by the visitor mid-walk: the walk does not finish quietly
+    let stop = Arc::new(AtomicBool::new(false));
+    let lines = CompiledQuery::compile("^fn", false)
+        .unwrap()
+        .cancellable(stop.clone());
+    let walked = visit_all(&buf, &lines, |_| {
+        stop.store(true, Ordering::Release);
+        ControlFlow::Continue(())
+    });
+    assert_eq!(walked, Err(QueryError::Cancelled));
+    // cancelled from another thread while the search runs: whichever
+    // finishes first, the answer is whole or it is an error
+    for _ in 0..8 {
+        let stop = Arc::new(AtomicBool::new(false));
+        let racing = query.cancellable(stop.clone());
+        let setter = std::thread::spawn(move || stop.store(true, Ordering::Release));
+        let got = forward(&buf, 0, &racing);
+        setter.join().unwrap();
+        assert!(
+            got == Ok(want) || got == Err(QueryError::Cancelled),
+            "{got:?}"
+        );
+    }
+    assert_eq!(forward(&buf, 0, &query), Ok(want));
+}

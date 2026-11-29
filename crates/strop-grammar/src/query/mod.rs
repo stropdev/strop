@@ -14,6 +14,8 @@
 //! `é` is a word char for boundaries like it is for `w`/`b`/`*`.
 
 mod codec;
+pub(crate) mod cursor;
+#[cfg(test)]
 pub(crate) mod exec;
 mod parse;
 use std::sync::{
@@ -24,7 +26,6 @@ use std::sync::{
 use strop_core::id::ByteOffset;
 use strop_core::Buffer;
 
-pub use exec::STEP_BUDGET;
 use parse::Program;
 
 /// An explicit match range `[start, end)` in buffer bytes. The length
@@ -71,8 +72,8 @@ pub enum QueryError {
     BadCharCode { at: usize },
     /// The pattern ends in a lone backslash.
     TrailingBackslash { at: usize },
-    /// The bounded engine's step budget ran out (vim's E363 family) —
-    /// the pattern is too expensive to run, not wrong.
+    /// The pattern is too large to compile (nesting or repetition past
+    /// the engine's size limits) — too expensive, not wrong.
     TooComplex,
     /// Superseded background work stops without publishing a partial answer.
     Cancelled,
@@ -92,9 +93,7 @@ impl std::fmt::Display for QueryError {
             QueryError::BadCharCode { at } => ("malformed character code", Some(*at)),
             QueryError::TrailingBackslash { at } => ("trailing backslash", Some(*at)),
             QueryError::Cancelled => return f.write_str("query cancelled"),
-            QueryError::TooComplex => {
-                return write!(f, "query too complex (over {STEP_BUDGET} steps)")
-            }
+            QueryError::TooComplex => return f.write_str("query too large to compile"),
         };
         match at {
             Some(at) => write!(f, "{head} (at byte {at})"),
@@ -144,6 +143,9 @@ impl CompiledQuery {
             .as_ref()
             .is_some_and(|cancel| cancel.load(Ordering::Acquire))
     }
+    pub(crate) fn cancel_flag(&self) -> Option<&AtomicBool> {
+        self.cancel.as_deref()
+    }
 
     /// The pattern as typed (spec footers, `/` line echo, `n` replay).
     pub fn source(&self) -> &str {
@@ -178,7 +180,7 @@ impl PartialEq for CompiledQuery {
 impl Eq for CompiledQuery {}
 
 /// First match starting at/after `from` (clamped up to a char
-/// boundary). Errors only from the step budget ([`QueryError::TooComplex`]).
+/// boundary). Errors only when a work owner cancels the search.
 pub fn search_forward(
     buf: &Buffer,
     from: usize,

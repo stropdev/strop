@@ -405,9 +405,13 @@ impl Parser<'_> {
                 }),
             };
         }
-        // backreference
+        // back-references have no regex translation (#320); `\1` in a
+        // `:s` replacement reads a capture group instead
         if c.is_ascii_digit() && c != b'0' {
-            return Ok(Node::Backref((c - b'0') as usize));
+            return Err(QueryError::Unsupported {
+                construct: "\\1 (back-references are not supported in search)",
+                at,
+            });
         }
         // \_x newline-extended atoms
         if c == b'_' {
