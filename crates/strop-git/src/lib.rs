@@ -19,6 +19,7 @@ pub mod status;
 pub mod target;
 
 mod diff;
+mod gutter;
 #[cfg(all(test, unix))]
 mod hostile_tests;
 mod numstat;
@@ -27,7 +28,8 @@ mod revision;
 
 pub use diff::{DiffLine, FileDiff, Hunk, HunkKind, LineOrigin, Sign};
 pub use exec::{GitExec, GitExecError, GitRun};
-pub use repo::{GitContext, GitError, Gutter, Repo};
+pub use gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};
+pub use repo::{GitContext, GitError, Repo};
 pub use revision::{GitRevision, SourceLocation};
 pub use status::{
     Branch, Change, FileDelta, LineStat, LineStats, Section, StatusEntry, Tracking, WorkingTree,
@@ -298,16 +300,16 @@ mod tests {
         git(root, &["add", "file-link"]);
         git(root, &["commit", "-qm", "track symlink"]);
         // The tracked blob is the link text, not the referent's contents.
-        let gutter = repo.gutter(&alias.join("file-link"), "f.rs").unwrap();
-        assert_eq!(gutter.rel, Path::new("file-link"));
-        assert!(!gutter.untracked);
-        assert!(gutter.unstaged.is_empty());
-        assert!(gutter.staged.is_empty());
+        let link = alias.join("file-link");
+        assert_eq!(repo.rel_path(&link).unwrap(), Path::new("file-link"));
+        assert!(!repo.is_untracked(&link).unwrap());
+        assert!(repo.unstaged_hunks(&link, "f.rs").unwrap().is_empty());
+        assert!(repo.staged_hunks(&link).unwrap().is_empty());
 
         symlink(elsewhere.path(), root.join("escape")).unwrap();
         for path in [root.join("escape/f.rs"), alias.join("../outside")] {
             assert!(matches!(
-                repo.gutter(&path, "outside\n"),
+                repo.rel_path(&path),
                 Err(GitError::OutsideWorkdir)
             ));
         }

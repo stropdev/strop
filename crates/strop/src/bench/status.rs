@@ -6,6 +6,7 @@
 //! Needs `git` (the repository is written with `git fast-import`).
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use strop_core::frontend_input::Key;
@@ -18,13 +19,14 @@ use crate::editor::Editor;
 
 const DIRS: usize = 1_000;
 const PER_DIR: usize = 100;
+pub(super) const FILES: usize = DIRS * PER_DIR;
 const CHANGED: usize = 10;
 const SAMPLES: usize = 10;
 
 const CLEAN: Duration = Duration::from_millis(400);
 const TEN_CHANGED: Duration = Duration::from_millis(400);
 
-fn path(n: usize) -> String {
+pub(super) fn path(n: usize) -> String {
     format!("src/d{:03}/f{:02}.txt", n / PER_DIR, n % PER_DIR)
 }
 
@@ -38,7 +40,7 @@ fn tree() -> Vec<u8> {
         message.len()
     )
     .into_bytes();
-    for n in 0..DIRS * PER_DIR {
+    for n in 0..FILES {
         let body = format!("file {n}\nsecond line\nthird line\n");
         out.extend_from_slice(
             format!("M 100644 inline {}\ndata {}\n{body}\n", path(n), body.len()).as_bytes(),
@@ -90,8 +92,9 @@ fn measure(drive: &mut Drive, name: &'static str, rows: usize) -> io::Result<Op>
     Ok(op)
 }
 
-pub(super) fn run() -> io::Result<()> {
-    let fixture = Fixture::new("status")?;
+/// A repository of [`FILES`] committed files, checked out, its index
+/// settled; returns its root and how long it took to write.
+pub(super) fn repository(fixture: &Fixture) -> io::Result<(PathBuf, Duration)> {
     let repo = fixture.dir.join("repo");
     std::fs::create_dir_all(&repo)?;
     let generated = Instant::now();
@@ -100,9 +103,12 @@ pub(super) fn run() -> io::Result<()> {
     git(&repo, &["reset", "-q", "--hard", "main"], None)?;
     // a settled index, as a repository someone works in has
     git(&repo, &["update-index", "-q", "--refresh"], None)?;
-    let generated = generated.elapsed();
+    Ok((repo, generated.elapsed()))
+}
 
-    let mut editor = Editor::new_in(Buffer::from_text(""), repo.clone());
+/// An editor on the repository's first file, discovery settled.
+pub(super) fn open(repo: &Path) -> io::Result<Drive> {
+    let mut editor = Editor::new_in(Buffer::from_text(""), repo.to_path_buf());
     editor.set_state_dir(None);
     let mut drive = Drive::new(editor, 120, 40)?;
     drive
@@ -110,10 +116,16 @@ pub(super) fn run() -> io::Result<()> {
         .request_open(repo.join(path(0)), OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
     drive.wait_until(SETTLE, |editor| editor.git().is_some())?;
+    Ok(drive)
+}
 
+pub(super) fn run() -> io::Result<()> {
+    let fixture = Fixture::new("status")?;
+    let (repo, generated) = repository(&fixture)?;
+    let mut drive = open(&repo)?;
     let clean = measure(&mut drive, "clean", 0)?;
     for n in 0..CHANGED {
-        let file = repo.join(path(n * DIRS * PER_DIR / CHANGED));
+        let file = repo.join(path(n * FILES / CHANGED));
         let mut text = std::fs::read_to_string(&file)?;
         text.push_str("one more line\n");
         std::fs::write(&file, text)?;
@@ -121,8 +133,7 @@ pub(super) fn run() -> io::Result<()> {
     let changed = measure(&mut drive, "ten_changed", CHANGED)?;
 
     println!(
-        "status ({} files, generated in {:.1} s)",
-        DIRS * PER_DIR,
+        "status ({FILES} files, generated in {:.1} s)",
         generated.as_secs_f64()
     );
     clean.report();

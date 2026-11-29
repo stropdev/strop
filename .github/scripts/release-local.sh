@@ -133,14 +133,15 @@ package)
     # search first hit and completion; the symbols budgets (plans/0099
     # §7); the history budgets (plans/0101 §5.1, needs git); and the
     # in-buffer search and large-file open budgets (2026-11-28 D4, D7), and the
-    # structural-indent budget (2026-11-28 D2), and the status budget
-    # (2026-11-28 D6, needs git).
+    # structural-indent budget (2026-11-28 D2), and the status and gutter
+    # budgets (2026-11-28 D6, #315, need git).
     # Each exits non-zero past its budget.
     TMPDIR="$WORK" "$BINARY" bench find
     TMPDIR="$WORK" "$BINARY" bench search
     TMPDIR="$WORK" "$BINARY" bench symbols
     TMPDIR="$WORK" "$BINARY" bench history
     TMPDIR="$WORK" "$BINARY" bench status
+    TMPDIR="$WORK" "$BINARY" bench hunks
     TMPDIR="$WORK" "$BINARY" bench nav_100k
     TMPDIR="$WORK" "$BINARY" bench search_500mb
     TMPDIR="$WORK" "$BINARY" bench open_100mb

@@ -8,8 +8,8 @@
 //! (0093 §7), `symbols` (0099 §7), `history` (0101 §5.1), and from the
 //! measured-performance plan (2026-11-28) the in-buffer search of
 //! `nav_100k` and `search_500mb` (D4), the open peak of `open_100mb`
-//! (D7), `indent` (D2) and `status` (D6). Local release qualification
-//! runs those.
+//! (D7), `indent` (D2), `status` (D6) and `hunks` (#315). Local release
+//! qualification runs those.
 //!
 //! Two scenario families:
 //! - Buffer scenarios drive `Editor::feed` + `headless::frame_string`
@@ -25,6 +25,7 @@ mod cmdline;
 mod completion;
 mod find;
 mod history;
+mod hunks;
 mod indent;
 mod open_file;
 mod search_500mb;
@@ -688,6 +689,9 @@ pub fn run(which: &str) -> io::Result<()> {
     }
     if all || which == "status" {
         status::run()?;
+    }
+    if all || which == "hunks" {
+        hunks::run()?;
     }
     if all || which == "completion" {
         completion::run()?;
