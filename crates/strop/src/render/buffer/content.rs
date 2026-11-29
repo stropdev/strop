@@ -46,6 +46,8 @@ pub(super) fn paint_content(
     }
     // the text column's first cell in the row
     let x0 = out.at();
+    // a terminal buffer's cells carry their own styles
+    let terminal = editor.terminal_frame(view.doc);
     let mut syn_idx = style
         .syn_spans
         .partition_point(|span| span.end <= start + checkpoint.byte.get());
@@ -72,8 +74,13 @@ pub(super) fn paint_content(
         if let Some(bg) = style.row_bg {
             cell = cell.bg(bg);
         }
-        if let Some((terminal, palette)) = editor.terminal_style_at(view.doc, pos) {
-            cell = cell.patch(crate::render::terminal::style(terminal, palette));
+        if let Some((frame, terminal)) =
+            terminal.and_then(|frame| Some((frame, frame.cell_at_byte(pos)?)))
+        {
+            cell = cell.patch(crate::render::terminal::style(
+                terminal.style,
+                &frame.palette,
+            ));
         }
         while syn_idx < style.syn_spans.len() && style.syn_spans[syn_idx].end <= pos {
             syn_idx += 1;

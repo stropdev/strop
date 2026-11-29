@@ -76,7 +76,8 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
         // The live buffer took the republished frame; the cursor kept its
         // content position (same text, same stream origin).
         assert_eq!(editor.head(), 1);
-        let (style, palette) = editor.terminal_style_at(first, 1).unwrap();
+        let frame = editor.terminal_frame(first).unwrap();
+        let (style, palette) = (frame.cell_at_byte(1).unwrap().style, &frame.palette);
         assert_eq!(
             style.foreground,
             Color::Rgb(Rgb {
@@ -132,7 +133,7 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
                 .terminal_frame(first)
                 .is_some_and(|frame| *frame.palette == dark)
         });
-        assert_eq!(*editor.terminal_style_at(first, 1).unwrap().1, dark);
+        assert_eq!(*editor.terminal_frame(first).unwrap().palette, dark);
     }
 }
 

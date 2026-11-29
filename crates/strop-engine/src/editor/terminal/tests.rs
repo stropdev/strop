@@ -670,8 +670,9 @@ fn wide_cells_keep_byte_mapping_and_motion_boundaries() {
     // Every byte of a wide cluster resolves to that cluster's cell style.
     let at = |byte| {
         editor
-            .terminal_style_at(id, byte)
-            .map(|(style, _)| style.foreground)
+            .terminal_frame(id)
+            .and_then(|frame| frame.cell_at_byte(byte))
+            .map(|cell| cell.style.foreground)
     };
     assert_eq!(at(2), Some(Color::Indexed(2)));
     assert_eq!(at(3), Some(Color::Indexed(2)));

@@ -1,17 +1,6 @@
 use super::*;
-use strop_terminal::model::{Palette, Style};
 
 impl Editor {
-    /// Cell styles of the installed frame: explicit colors resolve through
-    /// that frame's effective palette, OSC overrides included.
-    pub fn terminal_style_at(
-        &self,
-        document: DocumentId,
-        byte: usize,
-    ) -> Option<(Style, &Palette)> {
-        let frame = self.terminal_frame(document)?;
-        Some((frame.cell_at_byte(byte)?.style, &frame.palette))
-    }
     #[cfg(test)]
     pub fn terminal_title(&self, document: DocumentId) -> Option<&str> {
         let session = self.terminal_document(document)?.session;
