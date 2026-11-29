@@ -9,20 +9,32 @@ use strop_git::log::LogRow;
 /// The widths the leading columns of a log's rows are padded to: the
 /// widest graph and the widest abbreviated sha among the rows loaded.
 /// Pages only widen them; when a page does, the rows above are rebuilt.
+/// `author` is the widest author in display cells: the renderer's
+/// author column, measured once per page instead of every frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LogColumns {
     pub graph: usize,
     pub sha: usize,
+    pub author: usize,
 }
 
 impl LogColumns {
+    /// Whether rows spelled at `self` read differently at `other`: the
+    /// author is not in the text.
+    pub(crate) fn respells(self, other: Self) -> bool {
+        (self.graph, self.sha) != (other.graph, other.sha)
+    }
+
     /// Widen to fit `rows`' commits. Graph runes and shas are ASCII, so
-    /// their byte length is their width.
-    pub(crate) fn fit(&mut self, rows: &[LogRow]) {
+    /// their byte length is their width; an author's cells are its
+    /// printable graphemes' (a control character one cell).
+    pub fn fit(&mut self, rows: &[LogRow]) {
         for row in rows {
             if let Some(commit) = &row.commit {
                 self.graph = self.graph.max(row.graph.len());
                 self.sha = self.sha.max(commit.short.len());
+                let author = strop_core::layout::text_width(&commit.author, 1).get();
+                self.author = self.author.max(author);
             }
         }
     }

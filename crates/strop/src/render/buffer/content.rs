@@ -1,52 +1,72 @@
-//! Shared cell-clipped content and fixed-margin rendering.
+//! One row's text column, painted cell by cell from the layout.
+use super::paint::{is_tab, RowPainter, Scratch};
 use super::*;
 
-/// Content spans for one row, clipped to the pane's visible cell
-/// window: syntax/decoration base, overlays composed on top (search <
-/// preview < flash, 0001 §5.8). Styles are evaluated only for the
-/// visible interval; a partially clipped wide grapheme becomes styled
-/// blanks, never half a glyph; a zero-width cluster occupies no cell.
-pub(super) fn content_spans(
+/// Where a row's text is: its line, the line's first byte, and the line
+/// the pane's cursor is on.
+#[derive(Clone, Copy)]
+pub(super) struct At {
+    pub line: usize,
+    pub start: usize,
+    pub cursor_line: usize,
+}
+
+/// Paint one row's text into the pane's visible cell window, from the
+/// row painter's next cell: syntax/decoration base, overlays composed on
+/// top (search < preview < flash, 0001 §5.8). Styles are evaluated only
+/// for the visible interval; a partially clipped wide grapheme becomes
+/// styled blanks, never half a glyph; a zero-width cluster occupies no
+/// cell. `scratch` holds a decorated row's joined text.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint_content(
+    out: &mut RowPainter<'_>,
+    scratch: &mut Scratch,
     editor: &Editor,
     t: &Tokens,
     view: &PaneView,
-    start: usize,
+    at: At,
     text: ropey::RopeSlice<'_>,
     style: &RowStyle<'_>,
     width: usize,
-) -> Vec<Span<'static>> {
+) {
     if width == 0 {
-        return Vec::new();
+        return;
     }
+    let At {
+        line: row,
+        start,
+        cursor_line: cur_line,
+    } = at;
     let tab = editor.indentation_at(view.doc, start).width.max(1);
     let buf = &editor.doc(view.doc).buf;
-    let row = buf.line_of(start);
-    let cur_line = buf.line_of(view.cursor);
-    let decorated = (!style.decorations.is_empty()).then(|| {
-        style
-            .decorations
-            .iter()
-            .map(|s| s.content.as_ref())
-            .collect::<String>()
-    });
-    let source = decorated
-        .as_ref()
-        .map_or(text, |s| ropey::RopeSlice::from(s.as_str()));
+    scratch.clear();
+    let source = if style.decorations.is_empty() {
+        text
+    } else {
+        scratch.push_spans(&style.decorations);
+        ropey::RopeSlice::from(scratch.text.as_str())
+    };
     let right = view.hscroll.get().saturating_add(width);
     let Some(checkpoint) =
         buf.layout_checkpoint(strop_core::id::LineIndex::new(row), view.hscroll, tab)
     else {
-        return vec![Span::styled("layout pending", Style::default().fg(t.muted))];
+        out.text("layout pending", Style::default().fg(t.muted));
+        return;
     };
     if checkpoint.byte.get() > source.len_bytes() {
-        return Vec::new();
+        return;
     }
+    // the text column's first cell in the row
+    let x0 = out.at();
+    // a terminal buffer's cells carry their own styles
+    let terminal = editor.terminal_frame(view.doc);
     let mut syn_idx = style
         .syn_spans
         .partition_point(|span| span.end <= start + checkpoint.byte.get());
     let mut decoration_index = 0usize;
     let mut decoration_end = style.decorations.first().map_or(0, |s| s.content.len());
-    let mut spans = Vec::with_capacity(width);
+    // the last glyph painted: its cell, its cells and its style
+    let mut last: Option<(usize, usize, Style)> = None;
     let mut used = 0usize;
     let mut end_cell = checkpoint.cell;
     let mut reached_end = true;
@@ -66,8 +86,13 @@ pub(super) fn content_spans(
         if let Some(bg) = style.row_bg {
             cell = cell.bg(bg);
         }
-        if let Some((terminal, palette)) = editor.terminal_style_at(view.doc, pos) {
-            cell = cell.patch(crate::render::terminal::style(terminal, palette));
+        if let Some((frame, terminal)) =
+            terminal.and_then(|frame| Some((frame, frame.cell_at_byte(pos)?)))
+        {
+            cell = cell.patch(crate::render::terminal::style(
+                terminal.style,
+                &frame.palette,
+            ));
         }
         while syn_idx < style.syn_spans.len() && style.syn_spans[syn_idx].end <= pos {
             syn_idx += 1;
@@ -159,24 +184,26 @@ pub(super) fn content_spans(
                 cell = cell.bg(t.flash);
             }
         }
-        let symbol = if !visible.complete || grapheme == "\t" {
+        if !visible.complete || is_tab(&grapheme) {
             // the layout owns tab width: glyph and caret can't disagree
-            " ".repeat(visible.width)
+            out.blanks(x0 + visible.x, visible.width, cell);
         } else {
-            strop_core::layout::printable_grapheme(&grapheme).to_string()
-        };
-        spans.push(Span::styled(symbol, cell));
+            out.put(
+                x0 + visible.x,
+                visible.width,
+                strop_core::layout::printable_grapheme(&grapheme),
+                cell,
+            );
+        }
+        last = Some((visible.x, visible.width, cell));
         used = visible.x + visible.width;
     }
     if !reached_end && style.ellipsis && used == width {
         // the last cell says the row goes on; a wide glyph it replaces
         // leaves its other cell blank
-        if let Some(last) = spans.pop() {
-            let cells = last.width();
-            if cells > 1 {
-                spans.push(Span::styled(" ".repeat(cells - 1), last.style));
-            }
-            spans.push(Span::styled("…", last.style));
+        if let Some((x, cells, cell)) = last {
+            out.blanks(x0 + x, cells - 1, cell);
+            out.put(x0 + x + cells - 1, 1, "…", cell);
         }
     }
     if reached_end {
@@ -192,7 +219,7 @@ pub(super) fn content_spans(
             for grapheme in
                 unicode_segmentation::UnicodeSegmentation::graphemes(note.as_str(), true)
             {
-                if grapheme == "\t" {
+                if is_tab(grapheme) {
                     let to_stop = tab - (at % tab);
                     for _ in 0..to_stop {
                         expanded.push(' ');
@@ -212,14 +239,18 @@ pub(super) fn content_spans(
                     continue;
                 };
                 if visible.x > used {
-                    spans.push(Span::raw(" ".repeat(visible.x - used)));
+                    out.blanks(x0 + used, visible.x - used, Style::default());
                 }
-                let symbol = if visible.complete && grapheme != "\t" {
-                    strop_core::layout::printable_grapheme(&grapheme).to_string()
+                if visible.complete && !is_tab(&grapheme) {
+                    out.put(
+                        x0 + visible.x,
+                        visible.width,
+                        strop_core::layout::printable_grapheme(&grapheme),
+                        *cell,
+                    );
                 } else {
-                    " ".repeat(visible.width)
-                };
-                spans.push(Span::styled(symbol, *cell));
+                    out.blanks(x0 + visible.x, visible.width, *cell);
+                }
                 used = visible.x + visible.width;
             }
         }
@@ -228,50 +259,7 @@ pub(super) fn content_spans(
     // (0010 §4), measured in CELLS, not graphemes
     if let Some(bg) = style.row_bg {
         if used < width {
-            spans.push(Span::styled(
-                " ".repeat(width - used),
-                Style::default().fg(bg).bg(bg),
-            ));
+            out.blanks(x0 + used, width - used, Style::default().fg(bg).bg(bg));
         }
     }
-    spans
-}
-
-/// Fixed margins never inherit `Pane.hscroll`. Fit printable display
-/// cells to the assigned width so a wide author name or path cannot
-/// change the content/caret inset.
-pub(super) fn fixed_spans(
-    input: Vec<Span<'static>>,
-    width: usize,
-    tab: usize,
-) -> Vec<Span<'static>> {
-    let text = input.iter().map(|s| s.content.as_ref()).collect::<String>();
-    let mut output = Vec::new();
-    let mut index = 0usize;
-    let mut end = input.first().map_or(0, |s| s.content.len());
-    let mut used = 0usize;
-    for (glyph, grapheme) in RopeGraphemes::new(text.as_str().into(), tab) {
-        if glyph.cell.get() >= width {
-            break;
-        }
-        let Some(visible) = clip(glyph, DisplayColumn::new(0), width) else {
-            continue;
-        };
-        while index < input.len() && glyph.byte >= end {
-            index += 1;
-            end += input.get(index).map_or(0, |s| s.content.len());
-        }
-        let style = input.get(index).map_or_else(Style::default, |s| s.style);
-        let symbol = if visible.complete && grapheme != "\t" {
-            strop_core::layout::printable_grapheme(&grapheme).to_string()
-        } else {
-            " ".repeat(visible.width)
-        };
-        output.push(Span::styled(symbol, style));
-        used = visible.x + visible.width;
-    }
-    if used < width {
-        output.push(Span::raw(" ".repeat(width - used)));
-    }
-    output
 }

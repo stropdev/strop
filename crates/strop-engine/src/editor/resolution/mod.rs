@@ -302,6 +302,36 @@ impl Editor {
         self.resolution.ready = Some((key, ready));
     }
 
+    /// A search line resolved on the input thread (a small buffer, or an
+    /// editor without the resolution worker) keeps its answer as the
+    /// worker's would be kept: the incsearch preview, the check on Enter
+    /// and the dispatch read one resolution, never three. The plan is the
+    /// one `strop_grammar::plan` builds from the same resolution, so the
+    /// preview and the execution still share one resolver.
+    pub(crate) fn resolve_search_inline(&mut self, command: &Command, cursors: Vec<usize>) {
+        if self.resolution_ready(command, &cursors) {
+            return;
+        }
+        let ready = strop_grammar::resolve_many(self.buf(), &cursors, command)
+            .map_err(|error| error.to_string())
+            .map(|resolved| ResolutionData {
+                plan: ActionPlan::from_resolved(&cursors, &resolved),
+                resolved,
+                layouts: Vec::new(),
+                indentation: None,
+                substitution: None,
+            });
+        let key = ResolutionKey {
+            document: self.current(),
+            revision: self.buf().revision(),
+            pane: self.active_pane,
+            operation: Operation::Grammar(command.clone()),
+            cursors,
+            tab: self.cur_indent().width.max(1),
+        };
+        self.resolution.ready = Some((key, ready));
+    }
+
     pub(crate) fn defer_substitute(
         &mut self,
         spec: SubstituteSpec,

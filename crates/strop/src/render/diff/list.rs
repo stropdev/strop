@@ -29,8 +29,8 @@ impl ListLayout {
                 now,
                 ..Self::default()
             },
-            Some(Surface::CommitLog { rows, .. }) => Self {
-                author: super::log::author_cells(rows, pane),
+            Some(Surface::CommitLog { columns, .. }) => Self {
+                author: super::log::author_cells(*columns, pane),
                 now,
                 ..Self::default()
             },

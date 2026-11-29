@@ -15,18 +15,19 @@ use super::super::style::Tokens;
 
 /// Blame gutter width: `sha˟7 author˟9 age˟3` + separators — the
 /// engine-owned constant preparation's left inset clamps against.
-pub(crate) use strop_engine::editor::prepare::BLAME_GUTTER_WIDTH as BLAME_W;
 /// Younger than this counts as "recent" → accent (0011 §3).
 const RECENT_SECS: i64 = 30 * 86400;
-/// The blame cell for one buffer line: `sha7 author9 age3`, muted for
-/// old commits, accent for recent ones and uncommitted lines
-/// (`0000000 you now`). Author clipping and padding are display-cell
-/// work, so a wide name cannot change the column's width.
-pub(crate) fn blame_spans(
+/// The blame cell for one buffer line, appended to `out`: `sha7
+/// author9 age3`; returns its ink, muted for old commits, accent for
+/// recent ones and uncommitted lines (`0000000 you now`). Author clipping
+/// and padding are display-cell work, so a wide name cannot change the
+/// column's width.
+pub(crate) fn blame_cell(
     t: &Tokens,
     line: &strop_git::memory::BlameLine,
     now: i64,
-) -> Span<'static> {
+    out: &mut String,
+) -> Style {
     let uncommitted = line.is_uncommitted();
     let recent = line.ts > 0 && now.saturating_sub(line.ts) < RECENT_SECS;
     let fg = if uncommitted || recent {
@@ -34,23 +35,25 @@ pub(crate) fn blame_spans(
     } else {
         t.muted
     };
-    let sha: String = if uncommitted {
-        "0".repeat(7)
+    if uncommitted {
+        out.push_str("0000000");
     } else {
-        line.sha.chars().take(7).collect()
-    };
-    let author = clip::clip_end(&line.author, 9);
-    let author_pad = " ".repeat(9usize.saturating_sub(clip::width(&author)));
-    let age: String = line.age.chars().take(3).collect();
-    Span::styled(
-        format!("{sha} {author}{author_pad} {age:>3} "),
-        Style::default().fg(fg),
-    )
-}
-
-/// A blank blame cell (filler rows past the buffer end).
-pub(crate) fn blame_blank() -> Span<'static> {
-    Span::styled(" ".repeat(BLAME_W), Style::default())
+        out.extend(line.sha.chars().take(7));
+    }
+    out.push(' ');
+    let author = out.len();
+    clip::push_end(out, &line.author, 9);
+    let author_cells = clip::width(&out[author..]);
+    out.extend(std::iter::repeat_n(
+        ' ',
+        9usize.saturating_sub(author_cells),
+    ));
+    out.push(' ');
+    let age = line.age.chars().take(3);
+    out.extend(std::iter::repeat_n(' ', 3 - age.clone().count()));
+    out.extend(age);
+    out.push(' ');
+    Style::default().fg(fg)
 }
 
 /// One sidebar row: directories dim, files indented by depth, the

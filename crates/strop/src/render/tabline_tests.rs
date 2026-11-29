@@ -10,12 +10,7 @@ use super::tabline::{fit, runs, Tab};
 use crate::editor::Editor;
 
 fn tab(number: usize, name: &str, more: usize, unsaved: bool) -> Tab {
-    Tab {
-        number: number.to_string(),
-        name: name.to_owned(),
-        more,
-        unsaved,
-    }
+    Tab::new(number.to_string(), name.to_owned(), more, unsaved)
 }
 
 /// The row as text, padded with the band to `columns` cells.
@@ -107,17 +102,35 @@ fn the_rows_of_the_plan() {
     }
 }
 
-/// Every width and every count: the current label is always there, whole
-/// or cut, and the row never runs past the width unless that label alone
-/// is wider (the paint clips it then).
+/// The kernel proves the current label always shows and the row fits
+/// (`proofs/Kernel/Tabline.lean`, `fit_spec`); these boundary cases check
+/// the painted row against it: one tab page, a row narrower than the
+/// current label, a row exactly as wide as the whole labels and one cell
+/// short of it, and wide names that cut at a cell boundary.
 #[test]
 fn the_current_label_always_shows_and_the_row_fits() {
-    for count in 1..=30 {
-        let tabs: Vec<Tab> = (1..=count)
-            .map(|k| tab(k, &"name".repeat(k % 9), k % 3, k % 4 == 0))
-            .collect();
+    let wide: Vec<Tab> = (1..=7)
+        .map(|k| tab(k, &"界".repeat(k + 4), k % 3, k % 4 == 0))
+        .collect();
+    let whole = |tabs: &[Tab]| -> usize {
+        runs(tabs, 0, usize::MAX)
+            .iter()
+            .map(|(text, _, _)| width(text))
+            .sum()
+    };
+    let cases: Vec<(Vec<Tab>, Vec<usize>)> = vec![
+        (vec![tab(1, "only.rs", 0, true)], vec![1, 5, 13, 200]),
+        (six(), vec![1, 3, whole(&six()) - 1, whole(&six()), 200]),
+        (
+            twenty(),
+            vec![1, 4, 48, whole(&twenty()) - 1, whole(&twenty())],
+        ),
+        (wide.clone(), vec![2, 9, 30, whole(&wide) - 1, whole(&wide)]),
+    ];
+    for (tabs, widths) in cases {
+        let count = tabs.len();
         for current in [0, count / 2, count - 1] {
-            for columns in 1..=200 {
+            for &columns in &widths {
                 let runs = runs(&tabs, current, columns);
                 let here: String = runs
                     .iter()

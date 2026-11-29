@@ -841,4 +841,16 @@ theorem kept_respects_regions (ob nb : Nat) (qs : List Quad) (hc : Coherent ob n
   ⟨ fun o n h => kept_outside qs ob nb o n hc h,
     fun o n o' n' h h' => kept_order qs ob nb o n o' n' hc h h' ⟩
 
+/-! ## The row a sign sits on -/
+
+/-- A sign sits on a reachable row: a line inside the buffer on itself, a
+line at or past its end (a deletion after the last line) on the last row. -/
+theorem sign_row_spec (line rows : Usize) :
+    lines.sign_row line rows ⦃ r =>
+      r.val < max rows.val 1 ∧ (line.val < rows.val → r.val = line.val) ∧
+      (rows.val ≤ line.val → r.val + 1 = max rows.val 1) ⦄ := by
+  unfold lines.sign_row
+  repeat' (first | simp only [bind_ok, WP.spec_ok] | split | step)
+  all_goals scalar_tac
+
 end Strop.Kernel

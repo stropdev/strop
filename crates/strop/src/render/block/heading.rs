@@ -170,7 +170,7 @@ impl Rule {
 /// What the heading names: a file (drawn in the file-name idiom) or any
 /// other words, as styled spans (cut at the end).
 pub(crate) enum Name<'a> {
-    Path(&'a Label),
+    Path(&'a Label<'a>),
     Words(Vec<Span<'static>>),
 }
 
@@ -264,7 +264,7 @@ impl Heading<'_> {
                     style = style.fg(t.secondary);
                 }
                 (
-                    label.authority.clone(),
+                    label.authority.as_deref().map(str::to_owned),
                     dir.to_owned(),
                     vec![Span::styled(leaf.to_owned(), style)],
                 )

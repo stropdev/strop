@@ -54,22 +54,32 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn label(&self, cwd: &std::path::Path) -> String {
+    /// What the document is called: a workspace-relative path, a remote
+    /// file's URI, a terminal's or a scratch's name. Borrowed where the
+    /// document already holds the text, so a frame naming it allocates
+    /// nothing.
+    pub fn label(&self, cwd: &std::path::Path) -> std::borrow::Cow<'_, str> {
+        use std::borrow::Cow;
         if let DocumentSource::Terminal(terminal) = &self.source {
             // `term://{cwd}//{N}:{program}` — the buffer carries its own
             // Neovim-style name; the launch identity is immutable.
-            self.buf.name.clone().unwrap_or_else(|| {
-                super::terminal::terminal_name(terminal.session, &terminal.launch, "sh")
-            })
+            match &self.buf.name {
+                Some(name) => Cow::Borrowed(name),
+                None => Cow::Owned(super::terminal::terminal_name(
+                    terminal.session,
+                    &terminal.launch,
+                    "sh",
+                )),
+            }
         } else if let Some(remote) = self.remote_metadata() {
-            remote.file.to_string()
+            Cow::Owned(remote.file.to_string())
+        } else if let Some(path) = &self.buf.path {
+            path.strip_prefix(cwd).unwrap_or(path).to_string_lossy()
         } else {
-            self.buf
-                .path
-                .as_ref()
-                .map(|path| path.strip_prefix(cwd).unwrap_or(path).display().to_string())
-                .or_else(|| self.buf.name.clone())
-                .unwrap_or_else(|| "[scratch]".into())
+            match &self.buf.name {
+                Some(name) => Cow::Borrowed(name),
+                None => Cow::Borrowed("[scratch]"),
+            }
         }
     }
 

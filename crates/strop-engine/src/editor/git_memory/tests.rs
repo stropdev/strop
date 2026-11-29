@@ -659,6 +659,8 @@ fn hunk_discard_undoes_byte_exact() {
     assert_eq!(e.buf().text().to_string(), "fn a() {}\nfn b() {}\n");
 }
 
+mod bases;
+mod gutter;
 mod head_lines;
 mod history;
 mod line_selection;

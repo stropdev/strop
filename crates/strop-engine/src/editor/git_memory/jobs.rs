@@ -151,6 +151,57 @@ impl Editor {
         self.worker_handles.insert(ticket.request, handle);
     }
 
+    /// The native half of a registered hunk request, queued on the
+    /// gutter's worker (started here the first time) instead of a thread
+    /// of its own. Same envelope, same ticket, same cancellation as
+    /// [`Self::launch_git_job`].
+    pub(crate) fn launch_gutter_job(
+        &mut self,
+        ticket: Ticket<HunkKey>,
+        args: &impl serde::Serialize,
+        work: super::gutter::Work,
+    ) {
+        if !self.tape_launch("git.hunks", args) {
+            return; // replay: registration stands, native work withheld
+        }
+        if self.git_work.gutter.is_none() {
+            match super::gutter::GutterWorker::start() {
+                Ok(worker) => self.git_work.gutter = Some(worker),
+                Err(error) => {
+                    self.send_git_failure(
+                        ticket,
+                        FailureKind::ThreadStart,
+                        error.to_string(),
+                        GitJob::Hunks,
+                    );
+                    return;
+                }
+            }
+        }
+        let tx = self.git_tx.clone();
+        let emit_ticket = ticket.clone();
+        let prepared = worker::prepare(move |outcome| {
+            let _ = tx.send(GitJob::Hunks(Completion {
+                ticket: emit_ticket,
+                outcome,
+            }));
+        });
+        let handle = prepared.cancel_handle();
+        let queued = self
+            .git_work
+            .gutter
+            .as_ref()
+            .map(|gutter| gutter.send(prepared, work));
+        self.worker_handles.insert(ticket.request, handle);
+        if let Some(Err(job)) = queued {
+            // the worker's thread is gone: the request ends cancelled and
+            // the next refresh starts a new worker
+            drop(job);
+            self.git_work.gutter = None;
+            self.cancel_git_worker(ticket.request, CancelReason::OwnerClosed);
+        }
+    }
+
     /// A pure-validation failure for an already-registered request:
     /// settle it through the same terminal path as worker failures —
     /// same channel, same handler, same ownership check. No spawning.

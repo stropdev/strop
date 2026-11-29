@@ -476,7 +476,10 @@ fn file_display(editor: &Editor) -> (String, String) {
         // whole identity; the launch directory is inside it.
         return (
             String::new(),
-            editor.doc(editor.current()).label(editor.cwd()),
+            editor
+                .doc(editor.current())
+                .label(editor.cwd())
+                .into_owned(),
         );
     }
     if let Some(directory) = editor.directory() {

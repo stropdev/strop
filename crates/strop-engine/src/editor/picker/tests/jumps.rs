@@ -201,7 +201,7 @@ fn jumps_picker_speaks_the_query_language() {
 fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
     let document = e.current();
-    let label = e.doc(document).label(&e.cwd);
+    let label = e.doc(document).label(&e.cwd).into_owned();
     let last_line = e.doc(document).buf.line_of(e.doc(document).buf.len_bytes()) + 1;
     let beyond_eof = e.doc(document).buf.len_bytes() + 100;
     e.open_picker(Kind::Jumps);

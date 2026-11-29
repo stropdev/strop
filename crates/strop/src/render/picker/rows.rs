@@ -86,7 +86,8 @@ pub(super) fn render_results(
     let start_row = if search {
         picker.scroll_top
     } else {
-        selected.saturating_sub(height.saturating_sub(1))
+        // the window that ends on the selection: the list followed from its top
+        strop_kernel::viewport::follow(0, selected, height, picker.rows.len())
     };
     let name_column = if picker.kind == strop_picker::Kind::Files {
         file_name_column(picker, area.width)

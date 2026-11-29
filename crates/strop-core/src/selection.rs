@@ -165,23 +165,6 @@ impl SelectionSet {
         }
         self.normalize();
     }
-
-    /// After an edit shifted bytes: remap every head/anchor by delta at
-    /// a point (the mirrored-edit cascade's bookkeeping).
-    pub fn remap(&mut self, at: usize, delta: isize) {
-        let shift = |p: &mut usize| {
-            if *p >= at {
-                *p = (*p as isize + delta).max(0) as usize;
-            }
-        };
-        shift(&mut self.primary.head);
-        shift(&mut self.primary.anchor);
-        for s in &mut self.extras {
-            shift(&mut s.head);
-            shift(&mut s.anchor);
-        }
-        self.normalize();
-    }
 }
 
 #[cfg(test)]
@@ -203,16 +186,5 @@ mod tests {
         assert_eq!(s.heads(), vec![5, 2]);
         s.collapse_extras();
         assert_eq!(s.count(), 1);
-    }
-
-    #[test]
-    fn remap_shifts_past_the_edit() {
-        let mut s = SelectionSet::default();
-        s.collapse_primary(10);
-        s.plant_extra(20);
-        s.remap(5, 3); // 3 bytes inserted at 5
-        assert_eq!(s.heads(), vec![13, 23]);
-        s.remap(5, -3);
-        assert_eq!(s.heads(), vec![10, 20]);
     }
 }

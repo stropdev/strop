@@ -1196,7 +1196,7 @@ def coverage.workspace_complete
   else ok false
 
 /-- [strop_kernel::editmap::map_position]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 32:0-40:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
     Visibility: public -/
 def editmap.map_position
   (position : Std.Usize) (start : Std.Usize) (old_end : Std.Usize)
@@ -1213,7 +1213,7 @@ def editmap.map_position
     else ok start
 
 /-- [strop_kernel::editmap::map_through_edits]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 49:4-53:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 53:4-57:5
     Visibility: public -/
 @[rust_loop_body]
 def editmap.map_through_edits_loop.body
@@ -1231,7 +1231,7 @@ def editmap.map_through_edits_loop.body
   else ok (done mapped)
 
 /-- [strop_kernel::editmap::map_through_edits]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 49:4-53:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 53:4-57:5
     Visibility: public -/
 @[rust_loop]
 def editmap.map_through_edits_loop
@@ -1244,7 +1244,7 @@ def editmap.map_through_edits_loop
     (mapped, k)
 
 /-- [strop_kernel::editmap::map_through_edits]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 46:0-55:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 50:0-59:1
     Visibility: public -/
 @[reducible]
 def editmap.map_through_edits
@@ -1255,7 +1255,7 @@ def editmap.map_through_edits
   editmap.map_through_edits_loop edits position 0#usize
 
 /-- [strop_kernel::editmap::map_span]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 64:0-87:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 68:0-91:1
     Visibility: public -/
 def editmap.map_span
   (start : Std.Usize) («end» : Std.Usize) (s : Std.Usize) (e : Std.Usize)
@@ -1293,8 +1293,31 @@ def editmap.map_span
         let mapped_end ← lift (core.num.Usize.saturating_add new_end i)
         ok (mapped_start, mapped_end)
 
+/-- [strop_kernel::editmap::map_span_closed]:
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 99:0-118:1
+    Visibility: public -/
+def editmap.map_span_closed
+  (start : Std.Usize) («end» : Std.Usize) (s : Std.Usize) (e : Std.Usize)
+  (new_end : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let first ← editmap.map_position start s e new_end
+  if «end» <= start
+  then ok (first, first)
+  else
+    let i ← «end» - 1#usize
+    let i1 ← editmap.map_position i s e new_end
+    let inside ← lift (core.num.Usize.saturating_add i1 1#usize)
+    let after ← editmap.map_position «end» s e new_end
+    let last ← if inside < after
+                 then ok inside
+                 else ok after
+    if last > first
+    then ok (first, last)
+    else ok (first, first)
+
 /-- [strop_kernel::editmap::keep_disjoint]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 98:4-107:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 129:4-138:5
     Visibility: public -/
 @[rust_loop_body]
 def editmap.keep_disjoint_loop.body
@@ -1323,7 +1346,7 @@ def editmap.keep_disjoint_loop.body
   else ok (done keep)
 
 /-- [strop_kernel::editmap::keep_disjoint]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 98:4-107:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 129:4-138:5
     Visibility: public -/
 @[rust_loop]
 def editmap.keep_disjoint_loop
@@ -1337,7 +1360,7 @@ def editmap.keep_disjoint_loop
     (keep, reach, k)
 
 /-- [strop_kernel::editmap::keep_disjoint]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 93:0-108:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 124:0-139:1
     Visibility: public -/
 @[reducible]
 def editmap.keep_disjoint
@@ -1347,7 +1370,7 @@ def editmap.keep_disjoint
   editmap.keep_disjoint_loop ranges keep 0#usize 0#usize
 
 /-- [strop_kernel::editmap::BatchRefusal]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 112:0-121:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 143:0-152:1
     Visibility: public -/
 @[discriminant isize]
 inductive editmap.BatchRefusal where
@@ -1356,7 +1379,7 @@ inductive editmap.BatchRefusal where
 | Unsorted : editmap.BatchRefusal
 
 /-- [strop_kernel::editmap::{impl core::fmt::Debug for strop_kernel::editmap::BatchRefusal}::fmt]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:9-111:14
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:9-142:14
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreFmtDebug.fmt
   (self : editmap.BatchRefusal) (f : core.fmt.Formatter) :
@@ -1371,7 +1394,7 @@ def editmap.BatchRefusal.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.write_str f (toStr "Unsorted")
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::fmt::Debug for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:9-111:14 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:9-142:14 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreFmtDebug : core.fmt.Debug
   editmap.BatchRefusal := {
@@ -1379,14 +1402,14 @@ def editmap.BatchRefusal.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [strop_kernel::editmap::{impl core::clone::Clone for strop_kernel::editmap::BatchRefusal}::clone]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:16-111:21
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:16-142:21
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreCloneClone.clone
   (self : editmap.BatchRefusal) : Result editmap.BatchRefusal := do
   ok self
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::clone::Clone for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:16-111:21 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:16-142:21 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreCloneClone : core.clone.Clone
   editmap.BatchRefusal := {
@@ -1394,7 +1417,7 @@ def editmap.BatchRefusal.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::marker::Copy for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:23-111:27 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:23-142:27 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreMarkerCopy : core.marker.Copy
   editmap.BatchRefusal := {
@@ -1402,14 +1425,14 @@ def editmap.BatchRefusal.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::marker::StructuralPartialEq for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq editmap.BatchRefusal := {
 }
 
 /-- [strop_kernel::editmap::{impl core::cmp::PartialEq<strop_kernel::editmap::BatchRefusal> for strop_kernel::editmap::BatchRefusal}::eq]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal.eq
   (self : editmap.BatchRefusal) (other : editmap.BatchRefusal) :
@@ -1420,7 +1443,7 @@ def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::cmp::PartialEq<strop_kernel::editmap::BatchRefusal> for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal :
   core.cmp.PartialEq editmap.BatchRefusal editmap.BatchRefusal := {
@@ -1428,7 +1451,7 @@ def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal :
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::cmp::Eq for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:40-111:42 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:40-142:42 -/
 @[reducible]
 impl_def editmap.BatchRefusal.Insts.CoreCmpEq : core.cmp.Eq
   editmap.BatchRefusal := {
@@ -1438,7 +1461,7 @@ impl_def editmap.BatchRefusal.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [strop_kernel::editmap::validate_batch]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 128:4-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 159:4-176:1
     Visibility: public -/
 @[rust_loop_body]
 def editmap.validate_batch_loop.body
@@ -1476,7 +1499,7 @@ def editmap.validate_batch_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [strop_kernel::editmap::validate_batch]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 128:4-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 159:4-176:1
     Visibility: public -/
 @[rust_loop]
 def editmap.validate_batch_loop
@@ -1488,7 +1511,7 @@ def editmap.validate_batch_loop
     k
 
 /-- [strop_kernel::editmap::validate_batch]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 126:0-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 157:0-176:1
     Visibility: public -/
 @[reducible]
 def editmap.validate_batch
@@ -2231,7 +2254,7 @@ def layout.tile
   layout.tile_loop cells unit gap tracks out weight room 0#usize 0#usize
 
 /-- [strop_kernel::lines::Region]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 35:0-40:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 37:0-42:1
     Visibility: public -/
 structure lines.Region where
   old : Std.Usize
@@ -2240,7 +2263,7 @@ structure lines.Region where
   new_len : Std.Usize
 
 /-- [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Region}::fmt]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:9-34:14
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:9-36:14
     Visibility: public -/
 def lines.Region.Insts.CoreFmtDebug.fmt
   (self : lines.Region) (f : core.fmt.Formatter) :
@@ -2254,42 +2277,42 @@ def lines.Region.Insts.CoreFmtDebug.fmt
     "old") dyn (toStr "old_len") dyn1 (toStr "new") dyn2 (toStr "new_len") dyn3
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:9-34:14 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:9-36:14 -/
 @[reducible]
 def lines.Region.Insts.CoreFmtDebug : core.fmt.Debug lines.Region := {
   fmt := lines.Region.Insts.CoreFmtDebug.fmt
 }
 
 /-- [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Region}::clone]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:16-34:21
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:16-36:21
     Visibility: public -/
 def lines.Region.Insts.CoreCloneClone.clone
   (self : lines.Region) : Result lines.Region := do
   ok self
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:16-34:21 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:16-36:21 -/
 @[reducible]
 def lines.Region.Insts.CoreCloneClone : core.clone.Clone lines.Region := {
   clone := lines.Region.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::Copy for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:23-34:27 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:23-36:27 -/
 @[reducible]
 def lines.Region.Insts.CoreMarkerCopy : core.marker.Copy lines.Region := {
   cloneInst := lines.Region.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::StructuralPartialEq for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38 -/
 @[reducible]
 def lines.Region.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq lines.Region := {
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Region> for strop_kernel::lines::Region}::eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38
     Visibility: public -/
 def lines.Region.Insts.CoreCmpPartialEqRegion.eq
   (self : lines.Region) (other : lines.Region) : Result Bool := do
@@ -2304,7 +2327,7 @@ def lines.Region.Insts.CoreCmpPartialEqRegion.eq
   else ok false
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Region> for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38 -/
 @[reducible]
 def lines.Region.Insts.CoreCmpPartialEqRegion : core.cmp.PartialEq lines.Region
   lines.Region := {
@@ -2312,14 +2335,14 @@ def lines.Region.Insts.CoreCmpPartialEqRegion : core.cmp.PartialEq lines.Region
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Region}::assert_fields_are_eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:40-34:42
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:40-36:42
     Visibility: public -/
 def lines.Region.Insts.CoreCmpEq.assert_fields_are_eq
   (self : lines.Region) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:40-34:42 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:40-36:42 -/
 @[reducible]
 def lines.Region.Insts.CoreCmpEq : core.cmp.Eq lines.Region := {
   partialEqInst := lines.Region.Insts.CoreCmpPartialEqRegion
@@ -2327,7 +2350,7 @@ def lines.Region.Insts.CoreCmpEq : core.cmp.Eq lines.Region := {
 }
 
 /-- [strop_kernel::lines::Origin]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 44:0-48:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 46:0-50:1
     Visibility: public -/
 @[discriminant isize]
 inductive lines.Origin where
@@ -2336,7 +2359,7 @@ inductive lines.Origin where
 | Deletion : lines.Origin
 
 /-- [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Origin}::fmt]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:9-43:14
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:9-45:14
     Visibility: public -/
 def lines.Origin.Insts.CoreFmtDebug.fmt
   (self : lines.Origin) (f : core.fmt.Formatter) :
@@ -2348,42 +2371,42 @@ def lines.Origin.Insts.CoreFmtDebug.fmt
   | lines.Origin.Deletion => core.fmt.Formatter.write_str f (toStr "Deletion")
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:9-43:14 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:9-45:14 -/
 @[reducible]
 def lines.Origin.Insts.CoreFmtDebug : core.fmt.Debug lines.Origin := {
   fmt := lines.Origin.Insts.CoreFmtDebug.fmt
 }
 
 /-- [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Origin}::clone]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:16-43:21
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:16-45:21
     Visibility: public -/
 def lines.Origin.Insts.CoreCloneClone.clone
   (self : lines.Origin) : Result lines.Origin := do
   ok self
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:16-43:21 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:16-45:21 -/
 @[reducible]
 def lines.Origin.Insts.CoreCloneClone : core.clone.Clone lines.Origin := {
   clone := lines.Origin.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::Copy for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:23-43:27 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:23-45:27 -/
 @[reducible]
 def lines.Origin.Insts.CoreMarkerCopy : core.marker.Copy lines.Origin := {
   cloneInst := lines.Origin.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::StructuralPartialEq for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38 -/
 @[reducible]
 def lines.Origin.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq lines.Origin := {
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Origin> for strop_kernel::lines::Origin}::eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38
     Visibility: public -/
 def lines.Origin.Insts.CoreCmpPartialEqOrigin.eq
   (self : lines.Origin) (other : lines.Origin) : Result Bool := do
@@ -2392,7 +2415,7 @@ def lines.Origin.Insts.CoreCmpPartialEqOrigin.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Origin> for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38 -/
 @[reducible]
 def lines.Origin.Insts.CoreCmpPartialEqOrigin : core.cmp.PartialEq lines.Origin
   lines.Origin := {
@@ -2400,7 +2423,7 @@ def lines.Origin.Insts.CoreCmpPartialEqOrigin : core.cmp.PartialEq lines.Origin
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:40-43:42 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:40-45:42 -/
 @[reducible]
 impl_def lines.Origin.Insts.CoreCmpEq : core.cmp.Eq lines.Origin := {
   partialEqInst := lines.Origin.Insts.CoreCmpPartialEqOrigin
@@ -2409,7 +2432,7 @@ impl_def lines.Origin.Insts.CoreCmpEq : core.cmp.Eq lines.Origin := {
 }
 
 /-- [strop_kernel::lines::close]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 51:0-55:1 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 53:0-57:1 -/
 def lines.close
   (run : lines.Region) (out : alloc.vec.Vec lines.Region) :
   Result (alloc.vec.Vec lines.Region)
@@ -2421,7 +2444,7 @@ def lines.close
        else ok out
 
 /-- [strop_kernel::lines::runs]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 68:4-83:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
     Visibility: public -/
 @[rust_loop_body]
 def lines.runs_loop.body
@@ -2462,7 +2485,7 @@ def lines.runs_loop.body
   else ok (done (out, old_start, i, new_start, i1))
 
 /-- [strop_kernel::lines::runs]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 68:4-83:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
     Visibility: public -/
 @[rust_loop]
 def lines.runs_loop
@@ -2478,7 +2501,7 @@ def lines.runs_loop
     (out, old_start, i, new_start, i1, k)
 
 /-- [strop_kernel::lines::runs]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 60:0-85:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 62:0-87:1
     Visibility: public -/
 def lines.runs
   (old_start : Std.Usize) (new_start : Std.Usize) (body : Slice lines.Origin)
@@ -2489,8 +2512,20 @@ def lines.runs
     lines.runs_loop body out old_start 0#usize new_start 0#usize 0#usize
   lines.close { old := i, old_len := i1, new := i2, new_len := i3 } out1
 
+/-- [strop_kernel::lines::sign_row]:
+    Source: 'crates/strop-kernel/src/lines.rs', lines 92:0-99:1
+    Visibility: public -/
+def lines.sign_row
+  (line : Std.Usize) (rows : Std.Usize) : Result Std.Usize := do
+  let last ← if rows = 0#usize
+               then ok 0#usize
+               else rows - 1#usize
+  if line < last
+  then ok line
+  else ok last
+
 /-- [strop_kernel::lines::coherent]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 94:4-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.coherent_loop.body
@@ -2546,7 +2581,7 @@ def lines.coherent_loop.body
   else ok (done true)
 
 /-- [strop_kernel::lines::coherent]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 94:4-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
     Visibility: public -/
 @[rust_loop]
 def lines.coherent_loop
@@ -2560,14 +2595,14 @@ def lines.coherent_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::coherent]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 90:0-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 104:0-127:1
     Visibility: public -/
 @[reducible]
 def lines.coherent (regions : Slice lines.Region) : Result Bool := do
   lines.coherent_loop regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 116:0-122:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 130:0-136:1
     Visibility: public -/
 def lines.span
   (anchor : Std.Usize) (head : Std.Usize) :
@@ -2578,7 +2613,7 @@ def lines.span
   else ok (head, anchor)
 
 /-- [strop_kernel::lines::shift]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 125:0-132:1 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 139:0-146:1 -/
 def lines.shift
   (line : Std.Usize) («from» : Std.Usize) («to» : Std.Usize) :
   Result (Option Std.Usize)
@@ -2591,7 +2626,7 @@ def lines.shift
        ok (some i1)
 
 /-- [strop_kernel::lines::old_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 140:4-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_line_loop.body
@@ -2619,7 +2654,7 @@ def lines.old_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::old_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 140:4-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_line_loop
@@ -2633,7 +2668,7 @@ def lines.old_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 136:0-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 150:0-167:1
     Visibility: public -/
 @[reducible]
 def lines.old_line
@@ -2643,7 +2678,7 @@ def lines.old_line
   lines.old_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::new_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 161:4-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.new_line_loop.body
@@ -2671,7 +2706,7 @@ def lines.new_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::new_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 161:4-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
     Visibility: public -/
 @[rust_loop]
 def lines.new_line_loop
@@ -2685,7 +2720,7 @@ def lines.new_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::new_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 157:0-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 171:0-188:1
     Visibility: public -/
 @[reducible]
 def lines.new_line
@@ -2695,7 +2730,7 @@ def lines.new_line
   lines.new_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::old_span]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 185:4-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_span_loop.body
@@ -2740,7 +2775,7 @@ def lines.old_span_loop.body
       ok (done (some (i3, «end»)))
 
 /-- [strop_kernel::lines::old_span]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 185:4-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_span_loop
@@ -2754,7 +2789,7 @@ def lines.old_span_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 178:0-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 192:0-217:1
     Visibility: public -/
 def lines.old_span
   (first : Std.Usize) (last : Std.Usize) (regions : Slice lines.Region) :
@@ -2763,5 +2798,926 @@ def lines.old_span
   if last < first
   then ok none
   else lines.old_span_loop first last regions 0#usize 0#usize 0#usize
+
+/-- [strop_kernel::rank::Key]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 19:0-23:1
+    Visibility: public -/
+structure rank.Key where
+  score : Std.U32
+  length : Std.U32
+  item : Std.U32
+
+/-- [strop_kernel::rank::{impl core::clone::Clone for strop_kernel::rank::Key}::clone]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:9-18:14
+    Visibility: public -/
+def rank.Key.Insts.CoreCloneClone.clone
+  (self : rank.Key) : Result rank.Key := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::clone::Clone for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:9-18:14 -/
+@[reducible]
+def rank.Key.Insts.CoreCloneClone : core.clone.Clone rank.Key := {
+  clone := rank.Key.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::marker::Copy for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:16-18:20 -/
+@[reducible]
+def rank.Key.Insts.CoreMarkerCopy : core.marker.Copy rank.Key := {
+  cloneInst := rank.Key.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::marker::StructuralPartialEq for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31 -/
+@[reducible]
+def rank.Key.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq rank.Key := {
+}
+
+/-- [strop_kernel::rank::{impl core::cmp::PartialEq<strop_kernel::rank::Key> for strop_kernel::rank::Key}::eq]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31
+    Visibility: public -/
+def rank.Key.Insts.CoreCmpPartialEqKey.eq
+  (self : rank.Key) (other : rank.Key) : Result Bool := do
+  if self.score = other.score
+  then
+    if self.length = other.length
+    then ok (self.item = other.item)
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::cmp::PartialEq<strop_kernel::rank::Key> for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31 -/
+@[reducible]
+def rank.Key.Insts.CoreCmpPartialEqKey : core.cmp.PartialEq rank.Key rank.Key
+  := {
+  eq := rank.Key.Insts.CoreCmpPartialEqKey.eq
+}
+
+/-- [strop_kernel::rank::{impl core::cmp::Eq for strop_kernel::rank::Key}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:33-18:35
+    Visibility: public -/
+def rank.Key.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : rank.Key) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::cmp::Eq for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:33-18:35 -/
+@[reducible]
+def rank.Key.Insts.CoreCmpEq : core.cmp.Eq rank.Key := {
+  partialEqInst := rank.Key.Insts.CoreCmpPartialEqKey
+  assert_fields_are_eq := rank.Key.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::rank::{impl core::fmt::Debug for strop_kernel::rank::Key}::fmt]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:37-18:42
+    Visibility: public -/
+def rank.Key.Insts.CoreFmtDebug.fmt
+  (self : rank.Key) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.score
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.length
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU32) self.item
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Key") (toStr "score")
+    dyn (toStr "length") dyn1 (toStr "item") dyn2
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::fmt::Debug for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:37-18:42 -/
+@[reducible]
+def rank.Key.Insts.CoreFmtDebug : core.fmt.Debug rank.Key := {
+  fmt := rank.Key.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::rank::before]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 27:0-35:1
+    Visibility: public -/
+def rank.before (a : rank.Key) (b : rank.Key) : Result Bool := do
+  if a.score != b.score
+  then ok (a.score > b.score)
+  else
+    if a.length != b.length
+    then ok (a.length < b.length)
+    else ok (a.item < b.item)
+
+/-- [strop_kernel::rank::merge]: loop body 0:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop0.body
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
+  (i : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize)
+    ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let i2 := Slice.len b
+    if j < i2
+    then
+      let k ← Slice.index_usize b j
+      let k1 ← Slice.index_usize a i
+      let b1 ← rank.before k k1
+      if b1
+      then
+        let out1 ← alloc.vec.Vec.push out k
+        let j1 ← j + 1#usize
+        ok (cont (out1, i, j1))
+      else
+        let out1 ← alloc.vec.Vec.push out k1
+        let i3 ← i + 1#usize
+        ok (cont (out1, i3, j))
+    else ok (done (out, i, j))
+  else ok (done (out, i, j))
+
+/-- [strop_kernel::rank::merge]: loop 0:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop0
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
+  (i : Std.Usize) (j : Std.Usize) :
+  Result ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (out1, i1, j1) => rank.merge_loop0.body a b out1 i1 j1)
+    (out, i, j)
+
+/-- [strop_kernel::rank::merge]: loop body 1:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop1.body
+  (a : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize) (alloc.vec.Vec
+    rank.Key))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let k ← Slice.index_usize a i
+    let out1 ← alloc.vec.Vec.push out k
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [strop_kernel::rank::merge]: loop 1:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop1
+  (a : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (i : Std.Usize) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  loop
+    (fun (out1, i1) => rank.merge_loop1.body a out1 i1)
+    (out, i)
+
+/-- [strop_kernel::rank::merge]: loop body 2:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop2.body
+  (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize) (alloc.vec.Vec
+    rank.Key))
+  := do
+  let i := Slice.len b
+  if j < i
+  then
+    let k ← Slice.index_usize b j
+    let out1 ← alloc.vec.Vec.push out k
+    let j1 ← j + 1#usize
+    ok (cont (out1, j1))
+  else ok (done out)
+
+/-- [strop_kernel::rank::merge]: loop 2:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop2
+  (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (j : Std.Usize) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  loop
+    (fun (out1, j1) => rank.merge_loop2.body b out1 j1)
+    (out, j)
+
+/-- [strop_kernel::rank::merge]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 39:0-59:1
+    Visibility: public -/
+def rank.merge
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  let (out1, i, j) ← rank.merge_loop0 a b out 0#usize 0#usize
+  let out2 ← rank.merge_loop1 a out1 i
+  rank.merge_loop2 b out2 j
+
+/-- [strop_kernel::tabline::Label]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 19:0-22:1
+    Visibility: public -/
+structure tabline.Label where
+  base : Std.Usize
+  «name» : Std.Usize
+
+/-- [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Label}::clone]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:9-18:14
+    Visibility: public -/
+def tabline.Label.Insts.CoreCloneClone.clone
+  (self : tabline.Label) : Result tabline.Label := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:9-18:14 -/
+@[reducible]
+def tabline.Label.Insts.CoreCloneClone : core.clone.Clone tabline.Label := {
+  clone := tabline.Label.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::Copy for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:16-18:20 -/
+@[reducible]
+def tabline.Label.Insts.CoreMarkerCopy : core.marker.Copy tabline.Label := {
+  cloneInst := tabline.Label.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::StructuralPartialEq for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31 -/
+@[reducible]
+def tabline.Label.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tabline.Label := {
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Label> for strop_kernel::tabline::Label}::eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31
+    Visibility: public -/
+def tabline.Label.Insts.CoreCmpPartialEqLabel.eq
+  (self : tabline.Label) (other : tabline.Label) : Result Bool := do
+  if self.base = other.base
+  then ok (self.name = other.name)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Label> for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31 -/
+@[reducible]
+def tabline.Label.Insts.CoreCmpPartialEqLabel : core.cmp.PartialEq
+  tabline.Label tabline.Label := {
+  eq := tabline.Label.Insts.CoreCmpPartialEqLabel.eq
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Label}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:33-18:35
+    Visibility: public -/
+def tabline.Label.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tabline.Label) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:33-18:35 -/
+@[reducible]
+def tabline.Label.Insts.CoreCmpEq : core.cmp.Eq tabline.Label := {
+  partialEqInst := tabline.Label.Insts.CoreCmpPartialEqLabel
+  assert_fields_are_eq := tabline.Label.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Label}::fmt]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:37-18:42
+    Visibility: public -/
+def tabline.Label.Insts.CoreFmtDebug.fmt
+  (self : tabline.Label) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.base
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.name
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "Label") (toStr
+    "base") dyn (toStr "name") dyn1
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:37-18:42 -/
+@[reducible]
+def tabline.Label.Insts.CoreFmtDebug : core.fmt.Debug tabline.Label := {
+  fmt := tabline.Label.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::tabline::Fit]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 27:0-32:1
+    Visibility: public -/
+structure tabline.Fit where
+  first : Std.Usize
+  «end» : Std.Usize
+  cap : Std.Usize
+  short : Bool
+
+/-- [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Fit}::clone]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:9-26:14
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCloneClone.clone
+  (self : tabline.Fit) : Result tabline.Fit := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:9-26:14 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCloneClone : core.clone.Clone tabline.Fit := {
+  clone := tabline.Fit.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::Copy for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:16-26:20 -/
+@[reducible]
+def tabline.Fit.Insts.CoreMarkerCopy : core.marker.Copy tabline.Fit := {
+  cloneInst := tabline.Fit.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::StructuralPartialEq for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31 -/
+@[reducible]
+def tabline.Fit.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tabline.Fit := {
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Fit> for strop_kernel::tabline::Fit}::eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCmpPartialEqFit.eq
+  (self : tabline.Fit) (other : tabline.Fit) : Result Bool := do
+  if self.short = other.short
+  then
+    if self.first = other.first
+    then if self.end = other.end
+         then ok (self.cap = other.cap)
+         else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Fit> for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCmpPartialEqFit : core.cmp.PartialEq tabline.Fit
+  tabline.Fit := {
+  eq := tabline.Fit.Insts.CoreCmpPartialEqFit.eq
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Fit}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:33-26:35
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tabline.Fit) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:33-26:35 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCmpEq : core.cmp.Eq tabline.Fit := {
+  partialEqInst := tabline.Fit.Insts.CoreCmpPartialEqFit
+  assert_fields_are_eq := tabline.Fit.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Fit}::fmt]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:37-26:42
+    Visibility: public -/
+def tabline.Fit.Insts.CoreFmtDebug.fmt
+  (self : tabline.Fit) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.first
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.end
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.cap
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.short
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "Fit") (toStr "first")
+    dyn (toStr "end") dyn1 (toStr "cap") dyn2 (toStr "short") dyn3
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:37-26:42 -/
+@[reducible]
+def tabline.Fit.Insts.CoreFmtDebug : core.fmt.Debug tabline.Fit := {
+  fmt := tabline.Fit.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::tabline::LONGEST]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 35:0-35:26 -/
+@[global_simps, irreducible] def tabline.LONGEST : Std.Usize := 24#usize
+
+/-- [strop_kernel::tabline::SHORTEST]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 37:0-37:26 -/
+@[global_simps, irreducible] def tabline.SHORTEST : Std.Usize := 6#usize
+
+/-- [strop_kernel::tabline::CAPS]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 39:0-39:23 -/
+@[global_simps, irreducible] def tabline.CAPS : Std.Usize := 20#usize
+
+/-- [strop_kernel::tabline::named]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 42:0-44:1
+    Visibility: public -/
+def tabline.named
+  (fit : tabline.Fit) (index : Std.Usize) (current : Std.Usize) :
+  Result Bool
+  := do
+  if fit.short
+  then ok (index = current)
+  else ok true
+
+/-- [strop_kernel::tabline::label_cells]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 46:0-53:1 -/
+def tabline.label_cells
+  (label : tabline.Label) (cap : Std.Usize) (named : Bool) :
+  Result Std.Usize
+  := do
+  if named
+  then
+    let «name» ← if label.name < cap
+                     then ok label.name
+                     else ok cap
+    let i ← lift (core.num.Usize.saturating_add label.base 1#usize)
+    ok (core.num.Usize.saturating_add i «name»)
+  else ok label.base
+
+/-- [strop_kernel::tabline::cells]: loop body 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 59:4-62:5 -/
+@[rust_loop_body]
+def tabline.cells_loop.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (k : Std.Usize)
+  (i : Std.Usize) (i1 : Std.Usize) (b : Bool) (total : Std.Usize)
+  (k1 : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  if k1 < i
+  then
+    let i2 := Slice.len labels
+    if k1 < i2
+    then
+      let l ← Slice.index_usize labels k1
+      let b1 ←
+        tabline.named { first := k, «end» := i, cap := i1, short := b } k1
+          current
+      let i3 ← tabline.label_cells l i1 b1
+      let total1 ← lift (core.num.Usize.saturating_add total i3)
+      let k2 ← k1 + 1#usize
+      ok (cont (total1, k2))
+    else ok (done total)
+  else ok (done total)
+
+/-- [strop_kernel::tabline::cells]: loop 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 59:4-62:5 -/
+@[rust_loop]
+def tabline.cells_loop
+  (labels : Slice tabline.Label) (current : Std.Usize) (k : Std.Usize)
+  (i : Std.Usize) (i1 : Std.Usize) (b : Bool) (total : Std.Usize)
+  (k1 : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (total1, k2) => tabline.cells_loop.body labels current k i i1 b total1
+      k2)
+    (total, k1)
+
+/-- [strop_kernel::tabline::cells]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 56:0-70:1 -/
+def tabline.cells
+  (labels : Slice tabline.Label) (current : Std.Usize) (fit : tabline.Fit) :
+  Result Std.Usize
+  := do
+  let total ←
+    tabline.cells_loop labels current fit.first fit.end fit.cap fit.short
+      0#usize fit.first
+  let total1 ←
+    if fit.first > 0#usize
+    then ok (core.num.Usize.saturating_add total 1#usize)
+    else ok total
+  let i := Slice.len labels
+  if fit.end < i
+  then ok (core.num.Usize.saturating_add total1 1#usize)
+  else ok total1
+
+/-- [strop_kernel::tabline::candidate]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 73:0-83:1 -/
+def tabline.candidate
+  (len : Std.Usize) (t : Std.Usize) : Result tabline.Fit := do
+  let r ← if t >= tabline.CAPS
+            then t - tabline.CAPS
+            else ok t
+  if r = 0#usize
+  then
+    ok
+      {
+        first := 0#usize,
+        «end» := len,
+        cap := core.num.Usize.MAX,
+        short := (t >= tabline.CAPS)
+      }
+  else
+    let i ← tabline.LONGEST + 1#usize
+    let cap ← i - r
+    ok { first := 0#usize, «end» := len, cap, short := (t >= tabline.CAPS) }
+
+/-- [strop_kernel::tabline::run]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 86:0-93:1 -/
+def tabline.run
+  (first : Std.Usize) («end» : Std.Usize) : Result tabline.Fit := do
+  ok { first, «end», cap := tabline.SHORTEST, short := true }
+
+/-- [strop_kernel::tabline::fit]: loop body 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 99:4-101:5
+    Visibility: public -/
+@[rust_loop_body]
+def tabline.fit_loop0.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (t : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i ← 2#usize * tabline.CAPS
+  if t < i
+  then
+    let i1 := Slice.len labels
+    let f ← tabline.candidate i1 t
+    let i2 ← tabline.cells labels current f
+    if i2 > columns
+    then let t1 ← t + 1#usize
+         ok (cont t1)
+    else ok (done t)
+  else ok (done t)
+
+/-- [strop_kernel::tabline::fit]: loop 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 99:4-101:5
+    Visibility: public -/
+@[rust_loop]
+def tabline.fit_loop0
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (t : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun t1 => tabline.fit_loop0.body labels current columns t1)
+    t
+
+/-- [strop_kernel::tabline::fit]: loop body 1:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 109:4-119:5
+    Visibility: public -/
+@[rust_loop_body]
+def tabline.fit_loop1.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (first : Std.Usize) («end» : Std.Usize) (grew : Bool) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Bool) (Std.Usize ×
+    Std.Usize))
+  := do
+  if grew
+  then
+    let i := Slice.len labels
+    let wider ←
+      if «end» < i
+      then
+        do
+        let i1 ← «end» + 1#usize
+        let f ← tabline.run first i1
+        let i2 ← tabline.cells labels current f
+        ok (i2 <= columns)
+      else ok false
+    let end1 ← if wider
+                 then «end» + 1#usize
+                 else ok «end»
+    let earlier ←
+      if first > 0#usize
+      then
+        do
+        let i1 ← first - 1#usize
+        let f ← tabline.run i1 end1
+        let i2 ← tabline.cells labels current f
+        ok (i2 <= columns)
+      else ok false
+    let first1 ← if earlier
+                   then first - 1#usize
+                   else ok first
+    if wider
+    then ok (cont (first1, end1, true))
+    else ok (cont (first1, end1, earlier))
+  else ok (done (first, «end»))
+
+/-- [strop_kernel::tabline::fit]: loop 1:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 109:4-119:5
+    Visibility: public -/
+@[rust_loop]
+def tabline.fit_loop1
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (first : Std.Usize) («end» : Std.Usize) (grew : Bool) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (first1, end1, grew1) => tabline.fit_loop1.body labels current columns
+      first1 end1 grew1)
+    (first, «end», grew)
+
+/-- [strop_kernel::tabline::fit]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 97:0-121:1
+    Visibility: public -/
+def tabline.fit
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize) :
+  Result tabline.Fit
+  := do
+  let t ← tabline.fit_loop0 labels current columns 0#usize
+  let i ← 2#usize * tabline.CAPS
+  if t < i
+  then let i1 := Slice.len labels
+       tabline.candidate i1 t
+  else
+    let «end» ← lift (core.num.Usize.saturating_add current 1#usize)
+    let (first, end1) ←
+      tabline.fit_loop1 labels current columns current «end» true
+    tabline.run first end1
+
+/-- [strop_kernel::viewport::least]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 24:0-30:1 -/
+def viewport.least (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a < b
+  then ok a
+  else ok b
+
+/-- [strop_kernel::viewport::rows]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 33:0-35:1
+    Visibility: public -/
+def viewport.rows
+  (top : Std.Usize) (height : Std.Usize) (lines : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let i ← viewport.least top lines
+  let i1 ← lift (core.num.Usize.saturating_add top height)
+  let i2 ← viewport.least i1 lines
+  ok (i, i2)
+
+/-- [strop_kernel::viewport::clamp_top]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 39:0-41:1
+    Visibility: public -/
+def viewport.clamp_top
+  (top : Std.Usize) (height : Std.Usize) (content : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i ← lift (core.num.Usize.saturating_sub content height)
+  viewport.least top i
+
+/-- [strop_kernel::viewport::follow]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 46:0-55:1
+    Visibility: public -/
+def viewport.follow
+  (top : Std.Usize) (selected : Std.Usize) (visible : Std.Usize)
+  (len : Std.Usize) :
+  Result Std.Usize
+  := do
+  let visible1 ← if visible = 0#usize
+                   then ok 1#usize
+                   else ok visible
+  let first ←
+    if selected < top
+    then ok selected
+    else
+      do
+      let i ← selected - top
+      if i >= visible1
+      then let i1 ← selected - visible1
+           i1 + 1#usize
+      else ok top
+  let i ← lift (core.num.Usize.saturating_sub len 1#usize)
+  viewport.least first i
+
+/-- [strop_kernel::viewport::Clip]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 59:0-67:1
+    Visibility: public -/
+structure viewport.Clip where
+  x : Std.Usize
+  width : Std.Usize
+  complete : Bool
+
+/-- [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Clip}::clone]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:9-58:14
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCloneClone.clone
+  (self : viewport.Clip) : Result viewport.Clip := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:9-58:14 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCloneClone : core.clone.Clone viewport.Clip := {
+  clone := viewport.Clip.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::Copy for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:16-58:20 -/
+@[reducible]
+def viewport.Clip.Insts.CoreMarkerCopy : core.marker.Copy viewport.Clip := {
+  cloneInst := viewport.Clip.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::StructuralPartialEq for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31 -/
+@[reducible]
+def viewport.Clip.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq viewport.Clip := {
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Clip> for strop_kernel::viewport::Clip}::eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCmpPartialEqClip.eq
+  (self : viewport.Clip) (other : viewport.Clip) : Result Bool := do
+  if self.complete = other.complete
+  then if self.x = other.x
+       then ok (self.width = other.width)
+       else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Clip> for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCmpPartialEqClip : core.cmp.PartialEq viewport.Clip
+  viewport.Clip := {
+  eq := viewport.Clip.Insts.CoreCmpPartialEqClip.eq
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Clip}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:33-58:35
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : viewport.Clip) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:33-58:35 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCmpEq : core.cmp.Eq viewport.Clip := {
+  partialEqInst := viewport.Clip.Insts.CoreCmpPartialEqClip
+  assert_fields_are_eq := viewport.Clip.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Clip}::fmt]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:37-58:42
+    Visibility: public -/
+def viewport.Clip.Insts.CoreFmtDebug.fmt
+  (self : viewport.Clip) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.x
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.width
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.complete
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Clip") (toStr "x")
+    dyn (toStr "width") dyn1 (toStr "complete") dyn2
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:37-58:42 -/
+@[reducible]
+def viewport.Clip.Insts.CoreFmtDebug : core.fmt.Debug viewport.Clip := {
+  fmt := viewport.Clip.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::viewport::clip]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 71:0-84:1
+    Visibility: public -/
+def viewport.clip
+  (cell : Std.Usize) (width : Std.Usize) (origin : Std.Usize)
+  (columns : Std.Usize) :
+  Result (Option viewport.Clip)
+  := do
+  let left ← if cell > origin
+               then ok cell
+               else ok origin
+  let «end» ← lift (core.num.Usize.saturating_add cell width)
+  let i ← lift (core.num.Usize.saturating_add origin columns)
+  let right ← viewport.least «end» i
+  if left < right
+  then
+    let i1 ← left - origin
+    let i2 ← right - left
+    if left = cell
+    then ok (some { x := i1, width := i2, complete := (right = «end») })
+    else ok (some { x := i1, width := i2, complete := false })
+  else ok none
+
+/-- [strop_kernel::viewport::Rect]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 88:0-93:1
+    Visibility: public -/
+structure viewport.Rect where
+  x : Std.Usize
+  y : Std.Usize
+  width : Std.Usize
+  height : Std.Usize
+
+/-- [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Rect}::clone]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:9-87:14
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCloneClone.clone
+  (self : viewport.Rect) : Result viewport.Rect := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:9-87:14 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCloneClone : core.clone.Clone viewport.Rect := {
+  clone := viewport.Rect.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::Copy for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:16-87:20 -/
+@[reducible]
+def viewport.Rect.Insts.CoreMarkerCopy : core.marker.Copy viewport.Rect := {
+  cloneInst := viewport.Rect.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::StructuralPartialEq for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31 -/
+@[reducible]
+def viewport.Rect.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq viewport.Rect := {
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Rect> for strop_kernel::viewport::Rect}::eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCmpPartialEqRect.eq
+  (self : viewport.Rect) (other : viewport.Rect) : Result Bool := do
+  if self.x = other.x
+  then
+    if self.y = other.y
+    then
+      if self.width = other.width
+      then ok (self.height = other.height)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Rect> for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCmpPartialEqRect : core.cmp.PartialEq viewport.Rect
+  viewport.Rect := {
+  eq := viewport.Rect.Insts.CoreCmpPartialEqRect.eq
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Rect}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:33-87:35
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : viewport.Rect) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:33-87:35 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCmpEq : core.cmp.Eq viewport.Rect := {
+  partialEqInst := viewport.Rect.Insts.CoreCmpPartialEqRect
+  assert_fields_are_eq := viewport.Rect.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Rect}::fmt]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:37-87:42
+    Visibility: public -/
+def viewport.Rect.Insts.CoreFmtDebug.fmt
+  (self : viewport.Rect) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.x
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.y
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.width
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.height
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "Rect") (toStr "x")
+    dyn (toStr "y") dyn1 (toStr "width") dyn2 (toStr "height") dyn3
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:37-87:42 -/
+@[reducible]
+def viewport.Rect.Insts.CoreFmtDebug : core.fmt.Debug viewport.Rect := {
+  fmt := viewport.Rect.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::viewport::covers]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 96:0-106:1
+    Visibility: public -/
+def viewport.covers (a : viewport.Rect) (b : viewport.Rect) : Result Bool := do
+  if b.width = 0#usize
+  then ok true
+  else
+    if b.height = 0#usize
+    then ok true
+    else
+      if a.x <= b.x
+      then
+        if a.y <= b.y
+        then
+          if b.width <= a.width
+          then
+            if b.height <= a.height
+            then
+              let i ← b.x - a.x
+              let i1 ← a.width - b.width
+              if i <= i1
+              then
+                let i2 ← b.y - a.y
+                let i3 ← a.height - b.height
+                ok (i2 <= i3)
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
 
 end strop_kernel

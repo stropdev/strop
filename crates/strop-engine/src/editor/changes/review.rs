@@ -263,7 +263,7 @@ impl Editor {
         for applied in std::mem::take(&mut proposal.applied) {
             let state = self.docs.get(applied.document).map(|doc| {
                 (
-                    doc.label(&self.cwd),
+                    doc.label(&self.cwd).into_owned(),
                     doc.buf.readonly,
                     doc.buf.history().committed_position() == Some(applied.position),
                 )

@@ -16,6 +16,7 @@ use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete, UnicodeSegmentati
 use unicode_width::UnicodeWidthStr;
 
 use crate::id::DisplayColumn;
+use strop_kernel::viewport::Clip;
 
 mod index;
 pub use index::{LayoutCheckpoint, LineLayoutIndex, PreparedLineLayout, INLINE_LAYOUT_BYTES};
@@ -48,10 +49,11 @@ pub fn printable_text<'a>(text: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
 /// everything else is the printable form's terminal width.
 fn grapheme_width(text: &str, cell: DisplayColumn, tab: usize) -> usize {
     let tab = tab.max(1);
-    if text == "\t" {
-        tab - cell.get() % tab
-    } else {
-        UnicodeWidthStr::width(printable_grapheme(text))
+    match text.as_bytes() {
+        [b'\t'] => tab - cell.get() % tab,
+        // one ASCII byte: printable, or a control shown as one U+FFFD
+        [byte] if byte.is_ascii() => 1,
+        _ => UnicodeWidthStr::width(printable_grapheme(text)),
     }
 }
 
@@ -80,6 +82,9 @@ pub struct GraphemeSpan {
 pub struct RopeGraphemes<'a> {
     text: RopeSlice<'a>,
     cursor: GraphemeCursor,
+    /// The next cluster's start; the segmenter's cursor is moved there
+    /// only when it is needed (one-byte clusters skip it).
+    at: usize,
     chunk: &'a str,
     chunk_start: usize,
     cell: DisplayColumn,
@@ -99,6 +104,7 @@ impl<'a> RopeGraphemes<'a> {
         Self {
             text,
             cursor: GraphemeCursor::new(0, text.len_bytes(), true),
+            at: 0,
             chunk,
             chunk_start,
             cell,
@@ -118,20 +124,30 @@ impl<'a> Iterator for RopeGraphemes<'a> {
     type Item = (GraphemeSpan, Cow<'a, str>);
 
     fn next(&mut self) -> Option<Self::Item> {
-        let start = self.cursor.cur_cursor();
+        let start = self.at;
         if start == self.text.len_bytes() {
             return None;
+        }
+        if start >= self.chunk_start + self.chunk.len() {
+            let (chunk, offset, _, _) = self.text.chunk_at_byte(start);
+            self.chunk = chunk;
+            self.chunk_start = offset;
+        }
+        if let Some(end) = self.ascii_boundary(start) {
+            self.at = end;
+            return Some(self.emit(start, end));
+        }
+        if self.cursor.cur_cursor() != start {
+            self.cursor.set_cursor(start);
         }
         let end = loop {
             match self.cursor.next_boundary(self.chunk, self.chunk_start) {
                 Ok(Some(end)) => break end,
                 Ok(None) => return None,
-                Err(GraphemeIncomplete::NextChunk) => {
-                    let next = self.chunk_start + self.chunk.len();
-                    let (chunk, offset, _, _) = self.text.chunk_at_byte(next);
-                    self.chunk = chunk;
-                    self.chunk_start = offset;
-                }
+                // the cluster may run past this chunk: the segmenter
+                // resumed across chunks miscounts a flag split between
+                // them, so the cluster is found on contiguous text
+                Err(GraphemeIncomplete::NextChunk) => return Some(self.across_chunks(start)),
                 Err(GraphemeIncomplete::PreContext(end)) => {
                     let (chunk, offset, _, _) = self.text.chunk_at_byte(end - 1);
                     self.cursor.provide_context(&chunk[..end - offset], offset);
@@ -139,6 +155,70 @@ impl<'a> Iterator for RopeGraphemes<'a> {
                 Err(other) => unreachable!("forward grapheme traversal: {other:?}"),
             }
         };
+        self.at = end;
+        Some(self.emit(start, end))
+    }
+}
+
+impl<'a> RopeGraphemes<'a> {
+    /// The end of a one-byte cluster at `start`: an ASCII byte followed
+    /// by another ASCII byte in the same chunk (or by the end of the
+    /// text) always ends a cluster, except CR before LF (UAX #29: no
+    /// ASCII character extends, joins or prepends). `None` sends the
+    /// segmenter. Most source text never reaches it.
+    fn ascii_boundary(&self, start: usize) -> Option<usize> {
+        let bytes = self.chunk.as_bytes();
+        let at = start.checked_sub(self.chunk_start)?;
+        let first = *bytes.get(at)?;
+        if !first.is_ascii() {
+            return None;
+        }
+        let next = match bytes.get(at + 1) {
+            Some(&next) => Some(next),
+            // the next chunk's first byte, or the end of the text
+            None => self.text.get_byte(start + 1),
+        };
+        match next {
+            Some(next) => {
+                (next.is_ascii() && !(first == b'\r' && next == b'\n')).then_some(start + 1)
+            }
+            None => Some(start + 1),
+        }
+    }
+
+    /// The cluster at `start` when it may run past the current chunk:
+    /// found by the segmenter on the text from `start` through as many
+    /// following chunks as it takes to see the cluster end. `start` is a
+    /// boundary, so nothing before it decides the cluster. Allocates, but
+    /// only for a cluster at a chunk's end that the one-byte path does
+    /// not take.
+    fn across_chunks(&mut self, start: usize) -> (GraphemeSpan, Cow<'a, str>) {
+        let len = self.text.len_bytes();
+        let mut window = self.chunk_start + self.chunk.len();
+        let end = loop {
+            if window < len {
+                let (chunk, offset, _, _) = self.text.chunk_at_byte(window);
+                window = offset + chunk.len();
+            }
+            let text = self.text.byte_slice(start..window).to_string();
+            let first = text.graphemes(true).next().map_or(0, str::len);
+            if start + first < window || window == len {
+                break start + first;
+            }
+        };
+        self.at = end;
+        // a new cursor: the old one is mid-resumption at the chunk's end
+        self.cursor = GraphemeCursor::new(end, len, true);
+        if end < len {
+            let (chunk, offset, _, _) = self.text.chunk_at_byte(end);
+            self.chunk = chunk;
+            self.chunk_start = offset;
+        }
+        self.emit(start, end)
+    }
+
+    /// The cluster `start..end`, placed at the current cell.
+    fn emit(&mut self, start: usize, end: usize) -> (GraphemeSpan, Cow<'a, str>) {
         let text = if start >= self.chunk_start && end <= self.chunk_start + self.chunk.len() {
             // fast path: borrow straight out of the current chunk
             Cow::Borrowed(&self.chunk[start - self.chunk_start..end - self.chunk_start])
@@ -156,33 +236,16 @@ impl<'a> Iterator for RopeGraphemes<'a> {
             width,
         };
         self.cell += width;
-        Some((span, text))
+        (span, text)
     }
 }
 
-/// A glyph's intersection with the visible cell window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CellClip {
-    /// Leftmost visible cell, relative to the window origin.
-    pub x: usize,
-    /// Visible cell count (a partially clipped wide glyph's cells).
-    pub width: usize,
-    /// The whole cluster is visible — false means the renderer must use
-    /// styled blanks, never half a glyph.
-    pub complete: bool,
-}
-
-/// Clip one grapheme span to `[origin, origin+width)`. `None` when the
-/// cluster occupies no cell in the window (zero-width or fully outside).
-pub fn clip(span: GraphemeSpan, origin: DisplayColumn, width: usize) -> Option<CellClip> {
-    let left = span.cell.get().max(origin.get());
-    let end = span.cell.get() + span.width;
-    let right = end.min(origin.get().saturating_add(width));
-    (left < right).then(|| CellClip {
-        x: left - origin.get(),
-        width: right - left,
-        complete: left == span.cell.get() && right == end,
-    })
+/// Clip one grapheme span to `[origin, origin+width)` (the proved
+/// `strop_kernel::viewport::clip`). `None` when the cluster occupies no
+/// cell in the window (zero-width or fully outside); a cluster that is not
+/// `complete` is drawn as styled blanks, never half a glyph.
+pub fn clip(span: GraphemeSpan, origin: DisplayColumn, width: usize) -> Option<Clip> {
+    strop_kernel::viewport::clip(span.cell.get(), span.width, origin.get(), width)
 }
 
 /// A laid-out line: grapheme spans in order.
@@ -276,6 +339,103 @@ mod tests {
         assert_eq!(LineLayout::build("x\tZ", 300).cell_at_byte(2).get(), 300);
     }
 
+    /// Every ASCII byte but the tab takes the one cell its printable
+    /// form takes.
+    #[test]
+    fn an_ascii_byte_is_one_cell() {
+        for byte in 0u8..128 {
+            let text = (byte as char).to_string();
+            if byte != b'\t' {
+                assert_eq!(
+                    grapheme_width(&text, DisplayColumn::new(0), 4),
+                    UnicodeWidthStr::width(printable_grapheme(&text)),
+                    "{byte:#x}"
+                );
+            }
+        }
+    }
+
+    /// The one-byte fast path agrees with the segmenter: every cluster
+    /// of seeded random text, across rope chunks, is the cluster
+    /// `unicode-segmentation` finds; flags (regional indicators, alone and
+    /// paired, after a prepend) included.
+    #[test]
+    fn rope_clusters_are_the_segmenters_clusters() {
+        const PIECES: &[&str] = &[
+            "a",
+            "Z",
+            " ",
+            "\t",
+            "\r",
+            "\n",
+            "\r\n",
+            "\u{1}",
+            "e\u{301}",
+            "\u{301}",
+            "\u{200d}",
+            "🧑\u{200d}🚀",
+            "🇩🇪",
+            "🇩",
+            "界",
+            "\u{600}",
+            "\u{903}",
+            "\u{fe0f}",
+            "~",
+            "é",
+        ];
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        for _ in 0..300 {
+            let mut text = String::new();
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let pieces = (seed % 3000) as usize;
+            for _ in 0..pieces {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                text.push_str(PIECES[(seed % PIECES.len() as u64) as usize]);
+            }
+            let rope = ropey::Rope::from_str(&text);
+            let got: Vec<(usize, String)> = RopeGraphemes::new(rope.slice(..), 4)
+                .map(|(span, cluster)| (span.byte, cluster.into_owned()))
+                .collect();
+            let want: Vec<(usize, String)> = text
+                .grapheme_indices(true)
+                .map(|(byte, cluster)| (byte, cluster.to_owned()))
+                .collect();
+            assert_eq!(got, want, "{text:?}");
+        }
+    }
+
+    /// A flag whose two halves land in different rope chunks is one
+    /// cluster, whatever came before it.
+    #[test]
+    fn a_flag_split_between_rope_chunks_is_one_cluster() {
+        for before in ["~\u{903}", "a", "\u{600}", "🇩🇪", "🇩", "e\u{301}"] {
+            for lead in [700, 1500] {
+                let left = format!("{}{before}🇩", "a".repeat(lead));
+                let right = format!("🇪🇩🇪x{}", "b".repeat(700));
+                let mut rope = ropey::Rope::from_str(&left);
+                rope.append(ropey::Rope::from_str(&right));
+                let text = format!("{left}{right}");
+                assert_eq!(rope.to_string(), text);
+                // the seam is a chunk boundary inside the flag
+                let mut at = 0;
+                let seam = rope.chunks().any(|chunk| {
+                    at += chunk.len();
+                    at == left.len()
+                });
+                assert!(seam, "{before:?} {lead}: the flag is not split");
+                let got: Vec<String> = RopeGraphemes::new(rope.slice(..), 4)
+                    .map(|(_, cluster)| cluster.into_owned())
+                    .collect();
+                let want: Vec<&str> = text.graphemes(true).collect();
+                assert_eq!(got, want, "{before:?} {lead}");
+            }
+        }
+    }
+
     #[test]
     fn rope_chunk_boundaries_preserve_extended_clusters() {
         let text = format!("{}e{}\t界🧑‍🚀Z", "a".repeat(997), "\u{301}".repeat(2000));
@@ -315,7 +475,7 @@ mod tests {
         };
         assert_eq!(
             clip(span, DisplayColumn::new(5), 4),
-            Some(CellClip {
+            Some(Clip {
                 x: 0,
                 width: 1,
                 complete: false
@@ -323,7 +483,7 @@ mod tests {
         );
         assert_eq!(
             clip(span, DisplayColumn::new(3), 2),
-            Some(CellClip {
+            Some(Clip {
                 x: 1,
                 width: 1,
                 complete: false
@@ -331,7 +491,7 @@ mod tests {
         );
         assert_eq!(
             clip(span, DisplayColumn::new(3), 3),
-            Some(CellClip {
+            Some(Clip {
                 x: 1,
                 width: 2,
                 complete: true

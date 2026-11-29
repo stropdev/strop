@@ -23,7 +23,7 @@ mod margins;
 mod status;
 
 pub(crate) use list::{painted as list_painted, ListLayout};
-pub(crate) use margins::{blame_blank, blame_spans, sidebar_row_spans};
+pub(crate) use margins::{blame_cell, sidebar_row_spans};
 pub(crate) use status::painted as status_painted;
 
 /// The diff view's adapter: row `row` of a diff surface as a block row.
@@ -77,12 +77,16 @@ pub(crate) fn painted<'a>(
         }
         DiffRow::HunkHeader(hunk) => Painted::band(
             t,
-            gutter::jump(t, gutter_cells, &gutter::pair_jump(gutter_cells)),
+            gutter::Cells::Spans(gutter::jump(
+                t,
+                gutter_cells,
+                &gutter::pair_jump(gutter_cells),
+            )),
             diff_line::hunk_header(t, hunk),
             text_cells,
         ),
         DiffRow::Line(line) => Painted {
-            gutter: gutter::pair(t, line, cursor, gutter_cells),
+            gutter: gutter::Cells::Spans(gutter::pair(t, line, cursor, gutter_cells)),
             row_bg: diff_line::origin_bg(t, line.origin),
             line: Some((line, hunks.emphasis(row))),
             ..Default::default()

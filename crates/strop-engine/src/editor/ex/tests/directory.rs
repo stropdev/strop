@@ -87,7 +87,7 @@ fn buffer_names_are_shown_relative_to_the_new_root() {
     let (_dir, one, two, mut e) = two_projects();
     std::fs::write(two.join("b.txt"), "beta\n").unwrap();
     e.open_fixture(&two.join("b.txt")).unwrap();
-    let label = |e: &Editor| e.doc(e.current()).label(&e.cwd);
+    let label = |e: &Editor| e.doc(e.current()).label(&e.cwd).into_owned();
     assert_eq!(label(&e), two.join("b.txt").display().to_string());
     cd(&mut e, "../two");
     assert_eq!(label(&e), "b.txt");

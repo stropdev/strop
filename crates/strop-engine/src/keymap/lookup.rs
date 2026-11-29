@@ -385,6 +385,17 @@ pub fn compat_report() -> String {
             row.strop
         ));
     }
+    out.push_str(
+        "\n## Search patterns\n\nSearch keeps Vim's pattern syntax but runs on Rust's regex \
+         engine, for speed.\nThese patterns are read differently; everything else matches \
+         Neovim.\n\n",
+    );
+    for row in super::missing::PATTERNS {
+        out.push_str(&format!(
+            "- `{}` — Neovim: {}. strop: {}.\n",
+            row.pattern, row.neovim, row.strop
+        ));
+    }
     out
 }
 

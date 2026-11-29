@@ -9,3 +9,6 @@ import Kernel.Generation
 import Kernel.Intervals
 import Kernel.Layout
 import Kernel.Lines
+import Kernel.Rank
+import Kernel.Tabline
+import Kernel.Viewport

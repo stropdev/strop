@@ -7,7 +7,9 @@
 //! caller of the kernel module; flows hold a `Cache<V>` and never look at a
 //! slot.
 //!
-//! One owner, on the event-loop thread: no locks, nothing here blocks.
+//! One owner at a time, and nothing here blocks: the symbol store's on the
+//! event-loop thread, the gutter bases' on the hunk workers in turn, behind
+//! the mutex the event loop never takes.
 
 use strop_kernel::cache::{self, Slot};
 

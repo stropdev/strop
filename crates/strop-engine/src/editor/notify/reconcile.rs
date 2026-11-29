@@ -434,7 +434,7 @@ impl Editor {
                     // The baseline already covers this observation — an
                     // own-save receipt or a duplicate hint. Nothing to do.
                 } else {
-                    let label = self.doc(key.document).label(&self.cwd);
+                    let label = self.doc(key.document).label(&self.cwd).into_owned();
                     let readonly = self.doc(key.document).buf.readonly;
                     let mut replacement = opened.document;
                     replacement.buf.readonly = readonly;

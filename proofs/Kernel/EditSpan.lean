@@ -14,6 +14,13 @@ functions (no model in between):
   collection view excerpts and completion journal windows map through it.
 - `map_span_keeps_order`: two ordered spans stay ordered through any edit that
   does not straddle the second one's start, so excerpts never come to overlap.
+- `map_span_closed_spec`: a symbol's extent maps its start as an anchor and
+  its end as the byte before it plus one, never past where the end goes and
+  never before the start (`closedSpec`).
+- `map_span_closed_keeps_order`: an extent stays ordered, an extent that
+  ended at or before another one's start still ends at or before where that
+  start goes, and text typed right after the last byte stays outside. The
+  breadcrumb and the `Space s` scope map their spans through it.
 - `keep_disjoint_spec`: the multicursor plan filter keeps a range exactly when
   it starts at or after the end of every range kept before it, and the kept
   non-empty ranges form a batch `validate_batch` accepts (`BatchOk`).
@@ -271,5 +278,55 @@ theorem keep_disjoint_spec (len : Nat) (ranges : Slice (Usize × Usize)) (keep :
   apply WP.spec_mono (keep_disjoint_loop_spec ranges keep hlen (fun r hr => (hin r hr).1))
   intro out hg
   exact ⟨ hg, greedy_batchOk len ranges.val out.val hg hin ⟩
+
+/-! ## A symbol's extent through one edit -/
+
+/-- Where `map_span_closed` sends the extent `a..b` through an edit `s..e`
+→ `s..ne`. -/
+def closedSpec (a b s e ne : Nat) : Nat × Nat :=
+  if b ≤ a then (mapSpec a s e ne, mapSpec a s e ne)
+  else (mapSpec a s e ne,
+    max (min (min (mapSpec (b - 1) s e ne + 1) Usize.max) (mapSpec b s e ne)) (mapSpec a s e ne))
+
+theorem closedSpec_fst (a b s e ne : Nat) : (closedSpec a b s e ne).1 = mapSpec a s e ne := by
+  unfold closedSpec; split <;> rfl
+
+attribute [local step] map_position_spec
+attribute [local scalar_tac_simps] saturating_add_val
+
+/-- `map_span_closed` computes `closedSpec`, for every input. -/
+theorem map_span_closed_spec (a b s e ne : Usize) :
+    editmap.map_span_closed a b s e ne ⦃ r =>
+      r.1.val = (closedSpec a.val b.val s.val e.val ne.val).1 ∧
+      r.2.val = (closedSpec a.val b.val s.val e.val ne.val).2 ⦄ := by
+  unfold editmap.map_span_closed
+  repeat' (first | simp only [bind_ok, WP.spec_ok, lift] | split | step)
+  all_goals simp only [closedSpec, saturating_add_val] at *
+  all_goals (try split_ifs) <;> (try dsimp only) <;> scalar_tac
+
+/-- An extent stays ordered; one that ended at or before `c` ends at or
+before where `c` goes, so extents that did not overlap still do not; and text
+typed right after the last byte stays outside. -/
+theorem map_span_closed_keeps_order (a b s e ne : Usize) (hab : a.val ≤ b.val)
+    (hsn : s.val ≤ ne.val) :
+    editmap.map_span_closed a b s e ne ⦃ r =>
+      r.1.val ≤ r.2.val ∧
+      (∀ c d : Nat, b.val ≤ c → r.2.val ≤ (closedSpec c d s.val e.val ne.val).1) ∧
+      (s.val = e.val → e.val = b.val → a.val < b.val → r.2.val = b.val) ⦄ := by
+  apply WP.spec_mono (map_span_closed_spec a b s e ne)
+  rintro r ⟨ h1, h2 ⟩
+  have hs : s.val ≤ Usize.max := by scalar_tac
+  have hb : b.val ≤ Usize.max := by scalar_tac
+  have hab' := mapSpec_monotone (s := s.val) (oe := e.val) (ne := ne.val) hsn hs hab
+  refine ⟨ ?_, fun c d hc => ?_, fun he hb' hlt => ?_ ⟩
+  · rw [h1, h2]; unfold closedSpec; split <;> omega
+  · have hbc := mapSpec_monotone (s := s.val) (oe := e.val) (ne := ne.val) hsn hs hc
+    have hac := mapSpec_monotone (s := s.val) (oe := e.val) (ne := ne.val) hsn hs (Nat.le_trans hab hc)
+    rw [h2, closedSpec_fst]; unfold closedSpec
+    split <;> omega
+  · rw [h2]; unfold closedSpec
+    simp only [show ¬ b.val ≤ a.val by omega, ↓reduceIte]
+    unfold mapSpec
+    split_ifs <;> omega
 
 end Strop.Kernel

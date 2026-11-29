@@ -5,8 +5,10 @@
 //! R9/R6: every job owns a ticket; results land through
 //! `git_memory::jobs` handlers which validate ownership first.
 
+pub(crate) mod bases;
 mod file_list;
 pub(crate) mod graph;
+pub(crate) mod gutter;
 mod history;
 pub mod hunk_set;
 mod jobs;
@@ -14,6 +16,7 @@ mod line_maps;
 pub mod log_text;
 mod presentation;
 mod sidebar;
+pub(crate) use bases::GutterBases;
 pub use file_list::{file_row_text, FilesRow, PreparedFiles};
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use history::publish_rows as publish_log_rows;

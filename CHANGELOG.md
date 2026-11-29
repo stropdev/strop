@@ -2,6 +2,35 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## 0.79.0 — 2026-11-29
+
+### Changed
+
+- **Search runs on Rust's regex engine.** You still type Vim patterns (`\(…\)`, `\|`, `\<word\>`, `\{n,m}`, `\zs`, smartcase), but every pattern is now fast: a regex whose only match is on the last line of a 500 MB file is found in about 0.7 s, and no pattern can hang the editor or hit a "too complex" limit. Back-references inside a search pattern (`\(\w\+\) \1`) are refused with a clear message; `\1` in `:s` replacements still works. `strop compat` and the help list the few patterns strop reads differently from Neovim: an empty first alternative wins, a repeat stops at an empty pass, and word boundaries and case folding follow Unicode.
+
+### Performance
+
+- **Drawing:** screens draw about twice as fast. Text is painted straight into the terminal grid, and an unchanged file, prose, blame or split view allocates no memory for its panes. With the finder, project search or a symbol list open, the panes hidden behind it are no longer drawn.
+- **Typing in a git repository:** the change markers refresh on one background worker that keeps git's index and base texts between edits, instead of starting a new thread and re-reading the index on every keystroke: about 1 ms instead of over 100 ms in a 100,000-file repository.
+- **Git status:** `<space>gg` opens about three times faster on large repositories. Lines are counted only for the files that changed, so the tree is scanned once.
+- **File finder:** ranking runs across several threads, so each key in a 100,000-file tree settles about three times faster, in exactly the same order as before.
+- **Commit log:** a long history no longer slows every redraw of the log.
+- **Search after paste:** pressing Enter after pasting a search into a very large file is about three times faster.
+
+### Fixed
+
+- **Flag emoji** always show as one character, even where a very large file's text is split internally between two chunks.
+
+### Proofs
+
+- Scrolling, the picker's list window and clipping wide characters at the screen edge now go through proved viewport geometry. The finder's parallel ranking merges through a proved rule: ranking in chunks gives exactly the single-pass order.
+- The tab line's fit is proved: the current tab page always shows with its name, and the row never runs past the screen.
+- Symbol scopes (the breadcrumb and `<space>s`) keep their extents through edits by a proved rule, and the git gutter's sign rows are clamped by a proved function.
+
+### Compatibility
+
+- Full session replay uses editor semantics version 15. Replay a 0.78 recording with 0.78, or record it again.
+
 ## 0.78.0 — 2026-11-28
 
 ### Performance

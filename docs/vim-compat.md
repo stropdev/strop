@@ -426,3 +426,15 @@ Neovim binds these; strop uses the key for something else.
 - Visual: `S` — Neovim: change the selected lines. strop: wrap the selection in a pair (`C` and `R` change lines).
 - Visual: `ctrl-c` — Neovim: leave Visual. strop: toggle comments on the selected lines (`Esc` leaves).
 - Insert: `ctrl-e ctrl-y` — Neovim: insert the character below or above. strop: dismiss or accept the completion menu.
+
+## Search patterns
+
+Search keeps Vim's pattern syntax but runs on Rust's regex engine, for speed.
+These patterns are read differently; everything else matches Neovim.
+
+- `\1 … \9` — Neovim: matches the text the group matched (a back-reference). strop: refused: back-references are not supported in search; `\1` in a `:s` replacement still works.
+- `a\{-} x*\|y \(\)\|a` — Neovim: keeps looking for a non-empty match at the same place. strop: the first choice wins, even when it matches nothing (`a\{-}` on `aaa` matches empty).
+- `\(\|k\)* \(\)*` — Neovim: a pass of a repeat that matches nothing tries the next choice. strop: the repeat ends there and keeps its group (`\(\|k\)*` stops before `k`).
+- `\< \> * #` — Neovim: word characters come from 'iskeyword'. strop: Unicode word characters: letters, digits, marks and connector punctuation; `²` `½` `Ⅷ` are not word characters.
+- `\c, smart case` — Neovim: folds each character to lower case. strop: Unicode simple case folding: `k` also matches the Kelvin sign `K`, `s` matches `ſ`, `σ` matches `ς`.
+- `\_$\_s \v$.` — Neovim: a `$` with more pattern after it is not a line end before a carriage return that has no line feed after it. strop: it is a line end there too (a `$` that ends the pattern is exact).

@@ -30,6 +30,8 @@ mod echo;
 mod echo_tests;
 mod field;
 pub(crate) mod file_name;
+#[cfg(test)]
+mod frame_alloc_tests;
 pub(crate) mod frame_capture;
 #[cfg(test)]
 mod frame_tests;
@@ -119,15 +121,24 @@ pub fn render(editor: &Editor, frame: &mut Frame) {
     // One style table per frame (0088 §2): built here, borrowed below.
     let t = Tokens::new(editor.theme());
 
-    // pane geometry (heights feed the vertical viewport, widths the
-    // horizontal origin) is decided per pane inside render_panes —
-    // the full-area numbers were wrong in splits (0031 R6)
-    let pane_area = buffer::render_panes(editor, &t, frame, area);
-    tabline::render(editor, &t, frame, area);
-    // The welcome card is part of the pane layer: every card, the echo
-    // row and the statusline paint over it, never the reverse.
-    render_welcome(editor, &t, frame);
-    echo::render(editor, &t, frame, area, pane_area);
+    let pane_area = buffer::active_area(editor, area);
+    // A picker that owns the frame clears every cell of the pane layer:
+    // painting it would be erased unseen (RFC 2026-11-28 D8).
+    let covered = editor.picker().is_some_and(|glue| {
+        picker::cleared(area, glue.picker.kind)
+            .is_some_and(|cleared| covers(cleared, buffer::layer_bounds(editor, area)))
+    });
+    if !covered {
+        // pane geometry (heights feed the vertical viewport, widths the
+        // horizontal origin) is decided per pane inside render_panes —
+        // the full-area numbers were wrong in splits (0031 R6)
+        buffer::render_panes(editor, &t, frame, area);
+        tabline::render(editor, &t, frame, area);
+        // The welcome card is part of the pane layer: every card, the echo
+        // row and the statusline paint over it, never the reverse.
+        render_welcome(editor, &t, frame);
+        echo::render(editor, &t, frame, area, pane_area);
+    }
     statusline::render(editor, &t, frame, area);
     cmdline::render(editor, &t, frame, area);
     let caret = if !cmdline::open(editor) && !editor.terminal_input_active() {
@@ -148,6 +159,18 @@ pub fn render(editor: &Editor, frame: &mut Frame) {
             cell.set_symbol("\u{fffd}");
         }
     }
+}
+
+/// Whether rectangle `a` holds every cell of `b` (the proved
+/// `strop_kernel::viewport::covers`).
+fn covers(a: Rect, b: Rect) -> bool {
+    let cells = |r: Rect| strop_kernel::viewport::Rect {
+        x: usize::from(r.x),
+        y: usize::from(r.y),
+        width: usize::from(r.width),
+        height: usize::from(r.height),
+    };
+    strop_kernel::viewport::covers(cells(a), cells(b))
 }
 
 /// Test-frontend frame boundary: the admitted preparation for this
