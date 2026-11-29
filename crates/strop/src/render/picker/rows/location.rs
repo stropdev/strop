@@ -65,7 +65,7 @@ pub(super) fn location_row(
     let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
     // The row text the query ranked is `{path}:{line}  {source}`: while
     // the path is drawn whole its matched cells line up with it.
-    if whole && place.authority.is_none() && item.text.starts_with(&place.path) {
+    if whole && place.authority.is_none() && item.text.starts_with(place.path.as_ref()) {
         let (dir, name) = file_name::split(&place.path);
         let dir_chars = dir.chars().count();
         let (dir_cols, name_cols) = split_match_cols(match_cols, dir_chars, dir_chars);

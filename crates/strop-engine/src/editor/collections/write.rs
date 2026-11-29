@@ -105,7 +105,9 @@ impl Editor {
             .ok_or(ExcerptRefusal::Chrome)?;
         match self.docs.get(write.source) {
             Some(source) if !source.buf.readonly => Ok(Some(write)),
-            Some(source) => Err(ExcerptRefusal::ReadonlySource(source.label(&self.cwd))),
+            Some(source) => Err(ExcerptRefusal::ReadonlySource(
+                source.label(&self.cwd).into_owned(),
+            )),
             None => Err(ExcerptRefusal::Chrome),
         }
     }

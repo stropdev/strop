@@ -102,8 +102,8 @@ pub(super) fn render_preview(editor: &Editor, t: &Tokens, frame: &mut Frame, are
     // the authority stays whole and the path clips from its start, so
     // the name survives (0088 §2 "File names")
     let label = file_name::Label {
-        authority: title.authority,
-        path: relative_path(editor, &title.path),
+        authority: title.authority.map(Into::into),
+        path: relative_path(editor, &title.path).into(),
     };
     let line = focus_line
         .map(|line| format!(":{line}"))

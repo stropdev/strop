@@ -11,7 +11,9 @@ use ratatui::Frame;
 use strop_core::id::DocumentId;
 use strop_engine::editor::prepare::PreparedView;
 
-use super::paint::{with_scratch, RowPainter};
+use std::fmt::Write as _;
+
+use super::paint::{with_scratch, RowPainter, Scratch};
 use crate::editor::Editor;
 use crate::render::style::Tokens;
 
@@ -48,13 +50,17 @@ pub(super) fn render_title_rule(
     let readonly = document.buf.readonly && !is_terminal;
     // `─ N ` + name + flags + ` ──`: the flags and the rule are reserved
     // before the name clips, so focus, dirty and read-only survive narrow.
-    let flags = format!(
-        "{}{}",
-        if document.buf.is_dirty() { " ●" } else { "" },
-        if readonly { " [RO]" } else { "" }
-    );
-    let number = format!("{} ", index + 1);
-    let fixed = 2 + crate::render::clip::width(&number) + crate::render::clip::width(&flags);
+    const DIRTY: &str = " ●";
+    const READONLY: &str = " [RO]";
+    let dirty = document.buf.is_dirty();
+    let flags = if dirty { cells(DIRTY) } else { 0 } + if readonly { cells(READONLY) } else { 0 };
+    let number = index + 1;
+    // `N ` in cells: its digits and the space
+    let number_cells = number
+        .checked_ilog10()
+        .map_or(1, |digits| digits as usize + 1)
+        + 1;
+    let fixed = 2 + number_cells + flags;
     let outside_workspace = document
         .buf
         .path
@@ -66,7 +72,7 @@ pub(super) fn render_title_rule(
     // muted, the name still bold; a terminal's `term://` identity is one
     // name, clipped from its end.
     let label = if is_terminal {
-        crate::render::file_name::Label::local(name)
+        crate::render::file_name::Label::local(name.as_ref())
     } else {
         crate::render::file_name::Label::parse(&name)
     };
@@ -85,7 +91,7 @@ pub(super) fn render_title_rule(
         ))
     };
     let (dir, leaf) = if is_terminal {
-        ("", label.path.as_str())
+        ("", label.path.as_ref())
     } else {
         crate::render::file_name::split(&label.path)
     };
@@ -99,48 +105,57 @@ pub(super) fn render_title_rule(
     } else {
         (ink, ink.add_modifier(Modifier::BOLD))
     };
-    let mut spans = vec![Span::styled("─ ", border), Span::styled(number, ink)];
-    if let Some(authority) = &label.authority {
-        spans.push(Span::styled(
-            format!("{authority} "),
-            if active {
-                crate::render::file_name::authority_style(t)
-            } else {
-                ink
-            },
-        ));
-    }
-    spans.push(Span::styled(dir.to_owned(), dir_ink));
-    spans.push(Span::styled(leaf.to_owned(), leaf_ink));
-    if document.buf.is_dirty() {
-        spans.push(Span::styled(" ●", Style::default().fg(t.warning)));
-    }
-    if readonly {
-        spans.push(Span::styled(" [RO]", Style::default().fg(t.warning)));
-    }
-    if closes {
-        let used: usize = spans.iter().map(|span| span.width()).sum();
-        let rule = w.saturating_sub(used);
-        if rule > 0 {
-            spans.push(Span::styled(
-                format!(" {}", "─".repeat(rule.saturating_sub(1))),
-                border,
-            ));
-        }
-    }
     let row = Rect {
         y: rect.y.saturating_sub(1),
         height: 1,
         width: rect.width,
         x: rect.x,
     };
-    let cells = frame.buffer_mut();
-    cells.set_style(row, Style::default().bg(t.base));
+    let grid = frame.buffer_mut();
+    grid.set_style(row, Style::default().bg(t.base));
     with_scratch(|scratch| {
+        // the title's runs, and the cells they take as spans would
+        let mut used = 0;
+        let mut run = |scratch: &mut Scratch, text: std::fmt::Arguments<'_>, style: Style| {
+            let start = scratch.text.len();
+            let _ = scratch.text.write_fmt(text);
+            used += Span::raw(&scratch.text[start..]).width();
+            scratch.runs.push((scratch.text.len(), style));
+        };
         scratch.clear();
-        scratch.push_spans(&spans);
-        RowPainter::new(cells, row, 0).fixed(scratch, w, document.indent.width.max(1));
+        run(scratch, format_args!("─ "), border);
+        run(scratch, format_args!("{number} "), ink);
+        if let Some(authority) = &label.authority {
+            let style = if active {
+                crate::render::file_name::authority_style(t)
+            } else {
+                ink
+            };
+            run(scratch, format_args!("{authority} "), style);
+        }
+        run(scratch, format_args!("{dir}"), dir_ink);
+        run(scratch, format_args!("{leaf}"), leaf_ink);
+        let warning = Style::default().fg(t.warning);
+        if dirty {
+            run(scratch, format_args!("{DIRTY}"), warning);
+        }
+        if readonly {
+            run(scratch, format_args!("{READONLY}"), warning);
+        }
+        if closes && used < w {
+            scratch.text.push(' ');
+            for _ in 1..w - used {
+                scratch.text.push('─');
+            }
+            scratch.runs.push((scratch.text.len(), border));
+        }
+        RowPainter::new(grid, row, 0).fixed(scratch, w, document.indent.width.max(1));
     });
+}
+
+/// A static flag's cells.
+fn cells(text: &str) -> usize {
+    crate::render::clip::width(text)
 }
 
 /// The divider glyph at one cell (plans/0104 §6 rule 3): whether a title

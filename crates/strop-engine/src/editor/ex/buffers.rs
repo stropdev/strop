@@ -40,7 +40,7 @@ fn find_buffer(editor: &Editor, arg: &str) -> Result<DocumentId, String> {
     }
     let names: Vec<(DocumentId, String)> = listed_buffers(editor)
         .into_iter()
-        .map(|id| (id, editor.doc(id).label(&editor.cwd)))
+        .map(|id| (id, editor.doc(id).label(&editor.cwd).into_owned()))
         .collect();
     if let Some((id, _)) = names.iter().find(|(_, name)| name == arg) {
         return Ok(*id);

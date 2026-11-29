@@ -8,6 +8,7 @@
 //! always spends the directory first (`clip_start`), so the authority
 //! and the name survive.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use ratatui::style::{Modifier, Style};
@@ -66,15 +67,16 @@ pub(crate) fn spans(path: &str, role: Role, t: &Tokens) -> [Span<'static>; 2] {
 /// A file's display label: an optional authority (`ssh:host`) and the
 /// path it applies to. Built from a structured location whenever the
 /// caller has one; `parse` is for labels that already travelled as text
-/// (a document's `label`, a picker item's text).
+/// (a document's `label`, a picker item's text). It borrows the text it
+/// came from where it can, so a pane title formats nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Label {
-    pub authority: Option<String>,
-    pub path: String,
+pub(crate) struct Label<'a> {
+    pub authority: Option<Cow<'a, str>>,
+    pub path: Cow<'a, str>,
 }
 
-impl Label {
-    pub(crate) fn local(path: impl Into<String>) -> Self {
+impl<'a> Label<'a> {
+    pub(crate) fn local(path: impl Into<Cow<'a, str>>) -> Self {
         Self {
             authority: None,
             path: path.into(),
@@ -86,8 +88,8 @@ impl Label {
     pub(crate) fn from_location(location: &strop_workspace::ResourceLocation, root: &Path) -> Self {
         match location.filesystem.endpoint() {
             Some(endpoint) => Self {
-                authority: Some(format!("ssh:{}", endpoint.host())),
-                path: strop_workspace::directory::display_path(&location.path),
+                authority: Some(format!("ssh:{}", endpoint.host()).into()),
+                path: strop_workspace::directory::display_path(&location.path).into(),
             },
             None => {
                 let relative = location.path.strip_prefix(root).unwrap_or(&location.path);
@@ -98,11 +100,11 @@ impl Label {
 
     /// A canonical `ssh://…/path` label splits into authority and path;
     /// anything else is a local label as written.
-    pub(crate) fn parse(text: &str) -> Self {
+    pub(crate) fn parse(text: &'a str) -> Self {
         match strop_workspace::RemoteFile::parse(text) {
             Ok(file) => Self {
-                authority: Some(format!("ssh:{}", file.endpoint().host())),
-                path: strop_workspace::directory::display_path(file.path()),
+                authority: Some(format!("ssh:{}", file.endpoint().host()).into()),
+                path: strop_workspace::directory::display_path(file.path()).into(),
             },
             Err(_) => Self::local(text),
         }
@@ -121,18 +123,21 @@ impl Label {
     /// file survive), the authority stays whole while anything is left
     /// for the name beside it. An absolute path keeps its leading `/` —
     /// the mark that it lies outside the workspace — ahead of the `…`.
-    pub(crate) fn clipped(&self, cells: usize) -> Self {
+    pub(crate) fn clipped(&self, cells: usize) -> Label<'_> {
         if self.width() <= cells {
-            return self.clone();
+            return Label {
+                authority: self.authority.as_deref().map(Cow::Borrowed),
+                path: Cow::Borrowed(&self.path),
+            };
         }
         let room = cells.saturating_sub(self.authority_width()).max(1);
         let path = match self.path.strip_prefix('/') {
             Some(rest) if room > 2 => format!("/{}", clip_start(rest, room - 1)),
             _ => clip_start(&self.path, room).into_owned(),
         };
-        Self {
-            authority: self.authority.clone(),
-            path,
+        Label {
+            authority: self.authority.as_deref().map(Cow::Borrowed),
+            path: path.into(),
         }
     }
 
@@ -235,7 +240,8 @@ mod tests {
         assert_eq!(clipped.path, "/…/notes.txt");
         assert_eq!(clipped.width(), 20);
         assert_eq!(label.clipped(40), label);
-        let relative = Label::local("crates/strop/src/render/card.rs").clipped(12);
+        let whole = Label::local("crates/strop/src/render/card.rs");
+        let relative = whole.clipped(12);
         assert!(relative.path.starts_with('…'), "{relative:?}");
         assert!(relative.path.ends_with("/card.rs"), "{relative:?}");
         assert_eq!(relative.width(), 12);

@@ -172,10 +172,9 @@ fn folder(editor: &mut Editor) {
 
 /// A steady frame's ceiling (RFC 2026-11-28 D3, #312).
 enum Ceiling {
-    /// A file buffer: its panes allocate `panes` times (nothing but the
-    /// title rules, which format each document's label), the whole frame
-    /// at most [`FRAME`].
-    File { panes: u64 },
+    /// A file buffer: its panes allocate nothing (a split's title rules
+    /// included), the whole frame at most [`FRAME`].
+    File,
     /// A decorated surface: its rows carry their own styled text, at most
     /// [`PER_ROW`] allocations a visible row, and the frame [`FRAME`] more.
     Decorated,
@@ -185,17 +184,15 @@ enum Ceiling {
 const FRAME: u64 = 64;
 /// A decorated row's styled text.
 const PER_ROW: u64 = 16;
-/// Two panes' title rules (`chrome.rs`) format their labels.
-const TITLE_RULES: u64 = 24;
 
 #[test]
 fn a_steady_frame_stays_inside_its_allocation_ceiling() {
     type Scene = fn(&mut Editor);
     let views: [(&str, Scene, Ceiling); 9] = [
-        ("file", |_| {}, Ceiling::File { panes: 0 }),
-        ("prose", prose, Ceiling::File { panes: 0 }),
-        ("blame gutter", blame, Ceiling::File { panes: 0 }),
-        ("split", split, Ceiling::File { panes: TITLE_RULES }),
+        ("file", |_| {}, Ceiling::File),
+        ("prose", prose, Ceiling::File),
+        ("blame gutter", blame, Ceiling::File),
+        ("split", split, Ceiling::File),
         ("help", help, Ceiling::Decorated),
         ("status", status, Ceiling::Decorated),
         ("log", log, Ceiling::Decorated),
@@ -211,7 +208,7 @@ fn a_steady_frame_stays_inside_its_allocation_ceiling() {
             counts.panes, counts.frame
         ));
         let (panes, frame) = match ceiling {
-            Ceiling::File { panes } => (panes, FRAME),
+            Ceiling::File => (0, FRAME),
             Ceiling::Decorated => {
                 let rows = PER_ROW * u64::from(ROWS);
                 (rows, rows + FRAME)

@@ -149,7 +149,7 @@ pub(crate) fn mark_listing(editor: &Editor) -> String {
         let what = if document == current {
             owner.buf.line_text(line).trim_start().to_owned()
         } else {
-            owner.label(&editor.cwd)
+            owner.label(&editor.cwd).into_owned()
         };
         text.push_str(&format!(
             " {name} {:>6} {:>4} {what}\n",
