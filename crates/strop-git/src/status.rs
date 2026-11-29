@@ -124,9 +124,9 @@ pub struct LineStat {
     pub binary: bool,
 }
 
-/// Every changed path's [`LineStat`] on both edges, from one whole-tree
-/// diff per edge — not one diff per entry, so a status of thousands of
-/// files costs two passes.
+/// Every changed path's [`LineStat`] on both edges, from one diff per
+/// edge limited to the paths a status reported — not one diff per entry,
+/// and not a second scan of the whole tree.
 #[derive(Debug, Default)]
 pub struct LineStats {
     staged: HashMap<PathBuf, LineStat>,
@@ -188,6 +188,17 @@ pub struct Branch {
     /// branch's name without its remote, so git creates or reuses the
     /// local branch that tracks it.
     pub switch_to: String,
+}
+
+/// Diff options limited to exactly `paths`: no glob matching, so libgit2
+/// walks only the directories that hold them.
+fn exact_paths(paths: &[&Path]) -> git2::DiffOptions {
+    let mut options = git2::DiffOptions::new();
+    options.disable_pathspec_match(true);
+    for path in paths {
+        options.pathspec(path.as_os_str());
+    }
+    options
 }
 
 fn native(op: &str, error: git2::Error) -> GitError {
@@ -261,32 +272,55 @@ impl Repo {
         })
     }
 
-    /// `+N -M` of every changed path: HEAD against the index, and the
-    /// index against the worktree with untracked files as all added.
-    pub fn line_stats(&self) -> Result<LineStats, GitError> {
-        let head = self
-            .inner
-            .head()
-            .ok()
-            .and_then(|head| head.peel_to_tree().ok());
+    /// `+N -M` of every changed path `tree` lists: HEAD against the index,
+    /// and the index against the worktree with untracked files as all
+    /// added. Each diff is limited to the paths the status reported, so
+    /// the working tree is scanned once (by [`Repo::status`]), not again
+    /// here; a clean tree runs no diff at all (#314).
+    pub fn line_stats(&self, tree: &WorkingTree) -> Result<LineStats, GitError> {
+        let mut staged_paths = Vec::new();
+        let mut worktree_paths = Vec::new();
+        for entry in &tree.entries {
+            if entry.is_directory() {
+                continue; // an untracked directory has no line count
+            }
+            match entry.section {
+                Section::Staged => staged_paths.push(entry.rel.as_path()),
+                Section::Unstaged | Section::Untracked => worktree_paths.push(entry.rel.as_path()),
+                Section::Conflicts => {}
+            }
+        }
+        let mut stats = LineStats::default();
+        if staged_paths.is_empty() && worktree_paths.is_empty() {
+            return Ok(stats);
+        }
         let index = self.inner.index().map_err(|error| native("index", error))?;
-        let staged = self
-            .inner
-            .diff_tree_to_index(head.as_ref(), Some(&index), None)
-            .map_err(|error| native("diff", error))?;
-        let mut options = git2::DiffOptions::new();
-        options
-            .include_untracked(true)
-            .recurse_untracked_dirs(false)
-            .show_untracked_content(true);
-        let worktree = self
-            .inner
-            .diff_index_to_workdir(Some(&index), Some(&mut options))
-            .map_err(|error| native("diff", error))?;
-        Ok(LineStats {
-            staged: stats_of(&staged)?,
-            worktree: stats_of(&worktree)?,
-        })
+        if !staged_paths.is_empty() {
+            let head = self
+                .inner
+                .head()
+                .ok()
+                .and_then(|head| head.peel_to_tree().ok());
+            let mut options = exact_paths(&staged_paths);
+            let staged = self
+                .inner
+                .diff_tree_to_index(head.as_ref(), Some(&index), Some(&mut options))
+                .map_err(|error| native("diff", error))?;
+            stats.staged = stats_of(&staged)?;
+        }
+        if !worktree_paths.is_empty() {
+            let mut options = exact_paths(&worktree_paths);
+            options
+                .include_untracked(true)
+                .recurse_untracked_dirs(false)
+                .show_untracked_content(true);
+            let worktree = self
+                .inner
+                .diff_index_to_workdir(Some(&index), Some(&mut options))
+                .map_err(|error| native("diff", error))?;
+            stats.worktree = stats_of(&worktree)?;
+        }
+        Ok(stats)
     }
 
     /// The branch HEAD names — also for an unborn HEAD, where

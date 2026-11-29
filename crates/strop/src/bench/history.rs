@@ -91,7 +91,7 @@ fn history() -> Vec<u8> {
     out
 }
 
-fn git(dir: &std::path::Path, args: &[&str], stdin: Option<&[u8]>) -> io::Result<()> {
+pub(super) fn git(dir: &std::path::Path, args: &[&str], stdin: Option<&[u8]>) -> io::Result<()> {
     let mut child = Command::new("git")
         .args(args)
         .current_dir(dir)
