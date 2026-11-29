@@ -1618,6 +1618,7 @@ dependencies = [
  "strop-engine",
  "strop-git",
  "strop-grammar",
+ "strop-kernel",
  "strop-lsp",
  "strop-picker",
  "strop-remote",

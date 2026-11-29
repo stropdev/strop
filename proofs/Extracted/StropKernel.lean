@@ -2764,4 +2764,297 @@ def lines.old_span
   then ok none
   else lines.old_span_loop first last regions 0#usize 0#usize 0#usize
 
+/-- [strop_kernel::viewport::least]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 24:0-30:1 -/
+def viewport.least (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a < b
+  then ok a
+  else ok b
+
+/-- [strop_kernel::viewport::rows]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 33:0-35:1
+    Visibility: public -/
+def viewport.rows
+  (top : Std.Usize) (height : Std.Usize) (lines : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let i ← viewport.least top lines
+  let i1 ← lift (core.num.Usize.saturating_add top height)
+  let i2 ← viewport.least i1 lines
+  ok (i, i2)
+
+/-- [strop_kernel::viewport::clamp_top]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 39:0-41:1
+    Visibility: public -/
+def viewport.clamp_top
+  (top : Std.Usize) (height : Std.Usize) (content : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i ← lift (core.num.Usize.saturating_sub content height)
+  viewport.least top i
+
+/-- [strop_kernel::viewport::follow]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 46:0-55:1
+    Visibility: public -/
+def viewport.follow
+  (top : Std.Usize) (selected : Std.Usize) (visible : Std.Usize)
+  (len : Std.Usize) :
+  Result Std.Usize
+  := do
+  let visible1 ← if visible = 0#usize
+                   then ok 1#usize
+                   else ok visible
+  let first ←
+    if selected < top
+    then ok selected
+    else
+      do
+      let i ← selected - top
+      if i >= visible1
+      then let i1 ← selected - visible1
+           i1 + 1#usize
+      else ok top
+  let i ← lift (core.num.Usize.saturating_sub len 1#usize)
+  viewport.least first i
+
+/-- [strop_kernel::viewport::Clip]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 59:0-67:1
+    Visibility: public -/
+structure viewport.Clip where
+  x : Std.Usize
+  width : Std.Usize
+  complete : Bool
+
+/-- [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Clip}::clone]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:9-58:14
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCloneClone.clone
+  (self : viewport.Clip) : Result viewport.Clip := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:9-58:14 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCloneClone : core.clone.Clone viewport.Clip := {
+  clone := viewport.Clip.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::Copy for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:16-58:20 -/
+@[reducible]
+def viewport.Clip.Insts.CoreMarkerCopy : core.marker.Copy viewport.Clip := {
+  cloneInst := viewport.Clip.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::StructuralPartialEq for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31 -/
+@[reducible]
+def viewport.Clip.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq viewport.Clip := {
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Clip> for strop_kernel::viewport::Clip}::eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCmpPartialEqClip.eq
+  (self : viewport.Clip) (other : viewport.Clip) : Result Bool := do
+  if self.complete = other.complete
+  then if self.x = other.x
+       then ok (self.width = other.width)
+       else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Clip> for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:22-58:31 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCmpPartialEqClip : core.cmp.PartialEq viewport.Clip
+  viewport.Clip := {
+  eq := viewport.Clip.Insts.CoreCmpPartialEqClip.eq
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Clip}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:33-58:35
+    Visibility: public -/
+def viewport.Clip.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : viewport.Clip) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:33-58:35 -/
+@[reducible]
+def viewport.Clip.Insts.CoreCmpEq : core.cmp.Eq viewport.Clip := {
+  partialEqInst := viewport.Clip.Insts.CoreCmpPartialEqClip
+  assert_fields_are_eq := viewport.Clip.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Clip}::fmt]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:37-58:42
+    Visibility: public -/
+def viewport.Clip.Insts.CoreFmtDebug.fmt
+  (self : viewport.Clip) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.x
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.width
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.complete
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Clip") (toStr "x")
+    dyn (toStr "width") dyn1 (toStr "complete") dyn2
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Clip}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 58:37-58:42 -/
+@[reducible]
+def viewport.Clip.Insts.CoreFmtDebug : core.fmt.Debug viewport.Clip := {
+  fmt := viewport.Clip.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::viewport::clip]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 71:0-84:1
+    Visibility: public -/
+def viewport.clip
+  (cell : Std.Usize) (width : Std.Usize) (origin : Std.Usize)
+  (columns : Std.Usize) :
+  Result (Option viewport.Clip)
+  := do
+  let left ← if cell > origin
+               then ok cell
+               else ok origin
+  let «end» ← lift (core.num.Usize.saturating_add cell width)
+  let i ← lift (core.num.Usize.saturating_add origin columns)
+  let right ← viewport.least «end» i
+  if left < right
+  then
+    let i1 ← left - origin
+    let i2 ← right - left
+    if left = cell
+    then ok (some { x := i1, width := i2, complete := (right = «end») })
+    else ok (some { x := i1, width := i2, complete := false })
+  else ok none
+
+/-- [strop_kernel::viewport::Rect]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 88:0-93:1
+    Visibility: public -/
+structure viewport.Rect where
+  x : Std.Usize
+  y : Std.Usize
+  width : Std.Usize
+  height : Std.Usize
+
+/-- [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Rect}::clone]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:9-87:14
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCloneClone.clone
+  (self : viewport.Rect) : Result viewport.Rect := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::clone::Clone for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:9-87:14 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCloneClone : core.clone.Clone viewport.Rect := {
+  clone := viewport.Rect.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::Copy for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:16-87:20 -/
+@[reducible]
+def viewport.Rect.Insts.CoreMarkerCopy : core.marker.Copy viewport.Rect := {
+  cloneInst := viewport.Rect.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::marker::StructuralPartialEq for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31 -/
+@[reducible]
+def viewport.Rect.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq viewport.Rect := {
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Rect> for strop_kernel::viewport::Rect}::eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCmpPartialEqRect.eq
+  (self : viewport.Rect) (other : viewport.Rect) : Result Bool := do
+  if self.x = other.x
+  then
+    if self.y = other.y
+    then
+      if self.width = other.width
+      then ok (self.height = other.height)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::PartialEq<strop_kernel::viewport::Rect> for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:22-87:31 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCmpPartialEqRect : core.cmp.PartialEq viewport.Rect
+  viewport.Rect := {
+  eq := viewport.Rect.Insts.CoreCmpPartialEqRect.eq
+}
+
+/-- [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Rect}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:33-87:35
+    Visibility: public -/
+def viewport.Rect.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : viewport.Rect) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::cmp::Eq for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:33-87:35 -/
+@[reducible]
+def viewport.Rect.Insts.CoreCmpEq : core.cmp.Eq viewport.Rect := {
+  partialEqInst := viewport.Rect.Insts.CoreCmpPartialEqRect
+  assert_fields_are_eq := viewport.Rect.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Rect}::fmt]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:37-87:42
+    Visibility: public -/
+def viewport.Rect.Insts.CoreFmtDebug.fmt
+  (self : viewport.Rect) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.x
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.y
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.width
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.height
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "Rect") (toStr "x")
+    dyn (toStr "y") dyn1 (toStr "width") dyn2 (toStr "height") dyn3
+
+/-- Trait implementation: [strop_kernel::viewport::{impl core::fmt::Debug for strop_kernel::viewport::Rect}]
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 87:37-87:42 -/
+@[reducible]
+def viewport.Rect.Insts.CoreFmtDebug : core.fmt.Debug viewport.Rect := {
+  fmt := viewport.Rect.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::viewport::covers]:
+    Source: 'crates/strop-kernel/src/viewport.rs', lines 96:0-106:1
+    Visibility: public -/
+def viewport.covers (a : viewport.Rect) (b : viewport.Rect) : Result Bool := do
+  if b.width = 0#usize
+  then ok true
+  else
+    if b.height = 0#usize
+    then ok true
+    else
+      if a.x <= b.x
+      then
+        if a.y <= b.y
+        then
+          if b.width <= a.width
+          then
+            if b.height <= a.height
+            then
+              let i ← b.x - a.x
+              let i1 ← a.width - b.width
+              if i <= i1
+              then
+                let i2 ← b.y - a.y
+                let i3 ← a.height - b.height
+                ok (i2 <= i3)
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+
 end strop_kernel

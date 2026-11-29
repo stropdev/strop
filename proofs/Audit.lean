@@ -23,7 +23,8 @@ open Lean Elab Command Meta
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- The headline claims (plans/0086 §4, ring 0; plans/0094 §3.1; plans/0099 §3.1;
-plans/0104 §9; plans/0108 D4; plans/0111 D9; line-geometry kernel RFC). -/
+plans/0104 §9; plans/0108 D4; plans/0111 D9; line-geometry kernel RFC;
+measured-performance RFC, 0.79 amendment). -/
 def claims : List Name := [
   ``Strop.Kernel.admission_resource_exact,
   ``Strop.Kernel.admission_stamp_exact,
@@ -88,6 +89,13 @@ def claims : List Name := [
   ``Strop.Kernel.new_line_spec,
   ``Strop.Kernel.old_span_spec,
   ``Strop.Kernel.kept_respects_regions,
+  ``Strop.Kernel.Viewport.rows_spec,
+  ``Strop.Kernel.Viewport.rows_crop,
+  ``Strop.Kernel.Viewport.clamp_top_spec,
+  ``Strop.Kernel.Viewport.follow_spec,
+  ``Strop.Kernel.Viewport.clip_spec,
+  ``Strop.Kernel.Viewport.clip_crop,
+  ``Strop.Kernel.Viewport.covers_spec,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):
