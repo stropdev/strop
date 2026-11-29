@@ -36,10 +36,10 @@ impl Editor {
             review,
         };
         for document in documents {
-            let name = self
-                .docs
-                .get(document)
-                .map_or_else(|| "a closed buffer".to_owned(), |doc| doc.label(&self.cwd));
+            let name = self.docs.get(document).map_or_else(
+                || "a closed buffer".to_owned(),
+                |doc| doc.label(&self.cwd).into_owned(),
+            );
             match self.admit_document_save(document, None, false, false) {
                 Ok(Some(request)) => {
                     batch.pending.insert(request, name);

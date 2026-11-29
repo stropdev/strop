@@ -128,6 +128,11 @@ impl<'a> Iterator for RopeGraphemes<'a> {
         if start == self.text.len_bytes() {
             return None;
         }
+        if start >= self.chunk_start + self.chunk.len() {
+            let (chunk, offset, _, _) = self.text.chunk_at_byte(start);
+            self.chunk = chunk;
+            self.chunk_start = offset;
+        }
         if let Some(end) = self.ascii_boundary(start) {
             self.at = end;
             return Some(self.emit(start, end));
@@ -139,12 +144,10 @@ impl<'a> Iterator for RopeGraphemes<'a> {
             match self.cursor.next_boundary(self.chunk, self.chunk_start) {
                 Ok(Some(end)) => break end,
                 Ok(None) => return None,
-                Err(GraphemeIncomplete::NextChunk) => {
-                    let next = self.chunk_start + self.chunk.len();
-                    let (chunk, offset, _, _) = self.text.chunk_at_byte(next);
-                    self.chunk = chunk;
-                    self.chunk_start = offset;
-                }
+                // the cluster may run past this chunk: the segmenter
+                // resumed across chunks miscounts a flag split between
+                // them, so the cluster is found on contiguous text
+                Err(GraphemeIncomplete::NextChunk) => return Some(self.across_chunks(start)),
                 Err(GraphemeIncomplete::PreContext(end)) => {
                     let (chunk, offset, _, _) = self.text.chunk_at_byte(end - 1);
                     self.cursor.provide_context(&chunk[..end - offset], offset);
@@ -170,12 +173,48 @@ impl<'a> RopeGraphemes<'a> {
         if !first.is_ascii() {
             return None;
         }
-        match bytes.get(at + 1) {
-            Some(&next) => {
+        let next = match bytes.get(at + 1) {
+            Some(&next) => Some(next),
+            // the next chunk's first byte, or the end of the text
+            None => self.text.get_byte(start + 1),
+        };
+        match next {
+            Some(next) => {
                 (next.is_ascii() && !(first == b'\r' && next == b'\n')).then_some(start + 1)
             }
-            None => (start + 1 == self.text.len_bytes()).then_some(start + 1),
+            None => Some(start + 1),
         }
+    }
+
+    /// The cluster at `start` when it may run past the current chunk:
+    /// found by the segmenter on the text from `start` through as many
+    /// following chunks as it takes to see the cluster end. `start` is a
+    /// boundary, so nothing before it decides the cluster. Allocates, but
+    /// only for a cluster at a chunk's end that the one-byte path does
+    /// not take.
+    fn across_chunks(&mut self, start: usize) -> (GraphemeSpan, Cow<'a, str>) {
+        let len = self.text.len_bytes();
+        let mut window = self.chunk_start + self.chunk.len();
+        let end = loop {
+            if window < len {
+                let (chunk, offset, _, _) = self.text.chunk_at_byte(window);
+                window = offset + chunk.len();
+            }
+            let text = self.text.byte_slice(start..window).to_string();
+            let first = text.graphemes(true).next().map_or(0, str::len);
+            if start + first < window || window == len {
+                break start + first;
+            }
+        };
+        self.at = end;
+        // a new cursor: the old one is mid-resumption at the chunk's end
+        self.cursor = GraphemeCursor::new(end, len, true);
+        if end < len {
+            let (chunk, offset, _, _) = self.text.chunk_at_byte(end);
+            self.chunk = chunk;
+            self.chunk_start = offset;
+        }
+        self.emit(start, end)
     }
 
     /// The cluster `start..end`, placed at the current cell.
@@ -318,9 +357,8 @@ mod tests {
 
     /// The one-byte fast path agrees with the segmenter: every cluster
     /// of seeded random text, across rope chunks, is the cluster
-    /// `unicode-segmentation` finds. Regional indicators are left out: a
-    /// flag split across two rope chunks already comes back as two
-    /// clusters, with or without the fast path.
+    /// `unicode-segmentation` finds; flags (regional indicators, alone and
+    /// paired, after a prepend) included.
     #[test]
     fn rope_clusters_are_the_segmenters_clusters() {
         const PIECES: &[&str] = &[
@@ -336,6 +374,8 @@ mod tests {
             "\u{301}",
             "\u{200d}",
             "🧑\u{200d}🚀",
+            "🇩🇪",
+            "🇩",
             "界",
             "\u{600}",
             "\u{903}",
@@ -365,6 +405,34 @@ mod tests {
                 .map(|(byte, cluster)| (byte, cluster.to_owned()))
                 .collect();
             assert_eq!(got, want, "{text:?}");
+        }
+    }
+
+    /// A flag whose two halves land in different rope chunks is one
+    /// cluster, whatever came before it.
+    #[test]
+    fn a_flag_split_between_rope_chunks_is_one_cluster() {
+        for before in ["~\u{903}", "a", "\u{600}", "🇩🇪", "🇩", "e\u{301}"] {
+            for lead in [700, 1500] {
+                let left = format!("{}{before}🇩", "a".repeat(lead));
+                let right = format!("🇪🇩🇪x{}", "b".repeat(700));
+                let mut rope = ropey::Rope::from_str(&left);
+                rope.append(ropey::Rope::from_str(&right));
+                let text = format!("{left}{right}");
+                assert_eq!(rope.to_string(), text);
+                // the seam is a chunk boundary inside the flag
+                let mut at = 0;
+                let seam = rope.chunks().any(|chunk| {
+                    at += chunk.len();
+                    at == left.len()
+                });
+                assert!(seam, "{before:?} {lead}: the flag is not split");
+                let got: Vec<String> = RopeGraphemes::new(rope.slice(..), 4)
+                    .map(|(_, cluster)| cluster.into_owned())
+                    .collect();
+                let want: Vec<&str> = text.graphemes(true).collect();
+                assert_eq!(got, want, "{before:?} {lead}");
+            }
         }
     }
 

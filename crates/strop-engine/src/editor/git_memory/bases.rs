@@ -18,13 +18,13 @@
 //! a commit or checkout moves the blob id, and the id is the key.
 //!
 //! Serials are handed out once and never reused, so a dropped intern table
-//! can only cause misses. Owned by the git workers in turn, behind one
-//! mutex the event loop never takes.
+//! can only cause misses. Owned by the gutter's worker (`gutter.rs`); the
+//! event loop never touches them.
 
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use strop_core::worker::Failure;
 use strop_git::{BlobId, GitError, Gutter, IndexStamp, Repo};
@@ -45,9 +45,6 @@ const TEXT_LIMIT: usize = 64 << 20;
 const INTERNED: usize = 4096;
 /// Open repositories before the table starts over.
 const REPOS: usize = 8;
-
-/// The shared handle the hunk jobs carry.
-pub(crate) type SharedBases = Arc<Mutex<GutterBases>>;
 
 struct Held {
     repo: Repo,
@@ -169,18 +166,6 @@ impl Default for GutterBases {
 }
 
 impl GutterBases {
-    /// Lock for one refresh. A worker that panicked mid-update may have
-    /// left the tables half-written: start over empty rather than serve
-    /// from them.
-    pub(crate) fn lock(shared: &SharedBases) -> std::sync::MutexGuard<'_, GutterBases> {
-        shared.lock().unwrap_or_else(|poisoned| {
-            shared.clear_poison();
-            let mut bases = poisoned.into_inner();
-            *bases = GutterBases::default();
-            bases
-        })
-    }
-
     #[cfg(test)]
     pub(crate) fn reads(&self) -> Reads {
         Reads {

@@ -74,8 +74,9 @@ pub(crate) struct GitWork {
     pub(crate) graph: super::git_memory::graph::GraphState,
     /// A permalink or line history waiting for its buffer's hunk snapshot.
     pub(crate) held: Option<super::git_memory::HeldLines>,
-    /// The gutter's kept bases (#315), shared by the hunk workers only.
-    pub(crate) gutter_bases: super::git_memory::SharedBases,
+    /// The gutter's worker, owning its kept bases (#315); started by the
+    /// first hunk refresh.
+    pub(crate) gutter: Option<super::git_memory::gutter::GutterWorker>,
 }
 
 impl GitWork {

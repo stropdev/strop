@@ -5,14 +5,12 @@
 //! of `a`, which a backtracking engine cannot finish. Past a budget is an
 //! error, like `nav_100k /needle`.
 //!
-//! The literal arrives as one paste, so its figure is the preview and the
-//! jump: typed key by key, this inline editor would also run a
+//! Each pattern arrives as one paste, so its figure is the preview and
+//! the jump: typed key by key, this inline editor would also run a
 //! whole-buffer preview per prefix, which the live editor runs off the
-//! input path and supersedes. This inline editor resolves a paste and
-//! Enter three times (the preview, then twice on Enter) where the live
-//! editor resolves once on its worker and reuses the answer at Enter, so
-//! the regex's budget is held on one resolution, `n` from the top; its
-//! paste and Enter figure is reported beside it.
+//! input path and supersedes. Like the live editor, this one resolves a
+//! paste and Enter once and reuses the answer at Enter, so the regex's
+//! budget holds on paste and Enter as well as on `n` from the top.
 
 use std::io;
 use std::time::Duration;
@@ -73,6 +71,7 @@ pub(super) fn run() -> io::Result<()> {
     regex.report();
     next.report();
     within(&literal, LAST_LINE)?;
+    within(&regex, LAST_LINE)?;
     within(&next, LAST_LINE)
 }
 

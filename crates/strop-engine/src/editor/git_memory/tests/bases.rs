@@ -5,7 +5,6 @@
 use std::process::Command;
 
 use crate::editor::git_memory::bases::Reads;
-use crate::editor::git_memory::GutterBases;
 use crate::editor::test_support::git::{fixture, pump_hunks, settle};
 use crate::editor::Editor;
 use strop_git::Sign;
@@ -20,7 +19,10 @@ fn git(e: &Editor, args: &[&str]) {
 }
 
 fn reads(e: &Editor) -> Reads {
-    GutterBases::lock(&e.git_work.gutter_bases).reads()
+    e.git_work
+        .gutter
+        .as_ref()
+        .map_or_else(Reads::default, |gutter| gutter.reads())
 }
 
 /// The buffer gets a third line and is saved: unstaged on disk and in

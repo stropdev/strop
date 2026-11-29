@@ -138,7 +138,8 @@ pub(super) fn painted(
         }
         CollectionRow::Blank => Painted::blank(gutter_cells),
         CollectionRow::Heading(_) => {
-            let label = crate::render::file_name::Label::parse(&text.to_string());
+            let text = text.to_string();
+            let label = crate::render::file_name::Label::parse(&text);
             let hits = match info.hits {
                 1 => "1 hit".to_owned(),
                 hits => format!("{hits} hits"),

@@ -236,7 +236,7 @@ pub(crate) fn publish_rows(
     let mut columns = before;
     columns.fit(&rows);
     let above = match shown {
-        Some((_, above)) if columns != before => Some(log_text::text(above, columns)),
+        Some((_, above)) if columns.respells(before) => Some(log_text::text(above, columns)),
         _ => None,
     };
     let landed = if let Some(mut text) = above {

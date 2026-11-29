@@ -660,6 +660,7 @@ fn hunk_discard_undoes_byte_exact() {
 }
 
 mod bases;
+mod gutter;
 mod head_lines;
 mod history;
 mod line_selection;

@@ -391,6 +391,7 @@ impl Editor {
                 ) {
                     return;
                 }
+                self.resolve_search_inline(&command, self.all_cursors());
                 // Runtime query errors must be discovered for every
                 // cursor BEFORE dispatch changes last_search, history
                 // or a register.
@@ -504,6 +505,7 @@ impl Editor {
         ) {
             return;
         }
+        self.resolve_search_inline(&command, origin.pane.sels.heads());
         match self.search_line_heads(&line, &command) {
             Ok(heads) => {
                 let mut heads = heads.into_iter();

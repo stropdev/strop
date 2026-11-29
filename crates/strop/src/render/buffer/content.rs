@@ -219,7 +219,7 @@ pub(super) fn paint_content(
             for grapheme in
                 unicode_segmentation::UnicodeSegmentation::graphemes(note.as_str(), true)
             {
-                if is_tab(&grapheme) {
+                if is_tab(grapheme) {
                     let to_stop = tab - (at % tab);
                     for _ in 0..to_stop {
                         expanded.push(' ');

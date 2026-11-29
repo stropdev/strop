@@ -50,7 +50,7 @@ impl Editor {
                                     .unwrap_or_else(|| "unknown".into());
                                 (Some("!"), format!("{} · {phase}", self.doc(i).label(&cwd)))
                             }
-                            None => (None, self.doc(i).label(&cwd)),
+                            None => (None, self.doc(i).label(&cwd).into_owned()),
                         };
                         let badge = badge.map(std::borrow::Cow::Borrowed);
                         Item {
