@@ -398,3 +398,107 @@ fn commit_template_lists_what_is_staged() {
     assert!(text.starts_with("init\n\n# "), "{text}");
     assert!(text.contains("# Amending the last commit.\n"));
 }
+
+/// The counts of every listed entry, from two whole-tree diffs: the
+/// pre-#314 reading, kept here as the oracle the path-limited diffs
+/// must match.
+fn whole_tree_stats(repo: &Repo, tree: &WorkingTree) -> Vec<Option<LineStat>> {
+    let head = repo.inner.head().ok().and_then(|h| h.peel_to_tree().ok());
+    let index = repo.inner.index().unwrap();
+    let staged = repo
+        .inner
+        .diff_tree_to_index(head.as_ref(), Some(&index), None)
+        .unwrap();
+    let mut options = git2::DiffOptions::new();
+    options
+        .include_untracked(true)
+        .recurse_untracked_dirs(false)
+        .show_untracked_content(true);
+    let worktree = repo
+        .inner
+        .diff_index_to_workdir(Some(&index), Some(&mut options))
+        .unwrap();
+    let whole = LineStats {
+        staged: stats_of(&staged).unwrap(),
+        worktree: stats_of(&worktree).unwrap(),
+    };
+    tree.entries
+        .iter()
+        .map(|entry| (!entry.is_directory()).then(|| whole.of(entry)).flatten())
+        .collect()
+}
+
+fn listed_stats(repo: &Repo, tree: &WorkingTree) -> Vec<Option<LineStat>> {
+    let stats = repo.line_stats(tree).unwrap();
+    tree.entries
+        .iter()
+        .map(|entry| (!entry.is_directory()).then(|| stats.of(entry)).flatten())
+        .collect()
+}
+
+/// #314: counting only the listed paths gives every row the count two
+/// whole-tree diffs gave — across both edges, a deletion, a staged
+/// rename, a binary file, a path changed twice, an untracked directory
+/// and a conflict.
+#[test]
+fn listed_path_counts_match_the_whole_tree_diffs() {
+    let (dir, repo) = fixture();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("deep/er")).unwrap();
+    std::fs::write(root.join("deep/er/c.txt"), "1\n2\n3\n").unwrap();
+    std::fs::write(root.join("gone.txt"), "x\n").unwrap();
+    std::fs::write(root.join("conflict.txt"), "base\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "more"]);
+    git(root, &["checkout", "-qb", "side"]);
+    std::fs::write(root.join("conflict.txt"), "side\n").unwrap();
+    git(root, &["commit", "-qam", "side"]);
+    git(root, &["checkout", "-q", "main"]);
+    std::fs::write(root.join("conflict.txt"), "main\n").unwrap();
+    git(root, &["commit", "-qam", "main"]);
+    git(root, &["merge", "side"]);
+    // staged, then changed again on the worktree edge
+    std::fs::write(root.join("a.rs"), "fn a() {}\nfn b2() {}\nfn c() {}\n").unwrap();
+    git(root, &["add", "a.rs"]);
+    std::fs::write(
+        root.join("a.rs"),
+        "fn a() {}\nfn b2() {}\nfn c() {}\nfn d() {}\n",
+    )
+    .unwrap();
+    git(root, &["mv", "b.rs", "moved.rs"]);
+    std::fs::remove_file(root.join("gone.txt")).unwrap();
+    std::fs::write(root.join("deep/er/c.txt"), "1\n3\n4\n5\n").unwrap();
+    std::fs::write(root.join("logo.bin"), b"\0\x01").unwrap();
+    git(root, &["add", "logo.bin"]);
+    std::fs::write(root.join("new.txt"), "a\nb\n").unwrap();
+    std::fs::create_dir_all(root.join("fresh/inner")).unwrap();
+    std::fs::write(root.join("fresh/inner/x.txt"), "x\n").unwrap();
+
+    let tree = repo.status().unwrap();
+    let listed = listed_stats(&repo, &tree);
+    assert_eq!(listed, whole_tree_stats(&repo, &tree), "{:?}", rows(&tree));
+    let stat = |rel: &str, section| {
+        let at = tree
+            .entries
+            .iter()
+            .position(|entry| entry.rel == Path::new(rel) && entry.section == section)
+            .unwrap_or_else(|| panic!("no {rel} in {section:?}: {:?}", rows(&tree)));
+        listed[at]
+    };
+    let lines = |added, deleted| {
+        Some(LineStat {
+            added,
+            deleted,
+            binary: false,
+        })
+    };
+    assert_eq!(stat("a.rs", Section::Staged), lines(1, 1));
+    assert_eq!(stat("a.rs", Section::Unstaged), lines(1, 0));
+    assert_eq!(stat("gone.txt", Section::Unstaged), lines(0, 1));
+    assert_eq!(stat("deep/er/c.txt", Section::Unstaged), lines(2, 1));
+    assert_eq!(stat("moved.rs", Section::Staged), lines(2, 0));
+    assert_eq!(stat("new.txt", Section::Untracked), lines(2, 0));
+    assert!(stat("logo.bin", Section::Staged).is_some_and(|stat| stat.binary));
+    assert_eq!(stat("fresh/", Section::Untracked), None);
+    assert_eq!(stat("conflict.txt", Section::Conflicts), None);
+}

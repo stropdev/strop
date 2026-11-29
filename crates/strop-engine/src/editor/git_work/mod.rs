@@ -74,6 +74,8 @@ pub(crate) struct GitWork {
     pub(crate) graph: super::git_memory::graph::GraphState,
     /// A permalink or line history waiting for its buffer's hunk snapshot.
     pub(crate) held: Option<super::git_memory::HeldLines>,
+    /// The gutter's kept bases (#315), shared by the hunk workers only.
+    pub(crate) gutter_bases: super::git_memory::SharedBases,
 }
 
 impl GitWork {
@@ -266,14 +268,14 @@ impl Editor {
                     }
                 }
                 // the list first; every entry's `+N -M` (0100 §7) after it,
-                // from two whole-tree diffs — a status of thousands of
-                // changed files is not held up by counting them
+                // from two diffs limited to the listed paths — a status of
+                // thousands of changed files is not held up by counting them
                 let counted = tree.clone();
                 let _ = tx.send(GitJob::StatusSnapshot(
                     snapshot_ticket,
                     StatusData { tree, deltas },
                 ));
-                let counts = match repo.line_stats() {
+                let counts = match repo.line_stats(&counted) {
                     Ok(counts) => counts,
                     Err(error) => return failed(git_failure("diff", error)),
                 };

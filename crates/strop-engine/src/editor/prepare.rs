@@ -265,8 +265,11 @@ impl Editor {
             if !terminal_input && rect.height != 0 {
                 if let Some(document) = self.docs.get(pane_doc) {
                     let content_rows = document.buf.last_content_line().saturating_add(1);
-                    let max_top = content_rows.saturating_sub(usize::from(rect.height));
-                    self.panes[index].view_top = self.panes[index].view_top.min(max_top);
+                    self.panes[index].view_top = strop_kernel::viewport::clamp_top(
+                        self.panes[index].view_top,
+                        usize::from(rect.height),
+                        content_rows,
+                    );
                 }
             }
             if index != self.active_pane {
@@ -313,9 +316,10 @@ impl Editor {
             return;
         }
         let buf = &self.doc(pane.doc).buf;
-        let last_line = pane.view_top.saturating_add(rows).min(buf.len_lines());
-        let first = buf.line_start(pane.view_top);
-        let last = buf.line_end(last_line.saturating_sub(1));
+        let (first_line, end_line) =
+            strop_kernel::viewport::rows(pane.view_top, rows, buf.len_lines());
+        let first = buf.line_start(first_line);
+        let last = buf.line_end(end_line.saturating_sub(1));
         self.document_analysis(
             pane.doc,
             first,

@@ -26,11 +26,12 @@ pub(super) fn render_pane(
     let rows = usize::from(area.height);
     let (cur_line, first, last) = {
         let buf = &editor.doc(view.doc).buf;
-        let last_line = view.view_top.saturating_add(rows).min(buf.len_lines());
+        let (first_line, end_line) =
+            strop_kernel::viewport::rows(view.view_top, rows, buf.len_lines());
         (
             buf.line_of(view.cursor),
-            buf.line_start(view.view_top),
-            buf.line_end(last_line.saturating_sub(1)),
+            buf.line_start(first_line),
+            buf.line_end(end_line.saturating_sub(1)),
         )
     };
     let analysis = editor.document_analysis_cached(

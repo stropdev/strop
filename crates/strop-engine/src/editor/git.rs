@@ -12,8 +12,7 @@ use strop_git::{Hunk, Sign};
 use crate::files::FileTarget;
 
 use super::git_memory::{
-    self, git_failure, repo_or_unavailable, GitJob, GitMutation, HunkData, HunkKey, MutationKey,
-    MutationOp,
+    self, GitJob, GitMutation, GutterBases, HunkData, HunkKey, MutationKey, MutationOp,
 };
 use super::transact::ChangeSet;
 use super::Editor;
@@ -185,6 +184,7 @@ impl Editor {
             FileTarget::Local(path) => path.clone(),
             FileTarget::Remote(_) => unreachable!("remote handled above"),
         };
+        let bases = self.git_work.gutter_bases.clone();
         self.launch_git_job(
             "git-hunks",
             "git.hunks",
@@ -196,31 +196,21 @@ impl Editor {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
                 let text = snapshot.to_string();
-                let repo = match repo_or_unavailable(&workdir) {
-                    Ok(repo) => repo,
-                    Err(failure) => {
-                        return Outcome::Failed {
-                            failure,
-                            partial: None,
-                        }
-                    }
-                };
-                let gutter = match repo.gutter(&path, &text) {
-                    Ok(gutter) => gutter,
-                    Err(error) => {
-                        return Outcome::Failed {
-                            failure: git_failure("read gutter", error),
-                            partial: None,
-                        }
-                    }
-                };
-                Outcome::Success(HunkData::new(
-                    gutter.rel,
-                    gutter.unstaged,
-                    gutter.staged,
-                    rows,
-                    gutter.untracked,
-                ))
+                // the kept bases (#315): an unchanged index and unchanged
+                // blobs are served from memory, never re-read
+                match GutterBases::lock(&bases).gutter(&workdir, &path, &text) {
+                    Ok(gutter) => Outcome::Success(HunkData::new(
+                        gutter.rel,
+                        gutter.unstaged,
+                        gutter.staged,
+                        rows,
+                        gutter.untracked,
+                    )),
+                    Err(failure) => Outcome::Failed {
+                        failure,
+                        partial: None,
+                    },
+                }
             },
         );
     }

@@ -10,6 +10,7 @@ publish = false
 strop-engine = { path = "../strop-engine" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
+strop-kernel = { path = "../strop-kernel" }
 strop-terminal = { path = "../strop-terminal" }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }

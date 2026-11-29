@@ -70,13 +70,6 @@ impl GitContext {
     }
 }
 
-pub struct Gutter {
-    pub rel: PathBuf,
-    pub unstaged: Vec<Hunk>,
-    pub staged: Vec<Hunk>,
-    pub untracked: bool,
-}
-
 pub struct Repo {
     pub(crate) inner: git2::Repository,
     pub(crate) workdir: PathBuf,
@@ -146,9 +139,10 @@ impl Repo {
         }
     }
 
-    /// Resolve directory aliases, never the final entry (Git tracks a
-    /// symlink's own name and blob). The workdir from libgit2 is physical.
-    fn rel_path(&self, path: &Path) -> Result<PathBuf, GitError> {
+    /// The repository path of `path`: directory aliases resolved, never
+    /// the final entry (Git tracks a symlink's own name and blob). The
+    /// workdir from libgit2 is physical.
+    pub fn rel_path(&self, path: &Path) -> Result<PathBuf, GitError> {
         let parent = path.parent().ok_or(GitError::OutsideWorkdir)?;
         let name = path.file_name().ok_or(GitError::OutsideWorkdir)?;
         let directory = if parent.is_absolute() {
@@ -211,21 +205,9 @@ impl Repo {
     /// HEAD's content for `path`, distinguishing "not in HEAD's tree"
     /// (Ok(None) — untracked or unborn) from a native failure.
     fn head_content_res(&self, rel: &Path) -> Result<Option<String>, GitError> {
-        let head = match self.inner.head() {
-            Ok(reference) => reference
-                .peel_to_tree()
-                .map_err(|e| GitError::Native(format!("read HEAD: {e}")))?,
-            // an unborn branch has no commits: HEAD knows nothing —
-            // the file is new, not failed
-            Err(error) if error.code() == git2::ErrorCode::UnbornBranch => {
-                return Ok(None);
-            }
-            Err(error) => return Err(GitError::Native(format!("read HEAD: {error}"))),
-        };
-        match head.get_path(rel) {
-            // not in HEAD's tree: untracked — the file is new
-            Err(_) => Ok(None),
-            Ok(entry) => self.blob_utf8(entry.id(), "HEAD").map(Some),
+        match self.head_blob(rel)? {
+            Some(id) => self.blob_text(id, "HEAD").map(Some),
+            None => Ok(None),
         }
     }
 
@@ -239,28 +221,10 @@ impl Repo {
     /// The index's content distinguishing "nothing staged" (Ok(None))
     /// from a native failure. Reloads — never a stale snapshot.
     fn index_content_res(&self, rel: &Path) -> Result<Option<String>, GitError> {
-        let mut index = self
-            .inner
-            .index()
-            .map_err(|e| GitError::Native(format!("open index: {e}")))?;
-        index
-            .read(true)
-            .map_err(|e| GitError::Native(format!("reload index: {e}")))?;
-        match index.get_path(rel, 0) {
-            Some(entry) => self.blob_utf8(entry.id, "index").map(Some),
+        match self.read_index()?.blob(rel) {
+            Some(id) => self.blob_text(id, "index").map(Some),
             None => Ok(None),
         }
-    }
-
-    /// One blob's content as UTF-8; the caller names the edge in the
-    /// error so failures read "index blob: …", never anonymous.
-    fn blob_utf8(&self, id: git2::Oid, edge: &str) -> Result<String, GitError> {
-        let blob = self
-            .inner
-            .find_blob(id)
-            .map_err(|e| GitError::Native(format!("{edge} blob: {e}")))?;
-        String::from_utf8(blob.content().to_vec())
-            .map_err(|_| GitError::Native(format!("{edge} blob is not UTF-8")))
     }
 
     /// True when neither the index nor HEAD knows `path` — the buffer
@@ -319,22 +283,6 @@ impl Repo {
             Some(old) => hunks_from_strings(&old, content, &rel),
             None => Ok(all_add_hunk(content)),
         }
-    }
-
-    /// The native index key and both gutter edges from one resolution.
-    /// Subsequent hunk mutations use this key, not the alias spelling.
-    pub fn gutter(&self, path: &Path, text: &str) -> Result<Gutter, GitError> {
-        let rel = self.rel_path(path)?;
-        let head = self.head_content_res(&rel)?;
-        let index = self.index_content_res(&rel)?;
-        let (unstaged, staged, untracked) =
-            gutter_from_contents(head.as_deref(), index.as_deref(), text, &rel)?;
-        Ok(Gutter {
-            rel,
-            unstaged,
-            staged,
-            untracked,
-        })
     }
 
     /// One file's diff at `sha` vs its first parent, as structured
