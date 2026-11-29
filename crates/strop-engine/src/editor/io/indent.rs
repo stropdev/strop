@@ -13,13 +13,13 @@ impl Editor {
         }
     }
 
-    /// Indent resolution (0051 R08): manual override → confident
-    /// detection → config, decided independently for style and width.
+    /// Indent resolution (0051 R08): manual override → detection →
+    /// config, decided independently for style and width.
     /// Overrides live on the document, so reloads and config refreshes
     /// preserve them; a detected Tab style never dictates a width —
     /// display width falls through to the configured/manual width.
     pub(crate) fn resolve_indent_for(&mut self, document: DocumentId) {
-        use super::super::document::{Detection, IndentSource};
+        use super::super::document::IndentSource;
         let detection = if self.config.indent_detect {
             self.docs.get(document).and_then(|doc| doc.detection)
         } else {
@@ -34,21 +34,24 @@ impl Editor {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
-        let (style, style_source) = match (doc.indent_override.style, detection) {
-            (Some(style), _) => (style, IndentSource::Manual),
-            (None, Some(Detection::Tabs { .. })) => {
-                (crate::config::IndentStyle::Tabs, IndentSource::Detected)
+        use strop_kernel::indent::Verdict;
+        let detected = match detection.map(|detection| detection.verdict) {
+            Some(Verdict::Tabs) => Some((crate::config::IndentStyle::Tabs, None)),
+            Some(Verdict::Spaces { width } | Verdict::SpacesAndTabs { width }) => {
+                Some((crate::config::IndentStyle::Spaces, Some(width as usize)))
             }
-            (None, Some(Detection::Spaces { .. })) => {
-                (crate::config::IndentStyle::Spaces, IndentSource::Detected)
-            }
-            (None, _) => (configured.style, IndentSource::Configured),
+            Some(Verdict::Unknown) | None => None,
         };
-        let (width, width_source) = match (doc.indent_override.width, detection, style_source) {
+        let (style, style_source) = match (doc.indent_override.style, detected) {
+            (Some(style), _) => (style, IndentSource::Manual),
+            (None, Some((style, _))) => (style, IndentSource::Detected),
+            (None, None) => (configured.style, IndentSource::Configured),
+        };
+        let (width, width_source) = match (doc.indent_override.width, detected, style_source) {
             (Some(width), _, _) => (width, IndentSource::Manual),
             // A detected width is meaningful only with the detected
             // spaces style it was measured on.
-            (None, Some(Detection::Spaces { width, .. }), IndentSource::Detected) => {
+            (None, Some((_, Some(width))), IndentSource::Detected) => {
                 (width, IndentSource::Detected)
             }
             (None, _, _) => (configured.width, IndentSource::Configured),

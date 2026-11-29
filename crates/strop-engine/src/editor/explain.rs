@@ -239,33 +239,8 @@ impl Editor {
         }
         match doc.detection {
             None => text.push_str("  detection: disabled (indent_detect = false)\n"),
-            Some(crate::editor::document::Detection::Unknown(reason)) => {
-                let _ = writeln!(
-                    text,
-                    "  detection: unknown — {} (configured fallback applies)",
-                    reason.reason()
-                );
-            }
-            Some(crate::editor::document::Detection::Tabs {
-                evidence,
-                confidence,
-            }) => {
-                let _ = writeln!(
-                    text,
-                    "  detection: tabs — {} confidence ({evidence} evidence lines)",
-                    confidence.label()
-                );
-            }
-            Some(crate::editor::document::Detection::Spaces {
-                width,
-                evidence,
-                confidence,
-            }) => {
-                let _ = writeln!(
-                    text,
-                    "  detection: spaces, width {width} — {} confidence ({evidence} evidence lines)",
-                    confidence.label()
-                );
+            Some(detection) => {
+                let _ = writeln!(text, "  detection: {}", detection.describe());
             }
         }
 
@@ -435,7 +410,7 @@ mod tests {
         assert!(e.head() > 0, "searchable like any buffer");
     }
     /// 0051 R08: the indentation section shows the effective setting,
-    /// per-side provenance, the override, and detection's confidence —
+    /// per-side provenance, the override, and the counts detection read —
     /// and the once-placeholder knobs show real values.
     #[test]
     fn explain_shows_indent_provenance_and_detection() {
@@ -451,8 +426,10 @@ mod tests {
         assert!(text.contains("style detected"), "{text}");
         assert!(text.contains("width manual"), "{text}");
         assert!(text.contains("override: width 8"), "{text}");
-        assert!(text.contains("detection: spaces, width 2"), "{text}");
-        assert!(text.contains("high confidence"), "{text}");
+        assert!(
+            text.contains("detection: spaces 2 — 4 of 4 space-indented lines, 1 step of 2; tabs 0"),
+            "{text}"
+        );
         assert!(text.contains("indent_style = spaces"), "{text}");
         assert!(text.contains("indent_detect = true"), "{text}");
         assert!(text.contains("auto_format = true"), "{text}");

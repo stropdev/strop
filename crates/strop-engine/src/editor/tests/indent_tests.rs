@@ -230,6 +230,7 @@ fn indent_style_override_and_refusal() {
     assert_eq!(indent.width, 4, "width falls back to configured");
     e.feed_text(">>");
     assert_eq!(e.buf().line_text(0), "\tfn f() {");
+    e.feed_text("u");
     e.indent_style_command("auto");
     assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Spaces);
     assert_eq!(e.cur().indent.width, 2, "detection decides again");
@@ -249,7 +250,7 @@ fn override_survives_refresh_and_other_buffers() {
     let other = dir.path().join("other.txt");
     std::fs::write(
         &other,
-        "        eight\n        eight\n        eight\n        eight\n",
+        "eight:\n        eight\n        eight\n        eight\n",
     )
     .unwrap();
     let mut e = Editor::new(Buffer::from_text(
@@ -323,4 +324,45 @@ fn indent_style_ex_command_sets_the_style() {
     e.feed_text(":indent-style\r");
     let selector = e.picker.as_ref().expect("no argument opens the selector");
     assert_eq!(selector.picker.kind, strop_picker::Kind::TabSize);
+}
+
+/// Indent detection RFC: a reload replaces the text and detects again —
+/// the verdict from before the reload does not survive it.
+#[test]
+fn a_reload_detects_the_indentation_again() {
+    let mut e = Editor::new(Buffer::from_text("fn f() {\n  a;\n  b;\n}\n"));
+    e.reresolve_indents();
+    assert_eq!(e.cur().indent.width, 2);
+    let id = e.current();
+    let replacement =
+        crate::editor::document::Document::new(Buffer::from_text("fn f() {\n\ta;\n\tb;\n}\n"));
+    e.publish_source_snapshot(id, replacement).unwrap();
+    assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Tabs);
+    assert_eq!(
+        e.cur().indent.style_source,
+        crate::editor::document::IndentSource::Detected
+    );
+}
+
+/// Indent detection RFC: `:tab-size auto` reads the text as it is now,
+/// not as it was at open.
+#[test]
+fn tab_size_auto_reads_the_text_as_it_is_now() {
+    let mut e = Editor::new(Buffer::from_text("a\nb\nc\n"));
+    e.reresolve_indents();
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Configured
+    );
+    e.feed_text("jI   ");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed_text("jI      ");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    assert_eq!(e.buf().text().to_string(), "a\n   b\n      c\n");
+    e.tab_size_command("auto");
+    assert_eq!(e.cur().indent.width, 3);
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Detected
+    );
 }

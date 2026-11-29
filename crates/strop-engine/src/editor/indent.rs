@@ -246,6 +246,9 @@ impl Editor {
             return;
         };
         doc.indent_override.width = width;
+        if width.is_none() {
+            doc.redetect_indent();
+        }
         self.resolve_indent_for(document);
         self.message = self.indent_status(document);
     }
@@ -260,6 +263,9 @@ impl Editor {
             return;
         };
         doc.indent_override.style = style;
+        if style.is_none() {
+            doc.redetect_indent();
+        }
         self.resolve_indent_for(document);
         self.message = self.indent_status(document);
     }
