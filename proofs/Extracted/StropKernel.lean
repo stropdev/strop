@@ -18,7 +18,39 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
 
+/- You can remove the following line by using the CLI option `-all-computable`: -/
+noncomputable section
+
 namespace strop_kernel
+
+/-- [core::option::{impl core::fmt::Debug for core::option::Option<T>}::fmt]:
+    Source: '/rustc/library/core/src/option.rs', lines 592:15-592:20
+    Name pattern: [core::option::{core::fmt::Debug<core::option::Option<@T>>}::fmt]
+    Visibility: public -/
+@[rust_fun "core::option::{core::fmt::Debug<core::option::Option<@T>>}::fmt"]
+axiom core.option.Option.Insts.CoreFmtDebug.fmt
+  {T : Type _} (fmtDebugInst : core.fmt.Debug T) :
+  Option T → core.fmt.Formatter → Result ((core.result.Result Unit
+    core.fmt.Error) × core.fmt.Formatter)
+
+/-- Trait implementation: [core::option::{impl core::fmt::Debug for core::option::Option<T>}]
+    Source: '/rustc/library/core/src/option.rs', lines 592:15-592:20
+    Name pattern: [core::fmt::Debug<core::option::Option<@T>>] -/
+@[reducible, rust_trait_impl "core::fmt::Debug<core::option::Option<@T>>"]
+def core.option.Option.Insts.CoreFmtDebug {T : Type _} (fmtDebugInst :
+  core.fmt.Debug T) : core.fmt.Debug (Option T) := {
+  fmt := core.option.Option.Insts.CoreFmtDebug.fmt fmtDebugInst
+}
+
+/-- [core::option::{impl core::cmp::PartialEq<core::option::Option<T>> for core::option::Option<T>}::eq]:
+    Source: '/rustc/library/core/src/option.rs', lines 2441:4-2441:38
+    Name pattern: [core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq"]
+axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
+  {T : Type _} (cmpPartialEqInst : core.cmp.PartialEq T T) :
+  Option T → Option T → Result Bool
 
 /-- [strop_kernel::admission::Resource]
     Source: 'crates/strop-kernel/src/admission.rs', lines 9:0-14:1
@@ -1592,6 +1624,972 @@ def generation.index_for_len (len : Std.Usize) : Result (Option Std.U32) := do
   then ok none
   else let i1 ← lift (UScalar.cast .U32 len)
        ok (some i1)
+
+/-- [strop_kernel::indent::Lead]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 27:0-30:1
+    Visibility: public -/
+structure indent.Lead where
+  tabs : Std.U32
+  spaces : Std.U32
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Lead}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:9-26:14
+    Visibility: public -/
+def indent.Lead.Insts.CoreCloneClone.clone
+  (self : indent.Lead) : Result indent.Lead := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:9-26:14 -/
+@[reducible]
+def indent.Lead.Insts.CoreCloneClone : core.clone.Clone indent.Lead := {
+  clone := indent.Lead.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:16-26:20 -/
+@[reducible]
+def indent.Lead.Insts.CoreMarkerCopy : core.marker.Copy indent.Lead := {
+  cloneInst := indent.Lead.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:22-26:31 -/
+@[reducible]
+def indent.Lead.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Lead := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Lead> for strop_kernel::indent::Lead}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:22-26:31
+    Visibility: public -/
+def indent.Lead.Insts.CoreCmpPartialEqLead.eq
+  (self : indent.Lead) (other : indent.Lead) : Result Bool := do
+  if self.tabs = other.tabs
+  then ok (self.spaces = other.spaces)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Lead> for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:22-26:31 -/
+@[reducible]
+def indent.Lead.Insts.CoreCmpPartialEqLead : core.cmp.PartialEq indent.Lead
+  indent.Lead := {
+  eq := indent.Lead.Insts.CoreCmpPartialEqLead.eq
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Lead}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:33-26:35
+    Visibility: public -/
+def indent.Lead.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : indent.Lead) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:33-26:35 -/
+@[reducible]
+def indent.Lead.Insts.CoreCmpEq : core.cmp.Eq indent.Lead := {
+  partialEqInst := indent.Lead.Insts.CoreCmpPartialEqLead
+  assert_fields_are_eq := indent.Lead.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Lead}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:37-26:42
+    Visibility: public -/
+def indent.Lead.Insts.CoreFmtDebug.fmt
+  (self : indent.Lead) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.tabs
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU32) self.spaces
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "Lead") (toStr "tabs")
+    dyn (toStr "spaces") dyn1
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Lead}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 26:37-26:42 -/
+@[reducible]
+def indent.Lead.Insts.CoreFmtDebug : core.fmt.Debug indent.Lead := {
+  fmt := indent.Lead.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::WIDTHS]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 33:0-33:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def indent.WIDTHS : Array Std.U32 4#usize :=
+  Array.make 4#usize [ 8#u32, 4#u32, 3#u32, 2#u32 ]
+
+/-- [strop_kernel::indent::Tally]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 37:0-49:1
+    Visibility: public -/
+structure indent.Tally where
+  tab_led : Std.U32
+  space_led : Std.U32
+  wide : Std.U32
+  steps : Array Std.U32 4#usize
+  off : Array Std.U32 4#usize
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Tally}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:9-36:14
+    Visibility: public -/
+def indent.Tally.Insts.CoreCloneClone.clone
+  (self : indent.Tally) : Result indent.Tally := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:9-36:14 -/
+@[reducible]
+def indent.Tally.Insts.CoreCloneClone : core.clone.Clone indent.Tally := {
+  clone := indent.Tally.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:16-36:20 -/
+@[reducible]
+def indent.Tally.Insts.CoreMarkerCopy : core.marker.Copy indent.Tally := {
+  cloneInst := indent.Tally.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:22-36:31 -/
+@[reducible]
+def indent.Tally.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Tally := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Tally> for strop_kernel::indent::Tally}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:22-36:31
+    Visibility: public -/
+def indent.Tally.Insts.CoreCmpPartialEqTally.eq
+  (self : indent.Tally) (other : indent.Tally) : Result Bool := do
+  if self.tab_led = other.tab_led
+  then
+    if self.space_led = other.space_led
+    then
+      if self.wide = other.wide
+      then
+        let b ←
+          core.array.equality.PartialEqArray.eq core.cmp.PartialEqU32
+            self.steps other.steps
+        if b
+        then
+          core.array.equality.PartialEqArray.eq core.cmp.PartialEqU32 
+            self.off other.off
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Tally> for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:22-36:31 -/
+@[reducible]
+def indent.Tally.Insts.CoreCmpPartialEqTally : core.cmp.PartialEq indent.Tally
+  indent.Tally := {
+  eq := indent.Tally.Insts.CoreCmpPartialEqTally.eq
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Tally}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:33-36:35
+    Visibility: public -/
+def indent.Tally.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : indent.Tally) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:33-36:35 -/
+@[reducible]
+def indent.Tally.Insts.CoreCmpEq : core.cmp.Eq indent.Tally := {
+  partialEqInst := indent.Tally.Insts.CoreCmpPartialEqTally
+  assert_fields_are_eq := indent.Tally.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Tally}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:37-36:42
+    Visibility: public -/
+def indent.Tally.Insts.CoreFmtDebug.fmt
+  (self : indent.Tally) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.tab_led
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.space_led
+  let dyn2 := Dyn.mk _ core.fmt.DebugU32 self.wide
+  let dyn3 :=
+    Dyn.mk _ (Array.Insts.CoreFmtDebug 4#usize core.fmt.DebugU32) self.steps
+  let dyn4 :=
+    Dyn.mk _ (core.fmt.DebugShared (Array.Insts.CoreFmtDebug 4#usize
+      core.fmt.DebugU32)) self.off
+  core.fmt.Formatter.debug_struct_field5_finish f (toStr "Tally") (toStr
+    "tab_led") dyn (toStr "space_led") dyn1 (toStr "wide") dyn2 (toStr "steps")
+    dyn3 (toStr "off") dyn4
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Tally}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 36:37-36:42 -/
+@[reducible]
+def indent.Tally.Insts.CoreFmtDebug : core.fmt.Debug indent.Tally := {
+  fmt := indent.Tally.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::Verdict]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 53:0-64:1
+    Visibility: public -/
+@[discriminant isize]
+inductive indent.Verdict where
+| Unknown : indent.Verdict
+| Tabs : indent.Verdict
+| Spaces : Std.U32 → indent.Verdict
+| SpacesAndTabs : Std.U32 → indent.Verdict
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Verdict}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:9-52:14
+    Visibility: public -/
+def indent.Verdict.Insts.CoreCloneClone.clone
+  (self : indent.Verdict) : Result indent.Verdict := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:9-52:14 -/
+@[reducible]
+def indent.Verdict.Insts.CoreCloneClone : core.clone.Clone indent.Verdict := {
+  clone := indent.Verdict.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:16-52:20 -/
+@[reducible]
+def indent.Verdict.Insts.CoreMarkerCopy : core.marker.Copy indent.Verdict := {
+  cloneInst := indent.Verdict.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:22-52:31 -/
+@[reducible]
+def indent.Verdict.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Verdict := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Verdict> for strop_kernel::indent::Verdict}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:22-52:31
+    Visibility: public -/
+def indent.Verdict.Insts.CoreCmpPartialEqVerdict.eq
+  (self : indent.Verdict) (other : indent.Verdict) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | indent.Verdict.Unknown => ok true
+    | indent.Verdict.Tabs => ok true
+    | indent.Verdict.Spaces __self_0 =>
+      match other with
+      | indent.Verdict.Unknown => ok true
+      | indent.Verdict.Tabs => ok true
+      | indent.Verdict.Spaces __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU32.eq __self_0 __arg1_0)
+      | indent.Verdict.SpacesAndTabs _ => ok true
+    | indent.Verdict.SpacesAndTabs __self_0 =>
+      match other with
+      | indent.Verdict.Unknown => ok true
+      | indent.Verdict.Tabs => ok true
+      | indent.Verdict.Spaces _ => ok true
+      | indent.Verdict.SpacesAndTabs __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU32.eq __self_0 __arg1_0)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Verdict> for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:22-52:31 -/
+@[reducible]
+def indent.Verdict.Insts.CoreCmpPartialEqVerdict : core.cmp.PartialEq
+  indent.Verdict indent.Verdict := {
+  eq := indent.Verdict.Insts.CoreCmpPartialEqVerdict.eq
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Verdict}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:33-52:35
+    Visibility: public -/
+def indent.Verdict.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : indent.Verdict) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:33-52:35 -/
+@[reducible]
+def indent.Verdict.Insts.CoreCmpEq : core.cmp.Eq indent.Verdict := {
+  partialEqInst := indent.Verdict.Insts.CoreCmpPartialEqVerdict
+  assert_fields_are_eq := indent.Verdict.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Verdict}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:37-52:42
+    Visibility: public -/
+def indent.Verdict.Insts.CoreFmtDebug.fmt
+  (self : indent.Verdict) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | indent.Verdict.Unknown => core.fmt.Formatter.write_str f (toStr "Unknown")
+  | indent.Verdict.Tabs => core.fmt.Formatter.write_str f (toStr "Tabs")
+  | indent.Verdict.Spaces __self_0 =>
+    let __self_01 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU32) __self_0
+    core.fmt.Formatter.debug_struct_field1_finish f (toStr "Spaces") (toStr
+      "width") __self_01
+  | indent.Verdict.SpacesAndTabs __self_0 =>
+    let __self_01 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU32) __self_0
+    core.fmt.Formatter.debug_struct_field1_finish f (toStr "SpacesAndTabs")
+      (toStr "width") __self_01
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Verdict}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 52:37-52:42 -/
+@[reducible]
+def indent.Verdict.Insts.CoreFmtDebug : core.fmt.Debug indent.Verdict := {
+  fmt := indent.Verdict.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::Style]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 68:0-71:1
+    Visibility: public -/
+@[discriminant isize]
+inductive indent.Style where
+| Spaces : indent.Style
+| Tabs : indent.Style
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Style}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:9-67:14
+    Visibility: public -/
+def indent.Style.Insts.CoreCloneClone.clone
+  (self : indent.Style) : Result indent.Style := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:9-67:14 -/
+@[reducible]
+def indent.Style.Insts.CoreCloneClone : core.clone.Clone indent.Style := {
+  clone := indent.Style.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:16-67:20 -/
+@[reducible]
+def indent.Style.Insts.CoreMarkerCopy : core.marker.Copy indent.Style := {
+  cloneInst := indent.Style.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:22-67:31 -/
+@[reducible]
+def indent.Style.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Style := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Style> for strop_kernel::indent::Style}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:22-67:31
+    Visibility: public -/
+def indent.Style.Insts.CoreCmpPartialEqStyle.eq
+  (self : indent.Style) (other : indent.Style) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Style> for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:22-67:31 -/
+@[reducible]
+def indent.Style.Insts.CoreCmpPartialEqStyle : core.cmp.PartialEq indent.Style
+  indent.Style := {
+  eq := indent.Style.Insts.CoreCmpPartialEqStyle.eq
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:33-67:35 -/
+@[reducible]
+impl_def indent.Style.Insts.CoreCmpEq : core.cmp.Eq indent.Style := {
+  partialEqInst := indent.Style.Insts.CoreCmpPartialEqStyle
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    indent.Style.Insts.CoreCmpEq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Style}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:37-67:42
+    Visibility: public -/
+def indent.Style.Insts.CoreFmtDebug.fmt
+  (self : indent.Style) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | indent.Style.Spaces => core.fmt.Formatter.write_str f (toStr "Spaces")
+  | indent.Style.Tabs => core.fmt.Formatter.write_str f (toStr "Tabs")
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Style}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 67:37-67:42 -/
+@[reducible]
+def indent.Style.Insts.CoreFmtDebug : core.fmt.Debug indent.Style := {
+  fmt := indent.Style.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::Say]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 75:0-79:1
+    Visibility: public -/
+structure indent.Say where
+  style : Option indent.Style
+  width : Option Std.U32
+  tab : Option Std.U32
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Say}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:9-74:14
+    Visibility: public -/
+def indent.Say.Insts.CoreCloneClone.clone
+  (self : indent.Say) : Result indent.Say := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:9-74:14 -/
+@[reducible]
+def indent.Say.Insts.CoreCloneClone : core.clone.Clone indent.Say := {
+  clone := indent.Say.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:16-74:20 -/
+@[reducible]
+def indent.Say.Insts.CoreMarkerCopy : core.marker.Copy indent.Say := {
+  cloneInst := indent.Say.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:22-74:31 -/
+@[reducible]
+def indent.Say.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Say := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Say> for strop_kernel::indent::Say}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:22-74:31
+    Visibility: public -/
+def indent.Say.Insts.CoreCmpPartialEqSay.eq
+  (self : indent.Say) (other : indent.Say) : Result Bool := do
+  let b ←
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq
+      indent.Style.Insts.CoreCmpPartialEqStyle self.style other.style
+  if b
+  then
+    let b1 ←
+      core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqU32
+        self.width other.width
+    if b1
+    then
+      core.option.Option.Insts.CoreCmpPartialEqOption.eq core.cmp.PartialEqU32
+        self.tab other.tab
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Say> for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:22-74:31 -/
+@[reducible]
+def indent.Say.Insts.CoreCmpPartialEqSay : core.cmp.PartialEq indent.Say
+  indent.Say := {
+  eq := indent.Say.Insts.CoreCmpPartialEqSay.eq
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Say}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:33-74:35
+    Visibility: public -/
+def indent.Say.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : indent.Say) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:33-74:35 -/
+@[reducible]
+def indent.Say.Insts.CoreCmpEq : core.cmp.Eq indent.Say := {
+  partialEqInst := indent.Say.Insts.CoreCmpPartialEqSay
+  assert_fields_are_eq := indent.Say.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Say}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:37-74:42
+    Visibility: public -/
+def indent.Say.Insts.CoreFmtDebug.fmt
+  (self : indent.Say) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn :=
+    Dyn.mk _ (core.option.Option.Insts.CoreFmtDebug
+      indent.Style.Insts.CoreFmtDebug) self.style
+  let dyn1 :=
+    Dyn.mk _ (core.option.Option.Insts.CoreFmtDebug core.fmt.DebugU32)
+      self.width
+  let dyn2 :=
+    Dyn.mk _ (core.fmt.DebugShared (core.option.Option.Insts.CoreFmtDebug
+      core.fmt.DebugU32)) self.tab
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Say") (toStr "style")
+    dyn (toStr "width") dyn1 (toStr "tab") dyn2
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Say}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 74:37-74:42 -/
+@[reducible]
+def indent.Say.Insts.CoreFmtDebug : core.fmt.Debug indent.Say := {
+  fmt := indent.Say.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::Indent]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 86:0-91:1
+    Visibility: public -/
+structure indent.Indent where
+  style : indent.Style
+  width : Std.U32
+  tab : Std.U32
+  «from» : Array Std.Usize 3#usize
+
+/-- [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Indent}::clone]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:9-85:14
+    Visibility: public -/
+def indent.Indent.Insts.CoreCloneClone.clone
+  (self : indent.Indent) : Result indent.Indent := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::clone::Clone for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:9-85:14 -/
+@[reducible]
+def indent.Indent.Insts.CoreCloneClone : core.clone.Clone indent.Indent := {
+  clone := indent.Indent.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::Copy for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:16-85:20 -/
+@[reducible]
+def indent.Indent.Insts.CoreMarkerCopy : core.marker.Copy indent.Indent := {
+  cloneInst := indent.Indent.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::marker::StructuralPartialEq for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:22-85:31 -/
+@[reducible]
+def indent.Indent.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq indent.Indent := {
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Indent> for strop_kernel::indent::Indent}::eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:22-85:31
+    Visibility: public -/
+def indent.Indent.Insts.CoreCmpPartialEqIndent.eq
+  (self : indent.Indent) (other : indent.Indent) : Result Bool := do
+  if self.width = other.width
+  then
+    if self.tab = other.tab
+    then
+      let b ←
+        indent.Style.Insts.CoreCmpPartialEqStyle.eq self.style other.style
+      if b
+      then
+        core.array.equality.PartialEqArray.eq core.cmp.PartialEqUsize 
+          self.from other.from
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::PartialEq<strop_kernel::indent::Indent> for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:22-85:31 -/
+@[reducible]
+def indent.Indent.Insts.CoreCmpPartialEqIndent : core.cmp.PartialEq
+  indent.Indent indent.Indent := {
+  eq := indent.Indent.Insts.CoreCmpPartialEqIndent.eq
+}
+
+/-- [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Indent}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:33-85:35
+    Visibility: public -/
+def indent.Indent.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : indent.Indent) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::cmp::Eq for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:33-85:35 -/
+@[reducible]
+def indent.Indent.Insts.CoreCmpEq : core.cmp.Eq indent.Indent := {
+  partialEqInst := indent.Indent.Insts.CoreCmpPartialEqIndent
+  assert_fields_are_eq := indent.Indent.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Indent}::fmt]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:37-85:42
+    Visibility: public -/
+def indent.Indent.Insts.CoreFmtDebug.fmt
+  (self : indent.Indent) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ indent.Style.Insts.CoreFmtDebug self.style
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.width
+  let dyn2 := Dyn.mk _ core.fmt.DebugU32 self.tab
+  let dyn3 :=
+    Dyn.mk _ (core.fmt.DebugShared (Array.Insts.CoreFmtDebug 3#usize
+      core.fmt.DebugUsize)) self.from
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "Indent") (toStr
+    "style") dyn (toStr "width") dyn1 (toStr "tab") dyn2 (toStr "from") dyn3
+
+/-- Trait implementation: [strop_kernel::indent::{impl core::fmt::Debug for strop_kernel::indent::Indent}]
+    Source: 'crates/strop-kernel/src/indent.rs', lines 85:37-85:42 -/
+@[reducible]
+def indent.Indent.Insts.CoreFmtDebug : core.fmt.Debug indent.Indent := {
+  fmt := indent.Indent.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::indent::count_off]: loop body 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 96:4-102:5 -/
+@[rust_loop_body]
+def indent.count_off_loop.body
+  (spaces : Std.U32) (off : Array Std.U32 4#usize) (k : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 4#usize) × Std.Usize) (Array Std.U32
+    4#usize))
+  := do
+  if k < 4#usize
+  then
+    let i ← Array.index_usize indent.WIDTHS k
+    let rest ← spaces % i
+    let off1 ←
+      if rest != 0#u32
+      then
+        do
+        let i1 ← Array.index_usize off k
+        let i2 ← lift (core.num.U32.saturating_add i1 1#u32)
+        Array.update off k i2
+      else ok off
+    let k1 ← k + 1#usize
+    ok (cont (off1, k1))
+  else ok (done off)
+
+/-- [strop_kernel::indent::count_off]: loop 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 96:4-102:5 -/
+@[rust_loop]
+def indent.count_off_loop
+  (off : Array Std.U32 4#usize) (spaces : Std.U32) (k : Std.Usize) :
+  Result (Array Std.U32 4#usize)
+  := do
+  loop
+    (fun (off1, k1) => indent.count_off_loop.body spaces off1 k1)
+    (off, k)
+
+/-- [strop_kernel::indent::count_off]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 94:0-104:1 -/
+@[reducible]
+def indent.count_off
+  (off : Array Std.U32 4#usize) (spaces : Std.U32) :
+  Result (Array Std.U32 4#usize)
+  := do
+  indent.count_off_loop off spaces 0#usize
+
+/-- [strop_kernel::indent::rise]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 108:0-113:1 -/
+def indent.rise
+  (before : indent.Lead) (line : indent.Lead) : Result Std.U32 := do
+  if before.tabs != 0#u32
+  then ok 0#u32
+  else
+    if line.tabs != 0#u32
+    then ok 0#u32
+    else ok (core.num.U32.saturating_sub line.spaces before.spaces)
+
+/-- [strop_kernel::indent::count_step]: loop body 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 118:4-123:5 -/
+@[rust_loop_body]
+def indent.count_step_loop.body
+  (rise : Std.U32) (steps : Array Std.U32 4#usize) (k : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 4#usize) × Std.Usize) (Array Std.U32
+    4#usize))
+  := do
+  if k < 4#usize
+  then
+    let i ← Array.index_usize indent.WIDTHS k
+    let steps1 ←
+      if rise = i
+      then
+        do
+        let i1 ← Array.index_usize steps k
+        let i2 ← lift (core.num.U32.saturating_add i1 1#u32)
+        Array.update steps k i2
+      else ok steps
+    let k1 ← k + 1#usize
+    ok (cont (steps1, k1))
+  else ok (done steps)
+
+/-- [strop_kernel::indent::count_step]: loop 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 118:4-123:5 -/
+@[rust_loop]
+def indent.count_step_loop
+  (steps : Array Std.U32 4#usize) (rise : Std.U32) (k : Std.Usize) :
+  Result (Array Std.U32 4#usize)
+  := do
+  loop
+    (fun (steps1, k1) => indent.count_step_loop.body rise steps1 k1)
+    (steps, k)
+
+/-- [strop_kernel::indent::count_step]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 116:0-125:1 -/
+@[reducible]
+def indent.count_step
+  (steps : Array Std.U32 4#usize) (rise : Std.U32) :
+  Result (Array Std.U32 4#usize)
+  := do
+  indent.count_step_loop steps rise 0#usize
+
+/-- [strop_kernel::indent::count_line]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 128:0-139:1 -/
+def indent.count_line
+  (t : indent.Tally) (line : indent.Lead) : Result indent.Tally := do
+  if line.tabs != 0#u32
+  then
+    let i ← lift (core.num.U32.saturating_add t.tab_led 1#u32)
+    ok { t with tab_led := i }
+  else
+    if line.spaces >= 2#u32
+    then
+      let i ← lift (core.num.U32.saturating_add t.space_led 1#u32)
+      let i1 ←
+        if line.spaces >= 8#u32
+        then ok (core.num.U32.saturating_add t.wide 1#u32)
+        else ok t.wide
+      let a ← indent.count_off t.off line.spaces
+      ok { t with space_led := i, wide := i1, off := a }
+    else ok t
+
+/-- [strop_kernel::indent::tally]: loop body 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 151:4-157:5
+    Visibility: public -/
+@[rust_loop_body]
+def indent.tally_loop.body
+  (lines : Slice indent.Lead) (t : indent.Tally) (i : Std.Usize) :
+  Result (ControlFlow (indent.Tally × Std.Usize) indent.Tally)
+  := do
+  let i1 := Slice.len lines
+  if i < i1
+  then
+    let l ← Slice.index_usize lines i
+    let t1 ← indent.count_line t l
+    let t2 ←
+      if i > 0#usize
+      then
+        do
+        let i2 ← i - 1#usize
+        let l1 ← Slice.index_usize lines i2
+        let i3 ← indent.rise l1 l
+        let a ← indent.count_step t1.steps i3
+        ok { t1 with steps := a }
+      else ok t1
+    let i2 ← i + 1#usize
+    ok (cont (t2, i2))
+  else ok (done t)
+
+/-- [strop_kernel::indent::tally]: loop 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 151:4-157:5
+    Visibility: public -/
+@[rust_loop]
+def indent.tally_loop
+  (lines : Slice indent.Lead) (t : indent.Tally) (i : Std.Usize) :
+  Result indent.Tally
+  := do
+  loop
+    (fun (t1, i1) => indent.tally_loop.body lines t1 i1)
+    (t, i)
+
+/-- [strop_kernel::indent::tally]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 142:0-159:1
+    Visibility: public -/
+def indent.tally (lines : Slice indent.Lead) : Result indent.Tally := do
+  let a := Array.repeat 4#usize 0#u32
+  let a1 := Array.repeat 4#usize 0#u32
+  indent.tally_loop lines
+    {
+      tab_led := 0#u32,
+      space_led := 0#u32,
+      wide := 0#u32,
+      steps := a,
+      off := a1
+    } 0#usize
+
+/-- [strop_kernel::indent::width]: loop body 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 166:4-171:5 -/
+@[rust_loop_body]
+def indent.width_loop.body
+  (t : indent.Tally) (found : Std.U32) (k : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.Usize) Std.U32)
+  := do
+  if found = 0#u32
+  then
+    if k < 4#usize
+    then
+      let i ← Array.index_usize t.steps k
+      let found1 ←
+        if i >= 1#u32
+        then
+          do
+          let i1 ← Array.index_usize t.off k
+          let i2 ← lift (UScalar.cast .U64 i1)
+          let i3 ← 5#u64 * i2
+          let i4 ← lift (UScalar.cast .U64 t.space_led)
+          if i3 <= i4
+          then Array.index_usize indent.WIDTHS k
+          else ok found
+        else ok found
+      let k1 ← k + 1#usize
+      ok (cont (found1, k1))
+    else ok (done found)
+  else ok (done found)
+
+/-- [strop_kernel::indent::width]: loop 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 166:4-171:5 -/
+@[rust_loop]
+def indent.width_loop
+  (t : indent.Tally) (found : Std.U32) (k : Std.Usize) : Result Std.U32 := do
+  loop
+    (fun (found1, k1) => indent.width_loop.body t found1 k1)
+    (found, k)
+
+/-- [strop_kernel::indent::width]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 163:0-173:1 -/
+@[reducible]
+def indent.width (t : indent.Tally) : Result Std.U32 := do
+  indent.width_loop t 0#u32 0#usize
+
+/-- [strop_kernel::indent::verdict]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 176:0-205:1
+    Visibility: public -/
+def indent.verdict (t : indent.Tally) : Result indent.Verdict := do
+  if t.space_led = 0#u32
+  then
+    if t.tab_led = 0#u32
+    then ok indent.Verdict.Unknown
+    else ok indent.Verdict.Tabs
+  else
+    let w ← indent.width t
+    if t.tab_led = 0#u32
+    then
+      if w = 0#u32
+      then ok indent.Verdict.Unknown
+      else ok (indent.Verdict.Spaces w)
+    else
+      let tabs ← lift (UScalar.cast .U64 t.tab_led)
+      let spaces ← lift (UScalar.cast .U64 t.space_led)
+      let packed ←
+        if w != 0#u32
+        then
+          if w < 8#u32
+          then
+            do
+            let i ← lift (UScalar.cast .U64 t.wide)
+            let i1 ← 10#u64 * i
+            if i1 <= spaces
+            then let i2 ← 4#u64 * spaces
+                 ok (i2 >= tabs)
+            else ok false
+          else ok false
+        else ok false
+      if packed
+      then ok (indent.Verdict.SpacesAndTabs w)
+      else
+        let i ← 2#u64 * spaces
+        if tabs >= i
+        then ok indent.Verdict.Tabs
+        else
+          if w != 0#u32
+          then
+            let i1 ← 2#u64 * tabs
+            if spaces >= i1
+            then ok (indent.Verdict.Spaces w)
+            else ok indent.Verdict.Unknown
+          else ok indent.Verdict.Unknown
+
+/-- [strop_kernel::indent::clamp]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 208:0-216:1 -/
+def indent.clamp (width : Std.U32) : Result Std.U32 := do
+  if width = 0#u32
+  then ok 1#u32
+  else if width > 16#u32
+       then ok 16#u32
+       else ok width
+
+/-- [strop_kernel::indent::first]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 220:0-227:1 -/
+def indent.first
+  {T : Type _} (say : Option T) (current : T) («from» : Std.Usize)
+  (i : Std.Usize) (n : Std.Usize) :
+  Result (T × Std.Usize)
+  := do
+  if «from» = n
+  then
+    match say with
+    | none => ok (current, «from»)
+    | some value => ok (value, i)
+  else ok (current, «from»)
+
+/-- [strop_kernel::indent::finish]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 252:0-270:1 -/
+def indent.finish
+  (style : indent.Style) (style_from : Std.Usize) (width : Std.U32)
+  (width_from : Std.Usize) (tab : Std.U32) (tab_from : Std.Usize) :
+  Result indent.Indent
+  := do
+  let (width1, width_from1) ←
+    match style with
+    | indent.Style.Spaces => ok (width, width_from)
+    | indent.Style.Tabs => ok (tab, tab_from)
+  let i ← indent.clamp width1
+  let i1 ← indent.clamp tab
+  ok
+    {
+      style,
+      width := i,
+      tab := i1,
+      «from» := (Array.make 3#usize [ style_from, width_from1, tab_from ])
+    }
+
+/-- [strop_kernel::indent::resolve]: loop body 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 240:4-246:5
+    Visibility: public -/
+@[rust_loop_body]
+def indent.resolve_loop.body
+  (sources : Slice indent.Say) (n : Std.Usize) (style : indent.Style)
+  (width : Std.U32) (tab : Std.U32) (style_from : Std.Usize)
+  (width_from : Std.Usize) (tab_from : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow (indent.Style × Std.U32 × Std.U32 × Std.Usize ×
+    Std.Usize × Std.Usize × Std.Usize) (indent.Style × Std.U32 × Std.U32 ×
+    Std.Usize × Std.Usize × Std.Usize))
+  := do
+  if i < n
+  then
+    let say ← Slice.index_usize sources i
+    let (style1, style_from1) ← indent.first say.style style style_from i n
+    let (width1, width_from1) ← indent.first say.width width width_from i n
+    let (tab1, tab_from1) ← indent.first say.tab tab tab_from i n
+    let i1 ← i + 1#usize
+    ok (cont (style1, width1, tab1, style_from1, width_from1, tab_from1, i1))
+  else ok (done (style, width, tab, style_from, width_from, tab_from))
+
+/-- [strop_kernel::indent::resolve]: loop 0:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 240:4-246:5
+    Visibility: public -/
+@[rust_loop]
+def indent.resolve_loop
+  (sources : Slice indent.Say) (n : Std.Usize) (style : indent.Style)
+  (width : Std.U32) (tab : Std.U32) (style_from : Std.Usize)
+  (width_from : Std.Usize) (tab_from : Std.Usize) (i : Std.Usize) :
+  Result (indent.Style × Std.U32 × Std.U32 × Std.Usize × Std.Usize ×
+    Std.Usize)
+  := do
+  loop
+    (fun (style1, width1, tab1, style_from1, width_from1, tab_from1, i1) =>
+      indent.resolve_loop.body sources n style1 width1 tab1 style_from1
+      width_from1 tab_from1 i1)
+    (style, width, tab, style_from, width_from, tab_from, i)
+
+/-- [strop_kernel::indent::resolve]:
+    Source: 'crates/strop-kernel/src/indent.rs', lines 231:0-248:1
+    Visibility: public -/
+def indent.resolve
+  (sources : Slice indent.Say) (fallback_style : indent.Style)
+  (fallback_width : Std.U32) :
+  Result indent.Indent
+  := do
+  let n := Slice.len sources
+  let (style, width, tab, style_from, width_from, tab_from) ←
+    indent.resolve_loop sources n fallback_style fallback_width fallback_width
+      n n n 0#usize
+  indent.finish style style_from width width_from tab tab_from
 
 /-- [strop_kernel::intervals::least]:
     Source: 'crates/strop-kernel/src/intervals.rs', lines 25:0-31:1 -/

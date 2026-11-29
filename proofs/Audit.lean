@@ -24,7 +24,7 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- The headline claims (plans/0086 §4, ring 0; plans/0094 §3.1; plans/0099 §3.1;
 plans/0104 §9; plans/0108 D4; plans/0111 D9; line-geometry kernel RFC;
-measured-performance RFC, 0.79 amendment). -/
+measured-performance RFC, 0.79 amendment; indent detection RFC). -/
 def claims : List Name := [
   ``Strop.Kernel.admission_resource_exact,
   ``Strop.Kernel.admission_stamp_exact,
@@ -104,6 +104,16 @@ def claims : List Name := [
   ``Strop.Kernel.map_span_closed_spec,
   ``Strop.Kernel.map_span_closed_keeps_order,
   ``Strop.Kernel.sign_row_spec,
+  ``Strop.Kernel.Indent.tally_spec,
+  ``Strop.Kernel.Indent.verdict_no_evidence,
+  ``Strop.Kernel.Indent.verdict_tabs_only,
+  ``Strop.Kernel.Indent.verdict_width_witnessed,
+  ``Strop.Kernel.Indent.verdict_widest,
+  ``Strop.Kernel.Indent.verdict_uniform,
+  ``Strop.Kernel.Indent.verdict_mixed_majority,
+  ``Strop.Kernel.Indent.resolve_first_say,
+  ``Strop.Kernel.Indent.resolve_tabs_one_width,
+  ``Strop.Kernel.Indent.resolve_bounds,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):
@@ -214,6 +224,12 @@ def totalOver (type : Expr) : MetaM (Option Name) :=
       unless arg == x do return none
     return some fn.constName!
 
+/-- Whether a definition's type ends in `Result _`: a translated function,
+as opposed to a translated constant. -/
+def returnsResult : Expr → Bool
+  | .forallE _ _ body _ => returnsResult body
+  | e => e.isAppOf ``Aeneas.Std.Result
+
 /-- Classify every public function as total (a theorem of `totalOver`'s
 shape names it) or conditional (listed in `conditional`), and refuse a
 function that is neither, or listed although total. -/
@@ -226,6 +242,11 @@ def auditTotality (sorted : Array Name) (functions : Array Name) : CommandElabM 
       unless total.contains fn do total := total.insert fn decl
   let mut unlisted := #[]
   for fn in functions do
+    -- a public constant (`WIDTHS`) is a value, not a program: it cannot fail
+    let some fnInfo := env.find? fn | continue
+    unless returnsResult fnInfo.type do
+      logInfo m!"CONSTANT {fn}"
+      continue
     match total.find? fn, conditional.find? (·.1 == fn) with
     | some thm, none => logInfo m!"TOTAL {thm} {fn}"
     | some thm, some _ =>

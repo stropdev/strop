@@ -6,6 +6,7 @@ import Kernel.EditMap
 import Kernel.EditSpan
 import Kernel.Excerpt
 import Kernel.Generation
+import Kernel.Indent
 import Kernel.Intervals
 import Kernel.Layout
 import Kernel.Lines
