@@ -135,20 +135,34 @@ package)
     # in-buffer search and large-file open budgets (2026-11-28 D4, D7), and the
     # structural-indent budget (2026-11-28 D2), the status and gutter
     # budgets (2026-11-28 D6, #315, need git), and the frame budgets (D3).
-    # Each exits non-zero past its budget.
-    TMPDIR="$WORK" "$BINARY" bench find
-    TMPDIR="$WORK" "$BINARY" bench search
-    TMPDIR="$WORK" "$BINARY" bench symbols
-    TMPDIR="$WORK" "$BINARY" bench history
-    TMPDIR="$WORK" "$BINARY" bench status
-    TMPDIR="$WORK" "$BINARY" bench hunks
-    TMPDIR="$WORK" "$BINARY" bench nav_100k
-    TMPDIR="$WORK" "$BINARY" bench search_500mb
-    TMPDIR="$WORK" "$BINARY" bench search_pathological
-    TMPDIR="$WORK" "$BINARY" bench open_100mb
-    TMPDIR="$WORK" "$BINARY" bench indent
-    TMPDIR="$WORK" "$BINARY" bench frame
-    TMPDIR="$WORK" "$BINARY" bench input_frame
+    # Each exits non-zero past its budget. Timing on a shared workstation is
+    # noisy, so a missed budget is reported, not fatal: the releaser compares
+    # the numbers with the previous release (2026-11-29 amendment).
+    over=""
+    bench() {
+        if ! TMPDIR="$WORK" "$BINARY" bench "$1" 2> "$WORK/bench.err"; then
+            cat "$WORK/bench.err" >&2
+            # Only a missed budget is advisory; any other failure stops.
+            grep -q "is over its .* budget" "$WORK/bench.err" || exit 1
+            over="$over $1"
+        fi
+    }
+    bench find
+    bench search
+    bench symbols
+    bench history
+    bench status
+    bench hunks
+    bench nav_100k
+    bench search_500mb
+    bench search_pathological
+    bench open_100mb
+    bench indent
+    bench frame
+    bench input_frame
+    if [ -n "$over" ]; then
+        echo "over budget (compare with the previous release):$over" >&2
+    fi
     python3 .github/scripts/release-catalog.py catalog \
         --tag "$TAG" --dist "$DIST" --out "$DIST/catalog.json"
     python3 .github/scripts/changelog-notes.py "$TAG" > "$DIST/release-notes.md"
