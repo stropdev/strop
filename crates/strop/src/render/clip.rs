@@ -24,6 +24,34 @@ pub(super) fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
+    match end_cut(text, cells) {
+        Some(edge) => {
+            let mut output = String::with_capacity(edge + '…'.len_utf8());
+            append_printable(&mut output, &text[..edge]);
+            output.push('…');
+            Cow::Owned(output)
+        }
+        None => printable_text(text),
+    }
+}
+
+/// [`clip_end`] appended to `out`, with no allocation of its own.
+pub(super) fn push_end(out: &mut String, text: &str, cells: usize) {
+    if cells == 0 {
+        return;
+    }
+    match end_cut(text, cells) {
+        Some(edge) => {
+            append_printable(out, &text[..edge]);
+            out.push('…');
+        }
+        None => append_printable(out, text),
+    }
+}
+
+/// Where [`clip_end`] cuts `text` to fit `cells` cells with its
+/// ellipsis; `None` when the whole text fits.
+fn end_cut(text: &str, cells: usize) -> Option<usize> {
     let mut used = 0;
     let mut edge = 0;
     for (byte, grapheme) in text.grapheme_indices(true) {
@@ -32,13 +60,10 @@ pub(super) fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
             edge = byte + grapheme.len();
         }
         if used > cells {
-            let mut output = String::with_capacity(edge + '…'.len_utf8());
-            append_printable(&mut output, &text[..edge]);
-            output.push('…');
-            return Cow::Owned(output);
+            return Some(edge);
         }
     }
-    printable_text(text)
+    None
 }
 
 /// Word-wrap into at most `rows` lines of `cells` cells. A word wider than

@@ -6,6 +6,7 @@
 use super::*;
 
 /// One frame's source projection for the visible rows of a pane.
+#[derive(Default)]
 pub(super) struct CollectionProjection {
     /// Per visible row: the collection row info, `None` off a collection.
     pub(super) rows: Vec<Option<crate::editor::CollectionRowInfo>>,
@@ -109,7 +110,7 @@ pub(super) fn painted(
     info: &crate::editor::CollectionRowInfo,
     line: usize,
     text: ropey::RopeSlice<'_>,
-    sign: Span<'static>,
+    sign: crate::render::block::gutter::Mark,
     (gutter_cells, text_cells): (usize, usize),
 ) -> crate::render::block::Painted<'static> {
     use crate::editor::CollectionRow;
@@ -158,7 +159,11 @@ pub(super) fn painted(
         }
         CollectionRow::Gap => Painted::band(
             t,
-            gutter::jump(t, gutter_cells, &gutter::source_jump(gutter_cells)),
+            gutter::Cells::Spans(gutter::jump(
+                t,
+                gutter_cells,
+                &gutter::source_jump(gutter_cells),
+            )),
             vec![block::muted(t, text.to_string())],
             text_cells,
         ),

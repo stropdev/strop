@@ -8,8 +8,9 @@
 //! (0093 §7), `symbols` (0099 §7), `history` (0101 §5.1), and from the
 //! measured-performance plan (2026-11-28) the in-buffer search of
 //! `nav_100k`, `search_500mb` and `search_pathological` (D4), the open
-//! peak of `open_100mb` (D7), `indent` (D2), `status` (D6) and `hunks`
-//! (#315). Local release qualification runs those.
+//! peak of `open_100mb` (D7), `indent` (D2), `status` (D6), `hunks`
+//! (#315), and `frame` and `input_frame` (D3). Local release
+//! qualification runs those.
 //!
 //! Two scenario families:
 //! - Buffer scenarios drive `Editor::feed` + `headless::frame_string`
@@ -24,6 +25,7 @@
 mod cmdline;
 mod completion;
 mod find;
+mod frame;
 mod history;
 mod hunks;
 mod indent;
@@ -357,8 +359,9 @@ fn bench_cursors_1k() {
 }
 
 /// Input-to-frame: 500 insert-mode keystrokes, each followed by a full
-/// 120×40 frame render. The user-perceived latency number.
-fn bench_input_frame() {
+/// 160×50 frame render. The user-perceived latency number, budgeted at
+/// the median (D3).
+fn bench_input_frame() -> io::Result<()> {
     let text = gen_source(10_000);
     let mut e = Editor::new(Buffer::from_text(&text));
     e.feed_text(":5000\r");
@@ -368,12 +371,13 @@ fn bench_input_frame() {
         let c = (b'a' + (i % 26) as u8) as char;
         frame.time(|| {
             e.feed(Key::Char(c));
-            let _ = crate::headless::frame_string(&mut e, 120, 40);
+            let _ = crate::headless::frame_string(&mut e, 160, 50);
         });
     }
     e.feed(Key::Esc);
-    println!("input_frame (10k lines, 120x40)");
+    println!("input_frame (10k lines, 160x50)");
     frame.report();
+    frame::median_within(&frame, Duration::from_micros(500))
 }
 
 /// Exactly 1 MiB, one line, no newline: source-shaped words with a
@@ -658,7 +662,10 @@ pub fn run(which: &str) -> io::Result<()> {
         bench_cursors_1k();
     }
     if all || which == "input_frame" {
-        bench_input_frame();
+        bench_input_frame()?;
+    }
+    if all || which == "frame" {
+        frame::run()?;
     }
     if all || which == "picker_100k" {
         bench_picker_100k()?;

@@ -49,10 +49,11 @@ pub fn printable_text<'a>(text: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
 /// everything else is the printable form's terminal width.
 fn grapheme_width(text: &str, cell: DisplayColumn, tab: usize) -> usize {
     let tab = tab.max(1);
-    if text == "\t" {
-        tab - cell.get() % tab
-    } else {
-        UnicodeWidthStr::width(printable_grapheme(text))
+    match text.as_bytes() {
+        [b'\t'] => tab - cell.get() % tab,
+        // one ASCII byte: printable, or a control shown as one U+FFFD
+        [byte] if byte.is_ascii() => 1,
+        _ => UnicodeWidthStr::width(printable_grapheme(text)),
     }
 }
 
@@ -81,6 +82,9 @@ pub struct GraphemeSpan {
 pub struct RopeGraphemes<'a> {
     text: RopeSlice<'a>,
     cursor: GraphemeCursor,
+    /// The next cluster's start; the segmenter's cursor is moved there
+    /// only when it is needed (one-byte clusters skip it).
+    at: usize,
     chunk: &'a str,
     chunk_start: usize,
     cell: DisplayColumn,
@@ -100,6 +104,7 @@ impl<'a> RopeGraphemes<'a> {
         Self {
             text,
             cursor: GraphemeCursor::new(0, text.len_bytes(), true),
+            at: 0,
             chunk,
             chunk_start,
             cell,
@@ -119,9 +124,16 @@ impl<'a> Iterator for RopeGraphemes<'a> {
     type Item = (GraphemeSpan, Cow<'a, str>);
 
     fn next(&mut self) -> Option<Self::Item> {
-        let start = self.cursor.cur_cursor();
+        let start = self.at;
         if start == self.text.len_bytes() {
             return None;
+        }
+        if let Some(end) = self.ascii_boundary(start) {
+            self.at = end;
+            return Some(self.emit(start, end));
+        }
+        if self.cursor.cur_cursor() != start {
+            self.cursor.set_cursor(start);
         }
         let end = loop {
             match self.cursor.next_boundary(self.chunk, self.chunk_start) {
@@ -140,6 +152,34 @@ impl<'a> Iterator for RopeGraphemes<'a> {
                 Err(other) => unreachable!("forward grapheme traversal: {other:?}"),
             }
         };
+        self.at = end;
+        Some(self.emit(start, end))
+    }
+}
+
+impl<'a> RopeGraphemes<'a> {
+    /// The end of a one-byte cluster at `start`: an ASCII byte followed
+    /// by another ASCII byte in the same chunk (or by the end of the
+    /// text) always ends a cluster, except CR before LF (UAX #29: no
+    /// ASCII character extends, joins or prepends). `None` sends the
+    /// segmenter. Most source text never reaches it.
+    fn ascii_boundary(&self, start: usize) -> Option<usize> {
+        let bytes = self.chunk.as_bytes();
+        let at = start.checked_sub(self.chunk_start)?;
+        let first = *bytes.get(at)?;
+        if !first.is_ascii() {
+            return None;
+        }
+        match bytes.get(at + 1) {
+            Some(&next) => {
+                (next.is_ascii() && !(first == b'\r' && next == b'\n')).then_some(start + 1)
+            }
+            None => (start + 1 == self.text.len_bytes()).then_some(start + 1),
+        }
+    }
+
+    /// The cluster `start..end`, placed at the current cell.
+    fn emit(&mut self, start: usize, end: usize) -> (GraphemeSpan, Cow<'a, str>) {
         let text = if start >= self.chunk_start && end <= self.chunk_start + self.chunk.len() {
             // fast path: borrow straight out of the current chunk
             Cow::Borrowed(&self.chunk[start - self.chunk_start..end - self.chunk_start])
@@ -157,7 +197,7 @@ impl<'a> Iterator for RopeGraphemes<'a> {
             width,
         };
         self.cell += width;
-        Some((span, text))
+        (span, text)
     }
 }
 
@@ -258,6 +298,74 @@ mod tests {
         assert_eq!(layout.cell_at_byte(70_005).get(), 70_006);
         assert_eq!(layout.byte_at_cell(DisplayColumn::new(70_005)), 70_002);
         assert_eq!(LineLayout::build("x\tZ", 300).cell_at_byte(2).get(), 300);
+    }
+
+    /// Every ASCII byte but the tab takes the one cell its printable
+    /// form takes.
+    #[test]
+    fn an_ascii_byte_is_one_cell() {
+        for byte in 0u8..128 {
+            let text = (byte as char).to_string();
+            if byte != b'\t' {
+                assert_eq!(
+                    grapheme_width(&text, DisplayColumn::new(0), 4),
+                    UnicodeWidthStr::width(printable_grapheme(&text)),
+                    "{byte:#x}"
+                );
+            }
+        }
+    }
+
+    /// The one-byte fast path agrees with the segmenter: every cluster
+    /// of seeded random text, across rope chunks, is the cluster
+    /// `unicode-segmentation` finds. Regional indicators are left out: a
+    /// flag split across two rope chunks already comes back as two
+    /// clusters, with or without the fast path.
+    #[test]
+    fn rope_clusters_are_the_segmenters_clusters() {
+        const PIECES: &[&str] = &[
+            "a",
+            "Z",
+            " ",
+            "\t",
+            "\r",
+            "\n",
+            "\r\n",
+            "\u{1}",
+            "e\u{301}",
+            "\u{301}",
+            "\u{200d}",
+            "🧑\u{200d}🚀",
+            "界",
+            "\u{600}",
+            "\u{903}",
+            "\u{fe0f}",
+            "~",
+            "é",
+        ];
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        for _ in 0..300 {
+            let mut text = String::new();
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let pieces = (seed % 3000) as usize;
+            for _ in 0..pieces {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                text.push_str(PIECES[(seed % PIECES.len() as u64) as usize]);
+            }
+            let rope = ropey::Rope::from_str(&text);
+            let got: Vec<(usize, String)> = RopeGraphemes::new(rope.slice(..), 4)
+                .map(|(span, cluster)| (span.byte, cluster.into_owned()))
+                .collect();
+            let want: Vec<(usize, String)> = text
+                .grapheme_indices(true)
+                .map(|(byte, cluster)| (byte, cluster.to_owned()))
+                .collect();
+            assert_eq!(got, want, "{text:?}");
+        }
     }
 
     #[test]

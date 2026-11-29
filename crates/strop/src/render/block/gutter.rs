@@ -1,5 +1,6 @@
 //! The gutters of 0100 §3.5 as data: what each cell of a block row's
-//! gutter holds. Every function paints exactly the width it is given.
+//! gutter holds. Every function paints exactly the width it is given; the
+//! pane's row painter writes the cells.
 
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
@@ -18,14 +19,55 @@ pub(crate) enum Sign {
     Rail,
 }
 
+/// A sign column's glyph and its ink.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Mark {
+    pub symbol: &'static str,
+    pub style: Style,
+}
+
+/// What a row's gutter cells hold.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Cells {
+    /// Blank cells.
+    Blank(usize),
+    /// The list gutter: the sign column and a space.
+    List(Mark),
+    /// A sign, the number right-aligned in `digits` cells (blank without
+    /// one) in `ink`, then the number gap.
+    Numbered {
+        mark: Mark,
+        number: Option<usize>,
+        digits: usize,
+        ink: Style,
+    },
+    /// Anything else: a diff's two numbers, a break's marks, a heading's
+    /// lead.
+    Spans(Vec<Span<'static>>),
+}
+
+impl Default for Cells {
+    fn default() -> Self {
+        Self::Blank(0)
+    }
+}
+
 /// The list gutter (status, log, files): the sign column and a space.
-pub(crate) fn list(t: &Tokens, sign: Sign) -> Vec<Span<'static>> {
-    let mark = match sign {
-        Sign::Blank => Span::raw(" "),
-        Sign::Cursor => Span::styled("▌", Style::default().fg(t.accent)),
-        Sign::Rail => Span::styled("│", Style::default().fg(t.faint)),
-    };
-    vec![mark, Span::raw(" ")]
+pub(crate) fn list(t: &Tokens, sign: Sign) -> Cells {
+    Cells::List(match sign {
+        Sign::Blank => Mark {
+            symbol: " ",
+            style: Style::default(),
+        },
+        Sign::Cursor => Mark {
+            symbol: "▌",
+            style: Style::default().fg(t.accent),
+        },
+        Sign::Rail => Mark {
+            symbol: "│",
+            style: Style::default().fg(t.faint),
+        },
+    })
 }
 
 /// The lines and source gutters: a sign, the number right-aligned, the
@@ -33,18 +75,17 @@ pub(crate) fn list(t: &Tokens, sign: Sign) -> Vec<Span<'static>> {
 /// cursor row's number is the accent.
 pub(crate) fn numbered(
     t: &Tokens,
-    sign: Span<'static>,
+    mark: Mark,
     number: Option<usize>,
     cursor: bool,
     width: usize,
-) -> Vec<Span<'static>> {
-    let digits = width.saturating_sub(1 + NUMBER_GAP);
-    let ink = Style::default().fg(if cursor { t.accent } else { t.muted });
-    let cell = match number {
-        Some(number) => format!("{number:>digits$}{:NUMBER_GAP$}", ""),
-        None => " ".repeat(digits + NUMBER_GAP),
-    };
-    vec![sign, Span::styled(cell, ink)]
+) -> Cells {
+    Cells::Numbered {
+        mark,
+        number,
+        digits: width.saturating_sub(1 + NUMBER_GAP),
+        ink: Style::default().fg(if cursor { t.accent } else { t.muted }),
+    }
 }
 
 /// A break's gutter: `⋮` in `fg.faint` in the last digit cell of each
@@ -116,10 +157,15 @@ pub(crate) fn pair(t: &Tokens, line: &DiffLine, cursor: bool, width: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::clip;
+    use crate::render::buffer::paint::RowPainter;
 
-    fn width(spans: &[Span<'_>]) -> usize {
-        spans.iter().map(|span| clip::width(&span.content)).sum()
+    /// The cells `cells` take when the row painter writes them.
+    fn width(cells: Cells) -> usize {
+        let area = ratatui::layout::Rect::new(0, 0, 40, 1);
+        let mut buffer = ratatui::buffer::Buffer::empty(area);
+        let mut row = RowPainter::new(&mut buffer, area, 0);
+        row.gutter(&cells);
+        row.at()
     }
 
     /// §9: each gutter paints exactly its width.
@@ -128,18 +174,22 @@ mod tests {
         let t = Tokens::new(strop_core::theme::ThemeId::Hone);
         for sign in [Sign::Blank, Sign::Cursor, Sign::Rail] {
             assert_eq!(
-                width(&list(&t, sign)),
+                width(list(&t, sign)),
                 strop_engine::editor::prepare::LIST_GUTTER
             );
         }
         for cells in [6, 7, 10, 16] {
             let largest = 10usize.pow((cells - 1 - NUMBER_GAP) as u32) - 1;
             for number in [None, Some(1), Some(largest)] {
-                let sign = Span::raw(" ");
-                assert_eq!(width(&numbered(&t, sign, number, true, cells)), cells);
+                let sign = Mark {
+                    symbol: " ",
+                    style: Style::default(),
+                };
+                assert_eq!(width(numbered(&t, sign, number, true, cells)), cells);
             }
-            assert_eq!(width(&jump(&t, cells, &source_jump(cells))), cells);
-            assert_eq!(width(&jump(&t, cells, &pair_jump(cells))), cells);
+            let jumps = |columns: &[usize]| Cells::Spans(jump(&t, cells, columns));
+            assert_eq!(width(jumps(&source_jump(cells))), cells);
+            assert_eq!(width(jumps(&pair_jump(cells))), cells);
         }
         let jumped: String = jump(&t, 10, &pair_jump(10))
             .iter()
@@ -156,7 +206,7 @@ mod tests {
             };
             let cells = 2 * digits + 2 + NUMBER_GAP;
             for cursor in [false, true] {
-                assert_eq!(width(&pair(&t, &line, cursor, cells)), cells);
+                assert_eq!(width(Cells::Spans(pair(&t, &line, cursor, cells))), cells);
             }
         }
     }

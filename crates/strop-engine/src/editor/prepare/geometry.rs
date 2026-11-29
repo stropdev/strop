@@ -104,6 +104,15 @@ pub fn picker_owns_frame(kind: strop_picker::Kind) -> bool {
     )
 }
 
+/// What a picker that owns the frame clears before its card: every row
+/// above the statusline. A floating picker clears nothing.
+pub fn picker_cleared(area: CellRect, kind: strop_picker::Kind) -> Option<CellRect> {
+    picker_owns_frame(kind).then_some(CellRect {
+        height: area.height.saturating_sub(1),
+        ..area
+    })
+}
+
 pub fn picker_card(area: CellRect, kind: strop_picker::Kind) -> CellRect {
     if picker_owns_frame(kind) {
         let margin = if area.width >= 100 { 2 } else { 0 };

@@ -22,8 +22,7 @@
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::text::Span;
 use ratatui::Frame;
 
 use strop_core::id::{DisplayColumn, DocumentId};
@@ -37,23 +36,10 @@ use super::style::Tokens;
 mod chrome;
 mod content;
 mod directory;
+pub(crate) mod paint;
 mod rows;
 mod scrollbar;
-use content::{content_spans, fixed_spans};
 use rows::render_pane;
-
-/// Invariant guard: every pane row is written out to the pane's full
-/// width. ratatui's Paragraph clears the cells its lines don't touch
-/// today, but a renderer relying on that is one widget swap away from
-/// resurrecting two-frames-old glyphs (the double-buffer keeps frame
-/// N-2's cells) — pad explicitly instead.
-fn pad_row(mut line: Line<'static>, width: u16) -> Line<'static> {
-    let pad = usize::from(width).saturating_sub(line.width());
-    if pad != 0 {
-        line.spans.push(Span::raw(" ".repeat(pad)));
-    }
-    line
-}
 
 /// One pane's view of a buffer. `overlays` is false for inactive panes:
 /// preview/search/selection/flash belong to the pane being driven.
@@ -69,12 +55,11 @@ pub(crate) struct PaneView {
 /// Paint the prepared panes (AR03): the published windows preparation
 /// clamped and admitted work for — doc, revision-keyed scroll/cursor and
 /// the exact cell rects. Paint never recomputes or adjusts them.
-pub(crate) fn render_panes(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) -> Rect {
+pub(crate) fn render_panes(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) {
     let prepared = editor.prepared_view();
     let n = prepared.panes.len();
-    let mut active_rect = Rect::new(area.x, area.y, 0, 0);
     if n == 0 {
-        return active_rect;
+        return;
     }
     for (i, window) in prepared.panes.iter().enumerate() {
         let rect = super::from_cells(window.rect);
@@ -83,9 +68,6 @@ pub(crate) fn render_panes(editor: &Editor, t: &Tokens, frame: &mut Frame, area:
         let h = usize::from(rect.height);
         if n > 1 && h > 0 && w > 0 {
             chrome::render_title_rule(editor, t, frame, rect, i, window.doc, active);
-        }
-        if active {
-            active_rect = rect;
         }
         let pane = &editor.panes()[i];
         let view = PaneView {
@@ -117,7 +99,41 @@ pub(crate) fn render_panes(editor: &Editor, t: &Tokens, frame: &mut Frame, area:
     }
     // after the titles: a junction reads the title rules it meets
     chrome::render_dividers(t, frame, area, prepared);
-    active_rect
+}
+
+/// The active pane's rect (empty at `area`'s corner without one).
+pub(crate) fn active_area(editor: &Editor, area: Rect) -> Rect {
+    let prepared = editor.prepared_view();
+    prepared
+        .panes
+        .get(prepared.active_pane)
+        .map_or(Rect::new(area.x, area.y, 0, 0), |window| {
+            super::from_cells(window.rect)
+        })
+}
+
+/// Every cell the pane layer can paint in `area`: the rows above the
+/// statusline, where the tab line, the echo rows and the welcome card
+/// live, and each prepared pane with its title rule and the dividers.
+pub(crate) fn layer_bounds(editor: &Editor, area: Rect) -> Rect {
+    let prepared = editor.prepared_view();
+    let mut bounds = Rect {
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    for window in &prepared.panes {
+        let rect = super::from_cells(window.rect);
+        let titled = Rect {
+            y: rect.y.saturating_sub(1),
+            height: rect.height + rect.y - rect.y.saturating_sub(1),
+            ..rect
+        };
+        bounds = bounds.union(titled);
+    }
+    for divider in &prepared.dividers {
+        bounds = bounds.union(super::from_cells(*divider));
+    }
+    bounds
 }
 
 /// The single content-to-terminal coordinate conversion: project a byte

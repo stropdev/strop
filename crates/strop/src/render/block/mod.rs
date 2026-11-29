@@ -21,7 +21,9 @@ pub(crate) mod heading;
 /// render-only — padding, a leader, a fact.
 #[derive(Default)]
 pub(crate) struct Painted<'a> {
-    pub gutter: Vec<Span<'static>>,
+    pub gutter: gutter::Cells,
+    /// The background under the gutter's cells (a break's band).
+    pub gutter_bg: Option<Color>,
     pub text: Vec<Span<'static>>,
     /// The row's background across the text column (a break's band, the
     /// cursor row's band, a diff tint).
@@ -46,7 +48,7 @@ impl Painted<'_> {
     /// A row with no gutter mark and plain text.
     pub(crate) fn blank(gutter_cells: usize) -> Self {
         Self {
-            gutter: vec![Span::raw(" ".repeat(gutter_cells))],
+            gutter: gutter::Cells::Blank(gutter_cells),
             text: Vec::new(),
             row_bg: None,
             fixed: false,
@@ -58,7 +60,7 @@ impl Painted<'_> {
     pub(crate) fn heading(t: &Tokens, heading: &heading::Heading<'_>, text_cells: usize) -> Self {
         let drawn = heading.draw(t, heading.gutter + text_cells);
         Self {
-            gutter: drawn.gutter,
+            gutter: gutter::Cells::Spans(drawn.gutter),
             text: drawn.text,
             row_bg: None,
             fixed: true,
@@ -71,18 +73,13 @@ impl Painted<'_> {
     /// and cut with `…`.
     pub(crate) fn band(
         t: &Tokens,
-        gutter: Vec<Span<'static>>,
+        gutter: gutter::Cells,
         label: Vec<Span<'static>>,
         text_cells: usize,
     ) -> Self {
         Self {
-            gutter: gutter
-                .into_iter()
-                .map(|span| {
-                    let style = span.style.bg(t.surface);
-                    span.style(style)
-                })
-                .collect(),
+            gutter,
+            gutter_bg: Some(t.surface),
             text: heading::clip_spans(label, text_cells),
             row_bg: Some(t.surface),
             fixed: true,
@@ -93,7 +90,7 @@ impl Painted<'_> {
     /// A title: what the buffer is, cut at the last content column.
     pub(crate) fn title(gutter_cells: usize, text: Vec<Span<'static>>, text_cells: usize) -> Self {
         Self {
-            gutter: vec![Span::raw(" ".repeat(gutter_cells))],
+            gutter: gutter::Cells::Blank(gutter_cells),
             text: heading::clip_spans(text, text_cells),
             row_bg: None,
             fixed: true,
