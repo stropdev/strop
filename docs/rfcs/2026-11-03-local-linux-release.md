@@ -76,6 +76,15 @@ bundles are untouched. To retry the **same** candidate, first move its entire
 `dist/v<x.y.z>/<full-commit>/` directory aside, including any partial build.
 Keep the path and contents together if archiving a qualified bundle.
 
+*2026-11-29 (owner decision):* timing on the release workstation is shared
+with other work and cannot give precise numbers, so the benchmark budgets no
+longer stop `package`. Every scenario still runs against the extracted
+shipping binary and prints its percentiles; a scenario past its budget is
+listed at the end. The releaser runs the previous release's binary on the
+same scenarios, interleaved, and ships when the new one is better overall at
+about p90. Correctness gates (checksum, static link, version, headless parse,
+`qualify`) still block.
+
 ## Publication
 
 `.github/scripts/release-local.sh` implements `qualify`, `package`, `draft`,

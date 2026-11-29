@@ -97,6 +97,9 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   digest receipts, freezes or re-pin commits.
 - **Every lane blocks.** A gate that may fail without stopping a release is
   deleted, not tolerated.
+  Timing budgets are measurements, not gates: `package` reports a missed
+  budget and goes on, and the release ships when it is better overall than
+  the previous one at about p90, measured on the same machine at the same load.
 
 ## Release gates
 
