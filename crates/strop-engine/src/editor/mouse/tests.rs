@@ -245,15 +245,23 @@ fn ctrl_y_keeps_the_screen_column_not_the_byte_column() {
 }
 
 #[test]
-fn a_counted_ctrl_e_stops_at_the_last_full_screen_with_the_cursor_in_it() {
+fn a_counted_ctrl_e_puts_the_cursor_where_vim_does_and_the_frame_shows_it() {
     let text: String = (0..100).map(|n| format!("{n}\n")).collect();
     let mut editor = Editor::new(Buffer::from_text(&text));
-    editor.scroll_to_cursor(11);
+    editor.prepare_view(ViewGeometry {
+        columns: 40,
+        rows: 13,
+    });
+    let rows = editor.view_rows();
     editor.feed_text("95<c-e>");
-    assert_eq!(editor.view_top(), 89);
-    assert_eq!(editor.buf().line_of(editor.head()), 89);
-    editor.scroll_to_cursor(11);
-    assert_eq!(editor.view_top(), 89, "the frame keeps it");
+    assert_eq!(editor.buf().line_of(editor.head()), 95, "Vim's cursor line");
+    editor.prepare_view(ViewGeometry {
+        columns: 40,
+        rows: 13,
+    });
+    // the frame shows the last full screen, with the cursor on it
+    assert_eq!(editor.view_top(), 100 - rows);
+    assert_eq!(editor.buf().line_of(editor.head()), 95);
 }
 
 /// A small seeded generator: the property is deterministic.

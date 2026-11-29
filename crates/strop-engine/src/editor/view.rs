@@ -24,11 +24,12 @@ impl Editor {
     }
 
     /// `Ctrl-E` / `Ctrl-Y` and the wheel (mouse RFC §3) are one function:
-    /// move pane `index`'s window `lines` down or up over the text, never
-    /// past the document's last full screen (`clamp_top`). Its cursor stays
-    /// on its line unless that line leaves the window; then `keep` pulls it
-    /// to the nearest shown line, at its remembered screen column, and the
-    /// next frame's `follow` leaves the window where this put it.
+    /// move pane `index`'s window `lines` down or up over the text, the
+    /// last line at most at its top (Vim). Its cursor stays on its line
+    /// unless that line leaves the window; then `keep` pulls it to the
+    /// nearest line the window holds, at its remembered screen column. The
+    /// frame shows no more than the last full screen (`clamp_top`), which
+    /// still holds the cursor, so its `follow` moves nothing.
     pub(crate) fn scroll_pane(&mut self, index: usize, lines: usize, down: bool) {
         let rows = self.pane_rows(index);
         self.on_pane(index, |editor| {
@@ -39,7 +40,7 @@ impl Editor {
             } else {
                 top.saturating_sub(lines)
             };
-            let top = viewport::clamp_top(moved, rows, content);
+            let top = moved.min(content - 1);
             editor.view_mut().view_top = top;
             let line = editor.buf().line_of(editor.head());
             let kept = viewport::keep(line, top, rows, content);

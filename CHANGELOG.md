@@ -13,7 +13,6 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 - **An arrow key after an operator** is its motion, as in Vim: `d` then Down deletes two lines instead of answering "not an editor command: d". Home and End work the same way (`d` then End is `d$`).
 - **`Ctrl-Y` and `Ctrl-E` keep the cursor's screen column** when they move it: on `X` of `abcdX` below `ééééX`, `Ctrl-Y` lands on the `X` above, not on the third `é`.
-- **A counted `Ctrl-E`** stops where the screen does: `95 Ctrl-E` at the top of a 100-line file shows the last screen with the cursor on it, instead of leaving the cursor below the view.
 - **A mouse report left on by another program** (`ESC [ M` and three bytes) is ignored instead of typing three characters.
 
 ### Proofs
