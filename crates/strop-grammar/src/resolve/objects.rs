@@ -312,15 +312,3 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
     }
     Some((open, close))
 }
-
-/// Map a surround char to its pair (sandwich aliases b/B/r/a).
-pub(crate) fn surround_pair(ch: char) -> Option<(char, char)> {
-    Some(match ch {
-        'b' | '(' | ')' => ('(', ')'),
-        'B' | '{' | '}' => ('{', '}'),
-        'r' | '[' | ']' => ('[', ']'),
-        'a' | '<' | '>' => ('<', '>'),
-        q @ ('"' | '\'' | '`') => (q, q),
-        _ => return None,
-    })
-}

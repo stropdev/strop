@@ -24,18 +24,6 @@ fn count_at(bytes: &[u8], i: &mut usize) -> usize {
     count
 }
 
-/// Sandwich aliases: b→( ) B→{ } r→[ ] a→< >.
-fn surround_pair(c: char) -> Option<(char, char)> {
-    match c {
-        'b' | '(' | ')' => Some(('(', ')')),
-        'B' | '{' | '}' => Some(('{', '}')),
-        'r' | '[' | ']' => Some(('[', ']')),
-        'a' | '<' | '>' => Some(('<', '>')),
-        q @ ('"' | '\'' | '`') => Some((q, q)),
-        _ => None,
-    }
-}
-
 /// The motions that are fixed key sequences. `None` for a sequence that
 /// is not a motion; `Some(None)` for a prefix of one.
 fn fixed_motion(keys: &[u8]) -> Option<Option<Motion>> {
@@ -174,7 +162,7 @@ pub fn parse(keys: &str) -> Parse {
                 let Some(ch) = cs.next() else {
                     return Parse::Incomplete;
                 };
-                if surround_pair(ch).is_none() || cs.next().is_some() {
+                if crate::tables::pair(ch).is_none() || cs.next().is_some() {
                     return Parse::Invalid;
                 }
                 return complete(Target::SurroundDelete(ch));
@@ -184,7 +172,7 @@ pub fn parse(keys: &str) -> Parse {
                 let (Some(from), Some(to)) = (cs.next(), cs.next()) else {
                     return Parse::Incomplete;
                 };
-                if surround_pair(from).is_none() || surround_pair(to).is_none() {
+                if crate::tables::pair(from).is_none() || crate::tables::pair(to).is_none() {
                     return Parse::Invalid;
                 }
                 if cs.next().is_some() {
@@ -199,7 +187,7 @@ pub fn parse(keys: &str) -> Parse {
                     return Parse::Incomplete;
                 };
                 let motion_keys = &tail[..tail.len() - ch_len];
-                if motion_keys.is_empty() || surround_pair(ch).is_none() {
+                if motion_keys.is_empty() || crate::tables::pair(ch).is_none() {
                     return Parse::Incomplete;
                 }
                 return match parse(&format!("y{motion_keys}")) {
@@ -227,18 +215,8 @@ pub fn parse(keys: &str) -> Parse {
         let Some(objc) = char_at(rest_str, 1) else {
             return Parse::Incomplete;
         };
-        let bracket = |open, close| Object::Bracket { open, close };
-        let obj = match objc {
-            'w' => Object::Word,
-            'W' => Object::BigWord,
-            'p' => Object::Paragraph,
-            't' => Object::Tag,
-            q @ ('"' | '\'' | '`') => Object::Quote(q),
-            '(' | ')' | 'b' => bracket('(', ')'),
-            '[' | ']' => bracket('[', ']'),
-            '{' | '}' | 'B' => bracket('{', '}'),
-            '<' | '>' => bracket('<', '>'),
-            _ => return Parse::Invalid,
+        let Some(obj) = crate::tables::object(objc) else {
+            return Parse::Invalid;
         };
         if rest_str[1 + objc.len_utf8()..].chars().next().is_some() {
             return Parse::Invalid;

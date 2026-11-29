@@ -291,13 +291,7 @@ impl Editor {
         let Some(range) = self.visual_range() else {
             return false;
         };
-        let pair = match c {
-            'b' | '(' | ')' => ('(', ')'),
-            'B' | '{' | '}' => ('{', '}'),
-            'r' | '[' | ']' => ('[', ']'),
-            'a' | '<' | '>' => ('<', '>'),
-            q => (q, q),
-        };
+        let pair = strop_grammar::pair(c).unwrap_or((c, c));
         // two distinct boundary insertions into pre-edit
         // coordinates — one validated ChangeSet, no ordering
         // ambiguity (R8)

@@ -39,3 +39,30 @@ fn visual_s_wraps_selection() {
     e.feed_text("S(");
     assert_eq!(e.buf().text().to_string(), "(wrap) me up\n");
 }
+
+/// #342: every key the pair table names wraps, changes and deletes with
+/// the pair the table names (`ysiw{` once wrote `{it{`).
+#[test]
+fn every_pair_key_uses_the_pair_the_table_names() {
+    for row in strop_grammar::PAIRS {
+        for key in row.keys.chars() {
+            let (open, close) = (row.open, row.close);
+            let mut e = Editor::new(Buffer::from_text("make it sharp\n"));
+            e.feed_text(&format!("wysiw{key}"));
+            assert_eq!(
+                e.buf().text().to_string(),
+                format!("make {open}it{close} sharp\n"),
+                "ysiw{key}"
+            );
+            let mut e = Editor::new(Buffer::from_text("say \"hi\" now\n"));
+            e.feed_text(&format!("wcs\"{key}"));
+            assert_eq!(
+                e.buf().text().to_string(),
+                format!("say {open}hi{close} now\n"),
+                "cs\"{key}"
+            );
+            e.feed_text(&format!("ds{key}"));
+            assert_eq!(e.buf().text().to_string(), "say hi now\n", "ds{key}");
+        }
+    }
+}

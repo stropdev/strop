@@ -7,6 +7,7 @@
 mod parse;
 mod query;
 mod resolve;
+mod tables;
 #[cfg(test)]
 mod tests;
 
@@ -21,5 +22,6 @@ pub use resolve::{
     word_run, ActionPlan, MatchCancelled, ObjectSelection, PlannedTarget,
 };
 
+pub use tables::{object, pair, ObjectRow, PairRow, OBJECTS, PAIRS};
 pub use types::*;
 mod types;

@@ -29,7 +29,7 @@ pub use search::literal_from;
 pub use words::{is_keyword, word_run};
 
 use crate::query::{search_backward, search_forward, QueryError};
-use objects::{bracket_pair, quote_pair, surround_pair};
+use objects::{bracket_pair, quote_pair};
 use walk::Walk;
 
 /// How the far end of a span counts (Vim's `motion_type` + `inclusive`).
@@ -187,7 +187,7 @@ fn resolve_controlled(
             )
         }
         Target::SurroundDelete(ch) | Target::SurroundChange { from: ch, .. } => {
-            let (open, close) = none!(surround_pair(*ch));
+            let (open, close) = none!(crate::tables::pair(*ch));
             let (o, c) = if open == close {
                 none!(quote_pair(buf, cursor, open))
             } else {

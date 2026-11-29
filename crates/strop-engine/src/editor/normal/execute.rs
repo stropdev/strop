@@ -32,12 +32,8 @@ impl Editor {
                 return None;
             }
         };
-        let pair = |ch: char| match ch {
-            'b' | '(' | ')' => ('(', ')'),
-            'r' | '[' | ']' => ('[', ']'),
-            'a' | '<' | '>' => ('<', '>'),
-            q => (q, q),
-        };
+        // the grammar's one pair table (parse accepted only its keys)
+        let pair = |ch: char| grammar::pair(ch).unwrap_or((ch, ch));
         self.tx_begin();
         match &cmd.target {
             grammar::Target::SurroundDelete(_) => {
