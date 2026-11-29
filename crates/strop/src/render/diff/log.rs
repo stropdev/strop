@@ -20,17 +20,13 @@ const AUTHOR_PANE: usize = 60;
 const AGE_CELLS: usize = 4;
 
 /// The author column's width this frame: the widest author among the
-/// rows, at most [`AUTHOR_MAX`]; none on a pane under [`AUTHOR_PANE`].
-pub(crate) fn author_cells(rows: &[LogRow], pane: usize) -> usize {
+/// rows (measured as they landed), at most [`AUTHOR_MAX`]; none on a pane
+/// under [`AUTHOR_PANE`].
+pub(crate) fn author_cells(columns: LogColumns, pane: usize) -> usize {
     if pane < AUTHOR_PANE {
         return 0;
     }
-    rows.iter()
-        .filter_map(|row| row.commit.as_ref())
-        .map(|commit| clip::width(&commit.author))
-        .max()
-        .unwrap_or(0)
-        .min(AUTHOR_MAX)
+    columns.author.min(AUTHOR_MAX)
 }
 
 /// An age in one unit, as the blame column words it: `1s 5m 3h 2d 4w
@@ -228,7 +224,11 @@ mod tests {
             "Ada Example",
             NOW - 120,
         );
-        let columns = LogColumns { graph: 4, sha: 7 };
+        let columns = LogColumns {
+            graph: 4,
+            sha: 7,
+            author: 0,
+        };
         let spans = row_spans(&t, &row, columns, 11, NOW, 70);
         let text = joined(&spans);
         assert!(
@@ -255,7 +255,11 @@ mod tests {
     fn a_long_subject_is_cut_before_the_fact() {
         let t = tokens();
         let row = commit("* ", &[], &"word ".repeat(30), "Ada", NOW - 3 * 86_400);
-        let columns = LogColumns { graph: 2, sha: 7 };
+        let columns = LogColumns {
+            graph: 2,
+            sha: 7,
+            author: 0,
+        };
         let text = joined(&row_spans(&t, &row, columns, 3, NOW, 48));
         assert_eq!(clip::width(&text), 48);
         assert!(text.ends_with("…  Ada    3d"), "{text}");
@@ -269,7 +273,11 @@ mod tests {
         let text = joined(&row_spans(
             &t,
             &row,
-            LogColumns { graph: 2, sha: 7 },
+            LogColumns {
+                graph: 2,
+                sha: 7,
+                author: 0,
+            },
             0,
             NOW,
             40,
@@ -281,8 +289,26 @@ mod tests {
     #[test]
     fn the_author_leaves_a_narrow_pane() {
         let rows = vec![commit("* ", &[], "s", "A very long author name indeed", 0)];
-        assert_eq!(author_cells(&rows, 59), 0);
-        assert_eq!(author_cells(&rows, 60), AUTHOR_MAX);
+        let mut columns = LogColumns::default();
+        columns.fit(&rows);
+        assert_eq!(author_cells(columns, 59), 0);
+        assert_eq!(author_cells(columns, 60), AUTHOR_MAX);
+    }
+
+    /// The engine measures the author column as the renderer does.
+    #[test]
+    fn the_author_column_is_measured_in_cells() {
+        for author in [
+            "Ada",
+            "漢字 Name",
+            "e\u{301}e\u{301}",
+            "tab\there",
+            "ctl\u{1}x",
+        ] {
+            let mut columns = LogColumns::default();
+            columns.fit(&[commit("* ", &[], "s", author, 0)]);
+            assert_eq!(columns.author, clip::width(author), "{author:?}");
+        }
     }
 
     #[test]
@@ -314,7 +340,18 @@ mod tests {
             graph: "| |\\".into(),
             commit: None,
         };
-        let spans = row_spans(&t, &row, LogColumns { graph: 4, sha: 7 }, 3, NOW, 40);
+        let spans = row_spans(
+            &t,
+            &row,
+            LogColumns {
+                graph: 4,
+                sha: 7,
+                author: 0,
+            },
+            3,
+            NOW,
+            40,
+        );
         assert_eq!(joined(&spans), "| |\\");
         assert!(spans.iter().all(|s| s.style.fg != Some(t.muted)));
     }
