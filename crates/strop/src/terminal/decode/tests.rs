@@ -164,3 +164,32 @@ fn paste_focus_and_reports() {
     // Terminal reports carry no input and never leak as keys.
     assert_eq!(keys(&[b"\x1b[?15u\x1b[12;40R\x1b[?64;1c"]), []);
 }
+
+#[test]
+fn an_x10_mouse_report_is_swallowed_whole() {
+    // #355: `ESC [ M` and three payload bytes were typed as keys
+    assert_eq!(keys(&[b"\x1b[M #!x"]), [(KeyCode::Char('x'), NONE)]);
+    // split across reads, it waits for its payload
+    assert_eq!(
+        keys(&[b"\x1b[M ", b"#!", b"y"]),
+        [(KeyCode::Char('y'), NONE)]
+    );
+}
+
+#[test]
+fn sgr_mouse_reports_decode_to_events_between_keys() {
+    use strop_core::frontend_input::{MouseButton, MouseKind};
+    let events = decode(&[b"a\x1b[<0;3;2M\x1b[<0;3;2mb"]);
+    assert_eq!(events.len(), 4);
+    assert_eq!(events[0], plain(KeyCode::Char('a')));
+    let Decoded::Mouse(press) = events[1] else {
+        panic!("not a mouse report: {:?}", events[1]);
+    };
+    assert_eq!(press.kind, MouseKind::Press(MouseButton::Left));
+    assert_eq!((press.column, press.row), (2, 1));
+    let Decoded::Mouse(release) = events[2] else {
+        panic!("not a mouse report: {:?}", events[2]);
+    };
+    assert_eq!(release.kind, MouseKind::Release(MouseButton::Left));
+    assert_eq!(events[3], plain(KeyCode::Char('b')));
+}

@@ -136,9 +136,9 @@ pub(crate) fn layer_bounds(editor: &Editor, area: Rect) -> Rect {
     bounds
 }
 
-/// The single content-to-terminal coordinate conversion: project a byte
-/// offset through the pane's vertical top and horizontal origin, add
-/// the fixed left inset, and narrow to u16 exactly once. Rows above
+/// A byte offset on the terminal: its row through the pane's vertical
+/// top, its column through the engine's one byte-to-screen conversion
+/// (`Editor::screen_column`), narrowed to u16 exactly once. Rows above
 /// `top` and columns outside the pane are `None`, never aliased.
 pub(crate) fn caret_position(
     editor: &Editor,
@@ -148,17 +148,12 @@ pub(crate) fn caret_position(
     top: usize,
     origin: DisplayColumn,
 ) -> Option<(u16, u16)> {
-    let buf = &editor.doc(doc).buf;
-    let row = buf.line_of(byte).checked_sub(top)?;
+    let row = editor.doc(doc).buf.line_of(byte).checked_sub(top)?;
     if row >= usize::from(area.height) {
         return None;
     }
-    let column = buf.try_cell_col_with_tab(byte, editor.indentation_at(doc, byte).width)?;
-    let relative = column.get().checked_sub(origin.get())?;
-    let col = editor.left_inset(doc).checked_add(relative)?;
-    if col >= usize::from(area.width) {
-        return None;
-    }
+    let columns = usize::from(area.width).checked_sub(editor.left_inset(doc))?;
+    let col = editor.screen_column(doc, byte, origin, columns)?;
     Some((area.x + col as u16, area.y + row as u16))
 }
 

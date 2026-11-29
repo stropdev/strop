@@ -84,6 +84,7 @@ impl Editor {
     fn send_terminal_input(&mut self, session: SessionId, input: Input) {
         let (kind, bytes) = match &input {
             Input::Key(_) => ("key", 0),
+            Input::Mouse(_) => ("mouse", 0),
             Input::Text(text) => ("text", text.len()),
             Input::Paste(text) => ("paste", text.len()),
         };

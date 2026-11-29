@@ -127,6 +127,7 @@ fn read_keys(
     interrupt: crate::editor::interrupt::Interrupt,
 ) {
     let mut decoder = Decoder::default();
+    let mut clicks = super::mouse::Clicks::default();
     let mut bytes = [0u8; READ_BYTES];
     let mut decoded = Vec::new();
     loop {
@@ -148,6 +149,10 @@ fn read_keys(
                 Decoded::Key(key) => AppEvent::Input(Input::Key(key)),
                 Decoded::Paste(text) => AppEvent::Input(Input::Paste(text)),
                 Decoded::Focus(focused) => AppEvent::Focus(focused),
+                Decoded::Mouse(mut mouse) => {
+                    clicks.count(&mut mouse, std::time::Instant::now());
+                    AppEvent::Input(Input::Mouse(mouse))
+                }
             };
             // A command running on the input thread sees Ctrl-C now;
             // the key itself follows in order.

@@ -288,11 +288,7 @@ impl Editor {
                 // draws into — the track column is never content.
                 let width = usize::from(text_budget(*rect).width)
                     .saturating_sub(self.left_inset(self.current()));
-                let head = self.head();
-                let column_probe = self
-                    .buf()
-                    .try_cell_col_with_tab(head, self.indentation_at(pane_doc, head).width);
-                if let Some(column) = column_probe {
+                if let Some(column) = self.text_cell(pane_doc, self.head()) {
                     self.view_mut().reveal_column(column, width);
                 } else {
                     settled = false;

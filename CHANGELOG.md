@@ -2,6 +2,24 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## Unreleased
+
+### Added
+
+- **The mouse.** A click puts the cursor on the character under the pointer, in the pane under the pointer, and focuses that pane; a click in the line numbers goes to the start of the line, below the text to the last line. A drag selects in Visual mode, and dragging past the top or bottom edge scrolls. A double click selects the word, a triple click the line, a right click extends the selection to the pointer and a middle click puts the `"*` register there. The wheel scrolls the pane under the pointer three lines without focusing it, and moves its cursor only when the cursor's line would leave the screen; sideways it scrolls six columns. The mouse is on by default: hold Shift to select text with the terminal, or turn it off with `:set mouse=` (`:set mouse=a` turns it back on, `mouse = false` in the config file keeps it off).
+- **PageUp and PageDown** scroll a page, like `Ctrl-B` and `Ctrl-F`.
+
+### Fixed
+
+- **An arrow key after an operator** is its motion, as in Vim: `d` then Down deletes two lines instead of answering "not an editor command: d". Home and End work the same way (`d` then End is `d$`).
+- **`Ctrl-Y` and `Ctrl-E` keep the cursor's screen column** when they move it: on `X` of `abcdX` below `ééééX`, `Ctrl-Y` lands on the `X` above, not on the third `é`.
+- **A counted `Ctrl-E`** stops where the screen does: `95 Ctrl-E` at the top of a 100-line file shows the last screen with the cursor on it, instead of leaving the cursor below the view.
+- **A mouse report left on by another program** (`ESC [ M` and three bytes) is ignored instead of typing three characters.
+
+### Proofs
+
+- Where a click lands is proved: the pane under the pointer, the line on its row, the text column past the line numbers and the character that owns it. A click on any cell where a character is drawn lands on that character, both halves of a wide character pick it, and after the wheel pulls the cursor onto the screen the next frame leaves the view where the wheel put it.
+
 ## 0.79.0 — 2026-11-29
 
 ### Changed

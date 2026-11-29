@@ -150,6 +150,7 @@ impl Editor {
             }
             Key::CtrlW | Key::CtrlT | Key::CtrlA => {}
             Key::CtrlF | Key::CtrlB | Key::CtrlV | Key::CtrlCaret | Key::CtrlC => {}
+            Key::PageUp | Key::PageDown => {}
             Key::CtrlY | Key::CtrlE => {}
             Key::Up | Key::CtrlP => glue.picker.move_by(-1),
             Key::Down | Key::CtrlN => glue.picker.move_by(1),

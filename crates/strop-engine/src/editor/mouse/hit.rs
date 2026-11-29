@@ -1,0 +1,112 @@
+//! Where a pointer cell lands (mouse RFC §2), decided against the frame on
+//! screen: `pick` the pane, `line_at` its row, `cell_at` its column and
+//! `glyph_at` the glyph that owns the cell, over the line's glyph starts
+//! walked with the painter's own iterator and tab width.
+
+use strop_core::layout::RopeGraphemes;
+use strop_kernel::viewport;
+
+use crate::editor::prepare::CellRect;
+use crate::editor::Editor;
+
+/// A pointer cell resolved to a place in a pane's document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Hit {
+    pub(crate) pane: usize,
+    pub(crate) line: usize,
+    pub(crate) byte: usize,
+}
+
+fn cells(rect: CellRect) -> viewport::Rect {
+    viewport::Rect {
+        x: usize::from(rect.x),
+        y: usize::from(rect.y),
+        width: usize::from(rect.width),
+        height: usize::from(rect.height),
+    }
+}
+
+/// The pane whose text area holds the cell, in the frame on screen.
+pub(crate) fn pane_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
+    let rects: Vec<viewport::Rect> = editor
+        .prepared
+        .panes
+        .iter()
+        .map(|pane| cells(pane.budget))
+        .collect();
+    viewport::pick(&rects, usize::from(column), usize::from(row))
+}
+
+/// Where the cell lands in pane `index`, the pointer held inside its
+/// text area; `top` is the first line the pane shows. `None` when the
+/// pane's document changed since the frame was prepared: the user
+/// clicked something that is no longer there. `past_end` lets the
+/// cursor sit after a line's last glyph (Insert, Visual).
+pub(crate) fn hit_in(
+    editor: &Editor,
+    index: usize,
+    column: u16,
+    row: u16,
+    top: usize,
+    past_end: bool,
+) -> Option<Hit> {
+    let prepared = editor.prepared.panes.get(index)?;
+    let pane = editor.panes.get(index)?;
+    let document = editor.docs.get(prepared.doc)?;
+    if pane.doc != prepared.doc || prepared.is_stale(document.buf.revision()) {
+        return None;
+    }
+    let budget = prepared.budget;
+    if budget.width == 0 || budget.height == 0 {
+        return None;
+    }
+    let x = column.clamp(budget.x, budget.x + budget.width - 1) - budget.x;
+    let y = row.clamp(budget.y, budget.y + budget.height - 1) - budget.y;
+    let buf = &document.buf;
+    let line = viewport::line_at(
+        top,
+        usize::from(y),
+        buf.last_content_line().saturating_add(1),
+    );
+    let start = buf.line_start(line);
+    let byte = match viewport::cell_at(
+        usize::from(x),
+        editor.left_inset(prepared.doc),
+        prepared.hscroll.get(),
+    ) {
+        // the gutter: the line's first column
+        None => start,
+        Some(cell) => {
+            let tab = editor.indentation_at(prepared.doc, start).width.max(1);
+            glyph_byte(buf, line, cell, tab, past_end)
+        }
+    };
+    Some(Hit {
+        pane: index,
+        line,
+        byte,
+    })
+}
+
+/// The byte of the glyph that owns text cell `cell` of `line`: the glyph
+/// starts are walked with the painter's iterator, and `glyph_at` decides.
+pub(crate) fn glyph_byte(
+    buf: &strop_core::Buffer,
+    line: usize,
+    cell: usize,
+    tab: usize,
+    past_end: bool,
+) -> usize {
+    let start = buf.line_start(line);
+    let end = buf.line_end(line);
+    let mut starts = Vec::new();
+    let mut bytes = Vec::new();
+    let mut width = 0;
+    for (span, _) in RopeGraphemes::new(buf.text().byte_slice(start..end), tab) {
+        starts.push(span.cell.get());
+        bytes.push(span.byte);
+        width = span.cell.get() + span.width;
+    }
+    let glyph = viewport::glyph_at(&starts, width, cell, past_end);
+    bytes.get(glyph).map_or(end, |byte| start + byte)
+}

@@ -9,6 +9,7 @@
 //! indent_detect = true      # infer a document's indent from its content
 //! auto_format = true        # LSP format before :w (helix parity)
 //! theme = "vellum"          # built-in palette (default "hone"; :theme lists choices)
+//! mouse = false             # leave the mouse to the terminal (`:set mouse=`)
 //! ```
 //!
 //! LSP server config is a separate file with its own layering —
@@ -53,6 +54,10 @@ pub struct Config {
     /// pane/buffer switches and large jumps (0064 §2). Presentation
     /// only; off leaves the cursor steady with zero behavior change.
     pub cursor_fade: bool,
+    /// Ask the terminal for mouse reports (mouse RFC): click, drag and
+    /// the wheel go to the editor, Shift keeps the terminal's selection.
+    /// Off requests nothing and leaves the mouse to the terminal.
+    pub mouse: bool,
     /// Code-completion lifecycle and automatic request admission (0059 C06).
     pub completion: CompletionSettings,
     /// The interface palette. `--theme` and `:theme` override
@@ -126,6 +131,7 @@ impl Default for Config {
             search_show_hidden: true,
             search_respect_ignore: true,
             cursor_fade: true,
+            mouse: true,
             completion: CompletionSettings::default(),
             theme: strop_core::theme::ThemeId::default(),
             provenance: Provenance::default(),
@@ -183,6 +189,11 @@ pub const KNOBS: &[Knob] = &[
         desc: "fade the Normal-mode cursor in after jumps/focus returns",
     },
     Knob {
+        key: "mouse",
+        kind: "bool",
+        desc: "click, drag and the wheel go to the editor (Shift keeps the terminal's)",
+    },
+    Knob {
         key: "completion.enabled",
         kind: "bool",
         desc: "code completion and its source-index lifecycle",
@@ -213,6 +224,7 @@ impl Config {
             "search_show_hidden" => self.search_show_hidden.to_string(),
             "search_respect_ignore" => self.search_respect_ignore.to_string(),
             "cursor_fade" => self.cursor_fade.to_string(),
+            "mouse" => self.mouse.to_string(),
             "completion.enabled" => self.completion.enabled.to_string(),
             "completion.auto_popup" => self.completion.auto_popup.to_string(),
             "theme" => self.theme.name().to_string(),

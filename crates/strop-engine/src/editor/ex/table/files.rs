@@ -12,6 +12,8 @@ const SET_WORDS: &[(&str, &str)] = &[
     ("noreadonly", "allow edits again"),
     ("ro", "refuse edits to this buffer"),
     ("noro", "allow edits again"),
+    ("mouse=a", "click, drag and the wheel go to the editor"),
+    ("mouse=", "leave the mouse to the terminal"),
 ];
 
 pub(super) const ROWS: &[ExCommand] = &[
@@ -169,8 +171,8 @@ pub(super) const ROWS: &[ExCommand] = &[
     ),
     c(
         &[name("set", 2)],
-        ":se[t] {ro|noro}",
-        "make this buffer readonly, or writable again",
+        ":se[t] {ro|noro|mouse=a|mouse=}",
+        "make this buffer readonly or writable; turn the mouse on or off",
         ex_set,
     )
     .arg(Arg::Words(SET_WORDS)),

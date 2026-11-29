@@ -5,11 +5,13 @@
 //! Escape, which vim reads as two keys. Here a second ESC always starts a
 //! new key. Otherwise the semantics follow crossterm's unix parser (legacy
 //! xterm sequences, SS3, the kitty keyboard protocol, bracketed paste and
-//! focus reports), so the engine sees the same facts as before. Editor
+//! focus reports), so the engine sees the same facts as before; SGR mouse
+//! reports decode to typed events and an X10 report is swallowed whole,
+//! never typed as keys. Editor
 //! normalization belongs after input ownership in the engine; nothing here
 //! expands Alt, filters releases or turns Ctrl-C into quit.
 use strop_core::frontend_input::{
-    KeyCode, KeyEvent, KeyKind, KeyState, MediaKey, ModifierKey, Modifiers,
+    KeyCode, KeyEvent, KeyKind, KeyState, MediaKey, ModifierKey, Modifiers, MouseEvent,
 };
 
 const ESC: u8 = 0x1b;
@@ -19,6 +21,7 @@ pub(super) enum Decoded {
     Key(KeyEvent),
     Paste(String),
     Focus(bool),
+    Mouse(MouseEvent),
 }
 
 /// Bytes of a sequence that has not finished arriving.
@@ -30,8 +33,8 @@ pub(super) struct Decoder {
 enum Step {
     /// An event and the bytes it consumed.
     Event(usize, Decoded),
-    /// A complete sequence that carries no input (a terminal report, mouse
-    /// we never enabled, garbage): drop these bytes.
+    /// A complete sequence that carries no input (a terminal report, an
+    /// X10 mouse report, garbage): drop these bytes.
     Skip(usize),
     /// The bytes so far are a prefix of a sequence: wait for the next read.
     Incomplete,
@@ -166,6 +169,8 @@ fn ss3(buffer: &[u8]) -> Step {
 }
 
 const PASTE_START: &[u8] = b"\x1b[200~";
+/// `CSI M` plus a button byte and two coordinate bytes.
+const X10_REPORT: usize = 6;
 const PASTE_END: &[u8] = b"\x1b[201~";
 
 fn csi(buffer: &[u8]) -> Step {
@@ -175,6 +180,15 @@ fn csi(buffer: &[u8]) -> Step {
             None => Step::Incomplete,
             Some(&last @ b'A'..=b'E') => Step::Event(4, plain(KeyCode::Function(1 + last - b'A'))),
             Some(_) => Step::Skip(4),
+        };
+    }
+    // An X10 mouse report (a child left that tracking on): `CSI M` and
+    // three payload bytes, all of them dropped — never typed as keys.
+    if buffer.get(2) == Some(&b'M') {
+        return if buffer.len() < X10_REPORT {
+            Step::Incomplete
+        } else {
+            Step::Skip(X10_REPORT)
         };
     }
     if buffer.starts_with(PASTE_START) {
@@ -206,8 +220,11 @@ fn csi(buffer: &[u8]) -> Step {
 }
 
 fn csi_event(params: &str, last: u8) -> Option<Decoded> {
+    if params.starts_with('<') && matches!(last, b'M' | b'm') {
+        return super::mouse::sgr(params, last).map(Decoded::Mouse);
+    }
     if params.starts_with(['?', '<', '>', '=']) {
-        return None; // terminal reports and mouse: never input here
+        return None; // terminal reports: never input here
     }
     if params.is_empty() {
         return Some(match last {
@@ -237,7 +254,7 @@ fn csi_event(params: &str, last: u8) -> Option<Decoded> {
     match last {
         b'~' => special_key(params),
         b'u' => kitty_key(params),
-        // cursor position reports and rxvt mouse
+        // cursor position reports and urxvt mouse (never asked for)
         b'R' | b'M' => None,
         _ => modified_key(params, last),
     }

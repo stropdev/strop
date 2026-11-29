@@ -88,6 +88,9 @@ pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
                 }
                 if fields["action"] == "quit_intent" {
                     writeln!(out, "quit-intent")?;
+                } else if fields["action"] == "mouse" {
+                    let input = serde_json::json!({ "Mouse": fields["mouse"] });
+                    writeln!(out, "input {input}")?;
                 } else {
                     let key: Key =
                         serde_json::from_value(fields["key"].clone()).map_err(io::Error::other)?;

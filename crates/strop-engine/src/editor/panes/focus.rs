@@ -78,12 +78,16 @@ impl Editor {
             _ => return None,
         };
         // a divider column belongs to the frame on its left
-        frames.iter().position(|other| {
-            let left = usize::from(other.x);
-            let top = usize::from(other.y);
-            (left..=left + usize::from(other.width)).contains(&x)
-                && (top..top + usize::from(other.height)).contains(&y)
-        })
+        let rects: Vec<strop_kernel::viewport::Rect> = frames
+            .iter()
+            .map(|other| strop_kernel::viewport::Rect {
+                x: usize::from(other.x),
+                y: usize::from(other.y),
+                width: usize::from(other.width) + 1,
+                height: usize::from(other.height),
+            })
+            .collect();
+        strop_kernel::viewport::pick(&rects, x, y)
     }
 
     /// The cursor's cell inside the active pane's frame (title row first).
@@ -94,17 +98,10 @@ impl Editor {
         let width = usize::from(frame.width).max(1);
         let height = usize::from(frame.height).max(2);
         let head = pane.sels.primary().head;
+        let columns = width.saturating_sub(self.left_inset(pane.doc));
         let column = self
-            .docs
-            .get(pane.doc)
-            .and_then(|document| {
-                document
-                    .buf
-                    .try_cell_col_with_tab(head, self.indentation_at(pane.doc, head).width)
-            })
-            .map_or(0, |column| {
-                (self.left_inset(pane.doc) + column.get()).saturating_sub(pane.hscroll.get())
-            });
+            .screen_column(pane.doc, head, pane.hscroll, columns)
+            .unwrap_or(0);
         let row = self
             .docs
             .get(pane.doc)
