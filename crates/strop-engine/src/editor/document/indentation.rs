@@ -9,8 +9,12 @@ use strop_kernel::indent::{self, Lead, Tally, Verdict, WIDTHS};
 pub enum IndentSource {
     /// `:tab-size N` / `:indent-style …` — wins over everything.
     Manual,
-    /// Content detection at open (config `indent_detect`).
+    /// The file's lines (config `indent_detect`).
     Detected,
+    /// `[language.<name>]` in config.toml.
+    LanguageConfig,
+    /// The built-in row of the document's language (strop-syntax).
+    Language,
     /// config.toml's `tab_size`/`indent_style` (or the embedded default).
     Configured,
 }
@@ -20,13 +24,15 @@ impl IndentSource {
         match self {
             IndentSource::Manual => "manual",
             IndentSource::Detected => "detected",
+            IndentSource::LanguageConfig => "language config",
+            IndentSource::Language => "language",
             IndentSource::Configured => "configured",
         }
     }
 }
 
-/// One document's indent: manual override → detection →
-/// config (0051 R08). Resolved at open/reload and after every
+/// One document's indent: manual override → detection → language
+/// config → language row → config (indent detection RFC). Resolved at open/reload and after every
 /// `:tab-size`/`:indent-style`; overrides on the document survive the
 /// re-resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
