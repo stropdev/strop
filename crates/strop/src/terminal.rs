@@ -11,7 +11,7 @@ use crossterm::terminal::{
 use std::io::{self, Write};
 use std::time::Duration;
 mod decode;
-mod present;
+pub(crate) mod present;
 mod reader;
 
 /// Terminal restoration runs exactly once across the normal drop and

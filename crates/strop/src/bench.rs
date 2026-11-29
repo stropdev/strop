@@ -23,6 +23,7 @@
 mod cmdline;
 mod completion;
 mod find;
+mod frame;
 mod history;
 mod indent;
 mod open_file;
@@ -354,7 +355,7 @@ fn bench_cursors_1k() {
 }
 
 /// Input-to-frame: 500 insert-mode keystrokes, each followed by a full
-/// 120×40 frame render. The user-perceived latency number.
+/// 160×50 frame render. The user-perceived latency number.
 fn bench_input_frame() {
     let text = gen_source(10_000);
     let mut e = Editor::new(Buffer::from_text(&text));
@@ -365,11 +366,11 @@ fn bench_input_frame() {
         let c = (b'a' + (i % 26) as u8) as char;
         frame.time(|| {
             e.feed(Key::Char(c));
-            let _ = crate::headless::frame_string(&mut e, 120, 40);
+            let _ = crate::headless::frame_string(&mut e, 160, 50);
         });
     }
     e.feed(Key::Esc);
-    println!("input_frame (10k lines, 120x40)");
+    println!("input_frame (10k lines, 160x50)");
     frame.report();
 }
 
@@ -653,6 +654,9 @@ pub fn run(which: &str) -> io::Result<()> {
     }
     if all || which == "input_frame" {
         bench_input_frame();
+    }
+    if all || which == "frame" {
+        frame::run()?;
     }
     if all || which == "picker_100k" {
         bench_picker_100k()?;

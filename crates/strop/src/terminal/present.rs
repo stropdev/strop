@@ -20,13 +20,13 @@ use std::mem::{discriminant, Discriminant};
 const FRAME_BYTES: usize = 1 << 20;
 
 /// The physical terminal's output: frame-sized buffering over `out`.
-pub(super) fn output<W: Write>(out: W) -> BufWriter<W> {
+pub(crate) fn output<W: Write>(out: W) -> BufWriter<W> {
     BufWriter::with_capacity(FRAME_BYTES, out)
 }
 
 /// Paints one frame. `shape` is emitted only when it differs from the
 /// last one sent (`sent`); `repaint` clears the screen first.
-pub(super) fn present<W: Write>(
+pub(crate) fn present<W: Write>(
     terminal: &mut Terminal<CrosstermBackend<W>>,
     shape: SetCursorStyle,
     sent: &mut Option<Discriminant<SetCursorStyle>>,
