@@ -24,7 +24,7 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- The headline claims (plans/0086 §4, ring 0; plans/0094 §3.1; plans/0099 §3.1;
 plans/0104 §9; plans/0108 D4; plans/0111 D9; line-geometry kernel RFC;
-measured-performance RFC, 0.79 amendment). -/
+measured-performance RFC, 0.79 amendment; mouse RFC). -/
 def claims : List Name := [
   ``Strop.Kernel.admission_resource_exact,
   ``Strop.Kernel.admission_stamp_exact,
@@ -104,6 +104,15 @@ def claims : List Name := [
   ``Strop.Kernel.map_span_closed_spec,
   ``Strop.Kernel.map_span_closed_keeps_order,
   ``Strop.Kernel.sign_row_spec,
+  -- mouse RFC: the pointer
+  ``Strop.Kernel.Viewport.cell_at_clip,
+  ``Strop.Kernel.Viewport.glyph_at_spec,
+  ``Strop.Kernel.Viewport.glyph_at_bound,
+  ``Strop.Kernel.Viewport.glyph_at_monotone,
+  ``Strop.Kernel.Viewport.line_at_rows,
+  ``Strop.Kernel.Viewport.keep_spec,
+  ``Strop.Kernel.Viewport.keep_follow,
+  ``Strop.Kernel.Viewport.pick_spec,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):
