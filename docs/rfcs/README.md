@@ -72,7 +72,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | <a id="legacy-0084"></a>0084 | [Project policy for access-label indentation](2026-11-20-project-indentation-policy.md) | draft | not-started | — | [#180](https://github.com/stropdev/strop/issues/180) |
 | — | [Prove line geometry: selection spans, change regions and line maps across a diff](2026-11-28-line-geometry-kernel.md) | accepted | in-progress | — | [#286](https://github.com/stropdev/strop/issues/286) |
 | — | [Close the measured gaps to Helix and Neovim: allocator, structural indent, in-buffer search, finder, status, large files](2026-11-28-measured-performance.md) | accepted | in-progress | — | [#307](https://github.com/stropdev/strop/issues/307) |
-| — | [Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width](2026-11-29-indent-detection.md) | draft | not-started | — | [#331](https://github.com/stropdev/strop/issues/331) |
+| — | [Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width](2026-11-29-indent-detection.md) | accepted | not-started | — | [#331](https://github.com/stropdev/strop/issues/331) |
 
 ## Historical delivery
 

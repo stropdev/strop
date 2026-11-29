@@ -1,7 +1,7 @@
 ---
 rfc: "2026-11-29-indent-detection"
 title: "Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width"
-status: "draft"
+status: "accepted"
 implementation: "not-started"
 authors: ["Fable"]
 created: "2026-11-29"
@@ -10,7 +10,7 @@ issue: "https://github.com/stropdev/strop/issues/331"
 milestone: "v0.80.0"
 supersedes: []
 superseded_by: []
-blocked_on: ["Which rows does the language table carry (Markdown without detection at 2, C and C++ at 2)?", "Does `:tab-size N` keep setting both the indent width and the drawn width of a tab?", "Is a tab in a space-indented file drawn at `tab_size` rather than Vim's 8?"]
+blocked_on: []
 ---
 
 # RFC: Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width
@@ -227,4 +227,8 @@ Finish line: every row of the cause table resolves to its wanted column in a tes
 ## Decision log and as-built notes
 
 - 2026-11-29: drafted from the owner's report. Awaiting the maintainer's decision; a merged draft is not acceptance.
+- 2026-11-29: accepted by the owner ("once fable investigates … groom them … then execute on them"), with the recommended answer to each open question:
+  - The language table carries the rows listed above, Markdown at 2 without detection and C and C++ at 2, checked against the vendored Helix revision when #334 lands.
+  - `:tab-size N` keeps setting both the indent width and the tab width, so the habit is unchanged.
+  - In a space-indented file a tab is drawn at `tab_size` (4 by default), not Vim's 8, except in a `SpacesAndTabs` file, which stores eight columns as a tab.
 - Thresholds (four fifths, the 2-to-1 majority, the `SpacesAndTabs` conditions) were chosen on the prototype over the corpora above: four fifths gave 2 of 563 Python files a width other than 4 and 17 no verdict; nine tenths gave 10 and 56. They are fixed by the theorem statements, and a change to one is a change to a claim.
