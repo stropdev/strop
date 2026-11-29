@@ -22,8 +22,7 @@
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::text::Span;
 use ratatui::Frame;
 
 use strop_core::id::{DisplayColumn, DocumentId};
@@ -37,23 +36,10 @@ use super::style::Tokens;
 mod chrome;
 mod content;
 mod directory;
+pub(crate) mod paint;
 mod rows;
 mod scrollbar;
-use content::{content_spans, fixed_spans};
 use rows::render_pane;
-
-/// Invariant guard: every pane row is written out to the pane's full
-/// width. ratatui's Paragraph clears the cells its lines don't touch
-/// today, but a renderer relying on that is one widget swap away from
-/// resurrecting two-frames-old glyphs (the double-buffer keeps frame
-/// N-2's cells) — pad explicitly instead.
-fn pad_row(mut line: Line<'static>, width: u16) -> Line<'static> {
-    let pad = usize::from(width).saturating_sub(line.width());
-    if pad != 0 {
-        line.spans.push(Span::raw(" ".repeat(pad)));
-    }
-    line
-}
 
 /// One pane's view of a buffer. `overlays` is false for inactive panes:
 /// preview/search/selection/flash belong to the pane being driven.

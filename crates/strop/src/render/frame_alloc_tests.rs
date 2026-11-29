@@ -170,33 +170,56 @@ fn folder(editor: &mut Editor) {
     editor.wait_io().unwrap();
 }
 
-/// Today's counts, rounded up (#323); #312 tightens them.
+/// A steady frame's ceiling (RFC 2026-11-28 D3, #312).
+enum Ceiling {
+    /// A file buffer: its panes allocate `panes` times (nothing but the
+    /// title rules, which format each document's label), the whole frame
+    /// at most [`FRAME`].
+    File { panes: u64 },
+    /// A decorated surface: its rows carry their own styled text, at most
+    /// [`PER_ROW`] allocations a visible row, and the frame [`FRAME`] more.
+    Decorated,
+}
+
+/// The whole frame of a file buffer: preparation, the modeline, ratatui.
+const FRAME: u64 = 64;
+/// A decorated row's styled text.
+const PER_ROW: u64 = 16;
+/// Two panes' title rules (`chrome.rs`) format their labels.
+const TITLE_RULES: u64 = 24;
+
 #[test]
 fn a_steady_frame_stays_inside_its_allocation_ceiling() {
     type Scene = fn(&mut Editor);
-    let views: [(&str, Scene, u64, u64); 9] = [
-        ("file", |_| {}, 1_900, 1_950),
-        ("prose", prose, 5_600, 5_650),
-        ("blame gutter", blame, 3_300, 3_350),
-        ("split", split, 3_900, 3_950),
-        ("help", help, 3_700, 3_750),
-        ("status", status, 600, 650),
-        ("log", log, 1_250, 1_300),
-        ("commit files", commit_files, 900, 950),
-        ("folder", folder, 2_800, 2_850),
+    let views: [(&str, Scene, Ceiling); 9] = [
+        ("file", |_| {}, Ceiling::File { panes: 0 }),
+        ("prose", prose, Ceiling::File { panes: 0 }),
+        ("blame gutter", blame, Ceiling::File { panes: 0 }),
+        ("split", split, Ceiling::File { panes: TITLE_RULES }),
+        ("help", help, Ceiling::Decorated),
+        ("status", status, Ceiling::Decorated),
+        ("log", log, Ceiling::Decorated),
+        ("commit files", commit_files, Ceiling::Decorated),
+        ("folder", folder, Ceiling::Decorated),
     ];
     let mut report = String::new();
     let mut over = Vec::new();
-    for (name, scene, panes, frame) in views {
+    for (name, scene, ceiling) in views {
         let counts = view(scene);
         report.push_str(&format!(
             "{name}: panes {} frame {}\n",
             counts.panes, counts.frame
         ));
+        let (panes, frame) = match ceiling {
+            Ceiling::File { panes } => (panes, FRAME),
+            Ceiling::Decorated => {
+                let rows = PER_ROW * u64::from(ROWS);
+                (rows, rows + FRAME)
+            }
+        };
         if counts.panes > panes || counts.frame > frame {
             over.push(name);
         }
     }
     assert!(over.is_empty(), "over the ceiling: {over:?}\n{report}");
-    eprintln!("{report}");
 }

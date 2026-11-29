@@ -1,9 +1,12 @@
 //! One pane's rows: the fixed margins, each row's owner painted into a
 //! gutter and styled text (`owner.rs`), the live overlays composed over
-//! it (`overlays.rs`), and the indent guides. Ordinary file and diff rows
-//! stream graphemes straight off the rope — no whole-line String, no
-//! layout vector; only decorated rows (headings, help, lists) carry their
-//! own styled text.
+//! it (`overlays.rs`), and the indent guides, all written cell by cell by
+//! the row painter (`paint.rs`). Ordinary file and diff rows stream
+//! graphemes straight off the rope — no whole-line String, no layout
+//! vector, no span per glyph; only decorated rows (headings, help, lists)
+//! carry their own styled text.
+use super::content::paint_content;
+use super::paint::{with_scratch, RowPainter, Scratch};
 use super::*;
 
 mod collection;
@@ -56,7 +59,13 @@ pub(super) fn render_pane(
     } else {
         &[]
     };
-    let collection = CollectionProjection::gather(editor, view, rows, area.width as usize);
+    let (gutter_kind, number_width) = editor.gutter(view.doc);
+    // only a collection's rows have sources to project
+    let collection = if gutter_kind == strop_engine::editor::prepare::Gutter::Source {
+        CollectionProjection::gather(editor, view, rows, area.width as usize)
+    } else {
+        CollectionProjection::default()
+    };
     // matching delimiters (0051 §7 R09): the engine owns pairing
     // (source-aware, cancellable, collection-projected); this frame
     // only paints the endpoints that map into view bytes. Passive —
@@ -100,7 +109,6 @@ pub(super) fn render_pane(
         .as_ref()
         .map_or(0, |(tree, _, _)| tree.outer_width());
     let blame = editor.blame_gutter_for(view.doc);
-    let (gutter_kind, number_width) = editor.gutter(view.doc);
     let inset = sidebar_w
         + blame.map_or(0, |_| strop_engine::editor::prepare::BLAME_GUTTER_WIDTH)
         + number_width;
@@ -130,132 +138,119 @@ pub(super) fn render_pane(
         hscroll: DisplayColumn::new(0),
         ..*view
     };
-    let mut lines: Vec<Line> = Vec::with_capacity(rows);
-    for row in 0..rows {
-        let line_idx = view.view_top.saturating_add(row);
-        // the fixed margins: sidebar cell (or blank), then the blame
-        // cell (or blank past the buffer's lines) — fitted to their
-        // assigned width so wide/control text cannot move the inset
-        let mut left: Vec<Span> = Vec::new();
-        if let Some((tree, files, current)) = &sidebar {
-            left.extend(fixed_spans(
-                diff::sidebar_row_spans(t, tree, files, current, line_idx, sidebar_focused),
-                sidebar_w,
-                margin_tab,
-            ));
-        }
-        if let Some(gutter) = blame {
-            let span = match gutter.lines.get(line_idx) {
-                // rootle rule: a commit's cell prints only on the first
-                // line of its run — the gutter breathes, the run reads
-                Some(bl) => {
-                    let repeats_prev = line_idx > 0
-                        && gutter
-                            .lines
-                            .get(line_idx - 1)
-                            .is_some_and(|p| p.sha == bl.sha && p.author == bl.author);
-                    if repeats_prev {
-                        diff::blame_blank()
-                    } else {
-                        diff::blame_spans(t, bl, editor.tape().now().unix_seconds)
+    let now = editor.tape().now().unix_seconds;
+    let margins = Margins {
+        sidebar: sidebar.as_ref().map(|(tree, files, current)| Sidebar {
+            tree,
+            files,
+            current,
+            width: sidebar_w,
+            focused: sidebar_focused,
+        }),
+        blame,
+        now,
+        tab: margin_tab,
+    };
+    let cells_buf = frame.buffer_mut();
+    // the pane's base fill: a cell no row writes reads as the base plane
+    cells_buf.set_style(area, Style::default().bg(t.base));
+    with_scratch(|scratch| {
+        for row in 0..rows {
+            let line_idx = view.view_top.saturating_add(row);
+            // `row < area.height`: the narrowing is exact
+            let mut out = RowPainter::new(cells_buf, area, row as u16);
+            if line_idx > buf.last_content_line() {
+                margins.paint(&mut out, scratch, t, line_idx);
+                if directory.is_none() {
+                    out.text("~", Style::default().fg(t.faint));
+                }
+                out.pad();
+                continue;
+            }
+            let start = buf.line_start(line_idx);
+            let text = buf.text().byte_slice(start..buf.line_end(line_idx));
+            let info = collection.rows.get(row).and_then(Option::as_ref);
+
+            style.syn_spans = syn_spans;
+            style.search_hits = search_hits;
+            // Collection body rows: source-projected syntax + query hits
+            if info.is_some() {
+                if let Some(spans) = collection.spans.get(row).and_then(Option::as_deref) {
+                    style.syn_spans = spans;
+                }
+                if let Some(hits) = collection.hits.get(row) {
+                    if !hits.is_empty() && search_hits.is_empty() {
+                        style.search_hits = hits;
                     }
                 }
-                None => diff::blame_blank(),
-            };
-            left.extend(fixed_spans(
-                vec![span],
-                strop_engine::editor::prepare::BLAME_GUTTER_WIDTH,
-                margin_tab,
-            ));
-        }
-        if line_idx > buf.last_content_line() {
-            if directory.is_none() {
-                left.push(Span::styled("~", Style::default().fg(t.faint)));
             }
-            lines.push(pad_row(Line::from(left), area.width));
-            continue;
-        }
-        let start = buf.line_start(line_idx);
-        let text = buf.text().byte_slice(start..buf.line_end(line_idx));
-        let info = collection.rows.get(row).and_then(Option::as_ref);
-
-        style.syn_spans = syn_spans;
-        style.search_hits = search_hits;
-        // Collection body rows: source-projected syntax + query hits
-        if info.is_some() {
-            if let Some(spans) = collection.spans.get(row).and_then(Option::as_deref) {
-                style.syn_spans = spans;
-            }
-            if let Some(hits) = collection.hits.get(row) {
-                if !hits.is_empty() && search_hits.is_empty() {
-                    style.search_hits = hits;
-                }
-            }
-        }
-        let cursor = view.overlays && line_idx == cur_line;
-        let owner = pane.owner(editor, view.doc, line_idx, info);
-        let painted = owner.paint(
-            editor,
-            t,
-            view,
-            &Row {
-                line: line_idx,
-                text,
-                cursor,
-                cursor_line: cur_line,
-            },
-            cells,
-        );
-        left.extend(painted.gutter);
-        if let Some(line) = substitution
-            .as_ref()
-            .and_then(|preview| preview.line(line_idx))
-        {
-            left.extend(substitute::spans(
+            let cursor = view.overlays && line_idx == cur_line;
+            let owner = pane.owner(editor, view.doc, line_idx, info);
+            let painted = owner.paint(
+                editor,
                 t,
-                line,
-                view.hscroll.get(),
-                width,
-                margin_tab,
-            ));
-            lines.push(pad_row(Line::from(left), area.width));
-            continue;
-        }
-        style.decorations = painted.text;
-        style.row_bg = painted.row_bg;
-        style.row_fg = painted.row_fg;
-        (style.diff_line, style.emphasis) = match painted.line {
-            Some((line, emphasis)) => (Some(line), emphasis),
-            None => (None, None),
-        };
-        style.ellipsis = painted.cut;
-        style.note = painted.note.or_else(|| {
-            cursor
-                .then(|| overlays::cursor_note(editor, t, view, line_idx))
-                .flatten()
-        });
-        if owner.band_covers_gutter(cursor) {
-            if let Some(bg) = style.row_bg {
-                for span in &mut left {
-                    span.style.bg = Some(bg);
-                }
+                view,
+                &Row {
+                    line: line_idx,
+                    text,
+                    cursor,
+                    cursor_line: cur_line,
+                },
+                cells,
+            );
+            if let Some(line) = substitution
+                .as_ref()
+                .and_then(|preview| preview.line(line_idx))
+            {
+                margins.paint(&mut out, scratch, t, line_idx);
+                out.band(painted.gutter_bg);
+                out.gutter(&painted.gutter);
+                out.band(None);
+                out.spans(&substitute::spans(
+                    t,
+                    line,
+                    view.hscroll.get(),
+                    width,
+                    margin_tab,
+                ));
+                out.pad();
+                continue;
             }
+            // the band under a directory row or the cursor line covers
+            // the margins and the gutter too
+            let band = painted.row_bg.filter(|_| owner.band_covers_gutter(cursor));
+            out.band(band);
+            margins.paint(&mut out, scratch, t, line_idx);
+            out.band(band.or(painted.gutter_bg));
+            out.gutter(&painted.gutter);
+            out.band(None);
+            style.decorations = painted.text;
+            style.row_bg = painted.row_bg;
+            style.row_fg = painted.row_fg;
+            (style.diff_line, style.emphasis) = match painted.line {
+                Some((line, emphasis)) => (Some(line), emphasis),
+                None => (None, None),
+            };
+            style.ellipsis = painted.cut;
+            style.note = painted.note.or_else(|| {
+                cursor
+                    .then(|| overlays::cursor_note(editor, t, view, line_idx))
+                    .flatten()
+            });
+            paint_content(
+                &mut out,
+                scratch,
+                editor,
+                t,
+                if painted.fixed { &fixed_view } else { view },
+                start,
+                text,
+                &style,
+                width,
+            );
+            out.pad();
         }
-        left.extend(content_spans(
-            editor,
-            t,
-            if painted.fixed { &fixed_view } else { view },
-            start,
-            text,
-            &style,
-            width,
-        ));
-        lines.push(pad_row(Line::from(left), area.width));
-    }
-    frame.render_widget(
-        Paragraph::new(lines).style(Style::default().bg(t.base)),
-        area,
-    );
+    });
     if let Some(analysis) = &analysis {
         for row in 0..rows {
             let line = view.view_top.saturating_add(row);
@@ -276,6 +271,61 @@ pub(super) fn render_pane(
                     cell.set_symbol("│").set_fg(t.guide);
                 }
             }
+        }
+    }
+}
+
+/// The commit file sidebar beside a commit's diff.
+struct Sidebar<'a> {
+    tree: &'a strop_engine::editor::Sidebar,
+    files: &'a [strop_git::memory::ChangedFile],
+    current: &'a std::path::Path,
+    width: usize,
+    focused: bool,
+}
+
+/// The fixed left margins every row of a pane starts with: the sidebar
+/// cell (or blank), then the blame cell (or blank past the buffer's
+/// lines), each fitted to its width so wide or control text cannot move
+/// the inset.
+struct Margins<'a> {
+    sidebar: Option<Sidebar<'a>>,
+    blame: Option<&'a strop_engine::editor::BlameGutter>,
+    now: i64,
+    tab: usize,
+}
+
+impl Margins<'_> {
+    fn paint(&self, out: &mut RowPainter<'_>, scratch: &mut Scratch, t: &Tokens, line: usize) {
+        if let Some(sidebar) = &self.sidebar {
+            scratch.clear();
+            scratch.push_spans(&diff::sidebar_row_spans(
+                t,
+                sidebar.tree,
+                sidebar.files,
+                sidebar.current,
+                line,
+                sidebar.focused,
+            ));
+            out.fixed(scratch, sidebar.width, self.tab);
+        }
+        if let Some(gutter) = self.blame {
+            let width = strop_engine::editor::prepare::BLAME_GUTTER_WIDTH;
+            scratch.clear();
+            if let Some(blamed) = gutter.lines.get(line) {
+                // rootle rule: a commit's cell prints only on the first
+                // line of its run — the gutter breathes, the run reads
+                let repeats_prev = line > 0
+                    && gutter
+                        .lines
+                        .get(line - 1)
+                        .is_some_and(|p| p.sha == blamed.sha && p.author == blamed.author);
+                if !repeats_prev {
+                    let style = diff::blame_cell(t, blamed, self.now, &mut scratch.text);
+                    scratch.runs.push((scratch.text.len(), style));
+                }
+            }
+            out.fixed(scratch, width, self.tab);
         }
     }
 }

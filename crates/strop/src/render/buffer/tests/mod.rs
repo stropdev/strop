@@ -2,6 +2,7 @@ use crate::editor::Editor;
 use strop_core::Buffer;
 
 mod collection;
+mod crop;
 mod diagnostics;
 mod documentation;
 mod git_signs;
@@ -161,7 +162,16 @@ fn clipped_row(
         overlays: true,
     };
     let text = e.buf().text().byte_slice(0..e.buf().line_end(0));
-    let spans = super::content_spans(
+    let area = ratatui::layout::Rect::new(0, 0, width, 1);
+    let mut grid = ratatui::buffer::Buffer::empty(area);
+    grid.set_style(
+        area,
+        ratatui::style::Style::default().bg(crate::render::tokens().base),
+    );
+    let mut row = super::paint::RowPainter::new(&mut grid, area, 0);
+    super::content::paint_content(
+        &mut row,
+        &mut super::paint::Scratch::default(),
         e,
         &crate::render::tokens(),
         &view,
@@ -170,15 +180,6 @@ fn clipped_row(
         style,
         usize::from(width),
     );
-    let mut terminal = viewport_terminal(width, 1);
-    terminal
-        .draw(|f| {
-            f.render_widget(
-                ratatui::widgets::Paragraph::new(ratatui::text::Line::from(spans))
-                    .style(ratatui::style::Style::default().bg(crate::render::tokens().base)),
-                f.area(),
-            )
-        })
-        .unwrap();
-    terminal.backend().buffer().clone()
+    row.pad();
+    grid
 }

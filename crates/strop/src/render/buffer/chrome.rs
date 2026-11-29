@@ -5,14 +5,13 @@
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::text::Span;
 use ratatui::Frame;
 
 use strop_core::id::DocumentId;
-use strop_engine::editor::prepare::{CellRect, PreparedView};
+use strop_engine::editor::prepare::PreparedView;
 
-use super::fixed_spans;
+use super::paint::{with_scratch, RowPainter};
 use crate::editor::Editor;
 use crate::render::style::Tokens;
 
@@ -129,16 +128,19 @@ pub(super) fn render_title_rule(
             ));
         }
     }
-    let spans = fixed_spans(spans, w, document.indent.width.max(1));
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)).style(Style::default().bg(t.base)),
-        Rect {
-            y: rect.y.saturating_sub(1),
-            height: 1,
-            width: rect.width,
-            x: rect.x,
-        },
-    );
+    let row = Rect {
+        y: rect.y.saturating_sub(1),
+        height: 1,
+        width: rect.width,
+        x: rect.x,
+    };
+    let cells = frame.buffer_mut();
+    cells.set_style(row, Style::default().bg(t.base));
+    with_scratch(|scratch| {
+        scratch.clear();
+        scratch.push_spans(&spans);
+        RowPainter::new(cells, row, 0).fixed(scratch, w, document.indent.width.max(1));
+    });
 }
 
 /// The divider glyph at one cell (plans/0104 §6 rule 3): whether a title
@@ -159,12 +161,13 @@ pub(super) fn junction(left: bool, right: bool, up: bool) -> &'static str {
 /// rule cell only, a name is never overwritten, in the title's own ink.
 pub(super) fn render_dividers(t: &Tokens, frame: &mut Frame, area: Rect, prepared: &PreparedView) {
     let modeline = area.y + area.height.saturating_sub(1);
-    let titled: Vec<CellRect> = prepared
-        .panes
-        .iter()
-        .map(|pane| pane.rect)
-        .filter(|rect| prepared.panes.len() > 1 && rect.width > 0 && rect.height > 0)
-        .collect();
+    let titled = || {
+        prepared
+            .panes
+            .iter()
+            .map(|pane| pane.rect)
+            .filter(|rect| prepared.panes.len() > 1 && rect.width > 0 && rect.height > 0)
+    };
     let in_divider = |x: u16, y: u16| {
         prepared
             .dividers
@@ -174,12 +177,8 @@ pub(super) fn render_dividers(t: &Tokens, frame: &mut Frame, area: Rect, prepare
     for divider in &prepared.dividers {
         let x = divider.x;
         for y in divider.y..(divider.y + divider.height).min(modeline) {
-            let left = titled
-                .iter()
-                .any(|r| r.y.checked_sub(1) == Some(y) && r.x + r.width == x);
-            let right = titled
-                .iter()
-                .any(|r| r.y.checked_sub(1) == Some(y) && r.x == x + 1);
+            let left = titled().any(|r| r.y.checked_sub(1) == Some(y) && r.x + r.width == x);
+            let right = titled().any(|r| r.y.checked_sub(1) == Some(y) && r.x == x + 1);
             let up = y > divider.y
                 || prepared
                     .dividers
