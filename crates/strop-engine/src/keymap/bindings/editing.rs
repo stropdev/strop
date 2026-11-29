@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ZZ",
         desc: "write + close window",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "write-quit",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ZQ",
         desc: "close window without writing",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "quit-discard",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gi",
         desc: "insert at last insert",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "insert-at-last",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gb",
         desc: "select next occurrence of word/selection",
+        labels: &[],
         sections: &["editing", "visual"],
         live: true,
         id: "occurrence-next",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gB",
         desc: "select all occurrences in buffer",
+        labels: &[],
         sections: &["editing", "visual"],
         live: true,
         id: "occurrence-all",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-r",
         desc: "redo",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "redo",
@@ -53,6 +59,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "q<a>",
         desc: "record macro into register",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "macro-record",
@@ -61,6 +68,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "@<a>",
         desc: "play macro (count repeats); @: repeats the last : command",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "macro-play",
@@ -69,6 +77,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "Q",
         desc: "toggle cursor at point (multicursor)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "cursor-toggle",
@@ -77,6 +86,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "d y c > < gU gu g~ g? ! gc",
         desc: "operators + motion/object: delete, yank, change, indent, case, rot13, filter (opens :{range}!), comment",
+        labels: &["delete", "yank", "change", "indent", "dedent", "uppercase", "lowercase", "toggle case", "rot13", "filter (opens :{range}!)", "comment"],
         sections: &["editing"],
         live: true,
         id: "operators",
@@ -85,6 +95,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "dd yy cc",
         desc: "an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "line-ops",
@@ -93,6 +104,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "D",
         desc: "delete to line end",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-d",
@@ -101,6 +113,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "C",
         desc: "change to line end",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-c",
@@ -109,6 +122,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "Y",
         desc: "yank to line end",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-y",
@@ -117,6 +131,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "s",
         desc: "substitute char",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-s",
@@ -125,6 +140,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "x",
         desc: "delete char",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-x",
@@ -133,6 +149,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "X",
         desc: "delete char back",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "op-alias-x-back",
@@ -141,6 +158,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "iw i\" i' i( i[ i{",
         desc: "inner objects (quotes scan the line)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "objects",
@@ -149,6 +167,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ds\" cs\"' ysiw\"",
         desc: "surround: delete / change / add",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "surround",
@@ -157,6 +176,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "i a A o O I",
         desc: "insert (auto-indent)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "insert-entries",
@@ -165,6 +185,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "p P",
         desc: "paste after / before",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "paste",
@@ -173,6 +194,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "r<c>",
         desc: "replace char",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "replace-char",
@@ -181,6 +203,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "J",
         desc: "join lines",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "join",
@@ -189,6 +212,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gJ",
         desc: "join lines as they are, without a space",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "join-raw",
@@ -197,6 +221,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ".",
         desc: "repeat the last change (a count replaces its count; Visual: same extent; put: same register)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "repeat",
@@ -205,6 +230,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "~",
         desc: "toggle case and advance",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "toggle-case",
@@ -213,6 +239,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "R",
         desc: "replace mode: type over the text",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "replace-mode",
@@ -221,6 +248,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-a",
         desc: "add to the number at or after the cursor",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "number-add",
@@ -229,6 +257,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-x",
         desc: "subtract from the number at or after the cursor",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "number-subtract",
@@ -237,6 +266,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gp gP",
         desc: "paste and leave the cursor after the text",
+        labels: &["paste after, cursor after", "paste before, cursor after"],
         sections: &["editing"],
         live: true,
         id: "paste-after",
@@ -245,6 +275,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]p",
         desc: "paste lines below at the current indent",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "paste-indent-after",
@@ -253,6 +284,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[p",
         desc: "paste lines above at the current indent",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "paste-indent-before",
@@ -261,6 +293,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "&",
         desc: "repeat the last :s on this line, with its flags",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "substitute-again",
@@ -269,6 +302,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g&",
         desc: "repeat the last :s on every line, with its flags",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "substitute-again-all",
@@ -277,6 +311,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "S",
         desc: "change line",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "subst-line",
@@ -285,6 +320,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "u ctrl-r",
         desc: "undo / redo (one unit per command)",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "undo-redo",
@@ -293,6 +329,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "\"+y \"+p \"+P",
         desc: "system clipboard: yank / paste after / before",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "reg-clipboard",
@@ -301,6 +338,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "\"xy \"xp",
         desc: "named register: yank / paste",
+        labels: &[],
         sections: &["editing"],
         live: true,
         id: "reg-named",

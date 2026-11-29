@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "/ ?",
         desc: "literal search forward / backward (live as you type or delete)",
+        labels: &[],
         sections: &["search"],
         live: true,
         id: "search",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "n",
         desc: "next match",
+        labels: &[],
         sections: &["search"],
         live: true,
         id: "search-next",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "N",
         desc: "previous match",
+        labels: &[],
         sections: &["search"],
         live: true,
         id: "search-prev",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "* #",
         desc: "word under cursor, forward / backward",
+        labels: &[],
         sections: &["search"],
         live: true,
         id: "word-search",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g* g#",
         desc: "word under cursor, also inside longer words",
+        labels: &["word forward, inside words", "word back, inside words"],
         sections: &["search"],
         live: true,
         id: "word-search-partial",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":noh",
         desc: "clear the persistent search highlight",
+        labels: &[],
         sections: &["search"],
         live: true,
         id: "ex-noh",

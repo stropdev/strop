@@ -7,6 +7,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter -",
         desc: "open the file or folder under the cursor / the parent folder",
+        labels: &[],
         sections: &["folder"],
         live: true,
         id: "folder-open",
@@ -15,6 +16,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g.",
         desc: "show or hide dotfiles",
+        labels: &[],
         sections: &["folder"],
         live: true,
         id: "folder-dotfiles",
@@ -23,6 +25,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "cw dd o yy p",
         desc: "rename / delete / new (name/ for a folder) / copy: edit the names, then :w",
+        labels: &[],
         sections: &["folder"],
         live: true,
         id: "folder-edit",
@@ -31,6 +34,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":w :e!",
         desc: "show the changes (y applies, q cancels) / drop them and list the folder again",
+        labels: &[],
         sections: &["folder"],
         live: true,
         id: "folder-write",
@@ -39,6 +43,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":filter :e",
         desc: "narrow to matching names (:filter alone clears) / list the folder again",
+        labels: &[],
         sections: &["folder"],
         live: true,
         id: "folder-filter",

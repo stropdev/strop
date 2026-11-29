@@ -2,12 +2,12 @@
    2  let value_1 = alpha + beta * 1;                                                                                                                                                                  ▮
    3  let value_2 = alpha + beta * 2;                                                                                                                                                                   
    4  let value_3 = alpha + beta * 3;                                                                                                                                                                   
-   5  let value_4 = alpha + beta * 4;                                                                                                                                                                   
-   6  let value_5 = alpha + beta * 5;                                                                                                                                                                   
-   7  let value_6 = alpha + beta * 6;                                                                                                                                                                   
-   8  let value_7 = alpha + beta * 7;                                                                                                                                                                   
-   9  let value_8 = alpha + beta * 8;                                                                                                                                                                   
-  10  let value_9 = alpha + beta * 9;                                                                                                                                                                   
+   5  let value_4 = alpha + beta * 4;                                          ╭ delete ───────────────────────────────╮                                                                                
+   6  let value_5 = alpha + beta * 5;                                          │        d  whole line                  │                                                                                
+   7  let value_6 = alpha + beta * 6;                                          │        i  inside…                     │                                                                                
+   8  let value_7 = alpha + beta * 7;                                          │        a  around…                     │                                                                                
+   9  let value_8 = alpha + beta * 8;                                          │  w b e $  a motion: w b e $ G f t / … │                                                                                
+  10  let value_9 = alpha + beta * 9;                                          ╰───────────────────────────────────────╯                                                                                
   11  let value_10 = alpha + beta * 10;                                                                                                                                                                 
  PENDING    feature/modeline-design  crates/strop/src/render/statusline/layout.rs                                                                                          "a3d      ●1 ▲2    2%   1:1  
 
@@ -15,11 +15,11 @@
   1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:#858c9a/#15171c
   2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
   3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  4: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  5: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  6: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  7: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  8: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
-  9: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:reset/reset
+  4: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 1:#858c9a/#1c1f25 8:#e6e1d6/#1c1f25+b 32:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
+  5: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 11:#e6e1d6/#1c1f25 18:reset/#1c1f25 1:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
+  6: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 8:#e6e1d6/#1c1f25 21:reset/#1c1f25 1:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
+  7: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 8:#e6e1d6/#1c1f25 21:reset/#1c1f25 1:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
+  8: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 28:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
+  9: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 42:reset/#15171c 41:#858c9a/#1c1f25 79:reset/#15171c 1:reset/reset
  10: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 33:#e6e1d6/#15171c 160:reset/#15171c 1:reset/reset
  11: 10:#15171c/#e8a848+b 2:reset/#1c1f25 23:#858c9a/#1c1f25 2:reset/#1c1f25 35:#a8adb8/#1c1f25 9:#e6e1d6/#1c1f25 90:reset/#1c1f25 4:#e8a848/#1c1f25 6:reset/#1c1f25 2:#e8707c/#1c1f25 1:reset/#1c1f25 2:#d9a85a/#1c1f25 2:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

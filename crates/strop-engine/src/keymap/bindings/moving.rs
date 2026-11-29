@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "h j k l",
         desc: "move (never off the line)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "move",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "w b e W B E",
         desc: "word / WORD motions",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "word-motions",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "zz zt zb",
         desc: "center/top/bottom the cursor line",
+        labels: &["center the cursor line", "cursor line to top", "cursor line to bottom"],
         sections: &["moving"],
         live: true,
         id: "view-place",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "H M L",
         desc: "top/middle/bottom visible line",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "visible-jumps",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g;",
         desc: "older change (changelist)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "change-back",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g,",
         desc: "newer change (changelist)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "change-forward",
@@ -53,6 +59,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ge gE { }",
         desc: "word-end back / paragraph motions",
+        labels: &["word end back", "WORD end back", "paragraph back", "paragraph forward"],
         sections: &["moving"],
         live: true,
         id: "paragraph-motions",
@@ -61,6 +68,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "- +",
         desc: "line up / down, on the first non-blank",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "line-motions",
@@ -69,6 +77,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "( )",
         desc: "sentence back / forward",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "sentence-motions",
@@ -77,6 +86,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[( [{ ]) ]}",
         desc: "the unmatched bracket before / after",
+        labels: &["unmatched ( before", "unmatched { before", "unmatched ) after", "unmatched } after"],
         sections: &["moving"],
         live: true,
         id: "bracket-motions",
@@ -85,6 +95,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]] [[",
         desc: "help: next / previous section",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "help-sections",
@@ -93,6 +104,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g_ g0 g^ g$ gj gk",
         desc: "last non-blank; line start, first non-blank, end; line down / up",
+        labels: &["last non-blank", "line start", "first non-blank", "line end", "screen line down", "screen line up"],
         sections: &["moving"],
         live: true,
         id: "g-motions",
@@ -101,6 +113,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gn gN",
         desc: "select the next / previous search match (cgn then . changes each)",
+        labels: &["select next match", "select previous match"],
         sections: &["moving", "search"],
         live: true,
         id: "match-object",
@@ -109,6 +122,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "0 $ G %",
         desc: "line/file/pair jumps",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "line-jumps",
@@ -117,6 +131,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gg",
         desc: "top of file",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "top",
@@ -126,6 +141,7 @@ pub(super) const ROWS: &[Binding] = &[
         keys: "enter",
         desc:
             "line down, first non-blank (collection: open the file here; blame: the line's commit; help: the section under the cursor)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "enter",
@@ -134,6 +150,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "tab",
         desc: "jump list forward (ctrl-i)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "jump-forward",
@@ -142,6 +159,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-d ctrl-u ctrl-f ctrl-b",
         desc: "half/full page scroll (count = lines)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "scroll-pages",
@@ -150,6 +168,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-e ctrl-y",
         desc: "scroll the window one line down / up",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "scroll-lines",
@@ -158,6 +177,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-^",
         desc: "alternate buffer",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "alternate-buffer",
@@ -166,6 +186,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "grr",
         desc: "references (LSP)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "references",
@@ -174,6 +195,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "grn",
         desc: "rename the symbol under the cursor (prompts with its name)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "rename",
@@ -182,6 +204,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gra",
         desc: "actions here, as space a (code actions; Neovim's key)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "code-actions-key",
@@ -190,6 +213,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gri gI",
         desc: "implementation (LSP)",
+        labels: &["implementation (LSP)", "implementation, as gri"],
         sections: &["moving"],
         live: true,
         id: "implementation",
@@ -198,6 +222,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gy",
         desc: "type definition (LSP)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "type-definition",
@@ -206,6 +231,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gD",
         desc: "declaration (LSP)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "declaration",
@@ -214,6 +240,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]d",
         desc: "next diagnostic",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "diagnostic-next",
@@ -222,6 +249,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[d",
         desc: "previous diagnostic",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "diagnostic-prev",
@@ -230,6 +258,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gd",
         desc: "goto definition (LSP)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "goto-definition",
@@ -238,6 +267,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gs",
         desc: "switch source/header (clangd)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "switch-source-header",
@@ -246,6 +276,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "f<c> F<c> t<c> T<c>",
         desc: "find/till char (candidates light up)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "find-char",
@@ -254,6 +285,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]q",
         desc: "next hit of the collection (in it: from the cursor)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "quickfix-next",
@@ -262,6 +294,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[q",
         desc: "previous hit of the collection (in it: from the cursor)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "quickfix-prev",
@@ -270,6 +303,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]f",
         desc: "next file card (collections)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "collection-file-next",
@@ -278,6 +312,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[f",
         desc: "previous file card (collections)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "collection-file-prev",
@@ -286,6 +321,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]c",
         desc: "next git hunk",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "hunk-next",
@@ -294,6 +330,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "[c",
         desc: "previous git hunk",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "hunk-prev",
@@ -302,6 +339,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "m<a>",
         desc: "set mark at cursor",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "mark-set",
@@ -310,6 +348,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "'<a>",
         desc: "jump to mark: its line ('' is where the last jump left from)",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "mark-line",
@@ -318,6 +357,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "`<a>",
         desc: "jump to mark: its exact position",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "mark-jump",
@@ -326,6 +366,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "; ,",
         desc: "repeat find, same / reversed",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "find-repeat",
@@ -334,6 +375,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "|",
         desc: "column motion (vim); pipe moved to space |",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "column-motion",
@@ -342,6 +384,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "^ _",
         desc: "first non-blank",
+        labels: &[],
         sections: &["moving"],
         live: true,
         id: "first-non-blank",

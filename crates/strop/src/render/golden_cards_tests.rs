@@ -1,0 +1,63 @@
+//! Golden frames for the pending-key cards (pending-key cards RFC §2) at
+//! 100×30 in `hone`: one per kind of card. None may need a "more"
+//! footer at that size: every prefix card fits.
+
+use super::golden::assert_golden;
+use super::golden_tests::{editor, frame, settle_analysis, workspace};
+use strop_core::theme::ThemeId;
+
+const SIZE: (u16, u16) = (100, 30);
+
+fn card(name: &str, keys: &str) {
+    let root = workspace();
+    let mut editor = editor(&root, ThemeId::Hone);
+    // something in two registers, for the register card
+    editor.feed_text("\"ayyj\"byyk");
+    editor.feed_text(keys);
+    let mut settle = settle_analysis();
+    let grid = frame(&mut editor, &mut settle, SIZE);
+    let text = super::golden::render_text(&grid);
+    assert!(!text.contains(" more"), "{name}: the card is cut\n{text}");
+    assert_golden(&format!("card-{name}-hone-{}x{}", SIZE.0, SIZE.1), &grid);
+}
+
+#[test]
+fn card_g() {
+    card("g", "g");
+}
+
+#[test]
+fn card_z() {
+    card("z", "z");
+}
+
+#[test]
+fn card_ctrl_w() {
+    card("ctrl-w", "<c-w>");
+}
+
+#[test]
+fn card_brackets() {
+    card("open-bracket", "[");
+    card("close-bracket", "]");
+}
+
+#[test]
+fn card_space() {
+    card("space", " ");
+}
+
+#[test]
+fn card_registers() {
+    card("registers", "\"");
+}
+
+#[test]
+fn card_operator() {
+    card("delete", "d");
+}
+
+#[test]
+fn card_objects() {
+    card("delete-inside", "di");
+}
