@@ -630,6 +630,33 @@ mod query_dialect {
     }
 
     #[test]
+    fn a_final_dollar_holds_only_before_a_line_break() {
+        let spans = |pat: &str, text: &str| {
+            let q = CompiledQuery::compile(pat, false).unwrap();
+            search_all(&Buffer::from_text(text), &q)
+                .unwrap()
+                .iter()
+                .map(|m| (m.start.get(), m.end.get()))
+                .collect::<Vec<_>>()
+        };
+        // nvim: `a$` does not match before a lone carriage return
+        assert_eq!(spans("a$", "a\rb\n"), vec![]);
+        assert_eq!(spans("a$", "a\r\nb a"), vec![(0, 1), (5, 6)]);
+        // a CRLF is one line break: `$` holds before its `\r` and its `\n`
+        assert_eq!(spans("\\r$", "a\r\r\n"), vec![(1, 2), (2, 3)]);
+        assert_eq!(spans("^$", "\r\n\r\nx"), vec![(0, 0), (2, 2)]);
+        // a group around it stops where `$` held, not after the break
+        let q = CompiledQuery::compile("\\(b$\\)", false).unwrap();
+        let mut groups = Vec::new();
+        search_visit_captures(&Buffer::from_text("ab\r\n"), &q, 0, |hit, g| {
+            groups.push((hit.start.get(), hit.end.get(), g[0].map(|g| g.end.get())));
+            std::ops::ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(groups, vec![(1, 2, Some(2))]);
+    }
+
+    #[test]
     fn pathological_patterns_finish() {
         // nested and alternated loops over a long non-matching run
         // explode a backtracking engine; the regex engine stays linear

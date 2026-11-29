@@ -1,6 +1,6 @@
 //! Commands → byte ranges. THE function: execute and preview both
 //! consume `resolve`. Search runs through the compiled query engine
-//! (`crate::query`) — bounded, typed errors, explicit match ranges.
+//! (`crate::query`) — linear, typed errors, explicit match ranges.
 //!
 //! A target (a motion from the cursor, or a text object) first becomes a
 //! `Span` in Vim's own terms: two positions and how the far one counts.
@@ -65,7 +65,7 @@ macro_rules! none {
 
 /// Resolve a complete command against the buffer at `cursor`.
 /// This is THE function: execute and preview both consume it.
-/// Err carries a query failure (the engine's step budget); Ok(None)
+/// Err carries a query failure (a cancelled search); Ok(None)
 /// means the command finds nothing here.
 pub fn resolve(buf: &Buffer, cursor: usize, cmd: &Command) -> Result<Option<Resolved>, QueryError> {
     resolve_controlled(buf, cursor, cmd, None)

@@ -7,7 +7,11 @@ legacy IDs in that registry. These rules govern any agent or human working in th
 ## Doctrine (never trade these away)
 
 1. **Fidelity**: the vim grammar is the product. Deviations are bugs, and bugs are found
-   by the differential harness (0001 §5.10), not by vibes.
+   by the differential harness (0001 §5.10), not by vibes. One stated exception: search
+   patterns keep Vim's syntax but are matched by Rust's regex engine, for speed.
+   Back-references in a pattern are refused, and the listed divergences in `strop compat`
+   (empty-first alternatives, the Unicode word class, Unicode case folding) are the whole
+   exception; a difference from Neovim outside that list is still a bug.
 2. **The preview cannot lie**: preview and execute consume the same pure resolver in
    `strop-grammar`. Never special-case the preview.
 3. **Async invariant**: input→render never crosses an `await`. Data sources (rg, git,

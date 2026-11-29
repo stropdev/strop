@@ -13,12 +13,7 @@ use strop_core::id::ByteOffset;
 use strop_core::Buffer;
 
 use crate::query::cursor::RopeCursor;
-use crate::query::{CompiledQuery, QueryError, SearchMatch};
-
-#[cfg(test)]
-mod literal;
-#[cfg(test)]
-mod old;
+use crate::query::{CompiledQuery, Program, QueryError, SearchMatch};
 
 fn hit(start: usize, end: usize) -> SearchMatch {
     SearchMatch {
@@ -31,24 +26,23 @@ fn hit(start: usize, end: usize) -> SearchMatch {
 struct Walker<'a> {
     buf: &'a Buffer,
     query: &'a CompiledQuery,
+    prog: &'a Program,
     caps: Captures,
-    /// Whether a search must resolve capture groups: for `\zs`/`\ze`, or
-    /// because the caller reads the groups.
+    /// Whether a search resolves capture groups: for the marker groups
+    /// (`\zs`, `\ze`, a final `$`), or because the caller reads them.
     captures: bool,
 }
 
 impl<'a> Walker<'a> {
-    fn new(buf: &'a Buffer, query: &'a CompiledQuery, groups: bool) -> Result<Self, QueryError> {
-        let lowered = &query.program().lowered;
-        Ok(Self {
+    fn new(buf: &'a Buffer, query: &'a CompiledQuery, groups: bool) -> Self {
+        let prog = query.program();
+        Self {
             buf,
             query,
-            caps: lowered.regex.create_captures(),
-            captures: groups
-                || lowered.zs.is_some()
-                || lowered.ze.is_some()
-                || lowered.dollar.is_some(),
-        })
+            prog,
+            caps: prog.regex.create_captures(),
+            captures: groups || prog.zs.is_some() || prog.ze.is_some() || prog.dollar.is_some(),
+        }
     }
 
     /// The first match whose start is at or after `at` (a character
@@ -58,26 +52,18 @@ impl<'a> Walker<'a> {
         if self.query.cancelled() {
             return Err(QueryError::Cancelled);
         }
-        let lowered = &self.query.program().lowered;
-        let len = self.buf.len_bytes();
         let cursor = RopeCursor::at(self.buf.text(), at, self.query.cancel_flag());
         let mut input = Input::new(cursor);
-        input.set_span(at..len);
+        input.set_span(at..self.buf.len_bytes());
         let found = if self.captures {
-            lowered.regex.search_captures(input, &mut self.caps);
+            self.prog.regex.search_captures(input, &mut self.caps);
             self.caps.get_match().map(|m| {
-                let start = lowered.zs.and_then(|zs| self.caps.get_group(zs));
-                let end = lowered
-                    .ze
-                    .and_then(|ze| self.caps.get_group(ze))
-                    .or_else(|| self.dollar());
-                (
-                    start.map_or(m.start(), |zs| zs.start),
-                    end.map_or(m.end(), |ze| ze.start),
-                )
+                let start = self.marker(self.prog.zs);
+                let end = self.marker(self.prog.ze).or(self.marker(self.prog.dollar));
+                (start.unwrap_or(m.start()), end.unwrap_or(m.end()))
             })
         } else {
-            lowered.regex.search(input).map(|m| (m.start(), m.end()))
+            self.prog.regex.search(input).map(|m| (m.start(), m.end()))
         };
         // the cursor ends a cancelled search early: whatever it found is
         // not the answer
@@ -87,28 +73,27 @@ impl<'a> Walker<'a> {
         Ok(found)
     }
 
-    /// Where a final `$` held, when it consumed a `\r\n` to check that
-    /// one follows (the last match `find` resolved with captures).
-    fn dollar(&self) -> Option<regex_cursor::regex_automata::Span> {
-        let lowered = &self.query.program().lowered;
-        lowered
-            .dollar
-            .and_then(|dollar| self.caps.get_group(dollar))
+    /// Where a marker group held in the last match `find` resolved with
+    /// captures.
+    fn marker(&self, group: Option<usize>) -> Option<usize> {
+        group
+            .and_then(|group| self.caps.get_group(group))
+            .map(|span| span.start)
     }
 
     /// `groups[n - 1]` is `\n` of the last match `find` resolved with
-    /// captures. Groups closing after a final `$` stop where it held.
-    fn groups(&self, out: &mut Vec<Option<SearchMatch>>) -> Result<(), QueryError> {
+    /// captures. A group closing after a final `$` stops where it held
+    /// (the `\r\n` after it was only looked at).
+    fn groups(&self, out: &mut Vec<Option<SearchMatch>>) {
         out.clear();
-        let limit = self.dollar().map_or(usize::MAX, |span| span.start);
-        for group in 1..=self.query.program().lowered.groups {
+        let limit = self.marker(self.prog.dollar).unwrap_or(usize::MAX);
+        for group in 1..=self.prog.groups {
             out.push(
                 self.caps
                     .get_group(group)
                     .map(|span| hit(span.start.min(limit), span.end.min(limit))),
             );
         }
-        Ok(())
     }
 
     /// The next character boundary strictly after `pos`.
@@ -117,10 +102,8 @@ impl<'a> Walker<'a> {
         if pos >= len {
             return len + 1;
         }
-        let text = self.buf.text();
-        let (chunk, chunk_start, _, _) = text.chunk_at_byte(pos);
-        let lead = chunk.as_bytes()[pos - chunk_start];
-        let width = match lead {
+        let (chunk, chunk_start, _, _) = self.buf.text().chunk_at_byte(pos);
+        let width = match chunk.as_bytes()[pos - chunk_start] {
             0x00..=0x7f => 1,
             0xc0..=0xdf => 2,
             0xe0..=0xef => 3,
@@ -166,7 +149,7 @@ pub(crate) fn forward(
     query: &CompiledQuery,
 ) -> Result<Option<SearchMatch>, QueryError> {
     let from = buf.ceil_boundary(from.min(buf.len_bytes()));
-    let mut walker = Walker::new(buf, query, false)?;
+    let mut walker = Walker::new(buf, query, false);
     Ok(walker.find(from)?.map(|(start, end)| hit(start, end)))
 }
 
@@ -223,7 +206,7 @@ fn walk(
     groups: bool,
     mut visitor: impl FnMut(SearchMatch, &[Option<SearchMatch>]) -> ControlFlow<()>,
 ) -> Result<(), QueryError> {
-    let mut walker = Walker::new(buf, query, groups)?;
+    let mut walker = Walker::new(buf, query, groups);
     let len = buf.len_bytes();
     let mut spans = Vec::new();
     let mut at = from.min(len);
@@ -233,7 +216,7 @@ fn walk(
         };
         if start < len || start < end {
             if groups {
-                walker.groups(&mut spans)?;
+                walker.groups(&mut spans);
             }
             if visitor(hit(start, end), &spans).is_break() {
                 return Ok(());
@@ -248,7 +231,5 @@ fn walk(
     Ok(())
 }
 
-#[cfg(test)]
-mod differential;
 #[cfg(test)]
 mod tests;

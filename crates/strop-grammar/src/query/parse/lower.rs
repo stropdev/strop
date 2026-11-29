@@ -23,9 +23,9 @@ use regex_syntax::hir::{Capture, Class, ClassUnicode, ClassUnicodeRange, Hir, Lo
 
 use super::{CharSet, Node, QueryError};
 
-/// A built regex plus where its marker groups live.
+/// A compiled pattern: the built regex and where its marker groups live.
 #[derive(Debug, Clone)]
-pub(crate) struct Lowered {
+pub(crate) struct Program {
     pub(crate) regex: Regex,
     /// The user's `\(...\)` groups: capture indices `1..=groups`.
     pub(crate) groups: usize,
@@ -50,7 +50,7 @@ pub(super) fn lower(
     groups: usize,
     fold: bool,
     whole_word: bool,
-) -> Result<Lowered, QueryError> {
+) -> Result<Program, QueryError> {
     let (mut has_zs, mut has_ze) = (false, false);
     markers(node, &mut has_zs, &mut has_ze);
     let next = groups as u32 + 1;
@@ -78,7 +78,7 @@ pub(super) fn lower(
     let regex = Regex::builder()
         .build_many_from_hir(&[Hir::concat(parts)])
         .map_err(|_| QueryError::TooComplex)?;
-    Ok(Lowered {
+    Ok(Program {
         regex,
         groups,
         zs: zs.map(|index| index as usize),

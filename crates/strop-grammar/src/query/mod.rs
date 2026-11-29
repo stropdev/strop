@@ -1,4 +1,5 @@
-//! The search query (0031 R5): a compiled, bounded Vim-magic regex.
+//! The search query (0031 R5): a Vim-magic pattern compiled for Rust's
+//! regex engine (`regex-cursor` over the rope's chunks, #320).
 //!
 //! One `CompiledQuery` serves every consumer — the resolver, `n`/`N`,
 //! incsearch, the render highlight — so filtering (whole-word) and
@@ -9,14 +10,13 @@
 //! pinned against real vim by `corpora/vim-query-corpus.txt` (buffer
 //! semantics: `.` and `[...]` never cross a line break, `\n` consumes
 //! one whole line break — `\r\n` counts as one in CRLF buffers).
-//! Documented extensions over vim: `\<`/`\>` and case folding follow
-//! the editor's char-classified word model (`is_alphanumeric`/`_`), so
-//! `é` is a word char for boundaries like it is for `w`/`b`/`*`.
+//! Matching is linear in the text. Back-references in a pattern are
+//! refused; the other differences from Vim (an empty first choice wins,
+//! Unicode word characters for `\<`/`\>`, Unicode simple case folding)
+//! are listed by `strop compat` and pinned by the corpus.
 
 mod codec;
 pub(crate) mod cursor;
-#[cfg(test)]
-pub(crate) mod exec;
 mod parse;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -26,7 +26,7 @@ use std::sync::{
 use strop_core::id::ByteOffset;
 use strop_core::Buffer;
 
-use parse::Program;
+pub(crate) use parse::Program;
 
 /// An explicit match range `[start, end)` in buffer bytes. The length
 /// is whatever the pattern matched — never assume `end - start` equals

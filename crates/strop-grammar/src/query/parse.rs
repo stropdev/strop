@@ -1,4 +1,5 @@
-//! Pattern → program. Vim magic (default) and `\v` very magic; `\m`
+//! Pattern → program: Vim's syntax parsed here, lowered to the regex
+//! engine in `lower`. Vim magic (default) and `\v` very magic; `\m`
 //! accepted as the explicit default. Everything else — `\M`, `\V`,
 //! lookaround, `~`, `\%V`, `\%#`, `\%23l` — is a typed refusal, never
 //! a literal read.
@@ -7,76 +8,17 @@ use super::QueryError;
 
 mod atoms;
 mod classes;
-#[cfg(test)]
-mod emitter;
-#[cfg(test)]
-mod literal;
 mod lower;
 mod quantifier;
-#[cfg(test)]
-use emitter::Emitter;
-#[cfg(test)]
-pub(crate) use literal::{is_word, Literal};
-pub(crate) use lower::Lowered;
+pub(crate) use lower::Program;
 
-/// Hard ceiling on repeated-atom expansion (vim allows 32767; we keep
-/// the program small enough that a bounded engine stays honest).
+/// Hard ceiling on a counted repeat (vim allows 32767; `\{n}` expands
+/// to n copies, so the compiled program stays small).
 pub(crate) const MAX_REPEAT: u32 = 10_000;
-/// Ceiling on total emitted instructions (expansion bombs are typed
-/// errors at compile time, not runtime hangs).
-#[cfg(test)]
-const MAX_INSTS: usize = 200_000;
 /// Nesting depth ceiling — the parser recurses on `\(a\(b…`.
 const MAX_DEPTH: u32 = 256;
 
-// ---------------------------------------------------------------- machine
-
-#[cfg(test)]
-#[derive(Debug, Clone)]
-pub(crate) enum Inst {
-    /// Consume one atom at `pos`; Some(next_pos) or None (fail).
-    Consume(Class),
-    /// Try `prefer` first, fall back to `alt`.
-    Split {
-        prefer: u32,
-        alt: u32,
-    },
-    Jmp(u32),
-    /// Record `pos` in save slot n (0 = \zs, 1 = \ze, 2+ = groups).
-    Save(usize),
-    /// Loop-head guard: fails when `pos` did not advance since the
-    /// last pass — zero-width bodies (`\(^\)*`) cannot spin.
-    Guard(usize),
-    /// Records where loop n's last mandatory pass starts (a no-op unless
-    /// the differential's loop-exit switch is on).
-    PassStart(usize),
-    LineStart,
-    LineEnd,
-    BufStart,
-    BufEnd,
-    WordStart,
-    WordEnd,
-    Match,
-}
-
-#[cfg(test)]
-#[derive(Debug, Clone)]
-pub(crate) enum Class {
-    /// A literal UTF-8 run; `fold` compares case-insensitively.
-    Str {
-        bytes: Vec<u8>,
-        fold: bool,
-    },
-    /// `.` — any char except a line break (`nl` = `\_.`).
-    Any {
-        nl: bool,
-    },
-    /// `\n` — exactly one whole line break (`\r\n` or `\n`).
-    Break,
-    Set(CharSet),
-}
-
-/// A compiled character collection. ASCII membership is a bitmask;
+/// A parsed character collection. ASCII membership is a bitmask;
 /// Unicode members are inclusive scalar ranges, never expanded or
 /// truncated. Line breaks require an explicit `\_x` class.
 #[derive(Debug, Clone)]
@@ -89,9 +31,6 @@ pub(crate) struct CharSet {
     pub(super) empty: bool,
     /// Singleton characters and ranges share the same membership path.
     pub(super) unicode_ranges: Vec<std::ops::RangeInclusive<char>>,
-    /// Case-insensitive matching (`\c`) — folded at match time.
-    #[cfg(test)]
-    pub(crate) fold: bool,
 }
 
 impl CharSet {
@@ -102,35 +41,8 @@ impl CharSet {
             nl: false,
             empty: true,
             unicode_ranges: Vec::new(),
-            #[cfg(test)]
-            fold: false,
         }
     }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct Program {
-    #[cfg(test)]
-    pub(crate) insts: Vec<Inst>,
-    /// Save slots: 0 = \zs, 1 = \ze, then 2 per capture group.
-    #[cfg(test)]
-    pub(crate) n_slots: usize,
-    /// Loop guards in play.
-    #[cfg(test)]
-    pub(crate) n_loops: usize,
-    /// Per loop: whether it has no mandatory passes (the differential's
-    /// loop-exit switch reads it).
-    #[cfg(test)]
-    pub(crate) loop_min_zero: Vec<bool>,
-    #[cfg(test)]
-    pub(crate) fold: bool,
-    /// The whole program is one literal run the streaming scanner runs
-    /// with identical answers (never a fallback for anything the dialect
-    /// rejects).
-    #[cfg(test)]
-    pub(crate) literal: Option<Literal>,
-    /// The regex engine's program.
-    pub(crate) lowered: Lowered,
 }
 
 // -------------------------------------------------------------------- AST
@@ -248,36 +160,7 @@ pub(super) fn compile(pattern: &str, whole_word: bool) -> Result<Program, QueryE
     let fold = p
         .fold
         .unwrap_or(whole_word || !spells_capital(&pattern[start..]));
-    // the backtracking engine's program, kept for the differential only
-    #[cfg(test)]
-    let mut e = Emitter {
-        insts: Vec::new(),
-        n_slots: 2 + 2 * p.ngroups,
-        n_loops: 0,
-        loop_min_zero: Vec::new(),
-        fold,
-    };
-    #[cfg(test)]
-    {
-        e.node(&node)?;
-        e.insts.push(Inst::Match);
-    }
-    let lowered = lower::lower(&node, p.ngroups, fold, whole_word)?;
-    Ok(Program {
-        #[cfg(test)]
-        literal: Literal::of(&e.insts, whole_word),
-        #[cfg(test)]
-        insts: e.insts,
-        #[cfg(test)]
-        n_slots: e.n_slots,
-        #[cfg(test)]
-        n_loops: e.n_loops,
-        #[cfg(test)]
-        loop_min_zero: e.loop_min_zero,
-        #[cfg(test)]
-        fold,
-        lowered,
-    })
+    lower::lower(&node, p.ngroups, fold, whole_word)
 }
 
 impl<'a> Parser<'a> {
@@ -355,7 +238,7 @@ impl<'a> Parser<'a> {
                 Node::Seq(items) if items.is_empty() => self.branch_start,
                 _ => Self::is_break_atom(&atom),
             };
-            // merge adjacent literal runs (one Consume per run)
+            // merge adjacent literal runs (one literal per run)
             if let Node::Literal(bytes) = &atom {
                 if let Some(Node::Literal(prev)) = items.last_mut() {
                     prev.extend_from_slice(bytes);
