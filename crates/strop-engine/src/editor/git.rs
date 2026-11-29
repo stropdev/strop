@@ -12,7 +12,7 @@ use strop_git::{Hunk, Sign};
 use crate::files::FileTarget;
 
 use super::git_memory::{
-    self, GitJob, GitMutation, GutterBases, HunkData, HunkKey, MutationKey, MutationOp,
+    self, GitMutation, GutterBases, HunkData, HunkKey, MutationKey, MutationOp,
 };
 use super::transact::ChangeSet;
 use super::Editor;
@@ -129,13 +129,10 @@ impl Editor {
             let head_sha = context.head_sha.clone();
             let rel = context.repo.rel_of(remote.path());
             let client = self.remote_client();
-            self.launch_git_job(
-                "git-hunks-remote",
-                "git.hunks",
+            self.launch_gutter_job(
                 ticket,
                 &args,
-                GitJob::Hunks,
-                move |cancel| {
+                Box::new(move |_, cancel| {
                     if cancel.is_cancelled() {
                         return Outcome::Cancelled(CancelReason::Superseded);
                     }
@@ -175,7 +172,7 @@ impl Editor {
                             partial: None,
                         },
                     }
-                },
+                }),
             );
             return;
         }
@@ -184,21 +181,26 @@ impl Editor {
             FileTarget::Local(path) => path.clone(),
             FileTarget::Remote(_) => unreachable!("remote handled above"),
         };
-        let bases = self.git_work.gutter_bases.clone();
-        self.launch_git_job(
-            "git-hunks",
-            "git.hunks",
+        self.launch_gutter_job(
             ticket,
             &args,
-            GitJob::Hunks,
-            move |cancel| {
+            Box::new(move |bases, cancel| {
                 if cancel.is_cancelled() {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
                 let text = snapshot.to_string();
                 // the kept bases (#315): an unchanged index and unchanged
-                // blobs are served from memory, never re-read
-                match GutterBases::lock(&bases).gutter(&workdir, &path, &text) {
+                // blobs are served from memory, never re-read. A panic
+                // mid-update may leave them half-written: they start over
+                // empty rather than serve from them.
+                let gutter = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    bases.gutter(&workdir, &path, &text)
+                }))
+                .unwrap_or_else(|panic| {
+                    *bases = GutterBases::default();
+                    std::panic::resume_unwind(panic)
+                });
+                match gutter {
                     Ok(gutter) => Outcome::Success(HunkData::new(
                         gutter.rel,
                         gutter.unstaged,
@@ -211,7 +213,7 @@ impl Editor {
                         partial: None,
                     },
                 }
-            },
+            }),
         );
     }
 
