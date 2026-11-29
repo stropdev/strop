@@ -7,9 +7,9 @@
 //! budgeted scenarios fail past their budgets: `find` and `search`
 //! (0093 §7), `symbols` (0099 §7), `history` (0101 §5.1), and from the
 //! measured-performance plan (2026-11-28) the in-buffer search of
-//! `nav_100k` and `search_500mb` (D4), the open peak of `open_100mb`
-//! (D7), `indent` (D2), `status` (D6) and `hunks` (#315). Local release
-//! qualification runs those.
+//! `nav_100k`, `search_500mb` and `search_pathological` (D4), the open
+//! peak of `open_100mb` (D7), `indent` (D2), `status` (D6) and `hunks`
+//! (#315). Local release qualification runs those.
 //!
 //! Two scenario families:
 //! - Buffer scenarios drive `Editor::feed` + `headless::frame_string`
@@ -650,6 +650,9 @@ pub fn run(which: &str) -> io::Result<()> {
     }
     if all || which == "search_500mb" {
         search_500mb::run()?;
+    }
+    if all || which == "search_pathological" {
+        search_500mb::pathological()?;
     }
     if all || which == "cursors_1k" {
         bench_cursors_1k();

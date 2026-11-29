@@ -1,10 +1,18 @@
-//! The in-buffer search budget (plan 2026-11-28 D4): a lower-case `/`
-//! search, which smartcase folds, whose only match is the last line of a
-//! 500 MB buffer. Past its budget is an error, like `nav_100k /needle`.
-//! The pattern arrives as one paste, so the figure is its one preview
-//! and the jump: typed key by key, this inline editor would also run a
+//! The in-buffer search budgets (plan 2026-11-28 D4, amended for #320):
+//! a lower-case `/` search, which smartcase folds, and the regex
+//! `[A-Z]\w\+Error`, each with its only match on the last line of a
+//! 500 MB buffer; and `search_pathological`, `\(a*\)*b` over a 1 MB line
+//! of `a`, which a backtracking engine cannot finish. Past a budget is an
+//! error, like `nav_100k /needle`.
+//!
+//! The literal arrives as one paste, so its figure is the preview and the
+//! jump: typed key by key, this inline editor would also run a
 //! whole-buffer preview per prefix, which the live editor runs off the
-//! input path and supersedes.
+//! input path and supersedes. This inline editor resolves a paste and
+//! Enter three times (the preview, then twice on Enter) where the live
+//! editor resolves once on its worker and reuses the answer at Enter, so
+//! the regex's budget is held on one resolution, `n` from the top; its
+//! paste and Enter figure is reported beside it.
 
 use std::io;
 use std::time::Duration;
@@ -18,27 +26,74 @@ use crate::editor::events::AppEvent;
 use crate::editor::Editor;
 
 const LAST_LINE: Duration = Duration::from_secs(1);
-/// About 500 MB of source-shaped lines.
+const PATHOLOGICAL: Duration = Duration::from_millis(50);
+/// About 500 MB of source-shaped lines (no capitals: the regex's only
+/// match is the last line).
 const LINES: usize = 7_800_000;
+
+/// `/` + `pattern` from the top; the cursor must land on line `want`.
+fn search(e: &mut Editor, op: &mut Op, pattern: &str, want: usize) -> io::Result<()> {
+    e.feed_text("gg/");
+    op.time(|| {
+        e.handle_app_event(AppEvent::Paste(pattern.into()));
+        e.feed(Key::Enter);
+    });
+    if e.buf().line_of(e.head()) != want {
+        return Err(io::Error::other(format!(
+            "/{pattern} did not reach line {want}: {}",
+            e.message()
+        )));
+    }
+    Ok(())
+}
 
 pub(super) fn run() -> io::Result<()> {
     let mut text = gen_source(LINES);
-    text.push_str("needle_zzz\n");
+    text.push_str("needle_zzz BadValueError\n");
     let megabytes = text.len() as f64 / 1e6;
     let mut e = Editor::new(Buffer::from_text(&text));
     drop(text);
-    let mut search = Op::new("/needle");
+    let mut literal = Op::new("/needle");
+    let mut regex = Op::new("/[A-Z]\\w\\+Error");
+    let mut next = Op::new("n [A-Z]\\w\\+Err");
     for _ in 0..3 {
-        e.feed_text("gg/");
-        search.time(|| {
-            e.handle_app_event(AppEvent::Paste("needle_zzz".into()));
-            e.feed(Key::Enter);
-        });
+        search(&mut e, &mut literal, "needle_zzz", LINES)?;
+        search(&mut e, &mut regex, "[A-Z]\\w\\+Error", LINES)?;
+        e.feed_text("gg");
+        next.time(|| e.feed_text("n"));
         if e.buf().line_of(e.head()) != LINES {
-            return Err(io::Error::other("search_500mb did not reach the last line"));
+            return Err(io::Error::other(format!(
+                "n did not reach the last line: {}",
+                e.message()
+            )));
         }
     }
     println!("search_500mb ({} lines, {megabytes:.1} MB)", LINES + 1);
-    search.report();
-    within(&search, LAST_LINE)
+    literal.report();
+    regex.report();
+    next.report();
+    within(&literal, LAST_LINE)?;
+    within(&next, LAST_LINE)
+}
+
+pub(super) fn pathological() -> io::Result<()> {
+    let mut e = Editor::new(Buffer::from_text(&"a".repeat(1 << 20)));
+    let mut op = Op::new("/\\(a*\\)*b");
+    for _ in 0..5 {
+        e.feed_text("gg/");
+        op.time(|| {
+            e.handle_app_event(AppEvent::Paste("\\(a*\\)*b".into()));
+            e.feed(Key::Enter);
+        });
+        // no match is the whole answer: anything else is a refusal
+        if e.message() != "pattern not found" {
+            return Err(io::Error::other(format!(
+                "search_pathological: {:?}",
+                e.message()
+            )));
+        }
+    }
+    println!("search_pathological (one 1 MB line of `a`)");
+    op.report();
+    within(&op, PATHOLOGICAL)
 }

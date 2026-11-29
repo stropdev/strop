@@ -198,3 +198,59 @@ pub const REASSIGNED: &[Reassigned] = &[
         "dismiss or accept the completion menu",
     ),
 ];
+
+/// A search pattern Neovim reads one way and strop another. Search runs
+/// on Rust's regex engine for speed (#320); this list is the whole of the
+/// exception to fidelity (AGENTS.md doctrine 1), and the grammar crate's
+/// corpus and differential pin each row.
+pub struct PatternDivergence {
+    /// What is typed, in pattern syntax.
+    pub pattern: &'static str,
+    pub neovim: &'static str,
+    pub strop: &'static str,
+}
+
+const fn pattern(
+    pattern: &'static str,
+    neovim: &'static str,
+    strop: &'static str,
+) -> PatternDivergence {
+    PatternDivergence {
+        pattern,
+        neovim,
+        strop,
+    }
+}
+
+pub const PATTERNS: &[PatternDivergence] = &[
+    pattern(
+        "\\1 … \\9",
+        "matches the text the group matched (a back-reference)",
+        "refused: back-references are not supported in search; `\\1` in a `:s` replacement still works",
+    ),
+    pattern(
+        "a\\{-} x*\\|y \\(\\)\\|a",
+        "keeps looking for a non-empty match at the same place",
+        "the first choice wins, even when it matches nothing (`a\\{-}` on `aaa` matches empty)",
+    ),
+    pattern(
+        "\\(\\|k\\)* \\(\\)*",
+        "a pass of a repeat that matches nothing tries the next choice",
+        "the repeat ends there and keeps its group (`\\(\\|k\\)*` stops before `k`)",
+    ),
+    pattern(
+        "\\< \\> * #",
+        "word characters come from 'iskeyword'",
+        "Unicode word characters: letters, digits, marks and connector punctuation; `²` `½` `Ⅷ` are not word characters",
+    ),
+    pattern(
+        "\\c, smart case",
+        "folds each character to lower case",
+        "Unicode simple case folding: `k` also matches the Kelvin sign `K`, `s` matches `ſ`, `σ` matches `ς`",
+    ),
+    pattern(
+        "\\_$\\_s \\v$.",
+        "a `$` with more pattern after it is not a line end before a carriage return that has no line feed after it",
+        "it is a line end there too (a `$` that ends the pattern is exact)",
+    ),
+];

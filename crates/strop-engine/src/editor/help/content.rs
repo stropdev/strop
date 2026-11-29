@@ -106,6 +106,18 @@ const QUERY_NOTES: &[Row] = &[
         "/ ?",
         "Buffer search: smart case by default; case:sensitive or \\C forces exact case",
     ),
+    label(
+        "\\1 in / ?",
+        "Refused: back-references are not supported in search (:s replacements take \\1)",
+    ),
+    label(
+        "empty first choice",
+        "Buffer search takes it: a\\{-} and x*\\|y match empty (Rust's regex engine)",
+    ),
+    label(
+        "\\< \\> * #",
+        "Unicode word characters; ² and ½ are not (strop compat lists every difference)",
+    ),
     filter(
         "case:ignore",
         "Buffer search: explicit insensitive search (alias: case:insensitive)",

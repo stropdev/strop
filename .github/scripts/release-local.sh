@@ -144,6 +144,7 @@ package)
     TMPDIR="$WORK" "$BINARY" bench hunks
     TMPDIR="$WORK" "$BINARY" bench nav_100k
     TMPDIR="$WORK" "$BINARY" bench search_500mb
+    TMPDIR="$WORK" "$BINARY" bench search_pathological
     TMPDIR="$WORK" "$BINARY" bench open_100mb
     TMPDIR="$WORK" "$BINARY" bench indent
     python3 .github/scripts/release-catalog.py catalog \

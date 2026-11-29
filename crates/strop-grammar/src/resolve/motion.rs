@@ -296,7 +296,7 @@ pub(crate) fn moved(
             for _ in 0..count {
                 check_cancel(cancel)?;
                 // wrap at the file edge like `n`/`N`; query errors
-                // (step budget) propagate as Err
+                // (cancellation) propagate as Err
                 let hit = if backward {
                     match search_backward(buf, target, query)? {
                         Some(hit) => Some(hit),

@@ -1,4 +1,5 @@
-//! The search query (0031 R5): a compiled, bounded Vim-magic regex.
+//! The search query (0031 R5): a Vim-magic pattern compiled for Rust's
+//! regex engine (`regex-cursor` over the rope's chunks, #320).
 //!
 //! One `CompiledQuery` serves every consumer — the resolver, `n`/`N`,
 //! incsearch, the render highlight — so filtering (whole-word) and
@@ -9,12 +10,13 @@
 //! pinned against real vim by `corpora/vim-query-corpus.txt` (buffer
 //! semantics: `.` and `[...]` never cross a line break, `\n` consumes
 //! one whole line break — `\r\n` counts as one in CRLF buffers).
-//! Documented extensions over vim: `\<`/`\>` and case folding follow
-//! the editor's char-classified word model (`is_alphanumeric`/`_`), so
-//! `é` is a word char for boundaries like it is for `w`/`b`/`*`.
+//! Matching is linear in the text. Back-references in a pattern are
+//! refused; the other differences from Vim (an empty first choice wins,
+//! Unicode word characters for `\<`/`\>`, Unicode simple case folding)
+//! are listed by `strop compat` and pinned by the corpus.
 
 mod codec;
-pub(crate) mod exec;
+pub(crate) mod cursor;
 mod parse;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -24,8 +26,7 @@ use std::sync::{
 use strop_core::id::ByteOffset;
 use strop_core::Buffer;
 
-pub use exec::STEP_BUDGET;
-use parse::Program;
+pub(crate) use parse::Program;
 
 /// An explicit match range `[start, end)` in buffer bytes. The length
 /// is whatever the pattern matched — never assume `end - start` equals
@@ -71,8 +72,8 @@ pub enum QueryError {
     BadCharCode { at: usize },
     /// The pattern ends in a lone backslash.
     TrailingBackslash { at: usize },
-    /// The bounded engine's step budget ran out (vim's E363 family) —
-    /// the pattern is too expensive to run, not wrong.
+    /// The pattern is too large to compile (nesting or repetition past
+    /// the engine's size limits) — too expensive, not wrong.
     TooComplex,
     /// Superseded background work stops without publishing a partial answer.
     Cancelled,
@@ -92,9 +93,7 @@ impl std::fmt::Display for QueryError {
             QueryError::BadCharCode { at } => ("malformed character code", Some(*at)),
             QueryError::TrailingBackslash { at } => ("trailing backslash", Some(*at)),
             QueryError::Cancelled => return f.write_str("query cancelled"),
-            QueryError::TooComplex => {
-                return write!(f, "query too complex (over {STEP_BUDGET} steps)")
-            }
+            QueryError::TooComplex => return f.write_str("query too large to compile"),
         };
         match at {
             Some(at) => write!(f, "{head} (at byte {at})"),
@@ -144,6 +143,9 @@ impl CompiledQuery {
             .as_ref()
             .is_some_and(|cancel| cancel.load(Ordering::Acquire))
     }
+    pub(crate) fn cancel_flag(&self) -> Option<&AtomicBool> {
+        self.cancel.as_deref()
+    }
 
     /// The pattern as typed (spec footers, `/` line echo, `n` replay).
     pub fn source(&self) -> &str {
@@ -178,7 +180,7 @@ impl PartialEq for CompiledQuery {
 impl Eq for CompiledQuery {}
 
 /// First match starting at/after `from` (clamped up to a char
-/// boundary). Errors only from the step budget ([`QueryError::TooComplex`]).
+/// boundary). Errors only when a work owner cancels the search.
 pub fn search_forward(
     buf: &Buffer,
     from: usize,
