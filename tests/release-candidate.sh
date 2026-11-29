@@ -25,7 +25,12 @@ cat > strop <<'BIN'
 case "$1" in
     --version) echo 'strop 9.9.9' ;;
     headless) cat "$3" ;;
-    bench) echo "fixture bench: $2" ;;
+    bench)
+        case "${FIXTURE_BENCH:-}" in
+            slow) echo "strop: $2 p95 9.00 ms is over its 8.00 ms budget" >&2; exit 1 ;;
+            crash) echo "strop: $2 could not start" >&2; exit 1 ;;
+        esac
+        echo "fixture bench: $2" ;;
     *) exit 1 ;;
 esac
 BIN
@@ -95,7 +100,15 @@ refuse() {
     fi
 }
 
-release package
+# A bench that fails for any reason but its budget stops packaging.
+FIXTURE_BENCH=crash refuse package 'a bench crashed'
+grep -q "could not start" "$W/refusal"
+# Nothing was promoted: only the unfinished build directory is left.
+[ -d "dist/$TAG/$A/.building" ] && [ "$(ls "dist/$TAG/$A")" = "" ]
+rm -r "dist/$TAG/$A"
+# A missed timing budget is reported and does not stop packaging.
+FIXTURE_BENCH=slow release package 2> "$W/slow"
+grep -q "over budget (compare with the previous release): find" "$W/slow"
 set -- "dist/$TAG/$A/"*
 A_DIR=$1
 cmp strop "$W/export/$PKG/strop"
@@ -150,5 +163,5 @@ refuse publish 'changed release notes'
 cp "$B_DIR/release-notes.md" "$W/body"
 release publish
 [ -f "$W/published" ]
-printf '%s\n' "$A" "$B" | cmp - "$W/builds"
+printf '%s\n' "$A" "$A" "$B" | cmp - "$W/builds"
 echo 'release-candidate fixtures: all passed'
