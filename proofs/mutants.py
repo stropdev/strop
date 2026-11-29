@@ -393,6 +393,11 @@ MUTANTS = (
            "    let last = if inside < after { inside } else { after };\n",
            "    let last = inside;\n",
            ("Strop.Kernel.map_span_closed_spec",)),
+    # a deletion after the last line signs the last row, not one past it
+    Mutant("lines-sign-row-unclamped", "lines.rs",
+           "    if line < last {\n        line\n    } else {\n        last\n    }\n",
+           "    let _ = last;\n    line\n",
+           ("Strop.Kernel.sign_row_spec",)),
 )
 
 

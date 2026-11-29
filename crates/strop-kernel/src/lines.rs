@@ -25,7 +25,9 @@
 //!   same offset into matching gaps, and `old_span` answers a range exactly
 //!   when every line of it is kept and they stay consecutive on the old
 //!   side; a kept line is never a deleted or an added line and the pairing
-//!   keeps order. None of the four fails on any input.
+//!   keeps order. None of the four fails on any input;
+//! - `sign_row` puts a sign on a reachable row: a line inside the buffer on
+//!   itself, anything past it on the last row.
 
 use alloc::vec::Vec;
 
@@ -82,6 +84,18 @@ pub fn runs(old_start: usize, new_start: usize, body: &[Origin], out: &mut Vec<R
         k += 1;
     }
     close(run, out);
+}
+
+/// The 0-based buffer row a gutter sign for 0-based line `line` sits on in a
+/// buffer of `rows` reachable rows: the line itself, or the last row for a
+/// deletion past the end, so the sign sits where `]c` lands.
+pub fn sign_row(line: usize, rows: usize) -> usize {
+    let last = if rows == 0 { 0 } else { rows - 1 };
+    if line < last {
+        line
+    } else {
+        last
+    }
 }
 
 /// Whether `regions` describes a diff: each region starts at or after the
@@ -344,5 +358,13 @@ mod tests {
         let rs = [region(0, 0, 0, 1)];
         assert_eq!(new_line(usize::MAX, &rs), None);
         assert_eq!(old_line(usize::MAX, &[region(0, 1, 0, 0)]), None);
+    }
+
+    #[test]
+    fn a_deletion_past_the_end_signs_the_last_row() {
+        assert_eq!(sign_row(3, 10), 3);
+        assert_eq!(sign_row(10, 10), 9);
+        assert_eq!(sign_row(0, 0), 0);
+        assert_eq!(sign_row(5, 0), 0);
     }
 }

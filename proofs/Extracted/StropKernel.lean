@@ -2254,7 +2254,7 @@ def layout.tile
   layout.tile_loop cells unit gap tracks out weight room 0#usize 0#usize
 
 /-- [strop_kernel::lines::Region]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 35:0-40:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 37:0-42:1
     Visibility: public -/
 structure lines.Region where
   old : Std.Usize
@@ -2263,7 +2263,7 @@ structure lines.Region where
   new_len : Std.Usize
 
 /-- [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Region}::fmt]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:9-34:14
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:9-36:14
     Visibility: public -/
 def lines.Region.Insts.CoreFmtDebug.fmt
   (self : lines.Region) (f : core.fmt.Formatter) :
@@ -2277,42 +2277,42 @@ def lines.Region.Insts.CoreFmtDebug.fmt
     "old") dyn (toStr "old_len") dyn1 (toStr "new") dyn2 (toStr "new_len") dyn3
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:9-34:14 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:9-36:14 -/
 @[reducible]
 def lines.Region.Insts.CoreFmtDebug : core.fmt.Debug lines.Region := {
   fmt := lines.Region.Insts.CoreFmtDebug.fmt
 }
 
 /-- [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Region}::clone]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:16-34:21
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:16-36:21
     Visibility: public -/
 def lines.Region.Insts.CoreCloneClone.clone
   (self : lines.Region) : Result lines.Region := do
   ok self
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:16-34:21 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:16-36:21 -/
 @[reducible]
 def lines.Region.Insts.CoreCloneClone : core.clone.Clone lines.Region := {
   clone := lines.Region.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::Copy for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:23-34:27 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:23-36:27 -/
 @[reducible]
 def lines.Region.Insts.CoreMarkerCopy : core.marker.Copy lines.Region := {
   cloneInst := lines.Region.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::StructuralPartialEq for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38 -/
 @[reducible]
 def lines.Region.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq lines.Region := {
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Region> for strop_kernel::lines::Region}::eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38
     Visibility: public -/
 def lines.Region.Insts.CoreCmpPartialEqRegion.eq
   (self : lines.Region) (other : lines.Region) : Result Bool := do
@@ -2327,7 +2327,7 @@ def lines.Region.Insts.CoreCmpPartialEqRegion.eq
   else ok false
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Region> for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:29-34:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:29-36:38 -/
 @[reducible]
 def lines.Region.Insts.CoreCmpPartialEqRegion : core.cmp.PartialEq lines.Region
   lines.Region := {
@@ -2335,14 +2335,14 @@ def lines.Region.Insts.CoreCmpPartialEqRegion : core.cmp.PartialEq lines.Region
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Region}::assert_fields_are_eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:40-34:42
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:40-36:42
     Visibility: public -/
 def lines.Region.Insts.CoreCmpEq.assert_fields_are_eq
   (self : lines.Region) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Region}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 34:40-34:42 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 36:40-36:42 -/
 @[reducible]
 def lines.Region.Insts.CoreCmpEq : core.cmp.Eq lines.Region := {
   partialEqInst := lines.Region.Insts.CoreCmpPartialEqRegion
@@ -2350,7 +2350,7 @@ def lines.Region.Insts.CoreCmpEq : core.cmp.Eq lines.Region := {
 }
 
 /-- [strop_kernel::lines::Origin]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 44:0-48:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 46:0-50:1
     Visibility: public -/
 @[discriminant isize]
 inductive lines.Origin where
@@ -2359,7 +2359,7 @@ inductive lines.Origin where
 | Deletion : lines.Origin
 
 /-- [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Origin}::fmt]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:9-43:14
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:9-45:14
     Visibility: public -/
 def lines.Origin.Insts.CoreFmtDebug.fmt
   (self : lines.Origin) (f : core.fmt.Formatter) :
@@ -2371,42 +2371,42 @@ def lines.Origin.Insts.CoreFmtDebug.fmt
   | lines.Origin.Deletion => core.fmt.Formatter.write_str f (toStr "Deletion")
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::fmt::Debug for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:9-43:14 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:9-45:14 -/
 @[reducible]
 def lines.Origin.Insts.CoreFmtDebug : core.fmt.Debug lines.Origin := {
   fmt := lines.Origin.Insts.CoreFmtDebug.fmt
 }
 
 /-- [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Origin}::clone]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:16-43:21
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:16-45:21
     Visibility: public -/
 def lines.Origin.Insts.CoreCloneClone.clone
   (self : lines.Origin) : Result lines.Origin := do
   ok self
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::clone::Clone for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:16-43:21 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:16-45:21 -/
 @[reducible]
 def lines.Origin.Insts.CoreCloneClone : core.clone.Clone lines.Origin := {
   clone := lines.Origin.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::Copy for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:23-43:27 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:23-45:27 -/
 @[reducible]
 def lines.Origin.Insts.CoreMarkerCopy : core.marker.Copy lines.Origin := {
   cloneInst := lines.Origin.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::marker::StructuralPartialEq for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38 -/
 @[reducible]
 def lines.Origin.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq lines.Origin := {
 }
 
 /-- [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Origin> for strop_kernel::lines::Origin}::eq]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38
     Visibility: public -/
 def lines.Origin.Insts.CoreCmpPartialEqOrigin.eq
   (self : lines.Origin) (other : lines.Origin) : Result Bool := do
@@ -2415,7 +2415,7 @@ def lines.Origin.Insts.CoreCmpPartialEqOrigin.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::PartialEq<strop_kernel::lines::Origin> for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:29-43:38 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:29-45:38 -/
 @[reducible]
 def lines.Origin.Insts.CoreCmpPartialEqOrigin : core.cmp.PartialEq lines.Origin
   lines.Origin := {
@@ -2423,7 +2423,7 @@ def lines.Origin.Insts.CoreCmpPartialEqOrigin : core.cmp.PartialEq lines.Origin
 }
 
 /-- Trait implementation: [strop_kernel::lines::{impl core::cmp::Eq for strop_kernel::lines::Origin}]
-    Source: 'crates/strop-kernel/src/lines.rs', lines 43:40-43:42 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 45:40-45:42 -/
 @[reducible]
 impl_def lines.Origin.Insts.CoreCmpEq : core.cmp.Eq lines.Origin := {
   partialEqInst := lines.Origin.Insts.CoreCmpPartialEqOrigin
@@ -2432,7 +2432,7 @@ impl_def lines.Origin.Insts.CoreCmpEq : core.cmp.Eq lines.Origin := {
 }
 
 /-- [strop_kernel::lines::close]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 51:0-55:1 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 53:0-57:1 -/
 def lines.close
   (run : lines.Region) (out : alloc.vec.Vec lines.Region) :
   Result (alloc.vec.Vec lines.Region)
@@ -2444,7 +2444,7 @@ def lines.close
        else ok out
 
 /-- [strop_kernel::lines::runs]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 68:4-83:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
     Visibility: public -/
 @[rust_loop_body]
 def lines.runs_loop.body
@@ -2485,7 +2485,7 @@ def lines.runs_loop.body
   else ok (done (out, old_start, i, new_start, i1))
 
 /-- [strop_kernel::lines::runs]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 68:4-83:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
     Visibility: public -/
 @[rust_loop]
 def lines.runs_loop
@@ -2501,7 +2501,7 @@ def lines.runs_loop
     (out, old_start, i, new_start, i1, k)
 
 /-- [strop_kernel::lines::runs]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 60:0-85:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 62:0-87:1
     Visibility: public -/
 def lines.runs
   (old_start : Std.Usize) (new_start : Std.Usize) (body : Slice lines.Origin)
@@ -2512,8 +2512,20 @@ def lines.runs
     lines.runs_loop body out old_start 0#usize new_start 0#usize 0#usize
   lines.close { old := i, old_len := i1, new := i2, new_len := i3 } out1
 
+/-- [strop_kernel::lines::sign_row]:
+    Source: 'crates/strop-kernel/src/lines.rs', lines 92:0-99:1
+    Visibility: public -/
+def lines.sign_row
+  (line : Std.Usize) (rows : Std.Usize) : Result Std.Usize := do
+  let last ← if rows = 0#usize
+               then ok 0#usize
+               else rows - 1#usize
+  if line < last
+  then ok line
+  else ok last
+
 /-- [strop_kernel::lines::coherent]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 94:4-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.coherent_loop.body
@@ -2569,7 +2581,7 @@ def lines.coherent_loop.body
   else ok (done true)
 
 /-- [strop_kernel::lines::coherent]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 94:4-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
     Visibility: public -/
 @[rust_loop]
 def lines.coherent_loop
@@ -2583,14 +2595,14 @@ def lines.coherent_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::coherent]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 90:0-113:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 104:0-127:1
     Visibility: public -/
 @[reducible]
 def lines.coherent (regions : Slice lines.Region) : Result Bool := do
   lines.coherent_loop regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 116:0-122:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 130:0-136:1
     Visibility: public -/
 def lines.span
   (anchor : Std.Usize) (head : Std.Usize) :
@@ -2601,7 +2613,7 @@ def lines.span
   else ok (head, anchor)
 
 /-- [strop_kernel::lines::shift]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 125:0-132:1 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 139:0-146:1 -/
 def lines.shift
   (line : Std.Usize) («from» : Std.Usize) («to» : Std.Usize) :
   Result (Option Std.Usize)
@@ -2614,7 +2626,7 @@ def lines.shift
        ok (some i1)
 
 /-- [strop_kernel::lines::old_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 140:4-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_line_loop.body
@@ -2642,7 +2654,7 @@ def lines.old_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::old_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 140:4-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_line_loop
@@ -2656,7 +2668,7 @@ def lines.old_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 136:0-153:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 150:0-167:1
     Visibility: public -/
 @[reducible]
 def lines.old_line
@@ -2666,7 +2678,7 @@ def lines.old_line
   lines.old_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::new_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 161:4-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.new_line_loop.body
@@ -2694,7 +2706,7 @@ def lines.new_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::new_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 161:4-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
     Visibility: public -/
 @[rust_loop]
 def lines.new_line_loop
@@ -2708,7 +2720,7 @@ def lines.new_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::new_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 157:0-174:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 171:0-188:1
     Visibility: public -/
 @[reducible]
 def lines.new_line
@@ -2718,7 +2730,7 @@ def lines.new_line
   lines.new_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::old_span]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 185:4-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_span_loop.body
@@ -2763,7 +2775,7 @@ def lines.old_span_loop.body
       ok (done (some (i3, «end»)))
 
 /-- [strop_kernel::lines::old_span]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 185:4-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_span_loop
@@ -2777,7 +2789,7 @@ def lines.old_span_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 178:0-203:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 192:0-217:1
     Visibility: public -/
 def lines.old_span
   (first : Std.Usize) (last : Std.Usize) (regions : Slice lines.Region) :
