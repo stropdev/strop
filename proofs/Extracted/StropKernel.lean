@@ -2764,6 +2764,223 @@ def lines.old_span
   then ok none
   else lines.old_span_loop first last regions 0#usize 0#usize 0#usize
 
+/-- [strop_kernel::rank::Key]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 19:0-23:1
+    Visibility: public -/
+structure rank.Key where
+  score : Std.U32
+  length : Std.U32
+  item : Std.U32
+
+/-- [strop_kernel::rank::{impl core::clone::Clone for strop_kernel::rank::Key}::clone]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:9-18:14
+    Visibility: public -/
+def rank.Key.Insts.CoreCloneClone.clone
+  (self : rank.Key) : Result rank.Key := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::clone::Clone for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:9-18:14 -/
+@[reducible]
+def rank.Key.Insts.CoreCloneClone : core.clone.Clone rank.Key := {
+  clone := rank.Key.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::marker::Copy for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:16-18:20 -/
+@[reducible]
+def rank.Key.Insts.CoreMarkerCopy : core.marker.Copy rank.Key := {
+  cloneInst := rank.Key.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::marker::StructuralPartialEq for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31 -/
+@[reducible]
+def rank.Key.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq rank.Key := {
+}
+
+/-- [strop_kernel::rank::{impl core::cmp::PartialEq<strop_kernel::rank::Key> for strop_kernel::rank::Key}::eq]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31
+    Visibility: public -/
+def rank.Key.Insts.CoreCmpPartialEqKey.eq
+  (self : rank.Key) (other : rank.Key) : Result Bool := do
+  if self.score = other.score
+  then
+    if self.length = other.length
+    then ok (self.item = other.item)
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::cmp::PartialEq<strop_kernel::rank::Key> for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:22-18:31 -/
+@[reducible]
+def rank.Key.Insts.CoreCmpPartialEqKey : core.cmp.PartialEq rank.Key rank.Key
+  := {
+  eq := rank.Key.Insts.CoreCmpPartialEqKey.eq
+}
+
+/-- [strop_kernel::rank::{impl core::cmp::Eq for strop_kernel::rank::Key}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:33-18:35
+    Visibility: public -/
+def rank.Key.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : rank.Key) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::cmp::Eq for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:33-18:35 -/
+@[reducible]
+def rank.Key.Insts.CoreCmpEq : core.cmp.Eq rank.Key := {
+  partialEqInst := rank.Key.Insts.CoreCmpPartialEqKey
+  assert_fields_are_eq := rank.Key.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::rank::{impl core::fmt::Debug for strop_kernel::rank::Key}::fmt]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:37-18:42
+    Visibility: public -/
+def rank.Key.Insts.CoreFmtDebug.fmt
+  (self : rank.Key) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugU32 self.score
+  let dyn1 := Dyn.mk _ core.fmt.DebugU32 self.length
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU32) self.item
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Key") (toStr "score")
+    dyn (toStr "length") dyn1 (toStr "item") dyn2
+
+/-- Trait implementation: [strop_kernel::rank::{impl core::fmt::Debug for strop_kernel::rank::Key}]
+    Source: 'crates/strop-kernel/src/rank.rs', lines 18:37-18:42 -/
+@[reducible]
+def rank.Key.Insts.CoreFmtDebug : core.fmt.Debug rank.Key := {
+  fmt := rank.Key.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::rank::before]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 27:0-35:1
+    Visibility: public -/
+def rank.before (a : rank.Key) (b : rank.Key) : Result Bool := do
+  if a.score != b.score
+  then ok (a.score > b.score)
+  else
+    if a.length != b.length
+    then ok (a.length < b.length)
+    else ok (a.item < b.item)
+
+/-- [strop_kernel::rank::merge]: loop body 0:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop0.body
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
+  (i : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize)
+    ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let i2 := Slice.len b
+    if j < i2
+    then
+      let k ← Slice.index_usize b j
+      let k1 ← Slice.index_usize a i
+      let b1 ← rank.before k k1
+      if b1
+      then
+        let out1 ← alloc.vec.Vec.push out k
+        let j1 ← j + 1#usize
+        ok (cont (out1, i, j1))
+      else
+        let out1 ← alloc.vec.Vec.push out k1
+        let i3 ← i + 1#usize
+        ok (cont (out1, i3, j))
+    else ok (done (out, i, j))
+  else ok (done (out, i, j))
+
+/-- [strop_kernel::rank::merge]: loop 0:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop0
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
+  (i : Std.Usize) (j : Std.Usize) :
+  Result ((alloc.vec.Vec rank.Key) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (out1, i1, j1) => rank.merge_loop0.body a b out1 i1 j1)
+    (out, i, j)
+
+/-- [strop_kernel::rank::merge]: loop body 1:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop1.body
+  (a : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize) (alloc.vec.Vec
+    rank.Key))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let k ← Slice.index_usize a i
+    let out1 ← alloc.vec.Vec.push out k
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [strop_kernel::rank::merge]: loop 1:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop1
+  (a : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (i : Std.Usize) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  loop
+    (fun (out1, i1) => rank.merge_loop1.body a out1 i1)
+    (out, i)
+
+/-- [strop_kernel::rank::merge]: loop body 2:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop_body]
+def rank.merge_loop2.body
+  (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec rank.Key) × Std.Usize) (alloc.vec.Vec
+    rank.Key))
+  := do
+  let i := Slice.len b
+  if j < i
+  then
+    let k ← Slice.index_usize b j
+    let out1 ← alloc.vec.Vec.push out k
+    let j1 ← j + 1#usize
+    ok (cont (out1, j1))
+  else ok (done out)
+
+/-- [strop_kernel::rank::merge]: loop 2:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop]
+def rank.merge_loop2
+  (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (j : Std.Usize) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  loop
+    (fun (out1, j1) => rank.merge_loop2.body b out1 j1)
+    (out, j)
+
+/-- [strop_kernel::rank::merge]:
+    Source: 'crates/strop-kernel/src/rank.rs', lines 39:0-59:1
+    Visibility: public -/
+def rank.merge
+  (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) :
+  Result (alloc.vec.Vec rank.Key)
+  := do
+  let (out1, i, j) ← rank.merge_loop0 a b out 0#usize 0#usize
+  let out2 ← rank.merge_loop1 a out1 i
+  rank.merge_loop2 b out2 j
+
 /-- [strop_kernel::viewport::least]:
     Source: 'crates/strop-kernel/src/viewport.rs', lines 24:0-30:1 -/
 def viewport.least (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do

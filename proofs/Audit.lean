@@ -96,6 +96,9 @@ def claims : List Name := [
   ``Strop.Kernel.Viewport.clip_spec,
   ``Strop.Kernel.Viewport.clip_crop,
   ``Strop.Kernel.Viewport.covers_spec,
+  ``Strop.Kernel.Rank.before_spec,
+  ``Strop.Kernel.Rank.merge_spec,
+  ``Strop.Kernel.Rank.merge_is_sort,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):
@@ -126,6 +129,9 @@ def conditional : List (Name × String × String) := [
   (``strop_kernel.intervals.uncover,
     "uncover_spec: empty out, first ≤ last, sorted coverage, 2 * coverage.len() + 2 < usize::MAX",
     "strop-engine analysis/presentation.rs `uncover`: windows are first ≤ last by construction; coverage as for cover"),
+  (``strop_kernel.rank.merge,
+    "merge_spec: out.len() + a.len() + b.len() < usize::MAX (Aeneas models Vec::push as failing at usize::MAX)",
+    "strop-picker rank.rs (#313): the runs are ranked rows of one catalog held in memory, so their count is far below usize::MAX"),
   (``strop_kernel.lines.runs,
     "runs_spec: old_start + body.len() and new_start + body.len() ≤ usize::MAX, out.len() + body.len() < usize::MAX (Aeneas models Vec::push as failing at usize::MAX)",
     "strop-git diff.rs `Hunk::regions`: starts and body are one libgit2 hunk of a file held in memory, so every line number and the region count are below the file's line count"),

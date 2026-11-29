@@ -368,6 +368,16 @@ MUTANTS = (
            "        && b.x - a.x <= a.width - b.width\n        && b.y - a.y <= a.height - b.height\n",
            "",
            ("Strop.Kernel.Viewport.covers_spec",)),
+    # the best score is listed first
+    Mutant("rank-lower-score-first", "rank.rs",
+           "        return a.score > b.score;\n",
+           "        return a.score < b.score;\n",
+           ("Strop.Kernel.Rank.before_spec",)),
+    # on a tie the merge keeps the first run's row first
+    Mutant("rank-merge-prefers-right-on-tie", "rank.rs",
+           "        if before(b[j], a[i]) {\n",
+           "        if !before(a[i], b[j]) {\n",
+           ("Strop.Kernel.Rank.merge_loop0_spec",)),
 )
 
 
@@ -582,6 +592,29 @@ PAIRED = (
            lean=(Patch("Kernel/Viewport.lean",
                        "(c.complete = true ↔ o.val ≤ cell.val ∧ cell.val + w.val ≤ o.val + n.val)",
                        "(c.complete = true ↔ o.val ≤ cell.val)"),)),
+    # the merge drops the second run's tail once the first is spent, with the
+    # bridge weakened to match: chunked ranking stops listing every row
+    Mutant("rank-merge-drops-tail", "rank.rs",
+           "        out.push(b[j]);\n        j += 1;\n    }\n}",
+           "        out.push(b[j]);\n        j = b.len();\n    }\n}",
+           ("Strop.Kernel.Rank.mergeModel_eq_merge",),
+           lean=(Patch("Kernel/Rank.lean", "  | [], b => b\n", "  | [], b => b.take 1\n"),
+                 Patch("Kernel/Rank.lean",
+                       "rank.merge_loop2 b out j ⦃ r => r.val = out.val ++ b.val.drop j.val ⦄",
+                       "rank.merge_loop2 b out j ⦃ r => r.val = out.val ++ (b.val.drop j.val).take 1 ⦄"),
+                 Patch("Kernel/Rank.lean",
+                       "      s.1.val ++ b.val.drop s.2.val = out.val ++ b.val.drop j.val)",
+                       "      s.1.val ++ (b.val.drop s.2.val).take 1 = out.val ++ (b.val.drop j.val).take 1)"),
+                 Patch("Kernel/Rank.lean",
+                       "      step as ⟨ k1, hk1 ⟩\n"
+                       "      have hlen : cur1.val.length = cur.val.length + 1 := by simp [hcur1]\n"
+                       "      refine ⟨ by omega, by omega, ?_, by omega ⟩\n"
+                       "      rw [← hinv, hcur1, hk1, List.drop_eq_getElem_cons hb, hx]\n      simp\n",
+                       "      have hlen : cur1.val.length = cur.val.length + 1 := by simp [hcur1]\n"
+                       "      have hend : (Slice.len b).val = b.val.length := Slice.len_val b\n"
+                       "      refine ⟨ by omega, by omega, ?_, by omega ⟩\n"
+                       "      rw [← hinv, hcur1, hend, hx, List.drop_length, List.drop_eq_getElem_cons hb]\n"
+                       "      simp only [List.take_nil, List.append_nil]\n      rfl\n"))),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`
