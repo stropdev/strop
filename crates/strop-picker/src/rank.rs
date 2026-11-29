@@ -149,7 +149,7 @@ impl<K: Send + 'static> RankingWorker<K> {
                 // Keep the current catalog owned here between requests: dropping the
                 // visible picker must not destroy a workspace's strings on the UI.
                 let mut retained = Catalog::default();
-                let helpers = pool::Pool::start();
+                let mut helpers = pool::Pool::start();
                 'actor: while let Ok(message) = receiver.recv() {
                     let mut work = match message {
                         Message::Filter(work) => work,

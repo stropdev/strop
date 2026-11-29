@@ -39,10 +39,30 @@ pub(super) struct Pass {
 /// One chunk's admitted rows in catalog order, their match columns, and
 /// (for a score order) their keys in `rank::before` order, `item` counted
 /// from the chunk's first admitted row.
+///
+/// A chunk also keeps the scorer's scratch between passes: nucleo's
+/// matcher zero-allocates a 230 KB slab, and one per chunk per pass was
+/// fresh memory on every thread on every key.
+#[derive(Default)]
 pub(super) struct Chunk {
     rows: Vec<Row>,
     columns: Vec<u32>,
     keys: Vec<Key>,
+    matcher: Option<nucleo_matcher::Matcher>,
+    matched: Vec<u32>,
+}
+
+/// The actor's buffers for putting chunks together, kept from pass to
+/// pass with their chunk buffers: a pass over 100,000 rows then touches
+/// no fresh memory but the ranking it hands over. Page faults on fresh
+/// memory are what stalled passes (#313 tail), and a stall in any one
+/// thread holds the whole pass.
+#[derive(Default)]
+pub(super) struct Scratch {
+    /// Each chunk's first row, first column and end row in the whole pass.
+    starts: Vec<(usize, usize, usize)>,
+    keys: Vec<Key>,
+    merged: Vec<Key>,
 }
 
 /// `rank::before` as a total order: on keys with distinct `item` no two
@@ -94,26 +114,37 @@ impl Pass {
         })
     }
 
-    /// Score the catalog items in `range`. `None`: cancelled.
+    /// Score the catalog items in `range` into `chunk`, replacing what it
+    /// held and keeping its buffers. `false`: cancelled.
     pub(super) fn score(
         &self,
         request: &FilterRequest,
         range: Range<usize>,
         cancelled: &dyn Fn() -> bool,
-    ) -> Option<Chunk> {
+        chunk: &mut Chunk,
+    ) -> bool {
         let evidence = crate::query::Evidence::default();
-        let mut fuzzy = None;
-        let mut matched = Vec::new();
-        let mut chunk = Chunk {
-            rows: Vec::new(),
-            columns: Vec::new(),
-            keys: Vec::new(),
-        };
+        let mut terms = None;
+        let Chunk {
+            rows,
+            columns,
+            keys,
+            matcher,
+            matched,
+        } = chunk;
+        rows.clear();
+        columns.clear();
+        keys.clear();
+        // at most one row per item: one allocation, never a regrowth
+        rows.reserve(range.len());
+        if let Order::Score = self.order {
+            keys.reserve(range.len());
+        }
         let first = range.start;
         for (offset, item) in request.catalog.range(range).enumerate() {
             let index = first + offset;
             if index.is_multiple_of(128) && cancelled() {
-                return None;
+                return false;
             }
             let pinned = index >= self.pinned_from;
             if !pinned
@@ -124,7 +155,7 @@ impl Pass {
             {
                 continue;
             }
-            let start = chunk.columns.len();
+            let start = columns.len();
             matched.clear();
             let score = if pinned || request.upstream_filtered {
                 Some(0)
@@ -144,18 +175,17 @@ impl Pass {
                 }
                 found.then_some(1)
             } else {
-                let (terms, matcher) = fuzzy.get_or_insert_with(|| {
-                    (
-                        terms::Terms::new(&request.query, self.case),
-                        nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT),
-                    )
+                let terms =
+                    terms.get_or_insert_with(|| terms::Terms::new(&request.query, self.case));
+                let matcher = matcher.get_or_insert_with(|| {
+                    nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT)
                 });
                 if request.paths {
                     terms
-                        .score_path(&item.text, matcher, &mut matched)
+                        .score_path(&item.text, matcher, matched)
                         .map(|score| score + request.priors.bonus(&item.text))
                 } else {
-                    terms.score_text(&item.text, matcher, &mut matched)
+                    terms.score_text(&item.text, matcher, matched)
                 }
             };
             if let Some(score) = score {
@@ -163,9 +193,9 @@ impl Pass {
                 // wants each matched cell once, left to right.
                 matched.sort_unstable();
                 matched.dedup();
-                chunk.columns.extend_from_slice(&matched);
+                columns.extend_from_slice(matched);
                 if let Order::Score = self.order {
-                    chunk.keys.push(Key {
+                    keys.push(Key {
                         score,
                         // the shorter path breaks a tie; other texts do not
                         length: if request.paths && !request.query.is_empty() {
@@ -173,73 +203,103 @@ impl Pass {
                         } else {
                             0
                         },
-                        item: chunk.rows.len() as u32,
+                        item: rows.len() as u32,
                     });
                 }
-                chunk.rows.push(Row {
+                rows.push(Row {
                     item: index,
                     score,
-                    matches: start..chunk.columns.len(),
+                    matches: start..columns.len(),
                 });
             }
         }
         if cancelled() {
-            return None;
+            return false;
         }
         // The keys are sorted on their own — no row or item is touched
         // until the order is known — because the first keystrokes match
         // everything.
-        chunk.keys.sort_unstable_by(by_rank);
-        Some(chunk)
+        keys.sort_unstable_by(by_rank);
+        true
     }
 
     /// The chunks of `request.catalog`, consecutive and in catalog order,
-    /// as one ranking.
-    pub(super) fn assemble(&self, request: &FilterRequest, chunks: Vec<Chunk>) -> Ranking {
-        let mut ranking = Ranking {
-            item_count: request.catalog.len(),
-            ..Ranking::default()
-        };
-        let mut keys: Vec<Key> = Vec::new();
-        let mut merged: Vec<Key> = Vec::new();
-        for mut chunk in chunks {
-            let rows = ranking.rows.len() as u32;
-            let columns = ranking.columns.len();
-            ranking.columns.append(&mut chunk.columns);
-            ranking.rows.extend(chunk.rows.into_iter().map(|mut row| {
-                row.matches = row.matches.start + columns..row.matches.end + columns;
-                row
-            }));
-            // a constant shift keeps the chunk in `before` order
-            for key in &mut chunk.keys {
-                key.item += rows;
-            }
-            merged.clear();
-            merge(&keys, &chunk.keys, &mut merged);
-            std::mem::swap(&mut keys, &mut merged);
+    /// as one ranking. Rows are read straight out of the chunks; only the
+    /// ranking's own rows and columns are fresh memory, each allocated
+    /// once at its final size.
+    pub(super) fn assemble(
+        &self,
+        request: &FilterRequest,
+        chunks: &mut [Chunk],
+        scratch: &mut Scratch,
+    ) -> Ranking {
+        // where each chunk's rows and columns start in the whole pass
+        let starts = &mut scratch.starts;
+        starts.clear();
+        let mut total_rows = 0;
+        let mut total_columns = 0;
+        for chunk in chunks.iter() {
+            starts.push((total_rows, total_columns, total_rows + chunk.rows.len()));
+            total_rows += chunk.rows.len();
+            total_columns += chunk.columns.len();
         }
+        let mut columns = Vec::with_capacity(total_columns);
+        for chunk in chunks.iter() {
+            columns.extend_from_slice(&chunk.columns);
+        }
+        let shifted = |row: &Row, first_column: usize| Row {
+            matches: row.matches.start + first_column..row.matches.end + first_column,
+            ..row.clone()
+        };
+        let mut rows = Vec::with_capacity(total_rows);
         match self.order {
-            Order::Catalog => {}
-            Order::Tree => {
-                // Hits arrive as workers finish files; the list reads in
-                // tree order whatever order that was. One flat borrow of
-                // the snapshot: the comparator indexes it many times.
-                let catalog: Vec<&crate::Item> = request.catalog.iter().collect();
-                let in_order =
-                    |a: &Row, b: &Row| super::order::hit_order(catalog[a.item], catalog[b.item]);
-                if !ranking.rows.is_sorted_by(|a, b| in_order(a, b).is_le()) {
-                    ranking.rows.sort_by(in_order);
+            Order::Catalog | Order::Tree => {
+                for (chunk, &(_, first_column, _)) in chunks.iter().zip(starts.iter()) {
+                    rows.extend(chunk.rows.iter().map(|row| shifted(row, first_column)));
+                }
+                if let Order::Tree = self.order {
+                    // Hits arrive as workers finish files; the list reads in
+                    // tree order whatever order that was. One flat borrow of
+                    // the snapshot: the comparator indexes it many times.
+                    let catalog: Vec<&crate::Item> = request.catalog.iter().collect();
+                    let in_order = |a: &Row, b: &Row| {
+                        super::order::hit_order(catalog[a.item], catalog[b.item])
+                    };
+                    if !rows.is_sorted_by(|a, b| in_order(a, b).is_le()) {
+                        rows.sort_by(in_order);
+                    }
                 }
             }
             Order::Score => {
-                debug_assert_eq!(keys.len(), ranking.rows.len(), "one key per row");
-                ranking.rows = keys
-                    .iter()
-                    .map(|key| ranking.rows[key.item as usize].clone())
-                    .collect();
+                let keys = &mut scratch.keys;
+                let merged = &mut scratch.merged;
+                keys.clear();
+                keys.reserve(total_rows);
+                merged.reserve(total_rows);
+                for (chunk, &(first_row, _, _)) in chunks.iter_mut().zip(starts.iter()) {
+                    // a constant shift keeps the chunk in `before` order
+                    for key in &mut chunk.keys {
+                        key.item += first_row as u32;
+                    }
+                    merged.clear();
+                    merge(keys, &chunk.keys, merged);
+                    std::mem::swap(keys, merged);
+                }
+                debug_assert_eq!(keys.len(), total_rows, "one key per row");
+                for key in keys.iter() {
+                    let item = key.item as usize;
+                    // the first chunk ending after this row: it holds it
+                    let at = starts.partition_point(|&(_, _, end)| end <= item);
+                    let (first_row, first_column, _) = starts[at];
+                    rows.push(shifted(&chunks[at].rows[item - first_row], first_column));
+                }
             }
         }
-        ranking
+        Ranking {
+            rows,
+            columns,
+            item_count: request.catalog.len(),
+        }
     }
 }
 
@@ -261,17 +321,14 @@ pub(super) fn rank_in(
         return Ok(None);
     }
     let pass = Pass::new(request)?;
-    let mut scored = Vec::with_capacity(chunks);
-    for index in 0..chunks.max(1) {
-        match pass.score(
-            request,
-            bounds(request.catalog.len(), chunks, index),
-            cancelled,
-        ) {
-            Some(chunk) => scored.push(chunk),
-            None => return Ok(None),
+    let chunks = chunks.max(1);
+    let mut scored: Vec<Chunk> = (0..chunks).map(|_| Chunk::default()).collect();
+    for (index, chunk) in scored.iter_mut().enumerate() {
+        let range = bounds(request.catalog.len(), chunks, index);
+        if !pass.score(request, range, cancelled, chunk) {
+            return Ok(None);
         }
     }
-    let ranking = pass.assemble(request, scored);
+    let ranking = pass.assemble(request, &mut scored, &mut Scratch::default());
     Ok((!cancelled()).then_some(ranking))
 }

@@ -6,8 +6,14 @@
 //! Helpers are started with the actor and live as long as it does; a
 //! keystroke starts no thread. Cancellation is the pass's own check, made
 //! every 128 items as on one thread.
+//!
+//! A pass touches no fresh memory but the ranking it hands over: chunk
+//! buffers (rows, columns, keys, the matcher's slab) and the actor's merge
+//! buffers stay with the pool from pass to pass. A pass waits for its
+//! slowest thread, so a page fault in any one of them was the whole pass's
+//! tail; per-pass allocation on eight threads made those stalls the p99.
 
-use super::chunk::{bounds, Chunk, Pass};
+use super::chunk::{bounds, Chunk, Pass, Scratch};
 use super::{FilterRequest, Ranking};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
@@ -20,11 +26,13 @@ const SMALLEST: usize = 4096;
 /// Whether the pass this belongs to was cancelled.
 pub(super) type Cancelled = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// What became of one chunk.
+/// What became of one chunk. A chunk's buffers travel with it, so the
+/// next pass reuses them.
 enum Slot {
-    Waiting,
+    Waiting(Chunk),
+    Taken,
     Scored(Chunk),
-    Cancelled,
+    Cancelled(Chunk),
     Panicked,
 }
 
@@ -49,13 +57,17 @@ impl Shared {
                 return;
             }
             let range = bounds(self.request.catalog.len(), self.chunks, index);
+            let mut chunk = match std::mem::replace(&mut lock(&self.slots)[index], Slot::Taken) {
+                Slot::Waiting(chunk) => chunk,
+                _ => Chunk::default(),
+            };
             let scored = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.pass
-                    .score(&self.request, range, &|| (self.cancelled)())
+                    .score(&self.request, range, &|| (self.cancelled)(), &mut chunk)
             }));
             let slot = match scored {
-                Ok(Some(chunk)) => Slot::Scored(chunk),
-                Ok(None) => Slot::Cancelled,
+                Ok(true) => Slot::Scored(chunk),
+                Ok(false) => Slot::Cancelled(chunk),
                 Err(_) => Slot::Panicked,
             };
             lock(&self.slots)[index] = slot;
@@ -85,6 +97,9 @@ pub(super) enum Ranked {
 
 pub(super) struct Pool {
     helpers: Vec<mpsc::Sender<Arc<Shared>>>,
+    /// Chunk buffers and the actor's scratch, kept between passes.
+    spare: Vec<Chunk>,
+    scratch: Scratch,
 }
 
 impl Pool {
@@ -113,7 +128,11 @@ impl Pool {
                 helpers.push(send);
             }
         }
-        Self { helpers }
+        Self {
+            helpers,
+            spare: Vec::new(),
+            scratch: Scratch::default(),
+        }
     }
 
     /// The chunks a pass over `len` items is cut into: one per thread,
@@ -124,7 +143,7 @@ impl Pool {
 
     /// Rank `request` in `chunks` chunks across the pool and this thread.
     pub(super) fn rank(
-        &self,
+        &mut self,
         request: FilterRequest,
         cancelled: Cancelled,
         chunks: usize,
@@ -139,7 +158,11 @@ impl Pool {
             cancelled,
             chunks,
             next: AtomicUsize::new(0),
-            slots: Mutex::new((0..chunks).map(|_| Slot::Waiting).collect()),
+            slots: Mutex::new(
+                (0..chunks)
+                    .map(|_| Slot::Waiting(self.spare.pop().unwrap_or_default()))
+                    .collect(),
+            ),
             left: Mutex::new(chunks),
             finished: Condvar::new(),
         });
@@ -158,21 +181,36 @@ impl Pool {
         drop(left);
         let slots = std::mem::take(&mut *lock(&shared.slots));
         debug_assert!(
-            !slots.iter().any(|slot| matches!(slot, Slot::Waiting)),
+            slots
+                .iter()
+                .all(|slot| !matches!(slot, Slot::Waiting(_) | Slot::Taken)),
             "every chunk is scored before the wait ends"
         );
         let mut scored = Vec::with_capacity(chunks);
-        let mut cancelled = false;
+        let mut whole = true;
         for slot in slots {
             match slot {
                 Slot::Scored(chunk) => scored.push(chunk),
-                Slot::Cancelled => cancelled = true,
-                Slot::Panicked | Slot::Waiting => return Ok(Ranked::Panicked),
+                Slot::Cancelled(chunk) => {
+                    whole = false;
+                    scored.push(chunk);
+                }
+                Slot::Panicked | Slot::Waiting(_) | Slot::Taken => whole = false,
             }
         }
-        if cancelled || (shared.cancelled)() {
-            return Ok(Ranked::Cancelled);
-        }
-        Ok(Ranked::Done(shared.pass.assemble(&shared.request, scored)))
+        let panicked = scored.len() < chunks;
+        let ranked = if panicked {
+            Ranked::Panicked
+        } else if !whole || (shared.cancelled)() {
+            Ranked::Cancelled
+        } else {
+            Ranked::Done(
+                shared
+                    .pass
+                    .assemble(&shared.request, &mut scored, &mut self.scratch),
+            )
+        };
+        self.spare.append(&mut scored);
+        Ok(ranked)
     }
 }
