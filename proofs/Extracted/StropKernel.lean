@@ -2981,6 +2981,417 @@ def rank.merge
   let out2 ← rank.merge_loop1 a out1 i
   rank.merge_loop2 b out2 j
 
+/-- [strop_kernel::tabline::Label]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 19:0-22:1
+    Visibility: public -/
+structure tabline.Label where
+  base : Std.Usize
+  «name» : Std.Usize
+
+/-- [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Label}::clone]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:9-18:14
+    Visibility: public -/
+def tabline.Label.Insts.CoreCloneClone.clone
+  (self : tabline.Label) : Result tabline.Label := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:9-18:14 -/
+@[reducible]
+def tabline.Label.Insts.CoreCloneClone : core.clone.Clone tabline.Label := {
+  clone := tabline.Label.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::Copy for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:16-18:20 -/
+@[reducible]
+def tabline.Label.Insts.CoreMarkerCopy : core.marker.Copy tabline.Label := {
+  cloneInst := tabline.Label.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::StructuralPartialEq for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31 -/
+@[reducible]
+def tabline.Label.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tabline.Label := {
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Label> for strop_kernel::tabline::Label}::eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31
+    Visibility: public -/
+def tabline.Label.Insts.CoreCmpPartialEqLabel.eq
+  (self : tabline.Label) (other : tabline.Label) : Result Bool := do
+  if self.base = other.base
+  then ok (self.name = other.name)
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Label> for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:22-18:31 -/
+@[reducible]
+def tabline.Label.Insts.CoreCmpPartialEqLabel : core.cmp.PartialEq
+  tabline.Label tabline.Label := {
+  eq := tabline.Label.Insts.CoreCmpPartialEqLabel.eq
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Label}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:33-18:35
+    Visibility: public -/
+def tabline.Label.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tabline.Label) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:33-18:35 -/
+@[reducible]
+def tabline.Label.Insts.CoreCmpEq : core.cmp.Eq tabline.Label := {
+  partialEqInst := tabline.Label.Insts.CoreCmpPartialEqLabel
+  assert_fields_are_eq := tabline.Label.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Label}::fmt]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:37-18:42
+    Visibility: public -/
+def tabline.Label.Insts.CoreFmtDebug.fmt
+  (self : tabline.Label) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.base
+  let dyn1 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.name
+  core.fmt.Formatter.debug_struct_field2_finish f (toStr "Label") (toStr
+    "base") dyn (toStr "name") dyn1
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Label}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 18:37-18:42 -/
+@[reducible]
+def tabline.Label.Insts.CoreFmtDebug : core.fmt.Debug tabline.Label := {
+  fmt := tabline.Label.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::tabline::Fit]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 27:0-32:1
+    Visibility: public -/
+structure tabline.Fit where
+  first : Std.Usize
+  «end» : Std.Usize
+  cap : Std.Usize
+  short : Bool
+
+/-- [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Fit}::clone]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:9-26:14
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCloneClone.clone
+  (self : tabline.Fit) : Result tabline.Fit := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::clone::Clone for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:9-26:14 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCloneClone : core.clone.Clone tabline.Fit := {
+  clone := tabline.Fit.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::Copy for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:16-26:20 -/
+@[reducible]
+def tabline.Fit.Insts.CoreMarkerCopy : core.marker.Copy tabline.Fit := {
+  cloneInst := tabline.Fit.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::marker::StructuralPartialEq for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31 -/
+@[reducible]
+def tabline.Fit.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq tabline.Fit := {
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Fit> for strop_kernel::tabline::Fit}::eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCmpPartialEqFit.eq
+  (self : tabline.Fit) (other : tabline.Fit) : Result Bool := do
+  if self.short = other.short
+  then
+    if self.first = other.first
+    then if self.end = other.end
+         then ok (self.cap = other.cap)
+         else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::PartialEq<strop_kernel::tabline::Fit> for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:22-26:31 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCmpPartialEqFit : core.cmp.PartialEq tabline.Fit
+  tabline.Fit := {
+  eq := tabline.Fit.Insts.CoreCmpPartialEqFit.eq
+}
+
+/-- [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Fit}::assert_fields_are_eq]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:33-26:35
+    Visibility: public -/
+def tabline.Fit.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : tabline.Fit) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::cmp::Eq for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:33-26:35 -/
+@[reducible]
+def tabline.Fit.Insts.CoreCmpEq : core.cmp.Eq tabline.Fit := {
+  partialEqInst := tabline.Fit.Insts.CoreCmpPartialEqFit
+  assert_fields_are_eq := tabline.Fit.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Fit}::fmt]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:37-26:42
+    Visibility: public -/
+def tabline.Fit.Insts.CoreFmtDebug.fmt
+  (self : tabline.Fit) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.first
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.end
+  let dyn2 := Dyn.mk _ core.fmt.DebugUsize self.cap
+  let dyn3 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugBool) self.short
+  core.fmt.Formatter.debug_struct_field4_finish f (toStr "Fit") (toStr "first")
+    dyn (toStr "end") dyn1 (toStr "cap") dyn2 (toStr "short") dyn3
+
+/-- Trait implementation: [strop_kernel::tabline::{impl core::fmt::Debug for strop_kernel::tabline::Fit}]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 26:37-26:42 -/
+@[reducible]
+def tabline.Fit.Insts.CoreFmtDebug : core.fmt.Debug tabline.Fit := {
+  fmt := tabline.Fit.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::tabline::LONGEST]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 35:0-35:26 -/
+@[global_simps, irreducible] def tabline.LONGEST : Std.Usize := 24#usize
+
+/-- [strop_kernel::tabline::SHORTEST]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 37:0-37:26 -/
+@[global_simps, irreducible] def tabline.SHORTEST : Std.Usize := 6#usize
+
+/-- [strop_kernel::tabline::CAPS]
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 39:0-39:23 -/
+@[global_simps, irreducible] def tabline.CAPS : Std.Usize := 20#usize
+
+/-- [strop_kernel::tabline::named]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 42:0-44:1
+    Visibility: public -/
+def tabline.named
+  (fit : tabline.Fit) (index : Std.Usize) (current : Std.Usize) :
+  Result Bool
+  := do
+  if fit.short
+  then ok (index = current)
+  else ok true
+
+/-- [strop_kernel::tabline::label_cells]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 46:0-53:1 -/
+def tabline.label_cells
+  (label : tabline.Label) (cap : Std.Usize) (named : Bool) :
+  Result Std.Usize
+  := do
+  if named
+  then
+    let «name» ← if label.name < cap
+                     then ok label.name
+                     else ok cap
+    let i ← lift (core.num.Usize.saturating_add label.base 1#usize)
+    ok (core.num.Usize.saturating_add i «name»)
+  else ok label.base
+
+/-- [strop_kernel::tabline::cells]: loop body 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 59:4-62:5 -/
+@[rust_loop_body]
+def tabline.cells_loop.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (k : Std.Usize)
+  (i : Std.Usize) (i1 : Std.Usize) (b : Bool) (total : Std.Usize)
+  (k1 : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  if k1 < i
+  then
+    let i2 := Slice.len labels
+    if k1 < i2
+    then
+      let l ← Slice.index_usize labels k1
+      let b1 ←
+        tabline.named { first := k, «end» := i, cap := i1, short := b } k1
+          current
+      let i3 ← tabline.label_cells l i1 b1
+      let total1 ← lift (core.num.Usize.saturating_add total i3)
+      let k2 ← k1 + 1#usize
+      ok (cont (total1, k2))
+    else ok (done total)
+  else ok (done total)
+
+/-- [strop_kernel::tabline::cells]: loop 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 59:4-62:5 -/
+@[rust_loop]
+def tabline.cells_loop
+  (labels : Slice tabline.Label) (current : Std.Usize) (k : Std.Usize)
+  (i : Std.Usize) (i1 : Std.Usize) (b : Bool) (total : Std.Usize)
+  (k1 : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (total1, k2) => tabline.cells_loop.body labels current k i i1 b total1
+      k2)
+    (total, k1)
+
+/-- [strop_kernel::tabline::cells]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 56:0-70:1 -/
+def tabline.cells
+  (labels : Slice tabline.Label) (current : Std.Usize) (fit : tabline.Fit) :
+  Result Std.Usize
+  := do
+  let total ←
+    tabline.cells_loop labels current fit.first fit.end fit.cap fit.short
+      0#usize fit.first
+  let total1 ←
+    if fit.first > 0#usize
+    then ok (core.num.Usize.saturating_add total 1#usize)
+    else ok total
+  let i := Slice.len labels
+  if fit.end < i
+  then ok (core.num.Usize.saturating_add total1 1#usize)
+  else ok total1
+
+/-- [strop_kernel::tabline::candidate]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 73:0-83:1 -/
+def tabline.candidate
+  (len : Std.Usize) (t : Std.Usize) : Result tabline.Fit := do
+  let r ← if t >= tabline.CAPS
+            then t - tabline.CAPS
+            else ok t
+  if r = 0#usize
+  then
+    ok
+      {
+        first := 0#usize,
+        «end» := len,
+        cap := core.num.Usize.MAX,
+        short := (t >= tabline.CAPS)
+      }
+  else
+    let i ← tabline.LONGEST + 1#usize
+    let cap ← i - r
+    ok { first := 0#usize, «end» := len, cap, short := (t >= tabline.CAPS) }
+
+/-- [strop_kernel::tabline::run]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 86:0-93:1 -/
+def tabline.run
+  (first : Std.Usize) («end» : Std.Usize) : Result tabline.Fit := do
+  ok { first, «end», cap := tabline.SHORTEST, short := true }
+
+/-- [strop_kernel::tabline::fit]: loop body 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 99:4-101:5
+    Visibility: public -/
+@[rust_loop_body]
+def tabline.fit_loop0.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (t : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i ← 2#usize * tabline.CAPS
+  if t < i
+  then
+    let i1 := Slice.len labels
+    let f ← tabline.candidate i1 t
+    let i2 ← tabline.cells labels current f
+    if i2 > columns
+    then let t1 ← t + 1#usize
+         ok (cont t1)
+    else ok (done t)
+  else ok (done t)
+
+/-- [strop_kernel::tabline::fit]: loop 0:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 99:4-101:5
+    Visibility: public -/
+@[rust_loop]
+def tabline.fit_loop0
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (t : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun t1 => tabline.fit_loop0.body labels current columns t1)
+    t
+
+/-- [strop_kernel::tabline::fit]: loop body 1:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 109:4-119:5
+    Visibility: public -/
+@[rust_loop_body]
+def tabline.fit_loop1.body
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (first : Std.Usize) («end» : Std.Usize) (grew : Bool) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Bool) (Std.Usize ×
+    Std.Usize))
+  := do
+  if grew
+  then
+    let i := Slice.len labels
+    let wider ←
+      if «end» < i
+      then
+        do
+        let i1 ← «end» + 1#usize
+        let f ← tabline.run first i1
+        let i2 ← tabline.cells labels current f
+        ok (i2 <= columns)
+      else ok false
+    let end1 ← if wider
+                 then «end» + 1#usize
+                 else ok «end»
+    let earlier ←
+      if first > 0#usize
+      then
+        do
+        let i1 ← first - 1#usize
+        let f ← tabline.run i1 end1
+        let i2 ← tabline.cells labels current f
+        ok (i2 <= columns)
+      else ok false
+    let first1 ← if earlier
+                   then first - 1#usize
+                   else ok first
+    if wider
+    then ok (cont (first1, end1, true))
+    else ok (cont (first1, end1, earlier))
+  else ok (done (first, «end»))
+
+/-- [strop_kernel::tabline::fit]: loop 1:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 109:4-119:5
+    Visibility: public -/
+@[rust_loop]
+def tabline.fit_loop1
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize)
+  (first : Std.Usize) («end» : Std.Usize) (grew : Bool) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (first1, end1, grew1) => tabline.fit_loop1.body labels current columns
+      first1 end1 grew1)
+    (first, «end», grew)
+
+/-- [strop_kernel::tabline::fit]:
+    Source: 'crates/strop-kernel/src/tabline.rs', lines 97:0-121:1
+    Visibility: public -/
+def tabline.fit
+  (labels : Slice tabline.Label) (current : Std.Usize) (columns : Std.Usize) :
+  Result tabline.Fit
+  := do
+  let t ← tabline.fit_loop0 labels current columns 0#usize
+  let i ← 2#usize * tabline.CAPS
+  if t < i
+  then let i1 := Slice.len labels
+       tabline.candidate i1 t
+  else
+    let «end» ← lift (core.num.Usize.saturating_add current 1#usize)
+    let (first, end1) ←
+      tabline.fit_loop1 labels current columns current «end» true
+    tabline.run first end1
+
 /-- [strop_kernel::viewport::least]:
     Source: 'crates/strop-kernel/src/viewport.rs', lines 24:0-30:1 -/
 def viewport.least (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do

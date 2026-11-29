@@ -378,6 +378,16 @@ MUTANTS = (
            "        if before(b[j], a[i]) {\n",
            "        if !before(a[i], b[j]) {\n",
            ("Strop.Kernel.Rank.merge_loop0_spec",)),
+    # the current tab page keeps its name on a short row
+    Mutant("tabline-current-unnamed", "tabline.rs",
+           "    !fit.short || index == current\n",
+           "    !fit.short\n",
+           ("Strop.Kernel.Tabline.named_spec",)),
+    # the run around the current label grows only while it fits the row
+    Mutant("tabline-grow-past-width", "tabline.rs",
+           "        let wider = end < labels.len() && cells(labels, current, run(first, end + 1)) <= columns;\n",
+           "        let wider = end < labels.len();\n",
+           ("Strop.Kernel.Tabline.fit_loop1_spec",)),
 )
 
 
