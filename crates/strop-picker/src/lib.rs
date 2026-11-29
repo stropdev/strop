@@ -321,13 +321,12 @@ impl Picker {
     }
 
     pub fn reveal_selected(&mut self, visible: usize) {
-        let visible = visible.max(1);
-        if self.selected < self.scroll_top {
-            self.scroll_top = self.selected;
-        } else if self.selected >= self.scroll_top.saturating_add(visible) {
-            self.scroll_top = self.selected + 1 - visible;
-        }
-        self.scroll_top = self.scroll_top.min(self.rows.len().saturating_sub(1));
+        self.scroll_top = strop_kernel::viewport::follow(
+            self.scroll_top,
+            self.selected,
+            visible,
+            self.rows.len(),
+        );
     }
 
     pub fn push_char(&mut self, c: char) {

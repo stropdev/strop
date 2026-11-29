@@ -16,6 +16,7 @@ use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete, UnicodeSegmentati
 use unicode_width::UnicodeWidthStr;
 
 use crate::id::DisplayColumn;
+use strop_kernel::viewport::Clip;
 
 mod index;
 pub use index::{LayoutCheckpoint, LineLayoutIndex, PreparedLineLayout, INLINE_LAYOUT_BYTES};
@@ -192,29 +193,12 @@ impl<'a> RopeGraphemes<'a> {
     }
 }
 
-/// A glyph's intersection with the visible cell window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CellClip {
-    /// Leftmost visible cell, relative to the window origin.
-    pub x: usize,
-    /// Visible cell count (a partially clipped wide glyph's cells).
-    pub width: usize,
-    /// The whole cluster is visible — false means the renderer must use
-    /// styled blanks, never half a glyph.
-    pub complete: bool,
-}
-
-/// Clip one grapheme span to `[origin, origin+width)`. `None` when the
-/// cluster occupies no cell in the window (zero-width or fully outside).
-pub fn clip(span: GraphemeSpan, origin: DisplayColumn, width: usize) -> Option<CellClip> {
-    let left = span.cell.get().max(origin.get());
-    let end = span.cell.get() + span.width;
-    let right = end.min(origin.get().saturating_add(width));
-    (left < right).then(|| CellClip {
-        x: left - origin.get(),
-        width: right - left,
-        complete: left == span.cell.get() && right == end,
-    })
+/// Clip one grapheme span to `[origin, origin+width)` (the proved
+/// `strop_kernel::viewport::clip`). `None` when the cluster occupies no
+/// cell in the window (zero-width or fully outside); a cluster that is not
+/// `complete` is drawn as styled blanks, never half a glyph.
+pub fn clip(span: GraphemeSpan, origin: DisplayColumn, width: usize) -> Option<Clip> {
+    strop_kernel::viewport::clip(span.cell.get(), span.width, origin.get(), width)
 }
 
 /// A laid-out line: grapheme spans in order.
@@ -415,7 +399,7 @@ mod tests {
         };
         assert_eq!(
             clip(span, DisplayColumn::new(5), 4),
-            Some(CellClip {
+            Some(Clip {
                 x: 0,
                 width: 1,
                 complete: false
@@ -423,7 +407,7 @@ mod tests {
         );
         assert_eq!(
             clip(span, DisplayColumn::new(3), 2),
-            Some(CellClip {
+            Some(Clip {
                 x: 1,
                 width: 1,
                 complete: false
@@ -431,7 +415,7 @@ mod tests {
         );
         assert_eq!(
             clip(span, DisplayColumn::new(3), 3),
-            Some(CellClip {
+            Some(Clip {
                 x: 1,
                 width: 2,
                 complete: true

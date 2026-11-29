@@ -342,6 +342,32 @@ MUTANTS = (
            "    let mut sum = 0;\n    let mut k = 0;\n",
            "    let mut sum = 0;\n    let mut k = 1;\n",
            ("Strop.Kernel.total_spec",)),
+    # a pane's line window never runs past the document
+    Mutant("viewport-window-past-end", "viewport.rs",
+           "    (least(top, lines), least(top.saturating_add(height), lines))\n",
+           "    (top, top.saturating_add(height))\n",
+           ("Strop.Kernel.Viewport.rows_spec",)),
+    # a pane's top comes back when the document shrinks under it
+    Mutant("viewport-top-past-content", "viewport.rs",
+           "    least(top, content.saturating_sub(height))\n",
+           "    top\n",
+           ("Strop.Kernel.Viewport.clamp_top_spec",)),
+    # a selection below the window scrolls onto its last row, not one past it
+    Mutant("viewport-selection-off-screen", "viewport.rs",
+           "        first = selected - visible + 1;\n",
+           "        first = selected - visible;\n",
+           ("Strop.Kernel.Viewport.follow_spec",)),
+    # a glyph starting left of the window is clipped at the window's edge
+    Mutant("viewport-clip-no-left-clamp", "viewport.rs",
+           "            x: left - origin,\n",
+           "            x: cell - origin,\n",
+           ("Strop.Kernel.Viewport.clip_spec",)),
+    # a rectangle covers another only if it reaches the other's far edges
+    Mutant("viewport-covers-origin-only", "viewport.rs",
+           "        && b.width <= a.width\n        && b.height <= a.height\n"
+           "        && b.x - a.x <= a.width - b.width\n        && b.y - a.y <= a.height - b.height\n",
+           "",
+           ("Strop.Kernel.Viewport.covers_spec",)),
 )
 
 
@@ -538,6 +564,24 @@ PAIRED = (
                  Patch("Kernel/Layout.lean",
                        "(min (a + min (minSpec t u g + t * r / w) (c - a) + g) c)",
                        "(min (a + min (minSpec t u g + t * r / w) (c - a)) c)"))),
+    # the window one line short, with the model updated to match: the pane
+    # stops showing the document cropped
+    Mutant("viewport-window-one-short", "viewport.rs",
+           "least(top.saturating_add(height), lines)",
+           "least(top.saturating_add(height.saturating_sub(1)), lines)",
+           ("Strop.Kernel.Viewport.rows_crop",),
+           lean=(Patch("Kernel/Viewport.lean",
+                       "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + h) n)",
+                       "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + (h - 1)) n)"),)),
+    # a glyph cut by the right edge drawn whole, with the bridge updated to
+    # match: the visible row stops being the cropped row
+    Mutant("viewport-half-glyph", "viewport.rs",
+           "            complete: left == cell && right == end,\n",
+           "            complete: left == cell,\n",
+           ("Strop.Kernel.Viewport.clip_crop",),
+           lean=(Patch("Kernel/Viewport.lean",
+                       "(c.complete = true ↔ o.val ≤ cell.val ∧ cell.val + w.val ≤ o.val + n.val)",
+                       "(c.complete = true ↔ o.val ≤ cell.val)"),)),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`
