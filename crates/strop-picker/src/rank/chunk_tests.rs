@@ -120,7 +120,7 @@ fn one_pass(request: &FilterRequest) -> String {
     listed(&rank(request, || false).unwrap().unwrap())
 }
 
-fn pooled(pool: &Pool, request: &FilterRequest, chunks: usize) -> String {
+fn pooled(pool: &mut Pool, request: &FilterRequest, chunks: usize) -> String {
     match pool
         .rank(request.clone(), Arc::new(|| false), chunks)
         .unwrap()
@@ -133,7 +133,7 @@ fn pooled(pool: &Pool, request: &FilterRequest, chunks: usize) -> String {
 
 /// Every chunk count, on this thread and across the pool, lists what one
 /// pass lists.
-fn assert_equivalent(pool: &Pool, request: &FilterRequest) {
+fn assert_equivalent(pool: &mut Pool, request: &FilterRequest) {
     let expected = one_pass(request);
     for chunks in CHUNKS {
         let here = listed(&rank_in(request, &|| false, chunks).unwrap().unwrap());
@@ -149,7 +149,7 @@ fn assert_equivalent(pool: &Pool, request: &FilterRequest) {
 
 #[test]
 fn chunked_passes_list_what_one_pass_lists() {
-    let pool = Pool::with_helpers(3);
+    let mut pool = Pool::with_helpers(3);
     for seed in 1..=60u64 {
         let mut random = Seeded(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let len = random.below(2500);
@@ -157,7 +157,7 @@ fn chunked_passes_list_what_one_pass_lists() {
         for _ in 0..4 {
             let query = query(&mut random);
             let request = request(items.clone(), query, &mut random);
-            assert_equivalent(&pool, &request);
+            assert_equivalent(&mut pool, &request);
         }
     }
 }
@@ -196,7 +196,7 @@ fn one_pass_orders_by_score_then_length_then_catalog() {
 
 #[test]
 fn a_catalog_that_grows_between_keys_stays_equivalent() {
-    let pool = Pool::with_helpers(3);
+    let mut pool = Pool::with_helpers(3);
     let mut random = Seeded(7);
     let mut items = Catalog::from(catalog(&mut random, 900));
     let mut typed = String::new();
@@ -213,13 +213,13 @@ fn a_catalog_that_grows_between_keys_stays_equivalent() {
             paths: true,
             priors: Priors::default(),
         };
-        assert_equivalent(&pool, &request);
+        assert_equivalent(&mut pool, &request);
     }
 }
 
 #[test]
 fn a_cancelled_pass_lists_nothing_and_the_next_pass_is_whole() {
-    let pool = Pool::with_helpers(3);
+    let mut pool = Pool::with_helpers(3);
     let mut random = Seeded(11);
     let items = Catalog::from(catalog(&mut random, 20_000));
     let request = FilterRequest {
@@ -243,12 +243,12 @@ fn a_cancelled_pass_lists_nothing_and_the_next_pass_is_whole() {
     assert!(rank_in(&request, &|| checks.load(Ordering::Acquire) > 0, 8)
         .unwrap()
         .is_none());
-    assert_eq!(pooled(&pool, &request, 8), one_pass(&request));
+    assert_eq!(pooled(&mut pool, &request, 8), one_pass(&request));
 }
 
 #[test]
 fn the_linux_tree_ranks_the_same_in_chunks() {
-    let pool = Pool::with_helpers(7);
+    let mut pool = Pool::with_helpers(7);
     let items = Catalog::from(super::corpus_tests::corpus());
     for query in [
         "s",
@@ -270,7 +270,7 @@ fn the_linux_tree_ranks_the_same_in_chunks() {
         };
         let expected = one_pass(&request);
         for chunks in [3, 8] {
-            assert_eq!(pooled(&pool, &request, chunks), expected, "{query}");
+            assert_eq!(pooled(&mut pool, &request, chunks), expected, "{query}");
         }
     }
 }
