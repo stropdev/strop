@@ -5,7 +5,7 @@ status: "accepted"
 implementation: "complete"
 authors: ["tknawara"]
 created: "2026-08-31"
-updated: "2026-11-20"
+updated: "2026-11-29"
 issue: "https://github.com/stropdev/strop/issues/97"
 milestone: "v0.1.0"
 supersedes: []
@@ -16,7 +16,7 @@ legacy_id: "0001"
 
 # RFC: Strop's editor design
 
-The founding contract shipped as a working editor, not just a proposal: v0.1.0 already had the Vim resolver and operator preview, file/buffer/search pickers, and Git hunks, history and blame. It remains doctrine, not a claim that every roadmap example shipped: 0095 defines the supported grammar and 0113 admits Vim tab pages, not a buffer tab bar.
+The founding contract shipped as a working editor, not just a proposal: v0.1.0 already had the Vim resolver and operator preview, file/buffer/search pickers, and Git hunks, history and blame. It remains doctrine, not a claim that every roadmap example shipped: 0095 defines the supported grammar and 0113 admits Vim tab pages, not a buffer tab bar. The owner's decisions of 2026-11-29 replace two passages below: §2.2's refusal of `m` and §2.3's `ys` `cs` `ds`. `m` is the match prefix (`ms` `mr` `md` `mm` `mi` `ma`), marks are set with `gm`, and Visual `s` selects matches inside the selection, as §2.2 intended ([match prefix and cards](2026-11-29-pending-key-cards-and-surround.md), [many selections](2026-11-29-many-selections.md)).
 
 [Tracking issue #97](https://github.com/stropdev/strop/issues/97) · [Published v0.1.0](https://github.com/stropdev/strop/releases/tag/v0.1.0) · [Original record](https://github.com/stropdev/strop/blob/eec2a0e7fe62bb75461d6d779c9dea514a80a4f9/plans/0001-vision-and-design.md).
 

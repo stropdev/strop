@@ -1,7 +1,7 @@
 ---
 rfc: "2026-11-29-many-selections"
 title: "Make every command act on every selection, and add the selection commands worth borrowing from Helix"
-status: "draft"
+status: "accepted"
 implementation: "not-started"
 authors: ["Fable"]
 created: "2026-11-29"
@@ -10,7 +10,7 @@ issue: "https://github.com/stropdev/strop/issues/340"
 milestone: "v0.81.0"
 supersedes: []
 superseded_by: []
-blocked_on: ["Owner: Visual `s` selects matches inside the selection instead of repeating `c` (recommended, amends doctrine 1), or stays Vim's and the command lives at `Space m s`?"]
+blocked_on: []
 ---
 
 # RFC: Make every command act on every selection, and add the selection commands worth borrowing from Helix
@@ -114,17 +114,15 @@ Only the last row changes what a Vim key does.
 | `Space m k` / `K` | keep / drop the selections that match a pattern | |
 | `Space m a` | align the selections in a column by padding with spaces | |
 | Visual `an` / `in` | grow to the enclosing syntax node / shrink back | Neovim's own keys where the pinned Neovim has them; checked in the differential before use |
-| Visual `s` | select every match of a pattern inside the selections (Helix `s`) | repeats `c` |
+| Visual `s` | select every match of a pattern inside the selections (Helix `s`); approved by the owner | repeats `c` |
 
 `:select-skip` and `:select-pop` are deleted: `Space m x` replaces both, and neither works from the session it was written for.
 
-### 6. Proposed amendment to doctrine 1
+### 6. Visual `s` and doctrine 1
 
-Add to the stated exceptions in `AGENTS.md`:
+Approved by the owner (2026-11-29): Visual `s` selects every match of a pattern inside the selections. Nothing is lost: `c` does what `s` did, and [the design contract §2.2](2026-08-31-vision-and-design.md) named Visual `s` for this job in August.
 
-> A Visual key that only repeats another Visual key may take a strop meaning when the other key keeps Vim's behaviour. Each is listed under Reassigned in `strop compat`: `S` (surround; `C` and `R` change lines) and `s` (select matches; `c` changes).
-
-`S` is already such a key; this records the rule and adds `s`. Nothing is lost: `c` does what `s` did. [The design contract §2.2](2026-08-31-vision-and-design.md) named Visual `s` for this job in August. **Recommended: approve.** If declined, the command is `Space m s` and nothing else in this RFC changes.
+It is one of the two keys that follow Helix. The wording for doctrine 1, covering this key and the `m` prefix together, is in [the companion RFC §4](2026-11-29-pending-key-cards-and-surround.md); `strop compat` lists Visual `s` under Reassigned, and the differential's Visual `s` cases move to the known-divergence entry for that list.
 
 ### 7. Considered and left out
 
@@ -135,7 +133,7 @@ Add to the stated exceptions in `AGENTS.md`:
 
 ## Compatibility and delivery
 
-`Space c`, `gb`, `gB`, `Q` and Esc keep their keys. `Q` changes from "toggle a cursor that follows" to "plant a cursor that stays". The two Ex commands go. `strop compat` gains the new rows and, if approved, Visual `s` under Reassigned. Sessions and traces store selections as today.
+`Space c`, `gb`, `gB`, `Q` and Esc keep their keys. `Q` changes from "toggle a cursor that follows" to "plant a cursor that stays". The two Ex commands go. `strop compat` gains the new rows and Visual `s` under Reassigned. Sessions and traces store selections as today.
 
 Order:
 
@@ -143,7 +141,7 @@ Order:
 2. [#348](https://github.com/stropdev/strop/issues/348) each or refused: the Normal commands, merge after every command, undo restores selections.
 3. [#349](https://github.com/stropdev/strop/issues/349) Visual with several selections; registers per cursor.
 4. [#350](https://github.com/stropdev/strop/issues/350) the occurrence loop: newest primary, view follows, `Space m x`, `Space C`.
-5. [#353](https://github.com/stropdev/strop/issues/353) the selections card and Visual `s` (v0.82.0, after the owner's answer).
+5. [#353](https://github.com/stropdev/strop/issues/353) the selections card and Visual `s` (v0.82.0).
 6. [#354](https://github.com/stropdev/strop/issues/354) `Q` plants a cursor that stays (v0.82.0).
 7. [#351](https://github.com/stropdev/strop/issues/351) syntax nodes and objects; [#352](https://github.com/stropdev/strop/issues/352) label jump (Later).
 
@@ -151,4 +149,5 @@ Finish line: every row of the problem table has a test that fails on `2e8793d`; 
 
 ## Decision log and as-built notes
 
-- 2026-11-29, drafted from the owner's report. Awaiting the maintainer's decision; the one question is in `blocked_on`.
+- 2026-11-29, drafted from the owner's report with one question: Visual `s`.
+- 2026-11-29, **accepted by the owner**, Visual `s` approved: it selects every pattern match inside the selection. The decision reached this record through the coordinating session. Surround is spelled with the `m` forms of the companion RFC.

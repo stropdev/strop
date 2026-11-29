@@ -72,9 +72,9 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | <a id="legacy-0084"></a>0084 | [Project policy for access-label indentation](2026-11-20-project-indentation-policy.md) | draft | not-started | — | [#180](https://github.com/stropdev/strop/issues/180) |
 | — | [Prove line geometry: selection spans, change regions and line maps across a diff](2026-11-28-line-geometry-kernel.md) | accepted | in-progress | — | [#286](https://github.com/stropdev/strop/issues/286) |
 | — | [Close the measured gaps to Helix and Neovim: allocator, structural indent, in-buffer search, finder, status, large files](2026-11-28-measured-performance.md) | accepted | in-progress | — | [#307](https://github.com/stropdev/strop/issues/307) |
-| — | [Show what can follow every pending key, and finish surround](2026-11-29-pending-key-cards-and-surround.md) | draft | not-started | — | [#339](https://github.com/stropdev/strop/issues/339) |
-| — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | draft | not-started | — | [#340](https://github.com/stropdev/strop/issues/340) |
-| — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | draft | not-started | — | [#341](https://github.com/stropdev/strop/issues/341) |
+| — | [Show what can follow every pending key, and put surround behind a match prefix on `m`](2026-11-29-pending-key-cards-and-surround.md) | accepted | not-started | — | [#339](https://github.com/stropdev/strop/issues/339) |
+| — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | not-started | — | [#340](https://github.com/stropdev/strop/issues/340) |
+| — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | not-started | — | [#341](https://github.com/stropdev/strop/issues/341) |
 
 ## Historical delivery
 
