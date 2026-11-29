@@ -130,7 +130,7 @@ pub(crate) fn replay(editor: &mut Editor, repeat: &VisualRepeat) {
         VisualExtent::ToLineEnd { lines: 1 } if cursor.get() > 1 => Some(DisplayColumn::new(0)),
         VisualExtent::ToLineEnd { .. } => Some(line_end),
     };
-    let tab = editor.cur_indent().width;
+    let tab = editor.cur_indent().tab;
     let (mode, end) = match wanted {
         None => (
             Mode::VisualLine,

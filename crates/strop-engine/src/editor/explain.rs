@@ -224,6 +224,15 @@ impl Editor {
             indent.style_source.label(),
             indent.width_source.label(),
         );
+        if indent.tab != indent.width {
+            let _ = writeln!(
+                text,
+                "  tab width: {} ({}) — a tab advances to the next multiple of {}",
+                indent.tab,
+                indent.tab_source.label(),
+                indent.tab
+            );
+        }
         match (doc.indent_override.style, doc.indent_override.width) {
             (None, None) => text.push_str("  override: none (:tab-size / :indent-style set one)\n"),
             (style, width) => {

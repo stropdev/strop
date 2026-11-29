@@ -19,7 +19,9 @@
 //! - a file printed at one width `k` with no tab detects as `Spaces k`;
 //! - with both kinds present, tabs or spaces win only by two to one;
 //! - `resolve` takes each property from the first source naming it, a tab
-//!   style has one width, and both widths are 1 to 16.
+//!   style has one width, and both widths are 1 to 16;
+//! - `reach` is the column leading whitespace reaches, and the whitespace
+//!   `layout` writes for a column reaches exactly that column.
 
 /// The leading whitespace of one sampled line: `tabs` tabs, then `spaces`
 /// spaces.
@@ -269,6 +271,50 @@ fn finish(
     }
 }
 
+/// A tab stop every `tab` columns; a zero width is one column.
+fn stop(tab: u32) -> u32 {
+    if tab == 0 {
+        1
+    } else {
+        tab
+    }
+}
+
+/// The column the leading whitespace of `line` reaches (Vim's indent of a
+/// line): a space advances one column, a tab to the next multiple of `tab`;
+/// the first other byte ends the indentation. Saturates at `u32::MAX`.
+pub fn reach(line: &[u8], tab: u32) -> u32 {
+    let tab = stop(tab);
+    let mut column: u32 = 0;
+    let mut i = 0;
+    while i < line.len() && (line[i] == b' ' || line[i] == b'\t') {
+        if line[i] == b'\t' {
+            column = column.saturating_add(tab - column % tab);
+        } else {
+            column = column.saturating_add(1);
+        }
+        i += 1;
+    }
+    column
+}
+
+/// Indentation `columns` wide written in `style` (Vim's `set_indent`): a
+/// tab style fills whole tab stops with tabs and the rest with spaces, a
+/// space style writes spaces only.
+pub fn layout(columns: u32, tab: u32, style: Style) -> Lead {
+    let tab = stop(tab);
+    match style {
+        Style::Spaces => Lead {
+            tabs: 0,
+            spaces: columns,
+        },
+        Style::Tabs => Lead {
+            tabs: columns / tab,
+            spaces: columns % tab,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,5 +425,26 @@ mod tests {
             (r.style, r.width, r.tab, r.from),
             (Style::Tabs, 1, 1, [0, 1, 1])
         );
+    }
+
+    #[test]
+    fn whitespace_reaches_its_columns_and_layout_writes_them_back() {
+        assert_eq!(reach(b"\t  x", 8), 10);
+        assert_eq!(reach(b"  \tx", 8), 8);
+        assert_eq!(reach(b"   \t\t", 4), 8);
+        assert_eq!(reach(b"x\t", 4), 0);
+        assert_eq!(reach(b"\t", 0), 1);
+        assert_eq!(layout(10, 8, Style::Tabs), lead(1, 2));
+        assert_eq!(layout(10, 8, Style::Spaces), lead(0, 10));
+        for columns in 0..40 {
+            for tab in 1..10 {
+                for style in [Style::Spaces, Style::Tabs] {
+                    let l = layout(columns, tab, style);
+                    let mut text = alloc::vec![b'\t'; l.tabs as usize];
+                    text.extend(core::iter::repeat_n(b' ', l.spaces as usize));
+                    assert_eq!(reach(&text, tab), columns);
+                }
+            }
+        }
     }
 }

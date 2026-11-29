@@ -114,6 +114,8 @@ def claims : List Name := [
   ``Strop.Kernel.Indent.resolve_first_say,
   ``Strop.Kernel.Indent.resolve_tabs_one_width,
   ``Strop.Kernel.Indent.resolve_bounds,
+  ``Strop.Kernel.Indent.reach_spec,
+  ``Strop.Kernel.Indent.layout_reach,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):

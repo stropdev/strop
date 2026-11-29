@@ -443,6 +443,15 @@ MUTANTS = (
     Mutant("indent-tabs-keep-width", "indent.rs",
            "        width = tab;\n        width_from = tab_from;", "        width_from = tab_from;",
            ("Strop.Kernel.Indent.finish_tabs_one_width",)),
+    # a tab advances a whole tab width wherever it starts, not to the next stop
+    Mutant("indent-tab-fixed-advance", "indent.rs",
+           "            column = column.saturating_add(tab - column % tab);",
+           "            column = column.saturating_add(tab);",
+           ("Strop.Kernel.Indent.reach_spec",)),
+    # a tab layout drops the columns past its last tab stop
+    Mutant("indent-layout-drops-remainder", "indent.rs",
+           "            spaces: columns % tab,", "            spaces: 0,",
+           ("Strop.Kernel.Indent.layout_reach",)),
     # widths reach the buffer unclamped
     Mutant("indent-unclamped", "indent.rs",
            "    if width == 0 {\n        1\n    } else if width > 16 {\n        16\n    } else {\n        width\n    }",

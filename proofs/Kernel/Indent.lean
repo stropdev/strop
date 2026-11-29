@@ -25,6 +25,11 @@ source that names it.
 - `resolve_first_say`: each property from the first source naming it, else
   the fallback, with that source's index; `resolve_tabs_one_width`: a tab
   style has one width; `resolve_bounds`: both widths are 1 to 16.
+- `reach_spec`: `reach` is the column a line's leading blanks reach, a tab
+  advancing to the next tab stop (Vim's indent of a line); `layout_reach`:
+  the whitespace `layout` writes for a column reaches exactly that column,
+  and a space style writes no tab. `>>`, `<<` and `:>` measure with the
+  first and write with the second.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -1001,5 +1006,150 @@ theorem resolve_bounds (sources : Slice indent.Say) (fs : indent.Style) (fw : U3
   apply WP.spec_bind (resolve_loop_first sources fs fw)
   rintro ⟨ st, wd, tb, sf, wf, tf ⟩ _
   exact finish_bounds st sf wd wf tb tf
+
+
+/-! ## Columns: what whitespace reaches, and the whitespace for a column -/
+
+/-- One blank byte's step from column `c`: a tab to the next multiple of
+`tab`, a space one column, held at `u32::MAX`. -/
+def advance (tab c : Nat) (b : U8) : Nat :=
+  if b.val = 9 then min (c + (tab - c % tab)) U32.max else min (c + 1) U32.max
+
+/-- The column the leading blanks of `l` reach from column `c`. -/
+def reachFrom (tab : Nat) : Nat → List U8 → Nat
+  | c, [] => c
+  | c, b :: rest => if b.val = 32 ∨ b.val = 9 then reachFrom tab (advance tab c b) rest else c
+
+theorem stop_spec (tab : U32) : indent.stop tab ⦃ r => r.val = max tab.val 1 ⦄ := by
+  unfold indent.stop
+  split
+  · simp_all
+  · have : tab.val ≠ 0 := by intro h; simp_all
+    simp only [WP.spec_ok]
+    omega
+
+/-- `reach` is the column the leading blanks reach, a tab advancing to the
+next multiple of the tab width (a zero width counting as one). -/
+theorem reach_spec (line : Slice U8) (tab : U32) :
+    indent.reach line tab ⦃ r => r.val = reachFrom (max tab.val 1) 0 line.val ⦄ := by
+  unfold indent.reach
+  apply WP.spec_bind (stop_spec tab)
+  intro t ht
+  rw [← ht]
+  unfold indent.reach_loop
+  apply loop.spec_decr_nat
+    (fun s : U32 × Usize => line.val.length - s.2.val)
+    (fun s => s.2.val ≤ line.val.length ∧
+      reachFrom t.val s.1.val (line.val.drop s.2.val) = reachFrom t.val 0 line.val)
+  · intro ⟨ column, i ⟩ ⟨ hi, hinv ⟩
+    simp only at hi hinv
+    have htpos : 0 < t.val := by rw [ht]; omega
+    unfold indent.reach_loop.body
+    try dsimp only
+    split
+    next hlt =>
+      have hil : i.val < line.val.length := by scalar_tac
+      rw [List.drop_eq_getElem_cons hil] at hinv
+      step as ⟨ b, hb ⟩
+      rw [← hb] at hinv
+      split
+      next h32 =>
+        have hb32 : b.val = 32 := by rw [h32]; rfl
+        split
+        next h9 => rw [h9] at h32; cases h32
+        next _ =>
+          simp only [bind_ok]
+          step as ⟨ i1, hi1 ⟩
+          refine ⟨ by scalar_tac, ?_, by scalar_tac ⟩
+          rw [← hinv, hi1, reachFrom]
+          simp [hb32, advance, u32_saturating_add_val]
+      next hn32 =>
+        have hb32 : b.val ≠ 32 := by intro h; exact hn32 (UScalar.eq_of_val_eq h)
+        split
+        next h9 =>
+          have hb9 : b.val = 9 := by rw [h9]; rfl
+          step as ⟨ r, hr ⟩
+          step as ⟨ d, hd ⟩
+          step as ⟨ i1, hi1 ⟩
+          refine ⟨ by scalar_tac, ?_, by scalar_tac ⟩
+          rw [← hinv, hi1, reachFrom]
+          simp [hb9, advance, u32_saturating_add_val, hd, hr]
+        next hn9 =>
+          have hb9 : b.val ≠ 9 := by intro h; exact hn9 (UScalar.eq_of_val_eq h)
+          simp only [WP.spec_ok]
+          rw [← hinv, reachFrom]
+          simp [hb32, hb9]
+    next hge =>
+      simp only [WP.spec_ok]
+      have : i.val = line.val.length := by scalar_tac
+      rw [this, List.drop_length] at hinv
+      simpa [reachFrom] using hinv
+  · exact ⟨ by simp, rfl ⟩
+
+theorem reach_spaces (tab c n : Nat) (rest : List U8) (h : c + n ≤ U32.max) :
+    reachFrom tab c (List.replicate n 32#u8 ++ rest) = reachFrom tab (c + n) rest := by
+  induction n generalizing c with
+  | zero => simp
+  | succ n ih =>
+    rw [List.replicate_succ, List.cons_append, reachFrom]
+    simp only [show (32#u8 : U8).val = 32 from rfl, true_or, ↓reduceIte]
+    have hstep : advance tab c 32#u8 = c + 1 := by
+      simp only [advance, show ¬ (32#u8 : U8).val = 9 from by decide, ↓reduceIte]
+      omega
+    rw [hstep, ih (c + 1) (by omega)]
+    rw [Nat.add_assoc, Nat.add_comm 1 n]
+
+theorem reach_tabs (tab k n : Nat) (rest : List U8)
+    (h : (k + n) * tab ≤ U32.max) :
+    reachFrom tab (k * tab) (List.replicate n 9#u8 ++ rest) = reachFrom tab ((k + n) * tab) rest := by
+  induction n generalizing k with
+  | zero => simp
+  | succ n ih =>
+    rw [List.replicate_succ, List.cons_append, reachFrom]
+    simp only [show (9#u8 : U8).val = 9 from rfl, or_true, ↓reduceIte]
+    have hstep : advance tab (k * tab) 9#u8 = (k + 1) * tab := by
+      have h2 : (k + 1) * tab ≤ U32.max := le_trans (Nat.mul_le_mul_right tab (by omega)) h
+      rw [Nat.add_mul, Nat.one_mul] at h2 ⊢
+      simp only [advance, show (9#u8 : U8).val = 9 from rfl, ↓reduceIte, Nat.mul_mod_left,
+        Nat.sub_zero]
+      omega
+    rw [hstep, ih (k + 1) (by rw [show k + 1 + n = k + (n + 1) by omega]; exact h)]
+    rw [show k + 1 + n = k + (n + 1) by omega]
+
+/-- The whitespace `layout` writes for a column reaches exactly that
+column, and a space style writes no tab. -/
+theorem layout_reach (columns tab : U32) (style : indent.Style) :
+    indent.layout columns tab style ⦃ l =>
+      (style = .Spaces → l.tabs.val = 0) ∧
+      reachFrom (max tab.val 1) 0
+        (List.replicate l.tabs.val 9#u8 ++ List.replicate l.spaces.val 32#u8) = columns.val ⦄ := by
+  unfold indent.layout
+  apply WP.spec_bind (stop_spec tab)
+  intro t ht
+  rw [← ht]
+  have htpos : 0 < t.val := by rw [ht]; omega
+  have hmax : columns.val ≤ U32.max := by scalar_tac
+  cases style
+  · dsimp only
+    simp only [WP.spec_ok]
+    refine ⟨ fun _ => rfl, ?_ ⟩
+    rw [show (0#u32 : U32).val = 0 from rfl, List.replicate_zero, List.nil_append]
+    have := reach_spaces t.val 0 columns.val [] (by omega)
+    simpa [reachFrom] using this
+  · dsimp only
+    step as ⟨ q, hq ⟩
+    step as ⟨ m, hm ⟩
+    refine ⟨ fun h => indent.Style.noConfusion h, ?_ ⟩
+    have hdiv : columns.val / t.val * t.val + columns.val % t.val = columns.val :=
+      Nat.div_add_mod' columns.val t.val
+    have h1 := reach_tabs t.val 0 q.val (List.replicate m.val 32#u8)
+      (by rw [hq]; simp only [Nat.zero_add]; have := Nat.div_mul_le_self columns.val t.val; omega)
+    simp only [Nat.zero_mul, Nat.zero_add] at h1
+    have h2 := reach_spaces t.val (q.val * t.val) m.val [] (by rw [hq, hm]; omega)
+    rw [List.append_nil] at h2
+    rw [h1, h2]
+    simp only [reachFrom]
+    rw [hq, hm]
+    omega
 
 end Strop.Kernel.Indent

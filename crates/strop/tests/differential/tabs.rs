@@ -90,6 +90,7 @@ pub fn cases() -> Vec<Run> {
             name: format!("tab/{name}"),
             text: TEXT.to_owned(),
             keys: keys.replace("SHAPED", SHAPED),
+            vim: super::OPTIONS,
         })
         .collect();
     // every three steps after two `:tab split`s from a split
@@ -108,6 +109,7 @@ pub fn cases() -> Vec<Run> {
                     name: format!("tab/{a}{b}{c}"),
                     text: TEXT.to_owned(),
                     keys: format!(":vs<cr>:tab split<cr>:tab split<cr>{a}{b}{c}"),
+                    vim: super::OPTIONS,
                 });
             }
         }

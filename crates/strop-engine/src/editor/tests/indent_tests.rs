@@ -320,7 +320,8 @@ fn indent_style_ex_command_sets_the_style() {
     e.feed_text(":indent-style tabs\r");
     assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Tabs);
     e.feed_text("j>>");
-    assert_eq!(e.buf().line_text(1), "\t    x;");
+    // as Vim's set_indent: the whole indentation is rewritten in the style
+    assert_eq!(e.buf().line_text(1), "\t\tx;");
     e.feed_text(":indent-style\r");
     let selector = e.picker.as_ref().expect("no argument opens the selector");
     assert_eq!(selector.picker.kind, strop_picker::Kind::TabSize);
@@ -509,5 +510,45 @@ fn a_first_save_resolves_the_language_row() {
     assert_eq!(
         e.cur().indent.width_source,
         crate::editor::document::IndentSource::Language
+    );
+}
+
+/// Indent detection RFC, two widths: a GNU-style file indents by two and
+/// draws its tabs eight wide; a shift measures with the tab width, moves by
+/// the indent width and writes spaces.
+#[test]
+fn a_file_storing_eight_columns_as_a_tab_keeps_two_widths() {
+    let mut e = Editor::new(Buffer::from_text(
+        "f ()\n{\n  if (a)\n    {\n      b ();\n\tc ();\n\t  d ();\n    }\n}\n",
+    ));
+    e.reresolve_indents();
+    let indent = e.cur().indent;
+    assert_eq!(indent.style, crate::config::IndentStyle::Spaces);
+    assert_eq!((indent.width, indent.tab), (2, 8));
+    assert_eq!(
+        indent.tab_source,
+        crate::editor::document::IndentSource::Detected
+    );
+    e.feed_text("6G>>");
+    assert_eq!(e.buf().line_text(5), "          c ();");
+    e.feed_text("j<<");
+    assert_eq!(e.buf().line_text(6), "        d ();");
+    e.open_explain();
+    let text = e.buf().text().to_string();
+    assert!(text.contains("tab width: 8 (detected)"), "{text}");
+}
+
+/// `:tab-size N` keeps setting both widths, so the habit is unchanged.
+#[test]
+fn tab_size_sets_both_widths() {
+    let mut e = Editor::new(Buffer::from_text("a\n  b\n\t  c\n\t  d\n"));
+    e.reresolve_indents();
+    assert_eq!(e.cur().indent.tab, 8);
+    e.tab_size_command("3");
+    let indent = e.cur().indent;
+    assert_eq!((indent.width, indent.tab), (3, 3));
+    assert_eq!(
+        indent.tab_source,
+        crate::editor::document::IndentSource::Manual
     );
 }

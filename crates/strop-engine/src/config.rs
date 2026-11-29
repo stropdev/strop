@@ -132,6 +132,16 @@ pub enum IndentStyle {
     Tabs,
 }
 
+impl IndentStyle {
+    /// The kernel's name for the same style.
+    pub fn kernel(self) -> strop_kernel::indent::Style {
+        match self {
+            IndentStyle::Spaces => strop_kernel::indent::Style::Spaces,
+            IndentStyle::Tabs => strop_kernel::indent::Style::Tabs,
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {

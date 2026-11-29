@@ -32,15 +32,23 @@ impl IndentSource {
 }
 
 /// One document's indent: manual override → detection → language
-/// config → language row → config (indent detection RFC). Resolved at open/reload and after every
-/// `:tab-size`/`:indent-style`; overrides on the document survive the
-/// re-resolution.
+/// config → language row → config (indent detection RFC). Resolved at
+/// open/reload and after every `:tab-size`/`:indent-style`; overrides on
+/// the document survive the re-resolution.
+///
+/// `width` is the indent width (Vim's `shiftwidth`): Tab in Insert, `>>`,
+/// `<<`, autoindent, structural indentation and formatting read it with
+/// `style`. `tab` is the columns a tab advances to (Vim's `tabstop`):
+/// cell columns, the cursor's column and the renderer read it. A tab
+/// style has one width (the kernel's `resolve_tabs_one_width`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Indent {
     pub style: crate::config::IndentStyle,
     pub width: usize,
+    pub tab: usize,
     pub style_source: IndentSource,
     pub width_source: IndentSource,
+    pub tab_source: IndentSource,
 }
 
 impl Default for Indent {
@@ -50,8 +58,10 @@ impl Default for Indent {
         Self {
             style: crate::config::IndentStyle::Spaces,
             width: 4,
+            tab: 4,
             style_source: IndentSource::Configured,
             width_source: IndentSource::Configured,
+            tab_source: IndentSource::Configured,
         }
     }
 }

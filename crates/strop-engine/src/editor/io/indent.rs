@@ -24,13 +24,6 @@ const SILENT: Say = Say {
     tab: None,
 };
 
-fn kernel_style(style: IndentStyle) -> Style {
-    match style {
-        IndentStyle::Spaces => Style::Spaces,
-        IndentStyle::Tabs => Style::Tabs,
-    }
-}
-
 fn config_style(style: Style) -> IndentStyle {
     match style {
         Style::Spaces => IndentStyle::Spaces,
@@ -75,7 +68,7 @@ impl Editor {
                 }
             );
         let manual = Say {
-            style: doc.indent_override.style.map(kernel_style),
+            style: doc.indent_override.style.map(IndentStyle::kernel),
             width: doc.indent_override.width.map(columns),
             tab: doc.indent_override.width.map(columns),
         };
@@ -100,7 +93,7 @@ impl Editor {
         let configured = row
             .and_then(|row| self.config.language.get(row.name))
             .map_or(SILENT, |language| Say {
-                style: language.indent_style.map(kernel_style),
+                style: language.indent_style.map(IndentStyle::kernel),
                 width: language.tab_size.map(columns),
                 tab: language.tab_size.map(columns),
             });
@@ -117,7 +110,7 @@ impl Editor {
         };
         let resolved = indent::resolve(
             &[manual, detected, configured, language],
-            kernel_style(self.config.indent_style),
+            self.config.indent_style.kernel(),
             columns(self.config.tab_size),
         );
         let Some(doc) = self.docs.get_mut(document) else {
@@ -126,8 +119,10 @@ impl Editor {
         doc.indent = Indent {
             style: config_style(resolved.style),
             width: resolved.width as usize,
+            tab: resolved.tab as usize,
             style_source: SOURCES[resolved.from[0]],
             width_source: SOURCES[resolved.from[1]],
+            tab_source: SOURCES[resolved.from[2]],
         };
     }
 }
