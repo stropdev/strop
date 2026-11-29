@@ -1196,7 +1196,7 @@ def coverage.workspace_complete
   else ok false
 
 /-- [strop_kernel::editmap::map_position]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 32:0-40:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
     Visibility: public -/
 def editmap.map_position
   (position : Std.Usize) (start : Std.Usize) (old_end : Std.Usize)
@@ -1213,7 +1213,7 @@ def editmap.map_position
     else ok start
 
 /-- [strop_kernel::editmap::map_through_edits]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 49:4-53:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 53:4-57:5
     Visibility: public -/
 @[rust_loop_body]
 def editmap.map_through_edits_loop.body
@@ -1231,7 +1231,7 @@ def editmap.map_through_edits_loop.body
   else ok (done mapped)
 
 /-- [strop_kernel::editmap::map_through_edits]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 49:4-53:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 53:4-57:5
     Visibility: public -/
 @[rust_loop]
 def editmap.map_through_edits_loop
@@ -1244,7 +1244,7 @@ def editmap.map_through_edits_loop
     (mapped, k)
 
 /-- [strop_kernel::editmap::map_through_edits]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 46:0-55:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 50:0-59:1
     Visibility: public -/
 @[reducible]
 def editmap.map_through_edits
@@ -1255,7 +1255,7 @@ def editmap.map_through_edits
   editmap.map_through_edits_loop edits position 0#usize
 
 /-- [strop_kernel::editmap::map_span]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 64:0-87:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 68:0-91:1
     Visibility: public -/
 def editmap.map_span
   (start : Std.Usize) («end» : Std.Usize) (s : Std.Usize) (e : Std.Usize)
@@ -1293,8 +1293,31 @@ def editmap.map_span
         let mapped_end ← lift (core.num.Usize.saturating_add new_end i)
         ok (mapped_start, mapped_end)
 
+/-- [strop_kernel::editmap::map_span_closed]:
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 99:0-118:1
+    Visibility: public -/
+def editmap.map_span_closed
+  (start : Std.Usize) («end» : Std.Usize) (s : Std.Usize) (e : Std.Usize)
+  (new_end : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  let first ← editmap.map_position start s e new_end
+  if «end» <= start
+  then ok (first, first)
+  else
+    let i ← «end» - 1#usize
+    let i1 ← editmap.map_position i s e new_end
+    let inside ← lift (core.num.Usize.saturating_add i1 1#usize)
+    let after ← editmap.map_position «end» s e new_end
+    let last ← if inside < after
+                 then ok inside
+                 else ok after
+    if last > first
+    then ok (first, last)
+    else ok (first, first)
+
 /-- [strop_kernel::editmap::keep_disjoint]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 98:4-107:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 129:4-138:5
     Visibility: public -/
 @[rust_loop_body]
 def editmap.keep_disjoint_loop.body
@@ -1323,7 +1346,7 @@ def editmap.keep_disjoint_loop.body
   else ok (done keep)
 
 /-- [strop_kernel::editmap::keep_disjoint]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 98:4-107:5
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 129:4-138:5
     Visibility: public -/
 @[rust_loop]
 def editmap.keep_disjoint_loop
@@ -1337,7 +1360,7 @@ def editmap.keep_disjoint_loop
     (keep, reach, k)
 
 /-- [strop_kernel::editmap::keep_disjoint]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 93:0-108:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 124:0-139:1
     Visibility: public -/
 @[reducible]
 def editmap.keep_disjoint
@@ -1347,7 +1370,7 @@ def editmap.keep_disjoint
   editmap.keep_disjoint_loop ranges keep 0#usize 0#usize
 
 /-- [strop_kernel::editmap::BatchRefusal]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 112:0-121:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 143:0-152:1
     Visibility: public -/
 @[discriminant isize]
 inductive editmap.BatchRefusal where
@@ -1356,7 +1379,7 @@ inductive editmap.BatchRefusal where
 | Unsorted : editmap.BatchRefusal
 
 /-- [strop_kernel::editmap::{impl core::fmt::Debug for strop_kernel::editmap::BatchRefusal}::fmt]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:9-111:14
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:9-142:14
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreFmtDebug.fmt
   (self : editmap.BatchRefusal) (f : core.fmt.Formatter) :
@@ -1371,7 +1394,7 @@ def editmap.BatchRefusal.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.write_str f (toStr "Unsorted")
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::fmt::Debug for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:9-111:14 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:9-142:14 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreFmtDebug : core.fmt.Debug
   editmap.BatchRefusal := {
@@ -1379,14 +1402,14 @@ def editmap.BatchRefusal.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [strop_kernel::editmap::{impl core::clone::Clone for strop_kernel::editmap::BatchRefusal}::clone]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:16-111:21
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:16-142:21
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreCloneClone.clone
   (self : editmap.BatchRefusal) : Result editmap.BatchRefusal := do
   ok self
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::clone::Clone for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:16-111:21 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:16-142:21 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreCloneClone : core.clone.Clone
   editmap.BatchRefusal := {
@@ -1394,7 +1417,7 @@ def editmap.BatchRefusal.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::marker::Copy for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:23-111:27 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:23-142:27 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreMarkerCopy : core.marker.Copy
   editmap.BatchRefusal := {
@@ -1402,14 +1425,14 @@ def editmap.BatchRefusal.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::marker::StructuralPartialEq for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq editmap.BatchRefusal := {
 }
 
 /-- [strop_kernel::editmap::{impl core::cmp::PartialEq<strop_kernel::editmap::BatchRefusal> for strop_kernel::editmap::BatchRefusal}::eq]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38
     Visibility: public -/
 def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal.eq
   (self : editmap.BatchRefusal) (other : editmap.BatchRefusal) :
@@ -1420,7 +1443,7 @@ def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::cmp::PartialEq<strop_kernel::editmap::BatchRefusal> for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:29-111:38 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:29-142:38 -/
 @[reducible]
 def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal :
   core.cmp.PartialEq editmap.BatchRefusal editmap.BatchRefusal := {
@@ -1428,7 +1451,7 @@ def editmap.BatchRefusal.Insts.CoreCmpPartialEqBatchRefusal :
 }
 
 /-- Trait implementation: [strop_kernel::editmap::{impl core::cmp::Eq for strop_kernel::editmap::BatchRefusal}]
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 111:40-111:42 -/
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 142:40-142:42 -/
 @[reducible]
 impl_def editmap.BatchRefusal.Insts.CoreCmpEq : core.cmp.Eq
   editmap.BatchRefusal := {
@@ -1438,7 +1461,7 @@ impl_def editmap.BatchRefusal.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [strop_kernel::editmap::validate_batch]: loop body 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 128:4-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 159:4-176:1
     Visibility: public -/
 @[rust_loop_body]
 def editmap.validate_batch_loop.body
@@ -1476,7 +1499,7 @@ def editmap.validate_batch_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [strop_kernel::editmap::validate_batch]: loop 0:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 128:4-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 159:4-176:1
     Visibility: public -/
 @[rust_loop]
 def editmap.validate_batch_loop
@@ -1488,7 +1511,7 @@ def editmap.validate_batch_loop
     k
 
 /-- [strop_kernel::editmap::validate_batch]:
-    Source: 'crates/strop-kernel/src/editmap.rs', lines 126:0-145:1
+    Source: 'crates/strop-kernel/src/editmap.rs', lines 157:0-176:1
     Visibility: public -/
 @[reducible]
 def editmap.validate_batch

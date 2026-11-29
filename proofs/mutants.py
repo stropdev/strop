@@ -388,6 +388,11 @@ MUTANTS = (
            "        let wider = end < labels.len() && cells(labels, current, run(first, end + 1)) <= columns;\n",
            "        let wider = end < labels.len();\n",
            ("Strop.Kernel.Tabline.fit_loop1_spec",)),
+    # a symbol's end never passes where the byte at its end goes
+    Mutant("span-closed-no-min", "editmap.rs",
+           "    let last = if inside < after { inside } else { after };\n",
+           "    let last = inside;\n",
+           ("Strop.Kernel.map_span_closed_spec",)),
 )
 
 
@@ -625,6 +630,15 @@ PAIRED = (
                        "      refine ⟨ by omega, by omega, ?_, by omega ⟩\n"
                        "      rw [← hinv, hcur1, hend, hx, List.drop_length, List.drop_eq_getElem_cons hb]\n"
                        "      simp only [List.take_nil, List.append_nil]\n      rfl\n"))),
+    # the same with the model updated to match: an extent ending where an
+    # edit straddles it runs past the next extent's start
+    Mutant("span-closed-no-min-paired", "editmap.rs",
+           "    let last = if inside < after { inside } else { after };\n",
+           "    let last = inside;\n",
+           ("Strop.Kernel.map_span_closed_keeps_order",),
+           lean=(Patch("Kernel/EditSpan.lean",
+                       "max (min (min (mapSpec (b - 1) s e ne + 1) Usize.max) (mapSpec b s e ne)) (mapSpec a s e ne))",
+                       "max (min (mapSpec (b - 1) s e ne + 1) Usize.max) (mapSpec a s e ne))"),)),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`

@@ -231,7 +231,15 @@ impl Scopes {
             // parents come first: an empty span (it contains nothing) is
             // kept inside its parent, so the order stays sorted
             for at in 0..self.spans.len() {
-                let mut span = map_span(self.spans[at], start, old_end, new_end);
+                let old = self.spans[at];
+                let (first, last) = strop_kernel::editmap::map_span_closed(
+                    old.start, old.end, start, old_end, new_end,
+                );
+                let mut span = Span {
+                    start: first,
+                    end: last,
+                    ..old
+                };
                 if span.start == span.end && span.parent != NONE {
                     let outer = self.spans[span.parent as usize].end;
                     span.start = span.start.min(outer);
@@ -256,27 +264,6 @@ impl Scopes {
                 (span.symbol, span.start, span.end, parent)
             })
             .collect()
-    }
-}
-
-/// One span through one edit. The start maps as it is; the end maps as
-/// the byte before it, plus one — so text typed after a closing brace
-/// stays outside and text typed in a body grows the span — and never
-/// past where the byte at the end goes, so spans that did not overlap
-/// still do not. An empty span stays empty.
-fn map_span(span: Span, start: usize, old_end: usize, new_end: usize) -> Span {
-    use strop_kernel::editmap::map_position;
-    let first = map_position(span.start, start, old_end, new_end);
-    let end = if span.end > span.start {
-        let inside = map_position(span.end - 1, start, old_end, new_end) + 1;
-        inside.min(map_position(span.end, start, old_end, new_end))
-    } else {
-        first
-    };
-    Span {
-        start: first,
-        end: end.max(first),
-        ..span
     }
 }
 

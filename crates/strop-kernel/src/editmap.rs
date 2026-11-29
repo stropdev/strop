@@ -2,7 +2,8 @@
 //! through an edit, and which batches of edits may be applied at all.
 //! `Buffer::prepare_replacements`, completion acceptance and the multicursor
 //! plan admit batches here; every engine remap of a point through a journal
-//! calls `map_through_edits`, and every remap of a span calls `map_span`.
+//! calls `map_through_edits`, and every remap of a span calls `map_span`
+//! (`map_span_closed` for a symbol's extent).
 //!
 //! Proved (proofs/Kernel/EditMap.lean):
 //!
@@ -22,6 +23,9 @@
 //!   delta when the edit lies inside it and not at all when it lies outside,
 //!   and moves an end the edit starts at only when the caller says the
 //!   inserted text belongs to the span;
+//! - `map_span_closed` keeps a symbol's extent ordered, keeps an extent that
+//!   ended before another one ending before it, and leaves text typed right
+//!   after the last byte outside;
 //! - `keep_disjoint` keeps a range exactly when it starts at or after the end
 //!   of every range kept before it, so the kept non-empty ranges are a batch
 //!   `validate_batch` accepts.
@@ -84,6 +88,33 @@ pub fn map_span(
         new_end.saturating_add(end - e)
     };
     (mapped_start, mapped_end)
+}
+
+/// Map the span `start..end` through one edit that replaced `s..e` with
+/// text now ending at `new_end`, as a closed run of bytes (a symbol's
+/// extent): the start maps as an anchor (`map_position`), the end as the
+/// byte before it plus one, never past where the byte at the end goes. Text
+/// typed after the last byte stays outside, spans that did not overlap still
+/// do not, and an empty span stays empty.
+pub fn map_span_closed(
+    start: usize,
+    end: usize,
+    s: usize,
+    e: usize,
+    new_end: usize,
+) -> (usize, usize) {
+    let first = map_position(start, s, e, new_end);
+    if end <= start {
+        return (first, first);
+    }
+    let inside = map_position(end - 1, s, e, new_end).saturating_add(1);
+    let after = map_position(end, s, e, new_end);
+    let last = if inside < after { inside } else { after };
+    if last > first {
+        (first, last)
+    } else {
+        (first, first)
+    }
 }
 
 /// The multicursor plan filter: over `ranges` sorted by start, keep a range
@@ -210,5 +241,17 @@ mod tests {
         assert_eq!(refused(&[(2, 11)]), BatchRefusal::OutOfBounds);
         assert_eq!(refused(&[(5, 4)]), BatchRefusal::OutOfBounds);
         assert_eq!(refused(&[(6, 8), (0, 2)]), BatchRefusal::Unsorted);
+    }
+
+    #[test]
+    fn a_closed_extent_keeps_text_typed_after_it_outside() {
+        // `{ body }` at 10..20: typing at 20 stays outside, typing at 15 grows it
+        assert_eq!(map_span_closed(10, 20, 20, 20, 23), (10, 20));
+        assert_eq!(map_span_closed(10, 20, 15, 15, 18), (10, 23));
+        // typing at its start lands before it
+        assert_eq!(map_span_closed(10, 20, 10, 10, 12), (12, 22));
+        // an edit straddling the end never pushes it past the next extent
+        assert_eq!(map_span_closed(0, 5, 4, 6, 10), (0, 4));
+        assert_eq!(map_span_closed(7, 7, 0, 3, 1), (5, 5));
     }
 }
