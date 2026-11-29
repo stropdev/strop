@@ -12,6 +12,7 @@ use streaming_iterator::StreamingIterator;
 pub mod comments;
 mod compiled;
 mod guides;
+pub mod indent_defaults;
 pub mod languages;
 use languages::LanguageId;
 mod window;

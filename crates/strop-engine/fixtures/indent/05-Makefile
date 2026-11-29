@@ -1,0 +1,9 @@
+all: build test
+
+build:
+	cargo build
+
+test:
+	cargo test
+
+.PHONY: all build test

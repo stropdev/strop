@@ -2,6 +2,22 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## Unreleased
+
+### Changed
+
+- **Files open with the indentation they use.** strop reads the leading whitespace of a file's first 1,000 lines and takes the widest indent width some line steps by, as long as most indented lines fit it. Files that used to fall back to `Spaces:4` now open as what they are: a YAML workflow with `'release/**'` in it, a shell script with `src/*.c`, C with `*p = 1;`, Python with `r"\w+"`, Vim script, and Go or a Makefile with only a few indented lines. A 4-space file with one block at 2 stays 4.
+- **When the file shows nothing, its language decides.** Go and Makefiles use tabs; YAML, JSON, TOML, Lua, Lean, JavaScript, TypeScript, HTML, CSS, Ruby, shell, CMake, C and C++ use two spaces; Rust, Python, Java, C#, PHP, Fish and SQL use four. A new empty `.yml`, `.json`, `.lua` or `.lean` file starts at 2. Markdown is always 2, because a numbered list's continuation lines are not an indent width; a Makefile always uses tabs, because a recipe needs one. Files strop knows nothing about still use `tab_size` and `indent_style`.
+- **`[language.<name>]` in config.toml** sets `tab_size` and `indent_style` for one language (`[language.go]`, `[language.make]`, `[language.markdown]`). It beats the built-in language default and loses to what the file itself shows.
+- **A tab is drawn at the tab width, not the indent width.** A GNU-style C file (two-space indentation, eight columns stored as a tab, as in libstdc++ headers) now shows `Spaces:2` with its tabs eight columns wide, and new indentation is typed as spaces. In other space-indented files a tab is drawn `tab_size` wide. `:tab-size N` still sets both.
+- **`>>`, `<<`, `:>` and `:<` work as in Vim:** they measure a line's indentation with the tab width, move it by the indent width, and write it back in the buffer's style, so a tab-indented line shifted in a space-indented file becomes spaces.
+- **Detection runs again** when a file is reloaded after changing on disk, and when `:tab-size auto` or `:indent-style auto` clears an override. Saving a scratch buffer under a name, or `:saveas`, applies the new language's default.
+- **`:explain` shows the evidence:** `detection: spaces 2 — 41 of 44 space-indented lines, 12 steps of 2; tabs 0`, and the tab width with its source when it differs from the indent width.
+
+### Proofs
+
+- Detection, the choice between sources, and the column arithmetic of shifts are proved in the kernel: the counts are exact, a detected width is one some line steps by, with four fifths of the indented lines on its grid and no wider candidate that fits; a file printed at one width detects as that width; tabs and spaces win a mixed file only two to one; each setting comes from the strongest source that names it; a tab style has one width; both widths stay within 1–16; and the whitespace written for a column reaches exactly that column.
+
 ## 0.79.0 — 2026-11-29
 
 ### Changed

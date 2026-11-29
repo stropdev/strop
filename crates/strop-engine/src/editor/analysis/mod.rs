@@ -274,7 +274,7 @@ impl Editor {
             revision: doc.buf.revision(),
             first,
             last,
-            tab: doc.indent.width.max(1),
+            tab: doc.indent.tab.max(1),
             guides,
             left,
             right: left.saturating_add(width),

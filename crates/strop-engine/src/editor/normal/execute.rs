@@ -186,7 +186,7 @@ impl Editor {
             return;
         }
         let rest = self.buf().text().byte_slice(cursor..line_end);
-        let Some(end) = strop_core::layout::RopeGraphemes::new(rest, self.cur_indent().width)
+        let Some(end) = strop_core::layout::RopeGraphemes::new(rest, self.cur_indent().tab)
             .nth(count - 1)
             .map(|(span, cluster)| cursor + span.byte + cluster.len())
         else {
@@ -206,35 +206,9 @@ impl Editor {
     pub(crate) fn apply_indent(&mut self, range: Range, right: bool, levels: usize) {
         let line = self.buf().line_of(range.start);
         let last = self.buf().line_of(range.end.saturating_sub(1)) + 1;
-        let width = self.cur_indent().width;
-        let indent = right.then(|| self.cur_indent().units(levels));
+        let amount = self.cur_indent().width.saturating_mul(levels);
         for l in line..last {
-            let start = self.buf().line_start(l);
-            if let Some(indent) = &indent {
-                // vim: an empty line gets no indent
-                if self.buf().line_end(l) > start {
-                    self.buf_mut().insert(start, indent);
-                }
-            } else {
-                let end = self.buf().line_end(l);
-                let mut strip = 0;
-                for _ in 0..levels {
-                    let from = start + strip;
-                    match self.buf().byte_at(from) {
-                        Some(b' ') => {
-                            let limit = end.min(from + width);
-                            strip += (from..limit)
-                                .take_while(|&at| self.buf().byte(at) == b' ')
-                                .count();
-                        }
-                        Some(b'\t') => strip += 1,
-                        _ => break,
-                    }
-                }
-                if strip > 0 {
-                    self.buf_mut().delete(Range::charwise(start, start + strip));
-                }
-            }
+            self.shift_line(l, right, amount);
         }
         // A shift sets 'modified' even at the margin, but does not detach
         // the saved history node: undoing a shift back to disk is clean.

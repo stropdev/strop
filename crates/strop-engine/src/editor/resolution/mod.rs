@@ -193,7 +193,7 @@ impl Editor {
             && key.document == self.current()
             && key.revision == self.buf().revision()
             && key.pane == self.active_pane
-            && key.tab == self.cur_indent().width.max(1)
+            && key.tab == self.cur_indent().tab.max(1)
             && &key.operation == operation
             && key.cursors == cursors
     }
@@ -244,7 +244,7 @@ impl Editor {
             pane: self.active_pane,
             operation: Operation::Substitute(spec.clone()),
             cursors: cursors.to_vec(),
-            tab: self.cur_indent().width.max(1),
+            tab: self.cur_indent().tab.max(1),
         }
     }
 
@@ -327,7 +327,7 @@ impl Editor {
             pane: self.active_pane,
             operation: Operation::Grammar(command.clone()),
             cursors,
-            tab: self.cur_indent().width.max(1),
+            tab: self.cur_indent().tab.max(1),
         };
         self.resolution.ready = Some((key, ready));
     }
@@ -427,7 +427,7 @@ impl Editor {
             pane: self.active_pane,
             operation,
             cursors,
-            tab: self.cur_indent().width.max(1),
+            tab: self.cur_indent().tab.max(1),
         };
         let ticket = Ticket { request, key };
         self.admissions.resolutions += 1;

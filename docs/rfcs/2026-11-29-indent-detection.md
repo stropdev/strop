@@ -2,7 +2,7 @@
 rfc: "2026-11-29-indent-detection"
 title: "Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width"
 status: "accepted"
-implementation: "not-started"
+implementation: "complete"
 authors: ["Fable"]
 created: "2026-11-29"
 updated: "2026-11-29"
@@ -118,11 +118,13 @@ pub fn resolve(sources: &[Say], fallback_style: Style, fallback_width: u32) -> I
 | `verdict_tabs_only` | at least one tab-led line and no space-led line gives `Tabs` |
 | `verdict_width_witnessed` | `Spaces w` or `SpacesAndTabs w` implies `w ∈ {2, 3, 4, 8}`, some sampled line is exactly `w` spaces deeper than the line before it, and at least four fifths of the space-led lines sit at a multiple of `w` |
 | `verdict_widest` | and no wider candidate has both |
-| `verdict_uniform` | over lines with no tab, every depth a multiple of `k ∈ WIDTHS`, at least one indented line, and every increase between adjacent lines exactly `k`: `verdict (tally lines) = Spaces k` |
+| `verdict_uniform` | over lines with no tab, every depth a multiple of `k ∈ WIDTHS`, at least one line deeper than the line before it, and every increase between adjacent lines exactly `k`: `verdict (tally lines) = Spaces k` (as built: the draft said "at least one indented line", which a sample with no shallower line before its indented ones contradicts) |
 | `verdict_mixed_majority` | with both kinds present, `Tabs` implies `tab_led ≥ 2 · space_led` and `Spaces w` implies `space_led ≥ 2 · tab_led` |
 | `resolve_first_say` | each property is the first source's that names it, else the fallback, and `from` is that source's index |
 | `resolve_tabs_one_width` | a resolved `Tabs` style has `width = tab` |
 | `resolve_bounds` | `1 ≤ width ≤ 16` and `1 ≤ tab ≤ 16` |
+| `reach_spec` (as built) | `reach` is the column a line's leading blanks reach, a tab advancing to the next multiple of the tab width |
+| `layout_reach` (as built) | the whitespace `layout` writes for a column reaches exactly that column, and a space style writes no tab |
 
 ### Mutants (`proofs/mutants.py`)
 
@@ -137,6 +139,10 @@ pub fn resolve(sources: &[Say], fallback_style: Style, fallback_width: u32) -> I
 | `indent-last-say-wins` | `resolve` keeps the last source that names a property | `resolve_first_say` |
 | `indent-tabs-keep-width` | a `Tabs` style keeps the named width | `resolve_tabs_one_width` |
 | `indent-unclamped` | no clamp | `resolve_bounds` |
+| `indent-one-space-leads` (as built) | a line with one space counts as space-led | `tally_spec` |
+| `indent-no-evidence-tabs` (as built) | no indented line reads as `Tabs` | `verdict_no_evidence` |
+| `indent-tab-fixed-advance` (as built) | a tab advances a whole tab width wherever it starts | `reach_spec` |
+| `indent-layout-drops-remainder` (as built) | a tab layout drops the columns past its last tab stop | `layout_reach` |
 
 A mutant may reach a second property (dropping the step witness also breaks `verdict_uniform`); its `fails` tuple names every theorem the calibration shows it reaches.
 
@@ -232,3 +238,14 @@ Finish line: every row of the cause table resolves to its wanted column in a tes
   - `:tab-size N` keeps setting both the indent width and the tab width, so the habit is unchanged.
   - In a space-indented file a tab is drawn at `tab_size` (4 by default), not Vim's 8, except in a `SpacesAndTabs` file, which stores eight columns as a tab.
 - Thresholds (four fifths, the 2-to-1 majority, the `SpacesAndTabs` conditions) were chosen on the prototype over the corpora above: four fifths gave 2 of 563 Python files a width other than 4 and 17 no verdict; nine tenths gave 10 and 56. They are fixed by the theorem statements, and a change to one is a change to a claim.
+- 2026-11-29, as built (#332–#335, branch `feat/indent-detection`). The kernel module, the sampler, the language rows, `[language.<name>]` and the two widths landed as specified, with these differences:
+  - **`verdict_uniform` was false as stated, and its hypothesis is now "at least one line deeper than the line before it".** `tally` reads a step only between two sampled lines, so a sample whose only indented lines have no shallower line before them (one line at depth 4, or every line at depth 8) shows no step and is `Unknown`. "At least one indented line" does not exclude that; the hypothesis that every increase is exactly `k` holds vacuously there. The rule was kept and the claim fixed: a file printed at width `k` with one block opened detects as `Spaces k`, which is what the claim was for. A test fixture written as four lines at eight spaces with nothing before them now opens with the configured width.
+  - **`verdict_widest` carries `lines.len() ≤ u32::MAX`.** `tally` saturates its counts at `u32::MAX`; once the space-led count saturates, "four fifths on the grid" in the saturated counts no longer says it about the lines. The sampler reads at most 1,000 lines. `tally_spec` states the counts as the model's counts held at `u32::MAX`, so it needs no hypothesis and is the totality theorem for `tally`; `verdict_width_witnessed` needs none either.
+  - **`Indent.from` is `[usize; 3]`, not `[u32; 3]`:** a source index is a slice index, and `sources.len()` names the fallback. Nothing else reads it as a number.
+  - **Eleven mutants, not nine.** The nine named calibrate their claims; no mutant in the table could break `tally_spec` or `verdict_no_evidence`, and the gate refuses a claim no mutant breaks. `indent-one-space-leads` (a line with one space counts as space-led) breaks `tally_spec`; `indent-no-evidence-tabs` (no indented line reads as tabs) breaks `verdict_no_evidence`. As the RFC allows, mutants reach more than one theorem: `indent-unwitnessed-width` and `indent-narrowest-first` break both width lemmas, `indent-tabs-need-two` also breaks the lemma that relates the verdict's width to `width`, `indent-unclamped` breaks the clamp bridge and the bounds lemma, and the paired `indent-steps-count-dedents` breaks the step-witness lemma and `uniform_rise` (it patches the bridge proof of `rise` as well as the model, since the mutated code has two checked subtractions).
+  - **The shift's column arithmetic moved into the kernel too (two more claims, two more mutants).** `reach` (the column a line's leading blanks reach, a tab advancing to the next tab stop: Vim's indent of a line) and `layout` (the whitespace for a column in a style: Vim's `set_indent`) are proved by `reach_spec` and `layout_reach` (the whitespace `layout` writes reaches exactly that column, and a space style writes no tab), calibrated by `indent-tab-fixed-advance` and `indent-layout-drops-remainder`. `>>`, `<<`, `:>` and `:<` measure with the first and write with the second, as Vim's `shift_line` does: a shift now rewrites the whole indentation in the buffer's style instead of inserting or stripping one unit at the margin, so `>>` on `"    x"` under `:indent-style tabs` gives `"\t\tx"` as in Vim, and `>>` on a tab-led line in a space-indented file writes spaces.
+  - **The audit treats a translated public constant as a value.** `WIDTHS` is translated as a public definition that is not a program (its type has no `Result`), so it cannot fail and has no totality theorem; `auditTotality` logs it as `CONSTANT` instead of demanding one. It still has to appear in a claim's statement (`tally_spec` names `WIDTHS[j]`).
+  - **No vendored Helix `languages.toml`.** The repository vendors Helix's queries, not its language table, so the rows are this RFC's table. `MarkdownInline`, `MarkdownRustdoc` (injection-only grammars), Sovel, Weft and Splicery are "configured". The rows live in `strop-syntax/src/indent_defaults.rs`; the language match is exhaustive and a test walks the registry. The Makefile row is named `make` for `[language.make]`.
+  - **Detected `SpacesAndTabs` says tab width 8** as a source; every other verdict leaves the tab width to `[language.<name>]` and then `tab_size`. The modeline still shows `Spaces:2`; `:explain` adds `tab width: 8 (detected)`.
+  - **The block-comment opener counts.** A line whose first non-blank bytes are `/*` with no `*/` after them is itself evidence (it is indented with the code, as in the prototype); the lines after it through the one holding `*/` are skipped.
+  - Every row of the cause table resolves to its wanted column in `every_cause_resolves_to_its_wanted_indent`; the shell script of the table (`for f in src/*.c \` with a continuation line) shows no consistent step of its own and takes the Bash row's 2. The Neovim corpus `widths/` (21 cases: `>>`, `<<`, counts and dot-repeat, Visual `>`/`<`, `:>`/`:<`, `|` inside and after a tab, `$`, `j`/`k` column keeping, Visual-block yank and delete across tab edges) runs the GNU fixture under `shiftwidth=2 tabstop=8 expandtab`; strop reads the same widths from the text.
