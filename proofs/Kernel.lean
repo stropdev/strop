@@ -7,6 +7,8 @@ import Kernel.EditSpan
 import Kernel.Excerpt
 import Kernel.Generation
 import Kernel.Indent
+import Kernel.IndentResolve
+import Kernel.IndentVerdict
 import Kernel.Intervals
 import Kernel.Layout
 import Kernel.Lines
