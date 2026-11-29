@@ -6,7 +6,7 @@ use super::*;
 use crate::{Item, Kind, Payload, Picker};
 use std::io::Read;
 
-fn corpus() -> Vec<Item> {
+pub(super) fn corpus() -> Vec<Item> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/fixtures/linux-7.4-rc2-paths.txt.gz"

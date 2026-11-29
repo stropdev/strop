@@ -29,6 +29,14 @@ impl Catalog {
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &Item> + DoubleEndedIterator {
         self.items.iter().map(Arc::as_ref)
     }
+    /// The items in `range`, in order; each step is O(1) amortised.
+    pub fn range(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = &Item> {
+        self.items
+            .focus()
+            .narrow(range)
+            .into_iter()
+            .map(Arc::as_ref)
+    }
     pub fn append(&mut self, items: Vec<Item>) {
         self.items.extend(items.into_iter().map(Arc::new));
         self.revision = self.revision.saturating_add(1);

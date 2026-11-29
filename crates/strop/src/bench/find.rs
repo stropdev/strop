@@ -24,7 +24,10 @@ use crate::editor::events::AppEvent;
 use crate::editor::Editor;
 
 const FIRST_PAINT: Duration = Duration::from_millis(20);
-const KEY_SETTLE: Duration = Duration::from_millis(50);
+/// The per-key list on 100k paths (plan 2026-11-28 D5): p95 here, and
+/// the median under [`KEY_MEDIAN`].
+const KEY_SETTLE: Duration = Duration::from_millis(8);
+const KEY_MEDIAN: Duration = Duration::from_millis(3);
 const FIRST_HIT: Duration = Duration::from_millis(150);
 const SEARCH_COMPLETE: Duration = Duration::from_millis(400);
 
@@ -106,7 +109,15 @@ pub(super) fn finder() -> io::Result<()> {
         op.report();
     }
     within(&first_paint, FIRST_PAINT)?;
-    within(&key, KEY_SETTLE)
+    within(&key, KEY_SETTLE)?;
+    let median = key.pct(50);
+    let limit = KEY_MEDIAN.as_secs_f64() * 1000.0;
+    if median > limit {
+        return Err(io::Error::other(format!(
+            "key_list p50 {median:.2} ms is over its {limit:.2} ms budget"
+        )));
+    }
+    Ok(())
 }
 
 /// 8,000 files of 100 source-shaped lines (~48 MB). One file two thirds

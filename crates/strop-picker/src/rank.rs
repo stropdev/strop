@@ -1,15 +1,16 @@
 //! Pure ranking over an immutable catalog snapshot, driven by one owned actor per
-//! picker. Query changes cancel CPU work cooperatively; no thread per keystroke.
+//! picker and the helper threads it starts with (#313). Query changes cancel CPU
+//! work cooperatively; no thread per keystroke.
 use crate::Catalog;
-use nucleo_matcher::pattern::CaseMatching;
 use std::io;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
-use strop_kernel::rank::{before, Key};
 
+mod chunk;
 mod order;
+mod pool;
 mod terms;
 pub use order::{tree_order, Priors};
 
@@ -105,155 +106,15 @@ pub struct FilterRequest {
     pub priors: Priors,
 }
 
-/// Shared by the actor, hermetic oracles and the scoring benchmark. Pattern
-/// parsing and Unicode scratch allocation are per pass, not per candidate.
+/// One pass on the calling thread: what the hermetic oracles and the
+/// scoring benchmark call, and what the actor's chunked pass on its
+/// helper threads must list exactly (`rank/chunk.rs`). Pattern parsing and
+/// Unicode scratch allocation are per pass, not per candidate.
 pub fn rank(
     request: &FilterRequest,
     cancelled: impl Fn() -> bool,
 ) -> Result<Option<Ranking>, crate::query::QueryDiagnostic> {
-    if cancelled() {
-        return Ok(None);
-    }
-    let exact = match &request.mode {
-        MatchMode::Exact(expression, case) => Some(crate::query::ContentPlan::compile_expression(
-            expression, *case,
-        )?),
-        _ => None,
-    };
-    let case = match request.mode {
-        MatchMode::Fuzzy(crate::query::CaseMode::Sensitive) => CaseMatching::Respect,
-        MatchMode::Fuzzy(crate::query::CaseMode::Ignore) => CaseMatching::Ignore,
-        MatchMode::Fuzzy(crate::query::CaseMode::Smart) => CaseMatching::Smart,
-        MatchMode::Exact(_, _) => CaseMatching::Ignore,
-    };
-    let admission = match &request.filter {
-        Some(query) => crate::query::Admission::compile(query)?,
-        None => None,
-    };
-    let evidence = crate::query::Evidence::default();
-    let mut fuzzy = None;
-    let mut matched = Vec::new();
-    // Path lengths of the admitted rows, for the shorter-path tie-break.
-    let mut lengths: Vec<u32> = Vec::new();
-    let mut ranking = Ranking {
-        item_count: request.catalog.len(),
-        ..Ranking::default()
-    };
-    let pinned_from = request.catalog.len().saturating_sub(request.pinned_tail);
-    let listing = request.upstream_filtered || request.query.is_empty();
-    let reached = request.paths && !request.priors.is_empty();
-    for (index, item) in request.catalog.iter().enumerate() {
-        if index % 128 == 0 && cancelled() {
-            return Ok(None);
-        }
-        let pinned = index >= pinned_from;
-        if !pinned
-            && admission
-                .as_ref()
-                .is_some_and(|admission| !admission.admits(&item.facts(), &evidence))
-        {
-            continue;
-        }
-        let start = ranking.columns.len();
-        matched.clear();
-        let score = if pinned || request.upstream_filtered {
-            Some(0)
-        } else if request.query.is_empty() {
-            Some(if reached {
-                request.priors.standing(&item.text)
-            } else {
-                0
-            })
-        } else if let Some(regex) = &exact {
-            let mut found = false;
-            for hit in regex.find_iter(&item.text) {
-                found = true;
-                let first = item.text[..hit.start()].chars().count();
-                let length = item.text[hit.start()..hit.end()].chars().count();
-                matched.extend((first..first + length).map(|column| column as u32));
-            }
-            found.then_some(1)
-        } else {
-            let (terms, matcher) = fuzzy.get_or_insert_with(|| {
-                (
-                    terms::Terms::new(&request.query, case),
-                    nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT),
-                )
-            });
-            if request.paths {
-                terms
-                    .score_path(&item.text, matcher, &mut matched)
-                    .map(|score| score + request.priors.bonus(&item.text))
-            } else {
-                terms.score_text(&item.text, matcher, &mut matched)
-            }
-        };
-        if let Some(score) = score {
-            // Terms report their columns one after another; the renderer
-            // wants each matched cell once, left to right.
-            matched.sort_unstable();
-            matched.dedup();
-            ranking.columns.extend_from_slice(&matched);
-            if request.paths {
-                lengths.push(item.text.len() as u32);
-            }
-            ranking.rows.push(Row {
-                item: index,
-                score,
-                matches: start..ranking.columns.len(),
-            });
-        }
-    }
-    if cancelled() {
-        return Ok(None);
-    }
-    if request.upstream_filtered {
-        // Hits arrive as workers finish files; the list reads in tree
-        // order whatever order that was (0093 §4.2). One flat borrow of
-        // the snapshot: the comparator indexes it many times.
-        let catalog: Vec<&crate::Item> = request.catalog.iter().collect();
-        let in_order = |a: &Row, b: &Row| order::hit_order(catalog[a.item], catalog[b.item]);
-        if !ranking.rows.is_sorted_by(|a, b| in_order(a, b).is_le()) {
-            ranking.rows.sort_by(in_order);
-        }
-    } else if !listing || reached {
-        // Best score, then (for a typed path query) the shorter path, then
-        // catalog order: the kernel's `rank::before`. The keys are sorted
-        // on their own — no row or item is touched until the order is
-        // known — because the first keystrokes match everything. Rows were
-        // admitted in catalog order, so a row's position is its catalog
-        // order.
-        let by_length = !listing && request.paths;
-        debug_assert!(!by_length || lengths.len() == ranking.rows.len());
-        let mut keys: Vec<Key> = ranking
-            .rows
-            .iter()
-            .enumerate()
-            .map(|(at, row)| Key {
-                score: row.score,
-                length: if by_length { lengths[at] } else { 0 },
-                item: at as u32,
-            })
-            .collect();
-        keys.sort_unstable_by(|a, b| listed(*a, *b));
-        ranking.rows = keys
-            .into_iter()
-            .map(|key| ranking.rows[key.item as usize].clone())
-            .collect();
-    }
-    Ok((!cancelled()).then_some(ranking))
-}
-
-/// The proved listing order as a comparator: `before` is a strict total
-/// order on keys with distinct catalog positions.
-fn listed(a: Key, b: Key) -> std::cmp::Ordering {
-    if before(a, b) {
-        std::cmp::Ordering::Less
-    } else if before(b, a) {
-        std::cmp::Ordering::Greater
-    } else {
-        std::cmp::Ordering::Equal
-    }
+    chunk::rank_in(request, &cancelled, 1)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -288,6 +149,7 @@ impl<K: Send + 'static> RankingWorker<K> {
                 // Keep the current catalog owned here between requests: dropping the
                 // visible picker must not destroy a workspace's strings on the UI.
                 let mut retained = Catalog::default();
+                let helpers = pool::Pool::start();
                 'actor: while let Ok(message) = receiver.recv() {
                     let mut work = match message {
                         Message::Filter(work) => work,
@@ -313,20 +175,28 @@ impl<K: Send + 'static> RankingWorker<K> {
                     }
                     retained = work.request.catalog.clone();
                     let request_id = work.ticket.request.get();
-                    let cancelled = || {
+                    let stopping = stopping.clone();
+                    let current = current.clone();
+                    let cancelled: pool::Cancelled = Arc::new(move || {
                         stopping.load(Ordering::Acquire)
                             || current.load(Ordering::Acquire) != request_id
-                    };
+                    });
+                    let chunks = helpers.chunks(work.request.catalog.len());
+                    let request = work.request;
                     let outcome =
                         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            rank(&work.request, cancelled)
+                            helpers.rank(request, cancelled, chunks)
                         })) {
-                            Ok(Ok(Some(ranking))) => Outcome::Success(ranking),
-                            Ok(Ok(None)) => Outcome::Cancelled(CancelReason::Superseded),
+                            Ok(Ok(pool::Ranked::Done(ranking))) => Outcome::Success(ranking),
+                            Ok(Ok(pool::Ranked::Cancelled)) => {
+                                Outcome::Cancelled(CancelReason::Superseded)
+                            }
                             Ok(Err(diagnostic)) => {
                                 Outcome::failed(FailureKind::Protocol, diagnostic.message)
                             }
-                            Err(_) => Outcome::failed(FailureKind::Panic, "picker ranking failed"),
+                            Ok(Ok(pool::Ranked::Panicked)) | Err(_) => {
+                                Outcome::failed(FailureKind::Panic, "picker ranking failed")
+                            }
                         };
                     if !emit(RankingEvent::Completed(Completion {
                         ticket: work.ticket,
@@ -373,5 +243,7 @@ impl<K> Drop for RankingWorker<K> {
     }
 }
 
+#[cfg(test)]
+mod chunk_tests;
 #[cfg(test)]
 mod corpus_tests;
