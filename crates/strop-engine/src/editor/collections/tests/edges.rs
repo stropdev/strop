@@ -87,9 +87,8 @@ fn a_line_opened_through_the_view_at_an_excerpts_end_joins_it() {
 fn a_refused_mirrored_insert_moves_no_cursor() {
     let (mut e, view, _) = one_excerpt();
     let body = current_text(&e).find("line 1").unwrap();
-    e.set_head(body);
-    e.feed_text("Q");
     e.set_head(0); // the title row: chrome
+    e.sels_mut().plant_extra(body);
     let before = current_text(&e);
     type_keys(&mut e, "ix");
     let mut heads = e.sels().heads();

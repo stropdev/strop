@@ -3016,6 +3016,238 @@ def rank.merge
   let out2 ← rank.merge_loop1 a out1 i
   rank.merge_loop2 b out2 j
 
+/-- [strop_kernel::selections::merge]: loop body 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 39:4-63:5
+    Visibility: public -/
+@[rust_loop_body]
+def selections.merge_loop.body
+  (sorted : Slice (Std.Usize × Std.Usize)) (primary : Std.Usize)
+  (out : Slice (Std.Usize × Std.Usize)) (count : Std.Usize) (held : Std.Usize)
+  (k : Std.Usize) :
+  Result (ControlFlow ((Slice (Std.Usize × Std.Usize)) × Std.Usize ×
+    Std.Usize × Std.Usize) ((Slice (Std.Usize × Std.Usize)) × Std.Usize ×
+    Std.Usize))
+  := do
+  let i := Slice.len sorted
+  if k < i
+  then
+    let i1 := Slice.len out
+    if k < i1
+    then
+      let range ← Slice.index_usize sorted k
+      let (range1, joins) ←
+        if count > 0#usize
+        then
+          do
+          let i2 ← count - 1#usize
+          let last ← Slice.index_usize out i2
+          let (i3, _) := range
+          let (i4, i5) := last
+          let b ←
+            if i3 < i5
+            then ok true
+            else if i3 = i4
+                 then ok true
+                 else ok false
+          ok (range, b)
+        else ok (range, false)
+      if joins
+      then
+        let i2 ← count - 1#usize
+        let last ← Slice.index_usize out i2
+        let (_, i3) := range1
+        let (i4, i5) := last
+        if i3 > i5
+        then
+          let s ← Slice.update out i2 (i4, i3)
+          let held1 ← if k = primary
+                        then ok i2
+                        else ok held
+          let k1 ← k + 1#usize
+          ok (cont (s, count, held1, k1))
+        else
+          let held1 ← if k = primary
+                        then ok i2
+                        else ok held
+          let k1 ← k + 1#usize
+          ok (cont (out, count, held1, k1))
+      else
+        let s ← Slice.update out count range1
+        let count1 ← count + 1#usize
+        let held1 ← if k = primary
+                      then count1 - 1#usize
+                      else ok held
+        let k1 ← k + 1#usize
+        ok (cont (s, count1, held1, k1))
+    else ok (done (out, count, held))
+  else ok (done (out, count, held))
+
+/-- [strop_kernel::selections::merge]: loop 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 39:4-63:5
+    Visibility: public -/
+@[rust_loop]
+def selections.merge_loop
+  (sorted : Slice (Std.Usize × Std.Usize)) (primary : Std.Usize)
+  (out : Slice (Std.Usize × Std.Usize)) (count : Std.Usize) (held : Std.Usize)
+  (k : Std.Usize) :
+  Result ((Slice (Std.Usize × Std.Usize)) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (out1, count1, held1, k1) => selections.merge_loop.body sorted primary
+      out1 count1 held1 k1)
+    (out, count, held, k)
+
+/-- [strop_kernel::selections::merge]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 31:0-65:1
+    Visibility: public -/
+def selections.merge
+  (sorted : Slice (Std.Usize × Std.Usize)) (primary : Std.Usize)
+  (out : Slice (Std.Usize × Std.Usize)) :
+  Result ((Std.Usize × Std.Usize) × (Slice (Std.Usize × Std.Usize)))
+  := do
+  let (out1, count, held) ←
+    selections.merge_loop sorted primary out 0#usize 0#usize 0#usize
+  ok ((count, held), out1)
+
+/-- [strop_kernel::selections::offsets]: loop body 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 76:4-82:5
+    Visibility: public -/
+@[rust_loop_body]
+def selections.offsets_loop.body
+  (edits : Slice (Std.Usize × Std.Usize × Std.Usize)) (out : Slice Std.Usize)
+  (added : Std.Usize) (removed : Std.Usize) (k : Std.Usize) :
+  Result (ControlFlow ((Slice Std.Usize) × Std.Usize × Std.Usize ×
+    Std.Usize) (Slice Std.Usize))
+  := do
+  let i := Slice.len edits
+  if k < i
+  then
+    let i1 := Slice.len out
+    if k < i1
+    then
+      let (i2, i3, i4) ← Slice.index_usize edits k
+      let i5 ← lift (core.num.Usize.saturating_add i2 added)
+      let i6 ← lift (core.num.Usize.saturating_sub i5 removed)
+      let s ← Slice.update out k i6
+      let added1 ← lift (core.num.Usize.saturating_add added i4)
+      let i7 ← lift (core.num.Usize.saturating_sub i3 i2)
+      let removed1 ← lift (core.num.Usize.saturating_add removed i7)
+      let k1 ← k + 1#usize
+      ok (cont (s, added1, removed1, k1))
+    else ok (done out)
+  else ok (done out)
+
+/-- [strop_kernel::selections::offsets]: loop 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 76:4-82:5
+    Visibility: public -/
+@[rust_loop]
+def selections.offsets_loop
+  (edits : Slice (Std.Usize × Std.Usize × Std.Usize)) (out : Slice Std.Usize)
+  (added : Std.Usize) (removed : Std.Usize) (k : Std.Usize) :
+  Result (Slice Std.Usize)
+  := do
+  loop
+    (fun (out1, added1, removed1, k1) => selections.offsets_loop.body edits
+      out1 added1 removed1 k1)
+    (out, added, removed, k)
+
+/-- [strop_kernel::selections::offsets]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 72:0-83:1
+    Visibility: public -/
+@[reducible]
+def selections.offsets
+  (edits : Slice (Std.Usize × Std.Usize × Std.Usize)) (out : Slice Std.Usize)
+  :
+  Result (Slice Std.Usize)
+  := do
+  selections.offsets_loop edits out 0#usize 0#usize 0#usize
+
+/-- [strop_kernel::selections::qualifies]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 115:0-120:1 -/
+def selections.qualifies
+  (range : (Std.Usize × Std.Usize)) (start : Std.Usize) («end» : Std.Usize)
+  (strict : Bool) :
+  Result Bool
+  := do
+  let (i, i1) := range
+  if i > start
+  then ok false
+  else
+    if start > «end»
+    then ok false
+    else
+      if «end» > i1
+      then ok false
+      else
+        if strict
+        then if i < start
+             then ok true
+             else ok («end» < i1)
+        else ok true
+
+/-- [strop_kernel::selections::innermost]: loop body 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 96:4-106:5
+    Visibility: public -/
+@[rust_loop_body]
+def selections.innermost_loop.body
+  (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)
+  («end» : Std.Usize) (strict : Bool) (best : Std.Usize)
+  (best_len : Std.Usize) (k : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let i := Slice.len ranges
+  if k < i
+  then
+    let range ← Slice.index_usize ranges k
+    let b ← selections.qualifies range start «end» strict
+    let (best1, best_len1) ←
+      if b
+      then
+        do
+        let (i1, i2) := range
+        let len ← i2 - i1
+        let i3 := Slice.len ranges
+        if best = i3
+        then ok (k, len)
+        else if len < best_len
+             then ok (k, len)
+             else ok (best, best_len)
+      else ok (best, best_len)
+    let k1 ← k + 1#usize
+    ok (cont (best1, best_len1, k1))
+  else ok (done best)
+
+/-- [strop_kernel::selections::innermost]: loop 0:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 96:4-106:5
+    Visibility: public -/
+@[rust_loop]
+def selections.innermost_loop
+  (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)
+  («end» : Std.Usize) (strict : Bool) (best : Std.Usize)
+  (best_len : Std.Usize) (k : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (best1, best_len1, k1) => selections.innermost_loop.body ranges start
+      «end» strict best1 best_len1 k1)
+    (best, best_len, k)
+
+/-- [strop_kernel::selections::innermost]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 87:0-112:1
+    Visibility: public -/
+def selections.innermost
+  (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)
+  («end» : Std.Usize) (strict : Bool) :
+  Result (Option Std.Usize)
+  := do
+  let best := Slice.len ranges
+  let best1 ←
+    selections.innermost_loop ranges start «end» strict best 0#usize 0#usize
+  let i := Slice.len ranges
+  if best1 < i
+  then ok (some best1)
+  else ok none
+
 /-- [strop_kernel::tabline::Label]
     Source: 'crates/strop-kernel/src/tabline.rs', lines 19:0-22:1
     Visibility: public -/

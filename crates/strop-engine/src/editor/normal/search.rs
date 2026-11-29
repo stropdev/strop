@@ -57,10 +57,7 @@ impl Editor {
         let extras: Vec<strop_core::selection::Selection> = self
             .extra_selections()
             .iter()
-            .map(|s| strop_core::selection::Selection {
-                anchor: s.anchor,
-                head: seek(self.buf(), s.head).unwrap_or(s.head),
-            })
+            .map(|s| s.with_head(seek(self.buf(), s.head).unwrap_or(s.head)))
             .collect();
         self.sels_mut().set_extra_selections(extras);
         match seek(self.buf(), self.head()) {
@@ -70,7 +67,7 @@ impl Editor {
             }
             None => self.message = "find: no more matches".into(),
         }
-        self.normalize_cursors();
+        self.merge_cursors();
     }
 
     /// `gn` / `gN` with no operator: select the match in Visual.

@@ -23,5 +23,6 @@ pub mod intervals;
 pub mod layout;
 pub mod lines;
 pub mod rank;
+pub mod selections;
 pub mod tabline;
 pub mod viewport;
