@@ -7,6 +7,7 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
+use strop_kernel::rank::{before, Key};
 
 mod order;
 mod terms;
@@ -215,28 +216,44 @@ pub fn rank(
         if !ranking.rows.is_sorted_by(|a, b| in_order(a, b).is_le()) {
             ranking.rows.sort_by(in_order);
         }
-    } else if !listing && request.paths {
-        // Best score, then the shorter path, then tree order. The keys
-        // are sorted on their own — no row or item is touched until the
-        // order is known — because the first keystrokes match everything.
-        let mut keys: Vec<(std::cmp::Reverse<u32>, u32, u32)> = ranking
+    } else if !listing || reached {
+        // Best score, then (for a typed path query) the shorter path, then
+        // catalog order: the kernel's `rank::before`. The keys are sorted
+        // on their own — no row or item is touched until the order is
+        // known — because the first keystrokes match everything. Rows were
+        // admitted in catalog order, so a row's position is its catalog
+        // order.
+        let by_length = !listing && request.paths;
+        debug_assert!(!by_length || lengths.len() == ranking.rows.len());
+        let mut keys: Vec<Key> = ranking
             .rows
             .iter()
-            .zip(&lengths)
             .enumerate()
-            .map(|(at, (row, length))| (std::cmp::Reverse(row.score), *length, at as u32))
+            .map(|(at, row)| Key {
+                score: row.score,
+                length: if by_length { lengths[at] } else { 0 },
+                item: at as u32,
+            })
             .collect();
-        keys.sort_unstable();
+        keys.sort_unstable_by(|a, b| listed(*a, *b));
         ranking.rows = keys
             .into_iter()
-            .map(|(_, _, at)| ranking.rows[at as usize].clone())
+            .map(|key| ranking.rows[key.item as usize].clone())
             .collect();
-    } else if !listing || reached {
-        ranking
-            .rows
-            .sort_unstable_by(|a, b| b.score.cmp(&a.score).then(a.item.cmp(&b.item)));
     }
     Ok((!cancelled()).then_some(ranking))
+}
+
+/// The proved listing order as a comparator: `before` is a strict total
+/// order on keys with distinct catalog positions.
+fn listed(a: Key, b: Key) -> std::cmp::Ordering {
+    if before(a, b) {
+        std::cmp::Ordering::Less
+    } else if before(b, a) {
+        std::cmp::Ordering::Greater
+    } else {
+        std::cmp::Ordering::Equal
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

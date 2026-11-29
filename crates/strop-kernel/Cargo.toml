@@ -25,4 +25,6 @@ start_from = [
     "strop_kernel::intervals",
     "strop_kernel::layout",
     "strop_kernel::lines",
+    "strop_kernel::rank",
+    "strop_kernel::viewport",
 ]
