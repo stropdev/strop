@@ -5,11 +5,14 @@
 //! presenter (`terminal/present.rs`) into one persistent terminal over a
 //! sink at 160×50, as the native frontend paints it. Reports the
 //! unchanged frame per view and, for the file, a typed character and its
-//! frame.
+//! frame. Three carry budgets on their median (D3): the highlighted
+//! file's unchanged frame, a typed character with its frame, and the
+//! commit log's unchanged frame.
 
 use std::io::{self, Write};
 use std::mem::Discriminant;
 use std::path::Path;
+use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
 use ratatui::backend::CrosstermBackend;
@@ -27,6 +30,23 @@ use crate::terminal::present;
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
 const FRAMES: usize = 300;
+
+const FILE: Duration = Duration::from_micros(200);
+const FILE_INSERT: Duration = Duration::from_micros(300);
+const LOG: Duration = Duration::from_micros(350);
+
+/// Past its budget at the median is an error.
+pub(super) fn median_within(op: &Op, budget: Duration) -> io::Result<()> {
+    let p50 = op.pct(50);
+    let limit = budget.as_secs_f64() * 1000.0;
+    if p50 > limit {
+        return Err(io::Error::other(format!(
+            "{} p50 {p50:.3} ms is over its {limit:.3} ms budget",
+            op.name
+        )));
+    }
+    Ok(())
+}
 
 /// The terminal's bytes, dropped.
 struct Sink;
@@ -239,6 +259,11 @@ pub(super) fn run() -> io::Result<()> {
     println!("frame (steady frames through the presenter, {COLUMNS}x{ROWS})");
     for op in &ops {
         op.report();
+    }
+    for (name, budget) in [("file", FILE), ("file_insert", FILE_INSERT), ("log", LOG)] {
+        if let Some(op) = ops.iter().find(|op| op.name == name) {
+            median_within(op, budget)?;
+        }
     }
     Ok(())
 }
