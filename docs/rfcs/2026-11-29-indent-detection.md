@@ -215,12 +215,12 @@ At open, as today. Again when a reload replaces the text, and when `:tab-size au
 
 Order, one lane, no file shared with the v0.80.0 git-view fixes:
 
-1. The kernel module, its proofs and mutants.
-2. The sampler on the kernel, the fixtures, detection on reload and on `auto`.
-3. The language rows and `[language.<name>]`, with `resolve` replacing the match in `io/indent.rs`.
-4. The tab width as its own property, `SpacesAndTabs`, the differential corpus.
+1. [#332](https://github.com/stropdev/strop/issues/332): the kernel module, its proofs and mutants.
+2. [#333](https://github.com/stropdev/strop/issues/333): the sampler on the kernel, the fixtures, detection on reload and on `auto`.
+3. [#334](https://github.com/stropdev/strop/issues/334): the language rows and `[language.<name>]`, with `resolve` replacing the match in `io/indent.rs`.
+4. [#335](https://github.com/stropdev/strop/issues/335): the tab width as its own property, `SpacesAndTabs`, the differential corpus.
 
-Later, unscheduled: `.editorconfig`; `:set tabstop=`, `shiftwidth=`, `expandtab` as session spellings ([the configuration RFC](2026-09-01-configuration.md) §3).
+Later, unscheduled: `.editorconfig` ([#336](https://github.com/stropdev/strop/issues/336)); `:set tabstop=`, `shiftwidth=`, `expandtab` as session spellings ([#337](https://github.com/stropdev/strop/issues/337), [the configuration RFC](2026-09-01-configuration.md) §3).
 
 Finish line: every row of the cause table resolves to its wanted column in a test; the ten claims are proved and the nine mutants calibrated; the differential corpus at `shiftwidth=2 tabstop=8` diffs clean; `cargo fmt`, clippy and the compose `test` and `proofs` gates pass.
 
