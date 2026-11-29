@@ -99,6 +99,11 @@ def claims : List Name := [
   ``Strop.Kernel.Rank.before_spec,
   ``Strop.Kernel.Rank.merge_spec,
   ``Strop.Kernel.Rank.merge_is_sort,
+  ``Strop.Kernel.Tabline.named_spec,
+  ``Strop.Kernel.Tabline.fit_spec,
+  ``Strop.Kernel.map_span_closed_spec,
+  ``Strop.Kernel.map_span_closed_keeps_order,
+  ``Strop.Kernel.sign_row_spec,
 ]
 
 /-- The public kernel functions no theorem proves total (plans/0108 #282):

@@ -16,114 +16,55 @@ use strop_engine::editor::tabs;
 use super::clip::{clip_end, width};
 use super::style::Tokens;
 use crate::editor::Editor;
-
-/// Names are cut to at most this many cells before anything else gives.
-const LONGEST: usize = 24;
-/// …and never below this many.
-const SHORTEST: usize = 6;
+use strop_kernel::tabline::{self as kernel, Fit, Label};
 
 /// One tab page as the row shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Tab {
     pub number: String,
     pub name: String,
+    /// The name's width in cells, measured once where the tab is built.
+    pub name_width: usize,
     /// More panes than the one named.
     pub more: usize,
     pub unsaved: bool,
 }
 
 impl Tab {
-    /// ` +k` and ` ●`, in cells.
-    fn marks(&self) -> usize {
+    pub(super) fn new(number: String, name: String, more: usize, unsaved: bool) -> Self {
+        let name_width = width(&name);
+        Self {
+            number,
+            name,
+            name_width,
+            more,
+            unsaved,
+        }
+    }
+
+    /// The label as rule 6 measures it: ` N`, ` +k`, ` ●` and the closing
+    /// blank, then the name.
+    fn label(&self) -> Label {
         let more = if self.more > 0 {
             2 + self.more.to_string().len()
         } else {
             0
         };
-        more + if self.unsaved { 2 } else { 0 }
-    }
-
-    /// The label's cells with the name cut to `cap` (`None`: no name).
-    fn cells(&self, cap: Option<usize>) -> usize {
-        let name = cap.map_or(0, |cap| 1 + width(&self.name).min(cap));
-        1 + self.number.len() + name + self.marks() + 1
+        let unsaved = if self.unsaved { 2 } else { 0 };
+        Label {
+            base: 1 + self.number.len() + more + unsaved + 1,
+            name: self.name_width,
+        }
     }
 }
 
-/// What fits (rule 6): the tab pages shown, the cap on names, and whether
-/// every label but the current one has dropped its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Fit {
-    pub first: usize,
-    /// One past the last tab page shown.
-    pub end: usize,
-    pub cap: usize,
-    pub short: bool,
-}
-
-impl Fit {
-    /// The name cap of tab page `index`, `None` when it shows no name.
-    fn cap(&self, index: usize, current: usize) -> Option<usize> {
-        (!self.short || index == current).then_some(self.cap)
-    }
-
-    fn cells(&self, tabs: &[Tab], current: usize) -> usize {
-        let labels: usize = (self.first..self.end)
-            .map(|index| tabs[index].cells(self.cap(index, current)))
-            .sum();
-        labels + usize::from(self.first > 0) + usize::from(self.end < tabs.len())
-    }
-}
-
-/// Rule 6: every label whole; else names cut, 24 cells down to 6; else
-/// the others short and the current name cut the same way; else a run of
-/// short labels around the current one, `‹` `›` where tab pages go on.
+/// Rule 6 (the proved `strop_kernel::tabline::fit`): every label whole;
+/// else names cut, 24 cells down to 6; else the others short and the
+/// current name cut the same way; else a run of short labels around the
+/// current one, `‹` `›` where tab pages go on.
 pub(super) fn fit(tabs: &[Tab], current: usize, columns: usize) -> Fit {
-    let caps = std::iter::once(usize::MAX).chain((SHORTEST..=LONGEST).rev());
-    for short in [false, true] {
-        for cap in caps.clone() {
-            let fit = Fit {
-                first: 0,
-                end: tabs.len(),
-                cap,
-                short,
-            };
-            if fit.cells(tabs, current) <= columns {
-                return fit;
-            }
-        }
-    }
-    // the current label first, then its right and left neighbours in turn
-    let mut fit = Fit {
-        first: current,
-        end: current + 1,
-        cap: SHORTEST,
-        short: true,
-    };
-    loop {
-        let mut grew = false;
-        let right = Fit {
-            end: fit.end + 1,
-            ..fit
-        };
-        if fit.end < tabs.len() && right.cells(tabs, current) <= columns {
-            fit = right;
-            grew = true;
-        }
-        if fit.first > 0 {
-            let left = Fit {
-                first: fit.first - 1,
-                ..fit
-            };
-            if left.cells(tabs, current) <= columns {
-                fit = left;
-                grew = true;
-            }
-        }
-        if !grew {
-            return fit;
-        }
-    }
+    let labels: Vec<Label> = tabs.iter().map(Tab::label).collect();
+    kernel::fit(&labels, current, columns)
 }
 
 /// What a run of cells on the row is.
@@ -147,10 +88,10 @@ pub(super) fn runs(tabs: &[Tab], current: usize, columns: usize) -> Vec<(String,
     for (index, tab) in tabs.iter().enumerate().take(fit.end).skip(fit.first) {
         let here = index == current;
         let mut plain = format!(" {}", tab.number);
-        if let Some(cap) = fit.cap(index, current) {
+        if kernel::named(fit, index, current) {
             plain.push(' ');
             runs.push((plain, Part::Plain, here));
-            runs.push((clip_end(&tab.name, cap).into_owned(), Part::Name, here));
+            runs.push((clip_end(&tab.name, fit.cap).into_owned(), Part::Name, here));
             plain = String::new();
         }
         if tab.more > 0 {
@@ -187,12 +128,12 @@ fn tab(editor: &Editor, index: usize) -> Option<Tab> {
         .as_deref()
         .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
         .unwrap_or(editor.cwd());
-    Some(Tab {
-        number: (index + 1).to_string(),
-        name: last_component(&document.label(root)).to_owned(),
-        more: summary.panes - 1,
-        unsaved: summary.unsaved,
-    })
+    Some(Tab::new(
+        (index + 1).to_string(),
+        last_component(&document.label(root)).to_owned(),
+        summary.panes - 1,
+        summary.unsaved,
+    ))
 }
 
 pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) {

@@ -68,7 +68,6 @@ impl HunkSet {
     /// buffer row, or nowhere.
     fn build(hunks: Vec<Hunk>, rows: usize, row: impl Fn(usize) -> Option<usize>) -> Self {
         debug_assert!(rows >= 1, "a buffer always has a first row");
-        let last = rows.max(1);
         let mut signs = BTreeMap::new();
         let mut additions = BTreeSet::new();
         let mut regions = Vec::new();
@@ -79,7 +78,7 @@ impl HunkSet {
                 for (line, sign) in Sign::of_region(region) {
                     if let Some(at) = row(line) {
                         signs
-                            .entry((at + 1).clamp(1, last))
+                            .entry(lines::sign_row(at, rows) + 1)
                             .or_insert((index, sign));
                     }
                 }
