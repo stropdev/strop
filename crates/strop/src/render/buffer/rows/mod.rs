@@ -5,7 +5,7 @@
 //! graphemes straight off the rope — no whole-line String, no layout
 //! vector, no span per glyph; only decorated rows (headings, help, lists)
 //! carry their own styled text.
-use super::content::paint_content;
+use super::content::{paint_content, At};
 use super::paint::{with_scratch, RowPainter, Scratch};
 use super::*;
 
@@ -250,7 +250,11 @@ pub(super) fn render_pane(
                 editor,
                 t,
                 if painted.fixed { &fixed_view } else { view },
-                start,
+                At {
+                    line: line_idx,
+                    start,
+                    cursor_line: cur_line,
+                },
                 text,
                 &style,
                 width,

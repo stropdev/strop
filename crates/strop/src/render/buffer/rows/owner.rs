@@ -144,7 +144,7 @@ impl<'a> Owner<'a> {
                 let now = editor.tape().now().unix_seconds;
                 let mut painted = directory::row(t, directory, now, line, row.text, row.cursor)
                     .unwrap_or_default();
-                painted.gutter = numbered(editor, t, view, line, cells.gutter);
+                painted.gutter = numbered(editor, t, view, row, cells.gutter);
                 painted
             }
             Owner::Help(page) => {
@@ -167,7 +167,7 @@ impl<'a> Owner<'a> {
             Owner::Review(review) => {
                 let (row_fg, row_bg) = review_inks(t, *review);
                 Painted {
-                    gutter: numbered(editor, t, view, line, cells.gutter),
+                    gutter: numbered(editor, t, view, row, cells.gutter),
                     row_fg,
                     row_bg: if row.cursor {
                         Some(t.cursorline)
@@ -178,7 +178,7 @@ impl<'a> Owner<'a> {
                 }
             }
             Owner::File { commit_message } => Painted {
-                gutter: numbered(editor, t, view, line, cells.gutter),
+                gutter: numbered(editor, t, view, row, cells.gutter),
                 text: commit_message
                     .then(|| commit_message::spans(t, line, &row.text.to_string()))
                     .flatten()
@@ -241,16 +241,17 @@ fn numbered(
     editor: &Editor,
     t: &Tokens,
     view: &PaneView,
-    line: usize,
+    row: &Row<'_>,
     width: usize,
 ) -> gutter::Cells {
+    let line = row.line;
     // the lines a range being typed names wear the accent (0110 §3.2)
     let named = view.overlays
         && editor
             .cmdline_range()
             .and_then(Result::ok)
             .is_some_and(|(first, last)| (first..=last).contains(&line));
-    let cursor = named || editor.doc(view.doc).buf.line_of(view.cursor) == line;
+    let cursor = named || row.cursor_line == line;
     gutter::numbered(
         t,
         sign(editor, t, view, line),

@@ -2,6 +2,15 @@
 use super::paint::{RowPainter, Scratch};
 use super::*;
 
+/// Where a row's text is: its line, the line's first byte, and the line
+/// the pane's cursor is on.
+#[derive(Clone, Copy)]
+pub(super) struct At {
+    pub line: usize,
+    pub start: usize,
+    pub cursor_line: usize,
+}
+
 /// Paint one row's text into the pane's visible cell window, from the
 /// row painter's next cell: syntax/decoration base, overlays composed on
 /// top (search < preview < flash, 0001 §5.8). Styles are evaluated only
@@ -15,7 +24,7 @@ pub(super) fn paint_content(
     editor: &Editor,
     t: &Tokens,
     view: &PaneView,
-    start: usize,
+    at: At,
     text: ropey::RopeSlice<'_>,
     style: &RowStyle<'_>,
     width: usize,
@@ -23,10 +32,13 @@ pub(super) fn paint_content(
     if width == 0 {
         return;
     }
+    let At {
+        line: row,
+        start,
+        cursor_line: cur_line,
+    } = at;
     let tab = editor.indentation_at(view.doc, start).width.max(1);
     let buf = &editor.doc(view.doc).buf;
-    let row = buf.line_of(start);
-    let cur_line = buf.line_of(view.cursor);
     scratch.clear();
     let source = if style.decorations.is_empty() {
         text

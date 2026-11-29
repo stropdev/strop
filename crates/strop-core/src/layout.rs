@@ -82,6 +82,9 @@ pub struct GraphemeSpan {
 pub struct RopeGraphemes<'a> {
     text: RopeSlice<'a>,
     cursor: GraphemeCursor,
+    /// The next cluster's start; the segmenter's cursor is moved there
+    /// only when it is needed (one-byte clusters skip it).
+    at: usize,
     chunk: &'a str,
     chunk_start: usize,
     cell: DisplayColumn,
@@ -101,6 +104,7 @@ impl<'a> RopeGraphemes<'a> {
         Self {
             text,
             cursor: GraphemeCursor::new(0, text.len_bytes(), true),
+            at: 0,
             chunk,
             chunk_start,
             cell,
@@ -120,13 +124,16 @@ impl<'a> Iterator for RopeGraphemes<'a> {
     type Item = (GraphemeSpan, Cow<'a, str>);
 
     fn next(&mut self) -> Option<Self::Item> {
-        let start = self.cursor.cur_cursor();
+        let start = self.at;
         if start == self.text.len_bytes() {
             return None;
         }
         if let Some(end) = self.ascii_boundary(start) {
-            self.cursor.set_cursor(end);
+            self.at = end;
             return Some(self.emit(start, end));
+        }
+        if self.cursor.cur_cursor() != start {
+            self.cursor.set_cursor(start);
         }
         let end = loop {
             match self.cursor.next_boundary(self.chunk, self.chunk_start) {
@@ -145,6 +152,7 @@ impl<'a> Iterator for RopeGraphemes<'a> {
                 Err(other) => unreachable!("forward grapheme traversal: {other:?}"),
             }
         };
+        self.at = end;
         Some(self.emit(start, end))
     }
 }

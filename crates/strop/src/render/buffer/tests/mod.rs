@@ -175,7 +175,11 @@ fn clipped_row(
         e,
         &crate::render::tokens(),
         &view,
-        0,
+        super::content::At {
+            line: 0,
+            start: 0,
+            cursor_line: e.buf().line_of(e.head()),
+        },
         text,
         style,
         usize::from(width),
