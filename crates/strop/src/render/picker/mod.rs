@@ -15,6 +15,8 @@ use ratatui::Frame;
 
 use crate::editor::Editor;
 
+#[cfg(test)]
+mod covered_tests;
 mod hints;
 mod preview;
 mod rows;
@@ -97,6 +99,12 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
     ])
 }
 
+/// The rows a picker of `kind` clears over `area` before its card.
+pub(super) fn cleared(area: Rect, kind: strop_picker::Kind) -> Option<Rect> {
+    strop_engine::editor::prepare::picker_cleared(super::to_cells(area), kind)
+        .map(super::from_cells)
+}
+
 pub fn render_picker(editor: &Editor, t: &Tokens, frame: &mut Frame) {
     let Some(glue) = editor.picker() else {
         return;
@@ -105,14 +113,10 @@ pub fn render_picker(editor: &Editor, t: &Tokens, frame: &mut Frame) {
     let p = &glue.picker;
     let kind = p.kind;
     dim_backdrop(t, frame, area);
-    if strop_engine::editor::prepare::picker_owns_frame(kind) {
+    if let Some(above) = cleared(area, kind) {
         // The workspace card's margins are frame, not backdrop: a dimmed
         // pane border or long line beside the card border reads as a
         // broken double border (B10). Only the (dimmed) statusline stays.
-        let above = Rect {
-            height: area.height.saturating_sub(1),
-            ..area
-        };
         frame.render_widget(Clear, above);
         frame.render_widget(Block::default().style(Style::default().bg(t.base)), above);
     }

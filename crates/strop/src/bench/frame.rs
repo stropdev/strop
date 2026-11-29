@@ -222,7 +222,7 @@ pub(super) fn run() -> io::Result<()> {
         &'static str,
         fn(&Editor) -> bool,
     );
-    let views: [View; 7] = [
+    let views: [View; 8] = [
         ("prose", "notes.txt", "", |_| true),
         ("help", "src/main.rs", " ?", |editor| {
             editor.help_page(editor.current()).is_some()
@@ -247,6 +247,11 @@ pub(super) fn run() -> io::Result<()> {
                 .doc(editor.current())
                 .directory_metadata_ref()
                 .is_some()
+        }),
+        ("finder", "src/main.rs", " f", |editor| {
+            editor
+                .picker()
+                .is_some_and(|glue| glue.picker.kind == strop_picker::Kind::Files)
         }),
     ];
     for (name, file, keys, shown) in views {
