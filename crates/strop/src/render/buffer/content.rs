@@ -1,5 +1,5 @@
 //! One row's text column, painted cell by cell from the layout.
-use super::paint::{RowPainter, Scratch};
+use super::paint::{is_tab, RowPainter, Scratch};
 use super::*;
 
 /// Where a row's text is: its line, the line's first byte, and the line
@@ -184,7 +184,7 @@ pub(super) fn paint_content(
                 cell = cell.bg(t.flash);
             }
         }
-        if !visible.complete || grapheme == "\t" {
+        if !visible.complete || is_tab(&grapheme) {
             // the layout owns tab width: glyph and caret can't disagree
             out.blanks(x0 + visible.x, visible.width, cell);
         } else {
@@ -219,7 +219,7 @@ pub(super) fn paint_content(
             for grapheme in
                 unicode_segmentation::UnicodeSegmentation::graphemes(note.as_str(), true)
             {
-                if grapheme == "\t" {
+                if is_tab(&grapheme) {
                     let to_stop = tab - (at % tab);
                     for _ in 0..to_stop {
                         expanded.push(' ');
@@ -241,7 +241,7 @@ pub(super) fn paint_content(
                 if visible.x > used {
                     out.blanks(x0 + used, visible.x - used, Style::default());
                 }
-                if visible.complete && grapheme != "\t" {
+                if visible.complete && !is_tab(&grapheme) {
                     out.put(
                         x0 + visible.x,
                         visible.width,

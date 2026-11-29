@@ -171,7 +171,7 @@ impl<'b> RowPainter<'b> {
                 continue;
             };
             let style = scratch.style_at(glyph.byte, &mut run);
-            if visible.complete && grapheme != "\t" {
+            if visible.complete && !is_tab(&grapheme) {
                 self.put(
                     start + visible.x,
                     visible.width,
@@ -244,4 +244,9 @@ fn decimals(mut number: usize, out: &mut [u8; 20]) -> usize {
             return count;
         }
     }
+}
+
+/// Whether a cluster is one tab (the layout owns its width).
+pub(super) fn is_tab(grapheme: &str) -> bool {
+    matches!(grapheme.as_bytes(), [b'\t'])
 }
