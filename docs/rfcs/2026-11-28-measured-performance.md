@@ -10,7 +10,7 @@ issue: "https://github.com/stropdev/strop/issues/307"
 milestone: "v0.79.0"
 supersedes: []
 superseded_by: []
-blocked_on: ["Read status through libgit2 or through git status --porcelain=v2?", "Accept the v0.79.0 amendment: kernel viewport and rank modules before D3 and D5, D8, and the D4 engine swap with its listed divergences?", "Apply the proposed AGENTS.md doctrine 1 wording with the D4 engine swap?"]
+blocked_on: []
 ---
 
 # RFC: Close the measured gaps to Helix and Neovim
@@ -504,3 +504,10 @@ Moved to v0.80.0, with the reason on each issue: the nine git-view fixes and the
 - 2026-11-28, D4 as built ([#310](https://github.com/stropdev/strop/issues/310)): the literal scanner copies the rope through a bounded 64 KiB window (overlapping by `needle.len() - 1`) instead of walking rope chunks, so a match across any number of chunks is whole in one window; `memmem` for exact needles, `memchr2` on the rarest byte for ASCII-folded ones, and a word check for the whole-word flag and `\<`/`\>`. KELVIN SIGN (U+212A, the only non-ASCII char whose lowercase is ASCII) near a candidate hands the rest of the walk to the engine. The scanner walks matches non-overlapping, as the engine and Vim do; the old KMP reported overlapping matches for case-sensitive literals (`/aa` counted 3 in `aaaa`, Neovim 2). Step 3 (a required-literal prefilter for the general engine) is not built. Host glibc: `nav_100k /needle` 6,046 ms (0.77.0 musl) → 4.5 ms; a last-line lower-case literal in 500 MB ≈ 50 ms in the grammar crate, 120 ms through `strop bench search_500mb` (paste + Enter: one preview and the jump).
 - 2026-11-28, D7 as built ([#311](https://github.com/stropdev/strop/issues/311)): `LocalFs::read_rope` builds the rope through a 1 MiB `BufReader` wrapped in a reader that stops at cancellation; the notify reopen path uses it too. The budget lives in a new `strop bench open_100mb` (a real file through the open path; `buffer_100mb` opens from memory and cannot see the copy): open peak ≤ 1.3× the settled document. 468 MB log, `strop headless` open: peak RSS 1,062 MB (0.77.0 musl) → 576 MB; 1.31–1.42 s → 0.87–1.07 s on a quiet host (the new figure is a glibc build).
 - 2026-11-28, amendment for v0.79.0: outside feedback on rendering, lists, themes and the test suite was measured against `cdbfadf`. Viewport-only painting and resolved theme tokens were already true; the per-glyph spans (D3), the per-key full scan in the finder (D5, steps reordered by measurement), panes painted under an owning picker (D8) and one 31 s width sweep (D9) are the gaps. Per the owner's rule that no optimisation ships without its proof, two kernel modules (`viewport`, `rank`) are specified with theorems and mutants and are ordered before the changes that call them; a painted-row cache and finder survivors are not adopted. D4 is amended by owner decision: Vim's pattern syntax on `regex-cursor`, the backtracking engine deleted, back-references in a pattern refused, three listed divergences; no Lean proof applies to it and its gate is a differential before deletion plus the Neovim corpus. Awaiting the maintainer's acceptance of the amendment; milestone assignment is not acceptance.
+
+## Owner decisions (2026-11-29)
+
+- The v0.79.0 amendment is accepted as a whole: the kernel `viewport` and `rank` modules land before D3 and D5, D5 is reordered, the painted-row cache is declined, and the git-view fixes move to v0.80.0.
+- D6 status stays on libgit2: one working-tree scan, no `git status` shell-out.
+- D4 engine swap: the AGENTS.md doctrine 1 wording above is applied with the swap. The listed divergences are accepted: back-references in a pattern are refused, an empty-first alternative wins, and word boundaries use Unicode word classes. `regex-cursor` is pinned at `=0.1.5`; vendor it only if it breaks.
+- `tabline::fit` moves into the kernel with a theorem, replacing the 31 s sweep (#324).
