@@ -182,42 +182,48 @@ impl Editor {
         }
     }
 
-    /// `Q`: drop the cursor under point when one exists, else plant one.
-    pub(crate) fn toggle_cursor(&mut self) {
-        if self.buf().readonly {
-            self.message = "readonly buffer".into();
-            return;
-        }
-        self.sels_mut().toggle_extra();
-        let n = self.sels().count();
-        self.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
+    /// `Q` is planting cursors (#354): motions move only the primary.
+    pub fn planting(&self) -> bool {
+        self.selecting.planting.is_some()
     }
 
-    /// `Space c` (helix's `C`): copy the primary cursor onto the same
-    /// column of the next line — how vertical cursor stacks are built.
-    pub(crate) fn add_cursor_next_line(&mut self) {
+    /// `Space c` / `Space C` (helix's `C` / `Alt-C`): a cursor on the same
+    /// column of the line below the lowest cursor, or above the highest —
+    /// how vertical cursor stacks are built; a count repeats it.
+    pub(crate) fn add_cursor_line(&mut self, below: bool) {
         if self.buf().readonly {
             self.message = "readonly buffer".into();
             return;
         }
-        // stack from the bottom-most cursor (helix C semantics: repeated
-        // presses walk down the buffer)
-        let base = self
-            .extra_selections()
-            .last()
-            .map(|s| s.head)
-            .unwrap_or_else(|| self.head());
+        let heads = self.sels().heads();
+        let base = if below {
+            heads.iter().copied().max()
+        } else {
+            heads.iter().copied().min()
+        }
+        .unwrap_or_else(|| self.head());
         let line = self.buf().line_of(base);
         // the phantom line past a trailing newline is not a cursor home
-        if line + 1 >= self.buf().len_lines()
-            || self.buf().line_start(line + 1) >= self.buf().len_bytes()
-        {
-            self.message = "no line below".into();
+        let target = if below {
+            Some(line + 1).filter(|&next| {
+                next < self.buf().len_lines()
+                    && self.buf().line_start(next) < self.buf().len_bytes()
+            })
+        } else {
+            line.checked_sub(1)
+        };
+        let Some(target) = target else {
+            self.message = if below {
+                "no line below"
+            } else {
+                "no line above"
+            }
+            .into();
             return;
-        }
+        };
         let col = self.buf().col_of(base);
-        let start = self.buf().line_start(line + 1);
-        let end = self.buf().line_end(line + 1);
+        let start = self.buf().line_start(target);
+        let end = self.buf().line_end(target);
         let pos = (start + col).min(end.saturating_sub(1).max(start));
         self.sels_mut().plant_extra(pos);
         let n = self.sels().count();
@@ -228,7 +234,7 @@ impl Editor {
     /// end any occurrence session (0049 §7) — the stretched seed
     /// collapses with it.
     pub(crate) fn collapse_cursors(&mut self) {
-        let occurrence = self.occurrence.take().is_some();
+        let occurrence = self.selecting.occurrence.take().is_some();
         if occurrence {
             let head = self.head();
             self.sels_mut().collapse_primary(head);

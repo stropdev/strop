@@ -6,6 +6,7 @@
 //! expect branches).
 
 mod validate;
+use crate::selection::SelectionSet;
 pub use validate::HistoryError;
 /// One buffer mutation as seen by history. Both directions are stored so
 /// redo replays exactly what undo undid — no re-derivation.
@@ -39,6 +40,12 @@ struct Revision {
     undo: Vec<Edit>,
     /// Applied in order on redo.
     redo: Vec<Edit>,
+    /// The selections the step began from and those it left, kept when
+    /// either had several (many-selections RFC §2): `u` restores the first,
+    /// `Ctrl-R` the second. Not persisted: a restored history has no
+    /// selections to return to.
+    #[serde(skip)]
+    selections: Option<Box<(SelectionSet, SelectionSet)>>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -48,10 +55,11 @@ pub struct History {
     current: usize,
     /// Open transaction: (undo ops, redo ops), recorded in apply order.
     pending: Option<(Vec<Edit>, Vec<Edit>)>,
-    /// A compound command (`:g`, `:normal` over a range) holds the open
-    /// transaction across the commits of the commands it runs.
+    /// A compound command (`:g`, `:normal` over a range, a command run at
+    /// each cursor) holds the open transaction across the commits of the
+    /// commands it runs; holds nest, and the outermost release commits.
     #[serde(skip)]
-    held: bool,
+    held: usize,
 }
 
 impl Default for History {
@@ -64,10 +72,11 @@ impl Default for History {
                 last_child: None,
                 undo: vec![],
                 redo: vec![],
+                selections: None,
             }],
             current: 0,
             pending: None,
-            held: false,
+            held: 0,
         }
     }
 }
@@ -264,16 +273,16 @@ impl History {
     /// between is a no-op, so the whole compound command is one undo step.
     pub fn hold(&mut self) {
         self.begin();
-        self.held = true;
+        self.held += 1;
     }
 
     pub fn release(&mut self) {
-        self.held = false;
+        self.held = self.held.saturating_sub(1);
         self.commit();
     }
 
     pub fn commit(&mut self) {
-        if self.held {
+        if self.held > 0 {
             return;
         }
         let Some((undo, redo)) = self.pending.take() else {
@@ -287,6 +296,7 @@ impl History {
             last_child: None,
             undo,
             redo,
+            selections: None,
         };
         self.revisions.push(rev);
         let idx = self.revisions.len() - 1;
@@ -365,6 +375,30 @@ impl History {
         out
     }
 
+    /// Keep the selections revision `revision` began from and left
+    /// (many-selections RFC §2).
+    pub fn keep_selections(&mut self, revision: usize, before: SelectionSet, after: SelectionSet) {
+        if let Some(step) = self.revisions.get_mut(revision).filter(|_| revision != 0) {
+            step.selections = Some(Box::new((before, after)));
+        }
+    }
+
+    /// The selections revision `revision` began from and left, when kept.
+    pub fn selections(&self, revision: usize) -> Option<&(SelectionSet, SelectionSet)> {
+        self.revisions.get(revision)?.selections.as_deref()
+    }
+
+    /// A step is open: begun or recorded into, and not yet committed.
+    pub fn open(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// The revision the last undo stepped off: the current one's last
+    /// visited child.
+    pub fn undone(&self) -> Option<usize> {
+        self.revisions.get(self.current)?.last_child
+    }
+
     pub fn depth(&self) -> usize {
         self.revisions.len()
     }
@@ -428,6 +462,7 @@ impl History {
                 last_child: None,
                 undo,
                 redo,
+                selections: None,
             });
             snapshot.current = index;
         }

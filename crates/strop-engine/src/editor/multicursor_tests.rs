@@ -1,7 +1,7 @@
-//! Multicursor cascade tests (0013): cursors that meet merge, Space c stacks
-//! a cursor on the next line, edits cascade, Esc collapses, undo takes
-//! the whole cascade back as one unit. Motions move every cursor
-//! (nvim 0.13 semantics).
+//! Multicursor cascade tests (0013, many-selections RFC): cursors that meet
+//! merge, Space c and Space C stack cursors, `Q` plants cursors that stay,
+//! edits cascade, Esc collapses, undo takes the whole cascade back as one
+//! unit. Motions move every cursor (nvim 0.13 semantics).
 
 #[cfg(test)]
 mod tests {
@@ -12,17 +12,50 @@ mod tests {
         e.buf().text().to_string()
     }
 
-    /// Many-selections RFC §2: cursors that meet merge, so a cursor
-    /// planted on the primary is the primary and the count stays true.
+    /// Many-selections RFC §2: cursors that meet merge, so the count
+    /// stays true.
     #[test]
     fn cursors_that_meet_become_one() {
         let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
-        e.feed_text("Q");
-        assert_eq!(e.sels().heads(), vec![0]);
-        assert_eq!(e.message, "1 cursor");
         // two cursors driven onto one byte merge
         e.feed_text(" cgg");
         assert_eq!(e.sels().heads(), vec![0]);
+    }
+
+    /// #354: `Q w w Q` leaves two cursors two words apart; Esc ends
+    /// planting and then motions move both; a second Esc leaves one.
+    #[test]
+    fn q_plants_cursors_that_stay() {
+        let mut e = Editor::new(Buffer::from_text("one two three\n"));
+        e.feed_text("Q");
+        assert!(e.planting());
+        assert_eq!(e.message, "planting · 2 cursors");
+        e.feed_text("wwQ");
+        assert_eq!(e.sels().heads(), vec![8, 0]);
+        e.feed(strop_core::frontend_input::Key::Esc);
+        assert!(!e.planting());
+        assert_eq!(e.message, "2 cursors");
+        e.feed_text("w");
+        let mut heads = e.sels().heads();
+        heads.sort_unstable();
+        assert_eq!(heads, vec![4, 12]);
+        e.feed(strop_core::frontend_input::Key::Esc);
+        assert_eq!(e.sels().count(), 1);
+    }
+
+    /// #354: an edit typed while planting ends it and acts at every cursor.
+    #[test]
+    fn an_edit_ends_planting_and_acts_at_every_cursor() {
+        let mut e = Editor::new(Buffer::from_text("one two three\n"));
+        e.feed_text("QwwQx");
+        assert!(!e.planting());
+        assert_eq!(text(&e), "ne two hree\n");
+        assert_eq!(e.sels().count(), 2);
+        // Q twice on one place takes the planted cursor back
+        let mut e = Editor::new(Buffer::from_text("one two\n"));
+        e.feed_text("QQw<esc>");
+        assert_eq!(e.sels().count(), 1);
+        assert_eq!(e.head(), 4);
     }
 
     /// Many-selections RFC, problem table: `Space c dd` on two lines left
@@ -98,14 +131,31 @@ mod tests {
     #[test]
     fn stacked_cursors_edit_once() {
         let mut e = Editor::new(Buffer::from_text("word here\n"));
-        e.feed_text("Q"); // extra stacked on the primary at 0
+        e.feed_text("Q"); // planted on the primary at 0: one place
         e.feed_text("dw"); // one delete, not two
         assert_eq!(text(&e), "here\n");
         e.feed_text("u");
-        e.feed_text("i"); // insert mirrors once, not twice
+        e.feed_text("Qi"); // insert mirrors once, not twice
         e.feed_text("Z");
         e.feed(strop_core::frontend_input::Key::Esc);
         assert_eq!(text(&e), "Zword here\n");
+    }
+
+    /// #350: `Space C` stacks upward; both take a count.
+    #[test]
+    fn space_capital_c_stacks_up_and_counts_add_that_many() {
+        let mut e = Editor::new(Buffer::from_text("a\nb\nc\nd\n"));
+        e.feed_text("G");
+        e.feed_text(" C");
+        let mut heads = e.sels().heads();
+        heads.sort_unstable();
+        assert_eq!(heads, vec![4, 6]);
+        e.feed_text("<esc>gg2 c");
+        let mut heads = e.sels().heads();
+        heads.sort_unstable();
+        assert_eq!(heads, vec![0, 2, 4]);
+        e.feed_text("<esc>gg C");
+        assert_eq!(e.message, "no line above");
     }
 
     #[test]

@@ -146,6 +146,15 @@ impl Buffer {
     pub fn release_undo_group(&mut self) {
         self.history.release();
     }
+    /// Keep the selections around a committed revision (`History::keep_selections`).
+    pub fn keep_selections(
+        &mut self,
+        revision: usize,
+        before: crate::selection::SelectionSet,
+        after: crate::selection::SelectionSet,
+    ) {
+        self.history.keep_selections(revision, before, after);
+    }
 
     fn validate_range(&self, range: Range) -> Result<(), EditError> {
         if range.start > range.end || !self.is_boundary(range.start) || !self.is_boundary(range.end)

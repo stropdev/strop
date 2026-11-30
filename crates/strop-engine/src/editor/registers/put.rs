@@ -18,6 +18,19 @@ impl Editor {
             }
             shape @ (RegisterShape::Characterwise | RegisterShape::Linewise) => self.paste_text(
                 register.text.repeat(count),
+                // one piece per cursor (many-selections RFC §4), each whole
+                // lines when the register is
+                register
+                    .pieces
+                    .iter()
+                    .map(|piece| {
+                        match shape {
+                            RegisterShape::Linewise => Register::linewise(piece.as_str()).text,
+                            _ => piece.clone(),
+                        }
+                        .repeat(count)
+                    })
+                    .collect(),
                 shape,
                 before,
                 if shape == RegisterShape::Linewise {
@@ -110,6 +123,7 @@ impl Editor {
     fn paste_text(
         &mut self,
         text: String,
+        pieces: Vec<String>,
         shape: RegisterShape,
         before: bool,
         provenance: Option<&std::sync::Arc<crate::editor::filesystem::draft::FileRegister>>,
@@ -129,14 +143,22 @@ impl Editor {
             self.tx_commit();
             return;
         }
-        // multicursor paste (0013 §3): the same register at every
-        // cursor, bottom-up so insertion points stay valid mid-batch
-        // (a spot below a final row without its break carries the
-        // break it grew — bytes can differ per cursor)
+        // multicursor paste (0013 §3): the register at every cursor, a
+        // piece each when it holds one per cursor (kernel `piece`),
+        // bottom-up so insertion points stay valid mid-batch (a spot below
+        // a final row without its break carries the break it grew — bytes
+        // can differ per cursor)
         let primary = self.head();
+        let mut cursors = cursors;
+        cursors.sort_unstable();
         let mut jobs: Vec<(Spot, bool)> = cursors
-            .into_iter()
-            .map(|c| (self.paste_points(c, &text, shape, before), c == primary))
+            .iter()
+            .enumerate()
+            .map(|(k, &c)| {
+                let text = strop_kernel::selections::piece(pieces.len(), cursors.len(), k)
+                    .map_or(&text, |piece| &pieces[piece]);
+                (self.paste_points(c, text, shape, before), c == primary)
+            })
             .collect();
         jobs.sort_by_key(|(spot, _)| spot.at);
         jobs.dedup_by_key(|(spot, _)| spot.at); // stacked cursors paste once

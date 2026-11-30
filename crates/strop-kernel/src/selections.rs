@@ -2,8 +2,10 @@
 //! merging the ranges of a selection set, placing every cursor after a batch
 //! of edits, and choosing the innermost of several ranges around a span.
 //! `SelectionSet` merges itself with `merge` after every change, the
-//! mirrored insert places its cursors with `offsets`, and the nearest-pair
-//! surround (`m` as the pair) picks its pair with `innermost`.
+//! mirrored insert and a command run at each cursor place their cursors
+//! with `offsets`, a put at several cursors picks each cursor's text with
+//! `piece`, and the nearest-pair surround (`m` as the pair) picks its pair
+//! with `innermost`.
 //!
 //! Proved (proofs/Kernel/Selections.lean):
 //!
@@ -18,7 +20,12 @@
 //! - `offsets` gives each edit of an accepted batch its start once the whole
 //!   batch is applied: its old start plus what the edits before it added,
 //!   minus what they removed, which is exactly where `map_through_edits`
-//!   takes that start through the edits before it applied back to front;
+//!   takes that start through the edits before it applied back to front,
+//!   and a cursor any distance past that start moves with it: a command run
+//!   at every cursor, last first, lands each cursor that far past its run's
+//!   new start;
+//! - `piece` gives every cursor its own piece of a register exactly when
+//!   the register holds one piece per cursor, and the whole text otherwise;
 //! - `innermost` returns the first of the shortest ranges that hold a span
 //!   (strictly longer than it when asked), and nothing exactly when no range
 //!   qualifies.
@@ -79,6 +86,18 @@ pub fn offsets(edits: &[(usize, usize, usize)], out: &mut [usize]) {
         added = added.saturating_add(edit.2);
         removed = removed.saturating_add(edit.1.saturating_sub(edit.0));
         k += 1;
+    }
+}
+
+/// Which piece of a register cursor `k` of `cursors` puts (many-selections
+/// RFC §4): a register yanked from as many cursors as there are now gives
+/// each cursor its own piece, in order; any other count puts the whole
+/// text at every cursor (`None`).
+pub fn piece(pieces: usize, cursors: usize, k: usize) -> Option<usize> {
+    if pieces == cursors && k < cursors {
+        Some(k)
+    } else {
+        None
     }
 }
 
@@ -184,6 +203,15 @@ mod tests {
                 out[k]
             );
         }
+    }
+
+    #[test]
+    fn each_cursor_gets_its_own_piece_only_when_the_counts_match() {
+        assert_eq!(piece(3, 3, 0), Some(0));
+        assert_eq!(piece(3, 3, 2), Some(2));
+        assert_eq!(piece(3, 3, 3), None);
+        assert_eq!(piece(2, 3, 1), None);
+        assert_eq!(piece(1, 1, 0), Some(0));
     }
 
     #[test]

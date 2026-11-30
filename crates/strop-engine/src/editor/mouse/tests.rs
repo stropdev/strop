@@ -363,3 +363,31 @@ fn a_click_closes_a_pending_key_card_and_never_answers_it() {
     editor.feed_text("x");
     assert!(editor.buf().text().to_string().starts_with("(lpha) beta\n"));
 }
+
+/// Many-selections RFC (as built): a click with several cursors leaves one,
+/// at the pointer; while `Q` plants, a click moves only the main cursor and
+/// the planted one stays; a drag selects one range and ends planting.
+#[test]
+fn clicks_and_drags_with_several_cursors() {
+    let mut editor = editor("alpha beta\ngamma delta\n");
+    editor.feed_text(" c");
+    assert_eq!(editor.sels().count(), 2);
+    let at = cell(&editor, 0, 0, 6);
+    press(&mut editor, at);
+    assert_eq!(editor.sels().heads(), vec![6]);
+    editor.feed_text("0Q");
+    let at = cell(&editor, 0, 1, 6);
+    press(&mut editor, at);
+    assert!(editor.planting());
+    let mut heads = editor.sels().heads();
+    heads.sort_unstable();
+    assert_eq!(heads, vec![0, 17]);
+    let left = MouseButton::Left;
+    let at = cell(&editor, 0, 1, 0);
+    send(&mut editor, MouseKind::Press(left), at, 1);
+    let at = cell(&editor, 0, 1, 4);
+    send(&mut editor, MouseKind::Drag(left), at, 1);
+    assert!(!editor.planting());
+    assert_eq!(editor.mode, Mode::Visual);
+    assert_eq!(editor.sels().count(), 1);
+}

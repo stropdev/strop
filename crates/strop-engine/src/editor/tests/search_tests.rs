@@ -85,10 +85,12 @@ fn counted_registered_operator_preview_and_execution_share_the_saved_origin() {
 fn escape_restores_all_anchors_duplicates_and_both_view_axes() {
     let text = "zero foo\none foo\ntwo\nthree\nfour\nfive far\n";
     let mut e = Editor::new(Buffer::from_text(text));
-    e.sels_mut().stretch_primary(1, 2);
-    e.sels_mut().toggle_extra();
     e.sels_mut().stretch_primary(9, 10);
-    e.sels_mut().toggle_extra();
+    e.sels_mut()
+        .set_extra_selections(vec![strop_core::selection::Selection {
+            anchor: 1,
+            head: 2,
+        }]);
     e.view_mut().view_top = 1;
     e.view_mut().hscroll = strop_core::id::DisplayColumn::new(3);
     let pairs = selection_pairs(&e);

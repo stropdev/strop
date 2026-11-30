@@ -4096,7 +4096,7 @@ def rank.merge
   rank.merge_loop2 b out2 j
 
 /-- [strop_kernel::selections::merge]: loop body 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 39:4-63:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 46:4-70:5
     Visibility: public -/
 @[rust_loop_body]
 def selections.merge_loop.body
@@ -4162,7 +4162,7 @@ def selections.merge_loop.body
   else ok (done (out, count, held))
 
 /-- [strop_kernel::selections::merge]: loop 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 39:4-63:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 46:4-70:5
     Visibility: public -/
 @[rust_loop]
 def selections.merge_loop
@@ -4177,7 +4177,7 @@ def selections.merge_loop
     (out, count, held, k)
 
 /-- [strop_kernel::selections::merge]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 31:0-65:1
+    Source: 'crates/strop-kernel/src/selections.rs', lines 38:0-72:1
     Visibility: public -/
 def selections.merge
   (sorted : Slice (Std.Usize × Std.Usize)) (primary : Std.Usize)
@@ -4189,7 +4189,7 @@ def selections.merge
   ok ((count, held), out1)
 
 /-- [strop_kernel::selections::offsets]: loop body 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 76:4-82:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 83:4-89:5
     Visibility: public -/
 @[rust_loop_body]
 def selections.offsets_loop.body
@@ -4217,7 +4217,7 @@ def selections.offsets_loop.body
   else ok (done out)
 
 /-- [strop_kernel::selections::offsets]: loop 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 76:4-82:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 83:4-89:5
     Visibility: public -/
 @[rust_loop]
 def selections.offsets_loop
@@ -4231,7 +4231,7 @@ def selections.offsets_loop
     (out, added, removed, k)
 
 /-- [strop_kernel::selections::offsets]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 72:0-83:1
+    Source: 'crates/strop-kernel/src/selections.rs', lines 79:0-90:1
     Visibility: public -/
 @[reducible]
 def selections.offsets
@@ -4241,8 +4241,21 @@ def selections.offsets
   := do
   selections.offsets_loop edits out 0#usize 0#usize 0#usize
 
+/-- [strop_kernel::selections::piece]:
+    Source: 'crates/strop-kernel/src/selections.rs', lines 96:0-102:1
+    Visibility: public -/
+def selections.piece
+  (pieces : Std.Usize) (cursors : Std.Usize) (k : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if pieces = cursors
+  then if k < cursors
+       then ok (some k)
+       else ok none
+  else ok none
+
 /-- [strop_kernel::selections::qualifies]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 115:0-120:1 -/
+    Source: 'crates/strop-kernel/src/selections.rs', lines 134:0-139:1 -/
 def selections.qualifies
   (range : (Std.Usize × Std.Usize)) (start : Std.Usize) («end» : Std.Usize)
   (strict : Bool) :
@@ -4265,7 +4278,7 @@ def selections.qualifies
         else ok true
 
 /-- [strop_kernel::selections::innermost]: loop body 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 96:4-106:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 115:4-125:5
     Visibility: public -/
 @[rust_loop_body]
 def selections.innermost_loop.body
@@ -4297,7 +4310,7 @@ def selections.innermost_loop.body
   else ok (done best)
 
 /-- [strop_kernel::selections::innermost]: loop 0:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 96:4-106:5
+    Source: 'crates/strop-kernel/src/selections.rs', lines 115:4-125:5
     Visibility: public -/
 @[rust_loop]
 def selections.innermost_loop
@@ -4312,7 +4325,7 @@ def selections.innermost_loop
     (best, best_len, k)
 
 /-- [strop_kernel::selections::innermost]:
-    Source: 'crates/strop-kernel/src/selections.rs', lines 87:0-112:1
+    Source: 'crates/strop-kernel/src/selections.rs', lines 106:0-131:1
     Visibility: public -/
 def selections.innermost
   (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)

@@ -1,6 +1,7 @@
-//! Occurrence selection tests (0049 §7): seed-by-word, add-next with
-//! wrap-once, select-all, skip, pop, literal visual seeds, real
-//! selections through the operator cascade, Esc clearing.
+//! Occurrence selection tests (0049 §7, many-selections RFC §5):
+//! seed-by-word, add-next with wrap-once and the newest primary,
+//! select-all, `Space m x`, literal visual seeds, real selections through
+//! the operator cascade, Esc clearing.
 
 #[cfg(test)]
 mod tests {
@@ -12,12 +13,14 @@ mod tests {
         e.buf().text().to_string()
     }
 
-    /// (anchor, head) of the primary, then every extra in order.
+    /// (anchor, head) of every selection, in document order.
     fn spans(e: &Editor) -> Vec<(usize, usize)> {
-        std::iter::once(e.sels().primary())
+        let mut spans: Vec<(usize, usize)> = std::iter::once(e.sels().primary())
             .chain(e.extra_selections().iter().copied())
             .map(|s| (s.anchor, s.head))
-            .collect()
+            .collect();
+        spans.sort_unstable_by_key(|&(anchor, head)| anchor.min(head));
+        spans
     }
 
     #[test]
@@ -37,7 +40,7 @@ mod tests {
         e.occurrence_next_pub();
         assert_eq!(e.mode, Mode::Normal);
         assert_eq!(e.message, "no word under cursor");
-        assert!(e.occurrence.is_none());
+        assert!(e.selecting.occurrence.is_none());
         assert_eq!(e.sels().count(), 1);
     }
 
@@ -52,10 +55,15 @@ mod tests {
         assert_eq!(spans(&e), vec![(8, 10), (16, 18)]);
         assert_eq!(e.message, "2 occurrences of \"foo\"");
         e.occurrence_next_pub(); // wraps to the top, once
-        assert_eq!(spans(&e), vec![(8, 10), (0, 2), (16, 18)]);
+        assert_eq!(spans(&e), vec![(0, 2), (8, 10), (16, 18)]);
+        assert_eq!(
+            e.sels().primary().range(),
+            (0, 2),
+            "the wrapped one is newest"
+        );
         assert_eq!(e.message, "3 occurrences of \"foo\"");
         e.occurrence_next_pub(); // exhausted: no duplicates cycled in
-        assert_eq!(spans(&e), vec![(8, 10), (0, 2), (16, 18)]);
+        assert_eq!(spans(&e), vec![(0, 2), (8, 10), (16, 18)]);
         assert_eq!(e.message, "no more occurrences of \"foo\"");
     }
 
@@ -72,53 +80,60 @@ mod tests {
         assert_eq!(e.message, "no more occurrences of \"foo\"");
     }
 
+    /// Many-selections RFC §5: `gb` makes the match it adds primary, and
+    /// `Space m x` drops it: the match is skipped, never offered again.
     #[test]
-    fn skip_passes_a_candidate_without_selecting_it() {
+    fn space_m_x_skips_the_newest_occurrence() {
         // foo at [0,3), [4,7), [8,11)
         let mut e = Editor::new(Buffer::from_text("foo foo foo\n"));
         e.set_head(0);
         e.occurrence_next_pub();
-        e.occurrence_skip_pub();
-        assert_eq!(spans(&e), vec![(0, 2)], "skipped match stays unselected");
-        assert_eq!(e.message, "occurrence skipped (1 selected)");
-        e.occurrence_next_pub(); // the one after the skipped candidate
+        e.occurrence_next_pub();
+        assert_eq!(e.sels().primary().range(), (4, 6), "the newest is primary");
+        e.feed_text(" mx");
+        assert_eq!(spans(&e), vec![(0, 2)], "the dropped match is unselected");
+        assert_eq!(e.sels().primary().range(), (0, 2));
+        assert_eq!(e.message, "1 occurrence of \"foo\"");
+        e.occurrence_next_pub(); // continues past the dropped one
         assert_eq!(spans(&e), vec![(0, 2), (8, 10)]);
-        e.occurrence_next_pub(); // the skipped one is never re-offered
+        e.occurrence_next_pub(); // the dropped one is never re-offered
         assert_eq!(e.message, "no more occurrences of \"foo\"");
         assert_eq!(spans(&e), vec![(0, 2), (8, 10)]);
     }
 
     #[test]
-    fn skip_then_select_all_keeps_the_skip() {
+    fn a_dropped_occurrence_stays_out_of_select_all() {
         let mut e = Editor::new(Buffer::from_text("foo foo foo\n"));
         e.set_head(0);
         e.occurrence_next_pub();
-        e.occurrence_skip_pub();
+        e.occurrence_next_pub();
+        e.feed_text(" mx");
         e.occurrence_all_pub();
         assert_eq!(spans(&e), vec![(0, 2), (8, 10)]);
         assert_eq!(e.message, "2 occurrences of \"foo\"");
     }
 
     #[test]
-    fn pop_removes_last_added_then_ends_the_session() {
+    fn dropping_walks_back_through_the_adds_then_ends_the_session() {
         let mut e = Editor::new(Buffer::from_text("foo foo foo\n"));
         e.set_head(0);
         e.occurrence_next_pub();
         e.occurrence_next_pub();
         e.occurrence_next_pub();
         assert_eq!(spans(&e), vec![(0, 2), (4, 6), (8, 10)]);
-        e.occurrence_pop_pub();
+        e.feed_text(" mx");
         assert_eq!(spans(&e), vec![(0, 2), (4, 6)]);
+        assert_eq!(e.sels().primary().range(), (4, 6), "the one added before");
         assert_eq!(e.message, "2 occurrences of \"foo\"");
-        e.occurrence_pop_pub();
+        e.feed_text(" mx");
         assert_eq!(spans(&e), vec![(0, 2)]);
-        e.occurrence_pop_pub(); // popping the seed ends the session
+        e.feed_text(" mx"); // dropping the seed ends the session
         assert_eq!(e.mode, Mode::Normal);
         assert_eq!(spans(&e), vec![(0, 0)]);
         assert_eq!(e.message, "occurrence selection cleared");
-        assert!(e.occurrence.is_none());
-        e.occurrence_pop_pub();
-        assert_eq!(e.message, "no occurrence selection");
+        assert!(e.selecting.occurrence.is_none());
+        e.feed_text(" mx");
+        assert_eq!(e.message, "one selection: nothing to drop");
     }
 
     #[test]
@@ -213,7 +228,7 @@ mod tests {
         assert_eq!(e.sels().count(), 2);
         e.feed(Key::Esc); // Normal Esc clears extras + occurrence state
         assert_eq!(e.sels().count(), 1);
-        assert_eq!(spans(&e), vec![(2, 2)]); // the caret stays where it was
+        assert_eq!(spans(&e), vec![(8, 8)]); // the caret stays on the newest
         assert_eq!(e.message, "1 cursor");
     }
 

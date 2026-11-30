@@ -218,24 +218,6 @@ pub(super) const ROWS: &[ExCommand] = &[
     )
     .key("gB"),
     c(
-        &[name("select-skip", 11)],
-        ":select-skip",
-        "skip the next occurrence candidate",
-        |e, _| {
-            e.occurrence_skip_pub();
-            Ok(())
-        },
-    ),
-    c(
-        &[name("select-pop", 10)],
-        ":select-pop",
-        "drop the last-added occurrence",
-        |e, _| {
-            e.occurrence_pop_pub();
-            Ok(())
-        },
-    ),
-    c(
         &[name("tab-size", 8)],
         ":tab-size [N|auto]",
         "indentation width for this file (alone: a selector)",

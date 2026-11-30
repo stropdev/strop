@@ -5,6 +5,7 @@ pub use super::*;
 
 mod alignment_tests;
 mod decline_tests;
+mod each_cursor_tests;
 mod edit_tests;
 mod fuzz_tests;
 mod hardening_tests;
@@ -22,4 +23,5 @@ mod surround_tests;
 mod transaction_tests;
 mod tree_indent_tests;
 mod undo_tests;
+mod visual_many_tests;
 mod visual_object_tests;

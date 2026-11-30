@@ -29,6 +29,7 @@ static EMPTY: Register = Register {
     text: String::new(),
     shape: RegisterShape::Characterwise,
     file_provenance: None,
+    pieces: Vec::new(),
 };
 
 #[derive(Debug, Default)]
@@ -208,6 +209,8 @@ impl Register {
             self.text.push('\n');
         }
         self.file_provenance = None;
+        // an appended register is one text: its pieces no longer add up
+        self.pieces.clear();
     }
 }
 

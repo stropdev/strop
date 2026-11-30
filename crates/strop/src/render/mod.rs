@@ -50,6 +50,8 @@ mod golden_modeline_tests;
 #[cfg(test)]
 mod golden_mouse_tests;
 #[cfg(test)]
+mod golden_selections_tests;
+#[cfg(test)]
 mod golden_tabs_tests;
 #[cfg(test)]
 mod golden_tests;

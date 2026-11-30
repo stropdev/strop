@@ -106,18 +106,35 @@ impl Editor {
         );
     }
 
-    /// `[count]r<c>` replaces exactly that many characters on this line.
-    pub(super) fn replace_char_n(&mut self, c: char, count: usize) {
-        let cursor = self.head();
+    /// `r<c>` at each cursor (many-selections RFC §1).
+    pub(super) fn replace_char_each(&mut self, c: char, count: usize) {
+        crate::editor::selecting::each_cursor(
+            self,
+            |editor, at| (at, editor.replaced_end(at, count).unwrap_or(at)),
+            |editor| editor.replace_char_n(c, count),
+        );
+    }
+
+    /// Where `count` grapheme clusters from `cursor` end on its line, when
+    /// the line holds that many.
+    fn replaced_end(&self, cursor: usize, count: usize) -> Option<usize> {
         let line_end = self.buf().line_end(self.buf().line_of(cursor));
-        if cursor >= line_end || count == 0 || c == '\n' {
-            return;
+        if cursor >= line_end || count == 0 {
+            return None;
         }
         let rest = self.buf().text().byte_slice(cursor..line_end);
-        let Some(end) = strop_core::layout::RopeGraphemes::new(rest, self.cur_indent().tab)
+        strop_core::layout::RopeGraphemes::new(rest, self.cur_indent().tab)
             .nth(count - 1)
             .map(|(span, cluster)| cursor + span.byte + cluster.len())
-        else {
+    }
+
+    /// `[count]r<c>` replaces exactly that many characters on this line.
+    fn replace_char_n(&mut self, c: char, count: usize) {
+        let cursor = self.head();
+        if c == '\n' {
+            return;
+        }
+        let Some(end) = self.replaced_end(cursor, count) else {
             return;
         };
         self.tx_begin();
@@ -145,19 +162,22 @@ impl Editor {
         self.clamp_cursor();
     }
 
-    /// `a`: append after the char under the cursor (multibyte-honest).
+    /// `a`: append after the char under each cursor (multibyte-honest).
     pub(crate) fn append(&mut self) {
-        self.set_head(
-            self.buf()
-                .ceil_boundary(self.head() + 1)
-                .min(self.buf().line_end(self.buf().line_of(self.head()))),
-        );
+        crate::editor::selecting::move_each(self, |editor, at| {
+            editor
+                .buf()
+                .ceil_boundary(at + 1)
+                .min(editor.buf().line_end(editor.buf().line_of(at)))
+        });
         self.enter_insert_from("a");
     }
 
-    /// `A`: append at line end.
+    /// `A`: append at each cursor's line end.
     pub(crate) fn append_eol(&mut self) {
-        self.set_head(self.buf().line_end(self.buf().line_of(self.head())));
+        crate::editor::selecting::move_each(self, |editor, at| {
+            editor.buf().line_end(editor.buf().line_of(at))
+        });
         self.enter_insert_from("A");
     }
 

@@ -33,6 +33,38 @@ fn coverage_shape() {
     }
 }
 
+/// Many-selections RFC §1: every row of the editing and Visual sections
+/// declares how it meets several cursors: at each, or at one for a reason.
+#[test]
+fn every_editing_row_declares_each_or_one() {
+    for b in BINDINGS.iter().filter(|b| {
+        b.sections
+            .iter()
+            .any(|s| matches!(*s, "editing" | "visual"))
+    }) {
+        match cursors::cursors(b.id) {
+            Some(cursors::Cursors::One(reason)) => {
+                assert!(
+                    !reason.is_empty(),
+                    "{} ({}): one, but no reason",
+                    b.keys,
+                    b.id
+                )
+            }
+            Some(_) => {}
+            None => panic!("{} ({}) declares neither each nor one", b.keys, b.id),
+        }
+    }
+}
+
+/// #354: every row planting moves the main cursor with is a row.
+#[test]
+fn planting_motions_are_rows() {
+    for id in crate::editor::selecting::PLANTING_MOTIONS {
+        assert!(BINDINGS.iter().any(|b| b.id == *id), "{id} is no row");
+    }
+}
+
 /// 0090 §4 / 0003 §5.7: the terminal section opens with how to open a
 /// terminal and names the one escape chord and the re-entry keys, all
 /// live in `?` — the way in and out can never be undiscoverable.
@@ -124,7 +156,7 @@ fn which_key_children() {
     // visual mode: only the visual table feeds the card
     let v = children_of(" ", Mode::Visual);
     let keys: Vec<&str> = v.iter().map(|h| h.key.as_str()).collect();
-    assert_eq!(keys, ["|", "y", "g"]);
+    assert_eq!(keys, ["|", "y", "m", "g"]);
     assert!(v[1].desc.contains("selection"));
     let git: Vec<String> = children_of(" g", Mode::Visual)
         .into_iter()

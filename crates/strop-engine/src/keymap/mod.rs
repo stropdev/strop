@@ -24,6 +24,7 @@
 //!   key (`/ ?`).
 
 pub mod completion;
+pub mod cursors;
 
 /// How a sequence dispatches (0008 stage 2). The walker consults these;
 /// `?`/which-key read the same row — the table is the single source.

@@ -23,7 +23,7 @@ pub(crate) struct OccurrenceState {
     revision: BufferRevision,
     needle: String,
     added: Vec<(usize, usize)>,
-    /// Candidates passed over by skip: never offered again this session.
+    /// Matches dropped with `Space m x`: never offered again this session.
     skipped: Vec<(usize, usize)>,
     /// Where the next scan starts; `wrapped` arms once at the end.
     next_from: usize,
@@ -45,7 +45,8 @@ fn quoted(needle: &str) -> String {
 impl Editor {
     /// `gb`: with no live session, select the word under the caret (or
     /// seed the literal visual selection); otherwise add the next
-    /// unselected match in document order, wrapping at most once.
+    /// unselected match in document order, wrapping at most once, and make
+    /// it the primary.
     pub fn occurrence_next_pub(&mut self) {
         if self.buf().readonly && !self.collections.contains_key(&self.current()) {
             self.message = "readonly buffer".into();
@@ -62,20 +63,25 @@ impl Editor {
                 state.added.push(range);
                 let head = self.buf().clamp_boundary(range.1 - 1);
                 self.sels_mut().plant_extra_selection(range.0, head);
-                self.occurrence = Some(state);
+                // the newest is primary, and the view follows it (RFC §5)
+                self.sels_mut().make_primary(Selection {
+                    anchor: range.0,
+                    head,
+                });
+                self.selecting.occurrence = Some(state);
                 self.occurrence_message();
             }
             Candidate::Exhausted => {
                 let message = format!("no more occurrences of {}", quoted(&state.needle));
-                self.occurrence = Some(state);
+                self.selecting.occurrence = Some(state);
                 self.message = message;
             }
         }
     }
 
     /// `gB`: select every occurrence of the needle in the buffer. The
-    /// seed stays the primary; ranges passed over by skip stay
-    /// unselected.
+    /// seed stays the primary, so the view stays where the user is;
+    /// dropped matches stay unselected.
     pub fn occurrence_all_pub(&mut self) {
         if self.buf().readonly && !self.collections.contains_key(&self.current()) {
             self.message = "readonly buffer".into();
@@ -87,7 +93,7 @@ impl Editor {
                 // no session: seed the caret's word, then enumerate —
                 // seeding IS half of select-all's job
                 self.occurrence_seed();
-                let Some(state) = self.occurrence.take() else {
+                let Some(state) = self.selecting.occurrence.take() else {
                     return;
                 };
                 state
@@ -117,72 +123,65 @@ impl Editor {
             let head = self.buf().clamp_boundary(end - 1);
             self.sels_mut().plant_extra_selection(start, head);
         }
-        self.occurrence = Some(state);
+        self.selecting.occurrence = Some(state);
         self.occurrence_message();
     }
 
-    /// `:select-skip`: advance the candidate without selecting it — the
-    /// passed-over match is never offered again this session.
-    pub fn occurrence_skip_pub(&mut self) {
-        if self.buf().readonly && !self.collections.contains_key(&self.current()) {
-            self.message = "readonly buffer".into();
+    /// `Space m x`: drop the primary selection; the one before it becomes
+    /// primary (many-selections RFC §5). In an occurrence session that is
+    /// the one added before it, and the dropped match is skipped: `gb`
+    /// continues past it and never offers it again. Dropping the last
+    /// selection of a session ends it.
+    pub fn drop_selection_pub(&mut self) {
+        let session = self.occurrence_session();
+        let primary = self.sels().primary();
+        if self.sels().count() == 1 {
+            if session.is_some() {
+                // dropping the seed ends the session: the caret stays on it
+                self.sels_mut().collapse_primary(primary.range().0);
+                self.mode = Mode::Normal;
+                self.apply_pending_diagnostics();
+                self.message = "occurrence selection cleared".into();
+            } else {
+                self.message = "one selection: nothing to drop".into();
+            }
             return;
         }
-        let Some(mut state) = self.occurrence_session() else {
-            // the first press seeds — there is nothing to skip past yet
-            self.occurrence_seed();
+        let span = self.selection_span(primary);
+        let next = match &session {
+            Some(state) => {
+                let at = state
+                    .added
+                    .iter()
+                    .position(|range| *range == span)
+                    .unwrap_or(0);
+                let before = state.added[(at + state.added.len() - 1) % state.added.len()];
+                self.extra_selections()
+                    .iter()
+                    .copied()
+                    .find(|selection| self.selection_span(*selection) == before)
+            }
+            None => None,
+        }
+        .or_else(|| self.sels().before_primary());
+        let Some(next) = next else {
             return;
         };
-        match self.occurrence_candidate(&mut state) {
-            Candidate::Found(range, next_from) => {
-                state.next_from = next_from;
-                state.skipped.push(range);
-                let selected = state.added.len();
-                self.occurrence = Some(state);
-                self.message = format!("occurrence skipped ({selected} selected)");
+        self.sels_mut().make_primary(next);
+        self.sels_mut().remove_extra(primary);
+        match session {
+            Some(mut state) => {
+                state.added.retain(|range| *range != span);
+                state.skipped.push(span);
+                state.next_from = span.1;
+                self.selecting.occurrence = Some(state);
+                self.occurrence_message();
             }
-            Candidate::Exhausted => {
-                let message = format!("no more occurrences of {}", quoted(&state.needle));
-                self.occurrence = Some(state);
-                self.message = message;
+            None => {
+                let n = self.sels().count();
+                self.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
             }
         }
-    }
-
-    /// `:select-pop`: drop the last-added occurrence. Popping the seed
-    /// ends the session; a popped range becomes a candidate again.
-    pub fn occurrence_pop_pub(&mut self) {
-        if self
-            .occurrence
-            .as_ref()
-            .is_some_and(|state| !self.occurrence_fresh(state))
-        {
-            self.occurrence = None;
-        }
-        let Some(mut state) = self.occurrence.take() else {
-            self.message = "no occurrence selection".into();
-            return;
-        };
-        let popped = state.added[state.added.len() - 1];
-        if state.added.len() == 1 {
-            // popping the seed ends the session: the caret stays on it
-            self.sels_mut().collapse_primary(popped.0);
-            self.mode = Mode::Normal;
-            self.apply_pending_diagnostics();
-            self.message = "occurrence selection cleared".into();
-            return;
-        }
-        state.added.pop();
-        state.next_from = popped.0;
-        state.wrapped = false;
-        // the session is fresh, so the popped extra is exactly as planted
-        let head = self.buf().clamp_boundary(popped.1 - 1);
-        self.sels_mut().remove_extra(Selection {
-            anchor: popped.0,
-            head,
-        });
-        self.occurrence = Some(state);
-        self.occurrence_message();
     }
 
     /// The live session: Some when one exists and still mirrors the
@@ -190,13 +189,14 @@ impl Editor {
     /// stale (the caller decides between seeding and refusing).
     fn occurrence_session(&mut self) -> Option<OccurrenceState> {
         if self
+            .selecting
             .occurrence
             .as_ref()
             .is_some_and(|state| self.occurrence_fresh(state))
         {
-            return self.occurrence.take();
+            return self.selecting.occurrence.take();
         }
-        self.occurrence = None;
+        self.selecting.occurrence = None;
         None
     }
 
@@ -262,7 +262,7 @@ impl Editor {
         // the session owns the whole selection set
         self.sels_mut().collapse_extras();
         self.mode = Mode::Visual;
-        self.occurrence = Some(OccurrenceState {
+        self.selecting.occurrence = Some(OccurrenceState {
             document: self.current(),
             revision: self.buf().revision(),
             needle: needle.clone(),
@@ -299,7 +299,7 @@ impl Editor {
 
     /// The selection-count message every session mutation leaves behind.
     fn occurrence_message(&mut self) {
-        let Some(state) = &self.occurrence else {
+        let Some(state) = &self.selecting.occurrence else {
             return;
         };
         let n = state.added.len();
