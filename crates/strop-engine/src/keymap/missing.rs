@@ -80,7 +80,7 @@ pub const MISSING: &[Missing] = &[
     missing(Where::Normal, &["z=", "zg", "]s", "[s"], "spelling"),
     missing(
         Where::Normal,
-        &["gm", "gM", "go"],
+        &["gM", "go"],
         "middle of the line, byte offset",
     ),
     missing(
@@ -147,7 +147,7 @@ pub const REASSIGNED: &[Reassigned] = &[
         Where::Normal,
         "Q",
         "replay the last recorded register",
-        "toggle a cursor here (`@@` replays)",
+        "plant a cursor at point; it merges with the cursor there (`@@` replays)",
     ),
     reassigned(
         Where::Normal,
@@ -175,15 +175,21 @@ pub const REASSIGNED: &[Reassigned] = &[
     ),
     reassigned(
         Where::Normal,
-        "ds cs ys",
-        "nothing (`s` is not a motion)",
-        "delete, change, add a surrounding pair",
+        "m",
+        "set a mark",
+        "the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` the matching bracket, `mi` `ma` select inside and around); marks are set with `gm`",
+    ),
+    reassigned(
+        Where::Normal,
+        "gm",
+        "go to the middle of the screen line",
+        "set a mark (`gm{a-z}`); `'` and `` ` `` jump to it",
     ),
     reassigned(
         Where::Visual,
-        "S",
-        "change the selected lines",
-        "wrap the selection in a pair (`C` and `R` change lines)",
+        "m",
+        "set a mark",
+        "the match prefix (`ms` wraps the selection, `mi` `ma` select an object); marks are set with `gm`",
     ),
     reassigned(
         Where::Visual,

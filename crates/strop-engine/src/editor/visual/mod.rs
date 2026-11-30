@@ -286,46 +286,6 @@ impl Editor {
         self.open_line_history(first + 1, last + 1);
     }
 
-    /// `S<c>`: wrap the selection in a pair. False when it did not.
-    fn visual_surround(&mut self, c: char) -> bool {
-        let Some(range) = self.visual_range() else {
-            return false;
-        };
-        let pair = match c {
-            'b' | '(' | ')' => ('(', ')'),
-            'B' | '{' | '}' => ('{', '}'),
-            'r' | '[' | ']' => ('[', ']'),
-            'a' | '<' | '>' => ('<', '>'),
-            q => (q, q),
-        };
-        // two distinct boundary insertions into pre-edit
-        // coordinates — one validated ChangeSet, no ordering
-        // ambiguity (R8)
-        let changes = crate::editor::transact::ChangeSet {
-            edits: vec![
-                strop_core::Replacement::new(
-                    Range::charwise(range.start, range.start),
-                    pair.0.to_string(),
-                ),
-                strop_core::Replacement::new(
-                    Range::charwise(range.end, range.end),
-                    pair.1.to_string(),
-                ),
-            ],
-            undo_open: false,
-        };
-        if let Err(error) = self.apply(self.current(), self.buf().revision(), changes) {
-            self.message = error.to_string();
-            return false;
-        }
-        self.mode = Mode::Normal;
-        self.flash(Range::charwise(
-            range.start,
-            range.end.get() + pair.0.len_utf8() + pair.1.len_utf8(),
-        ));
-        true
-    }
-
     pub fn visual_range(&self) -> Option<Range> {
         match self.mode {
             Mode::Visual => {

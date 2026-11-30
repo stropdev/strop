@@ -27,6 +27,7 @@ start_from = [
     "strop_kernel::layout",
     "strop_kernel::lines",
     "strop_kernel::rank",
+    "strop_kernel::selections",
     "strop_kernel::tabline",
     "strop_kernel::viewport",
 ]

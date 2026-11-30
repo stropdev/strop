@@ -86,7 +86,7 @@ fn keys_notation_expands() {
 /// verbs); soon rows come through as soon.
 #[test]
 fn which_key_children() {
-    for p in [" ", " w", " g", "g", "[", "]", "m", "'", "`"] {
+    for p in [" ", " w", " g", "g", "[", "]", "m", "gm", "'", "`"] {
         assert!(
             !children_of(p, Mode::Normal).is_empty(),
             "no hints for pending {p:?}"
@@ -110,11 +110,17 @@ fn which_key_children() {
     assert!(git
         .iter()
         .any(|h| h.key == "X" && h.desc.contains("discard")));
-    assert_eq!(children_of("m", Mode::Normal)[0].key, "<a>");
+    assert_eq!(children_of("gm", Mode::Normal)[0].key, "<a>");
+    // the match prefix (pending-key cards RFC §1)
+    let keys: Vec<String> = children_of("m", Mode::Normal)
+        .into_iter()
+        .map(|hint| hint.key)
+        .collect();
+    assert_eq!(keys, ["m", "s", "r", "d", "i", "a"]);
     // + gb gB, the case operators (gU gu g~ g?), the g motions
     // (g_ g0 g^ g$ gj gk gn gN), gp gP, gJ, g* g#, g&, gc, and
-    // Neovim's grr grn gra gri where gr was, gt gT g<tab>
-    assert_eq!(children_of("g", Mode::Normal).len(), 40);
+    // Neovim's grr grn gra gri where gr was, gt gT g<tab>, gm (marks)
+    assert_eq!(children_of("g", Mode::Normal).len(), 41);
     // visual mode: only the visual table feeds the card
     let v = children_of(" ", Mode::Visual);
     let keys: Vec<&str> = v.iter().map(|h| h.key.as_str()).collect();
@@ -305,7 +311,8 @@ const DISPATCHED: &[&str] = &[
     "backspace",
     "q",
     // visual
-    "S<c>",
+    "ms<c>",
+    "gm<a>",
     "space y",
 ];
 

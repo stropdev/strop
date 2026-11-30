@@ -43,7 +43,7 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ [f` — previous file card (collections)
 - `✓ ]c` — next git hunk
 - `✓ [c` — previous git hunk
-- `✓ m<a>` — set mark at cursor
+- `✓ gm<a>` — set mark at cursor (Vim's m; ' and ` jump to it)
 - `✓ '<a>` — jump to mark: its line ('' is where the last jump left from)
 - `✓ `<a>` — jump to mark: its exact position
 - `✓ ; ,` — repeat find, same / reversed
@@ -60,7 +60,7 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ ctrl-r` — redo
 - `✓ q<a>` — record macro into register
 - `✓ @<a>` — play macro (count repeats); @: repeats the last : command
-- `✓ Q` — toggle cursor at point (multicursor)
+- `✓ Q` — plant a cursor at point (it merges with the cursor there until #354 makes it stay)
 - `✓ d y c > < gU gu g~ g? ! gc` — operators + motion/object: delete, yank, change, indent, case, rot13, filter (opens :{range}!), comment
 - `✓ dd yy cc` — an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)
 - `✓ D` — delete to line end
@@ -70,7 +70,11 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ x` — delete char
 - `✓ X` — delete char back
 - `✓ iw i" i' i( i[ i{` — inner objects (quotes scan the line)
-- `✓ ds" cs"' ysiw"` — surround: delete / change / add
+- `✓ mm` — jump to the matching bracket (as %)
+- `✓ ms` — surround: add a pair around a motion (msiw"), the line (mss( ) or, in Visual, the selection
+- `✓ mr` — surround: replace a pair (mr"')
+- `✓ md` — surround: delete a pair (md( )
+- `✓ mi ma` — select inside / around an object (as vi / va; in Visual, as i / a)
 - `✓ i a A o O I` — insert (auto-indent)
 - `✓ p P` — paste after / before
 - `✓ r<c>` — replace char
@@ -126,7 +130,7 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ !` — filter the selected lines through a shell command
 - `✓ D X` — delete the selected lines
 - `✓ Y` — yank the selected lines
-- `✓ C R` — change the selected lines
+- `✓ C R S` — change the selected lines
 - `✓ p` — put over the selection; the replaced text becomes the unnamed register
 - `✓ P` — put over the selection; registers stay as they were
 - `✓ J` — join the selected lines
@@ -140,7 +144,8 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ ctrl-a` — add to the first number on each selected line
 - `✓ ctrl-x` — subtract from the first number on each selected line
 - `✓ ctrl-c` — toggle comments on selected lines
-- `✓ S<c>` — wrap selection in pair
+- `✓ ms<c>` — wrap the selection in a pair
+- `✓ gm<a>` — set a mark at the cursor, as in Normal
 - `✓ i<a> a<a>` — objects select (vi[ works)
 - `✓ space |` — pipe the selected lines through shell
 - `✓ space y` — yank selection → clipboard
@@ -403,7 +408,7 @@ commands.
 - Normal: `K` — look the word under the cursor up (hover is `space k`)
 - Normal: `][` `[]` `]m` `[m` — section-end and method motions
 - Normal: `z=` `zg` `]s` `[s` — spelling
-- Normal: `gm` `gM` `go` — middle of the line, byte offset
+- Normal: `gM` `go` — middle of the line, byte offset
 - Normal: `zh` `zl` `zH` `zL` `ze` `zs` — horizontal scrolling
 - Normal: `do` `dp` — diff mode
 - Normal: `ctrl-w x` `ctrl-w r` `ctrl-w H` `ctrl-w J` `ctrl-w K` `ctrl-w L` `ctrl-w +` `ctrl-w -` `ctrl-w _` `ctrl-w |` — move, rotate and resize windows (panes are always equal)
@@ -417,13 +422,14 @@ commands.
 Neovim binds these; strop uses the key for something else.
 
 - Normal: `space` — Neovim: move right. strop: the leader.
-- Normal: `Q` — Neovim: replay the last recorded register. strop: toggle a cursor here (`@@` replays).
+- Normal: `Q` — Neovim: replay the last recorded register. strop: plant a cursor at point; it merges with the cursor there (`@@` replays).
 - Normal: `gd gD` — Neovim: go to the local or global declaration by search. strop: language-server definition and declaration.
 - Normal: `gI` — Neovim: insert in column 1. strop: language-server implementation.
 - Normal: `gr` — Neovim: replace with a virtual character (`gr{char}`). strop: only the prefix of the language-server keys `grr` `grn` `gra` `gri`.
 - Normal: `gs` — Neovim: sleep. strop: switch between source and header.
-- Normal: `ds cs ys` — Neovim: nothing (`s` is not a motion). strop: delete, change, add a surrounding pair.
-- Visual: `S` — Neovim: change the selected lines. strop: wrap the selection in a pair (`C` and `R` change lines).
+- Normal: `m` — Neovim: set a mark. strop: the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` the matching bracket, `mi` `ma` select inside and around); marks are set with `gm`.
+- Normal: `gm` — Neovim: go to the middle of the screen line. strop: set a mark (`gm{a-z}`); `'` and `` ` `` jump to it.
+- Visual: `m` — Neovim: set a mark. strop: the match prefix (`ms` wraps the selection, `mi` `ma` select an object); marks are set with `gm`.
 - Visual: `ctrl-c` — Neovim: leave Visual. strop: toggle comments on the selected lines (`Esc` leaves).
 - Insert: `ctrl-e ctrl-y` — Neovim: insert the character below or above. strop: dismiss or accept the completion menu.
 

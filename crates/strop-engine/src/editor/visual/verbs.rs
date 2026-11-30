@@ -83,7 +83,7 @@ fn perform(
             visual_replace(editor, arg);
             true
         }
-        VisualVerb::Surround => editor.visual_surround(arg),
+        VisualVerb::Surround => crate::editor::normal::surround::visual_surround(editor, arg),
         VisualVerb::Insert { append } => {
             visual_insert(editor, append);
             true

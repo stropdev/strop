@@ -8,74 +8,6 @@ use crate::editor::Editor;
 use super::operators::{Operand, Operation};
 
 impl Editor {
-    /// ds" / cs"' / ysiw" (sandwich lineage). Returns Some when the
-    /// command was a surround op and got handled.
-    fn execute_surround(&mut self, cmd: &Command) -> Option<()> {
-        if !matches!(
-            cmd.target,
-            grammar::Target::SurroundDelete(_)
-                | grammar::Target::SurroundChange { .. }
-                | grammar::Target::SurroundAdd { .. }
-        ) {
-            return None;
-        }
-        // resolve is typed (R5): a refused query surfaces its error —
-        // surround never guesses past one
-        let r = match self
-            .resolved_many(cmd, &self.all_cursors())
-            .map(|resolved| resolved.into_iter().next().flatten())
-        {
-            Ok(Some(resolved)) => resolved,
-            Ok(None) => return None,
-            Err(error) => {
-                self.message = error.to_string();
-                return None;
-            }
-        };
-        let pair = |ch: char| match ch {
-            'b' | '(' | ')' => ('(', ')'),
-            'r' | '[' | ']' => ('[', ']'),
-            'a' | '<' | '>' => ('<', '>'),
-            q => (q, q),
-        };
-        self.tx_begin();
-        match &cmd.target {
-            grammar::Target::SurroundDelete(_) => {
-                // close first so the open's offset stays valid
-                self.buf_mut()
-                    .delete(Range::charwise(r.range.end - 1, r.range.end));
-                self.buf_mut()
-                    .delete(Range::charwise(r.range.start, r.range.start + 1));
-                self.set_head(r.range.start);
-            }
-            grammar::Target::SurroundChange { to, .. } => {
-                let (o, c) = pair(*to);
-                self.buf_mut()
-                    .delete(Range::charwise(r.range.end - 1, r.range.end));
-                self.buf_mut().insert(r.range.end - 1, &c.to_string());
-                self.buf_mut()
-                    .delete(Range::charwise(r.range.start, r.range.start + 1));
-                self.buf_mut().insert(r.range.start, &o.to_string());
-                self.set_head(r.range.start);
-            }
-            grammar::Target::SurroundAdd { ch, .. } => {
-                let (o, c) = pair(*ch);
-                self.buf_mut().insert(r.range.end, &c.to_string());
-                self.buf_mut().insert(r.range.start, &o.to_string());
-                self.set_head(r.range.start + 1);
-            }
-            _ => {
-                self.tx_commit();
-                return None;
-            }
-        }
-        self.tx_commit();
-        self.clamp_cursor();
-        self.flash(Range::charwise(self.head(), self.head()));
-        super::edits::record_keys(self, cmd.keys.clone());
-        Some(())
-    }
-
     /// Run an operator command. `typed` is the command as the keys spelled
     /// it: dot-repeat keeps that form, so `.` binds marks and the last
     /// search afresh.
@@ -102,10 +34,6 @@ impl Editor {
             return;
         }
         self.note_search(cmd);
-        // surround targets execute as pair edits, not operator ranges
-        if let Some(()) = self.execute_surround(cmd) {
-            return;
-        }
         // the cascade (0013 §3) IS the plan (0014 §3): preview renders
         // these same targets — one object, no preview/execute drift
         let plan = match self.resolved_plan(cmd, &self.all_cursors()) {

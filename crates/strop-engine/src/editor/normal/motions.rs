@@ -91,14 +91,11 @@ impl Editor {
                     let head = resolved.as_ref().map_or(old.head, |resolved| {
                         grammar::cursor_after(self.buf(), old.head, command, resolved)
                     });
-                    strop_core::selection::Selection {
-                        anchor: old.anchor,
-                        head: if resolved_column.is_some() {
-                            head
-                        } else {
-                            self.clamp_pos(head)
-                        },
-                    }
+                    old.with_head(if resolved_column.is_some() {
+                        head
+                    } else {
+                        self.clamp_pos(head)
+                    })
                 })
                 .collect()
         };
@@ -110,7 +107,7 @@ impl Editor {
         if resolved_column.is_none() {
             self.clamp_cursor();
         }
-        self.normalize_cursors();
+        self.merge_cursors();
         if let Some(column) = wanted {
             if head.is_some() {
                 let line = self.buf().line_of(self.head());

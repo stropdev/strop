@@ -250,6 +250,8 @@ pub enum Object {
     },
     /// it / at — the XML/HTML element.
     Tag,
+    /// im / am — the nearest surround pair of any kind (not a Vim object).
+    Nearest,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -267,18 +269,29 @@ pub enum Target {
         backward: bool,
         query: Option<CompiledQuery>,
     },
-    /// ds" — delete the surrounding pair.
+    /// md" — delete the surrounding pair.
     SurroundDelete(char),
-    /// cs"' — change surrounding pair from → to.
+    /// mr"' — change surrounding pair from → to.
     SurroundChange {
         from: char,
         to: char,
     },
-    /// ys<motion><char> — wrap the motion's target. Visual S<char>.
+    /// ms<motion><char> — wrap the motion's target; `mss<char>` wraps the
+    /// line's text without its indent (`inner` is `Linewise`).
     SurroundAdd {
         ch: char,
         inner: Box<Target>,
     },
+}
+
+impl Target {
+    /// A surround pair edit (`md` `mr` `ms`).
+    pub fn surround(&self) -> bool {
+        matches!(
+            self,
+            Target::SurroundDelete(_) | Target::SurroundChange { .. } | Target::SurroundAdd { .. }
+        )
+    }
 }
 
 /// `v` / `V` / `Ctrl-V` between an operator and its motion
@@ -330,4 +343,9 @@ pub struct Resolved {
     /// Motion metadata (e.g. "inner [", "word forward", "3 lines").
     /// Inclusivity lives on range.shape (0014).
     pub spec: String,
+    /// A surround's two delimiters, opening then closing (pending-key
+    /// cards RFC §3): the bytes `md` deletes and `mr` replaces, or the
+    /// empty places `ms` inserts at. The preview paints these ranges and
+    /// execute edits them.
+    pub pair: Option<(Range, Range)>,
 }

@@ -24,7 +24,8 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- The headline claims (plans/0086 §4, ring 0; plans/0094 §3.1; plans/0099 §3.1;
 plans/0104 §9; plans/0108 D4; plans/0111 D9; line-geometry kernel RFC;
-measured-performance RFC, 0.79 amendment; mouse RFC; indent detection RFC). -/
+measured-performance RFC, 0.79 amendment; mouse RFC; indent detection RFC;
+many-selections and pending-key cards RFCs). -/
 def claims : List Name := [
   ``Strop.Kernel.admission_resource_exact,
   ``Strop.Kernel.admission_stamp_exact,
@@ -99,6 +100,18 @@ def claims : List Name := [
   ``Strop.Kernel.Rank.before_spec,
   ``Strop.Kernel.Rank.merge_spec,
   ``Strop.Kernel.Rank.merge_is_sort,
+  -- selection sets (many-selections and pending-key cards RFCs, 2026-11-29)
+  ``Strop.Kernel.merge_sorted,
+  ``Strop.Kernel.merge_covers,
+  ``Strop.Kernel.merge_apart,
+  ``Strop.Kernel.merge_primary,
+  ``Strop.Kernel.merge_fixed,
+  ``Strop.Kernel.merge_batch,
+  ``Strop.Kernel.offsets_spec,
+  ``Strop.Kernel.offsets_agrees,
+  ``Strop.Kernel.innermost_holds,
+  ``Strop.Kernel.innermost_least,
+  ``Strop.Kernel.innermost_none,
   ``Strop.Kernel.Tabline.named_spec,
   ``Strop.Kernel.Tabline.fit_spec,
   ``Strop.Kernel.map_span_closed_spec,

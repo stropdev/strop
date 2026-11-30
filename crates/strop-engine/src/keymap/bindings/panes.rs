@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ":vs :sp",
         desc: "split vertical / horizontal",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "ex-split",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space w h / l / j / k / w / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9",
         desc: "pane move / cycle / focus 1-9",
+        labels: &["pane left", "pane right", "pane below", "pane above", "next pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane", "focus pane"],
         sections: &["panes"],
         live: true,
         id: "pane-nav",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-o / ctrl-i",
         desc: "jump back / forward (jumplist; tab is ctrl-i)",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "jumplist",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space w v / -",
         desc: "pane split (vertical / horizontal)",
+        labels: &["split right", "split below"],
         sections: &["panes"],
         live: true,
         id: "pane-split",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space w q",
         desc: "close pane (last → buffer)",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "pane-close",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-w h / j / k / l / w / W / p",
         desc: "window: left / down / up / right / next / previous / last used (ctrl-w ctrl-{key} is the same)",
+        labels: &["window left", "window below", "window above", "window right", "next window", "previous window", "last used window"],
         sections: &["panes"],
         live: true,
         id: "window-focus",
@@ -53,6 +59,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-w s / v / n",
         desc: "window: split below / split right / new empty buffer below",
+        labels: &["split below", "split right", "new empty buffer below"],
         sections: &["panes"],
         live: true,
         id: "window-split",
@@ -61,6 +68,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-w c / q / o",
         desc: "window: close / quit (:q) / keep only this one",
+        labels: &["close window", "quit window (:q)", "keep only this window"],
         sections: &["panes"],
         live: true,
         id: "window-close",
@@ -69,6 +77,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-w =",
         desc: "window: equal sizes (panes always are)",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "window-equal",
@@ -77,6 +86,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gt gT",
         desc: "next / previous tab page; 3gt goes to tab page 3, 3gT three back",
+        labels: &["next tab page", "previous tab page"],
         sections: &["panes"],
         live: true,
         id: "tab-step",
@@ -85,6 +95,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g tab",
         desc: "the tab page used before this one",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "tab-previous",
@@ -93,6 +104,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-w T",
         desc: "window: move this pane to a new tab page",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "window-to-tab",
@@ -101,6 +113,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-l",
         desc: "redraw: full repaint when the terminal desyncs",
+        labels: &[],
         sections: &["panes"],
         live: true,
         id: "redraw",

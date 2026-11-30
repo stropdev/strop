@@ -7,6 +7,7 @@ pub(super) const ROWS: &[Binding] = &[
         keys: "gv",
         desc: "reselect last visual",
         // pressed from Normal: visible on the Normal `g` card too
+        labels: &[],
         sections: &["visual", "editing"],
         live: true,
         id: "reselect-visual",
@@ -15,6 +16,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-v",
         desc: "visual block",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-block",
@@ -23,6 +25,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "v V",
         desc: "visual / visual-line (in Visual: switch, or leave)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-enter",
@@ -31,6 +34,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "d x",
         desc: "delete the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-delete",
@@ -39,6 +43,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "y",
         desc: "yank the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-yank",
@@ -47,6 +52,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "c s",
         desc: "change the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-change",
@@ -55,6 +61,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: ">",
         desc: "indent selection (linewise: count levels)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-indent",
@@ -63,6 +70,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "<",
         desc: "dedent selection (linewise: count levels)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-dedent",
@@ -71,6 +79,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "U gU",
         desc: "uppercase the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-upper",
@@ -79,6 +88,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "u gu",
         desc: "lowercase the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-lower",
@@ -87,6 +97,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "~ g~",
         desc: "toggle the selection's case",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-toggle-case",
@@ -95,6 +106,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "g?",
         desc: "rot13 the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-rot13",
@@ -103,6 +115,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gc",
         desc: "toggle comments on the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-comment-operator",
@@ -111,6 +124,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "!",
         desc: "filter the selected lines through a shell command",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-filter",
@@ -119,6 +133,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "D X",
         desc: "delete the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-delete-lines",
@@ -127,14 +142,16 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "Y",
         desc: "yank the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-yank-lines",
         handler: Handler::Visual(VisualVerb::Lines(Op::Yank)),
     },
     Binding {
-        keys: "C R",
+        keys: "C R S",
         desc: "change the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-change-lines",
@@ -143,6 +160,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "p",
         desc: "put over the selection; the replaced text becomes the unnamed register",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-put",
@@ -151,6 +169,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "P",
         desc: "put over the selection; registers stay as they were",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-put-keep",
@@ -159,6 +178,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "J",
         desc: "join the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-join",
@@ -167,6 +187,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "gJ",
         desc: "join the selected lines as they are",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-join-raw",
@@ -175,6 +196,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "r<c>",
         desc: "replace every selected character",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-replace",
@@ -183,6 +205,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "I",
         desc: "insert at the selection's start (block: on every row)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-insert",
@@ -191,6 +214,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "A",
         desc: "append after the selection (block: on every row)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-append",
@@ -199,6 +223,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "o O",
         desc: "go to the selection's other end",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-swap",
@@ -207,6 +232,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "*",
         desc: "search forward for the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-search",
@@ -215,6 +241,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "#",
         desc: "search backward for the selection",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-search-back",
@@ -223,6 +250,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-a",
         desc: "add to the first number on each selected line",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-add",
@@ -231,6 +259,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-x",
         desc: "subtract from the first number on each selected line",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-subtract",
@@ -239,22 +268,34 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-c",
         desc: "toggle comments on selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-comment",
         handler: Handler::Visual(VisualVerb::Comment),
     },
     Binding {
-        keys: "S<c>",
-        desc: "wrap selection in pair",
+        keys: "ms<c>",
+        desc: "wrap the selection in a pair",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-surround",
         handler: Handler::Visual(VisualVerb::Surround),
     },
     Binding {
+        keys: "gm<a>",
+        desc: "set a mark at the cursor, as in Normal",
+        labels: &[],
+        sections: &["visual"],
+        live: true,
+        id: "visual-mark-set",
+        handler: Handler::Leaf(|editor, mark| editor.set_mark(mark)),
+    },
+    Binding {
         keys: "i<a> a<a>",
         desc: "objects select (vi[ works)",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-objects",
@@ -263,6 +304,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space |",
         desc: "pipe the selected lines through shell",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-pipe-shell",
@@ -271,6 +313,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space y",
         desc: "yank selection → clipboard",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-clip-yank",
@@ -279,6 +322,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g",
         desc: "git…",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-git-prefix",
@@ -287,6 +331,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g h",
         desc: "history of the selected lines",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-line-history",
@@ -295,6 +340,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g y",
         desc: "permalink to the selected lines: copy",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-permalink-yank",
@@ -303,6 +349,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g o",
         desc: "permalink to the selected lines: open",
+        labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-permalink-open",

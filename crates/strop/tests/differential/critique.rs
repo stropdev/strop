@@ -55,7 +55,7 @@ pub const CASES: &[(&str, &str)] = &[
     ("visual o", "wvjod"),
     ("gv", "wved<esc>gvd"),
     ("macro", "qaA;<esc>jq2@a"),
-    ("marks", "3Gma1Gd'a"),
+    ("marks", "3G<mark>a1Gd'a"),
     ("`` jump", "5G``dd"),
     ("&", ":s/edge/X/<cr>j&"),
     ("g&", ":s/a/A/<cr>g&"),

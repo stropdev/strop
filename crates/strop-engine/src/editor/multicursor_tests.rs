@@ -1,4 +1,4 @@
-//! Multicursor cascade tests (0013): Q toggles at point, Space c stacks
+//! Multicursor cascade tests (0013): cursors that meet merge, Space c stacks
 //! a cursor on the next line, edits cascade, Esc collapses, undo takes
 //! the whole cascade back as one unit. Motions move every cursor
 //! (nvim 0.13 semantics).
@@ -12,21 +12,27 @@ mod tests {
         e.buf().text().to_string()
     }
 
+    /// Many-selections RFC §2: cursors that meet merge, so a cursor
+    /// planted on the primary is the primary and the count stays true.
     #[test]
-    fn q_toggles_at_point_and_motions_move_all() {
+    fn cursors_that_meet_become_one() {
         let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
         e.feed_text("Q");
-        assert_eq!(e.sels().heads(), vec![0, 0]);
-        e.feed_text("j"); // every cursor moves (nvim 0.13)
-        assert_eq!(e.head(), 4);
-        assert_eq!(e.sels().heads(), vec![4, 4]);
-        e.feed_text("Q"); // the extra sits on the primary → toggles off
-        assert!(e
-            .extra_selections()
-            .iter()
-            .map(|s| s.head)
-            .collect::<Vec<_>>()
-            .is_empty());
+        assert_eq!(e.sels().heads(), vec![0]);
+        assert_eq!(e.message, "1 cursor");
+        // two cursors driven onto one byte merge
+        e.feed_text(" cgg");
+        assert_eq!(e.sels().heads(), vec![0]);
+    }
+
+    /// Many-selections RFC, problem table: `Space c dd` on two lines left
+    /// two cursors on one byte and a `2×` that lied.
+    #[test]
+    fn deleting_both_lines_leaves_one_cursor() {
+        let mut e = Editor::new(Buffer::from_text("aa\nbb\ncc\n"));
+        e.feed_text(" cdd");
+        assert_eq!(text(&e), "cc\n");
+        assert_eq!(e.sels().count(), 1);
     }
 
     #[test]

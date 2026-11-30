@@ -56,7 +56,7 @@ pub fn expand(keys: &str) -> Vec<Vec<&str>> {
     seqs
 }
 
-fn per_key(seq: &[&str]) -> Vec<String> {
+pub(crate) fn per_key(seq: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
     for &t in seq {
         if t.len() > 1 && !t.starts_with('<') && !t.starts_with(':') && !is_single_key(t) {
@@ -94,6 +94,8 @@ struct Node {
 
 struct HintSequence {
     row: usize,
+    /// Which of the row's expanded sequences this is (its label's index).
+    alt: usize,
     tokens: Vec<&'static str>,
     flat: String,
     bounds: Vec<usize>,
@@ -102,7 +104,7 @@ struct HintSequence {
 }
 
 impl HintSequence {
-    fn new(row: usize, tokens: Vec<&'static str>) -> Self {
+    fn new(row: usize, alt: usize, tokens: Vec<&'static str>) -> Self {
         let mut flat = String::new();
         let mut bounds = Vec::new();
         let mut weight = 0;
@@ -115,6 +117,7 @@ impl HintSequence {
         let char_len = flat.chars().count();
         Self {
             row,
+            alt,
             tokens,
             flat,
             bounds,
@@ -133,6 +136,10 @@ impl HintSequence {
             Some(i) => Some(self.tokens[i].to_string()),
             None => {
                 let i = self.bounds.iter().rposition(|&b| b < plen)?;
+                // a named key (`right`, `ctrl-w`) is one key: no prefix ends inside it
+                if is_single_key(self.tokens[i]) {
+                    return None;
+                }
                 Some(self.tokens[i].chars().skip(plen - self.bounds[i]).collect())
             }
         }
@@ -157,8 +164,8 @@ impl Index {
             hints: Vec::new(),
         };
         for (row, binding) in BINDINGS.iter().enumerate() {
-            for tokens in expand(binding.keys) {
-                index.hints.push(HintSequence::new(row, tokens));
+            for (alt, tokens) in expand(binding.keys).into_iter().enumerate() {
+                index.hints.push(HintSequence::new(row, alt, tokens));
             }
         }
         // Among rows with the same keys the first terminal wins, and a
@@ -297,6 +304,10 @@ pub fn any_visual_child(path: &[String]) -> bool {
 pub struct Hint {
     pub key: String,
     pub desc: &'static str,
+    /// The card label: the row's label for this key, else `desc`.
+    pub label: &'static str,
+    /// A surface's own key (help's `]]`), not the document trie's.
+    pub contextual: bool,
     pub live: bool,
     pub section: &'static str,
 }
@@ -327,9 +338,18 @@ pub fn children_of(prefix: &str, mode: crate::editor::Mode) -> Vec<Hint> {
         }
         if let Some(key) = seq.child_key(prefix, plen) {
             if !out.iter().any(|hint| hint.key == key) {
+                // a label names the sequence's last key; a key that leads
+                // further keeps the row's description
+                let last = plen + key.chars().count() == seq.char_len;
                 out.push(Hint {
+                    label: if last {
+                        b.labels.get(seq.alt).copied().unwrap_or(b.desc)
+                    } else {
+                        b.desc
+                    },
                     key,
                     desc: b.desc,
+                    contextual: matches!(b.handler, super::Handler::Contextual),
                     live: b.live,
                     section: b.sections.first().copied().unwrap_or(""),
                 });

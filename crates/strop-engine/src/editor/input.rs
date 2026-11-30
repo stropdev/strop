@@ -181,6 +181,33 @@ impl Walker {
         }
     }
 
+    /// `"` is typed and the register's name is not yet.
+    pub fn register_pending(&self) -> bool {
+        self.state.register == Some('\0')
+    }
+
+    /// The motion text collected so far: what follows a pending operator,
+    /// or a Visual-mode object prefix (`i`, `a`).
+    pub fn motion_text(&self) -> &str {
+        &self.motion
+    }
+
+    /// The trie position as a card title: `space g`, `ctrl-w`, `g`.
+    pub fn prefix_title(&self) -> String {
+        // a named key is a word (`space g`); single keys run together (`gm`)
+        let mut title = String::new();
+        let mut named = false;
+        for token in &self.path {
+            let name = token.chars().count() > 1;
+            if !title.is_empty() && (named || name) {
+                title.push(' ');
+            }
+            title.push_str(token);
+            named = name;
+        }
+        title
+    }
+
     /// The trie position as the which-key renderer's prefix string
     /// (" g" style — the table's token vocabulary mapped back).
     pub fn prefix_display(&self) -> String {
@@ -200,7 +227,10 @@ impl Walker {
         }
         if let Some(r) = self.state.register {
             s.push('"');
-            s.push(r);
+            // `"` typed, its name not yet: the placeholder never shows
+            if r != '\0' {
+                s.push(r);
+            }
         }
         if let Some(n) = self.state.count1 {
             s.push_str(&n.to_string());

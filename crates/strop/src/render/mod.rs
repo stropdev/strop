@@ -40,6 +40,8 @@ mod golden;
 #[cfg(test)]
 mod golden_block_tests;
 #[cfg(test)]
+mod golden_cards_tests;
+#[cfg(test)]
 mod golden_git_tests;
 #[cfg(test)]
 mod golden_indent_tests;

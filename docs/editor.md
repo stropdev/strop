@@ -256,10 +256,19 @@ binds that strop does not (**Missing**) or uses differently (**Reassigned**).
   its motion forces characterwise, linewise or blockwise (`dvj`, `dVw`).
 - **Motions**: `h j k l`, `w b e ge` and their WORD forms, `0 ^ $ g_ |`,
   `gg G`, `N%`, `- +`, `{ }`, `( )`, `%`, `[( [{ ]) ]}`, `f F t T ; ,`,
-  `/ ? n N * # g* g#`, `H M L`, and marks: `'a` (the line) and `` `a `` (the
-  exact place), including `'<` `'>` (the last selection), `''` (where the
-  last jump left from), `'.` and `'^`. Marks move with the text; a mark on a
-  deleted line is gone. `j` and `k` keep the column through shorter lines.
+  `/ ? n N * # g* g#`, `H M L`, and marks: `gma` sets mark `a` (Vim's
+  `ma`; `m` is the match prefix below), `'a` jumps to its line and `` `a ``
+  to the exact place, including `'<` `'>` (the last selection), `''` (where
+  the last jump left from), `'.` and `'^`. Marks move with the text; a mark
+  on a deleted line is gone. `j` and `k` keep the column through shorter
+  lines.
+- **The match prefix `m`** (as in Helix): `mm` jumps to the matching
+  bracket (as `%`); `ms` adds a pair around a motion (`msiw(`), around the
+  line's text (`mss"`) or, in Visual, around the selection; `mr("` replaces
+  a pair and `md(` deletes one; `mi` / `ma` select inside / around an object
+  (`mi(` is `vi(`). Pairs are `( ) b`, `[ ] r`, `{ } B`, `< > a` and the
+  three quotes; other punctuation wraps with itself (`msiw*`). The card at
+  the bottom lists what each pending key takes.
 - **Text objects**: `iw aw iW aW`, `ip ap`, `i( a(` (also `ib`), `i[ a[`,
   `i{ a{` (also `iB`), `i< a<`, the quotes, `it at` (an XML/HTML element),
   and `gn` (the next search match — `cgn` then `.` changes them one at a

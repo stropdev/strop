@@ -39,7 +39,7 @@ fn inject_pipe(e: &mut Editor, start: usize, end: usize, original: &str, output:
 #[test]
 fn ranged_ex_delete_maps_marks_through_the_gateway() {
     let mut editor = Editor::new(Buffer::from_text("remove\nTARGET\n"));
-    editor.feed_text("jma:1d<cr>");
+    editor.feed_text("jgma:1d<cr>");
     assert_eq!(editor.buf().text().to_string(), "TARGET\n");
     assert_eq!(
         editor.marks[&'a'].1, 0,
@@ -93,7 +93,7 @@ fn delayed_pipe_rejects_offsets_inside_new_multibyte_text() {
 #[test]
 fn accepted_pipe_maps_anchors_and_is_undoable() {
     let mut editor = Editor::new(Buffer::from_text("prefix TARGET\n"));
-    editor.feed_text("wma");
+    editor.feed_text("wgma");
     inject_pipe(&mut editor, 0, 7, "prefix ", "x ");
     assert_eq!(editor.buf().text().to_string(), "x TARGET\n");
     assert_eq!(editor.marks[&'a'].1, 2);
@@ -106,7 +106,7 @@ fn gateway_refusal_leaves_the_document_untouched() {
     // A failed pipe is refused before any mutation: no undo revision,
     // no anchor movement, the exact original bytes.
     let mut editor = Editor::new(Buffer::from_text("prefix TARGET\n"));
-    editor.feed_text("wma");
+    editor.feed_text("wgma");
     let ticket = {
         let request = editor.worker_ids.allocate().unwrap();
         let ticket = Ticket {

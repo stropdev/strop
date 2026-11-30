@@ -156,11 +156,11 @@ mod tests {
     use crate::editor::Editor;
     use strop_core::Buffer;
 
-    // Neovim has no Visual `S<c>` to diff against
+    // Neovim has no Visual `ms<c>` to diff against
     #[test]
     fn dot_after_a_visual_surround_wraps_the_same_extent_from_the_cursor() {
         let mut editor = Editor::new(Buffer::from_text("alpha\nbravo\ncharlie\n"));
-        editor.feed_text("vlS(j0.");
+        editor.feed_text("vlms(j0.");
         assert_eq!(
             editor.buf().text().to_string(),
             "(al)pha\n(br)avo\ncharlie\n"

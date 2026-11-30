@@ -9,7 +9,7 @@ fn marks_set_and_jump() {
     std::fs::write(&second, "alpha\nbeta\n").unwrap();
     let mut e = Editor::new(Buffer::open(&first).unwrap());
     e.feed_text("jj"); // line 3
-    e.feed_text("mb"); // mark b here
+    e.feed_text("gmb"); // mark b here
     e.feed_text(&format!(":e {}<cr>", second.display()));
     e.wait_io().unwrap();
     assert_eq!(e.buf().path.as_deref(), Some(second.as_path()));
@@ -474,7 +474,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     // 0020 §14: one document in two panes + a mark; an edit above
     // the anchors moves ALL of them
     let mut e = Editor::new(Buffer::from_text("aaa\nbbb TARGET\nccc\n"));
-    e.feed_text("jma"); // mark a on the TARGET line
+    e.feed_text("jgma"); // mark a on the TARGET line
     e.feed_text(" wv"); // second pane, same doc (cursor on TARGET)
     e.feed_text(" w1"); // back to pane 1
     e.feed_text("ggOheader");

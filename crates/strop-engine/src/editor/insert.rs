@@ -192,10 +192,7 @@ impl Editor {
                 let extras: Vec<strop_core::selection::Selection> = self
                     .extra_selections()
                     .iter()
-                    .map(|s| strop_core::selection::Selection {
-                        anchor: s.anchor,
-                        head: s.head.saturating_sub(1),
-                    })
+                    .map(|s| s.with_head(s.head.saturating_sub(1)))
                     .collect();
                 self.sels_mut().set_extra_selections(extras);
                 if let Some(rec) = self.recording_insert.take() {
@@ -207,7 +204,7 @@ impl Editor {
                     self.insert_open = None;
                 }
                 self.clamp_cursor();
-                self.normalize_cursors();
+                self.merge_cursors();
                 self.tx_commit(); // the insert session is one undo unit
             }
             Key::Backspace => {

@@ -378,6 +378,11 @@ MUTANTS = (
            "        if before(b[j], a[i]) {\n",
            "        if !before(a[i], b[j]) {\n",
            ("Strop.Kernel.Rank.merge_loop0_spec",)),
+    # selection sets: a cursor's start moves back by what the edits before it removed
+    Mutant("offsets-forgets-removed", "selections.rs",
+           "        out[k] = edit.0.saturating_add(added).saturating_sub(removed);\n",
+           "        out[k] = edit.0.saturating_add(added);\n",
+           ("Strop.Kernel.offsets_loop_spec",)),
     # the current tab page keeps its name on a short row
     Mutant("tabline-current-unnamed", "tabline.rs",
            "    !fit.short || index == current\n",
@@ -499,6 +504,64 @@ MUTANTS = (
 
 # --- paired and model mutants: the bridge still proves, the property must fail ---
 PAIRED = (
+    # --- selection sets (many-selections and pending-key cards RFCs) ---
+    # a joined range reaches as far as either, with the model updated to
+    # match: the merge loses the bytes past the joining range's end
+    Mutant("merge-drops-reach", "selections.rs",
+           "            if range.1 > last.1 {\n                out[count - 1] = (last.0, range.1);\n            }\n",
+           "            out[count - 1] = (last.0, range.1);\n",
+           ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.mergeInv_step", "Strop.Kernel.mergeStep_extends",
+            "Strop.Kernel.mergeStep_head_holds", "Strop.Kernel.mergeStep_keeps_start"),
+           lean=(Patch("Kernel/Selections/Merge.lean",
+                       "  if last.2.val < r.2.val then (last.1, r.2) else last",
+                       "  (last.1, r.2)"),)),
+    # a range that only touches the one before it stays apart, with the model
+    # updated to match: touching ranges join
+    Mutant("merge-touching-joined", "selections.rs",
+           "            if range.0 < last.1 || range.0 == last.0 {\n",
+           "            if range.0 <= last.1 || range.0 == last.0 {\n",
+           ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.merge_apart", "Strop.Kernel.foldl_apart"),
+           lean=(Patch("Kernel/Selections/Merge.lean",
+                       "def Joins (last r : Usize × Usize) : Prop := r.1.val < last.2.val ∨ r.1.val = last.1.val",
+                       "def Joins (last r : Usize × Usize) : Prop := r.1.val ≤ last.2.val ∨ r.1.val = last.1.val"),)),
+    # the primary's index follows the merge, with the model updated to match:
+    # it stays at the first range
+    Mutant("merge-primary-stale", "selections.rs",
+           "        if k == primary {\n            held = count - 1;\n        }\n",
+           "",
+           ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.merge_spec", "Strop.Kernel.merge_primary"),
+           lean=(Patch("Kernel/Selections/Merge.lean",
+                       "def heldAt (l : List (Usize × Usize)) (p : Nat) : Nat := (mergeRev (l.take (p + 1))).length - 1",
+                       "def heldAt (l : List (Usize × Usize)) (p : Nat) : Nat := 0"),)),
+    # the same as offsets-forgets-removed, with the model updated to match:
+    # the one pass stops agreeing with the fold
+    Mutant("offsets-forgets-removed-paired", "selections.rs",
+           "        out[k] = edit.0.saturating_add(added).saturating_sub(removed);\n",
+           "        out[k] = edit.0.saturating_add(added);\n",
+           ("Strop.Kernel.offsets_loop_spec", "Strop.Kernel.satOffset_eq"),
+           lean=(Patch("Kernel/Selections/Offsets.lean",
+                       "  min (es[i].1.val + satAdded (es.take i)) Usize.max - satRemoved (es.take i)",
+                       "  min (es[i].1.val + satAdded (es.take i)) Usize.max"),)),
+    # the first holder instead of the shortest, with the choice updated to match
+    Mutant("innermost-first-not-shortest", "selections.rs",
+           "            if best == ranges.len() || len < best_len {\n",
+           "            if best == ranges.len() {\n",
+           ("Strop.Kernel.innermost_loop_spec", "Strop.Kernel.innerInv_take",
+            "Strop.Kernel.innermost_least"),
+           lean=(Patch("Kernel/Selections/Innermost.lean",
+                       "  ∀ j (hj : j < rs.length), j < n → Qualifies start stop strict rs[j] →\n"
+                       "    ∀ (hi : i < rs.length), rs[i].2.val - rs[i].1.val ≤ rs[j].2.val - rs[j].1.val ∧\n"
+                       "      (j < i → rs[i].2.val - rs[i].1.val < rs[j].2.val - rs[j].1.val)",
+                       "  ∀ j (hj : j < rs.length), j < n → Qualifies start stop strict rs[j] → j < i → False"),)),
+    # a strict pick may return a range no longer than the span, with the
+    # predicate updated to match
+    Mutant("innermost-not-strict", "selections.rs",
+           "    !strict || range.0 < start || end < range.1\n",
+           "    true\n",
+           ("Strop.Kernel.innermost_loop_spec", "Strop.Kernel.qualifies_iff"),
+           lean=(Patch("Kernel/Selections/Innermost.lean",
+                       "  r.1.val ≤ start ∧ start ≤ stop ∧ stop ≤ r.2.val ∧ (strict = true → r.1.val < start ∨ stop < r.2.val)",
+                       "  r.1.val ≤ start ∧ start ≤ stop ∧ stop ≤ r.2.val"),)),
     # a new table serves nothing: every slot starts dead
     Mutant("cache-vacant-live", "cache.rs",
            "    Slot {\n        live: false,\n        subject: 0,",

@@ -2,10 +2,10 @@
 rfc: "2026-11-29-pending-key-cards-and-surround"
 title: "Show what can follow every pending key, and put surround behind a match prefix on `m`"
 status: "accepted"
-implementation: "not-started"
+implementation: "partial"
 authors: ["Fable"]
 created: "2026-11-29"
-updated: "2026-11-29"
+updated: "2026-11-30"
 issue: "https://github.com/stropdev/strop/issues/339"
 milestone: "v0.81.0"
 supersedes: []
@@ -186,3 +186,10 @@ Finish line: every row of the problem table has a test that fails on `2e8793d`, 
 
 - 2026-11-29, drafted from the owner's report with the recommendation to keep `ds` `cs` `ys` and Visual `S`.
 - 2026-11-29, **accepted by the owner with one change**: surround moves to a Helix-style `m` prefix (`ms` `mr` `md` `mm` `mi` `ma`), keeping the card, the nearest pair, the batch at every cursor and the fixes. The decision reached this record through the coordinating session. Consequences written here: marks are set with `gm`; `ds` `cs` `ys` and Visual `S` are removed, not kept as second spellings; §2.2 and §2.3 of the design contract are amended; the doctrine-1 wording is in §4 and is the owner's to apply to `AGENTS.md`.
+- 2026-11-30, **as built** (#342, #343, #344, #345, #363, #346; #347 tags and calls stays for v0.82.0):
+  - The kernel module `selections` ships `merge`, `offsets` and `innermost` with every claim of both RFCs in `proofs/Audit.lean`. `offsets` and `innermost` use saturating arithmetic and a guarded subtraction so that both are total (`offsets_total`, `innermost_spec`); `offsets_spec` and `offsets_agrees` carry the batch geometry and a no-overflow bound as hypotheses. Paired mutants calibrate the property claims: `innermost-not-strict` and `innermost-first-not-shortest` patch `Qualifies` and `Chosen` with the Rust, `offsets-forgets-removed-paired` patches `satOffset`; `offsets-forgets-removed` alone breaks `offsets_spec`.
+  - `md` `mr` `ms` `mm` `mi` `ma` are grammar atoms behind the `m` row prefix: `parse` reads them (`ms` takes a motion then a pair, `mss` the line, `mi` / `ma` an object), and `Command.op` is `None` for them; the dispatcher sends surround targets to `normal/surround.rs` and `mi` / `ma` into Visual. A pair key that can never complete is `Invalid` at once. Any ASCII punctuation outside the table wraps with itself (`ms`, the second key of `mr`); finding a pair (`md`, the first key of `mr`) takes the table's keys and `m`.
+  - Cards are `editor::cards::pending_card`, a free function (the ratchet on `impl Editor` blocks), and the renderer only lays rows out. Which key waits for a pair or an object is the grammar's answer (`expects_pair`, `expects_object`), not a list of spellings. A key that is a surface's own (help's `]]`, `Handler::Contextual`) is left off the cards, and the register card lists the registers a yank or macro writes (`:reg` keeps showing `.` `:` `%` `/`). The column rule shortens descriptions to `LABEL_CELLS` before giving up a column.
+  - The differential spells marks and the matching bracket with tokens, `<mark>` (Neovim `m`, strop `gm`) and `<match>` (Neovim `%`, strop `mm`), rather than rewriting `m{x}` inside arbitrary key strings, where an `m` may be inserted text. Visual `S` and `mm` cases joined the corpus.
+  - Visual `ms` wraps every selection; the Visual-line form puts the opening delimiter at the first line's indent and the body one indent unit in. `Resolved.pair` carries the two delimiters; for `ms` they are the empty places it inserts at, and the preview after `ms` and a motion paints the motion's range per cursor.
+
