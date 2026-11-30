@@ -414,6 +414,43 @@ MUTANTS = (
            "    if line < last {\n        line\n    } else {\n        last\n    }\n",
            "    let _ = last;\n    line\n",
            ("Strop.Kernel.sign_row_spec",)),
+    # --- mouse RFC: the pointer ---
+    # a click on a scrolled pane lands on the cell the scroll shows, not the
+    # cell at the same column of an unscrolled one
+    Mutant("viewport-cell-at-ignores-origin", "viewport.rs",
+           "        Some((x - inset).saturating_add(origin))\n",
+           "        Some(x - inset)\n",
+           ("Strop.Kernel.Viewport.cell_at_clip",)),
+    # the first cell of a glyph picks that glyph, not the one before it
+    Mutant("viewport-glyph-at-previous", "viewport.rs",
+           "    while i < n && starts[i] <= cell {\n",
+           "    while i < n && starts[i] < cell {\n",
+           ("Strop.Kernel.Viewport.glyph_at_loop_spec",)),
+    # in Normal mode a click past the end of a line lands on its last glyph
+    Mutant("viewport-glyph-at-past-end-always", "viewport.rs",
+           "        return if past_end { n } else { n - 1 };\n",
+           "        return if past_end { n } else { n };\n",
+           ("Strop.Kernel.Viewport.glyph_at_bound",)),
+    # a click past the end of a line never lands left of a click inside it
+    Mutant("viewport-glyph-at-past-end-first", "viewport.rs",
+           "        return if past_end { n } else { n - 1 };\n",
+           "        return if past_end { n } else { 0 };\n",
+           ("Strop.Kernel.Viewport.glyph_at_bound", "Strop.Kernel.Viewport.glyph_at_monotone")),
+    # a row below the last line lands on the last line, not one past it
+    Mutant("viewport-line-at-past-end", "viewport.rs",
+           "    least(top.saturating_add(row), lines.saturating_sub(1))\n",
+           "    least(top.saturating_add(row), lines)\n",
+           ("Strop.Kernel.Viewport.line_at_rows",)),
+    # a selection pulled into the window stops on its last row, not below it
+    Mutant("viewport-keep-one-row-low", "viewport.rs",
+           "    let last = least(top.saturating_add(visible - 1), bottom);\n",
+           "    let last = least(top.saturating_add(visible), bottom);\n",
+           ("Strop.Kernel.Viewport.keep_spec", "Strop.Kernel.Viewport.keep_follow")),
+    # a rectangle does not hold the column at its right edge
+    Mutant("viewport-pick-edge-inclusive", "viewport.rs",
+           "        if r.x <= x && x - r.x < r.width && r.y <= y && y - r.y < r.height {\n",
+           "        if r.x <= x && x - r.x <= r.width && r.y <= y && y - r.y < r.height {\n",
+           ("Strop.Kernel.Viewport.pick_loop_spec",)),
     # indent detection RFC: a lone tab-led line no longer decides
     Mutant("indent-tabs-need-two", "indent.rs",
            "        } else {\n            Verdict::Tabs\n        };\n    }\n    let w = width(t);",
@@ -732,7 +769,8 @@ PAIRED = (
     Mutant("viewport-window-one-short", "viewport.rs",
            "least(top.saturating_add(height), lines)",
            "least(top.saturating_add(height.saturating_sub(1)), lines)",
-           ("Strop.Kernel.Viewport.rows_crop",),
+           # the line a click lands on is then outside the window, too
+           ("Strop.Kernel.Viewport.rows_crop", "Strop.Kernel.Viewport.line_at_rows"),
            lean=(Patch("Kernel/Viewport.lean",
                        "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + h) n)",
                        "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + (h - 1)) n)"),)),

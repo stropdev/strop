@@ -65,6 +65,10 @@ impl Vt {
                 check("paste", code)?;
                 self.take_events()
             }
+            // Passing reports to a program that asked for them is #361.
+            Input::Mouse(_) => Err(Error::Unavailable(
+                "mouse reports are not passed to terminal programs".into(),
+            )),
         }
     }
 

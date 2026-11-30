@@ -253,11 +253,9 @@ impl Editor {
     pub fn scroll_to_cursor(&mut self, rows: usize) {
         self.view_rows = rows;
         let line = self.buf().line_of(self.head());
-        if line < self.view_top() {
-            self.view_mut().view_top = line;
-        } else if line >= self.view_top() + rows {
-            self.view_mut().view_top = line + 1 - rows;
-        }
+        let lines = self.buf().len_lines();
+        self.view_mut().view_top =
+            strop_kernel::viewport::follow(self.view_top(), line, rows, lines);
     }
 
     // ---- marks: `gm{a}`, `'{a}` / `` `{a} ``, and the marks Vim keeps itself:

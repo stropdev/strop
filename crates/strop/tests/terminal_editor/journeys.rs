@@ -457,6 +457,7 @@ fn sigterm_and_sighup_restore_the_terminal_and_keep_the_draft() {
         for (sequence, what) in [
             (&b"\x1b[?1049l"[..], "leaves the alternate screen"),
             (&b"\x1b[<1u"[..], "pops the keyboard flags"),
+            (&b"\x1b[?1006l\x1b[?1002l"[..], "withdraws mouse reporting"),
         ] {
             assert!(
                 after.windows(sequence.len()).any(|bytes| bytes == sequence),

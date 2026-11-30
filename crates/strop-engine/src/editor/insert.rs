@@ -333,6 +333,8 @@ impl Editor {
             Key::CtrlR => self.insert_keys.register = true,
             Key::CtrlF
             | Key::CtrlB
+            | Key::PageUp
+            | Key::PageDown
             | Key::CtrlCaret
             | Key::CtrlV
             | Key::CtrlN

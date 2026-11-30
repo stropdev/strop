@@ -63,6 +63,27 @@ impl InputScope {
         Some(Self)
     }
 }
+/// A mouse report from the frontend, on the tape like a key (mouse RFC §1).
+pub fn record_mouse(editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
+    if !enabled() || editor.tape.content_omitted() {
+        return;
+    }
+    #[derive(Serialize)]
+    struct Mouse {
+        action: &'static str,
+        source: InputSource,
+        mouse: strop_core::frontend_input::MouseEvent,
+    }
+    record(
+        EventKind::Input,
+        &Mouse {
+            action: "mouse",
+            source: InputSource::External,
+            mouse: event,
+        },
+    );
+}
+
 impl Drop for InputScope {
     fn drop(&mut self) {
         INPUT_DEPTH.with(|value| value.set(value.get().saturating_sub(1)));
@@ -108,6 +129,8 @@ pub fn replay_token(key: Key) -> String {
         Key::CtrlA => "<c-a>".into(),
         Key::CtrlU => "<c-u>".into(),
         Key::CtrlF => "<c-f>".into(),
+        Key::PageUp => "<pageup>".into(),
+        Key::PageDown => "<pagedown>".into(),
         Key::CtrlB => "<c-b>".into(),
         Key::CtrlCaret => "<c-^>".into(),
         Key::CtrlV => "<c-v>".into(),

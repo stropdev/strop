@@ -20,6 +20,16 @@
 //!   edge is never drawn whole;
 //! - `covers` holds exactly when every cell of one rectangle is a cell of
 //!   the other.
+//!
+//! The pointer runs the other way (mouse RFC): `pick` finds the pane under
+//! a cell, `line_at` its line, `cell_at` its text cell and `glyph_at` the
+//! glyph that owns that cell; `keep` pulls a selection into a scrolled
+//! window. Proved: a click on any cell `clip` gave a glyph lands in that
+//! glyph; `glyph_at` answers the glyph whose cells hold the cell, never the
+//! next one, monotonically, and always a boundary a cursor can sit on;
+//! `line_at` is a line the window shows; `keep` answers a row of the window
+//! that the next frame's `follow` leaves where it is; `pick` answers the
+//! first rectangle that holds the cell.
 
 fn least(a: usize, b: usize) -> usize {
     if a < b {
@@ -105,6 +115,68 @@ pub fn covers(a: Rect, b: Rect) -> bool {
         && b.y - a.y <= a.height - b.height
 }
 
+/// The text cell under screen column `x` of a pane whose text starts
+/// `inset` columns in and is scrolled `origin` cells; `None` in the gutter.
+pub fn cell_at(x: usize, inset: usize, origin: usize) -> Option<usize> {
+    if x < inset {
+        None
+    } else {
+        Some((x - inset).saturating_add(origin))
+    }
+}
+
+/// The glyph that owns text cell `cell`. `starts` holds each glyph's first
+/// cell, ascending; `end` is the cell after the last glyph. Past the end
+/// it is the last glyph, or `starts.len()` when `past_end` (Insert, Visual).
+pub fn glyph_at(starts: &[usize], end: usize, cell: usize, past_end: bool) -> usize {
+    let n = starts.len();
+    if n == 0 {
+        return 0;
+    }
+    if cell >= end {
+        return if past_end { n } else { n - 1 };
+    }
+    let mut i = 1;
+    while i < n && starts[i] <= cell {
+        i += 1;
+    }
+    i - 1
+}
+
+/// The line a pane with `top` shows on `row`, kept on a document of `lines`.
+pub fn line_at(top: usize, row: usize, lines: usize) -> usize {
+    least(top.saturating_add(row), lines.saturating_sub(1))
+}
+
+/// The row nearest `selected` that a window of `visible` rows (at least
+/// one) from `top` shows, kept on a document of `len` rows.
+pub fn keep(selected: usize, top: usize, visible: usize, len: usize) -> usize {
+    let visible = if visible == 0 { 1 } else { visible };
+    let bottom = len.saturating_sub(1);
+    let first = least(top, bottom);
+    let last = least(top.saturating_add(visible - 1), bottom);
+    if selected < first {
+        first
+    } else if selected > last {
+        last
+    } else {
+        selected
+    }
+}
+
+/// The first of `rects` that holds the cell `(x, y)`.
+pub fn pick(rects: &[Rect], x: usize, y: usize) -> Option<usize> {
+    let mut i = 0;
+    while i < rects.len() {
+        let r = rects[i];
+        if r.x <= x && x - r.x < r.width && r.y <= y && y - r.y < r.height {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,5 +240,56 @@ mod tests {
         assert!(!covers(r(0, 0, 10, 10), r(2, 2, 9, 8)));
         assert!(!covers(r(1, 0, 10, 10), r(0, 0, 1, 1)));
         assert!(covers(r(5, 5, 0, 0), r(0, 0, 0, 7)));
+    }
+
+    #[test]
+    fn a_click_in_the_gutter_is_no_cell() {
+        assert_eq!(cell_at(2, 4, 0), None);
+        assert_eq!(cell_at(4, 4, 0), Some(0));
+        assert_eq!(cell_at(7, 4, 10), Some(13));
+    }
+
+    #[test]
+    fn both_cells_of_a_wide_glyph_pick_it() {
+        // "a界b": cells 0, 1-2, 3; end 4
+        let starts = [0, 1, 3];
+        assert_eq!(glyph_at(&starts, 4, 0, false), 0);
+        assert_eq!(glyph_at(&starts, 4, 1, false), 1);
+        assert_eq!(glyph_at(&starts, 4, 2, false), 1);
+        assert_eq!(glyph_at(&starts, 4, 3, false), 2);
+        assert_eq!(glyph_at(&starts, 4, 9, false), 2);
+        assert_eq!(glyph_at(&starts, 4, 9, true), 3);
+        assert_eq!(glyph_at(&[], 0, 5, false), 0);
+    }
+
+    #[test]
+    fn a_row_past_the_document_is_its_last_line() {
+        assert_eq!(line_at(10, 3, 100), 13);
+        assert_eq!(line_at(95, 9, 100), 99);
+        assert_eq!(line_at(0, 0, 0), 0);
+    }
+
+    #[test]
+    fn a_selection_is_pulled_to_the_nearest_shown_row() {
+        assert_eq!(keep(5, 10, 5, 100), 10);
+        assert_eq!(keep(12, 10, 5, 100), 12);
+        assert_eq!(keep(40, 10, 5, 100), 14);
+        assert_eq!(keep(140, 98, 5, 100), 99);
+        assert_eq!(keep(3, 3, 0, 100), 3);
+    }
+
+    #[test]
+    fn the_first_rectangle_holding_the_cell_is_picked() {
+        let r = |x, y, width, height| Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        let rects = [r(0, 0, 10, 5), r(10, 0, 10, 5), r(0, 0, 20, 10)];
+        assert_eq!(pick(&rects, 3, 3), Some(0));
+        assert_eq!(pick(&rects, 10, 0), Some(1));
+        assert_eq!(pick(&rects, 10, 7), Some(2));
+        assert_eq!(pick(&rects, 20, 0), None);
     }
 }

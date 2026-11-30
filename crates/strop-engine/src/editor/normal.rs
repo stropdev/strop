@@ -289,7 +289,7 @@ impl Editor {
                     // a count is the tab page to go to, not a repeat
                     "tab-step" => crate::editor::tabs::step(self, last == 'T', count),
                     "tab-previous" => crate::editor::tabs::previous(self),
-                    "scroll-lines" => self.scroll_lines(n, last == 'e'),
+                    "scroll-lines" => self.scroll_pane(self.active_pane, n, last == 'e'),
                     // Space y: the clipboard yank is typed operator
                     // state in the Walker — `2 yw` yanks two words to
                     // `+`, no synthetic grammar text (R7)

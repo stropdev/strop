@@ -75,7 +75,7 @@ pub(crate) fn planting_motion(editor: &mut Editor, motion: impl FnOnce(&mut Edit
 }
 
 /// The planted cursor joins the set once the primary has left its place.
-fn settle_planted(editor: &mut Editor) {
+pub(crate) fn settle_planted(editor: &mut Editor) {
     let head = editor.head();
     if let Some(planting) = editor.selecting.planting.as_mut() {
         if let Some(here) = planting.here.filter(|&here| here != head) {

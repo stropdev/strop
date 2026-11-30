@@ -4,6 +4,11 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ## Unreleased
 
+### Added
+
+- **The mouse.** A click puts the cursor on the character under the pointer, in the pane under the pointer, and focuses that pane; a click in the line numbers goes to the start of the line, below the text to the last line. A drag selects in Visual mode, and dragging past the top or bottom edge scrolls. A double click selects the word, a triple click the line, a right click extends the selection to the pointer and a middle click puts the `"*` register there. The wheel scrolls the pane under the pointer three lines without focusing it, and moves its cursor only when the cursor's line would leave the screen; sideways it scrolls six columns. The mouse is on by default: hold Shift to select text with the terminal, or turn it off with `:set mouse=` (`:set mouse=a` turns it back on, `mouse = false` in the config file keeps it off).
+- **PageUp and PageDown** scroll a page, like `Ctrl-B` and `Ctrl-F`.
+
 ### Changed
 
 - **Key change: marks are set with `gm`, and `m` is the match prefix (as in Helix).** Type `gma` where you typed `ma`; `'a` and `` `a `` jump as before, and jumping to a mark that is not set reminds you of `gma`. `m` now starts the match commands: `mm` jumps to the matching bracket (like `%`), `ms` adds a pair around a motion (`msiw(`), around the line's text (`mss"`) or, in Visual, around each selection, `mr("` replaces a pair, `md(` deletes one, and `mi(` / `ma(` select inside / around (like `vi(` / `va(`). Macros recorded with `ma` need recording again.
@@ -28,12 +33,16 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Fixed
 
+- **An arrow key after an operator** is its motion, as in Vim: `d` then Down deletes two lines instead of answering "not an editor command: d". Home and End work the same way (`d` then End is `d$`).
+- **`Ctrl-Y` and `Ctrl-E` keep the cursor's screen column** when they move it: on `X` of `abcdX` below `ééééX`, `Ctrl-Y` lands on the `X` above, not on the third `é`.
+- **A mouse report left on by another program** (`ESC [ M` and three bytes) is ignored instead of typing three characters.
 - `ysiw{`, `ysiwB` and `cs"{` wrote the opening brace twice (`{it{`); every surround key now uses the one pair table.
 - With `"` pending, the statusline showed `"` followed by a stray character.
 - Typing with thousands of cursors no longer slows down with their square: each key places every cursor in one pass.
 
 ### Proofs
 
+- Where a click lands is proved: the pane under the pointer, the line on its row, the text column past the line numbers and the character that owns it. A click on any cell where a character is drawn lands on that character, both halves of a wide character pick it, and after the wheel pulls the cursor onto the screen the next frame leaves the view where the wheel put it.
 - Detection, the choice between sources, and the column arithmetic of shifts are proved in the kernel: the counts are exact, a detected width is one some line steps by, with four fifths of the indented lines on its grid and no wider candidate that fits; a file printed at one width detects as that width; tabs and spaces win a mixed file only two to one; each setting comes from the strongest source that names it; a tab style has one width; both widths stay within 1–16; and the whitespace written for a column reaches exactly that column.
 - Merging a set of selections, placing every cursor after a batch of edits, and choosing the innermost pair around the cursor are proved functions in the kernel: merged selections are apart, nothing is lost, the primary is tracked, merging twice changes nothing, and the one-pass placement equals the per-cursor computation it replaces.
 - Where an edit made at every cursor leaves each cursor is proved: a cursor any distance past its own edit's start moves exactly as that start does. Which piece of a register each cursor puts is a proved kernel function: its own piece exactly when the register holds one per cursor, and the whole text otherwise.

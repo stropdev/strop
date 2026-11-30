@@ -189,7 +189,7 @@ impl Service {
 
     pub fn input(&self, value: Input) -> Result<(), Error> {
         let bytes = match &value {
-            Input::Key(_) => 0,
+            Input::Key(_) | Input::Mouse(_) => 0,
             Input::Text(text) | Input::Paste(text) => text.capacity(),
         };
         if bytes > MAX_INPUT_BYTES {

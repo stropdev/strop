@@ -50,6 +50,7 @@ mod jumps;
 mod lsp;
 pub mod macros;
 pub(crate) mod matching;
+mod mouse;
 #[cfg(test)]
 mod multicursor_tests;
 pub(crate) mod namespace;

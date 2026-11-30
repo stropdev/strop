@@ -11,6 +11,7 @@ use crossterm::terminal::{
 use std::io::{self, Write};
 use std::time::Duration;
 mod decode;
+mod mouse;
 pub(crate) mod present;
 mod reader;
 
@@ -24,8 +25,12 @@ fn restore_terminal() {
         return;
     }
     let _ = disable_raw_mode();
+    let mut stdout = io::stdout();
+    // withdrawn whether or not it was asked for: a report after exit
+    // would land in the shell as text
+    let _ = stdout.write_all(mouse::RELEASE.as_bytes());
     let _ = crossterm::execute!(
-        io::stdout(),
+        stdout,
         PopKeyboardEnhancementFlags,
         DisableBracketedPaste,
         DisableFocusChange,
@@ -69,6 +74,8 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
     );
+    let mut captured = false;
+    capture_mouse(&mut output, editor.mouse_capture(), &mut captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     let (sender, receiver) = editor::events::channel();
     let (input_sender, input_receiver) = editor::events::channel();
@@ -105,6 +112,11 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
             editor.trace_state();
             redraw = true;
             processed += 1;
+            capture_mouse(
+                terminal.backend_mut(),
+                editor.mouse_capture(),
+                &mut captured,
+            )?;
             for payload in editor.take_terminal_output() {
                 write!(
                     terminal.backend_mut(),
@@ -213,6 +225,22 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     editor.tape().finish()?;
     if let Some(error) = editor.take_shutdown_error() {
         return Err(io::Error::other(error));
+    }
+    Ok(())
+}
+
+/// Ask for mouse reports, or withdraw them, when `:set mouse` changed
+/// what the terminal was told.
+fn capture_mouse(output: &mut impl Write, wanted: bool, captured: &mut bool) -> io::Result<()> {
+    if wanted != *captured {
+        let sequence = if wanted {
+            mouse::CAPTURE
+        } else {
+            mouse::RELEASE
+        };
+        output.write_all(sequence.as_bytes())?;
+        output.flush()?;
+        *captured = wanted;
     }
     Ok(())
 }

@@ -6,6 +6,9 @@
 //! pane's `view_rows` is the editor's single source of truth for
 //! "how tall is the screen".
 
+use strop_core::id::DisplayColumn;
+use strop_kernel::viewport;
+
 use super::{Editor, Mode};
 
 impl Editor {
@@ -20,25 +23,88 @@ impl Editor {
         self.scroll_by(self.view_rows().saturating_sub(1).max(1), down);
     }
 
-    /// `Ctrl-E` / `Ctrl-Y`: move the window `lines` down or up over the
-    /// text; the cursor stays on its line unless that line leaves the window.
-    pub(crate) fn scroll_lines(&mut self, lines: usize, down: bool) {
-        let rows = self.view_rows();
-        let last = self.buf().last_content_line();
-        let top = if down {
-            (self.view_top() + lines).min(last)
-        } else {
-            self.view_top().saturating_sub(lines)
+    /// `Ctrl-E` / `Ctrl-Y` and the wheel (mouse RFC §3) are one function:
+    /// move pane `index`'s window `lines` down or up over the text, the
+    /// last line at most at its top (Vim). Its cursor stays on its line
+    /// unless that line leaves the window; then `keep` pulls it to the
+    /// nearest line the window holds, at its remembered screen column. The
+    /// frame shows no more than the last full screen (`clamp_top`), which
+    /// still holds the cursor, so its `follow` moves nothing.
+    pub(crate) fn scroll_pane(&mut self, index: usize, lines: usize, down: bool) {
+        let rows = self.pane_rows(index);
+        self.on_pane(index, |editor| {
+            let content = editor.buf().last_content_line().saturating_add(1);
+            let top = editor.view_top();
+            let moved = if down {
+                top.saturating_add(lines)
+            } else {
+                top.saturating_sub(lines)
+            };
+            let top = moved.min(content - 1);
+            editor.view_mut().view_top = top;
+            let line = editor.buf().line_of(editor.head());
+            let kept = viewport::keep(line, top, rows, content);
+            if kept != line {
+                let cell = editor.wanted_cell();
+                editor.land_at_cell(kept, cell);
+                editor.view_mut().desired_column = Some(cell);
+            }
+        });
+    }
+
+    /// The wheel turned sideways: move pane `index`'s horizontal origin
+    /// `cells` right or left. The cursor is pulled onto a shown cell of
+    /// its line the same way; the origin never moves past that line's end.
+    pub(crate) fn scroll_pane_cells(&mut self, index: usize, cells: usize, right: bool) {
+        let Some(budget) = self.prepared.panes.get(index).map(|pane| pane.budget) else {
+            return;
         };
-        self.view_mut().view_top = top;
-        let line = self.buf().line_of(self.head());
-        let kept = line.clamp(top, (top + rows.saturating_sub(1)).min(last));
-        if kept != line {
-            let column = self.buf().col_of(self.head());
-            let (start, end) = (self.buf().line_start(kept), self.buf().line_end(kept));
-            self.set_head((start + column).min(end));
-            self.clamp_cursor();
+        self.on_pane(index, |editor| {
+            let width =
+                usize::from(budget.width).saturating_sub(editor.left_inset(editor.current()));
+            let origin = editor.view().hscroll.get();
+            let moved = if right {
+                origin.saturating_add(cells)
+            } else {
+                origin.saturating_sub(cells)
+            };
+            let line = editor.buf().line_of(editor.head());
+            let (end, _) = editor.cluster_cells(editor.buf().line_end(line));
+            // the cells a cursor can sit on: past the end outside Normal
+            let reach = end.get() + usize::from(editor.mode != Mode::Normal);
+            if right && moved >= reach {
+                return;
+            }
+            editor.view_mut().hscroll = DisplayColumn::new(moved);
+            let cell = editor.shown_cell().get();
+            let kept = viewport::keep(cell, moved, width, reach);
+            if kept != cell {
+                editor.land_at_cell(line, DisplayColumn::new(kept));
+            }
+        });
+    }
+
+    /// The rows pane `index` shows: the active pane's are fed every frame;
+    /// another pane's are its text area in the frame on screen.
+    fn pane_rows(&self, index: usize) -> usize {
+        if index == self.active_pane {
+            return self.view_rows();
         }
+        self.prepared
+            .panes
+            .get(index)
+            .map_or(0, |pane| usize::from(pane.budget.height))
+    }
+
+    /// Run `action` with pane `index` as the one the editor's helpers
+    /// read; focus does not move.
+    fn on_pane(&mut self, index: usize, action: impl FnOnce(&mut Editor)) {
+        if index >= self.panes.len() {
+            return;
+        }
+        let active = std::mem::replace(&mut self.active_pane, index);
+        action(self);
+        self.active_pane = active;
     }
 
     pub(crate) fn scroll_by(&mut self, rows: usize, down: bool) {

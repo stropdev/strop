@@ -10,7 +10,8 @@ impl Editor {
         if matches!(&input, Input::Key(key) if key.kind != KeyKind::Press) {
             self.terminals.keyboard = strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS;
         }
-        if self.terminal_owns_input() {
+        // the pointer is the editor's: reports reach no terminal program (#361)
+        if self.terminal_owns_input() && !matches!(input, Input::Mouse(_)) {
             self.feed_terminal(input);
             return;
         }
@@ -27,6 +28,7 @@ impl Editor {
                     self.feed(Key::Char(ch));
                 }
             }
+            Input::Mouse(event) => crate::editor::mouse::handle(self, event),
         }
     }
 }
@@ -82,6 +84,8 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
         KeyCode::Right => Key::Right,
         KeyCode::Home => Key::Home,
         KeyCode::End => Key::End,
+        KeyCode::PageUp => Key::PageUp,
+        KeyCode::PageDown => Key::PageDown,
         KeyCode::Delete => Key::Delete,
         KeyCode::Char('i') if control => Key::Tab,
         KeyCode::Char('m') if control => Key::Enter,
