@@ -27,7 +27,9 @@ use crate::editor::{Document, Editor, Pane};
 // Version 13: Git hunk signs and hunk jumps stay on reachable rows (#240);
 // `.` after a Visual verb repeats it over the same extent; after a put, with
 // its register and count.
-const SEMANTIC_VERSION: u32 = 15;
+// Version 16: `m` is the match prefix and marks are set with `gm`; edits,
+// Visual and undo act at every cursor; the mouse; detected indentation.
+const SEMANTIC_VERSION: u32 = 16;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
