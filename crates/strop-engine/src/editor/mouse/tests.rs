@@ -324,3 +324,42 @@ fn a_click_on_any_cell_the_painter_drew_lands_on_that_glyph() {
         }
     }
 }
+
+#[test]
+fn a_click_closes_a_pending_key_card_and_never_answers_it() {
+    let mut text = String::from("(alpha) beta\ngamma\n");
+    text.push_str(&"filler\n".repeat(40));
+    let mut editor = editor(&text);
+    let card = crate::editor::cards::pending_card;
+    // the wheel leaves the card and its pending key alone
+    editor.feed_text("m");
+    assert!(card(&editor).is_some(), "`m` opens the match card");
+    let over = cell(&editor, 0, 2, 1);
+    send(&mut editor, MouseKind::Wheel(Wheel::Down), over, 1);
+    assert!(
+        card(&editor).is_some(),
+        "the wheel does not answer the card"
+    );
+    send(&mut editor, MouseKind::Wheel(Wheel::Up), over, 1);
+    editor.prepare_view(GEOMETRY);
+    // a click cancels the pending key: the next key is a fresh command
+    let at = cell(&editor, 0, 1, 2);
+    press(&mut editor, at);
+    assert!(card(&editor).is_none(), "the click closes the card");
+    assert_eq!(editor.head(), 15);
+    editor.feed_text("x");
+    assert!(editor
+        .buf()
+        .text()
+        .to_string()
+        .starts_with("(alpha) beta\ngama\n"));
+    // the marks card after `gm`: `x` after the click deletes, sets no mark
+    editor.prepare_view(GEOMETRY);
+    editor.feed_text("gm");
+    assert!(card(&editor).is_some(), "`gm` opens the marks card");
+    let at = cell(&editor, 0, 0, 1);
+    press(&mut editor, at);
+    assert!(card(&editor).is_none());
+    editor.feed_text("x");
+    assert!(editor.buf().text().to_string().starts_with("(lpha) beta\n"));
+}
