@@ -379,7 +379,7 @@ mod tests {
             }
             message.unwrap_or_else(|| panic!("{keys} should refuse"))
         };
-        assert!(refused(&mut machine, &mut field, "ds\"").contains("surround"));
+        assert!(refused(&mut machine, &mut field, "md\"").contains("surround"));
         assert!(refused(&mut machine, &mut field, ">w").contains("indent"));
         assert!(refused(&mut machine, &mut field, ":").contains("prompt"));
         assert!(refused(&mut machine, &mut field, "d/").contains("prompt"));

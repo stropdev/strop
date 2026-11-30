@@ -260,7 +260,7 @@ pub fn cases() -> Vec<Run> {
     for (fixture_index, fixture) in FIXTURES.iter().enumerate() {
         let (text, positions, fixture) = (fixture.text, fixture.positions, fixture.name);
         for (index, (line, column)) in positions.iter().enumerate() {
-            let place = format!("2G9|ma{line}G{column}|");
+            let place = format!("2G9|<mark>a{line}G{column}|");
             let mut push = |mode: &str, label: String, keys: String| {
                 runs.push(Run {
                     name: format!("gen/{fixture}@{line}:{column}/{mode}/{label}"),

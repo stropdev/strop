@@ -80,7 +80,8 @@ pub struct ObjectRow {
 }
 
 /// The text objects, in card order (Vim's keys: `ib` `iB` alias the
-/// parentheses and braces; `[` `<` answer to both delimiters).
+/// parentheses and braces; `[` `<` answer to both delimiters; `m` is
+/// strop's, the nearest pair of any kind).
 pub const OBJECTS: &[ObjectRow] = &[
     ObjectRow {
         keys: "w",
@@ -148,6 +149,11 @@ pub const OBJECTS: &[ObjectRow] = &[
             close: '>',
         },
         label: "angle brackets",
+    },
+    ObjectRow {
+        keys: "m",
+        object: Object::Nearest,
+        label: "the nearest pair",
     },
 ];
 

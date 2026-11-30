@@ -34,7 +34,7 @@ pub fn render_which_key(editor: &Editor, t: &Tokens, frame: &mut Frame) {
     if editor.picker_open() {
         return;
     }
-    let Some(card) = editor.pending_card() else {
+    let Some(card) = crate::editor::cards::pending_card(editor) else {
         return;
     };
     let rows = rows(&card.rows);
@@ -242,16 +242,16 @@ mod tests {
         }
     }
 
-    /// The `m` card speaks plainly: `a-z` (never `<a>`), plus the live
+    /// The `gm` card speaks plainly: `a-z` (never `<a>`), plus the live
     /// marks with their landing lines — for `'` the list is the menu.
     #[test]
     fn mark_card_lists_live_marks() {
         let mut e = Editor::new(Buffer::from_text(
             "fn main() {}\nlet x = 1;\nfn helper() {}\n",
         ));
-        e.feed_text("jma"); // mark a on line 2
-        e.feed_text("jmb"); // mark b on line 3
-        e.feed_text("ggm"); // back to top, pend m
+        e.feed_text("jgma"); // mark a on line 2
+        e.feed_text("jgmb"); // mark b on line 3
+        e.feed_text("gggm"); // back to top, pend gm
         let frame = crate::headless::frame_string(&mut e, 80, 24).unwrap();
         assert!(
             frame.contains("a-z"),
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn mark_card_without_marks_shows_the_range() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.feed_text("m");
+        e.feed_text("gm");
         let frame = crate::headless::frame_string(&mut e, 80, 24).unwrap();
         assert!(frame.contains("a-z"), "{frame}");
         assert!(frame.contains("set mark at cursor"), "{frame}");

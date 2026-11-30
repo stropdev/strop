@@ -157,7 +157,7 @@ fn review_preview_contract_is_honest() {
 #[test]
 fn review_marks_follow_undo() {
     let mut e = Editor::new(Buffer::from_text("one\nTARGET\n"));
-    e.feed_text("jma");
+    e.feed_text("jgma");
     e.feed_text("ggOnew<esc>");
     assert_eq!(e.buf().line_of(e.marks[&'a'].1), 2);
     e.feed_text("u");
@@ -170,7 +170,7 @@ fn review_marks_follow_undo() {
 #[test]
 fn review_marks_map_in_two_documents_with_equal_history_depth() {
     let mut e = Editor::new(Buffer::from_text("a\nTARGET\n"));
-    e.feed_text("jma");
+    e.feed_text("jgma");
     e.feed_text("ggOnew<esc>");
     let second = e
         .docs
@@ -178,7 +178,7 @@ fn review_marks_map_in_two_documents_with_equal_history_depth() {
         .unwrap();
     e.switch_to(second);
     e.set_head(0);
-    e.feed_text("jmb");
+    e.feed_text("jgmb");
     e.feed_text("ggOnew<esc>");
     assert_eq!(
         e.buf().line_of(e.marks[&'b'].1),

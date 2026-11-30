@@ -91,6 +91,22 @@ pub(crate) fn extent(
         Object::Bracket { open, close } => {
             block(buf, cursor, selection, count, !inner, open, close)
         }
+        Object::Nearest => {
+            let (open, close) = surround_pair(buf, cursor, 'm', count)?;
+            Some(if inner {
+                Extent {
+                    start: buf.ceil_boundary(open + 1),
+                    end: close,
+                    kind: Kind::Exclusive,
+                }
+            } else {
+                Extent {
+                    start: open,
+                    end: close,
+                    kind: Kind::Inclusive,
+                }
+            })
+        }
         Object::Tag => {
             let element = tags::element(buf, cursor, count)?;
             let exclusive = |start, end| Extent {
@@ -311,4 +327,67 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
         return None;
     }
     Some((open, close))
+}
+
+/// The `count`-th pair named by `key` around `pos`, as the positions of
+/// its two delimiters: a pair of the surround table (`2md(` takes the
+/// second parentheses out), or for `m` the `count`-th innermost pair of
+/// any kind (kernel `selections::innermost`). Quotes do not nest.
+pub(crate) fn surround_pair(
+    buf: &Buffer,
+    pos: usize,
+    key: char,
+    count: usize,
+) -> Option<(usize, usize)> {
+    if key == 'm' {
+        return nearest_pair(buf, pos, count);
+    }
+    let (open, close) = crate::tables::pair(key)?;
+    enclosing(buf, pos, open, close, count)
+}
+
+/// The `count`-th pair of one kind enclosing `pos`.
+fn enclosing(
+    buf: &Buffer,
+    pos: usize,
+    open: char,
+    close: char,
+    count: usize,
+) -> Option<(usize, usize)> {
+    if open == close {
+        return if count <= 1 {
+            quote_pair(buf, pos, open)
+        } else {
+            None
+        };
+    }
+    let first = bracket_pair(buf, pos, open, close)?;
+    if count <= 1 {
+        return Some(first);
+    }
+    let (open, close) = (open as u8, close as u8);
+    let start = blocks::unmatched(buf, first.0, open, close, false, count - 1)?;
+    let end = blocks::unmatched(buf, start, open, close, true, 1)?;
+    Some((start, end))
+}
+
+/// The `count`-th innermost pair of any kind holding the character at
+/// `pos`: the innermost holding it, then each next one strictly around
+/// the last.
+fn nearest_pair(buf: &Buffer, pos: usize, count: usize) -> Option<(usize, usize)> {
+    let mut ranges = Vec::new();
+    for row in crate::tables::PAIRS {
+        for level in 1..=count.max(1) {
+            match enclosing(buf, pos, row.open, row.close, level) {
+                Some((open, close)) => ranges.push((open, close + 1)),
+                None => break,
+            }
+        }
+    }
+    let mut span = (pos, pos + 1);
+    for step in 0..count.max(1) {
+        let at = strop_kernel::selections::innermost(&ranges, span.0, span.1, step > 0)?;
+        span = ranges[at];
+    }
+    Some((span.0, span.1 - 1))
 }

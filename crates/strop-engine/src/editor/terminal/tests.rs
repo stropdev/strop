@@ -429,7 +429,7 @@ fn live_updates_remap_cursor_and_marks_across_scrollback_drops() {
     );
     // Cursor and mark a sit on "kept-one" (line 1, stream byte 9: the
     // padded "dropped " row plus its newline occupy 0..9).
-    editor.feed_text("j0ma");
+    editor.feed_text("j0gma");
     assert_eq!(editor.head(), 9);
     // The child scrolled one row out: the new frame's stream origin moved
     // past "dropped \n".

@@ -61,3 +61,21 @@ fn card_operator() {
 fn card_objects() {
     card("delete-inside", "di");
 }
+
+#[test]
+fn card_match() {
+    card("match", "m");
+}
+
+#[test]
+fn card_pairs() {
+    card("pair-find", "md");
+    card("pair-wrap", "mr(");
+    card("pair-after-a-motion", "msiw");
+    card("pair-visual", "vems");
+}
+
+#[test]
+fn card_marks() {
+    card("marks", "gm");
+}

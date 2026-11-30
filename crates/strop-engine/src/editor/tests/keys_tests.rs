@@ -97,9 +97,9 @@ fn ctrl_o_runs_one_command_and_returns_to_insert() {
 #[test]
 fn a_mark_on_a_deleted_line_is_not_set_any_more() {
     let mut e = editor_with("one\ntwo\nthree\n");
-    e.feed_text("jmadd");
+    e.feed_text("jgmadd");
     e.feed_text("'a");
-    assert_eq!(e.message, "mark a not set");
+    assert_eq!(e.message, "mark a not set (gma sets it)");
     e.feed_text("d'a");
     assert_eq!(text(&e), "one\nthree\n");
     assert_eq!(e.message, "mark a not set");
@@ -108,7 +108,7 @@ fn a_mark_on_a_deleted_line_is_not_set_any_more() {
 #[test]
 fn a_mark_follows_its_text() {
     let mut e = editor_with("one\ntwo\n");
-    e.feed_text("jlmaggOzero");
+    e.feed_text("jlgmaggOzero");
     e.feed(Key::Esc);
     e.feed_text("`a");
     assert_eq!(e.buf().line_of(e.head()), 2);

@@ -149,7 +149,7 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Visual(VisualVerb::Lines(Op::Yank)),
     },
     Binding {
-        keys: "C R",
+        keys: "C R S",
         desc: "change the selected lines",
         labels: &[],
         sections: &["visual"],
@@ -275,13 +275,22 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Visual(VisualVerb::Comment),
     },
     Binding {
-        keys: "S<c>",
-        desc: "wrap selection in pair",
+        keys: "ms<c>",
+        desc: "wrap the selection in a pair",
         labels: &[],
         sections: &["visual"],
         live: true,
         id: "visual-surround",
         handler: Handler::Visual(VisualVerb::Surround),
+    },
+    Binding {
+        keys: "gm<a>",
+        desc: "set a mark at the cursor, as in Normal",
+        labels: &[],
+        sections: &["visual"],
+        live: true,
+        id: "visual-mark-set",
+        handler: Handler::Leaf(|editor, mark| editor.set_mark(mark)),
     },
     Binding {
         keys: "i<a> a<a>",

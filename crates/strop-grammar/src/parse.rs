@@ -24,6 +24,140 @@ fn count_at(bytes: &[u8], i: &mut usize) -> usize {
     count
 }
 
+/// What follows `m`, read so far.
+enum MatchForm {
+    Incomplete,
+    Invalid,
+    Complete(Target),
+}
+
+/// A surround pair key to wrap with: the table's, or any other
+/// punctuation, which wraps with itself.
+fn wrap_pair(key: char) -> bool {
+    crate::tables::pair(key).is_some() || key.is_ascii_punctuation()
+}
+
+/// A surround pair key to find around the cursor: the table's, or `m`,
+/// the nearest pair of any kind.
+fn find_pair(key: char) -> bool {
+    key == 'm' || crate::tables::pair(key).is_some()
+}
+
+/// The keys after `m`: `m` (the matching bracket), `i` / `a` + object,
+/// `d` + pair, `r` + pair + pair, `s` + motion + pair, `ss` + pair.
+fn match_form(tail: &str) -> MatchForm {
+    let mut chars = tail.chars();
+    let Some(verb) = chars.next() else {
+        return MatchForm::Incomplete;
+    };
+    let mut keys = chars.as_str().chars();
+    let (first, second, third) = (keys.next(), keys.next(), keys.next());
+    match verb {
+        'm' if first.is_none() => MatchForm::Complete(Target::Motion(Motion::MatchPair)),
+        'i' | 'a' => match (first, second) {
+            (None, _) => MatchForm::Incomplete,
+            (Some(key), None) => match crate::tables::object(key) {
+                Some(obj) => MatchForm::Complete(Target::Object {
+                    inner: verb == 'i',
+                    obj,
+                }),
+                None => MatchForm::Invalid,
+            },
+            _ => MatchForm::Invalid,
+        },
+        'd' => match (first, second) {
+            (None, _) => MatchForm::Incomplete,
+            (Some(key), None) if find_pair(key) => MatchForm::Complete(Target::SurroundDelete(key)),
+            _ => MatchForm::Invalid,
+        },
+        'r' => match (first, second, third) {
+            (None, _, _) => MatchForm::Incomplete,
+            (Some(from), _, _) if !find_pair(from) => MatchForm::Invalid,
+            (Some(_), None, _) => MatchForm::Incomplete,
+            (Some(from), Some(to), None) if wrap_pair(to) => {
+                MatchForm::Complete(Target::SurroundChange { from, to })
+            }
+            _ => MatchForm::Invalid,
+        },
+        's' => surround_add(&tail[1..]),
+        _ => MatchForm::Invalid,
+    }
+}
+
+/// `ms` then a motion and a pair, or `s` (the line) and a pair. A key
+/// that can never be a pair, after a complete motion, is refused at once.
+fn surround_add(tail: &str) -> MatchForm {
+    let as_motion = |keys: &str| parse(&format!("y{keys}"));
+    if tail.is_empty() || tail == "s" || matches!(as_motion(tail), Parse::Complete(_)) {
+        return MatchForm::Incomplete;
+    }
+    let Some(ch) = tail.chars().next_back() else {
+        return MatchForm::Incomplete;
+    };
+    let motion = &tail[..tail.len() - ch.len_utf8()];
+    let inner = if motion == "s" {
+        Some(Target::Linewise)
+    } else if let Parse::Complete(command) = as_motion(motion) {
+        Some(command.target)
+    } else {
+        None
+    };
+    match inner {
+        Some(inner) if wrap_pair(ch) => MatchForm::Complete(Target::SurroundAdd {
+            ch,
+            inner: Box::new(inner),
+        }),
+        Some(_) => MatchForm::Invalid,
+        None => match as_motion(tail) {
+            Parse::Incomplete => MatchForm::Incomplete,
+            _ => MatchForm::Invalid,
+        },
+    }
+}
+
+/// Which pair a surround waits for: one to find around the cursor (`md`,
+/// `mr`: the table's pairs and `m`, the nearest), or one to wrap with
+/// (`ms`, `mr(`: the table's pairs and any other punctuation).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairSlot {
+    Find,
+    Wrap,
+}
+
+/// Whether the keys typed after the trie wait for a surround pair, and
+/// which (the pair card's question): `md`, `mr`, `mr(`, `ms` + a motion,
+/// `mss`.
+pub fn expects_pair(keys: &str) -> Option<PairSlot> {
+    let tail = keys.strip_prefix('m')?;
+    let mut chars = tail.chars();
+    let verb = chars.next();
+    let rest = chars.as_str();
+    match verb {
+        Some('d') if rest.is_empty() => Some(PairSlot::Find),
+        Some('r') => {
+            let mut from = rest.chars();
+            match (from.next(), from.next()) {
+                (None, _) => Some(PairSlot::Find),
+                (Some(key), None) if find_pair(key) => Some(PairSlot::Wrap),
+                _ => None,
+            }
+        }
+        Some('s')
+            if !rest.is_empty()
+                && (rest == "s" || matches!(parse(&format!("y{rest}")), Parse::Complete(_))) =>
+        {
+            Some(PairSlot::Wrap)
+        }
+        _ => None,
+    }
+}
+
+/// Whether the keys typed after the trie wait for a text object: `mi`,
+/// `ma` (the object card's question).
+pub fn expects_object(keys: &str) -> bool {
+    matches!(keys, "mi" | "ma")
+}
+
 /// The motions that are fixed key sequences. `None` for a sequence that
 /// is not a motion; `Some(None)` for a prefix of one.
 fn fixed_motion(keys: &[u8]) -> Option<Option<Motion>> {
@@ -153,52 +287,14 @@ pub fn parse(keys: &str) -> Parse {
         return Parse::Incomplete;
     }
 
-    // Surround (sandwich lineage): ds<x> / cs<x><y> / ys<motion><x>.
-    if let (Some(o @ (Op::Delete | Op::Change | Op::Yank)), [b's', ..], None) = (op, rest, force) {
-        let tail = &rest_str[1..];
-        match o {
-            Op::Delete => {
-                let mut cs = tail.chars();
-                let Some(ch) = cs.next() else {
-                    return Parse::Incomplete;
-                };
-                if crate::tables::pair(ch).is_none() || cs.next().is_some() {
-                    return Parse::Invalid;
-                }
-                return complete(Target::SurroundDelete(ch));
-            }
-            Op::Change => {
-                let mut cs = tail.chars();
-                let (Some(from), Some(to)) = (cs.next(), cs.next()) else {
-                    return Parse::Incomplete;
-                };
-                if crate::tables::pair(from).is_none() || crate::tables::pair(to).is_none() {
-                    return Parse::Invalid;
-                }
-                if cs.next().is_some() {
-                    return Parse::Invalid;
-                }
-                return complete(Target::SurroundChange { from, to });
-            }
-            _ => {
-                // ys<motion><char>: the trailing char is the surround;
-                // everything before it must parse as a complete motion/object
-                let Some((ch, ch_len)) = tail.chars().next_back().map(|c| (c, c.len_utf8())) else {
-                    return Parse::Incomplete;
-                };
-                let motion_keys = &tail[..tail.len() - ch_len];
-                if motion_keys.is_empty() || crate::tables::pair(ch).is_none() {
-                    return Parse::Incomplete;
-                }
-                return match parse(&format!("y{motion_keys}")) {
-                    Parse::Complete(sub) => complete(Target::SurroundAdd {
-                        ch,
-                        inner: Box::new(sub.target),
-                    }),
-                    other => other,
-                };
-            }
-        }
+    // The match prefix (pending-key cards RFC §1): mm, mi / ma, and the
+    // surround forms md / mr / ms.
+    if let (None, None, [b'm', ..]) = (op, force, rest) {
+        return match match_form(&rest_str[1..]) {
+            MatchForm::Incomplete => Parse::Incomplete,
+            MatchForm::Invalid => Parse::Invalid,
+            MatchForm::Complete(target) => complete(target),
+        };
     }
 
     // Doubled operator: dd / yy / cc / >> / g?? / gUU / gUgU (linewise).

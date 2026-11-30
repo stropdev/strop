@@ -254,12 +254,12 @@ impl Editor {
         }
     }
 
-    // ---- marks: `m{a}`, `'{a}` / `` `{a} ``, and the marks Vim keeps itself:
+    // ---- marks: `gm{a}`, `'{a}` / `` `{a} ``, and the marks Vim keeps itself:
     // `<` `>` (the last Visual selection), `'` `` ` `` (where the last jump left
     // from), `.` (the last change), `^` (where Insert was last left). Letter
     // marks move with the text (`transact::sync_document`).
 
-    /// `m{a}`: set mark a at the cursor.
+    /// `gm{a}`: set mark a at the cursor.
     pub(crate) fn set_mark(&mut self, mark: char) {
         self.marks.insert(mark, (self.current(), self.head()));
         self.message = format!("mark {mark} set");
@@ -343,6 +343,10 @@ impl Editor {
                 self.place_jump_target();
             }
             Some(_) => self.message = format!("mark {mark} is no longer available"),
+            // a Vim hand that typed `ma` learns the key at the first jump
+            None if mark.is_ascii_alphabetic() => {
+                self.message = format!("mark {mark} not set (gm{mark} sets it)")
+            }
             None => self.message = format!("mark {mark} not set"),
         }
     }

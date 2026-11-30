@@ -86,7 +86,7 @@ fn picker_field_refusals_are_surfaced_never_swallowed() {
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text("qa"); // macros belong to the document surface
     assert!(e.message.contains("record macro"), "{}", e.message);
-    e.feed_text("ds\"");
+    e.feed_text("md\"");
     assert!(e.message.contains("surround"), "{}", e.message);
     e.feed_text(":");
     assert!(e.message.contains("prompt"), "{}", e.message);

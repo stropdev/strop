@@ -194,11 +194,18 @@ impl Walker {
 
     /// The trie position as a card title: `space g`, `ctrl-w`, `g`.
     pub fn prefix_title(&self) -> String {
-        self.path
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join(" ")
+        // a named key is a word (`space g`); single keys run together (`gm`)
+        let mut title = String::new();
+        let mut named = false;
+        for token in &self.path {
+            let name = token.chars().count() > 1;
+            if !title.is_empty() && (named || name) {
+                title.push(' ');
+            }
+            title.push_str(token);
+            named = name;
+        }
+        title
     }
 
     /// The trie position as the which-key renderer's prefix string

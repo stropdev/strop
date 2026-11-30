@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
+use crate::editor::cards::pending_card;
 use crate::editor::input::{Action, Walker};
 use crate::editor::{Editor, Mode};
 use crate::keymap::lookup::{expand, per_key, sections_for};
@@ -95,7 +96,7 @@ fn card_for(prefix: &[String]) -> Option<crate::editor::cards::Card> {
     for token in prefix {
         e.feed(key(token));
     }
-    e.pending_card()
+    pending_card(&e)
 }
 
 /// Every trie prefix the walker can stand on shows a card, unless any
@@ -249,13 +250,13 @@ fn the_object_card_lists_exactly_the_objects() {
 fn an_operator_and_a_visual_object_prefix_have_cards() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.feed_text("d");
-    let card = e.pending_card().expect("an operator card");
+    let card = pending_card(&e).expect("an operator card");
     assert_eq!(card.title, "delete");
     let keys: Vec<&str> = card.rows.iter().map(|row| row.key.as_str()).collect();
     assert_eq!(&keys[..3], &["d", "i", "a"]);
     e.feed_text("<esc>vi");
     assert_eq!(
-        e.pending_card().map(|card| card.title),
+        pending_card(&e).map(|card| card.title),
         Some("inside".into())
     );
 }
@@ -267,7 +268,7 @@ fn the_register_card_lists_live_registers() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
     e.feed_text("\"ayyj\"byy\"");
     assert_eq!(e.walker().display(), "\"");
-    let card = e.pending_card().expect("a register card");
+    let card = pending_card(&e).expect("a register card");
     let row = |name: &str| {
         card.rows
             .iter()
@@ -284,11 +285,47 @@ fn the_register_card_lists_live_registers() {
 fn the_macro_cards_list_recorded_registers() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.feed_text("qwlq@");
-    let card = e.pending_card().expect("a macro card");
+    let card = pending_card(&e).expect("a macro card");
     assert!(
         card.rows
             .iter()
             .any(|row| row.key == "w" && row.label == "l"),
         "{card:?}"
     );
+}
+
+/// Both directions for the pair card: after `md` every listed key (and
+/// `m`, the nearest) completes, and every key that completes is listed;
+/// after `mr(` the pairs and any other punctuation wrap.
+#[test]
+fn the_pair_card_lists_exactly_the_pairs() {
+    let card = card_for(&["m".into(), "d".into()]).expect("a pair card");
+    assert_eq!(card.title, "pair");
+    let listed: BTreeSet<char> = card
+        .rows
+        .iter()
+        .flat_map(|row| row.key.split(' ').filter_map(|k| k.chars().next()))
+        .collect();
+    for b in 0x21u8..0x7f {
+        let c = b as char;
+        let complete = matches!(
+            strop_grammar::parse(&format!("md{c}")),
+            strop_grammar::Parse::Complete(_)
+        );
+        assert_eq!(complete, listed.contains(&c), "md{c}");
+    }
+    let card = card_for(&["m".into(), "r".into(), "(".into()]).expect("a wrap card");
+    assert!(card
+        .rows
+        .iter()
+        .any(|row| row.label.starts_with("other punctuation")));
+    for b in 0x21u8..0x7f {
+        let c = b as char;
+        let complete = matches!(
+            strop_grammar::parse(&format!("mr({c}")),
+            strop_grammar::Parse::Complete(_)
+        );
+        let listed = strop_grammar::pair(c).is_some() || c.is_ascii_punctuation();
+        assert_eq!(complete, listed, "mr({c}");
+    }
 }

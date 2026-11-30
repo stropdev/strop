@@ -2,10 +2,10 @@
 rfc: "2026-11-29-many-selections"
 title: "Make every command act on every selection, and add the selection commands worth borrowing from Helix"
 status: "accepted"
-implementation: "not-started"
+implementation: "partial"
 authors: ["Fable"]
 created: "2026-11-29"
-updated: "2026-11-29"
+updated: "2026-11-30"
 issue: "https://github.com/stropdev/strop/issues/340"
 milestone: "v0.81.0"
 supersedes: []
@@ -151,3 +151,9 @@ Finish line: every row of the problem table has a test that fails on `2e8793d`; 
 
 - 2026-11-29, drafted from the owner's report with one question: Visual `s`.
 - 2026-11-29, **accepted by the owner**, Visual `s` approved: it selects every pattern match inside the selection. The decision reached this record through the coordinating session. Surround is spelled with the `m` forms of the companion RFC.
+- 2026-11-30, **as built** (#343):
+  - `merge_apart` as stated ("two inputs that neither overlap nor share a start are in different output ranges") is false: inputs `(0,10) (1,2) (5,6)` put `(1,2)` and `(5,6)` in one range through `(0,10)`. The smallest true statement is proved instead: an input that starts after every input before it starts, and no earlier than each of them ends, starts a merged range of its own. With `merge_sorted` that is the separation the mutant `merge-touching-joined` breaks. `merge_batch` is proved for every merged range, not only the non-empty ones.
+  - `SelectionSet::normalize` became `SelectionSet::merge` and runs after every change of the set. A merged range keeps the anchor and head of a selection that spans it exactly (the primary's first), else it runs forward. A caret moved by a cascade stays a caret (`Selection::with_head`), so a moved cursor never leaves a stale anchor that a merge would read as a range.
+  - Consequence for `Q`, whose redesign is #354 (v0.82.0): a cursor planted on the primary merges with it at once, so `Q` plants nothing until #354 lands.
+  - The mirrored insert places every endpoint with `offsets` and a binary search over the applied inserts, N log N instead of N².
+

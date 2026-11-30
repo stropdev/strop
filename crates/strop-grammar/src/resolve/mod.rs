@@ -29,7 +29,7 @@ pub use search::literal_from;
 pub use words::{is_keyword, word_run};
 
 use crate::query::{search_backward, search_forward, QueryError};
-use objects::{bracket_pair, quote_pair};
+use objects::surround_pair;
 use walk::Walk;
 
 /// How the far end of a span counts (Vim's `motion_type` + `inclusive`).
@@ -79,6 +79,7 @@ fn object_name(obj: Object) -> String {
         Object::Tag => "tag".into(),
         Object::Quote(q) => q.to_string(),
         Object::Bracket { open, .. } => open.to_string(),
+        Object::Nearest => "nearest pair".into(),
     }
 }
 
@@ -187,20 +188,32 @@ fn resolve_controlled(
             )
         }
         Target::SurroundDelete(ch) | Target::SurroundChange { from: ch, .. } => {
-            let (open, close) = none!(crate::tables::pair(*ch));
-            let (o, c) = if open == close {
-                none!(quote_pair(buf, cursor, open))
-            } else {
-                none!(bracket_pair(buf, cursor, open, close))
-            };
-            (
-                Span {
-                    start: o,
-                    end: c,
-                    kind: Kind::Inclusive,
-                },
-                format!("surround {}", *ch),
-            )
+            let (o, c) = none!(surround_pair(buf, cursor, *ch, count));
+            let delimiter = |at: usize| Range::charwise(at, buf.ceil_boundary(at + 1));
+            return Ok(Some(Resolved {
+                range: Range::charwise(o, buf.ceil_boundary(c + 1)),
+                motion_target: None,
+                origin: o,
+                end_adjusted: false,
+                spec: format!("surround {}", *ch),
+                pair: Some((delimiter(o), delimiter(c))),
+            }));
+        }
+        Target::SurroundAdd { ch, inner } if **inner == Target::Linewise => {
+            // `mss`: the line's text, without its indent or its break
+            let line = buf.line_of(cursor);
+            let (start, end) = (buf.line_start(line), buf.line_end(line));
+            let first = (start..end)
+                .find(|&at| !matches!(buf.byte(at), b' ' | b'\t'))
+                .unwrap_or(end);
+            return Ok(Some(Resolved {
+                range: Range::charwise(first, end),
+                motion_target: None,
+                origin: first,
+                end_adjusted: false,
+                spec: format!("surround the line with {}", *ch),
+                pair: Some((Range::charwise(first, first), Range::charwise(end, end))),
+            }));
         }
         Target::SurroundAdd { ch, inner } => {
             // resolve the inner motion as if yanked, then wrap its range
@@ -218,6 +231,8 @@ fn resolve_controlled(
                 *ch,
                 resolved.range.len()
             );
+            let (start, end) = (resolved.range.start, resolved.range.end);
+            resolved.pair = Some((Range::charwise(start, start), Range::charwise(end, end)));
             return Ok(Some(resolved));
         }
         Target::Motion(m) => {
@@ -249,6 +264,7 @@ fn resolve_controlled(
             origin,
             end_adjusted,
             spec,
+            pair: None,
         }));
     };
     if cmd.force == Some(Force::Blockwise) {
@@ -291,6 +307,7 @@ fn resolve_controlled(
         origin,
         end_adjusted,
         spec,
+        pair: None,
     }))
 }
 

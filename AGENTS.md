@@ -11,7 +11,13 @@ legacy IDs in that registry. These rules govern any agent or human working in th
    patterns keep Vim's syntax but are matched by Rust's regex engine, for speed.
    Back-references in a pattern are refused, and the listed divergences in `strop compat`
    (empty-first alternatives, the Unicode word class, Unicode case folding) are the whole
-   exception; a difference from Neovim outside that list is still a bug.
+   of that exception. A second stated exception: two keys follow Helix. `m` is the match
+   prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` jumps to the
+   matching bracket, `mi` `ma` select inside and around an object); a mark is set with
+   `gm{a-z}` and `'` and `` ` `` jump to it as in Vim. Visual `s` selects every match of
+   a pattern inside the selection; `c` changes it, as in Vim. Both are listed under
+   Reassigned in `strop compat` with the Neovim meaning and where it went. A difference
+   from Neovim outside the listed exceptions is still a bug.
 2. **The preview cannot lie**: preview and execute consume the same pure resolver in
    `strop-grammar`. Never special-case the preview.
 3. **Async invariant**: input→render never crosses an `await`. Data sources (rg, git,

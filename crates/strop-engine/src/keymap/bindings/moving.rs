@@ -337,8 +337,8 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Leaf(|e, _| e.jump_hunk_pub(false)),
     },
     Binding {
-        keys: "m<a>",
-        desc: "set mark at cursor",
+        keys: "gm<a>",
+        desc: "set mark at cursor (Vim's m; ' and ` jump to it)",
         labels: &[],
         sections: &["moving"],
         live: true,

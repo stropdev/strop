@@ -18,14 +18,14 @@
   18  │   │   Self { chip, dirty: path.exists(), line }                                             
   19  │   }                                                                                         
   20  }                                                                                             
-~                          ╭ inside ────────────────────────────────────╮                           
-~                          │  w  word                 `  backticks      │                           
-~                          │  W  WORD             ( ) b  parentheses    │                           
-~                          │  p  paragraph          [ ]  brackets       │                           
-~                          │  t  tag              { } B  braces         │                           
-~                          │  "  double quotes      < >  angle brackets │                           
-~                          │  '  single quotes                          │                           
-~                          ╰────────────────────────────────────────────╯                           
+~                         ╭ inside ──────────────────────────────────────╮                          
+~                         │  w  word                 `  backticks        │                          
+~                         │  W  WORD             ( ) b  parentheses      │                          
+~                         │  p  paragraph          [ ]  brackets         │                          
+~                         │  t  tag              { } B  braces           │                          
+~                         │  "  double quotes      < >  angle brackets   │                          
+~                         │  '  single quotes        m  the nearest pair │                          
+~                         ╰──────────────────────────────────────────────╯                          
 ~                                                                                                   
  PENDING    src/render/statusline.rs                                          di          5%   1:1  
 
@@ -49,13 +49,13 @@
  17: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 4:#8ecdb8/#15171c 1:#e6e1d6/#15171c 1:#9da3af/#15171c 5:#e6e1d6/#15171c 1:#9da3af/#15171c 6:#e6e1d6/#15171c 1:#9da3af/#15171c 5:#e6e1d6/#15171c 1:#9da3af/#15171c 6:#e6e1d6/#15171c 3:#9da3af/#15171c 6:#e6e1d6/#15171c 1:#9da3af/#15171c 44:reset/#15171c 1:reset/reset
  18: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#9da3af/#15171c 88:reset/#15171c 1:reset/reset
  19: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#9da3af/#15171c 92:reset/#15171c 1:reset/reset
- 20: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 8:#e6e1d6/#1c1f25+b 37:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 21: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 5:#e6e1d6/#1c1f25 12:reset/#1c1f25 7:#e8a848/#23272f+b 10:#e6e1d6/#1c1f25 6:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 22: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 5:#e6e1d6/#1c1f25 12:reset/#1c1f25 7:#e8a848/#23272f+b 12:#e6e1d6/#1c1f25 4:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 23: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 10:#e6e1d6/#1c1f25 7:reset/#1c1f25 7:#e8a848/#23272f+b 9:#e6e1d6/#1c1f25 7:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 24: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 4:#e6e1d6/#1c1f25 13:reset/#1c1f25 7:#e8a848/#23272f+b 7:#e6e1d6/#1c1f25 9:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 25: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 14:#e6e1d6/#1c1f25 3:reset/#1c1f25 7:#e8a848/#23272f+b 15:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 26: 1:#4a5160/#15171c 26:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 14:#e6e1d6/#1c1f25 26:reset/#1c1f25 1:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
- 27: 1:#4a5160/#15171c 26:reset/#15171c 46:#858c9a/#1c1f25 26:reset/#15171c 1:reset/reset
+ 20: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 8:#e6e1d6/#1c1f25+b 39:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 21: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 5:#e6e1d6/#1c1f25 12:reset/#1c1f25 7:#e8a848/#23272f+b 10:#e6e1d6/#1c1f25 8:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 22: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 5:#e6e1d6/#1c1f25 12:reset/#1c1f25 7:#e8a848/#23272f+b 12:#e6e1d6/#1c1f25 6:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 23: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 10:#e6e1d6/#1c1f25 7:reset/#1c1f25 7:#e8a848/#23272f+b 9:#e6e1d6/#1c1f25 9:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 24: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 4:#e6e1d6/#1c1f25 13:reset/#1c1f25 7:#e8a848/#23272f+b 7:#e6e1d6/#1c1f25 11:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 25: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 14:#e6e1d6/#1c1f25 3:reset/#1c1f25 7:#e8a848/#23272f+b 15:#e6e1d6/#1c1f25 3:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 26: 1:#4a5160/#15171c 25:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 14:#e6e1d6/#1c1f25 3:reset/#1c1f25 7:#e8a848/#23272f+b 17:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
+ 27: 1:#4a5160/#15171c 25:reset/#15171c 48:#858c9a/#1c1f25 25:reset/#15171c 1:reset/reset
  28: 1:#4a5160/#15171c 98:reset/#15171c 1:reset/reset
  29: 10:#15171c/#e8a848+b 2:reset/#1c1f25 11:#a8adb8/#1c1f25 13:#e6e1d6/#1c1f25 42:reset/#1c1f25 2:#e8a848/#1c1f25 8:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

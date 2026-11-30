@@ -16,6 +16,11 @@
 //! in `divergences::KNOWN` with a reason — the list is capped, and a
 //! listed case that agrees again fails the run.
 //!
+//! Two keys follow Helix (AGENTS.md doctrine 1), so a corpus names them
+//! and each side spells its own: `<mark>` is Neovim's `m` (set a mark) and
+//! strop's `gm`; `<match>` is Neovim's `%` and strop's `mm`. The mark cases
+//! keep diffing against Neovim instead of joining the divergence list.
+//!
 //! Skips (with a notice) when nvim is absent; `STROP_REQUIRE_NVIM=1`
 //! turns that skip into a failure — the docker gate installs nvim and
 //! sets it, so CI always runs this. `DIFF_ONLY=substring` runs only the
@@ -121,6 +126,9 @@ fn token(text: &str) -> Option<(&'static [u8], usize)> {
         "end" => b"\x80@7",
         "delete" => b"\x80kD",
         "s-tab" => b"\x80kB",
+        // the keys strop spells its own way (`strop_keys`)
+        "mark" => b"m",
+        "match" => b"%",
         control if control.len() == 3 && control.starts_with("c-") => {
             let key = control.as_bytes()[2];
             if !key.is_ascii_lowercase() {
@@ -262,7 +270,14 @@ fn is_crlf(text: &str) -> bool {
     text.contains("\r\n") && text.matches('\n').count() == text.matches("\r\n").count()
 }
 
+/// A corpus key sequence as strop spells it: marks are set with `gm`, and
+/// `mm` is the matching bracket (pending-key cards RFC §1).
+fn strop_keys(keys: &str) -> String {
+    keys.replace("<mark>", "gm").replace("<match>", "mm")
+}
+
 fn strop_state(text: &str, keys: &str, dir: &std::path::Path) -> Result<State, String> {
+    let keys = strop_keys(keys);
     let crlf = is_crlf(text);
     let file = dir.join("fixture.txt");
     std::fs::write(&file, text).unwrap();
