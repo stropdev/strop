@@ -1,0 +1,37 @@
+   1  int                                                                       
+   2  main (int argc, char **argv)                                              
+   3  {                                                                         
+   4    if (argc > 1)                                                           
+   5      {                                                                     
+   6        puts (argv[1]);                                                     
+   7        if (argc > 2)                                                       
+   8          {                                                                 
+   9            puts (argv[2]);                                                 
+  10            if (argc > 3)                                                   
+  11              puts (argv[3]);                                               
+  12          }                                                                 
+  13      }                                                                     
+  14    return 0;                                                               
+  15  }                                                                         
+~                                                                               
+~                                                                               
+  NORMAL    main.c                                        Spaces:2    6%   1:1  
+
+  0: 1:#858c9a/#1b1e24+b 5:#e8a848/#1b1e24 3:#e6e1d6/#1b1e24 70:#1b1e24/#1b1e24 1:reset/reset
+  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 28:#e6e1d6/#15171c 45:reset/#15171c 1:reset/reset
+  2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#e6e1d6/#15171c 72:reset/#15171c 1:reset/reset
+  3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 15:#e6e1d6/#15171c 58:reset/#15171c 1:reset/reset
+  4: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 5:#e6e1d6/#15171c 68:reset/#15171c 1:reset/reset
+  5: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 21:#e6e1d6/#15171c 52:reset/#15171c 1:reset/reset
+  6: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 19:#e6e1d6/#15171c 54:reset/#15171c 1:reset/reset
+  7: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 9:#e6e1d6/#15171c 64:reset/#15171c 1:reset/reset
+  8: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 25:#e6e1d6/#15171c 48:reset/#15171c 1:reset/reset
+  9: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 23:#e6e1d6/#15171c 50:reset/#15171c 1:reset/reset
+ 10: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 27:#e6e1d6/#15171c 46:reset/#15171c 1:reset/reset
+ 11: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 9:#e6e1d6/#15171c 64:reset/#15171c 1:reset/reset
+ 12: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 5:#e6e1d6/#15171c 68:reset/#15171c 1:reset/reset
+ 13: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 11:#e6e1d6/#15171c 62:reset/#15171c 1:reset/reset
+ 14: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#e6e1d6/#15171c 72:reset/#15171c 1:reset/reset
+ 15: 1:#4a5160/#15171c 78:reset/#15171c 1:reset/reset
+ 16: 1:#4a5160/#15171c 78:reset/#15171c 1:reset/reset
+ 17: 10:#15171c/#e8a848+b 2:reset/#1c1f25 6:#e6e1d6/#1c1f25 40:reset/#1c1f25 8:#858c9a/#1c1f25 2:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

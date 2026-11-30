@@ -106,7 +106,7 @@ impl Editor {
             .byte_slice(start..self.buf().line_end(line));
         let relative = byte.saturating_sub(start);
         let mut end = DisplayColumn::new(0);
-        for (span, cluster) in RopeGraphemes::new(slice, self.cur_indent().width) {
+        for (span, cluster) in RopeGraphemes::new(slice, self.cur_indent().tab) {
             end = span.cell + span.width;
             if relative < span.byte + cluster.len() {
                 return (span.cell, span.cell + span.width.max(1));
@@ -172,7 +172,7 @@ impl Editor {
         let limit = rect.right_cell.map(|right| right + 1);
         let mut row_end = DisplayColumn::new(0);
         let text = self.buf().text().byte_slice(start..end);
-        for (span, cluster) in RopeGraphemes::new(text, self.cur_indent().width) {
+        for (span, cluster) in RopeGraphemes::new(text, self.cur_indent().tab) {
             if limit.is_some_and(|right| span.cell >= right) {
                 break;
             }
@@ -261,7 +261,7 @@ impl Editor {
         let byte = self.buf().byte_at_cell(
             line,
             column,
-            self.cur_indent().width,
+            self.cur_indent().tab,
             self.mode != Mode::Normal,
         );
         self.set_head(byte);
@@ -337,7 +337,7 @@ impl Editor {
         let mut width = DisplayColumn::new(0);
         for (span, cluster) in RopeGraphemes::new(
             self.buf().text().byte_slice(start..end),
-            self.cur_indent().width,
+            self.cur_indent().tab,
         ) {
             if span.cell == column {
                 return Some(Replacement::new(

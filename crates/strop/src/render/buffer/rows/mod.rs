@@ -134,7 +134,7 @@ pub(super) fn render_pane(
     };
     // 0051 R08: the fixed margins measure with the viewed document's
     // resolved width too — one setting, no render-side config shortcut.
-    let margin_tab = editor.doc(view.doc).indent.width.max(1);
+    let margin_tab = editor.doc(view.doc).indent.tab.max(1);
     let fixed_view = PaneView {
         hscroll: DisplayColumn::new(0),
         ..*view

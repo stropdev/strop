@@ -300,6 +300,8 @@ impl Editor {
             self.git_work_saved(key.document);
         }
         if renamed {
+            // a first save or :saveas may change the language row
+            self.resolve_indent_for(key.document);
             self.lsp_close_document(key.document);
             if !self.docs.is_empty() && self.current() == key.document {
                 self.lsp_attach_document(self.current());

@@ -153,7 +153,7 @@ pub(crate) fn caret_position(
     if row >= usize::from(area.height) {
         return None;
     }
-    let column = buf.try_cell_col_with_tab(byte, editor.indentation_at(doc, byte).width)?;
+    let column = buf.try_cell_col_with_tab(byte, editor.indentation_at(doc, byte).tab)?;
     let relative = column.get().checked_sub(origin.get())?;
     let col = editor.left_inset(doc).checked_add(relative)?;
     if col >= usize::from(area.width) {

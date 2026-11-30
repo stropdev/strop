@@ -20,6 +20,44 @@ impl Editor {
         self.doc(source).indent
     }
 
+    /// Shift one line's indentation by `amount` columns, as Vim's
+    /// `shift_line` does: measure the leading blanks with the tab width
+    /// (`strop_kernel::indent::reach`), add or remove the columns, and write
+    /// the indentation back in the document's style (`layout`). An empty
+    /// line gets no indent.
+    pub(crate) fn shift_line(&mut self, line: usize, right: bool, amount: usize) {
+        use strop_kernel::indent::{layout, reach};
+        let start = self.buf().line_start(line);
+        let end = self.buf().line_end(line);
+        if right && end == start {
+            return;
+        }
+        let indent = self.cur_indent();
+        let mut blanks = Vec::new();
+        while start + blanks.len() < end {
+            match self.buf().byte(start + blanks.len()) {
+                byte @ (b' ' | b'\t') => blanks.push(byte),
+                _ => break,
+            }
+        }
+        let columns = |width: usize| u32::try_from(width).unwrap_or(u32::MAX);
+        let tab = columns(indent.tab);
+        let reached = reach(&blanks, tab);
+        let target = if right {
+            reached.saturating_add(columns(amount))
+        } else {
+            reached.saturating_sub(columns(amount))
+        };
+        let lead = layout(target, tab, indent.style.kernel());
+        let mut replacement = "\t".repeat(lead.tabs as usize);
+        replacement.push_str(&" ".repeat(lead.spaces as usize));
+        if replacement.as_bytes() != blanks.as_slice() {
+            self.buf_mut()
+                .delete(strop_core::Range::charwise(start, start + blanks.len()));
+            self.buf_mut().insert(start, &replacement);
+        }
+    }
+
     pub fn tab_width_for_location(&self, location: &strop_workspace::ResourceLocation) -> usize {
         let Ok(target) = crate::files::FileTarget::from_location(location) else {
             return self.config.tab_size;
@@ -27,7 +65,7 @@ impl Editor {
         self.docs
             .iter()
             .find(|(_, document)| document.matches_target(&target))
-            .map_or(self.config.tab_size, |(_, document)| document.indent.width)
+            .map_or(self.config.tab_size, |(_, document)| document.indent.tab)
     }
 
     fn indent_target_at(
@@ -246,6 +284,9 @@ impl Editor {
             return;
         };
         doc.indent_override.width = width;
+        if width.is_none() {
+            doc.redetect_indent();
+        }
         self.resolve_indent_for(document);
         self.message = self.indent_status(document);
     }
@@ -260,6 +301,9 @@ impl Editor {
             return;
         };
         doc.indent_override.style = style;
+        if style.is_none() {
+            doc.redetect_indent();
+        }
         self.resolve_indent_for(document);
         self.message = self.indent_status(document);
     }

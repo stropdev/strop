@@ -9,8 +9,10 @@
 //! `critique` (the everyday sequences of plan 0091 §2), `keys` (what
 //! plan 0095 added), `ex` (the commands), `cmdline` (the line's own keys,
 //! plan 0110), `generated` (each operator × each motion or text object ×
-//! count × Normal, Visual and dot-repeat), `windows` (plan 0104) and
-//! `tabs` (plan 0113).
+//! count × Normal, Visual and dot-repeat), `windows` (plan 0104), `tabs`
+//! (plan 0113) and `widths` (the indent detection RFC: a file indented by
+//! two spaces that stores eight columns as a tab, under `shiftwidth=2
+//! tabstop=8`).
 //!
 //! Deviations are bugs by doctrine (0001 pillar 1). Intended ones live
 //! in `divergences::KNOWN` with a reason — the list is capped, and a
@@ -39,16 +41,25 @@ mod generated;
 mod hand;
 mod keys;
 mod tabs;
+mod widths;
 mod windows;
 
 /// A written case: name, initial buffer text, strop-token keys.
 type Case = (&'static str, &'static str, &'static str);
 
+/// The Neovim options a case runs under unless it says otherwise. Neovim
+/// detects nothing, so strop runs these cases with `indent_detect = false`:
+/// spaces, indent width and tab width 4, whatever the fixture's text shows.
+pub const OPTIONS: &str = "shiftwidth=4 tabstop=4 expandtab";
+
 /// One case as the runner sees it; generated cases own their strings.
+/// `vim` is the `:set` line Neovim runs it under; strop reads the same
+/// widths from the text (the indent detection RFC).
 pub struct Run {
     pub name: String,
     pub text: String,
     pub keys: String,
+    pub vim: &'static str,
 }
 
 fn corpus() -> Vec<Run> {
@@ -59,6 +70,7 @@ fn corpus() -> Vec<Run> {
                 name: format!("{prefix}{name}"),
                 text: (*text).to_owned(),
                 keys: (*keys).to_owned(),
+                vim: OPTIONS,
             })
             .collect()
     };
@@ -67,6 +79,7 @@ fn corpus() -> Vec<Run> {
         name: format!("critique/{name}"),
         text: critique::TEXT.to_owned(),
         keys: (*keys).to_owned(),
+        vim: OPTIONS,
     }));
     runs.extend(written("keys/", keys::CASES));
     runs.extend(written("ex/", ex::CASES));
@@ -74,6 +87,7 @@ fn corpus() -> Vec<Run> {
     runs.extend(generated::cases());
     runs.extend(windows::cases());
     runs.extend(tabs::cases());
+    runs.extend(widths::cases());
     runs
 }
 
@@ -186,7 +200,7 @@ fn hermetic(command: &mut Command, dir: &std::path::Path) {
 }
 
 /// Neovim's answer, or why there is none (a hung or failed oracle).
-fn nvim_state(text: &str, keys: &str, dir: &std::path::Path) -> Result<State, String> {
+fn nvim_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Result<State, String> {
     let file = dir.join("fixture.txt");
     std::fs::write(&file, text).unwrap();
     std::fs::write(dir.join("keys.bin"), keys_to_bytes(keys)).unwrap();
@@ -204,11 +218,10 @@ fn nvim_state(text: &str, keys: &str, dir: &std::path::Path) -> Result<State, St
         .args(["10", "nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n"])
         .args([
             "+set noswapfile",
-            // Strop uses its four-cell indent width to display literal tabs too.
-            "+set shiftwidth=4 tabstop=4 expandtab",
             "+set splitbelow splitright",
             "+source win.vim",
         ])
+        .arg(format!("+set {vim}"))
         .arg(format!("+{driver}"))
         .arg(format!("+{dump}"))
         .arg("+qa!")
@@ -276,9 +289,14 @@ fn strop_keys(keys: &str) -> String {
     keys.replace("<mark>", "gm").replace("<match>", "mm")
 }
 
-fn strop_state(text: &str, keys: &str, dir: &std::path::Path) -> Result<State, String> {
+fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Result<State, String> {
     let keys = strop_keys(keys);
     let crlf = is_crlf(text);
+    if vim == OPTIONS {
+        let config = dir.join("config/strop");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::write(config.join("config.toml"), "indent_detect = false\n").unwrap();
+    }
     let file = dir.join("fixture.txt");
     std::fs::write(&file, text).unwrap();
     let script = dir.join("script.strop");
@@ -360,8 +378,8 @@ fn divergence(run: &Run, scratch: &std::path::Path) -> Option<String> {
     let nvim_dir = dir.path().join("nvim");
     std::fs::create_dir_all(&strop_dir).unwrap();
     std::fs::create_dir_all(&nvim_dir).unwrap();
-    let nvim = nvim_state(&run.text, &run.keys, &nvim_dir);
-    let strop = strop_state(&run.text, &run.keys, &strop_dir);
+    let nvim = nvim_state(&run.text, &run.keys, run.vim, &nvim_dir);
+    let strop = strop_state(&run.text, &run.keys, run.vim, &strop_dir);
     if nvim.is_ok() && nvim == strop {
         return None;
     }

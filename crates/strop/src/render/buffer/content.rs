@@ -37,7 +37,7 @@ pub(super) fn paint_content(
         start,
         cursor_line: cur_line,
     } = at;
-    let tab = editor.indentation_at(view.doc, start).width.max(1);
+    let tab = editor.indentation_at(view.doc, start).tab.max(1);
     let buf = &editor.doc(view.doc).buf;
     scratch.clear();
     let source = if style.decorations.is_empty() {

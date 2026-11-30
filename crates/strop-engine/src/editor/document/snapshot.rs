@@ -117,6 +117,7 @@ impl Editor {
             doc.buf.mark_clean();
             doc.external_change = false;
             doc.redetect_syntax();
+            doc.redetect_indent();
             let revision = doc.buf.revision();
             if let Some(draft) = doc
                 .directory_metadata_mut()
@@ -125,6 +126,7 @@ impl Editor {
                 draft.revision = revision;
             }
         }
+        self.resolve_indent_for(document);
         for (index, old_top) in views {
             self.panes[index].view_top = after.byte_to_line(position(old_top));
         }

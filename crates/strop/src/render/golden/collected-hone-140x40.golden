@@ -37,7 +37,7 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
  › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                                                                             
-  NORMAL    collection: search modeline                                                                                          32%   8:5  
+  NORMAL    collection: search modeline                                                                               Spaces:2   32%   8:5  
 
   0: 6:reset/#15171c 15:#e6e1d6/#15171c+b 20:#a8adb8/#15171c 98:reset/#15171c 1:reset/reset
   1: 139:reset/#15171c 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
  37: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
  38: 3:#e6e1d6/#1c1f25+b 60:#e6e1d6/#1c1f25 77:reset/#1c1f25
- 39: 10:#15171c/#e8a848+b 2:reset/#1c1f25 27:#e6e1d6/#1c1f25 89:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25
+ 39: 10:#15171c/#e8a848+b 2:reset/#1c1f25 27:#e6e1d6/#1c1f25 79:reset/#1c1f25 8:#858c9a/#1c1f25 2:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

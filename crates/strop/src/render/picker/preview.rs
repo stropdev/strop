@@ -33,7 +33,7 @@ pub(super) fn render_preview(editor: &Editor, t: &Tokens, frame: &mut Frame, are
             let Some(doc) = editor.document(document) else {
                 return;
             };
-            let tab = doc.indent.width;
+            let tab = doc.indent.tab;
             let rope = doc.buf.snapshot();
             if let Err(message) = matched {
                 vec![Line::from(message)]

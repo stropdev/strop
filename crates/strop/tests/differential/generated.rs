@@ -251,6 +251,7 @@ fn display_cases() -> Vec<Run> {
             name: format!("display/{name}"),
             text: text.to_owned(),
             keys: keys.to_owned(),
+            vim: super::OPTIONS,
         })
         .collect()
 }
@@ -266,6 +267,7 @@ pub fn cases() -> Vec<Run> {
                     name: format!("gen/{fixture}@{line}:{column}/{mode}/{label}"),
                     text: text.to_owned(),
                     keys: format!("{place}{keys}"),
+                    vim: super::OPTIONS,
                 });
             };
             for (op_index, (op, visual_op, after)) in OPERATORS.iter().enumerate() {

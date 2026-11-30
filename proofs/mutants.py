@@ -403,6 +403,65 @@ MUTANTS = (
            "    if line < last {\n        line\n    } else {\n        last\n    }\n",
            "    let _ = last;\n    line\n",
            ("Strop.Kernel.sign_row_spec",)),
+    # indent detection RFC: a lone tab-led line no longer decides
+    Mutant("indent-tabs-need-two", "indent.rs",
+           "        } else {\n            Verdict::Tabs\n        };\n    }\n    let w = width(t);",
+           "        } else if t.tab_led >= 2 {\n            Verdict::Tabs\n        } else {\n"
+           "            Verdict::Unknown\n        };\n    }\n    let w = width(t);",
+           ("Strop.Kernel.Indent.verdict_tabs_only", "Strop.Kernel.Indent.verdict_from_width")),
+    # no indented line reads as tabs
+    Mutant("indent-no-evidence-tabs", "indent.rs",
+           "        return if t.tab_led == 0 {\n            Verdict::Unknown",
+           "        return if t.tab_led == 0 {\n            Verdict::Tabs",
+           ("Strop.Kernel.Indent.verdict_no_evidence",)),
+    # a width needs no line that steps by it
+    Mutant("indent-unwitnessed-width", "indent.rs",
+           "if t.steps[k] >= 1 && 5 * (t.off[k] as u64)", "if 5 * (t.off[k] as u64)",
+           ("Strop.Kernel.Indent.width_witnessed", "Strop.Kernel.Indent.width_widest")),
+    # half the space-led lines on the grid suffice
+    Mutant("indent-coverage-half", "indent.rs",
+           "5 * (t.off[k] as u64) <= t.space_led as u64", "2 * (t.off[k] as u64) <= t.space_led as u64",
+           ("Strop.Kernel.Indent.width_witnessed",)),
+    # the narrowest fitting width wins
+    Mutant("indent-narrowest-first", "indent.rs",
+           "    let mut k = 0;\n    while found == 0 && k < 4 {\n"
+           "        if t.steps[k] >= 1 && 5 * (t.off[k] as u64) <= t.space_led as u64 {\n"
+           "            found = WIDTHS[k];\n        }\n        k += 1;\n    }",
+           "    let mut k = 4;\n    while found == 0 && k > 0 {\n        k -= 1;\n"
+           "        if t.steps[k] >= 1 && 5 * (t.off[k] as u64) <= t.space_led as u64 {\n"
+           "            found = WIDTHS[k];\n        }\n    }",
+           ("Strop.Kernel.Indent.width_widest", "Strop.Kernel.Indent.width_witnessed")),
+    # tabs win on any majority
+    Mutant("indent-any-tab-majority", "indent.rs",
+           "    } else if tabs >= 2 * spaces {", "    } else if tabs >= spaces {",
+           ("Strop.Kernel.Indent.verdict_mixed_majority",)),
+    # a line with one space counts as space-led
+    Mutant("indent-one-space-leads", "indent.rs",
+           "    } else if line.spaces >= 2 {", "    } else if line.spaces >= 1 {",
+           ("Strop.Kernel.Indent.count_line_ok",)),
+    # a later source overrides an earlier one
+    Mutant("indent-last-say-wins", "indent.rs",
+           "    if from == n {\n        if let Some(value) = say {",
+           "    if from <= n {\n        if let Some(value) = say {",
+           ("Strop.Kernel.Indent.first_taken",)),
+    # a tab style keeps the indent width a source named
+    Mutant("indent-tabs-keep-width", "indent.rs",
+           "        width = tab;\n        width_from = tab_from;", "        width_from = tab_from;",
+           ("Strop.Kernel.Indent.finish_tabs_one_width",)),
+    # a tab advances a whole tab width wherever it starts, not to the next stop
+    Mutant("indent-tab-fixed-advance", "indent.rs",
+           "            column = column.saturating_add(tab - column % tab);",
+           "            column = column.saturating_add(tab);",
+           ("Strop.Kernel.Indent.reach_spec",)),
+    # a tab layout drops the columns past its last tab stop
+    Mutant("indent-layout-drops-remainder", "indent.rs",
+           "            spaces: columns % tab,", "            spaces: 0,",
+           ("Strop.Kernel.Indent.layout_reach",)),
+    # widths reach the buffer unclamped
+    Mutant("indent-unclamped", "indent.rs",
+           "    if width == 0 {\n        1\n    } else if width > 16 {\n        16\n    } else {\n        width\n    }",
+           "    width",
+           ("Strop.Kernel.Indent.clamp_spec", "Strop.Kernel.Indent.finish_bounds")),
 )
 
 
@@ -707,6 +766,21 @@ PAIRED = (
            lean=(Patch("Kernel/EditSpan.lean",
                        "max (min (min (mapSpec (b - 1) s e ne + 1) Usize.max) (mapSpec b s e ne)) (mapSpec a s e ne))",
                        "max (min (mapSpec (b - 1) s e ne + 1) Usize.max) (mapSpec a s e ne))"),)),
+    # a step counted in either direction, with the model updated to match: a
+    # dedent of a uniform file's width-k blocks reads as a wider width
+    Mutant("indent-steps-count-dedents", "indent.rs",
+           "    line.spaces.saturating_sub(before.spaces)\n}",
+           "    if line.spaces > before.spaces {\n        line.spaces - before.spaces\n"
+           "    } else {\n        before.spaces - line.spaces\n    }\n}",
+           ("Strop.Kernel.Indent.uniform_rise", "Strop.Kernel.Indent.rise_eq"),
+           lean=(Patch("Kernel/Indent.lean",
+                       "  else b.spaces.val - a.spaces.val",
+                       "  else if a.spaces.val < b.spaces.val then b.spaces.val - a.spaces.val\n"
+                       "  else a.spaces.val - b.spaces.val"),
+                 # the bridge follows the code: two checked subtractions
+                 Patch("Kernel/Indent.lean",
+                       "  split_ifs <;> simp_all [u32_saturating_sub_val]",
+                       "  split_ifs <;> step* <;> simp_all <;> scalar_tac"))),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`
