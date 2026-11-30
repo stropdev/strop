@@ -383,6 +383,17 @@ MUTANTS = (
            "        out[k] = edit.0.saturating_add(added).saturating_sub(removed);\n",
            "        out[k] = edit.0.saturating_add(added);\n",
            ("Strop.Kernel.offsets_loop_spec",)),
+    # many-selections RFC §4: a register with more pieces than cursors still
+    # puts the whole text at each
+    Mutant("piece-more-pieces-split", "selections.rs",
+           "    if pieces == cursors && k < cursors {\n",
+           "    if pieces >= cursors && k < cursors {\n",
+           ("Strop.Kernel.piece_whole",)),
+    # each cursor puts its own piece, not the first one
+    Mutant("piece-always-first", "selections.rs",
+           "        Some(k)\n",
+           "        Some(0)\n",
+           ("Strop.Kernel.piece_own",)),
     # the current tab page keeps its name on a short row
     Mutant("tabline-current-unnamed", "tabline.rs",
            "    !fit.short || index == current\n",

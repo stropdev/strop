@@ -13,7 +13,9 @@ Theorems over the Aeneas translation of `strop_kernel::selections::offsets`.
   the edits before it added minus what they removed) and `offsets_agrees`
   (that is exactly where `map_through_edits` takes the start through the
   edits before it, journaled back to front: the per-cursor fold the
-  mirrored insert ran).
+  mirrored insert ran), and `offsets_landing` (a point any distance past an
+  edit's start moves with it: where a command run at each cursor, last
+  first, leaves each cursor).
 -/
 
 open Aeneas Aeneas.Std Result
@@ -311,6 +313,62 @@ theorem offsets_agrees (edits : Slice (Usize × Usize × Usize)) (out : Slice Us
     have := hfit i hi
     omega
   apply WP.spec_mono (map_through_edits_composition edits.val[i].1 journal (by rw [hj]; exact hc) hbound)
+  intro r hr
+  rw [hj, directMap_after _ _ hc hbefore, sum_deltas _ hwf] at hr
+  omega
+
+/-- A cursor any distance past an edit's start moves with it: a point `p` at
+or after edit `i`'s start, taken by `map_through_edits` through the edits
+before it journaled back to front, lands as far past the start `offsets`
+writes for edit `i`. A command run at each cursor, last first, places every
+cursor this way: its landing in its own run, moved by the runs before it.
+`hp` says the point plus what the batch writes stays below the platform
+bound, as offsets into one buffer do. -/
+theorem offsets_landing (edits : Slice (Usize × Usize × Usize)) (out : Slice Usize)
+    (hchain : Chain3 (edits.val.map newEnd))
+    (hfit : ∀ i (hi : i < edits.val.length),
+      edits.val[i].1.val + (edits.val.map (fun e => e.1.val + e.2.2.val)).sum ≤ Usize.max) :
+    selections.offsets edits out ⦃ o =>
+      ∀ i (hi : i < edits.val.length) (ho : i < o.val.length) (p : Usize)
+        (journal : Slice (Usize × Usize × Usize)),
+        edits.val[i].1.val ≤ p.val →
+        p.val + (edits.val.map (fun e => e.1.val + e.2.2.val)).sum ≤ Usize.max →
+        journal.val.reverse.map extent = (edits.val.take i).map newEnd →
+        editmap.map_through_edits p journal ⦃ r =>
+          r.val = o.val[i].val + (p.val - edits.val[i].1.val) ⦄ ⦄ := by
+  apply WP.spec_mono (offsets_total edits out)
+  intro o ⟨ _, ho' ⟩ i hi hio p journal hstart hp hj
+  have ho := satOffset_eq edits hchain hfit i hi
+  rw [← ho' i hi hio] at ho
+  have hsplit : edits.val = edits.val.take i ++ edits.val[i] :: edits.val.drop (i + 1) := by
+    simp
+  have hc : Chain3 ((edits.val.take i).map newEnd) := by
+    rw [← map_newEnd_take]
+    apply chain3_append_left _ ((edits.val.map newEnd).drop i)
+    rw [List.take_append_drop]; exact hchain
+  have hbefore : ∀ x ∈ (edits.val.take i).map newEnd, x.2.1 ≤ p.val := by
+    intro x hx
+    have := chain3_before _ (newEnd edits.val[i]) ((edits.val.drop (i + 1)).map newEnd)
+      (by rw [← List.map_cons, ← List.map_append, ← hsplit]; exact hchain) x hx
+    simp only [newEnd] at this
+    omega
+  have hwf : ∀ x ∈ edits.val.take i, x.1.val ≤ x.2.1.val := by
+    intro x hx
+    exact chain3_wf _ hc (newEnd x) (List.mem_map_of_mem hx)
+  -- the journal's new ends sum to the batch's, so the point never saturates
+  have hbound : p.val + (journal.val.map (fun e => e.2.2.val)).sum ≤ Usize.max := by
+    have hsum : (journal.val.map (fun e => e.2.2.val)).sum =
+        ((edits.val.take i).map (fun e => e.1.val + e.2.2.val)).sum := by
+      have := congrArg (fun l : List Extent => (l.map (fun x => x.2.2)).sum) hj
+      simp only [List.map_reverse, List.sum_reverse, List.map_map] at this
+      simpa [Function.comp_def, extent, newEnd] using this
+    have hle : ((edits.val.take i).map (fun e => e.1.val + e.2.2.val)).sum ≤
+        (edits.val.map (fun e => e.1.val + e.2.2.val)).sum := by
+      conv => rhs; rw [hsplit]
+      simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons]
+      omega
+    omega
+  apply WP.spec_mono (map_through_edits_composition p journal (by rw [hj]; exact hc) hbound)
   intro r hr
   rw [hj, directMap_after _ _ hc hbefore, sum_deltas _ hwf] at hr
   omega

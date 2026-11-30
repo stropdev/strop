@@ -16,5 +16,6 @@ import Kernel.Rank
 import Kernel.Selections.Innermost
 import Kernel.Selections.Merge
 import Kernel.Selections.Offsets
+import Kernel.Selections.Piece
 import Kernel.Tabline
 import Kernel.Viewport
