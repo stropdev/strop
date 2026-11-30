@@ -7,10 +7,11 @@
 mod parse;
 mod query;
 mod resolve;
+mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use parse::parse;
+pub use parse::{expects_object, expects_pair, parse, PairSlot};
 pub use query::{
     search_all, search_backward, search_forward, search_visit, search_visit_captures,
     CompiledQuery, QueryError, SearchMatch,
@@ -21,5 +22,6 @@ pub use resolve::{
     word_run, ActionPlan, MatchCancelled, ObjectSelection, PlannedTarget,
 };
 
+pub use tables::{object, pair, ObjectRow, PairRow, OBJECTS, PAIRS};
 pub use types::*;
 mod types;

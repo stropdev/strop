@@ -6,6 +6,11 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Key change: marks are set with `gm`, and `m` is the match prefix (as in Helix).** Type `gma` where you typed `ma`; `'a` and `` `a `` jump as before, and jumping to a mark that is not set reminds you of `gma`. `m` now starts the match commands: `mm` jumps to the matching bracket (like `%`), `ms` adds a pair around a motion (`msiw(`), around the line's text (`mss"`) or, in Visual, around each selection, `mr("` replaces a pair, `md(` deletes one, and `mi(` / `ma(` select inside / around (like `vi(` / `va(`). Macros recorded with `ma` need recording again.
+- **`ds` `cs` `ys` and Visual `S` no longer surround.** Use `md` `mr` `ms` and Visual `ms`. Visual `S` changes the selected lines again, as in Vim.
+- **A card for every pending key.** After `z`, `ctrl-w`, `[`, `]`, `q`, `@`, `"`, an operator (`d`, `c`, `y`, …), `di`/`va`/`mi`, and wherever a pair is expected (`md`, `mr(`, `msiw`), a card at the bottom lists what can follow. `"` lists the registers with their first line; `q` and `@` list the recorded macros. Each key has its own short label, and the cards use as many columns as fit: the `g` card shows everything at 100×30.
+- **Surround works at every cursor and every selection**, as one undo step: two cursors inside one pair change it once. `m` as the pair means the nearest pair of any kind (`mdm`, `mrm"`, and the objects `im` / `am`), a count picks the pair (`2md(` removes the second parentheses out), any other punctuation wraps with itself (`msiw*`), and `V ms{` puts each brace on its own line and indents the body. After `mr(` the two delimiters it will replace are highlighted before you type the new pair. A key that can never be a pair is refused at once instead of leaving the editor waiting.
+- **Cursors that meet become one.** After `Space c dd` on two lines one cursor is left, and the `2×` count is always true. `Q` on the cursor plants nothing: a cursor there is the cursor.
 - **Files open with the indentation they use.** strop reads the leading whitespace of a file's first 1,000 lines and takes the widest indent width some line steps by, as long as most indented lines fit it. Files that used to fall back to `Spaces:4` now open as what they are: a YAML workflow with `'release/**'` in it, a shell script with `src/*.c`, C with `*p = 1;`, Python with `r"\w+"`, Vim script, and Go or a Makefile with only a few indented lines. A 4-space file with one block at 2 stays 4.
 - **When the file shows nothing, its language decides.** Go and Makefiles use tabs; YAML, JSON, TOML, Lua, Lean, JavaScript, TypeScript, HTML, CSS, Ruby, shell, CMake, C and C++ use two spaces; Rust, Python, Java, C#, PHP, Fish and SQL use four. A new empty `.yml`, `.json`, `.lua` or `.lean` file starts at 2. Markdown is always 2, because a numbered list's continuation lines are not an indent width; a Makefile always uses tabs, because a recipe needs one. Files strop knows nothing about still use `tab_size` and `indent_style`.
 - **`[language.<name>]` in config.toml** sets `tab_size` and `indent_style` for one language (`[language.go]`, `[language.make]`, `[language.markdown]`). It beats the built-in language default and loses to what the file itself shows.
@@ -14,9 +19,16 @@ Earlier releases cite designs by number; find the original decision and its deli
 - **Detection runs again** when a file is reloaded after changing on disk, and when `:tab-size auto` or `:indent-style auto` clears an override. Saving a scratch buffer under a name, or `:saveas`, applies the new language's default.
 - **`:explain` shows the evidence:** `detection: spaces 2 — 41 of 44 space-indented lines, 12 steps of 2; tabs 0`, and the tab width with its source when it differs from the indent width.
 
+### Fixed
+
+- `ysiw{`, `ysiwB` and `cs"{` wrote the opening brace twice (`{it{`); every surround key now uses the one pair table.
+- With `"` pending, the statusline showed `"` followed by a stray character.
+- Typing with thousands of cursors no longer slows down with their square: each key places every cursor in one pass.
+
 ### Proofs
 
 - Detection, the choice between sources, and the column arithmetic of shifts are proved in the kernel: the counts are exact, a detected width is one some line steps by, with four fifths of the indented lines on its grid and no wider candidate that fits; a file printed at one width detects as that width; tabs and spaces win a mixed file only two to one; each setting comes from the strongest source that names it; a tab style has one width; both widths stay within 1–16; and the whitespace written for a column reaches exactly that column.
+- Merging a set of selections, placing every cursor after a batch of edits, and choosing the innermost pair around the cursor are proved functions in the kernel: merged selections are apart, nothing is lost, the primary is tracked, merging twice changes nothing, and the one-pass placement equals the per-cursor computation it replaces.
 
 ## 0.79.0 — 2026-11-29
 

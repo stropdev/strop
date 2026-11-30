@@ -117,12 +117,19 @@ pub enum AbsorbKind {
 pub struct Binding {
     pub keys: &'static str,
     pub desc: &'static str,
+    /// One short label per key the row expands to, for the which-key
+    /// cards (at most `LABEL_CELLS` cells each); empty when the
+    /// description is the label. Help keeps the description.
+    pub labels: &'static [&'static str],
     /// Section ids (`SECTIONS`); the first is the row's home group.
     pub sections: &'static [&'static str],
     pub live: bool,
     pub id: &'static str,
     pub handler: Handler,
 }
+
+/// The widest a card label may be.
+pub const LABEL_CELLS: usize = 28;
 
 /// A help/which-key group: the stable id rows name and the title the
 /// help buffer prints. Order here is the curated reading order.

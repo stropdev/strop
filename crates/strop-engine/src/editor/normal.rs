@@ -10,6 +10,7 @@ mod motions;
 pub(crate) mod operators;
 mod preview;
 mod search;
+pub(crate) mod surround;
 
 use strop_grammar::{self as grammar, Parse};
 
@@ -95,6 +96,14 @@ impl Editor {
         match command.op {
             None if matches!(command.target, grammar::Target::Match { .. }) => {
                 self.select_match(command)
+            }
+            // `md` `mr` `ms`: pair edits, not operator ranges
+            None if command.target.surround() && self.buf().readonly => self.refuse_readonly(),
+            None if command.target.surround() => surround::surround(self, command),
+            // `mi` / `ma`: select the object in Visual, as `vi` / `va`
+            None if matches!(command.target, grammar::Target::Object { .. }) => {
+                self.enter_visual_mode(super::Mode::Visual);
+                self.select_visual_object(command);
             }
             None => self.move_cursor(command),
             Some(grammar::Op::Yank) if self.buf().readonly => self.yank_only(command),

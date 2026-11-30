@@ -8,6 +8,7 @@ const fn row(keys: &'static str, desc: &'static str, id: &'static str) -> Bindin
     Binding {
         keys,
         desc,
+        labels: &[],
         sections: &["cmdline"],
         live: true,
         id,
@@ -21,6 +22,7 @@ const fn key(keys: &'static str, desc: &'static str, id: &'static str) -> Bindin
     Binding {
         keys,
         desc,
+        labels: &[],
         sections: &["cmdline"],
         live: true,
         id,
@@ -120,11 +122,19 @@ pub(super) const ROWS: &[Binding] = &[
         "cmdline-window",
     ),
     key("ctrl-l", "repaint the screen", "cmdline-repaint"),
-    key(
-        "q: q/ q?",
-        "the command-line window: the : (or / ?) history as a buffer, the line being typed last",
-        "cmdline-window-open",
-    ),
+    Binding {
+        keys: "q: q/ q?",
+        desc: "the command-line window: the : (or / ?) history as a buffer, the line being typed last",
+        labels: &[
+            "command-line window: :",
+            "command-line window: /",
+            "command-line window: ?",
+        ],
+        sections: &["cmdline"],
+        live: true,
+        id: "cmdline-window-open",
+        handler: Handler::Contextual,
+    },
     key(
         "enter",
         "in the command-line window: run the cursor's line (Insert too)",

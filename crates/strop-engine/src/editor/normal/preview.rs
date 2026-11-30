@@ -26,6 +26,9 @@ impl Editor {
                 | crate::editor::SubstitutePreviewState::Incomplete(_) => Ok(None),
             };
         }
+        if let Some(preview) = self.surround_preview()? {
+            return Ok(Some(preview));
+        }
         let Some((command, cursors)) = self.preview_command()? else {
             return Ok(None);
         };
@@ -45,6 +48,42 @@ impl Editor {
             plan.targets.iter().map(|target| target.range).collect(),
             primary.spec.clone(),
         )))
+    }
+
+    /// A surround waiting for its last key shows what it will touch
+    /// (pending-key cards RFC §3): after `mr(` the two delimiters every
+    /// cursor will replace, from the same `Resolved::pair` execute edits;
+    /// after `ms` and a motion, what every cursor will wrap.
+    fn surround_preview(&self) -> Result<Option<(Vec<Range>, String)>, String> {
+        if self.cmdline.line().is_some() || self.walker.state.op.is_some() {
+            return Ok(None);
+        }
+        let typed = self.walker.prefix_display();
+        let keys = match typed.strip_prefix("mr") {
+            Some(from) if from.chars().count() == 1 => format!("md{from}"),
+            _ => match typed.strip_prefix("ms") {
+                Some(motion) if motion != "s" && grammar::expects_pair(&typed).is_some() => {
+                    format!("y{motion}")
+                }
+                _ => return Ok(None),
+            },
+        };
+        let Parse::Complete(mut command) = grammar::parse(&keys) else {
+            return Ok(None);
+        };
+        command.count = self.walker.state.count();
+        let cursors = self.all_cursors();
+        let resolved = self.resolved_many(&command, &cursors)?;
+        let mut ranges = Vec::with_capacity(2 * resolved.len());
+        let mut spec = None;
+        for resolved in resolved.iter().flatten() {
+            match resolved.pair {
+                Some((open, close)) => ranges.extend([open, close]),
+                None => ranges.push(resolved.range),
+            }
+            spec.get_or_insert_with(|| resolved.spec.clone());
+        }
+        Ok(spec.map(|spec| (ranges, spec)))
     }
 
     pub fn preview_is_resolving(&self) -> bool {

@@ -7,6 +7,7 @@ mod actions;
 mod api;
 mod blame;
 pub mod block;
+pub mod cards;
 #[cfg(test)]
 pub mod conformance;
 #[cfg(test)]

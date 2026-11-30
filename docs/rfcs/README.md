@@ -73,8 +73,8 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Prove line geometry: selection spans, change regions and line maps across a diff](2026-11-28-line-geometry-kernel.md) | accepted | in-progress | — | [#286](https://github.com/stropdev/strop/issues/286) |
 | — | [Close the measured gaps to Helix and Neovim: allocator, structural indent, in-buffer search, finder, status, large files](2026-11-28-measured-performance.md) | accepted | in-progress | — | [#307](https://github.com/stropdev/strop/issues/307) |
 | — | [Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width](2026-11-29-indent-detection.md) | accepted | complete | — | [#331](https://github.com/stropdev/strop/issues/331) |
-| — | [Show what can follow every pending key, and put surround behind a match prefix on `m`](2026-11-29-pending-key-cards-and-surround.md) | accepted | not-started | — | [#339](https://github.com/stropdev/strop/issues/339) |
-| — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | not-started | — | [#340](https://github.com/stropdev/strop/issues/340) |
+| — | [Show what can follow every pending key, and put surround behind a match prefix on `m`](2026-11-29-pending-key-cards-and-surround.md) | accepted | partial | — | [#339](https://github.com/stropdev/strop/issues/339) |
+| — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | partial | — | [#340](https://github.com/stropdev/strop/issues/340) |
 | — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | not-started | — | [#341](https://github.com/stropdev/strop/issues/341) |
 
 ## Historical delivery

@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-d ctrl-u ctrl-f ctrl-b",
         desc: "half/full page scroll (count = lines)",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "scroll-pages",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "up down left right tab s-tab",
         desc: "picker navigation / arrows = hjkl everywhere",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "picker-nav",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-x",
         desc: "Search: exclude/include match",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-exclude",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-space",
         desc: "query field: qualifier, language and value suggestions",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "query-suggestions",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-u",
         desc: "query field: clear back to the start",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "query-clear",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "alt-c alt-w alt-r",
         desc: "Search: match case / whole word / regex",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-expression-toggles",
@@ -53,6 +59,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "alt-h alt-i",
         desc: "Files, Search: hidden files / ignored files",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-visibility-toggles",
@@ -61,6 +68,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-d",
         desc: "Search: exclude/include file",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-file-exclude",
@@ -69,6 +77,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-r",
         desc: "input field: insert register {reg} (\" is the last yank/delete)",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "field-register",
@@ -77,6 +86,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-t",
         desc: "Search: toggle replacement",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-replacement",
@@ -85,6 +95,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter",
         desc: "Search: open the result; in With: open the review",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-accept",
@@ -93,6 +104,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "ctrl-o",
         desc: "Search: collect included matches",
+        labels: &[],
         sections: &["pickers"],
         live: true,
         id: "search-collect",

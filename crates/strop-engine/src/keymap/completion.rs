@@ -5,6 +5,7 @@ use super::{Binding, Handler};
 pub const REQUEST: Binding = Binding {
     keys: "ctrl-space",
     desc: "code completion: language service + current source words",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-request",
@@ -13,6 +14,7 @@ pub const REQUEST: Binding = Binding {
 pub const LANGUAGE: Binding = Binding {
     keys: "ctrl-x ctrl-o",
     desc: "language-service completion",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-language",
@@ -21,6 +23,7 @@ pub const LANGUAGE: Binding = Binding {
 pub const WORDS: Binding = Binding {
     keys: "ctrl-n ctrl-p",
     desc: "source words; choose next/previous completion",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-words",
@@ -29,6 +32,7 @@ pub const WORDS: Binding = Binding {
 pub const ARROWS: Binding = Binding {
     keys: "up down",
     desc: "choose completion when open; otherwise move the caret",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-arrows",
@@ -37,6 +41,7 @@ pub const ARROWS: Binding = Binding {
 pub const ACCEPT: Binding = Binding {
     keys: "ctrl-y",
     desc: "accept choice",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-accept",
@@ -45,6 +50,7 @@ pub const ACCEPT: Binding = Binding {
 pub const DISMISS: Binding = Binding {
     keys: "ctrl-e",
     desc: "dismiss",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "completion-dismiss",
@@ -53,6 +59,7 @@ pub const DISMISS: Binding = Binding {
 pub const CYCLE: Binding = Binding {
     keys: "tab s-tab",
     desc: "indent/dedent; with the menu open, cycle candidates with a live preview",
+    labels: &[],
     sections: &["insert"],
     live: true,
     id: "insert-tab",

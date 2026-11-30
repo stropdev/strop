@@ -161,7 +161,7 @@ impl Editor {
                 .find(|(_, primary)| *primary)
                 .map_or(primary, |(spot, _)| spot.land),
         );
-        self.normalize_cursors();
+        self.merge_cursors();
         self.clamp_cursor();
         self.tx_commit();
     }

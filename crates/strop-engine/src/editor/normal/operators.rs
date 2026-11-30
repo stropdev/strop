@@ -124,7 +124,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             }
             editor.tx_commit();
             land_in_line(editor, column);
-            editor.normalize_cursors();
+            editor.merge_cursors();
             editor.flash(Range::charwise(editor.head(), editor.head()));
         }
         Op::Filter => {

@@ -84,7 +84,7 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
     let help = editor.current();
     editor.switch_to(collection);
     editor.set_head(needle + 3);
-    editor.feed_text("ma");
+    editor.feed_text("gma");
     editor.view_mut().sels.plant_extra(needle + 1);
     let original = editor.active_pane;
     editor.split(true, None);
@@ -122,9 +122,9 @@ fn closing_a_source_removes_only_its_excerpts_and_keeps_the_view_usable() {
         .unwrap();
     let survivor = current_text(&editor).find("beta two").unwrap() + 2;
     editor.set_head(survivor);
-    editor.feed_text("mb");
+    editor.feed_text("gmb");
     editor.set_head(current_text(&editor).find("alpha one").unwrap());
-    editor.feed_text("ma");
+    editor.feed_text("gma");
     editor.switch_to(source);
     assert!(editor.close_buffer(false));
     editor.switch_to(collection);
@@ -286,7 +286,7 @@ fn context_merge_and_split_follow_the_byte_not_the_excerpt_slot() {
     let (mut editor, source, _) = gap_fixture(dir.path());
     let later = current_text(&editor).find("alpha 14").unwrap() + 2;
     editor.set_head(later);
-    editor.feed_text("ma");
+    editor.feed_text("gma");
     editor.set_head(current_text(&editor).find("alpha 00").unwrap());
     editor.feed_text("+++++++++");
     editor.feed_text("`a");
@@ -298,7 +298,7 @@ fn context_merge_and_split_follow_the_byte_not_the_excerpt_slot() {
     // At radius 6 the two hits split apart again, hiding alpha 07.
     // Its first byte is closest to the end of the preceding surviving line.
     editor.set_head(current_text(&editor).find("alpha 07").unwrap());
-    editor.feed_text("mb");
+    editor.feed_text("gmb");
     editor.set_head(current_text(&editor).find("alpha 00").unwrap());
     editor.feed_text("-----");
     assert!(!current_text(&editor).contains("alpha 07"));

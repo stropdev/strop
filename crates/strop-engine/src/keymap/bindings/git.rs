@@ -5,6 +5,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g",
         desc: "git…",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-prefix",
@@ -13,6 +14,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g g",
         desc: "status: changed files",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-status",
@@ -21,6 +23,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g c",
         desc: "commit (:wq commits, :q! aborts)",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-commit",
@@ -29,6 +32,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g b",
         desc: "branches: switch / create",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-branches",
@@ -37,6 +41,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g l",
         desc: "log",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-log",
@@ -45,6 +50,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g h",
         desc: "file history",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-file-history",
@@ -53,6 +59,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g B",
         desc: "blame gutter / card",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-blame",
@@ -61,6 +68,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g s",
         desc: "hunk: stage",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-hunk-stage",
@@ -69,6 +77,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g u",
         desc: "hunk: unstage",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-hunk-unstage",
@@ -77,6 +86,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g X",
         desc: "hunk: discard",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-hunk-discard",
@@ -85,6 +95,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g p",
         desc: "hunk: preview",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-hunk-preview",
@@ -93,6 +104,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g y",
         desc: "permalink: copy",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-permalink-yank",
@@ -101,6 +113,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "space g o",
         desc: "permalink: open",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "git-permalink-open",
@@ -109,6 +122,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "s u -",
         desc: "status: stage / unstage / toggle the file, hunk or section",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-stage",
@@ -117,6 +131,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "=",
         desc: "status: show / hide the file's diff",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-diff",
@@ -125,6 +140,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "X",
         desc: "status: discard (y confirms)",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-discard",
@@ -133,6 +149,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "cc ca",
         desc: "status: commit / amend",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-commit",
@@ -141,6 +158,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter",
         desc: "status: open the file at the cursor",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-open",
@@ -149,6 +167,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]c [c",
         desc: "status: next / prev hunk",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "status-hunk-nav",
@@ -157,6 +176,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "]f [f",
         desc: "next / prev file in commit diff",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "commit-file-nav",
@@ -165,6 +185,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "enter",
         desc: "open the commit that last changed this line (blame)",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "surface-dive",
@@ -173,6 +194,7 @@ pub(super) const ROWS: &[Binding] = &[
     Binding {
         keys: "q",
         desc: "close this view (read-only buffers)",
+        labels: &[],
         sections: &["git"],
         live: true,
         id: "surface-close",
