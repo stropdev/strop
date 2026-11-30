@@ -37,7 +37,7 @@
 ~                                                                    │~                                                                     
 ~                                                                    │~                                                                     
  › 5 hits in 2 files — ]q next, Enter opens the file, :w writes                                                                             
-  NORMAL    collection: search modeline                                                                                          24%   6:5  
+  NORMAL    collection: search modeline                                                                               Spaces:2   24%   6:5  
 
   0: 2:#aeb3ba/#f6f2e9 13:#656d7b/#f6f2e9 13:#656d7b/#f6f2e9+b 42:#aeb3ba/#f6f2e9 2:#656d7b/#f6f2e9 2:#262a30/#f6f2e9 27:#262a30/#f6f2e9+b 39:#656d7b/#f6f2e9
   1: 1:#656d7b/#f6f2e9+b 5:#8a510f/#f6f2e9 1:#696d77/#aeb3ba+i 50:#696d77/#f6f2e9+i 11:reset/#f6f2e9 1:reset/reset 1:#aeb3ba/#f6f2e9 6:reset/#f6f2e9 15:#262a30/#f6f2e9+b 20:#4b525c/#f6f2e9 28:reset/#f6f2e9 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#aeb3ba/#f6f2e9 67:reset/#f6f2e9 1:reset/reset 2:#aeb3ba/#f6f2e9 68:reset/#f6f2e9 1:reset/reset
  37: 1:#aeb3ba/#f6f2e9 67:reset/#f6f2e9 1:reset/reset 2:#aeb3ba/#f6f2e9 68:reset/#f6f2e9 1:reset/reset
  38: 3:#262a30/#fdfbf6+b 60:#262a30/#fdfbf6 6:reset/#fdfbf6 2:#aeb3ba/#fdfbf6 69:reset/#fdfbf6
- 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 27:#262a30/#fdfbf6 89:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6
+ 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 27:#262a30/#fdfbf6 79:reset/#fdfbf6 8:#656d7b/#fdfbf6 2:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6

@@ -77,7 +77,7 @@ pub(crate) fn hit_in(
         // the gutter: the line's first column
         None => start,
         Some(cell) => {
-            let tab = editor.indentation_at(prepared.doc, start).width.max(1);
+            let tab = editor.indentation_at(prepared.doc, start).tab.max(1);
             glyph_byte(buf, line, cell, tab, past_end)
         }
     };

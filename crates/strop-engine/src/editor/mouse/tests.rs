@@ -290,7 +290,7 @@ fn a_click_on_any_cell_the_painter_drew_lands_on_that_glyph() {
             .collect();
         let mut editor = editor(&format!("{line}\n"));
         let doc = editor.current();
-        let tab = editor.indentation_at(doc, 0).width.max(1);
+        let tab = editor.indentation_at(doc, 0).tab.max(1);
         let width =
             usize::from(editor.prepared_view().panes[0].budget.width) - editor.left_inset(doc);
         for origin in [0, 1, 3, 7] {

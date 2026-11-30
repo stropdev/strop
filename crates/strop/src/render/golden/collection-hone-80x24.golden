@@ -21,7 +21,7 @@
   12  }                                                                         
   13                                                                            
   14  impl Modeline {                                                           
-  NORMAL    collection: search modeline ●                            24%   6:14 
+  NORMAL    collection: search modeline ●                 Spaces:2   24%   6:14 
 
   0: 6:reset/#15171c 15:#e6e1d6/#15171c+b 20:#a8adb8/#15171c 38:reset/#15171c 1:#858c9a/#15171c
   1: 79:reset/#15171c 1:#858c9a/#15171c
@@ -46,4 +46,4 @@
  20: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#9da3af/#15171c 72:reset/#15171c 1:reset/reset
  21: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 73:reset/#15171c 1:reset/reset
  22: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 4:#c99ce0/#15171c 1:#e6e1d6/#15171c 8:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#9da3af/#15171c 58:reset/#15171c 1:reset/reset
- 23: 10:#15171c/#e8a848+b 2:reset/#1c1f25 27:#e6e1d6/#1c1f25 2:#d9a85a/#1c1f25 27:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25
+ 23: 10:#15171c/#e8a848+b 2:reset/#1c1f25 27:#e6e1d6/#1c1f25 2:#d9a85a/#1c1f25 17:reset/#1c1f25 8:#858c9a/#1c1f25 2:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

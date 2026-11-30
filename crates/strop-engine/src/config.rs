@@ -10,6 +10,10 @@
 //! auto_format = true        # LSP format before :w (helix parity)
 //! theme = "vellum"          # built-in palette (default "hone"; :theme lists choices)
 //! mouse = false             # leave the mouse to the terminal (`:set mouse=`)
+//!
+//! [language.go]              # per language; beats the built-in language row
+//! tab_size = 8
+//! indent_style = "tabs"
 //! ```
 //!
 //! LSP server config is a separate file with its own layering —
@@ -63,6 +67,10 @@ pub struct Config {
     /// The interface palette. `--theme` and `:theme` override
     /// per session; nothing here is hot-reloaded.
     pub theme: strop_core::theme::ThemeId,
+    /// `[language.<name>]`: indentation for one language (indent
+    /// detection RFC), stronger than the built-in language row and the
+    /// flat keys above, weaker than the file's own lines.
+    pub language: std::collections::BTreeMap<String, LanguageIndent>,
     /// Winning-layer record per knob (0056 AR14); populated by `load`.
     /// Crate-visible so struct-update test fixtures keep working.
     #[serde(skip)]
@@ -112,12 +120,31 @@ pub(crate) struct Provenance {
     user_keys: std::collections::BTreeSet<String>,
 }
 
+/// One `[language.<name>]` table: `tab_size` is the indent width and the
+/// width of a tab, as the flat key is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LanguageIndent {
+    pub tab_size: Option<usize>,
+    pub indent_style: Option<IndentStyle>,
+}
+
 /// `indent_style` in config.toml.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IndentStyle {
     Spaces,
     Tabs,
+}
+
+impl IndentStyle {
+    /// The kernel's name for the same style.
+    pub fn kernel(self) -> strop_kernel::indent::Style {
+        match self {
+            IndentStyle::Spaces => strop_kernel::indent::Style::Spaces,
+            IndentStyle::Tabs => strop_kernel::indent::Style::Tabs,
+        }
+    }
 }
 
 impl Default for Config {
@@ -134,6 +161,7 @@ impl Default for Config {
             mouse: true,
             completion: CompletionSettings::default(),
             theme: strop_core::theme::ThemeId::default(),
+            language: std::collections::BTreeMap::new(),
             provenance: Provenance::default(),
         }
     }
@@ -375,14 +403,21 @@ impl Config {
     /// visibly like any malformed config — never a silent clamp, never
     /// a zero-width Tab or an enormous indent allocation.
     fn validated(self) -> Result<Self, String> {
-        if (TAB_SIZE_MIN..=TAB_SIZE_MAX).contains(&self.tab_size) {
-            Ok(self)
-        } else {
-            Err(format!(
+        let range = TAB_SIZE_MIN..=TAB_SIZE_MAX;
+        if !range.contains(&self.tab_size) {
+            return Err(format!(
                 "tab_size must be {TAB_SIZE_MIN}–{TAB_SIZE_MAX}, got {}",
                 self.tab_size
-            ))
+            ));
         }
+        for (name, language) in &self.language {
+            if let Some(width) = language.tab_size.filter(|width| !range.contains(width)) {
+                return Err(format!(
+                    "language.{name}.tab_size must be {TAB_SIZE_MIN}–{TAB_SIZE_MAX}, got {width}"
+                ));
+            }
+        }
+        Ok(self)
     }
 
     pub fn indent(&self) -> String {
@@ -498,6 +533,30 @@ mod tests {
             Config::parse("tab_size = ").is_err(),
             "a syntax error still rejects the layer"
         );
+    }
+
+    #[test]
+    fn language_tables_set_indentation_per_language() {
+        let source = "tab_size = 8\n[language.go]\ntab_size = 4\nindent_style = \"tabs\"\n";
+        let (config, _, rejected) = Config::parse(source).unwrap();
+        assert!(rejected.is_empty(), "{rejected:?}");
+        assert_eq!(config.tab_size, 8);
+        assert_eq!(
+            config.language.get("go"),
+            Some(&LanguageIndent {
+                tab_size: Some(4),
+                indent_style: Some(IndentStyle::Tabs),
+            })
+        );
+        for bad in [
+            "[language.go]\ntab_size = 0\n",
+            "[language.go]\nwidth = 2\n",
+        ] {
+            let (config, _, rejected) = Config::parse(bad).unwrap();
+            assert!(config.language.is_empty(), "{bad}");
+            assert_eq!(rejected.len(), 1, "{bad}");
+            assert_eq!(rejected[0].0, "language", "{bad}");
+        }
     }
 
     #[test]

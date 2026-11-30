@@ -596,6 +596,18 @@ pub(crate) fn index(id: LanguageId) -> usize {
         .unwrap_or(LANGUAGES.len())
 }
 
+/// The registry name of a language (`rust`, `markdown`): what
+/// `[language.<name>]` in `config.toml` uses.
+pub fn name(id: LanguageId) -> &'static str {
+    entry(id).name
+}
+
+/// Every registered language.
+#[cfg(test)]
+pub(crate) fn all() -> impl Iterator<Item = LanguageId> {
+    LANGUAGES.iter().map(|entry| entry.id)
+}
+
 fn entry(id: LanguageId) -> &'static Entry {
     match LANGUAGES.iter().find(|entry| entry.id == id) {
         Some(entry) => entry,

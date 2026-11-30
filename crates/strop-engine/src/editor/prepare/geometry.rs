@@ -475,7 +475,7 @@ impl Editor {
         self.docs
             .get(doc)?
             .buf
-            .try_cell_col_with_tab(byte, self.indentation_at(doc, byte).width)
+            .try_cell_col_with_tab(byte, self.indentation_at(doc, byte).tab)
     }
 
     /// The single byte-to-screen conversion (mouse RFC): the byte's text

@@ -42,6 +42,8 @@ mod golden_block_tests;
 #[cfg(test)]
 mod golden_git_tests;
 #[cfg(test)]
+mod golden_indent_tests;
+#[cfg(test)]
 mod golden_modeline_tests;
 #[cfg(test)]
 mod golden_mouse_tests;

@@ -230,6 +230,7 @@ fn indent_style_override_and_refusal() {
     assert_eq!(indent.width, 4, "width falls back to configured");
     e.feed_text(">>");
     assert_eq!(e.buf().line_text(0), "\tfn f() {");
+    e.feed_text("u");
     e.indent_style_command("auto");
     assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Spaces);
     assert_eq!(e.cur().indent.width, 2, "detection decides again");
@@ -249,7 +250,7 @@ fn override_survives_refresh_and_other_buffers() {
     let other = dir.path().join("other.txt");
     std::fs::write(
         &other,
-        "        eight\n        eight\n        eight\n        eight\n",
+        "eight:\n        eight\n        eight\n        eight\n",
     )
     .unwrap();
     let mut e = Editor::new(Buffer::from_text(
@@ -319,8 +320,235 @@ fn indent_style_ex_command_sets_the_style() {
     e.feed_text(":indent-style tabs\r");
     assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Tabs);
     e.feed_text("j>>");
-    assert_eq!(e.buf().line_text(1), "\t    x;");
+    // as Vim's set_indent: the whole indentation is rewritten in the style
+    assert_eq!(e.buf().line_text(1), "\t\tx;");
     e.feed_text(":indent-style\r");
     let selector = e.picker.as_ref().expect("no argument opens the selector");
     assert_eq!(selector.picker.kind, strop_picker::Kind::TabSize);
+}
+
+/// Indent detection RFC: a reload replaces the text and detects again —
+/// the verdict from before the reload does not survive it.
+#[test]
+fn a_reload_detects_the_indentation_again() {
+    let mut e = Editor::new(Buffer::from_text("fn f() {\n  a;\n  b;\n}\n"));
+    e.reresolve_indents();
+    assert_eq!(e.cur().indent.width, 2);
+    let id = e.current();
+    let replacement =
+        crate::editor::document::Document::new(Buffer::from_text("fn f() {\n\ta;\n\tb;\n}\n"));
+    e.publish_source_snapshot(id, replacement).unwrap();
+    assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Tabs);
+    assert_eq!(
+        e.cur().indent.style_source,
+        crate::editor::document::IndentSource::Detected
+    );
+}
+
+/// Indent detection RFC: `:tab-size auto` reads the text as it is now,
+/// not as it was at open.
+#[test]
+fn tab_size_auto_reads_the_text_as_it_is_now() {
+    let mut e = Editor::new(Buffer::from_text("a\nb\nc\n"));
+    e.reresolve_indents();
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Configured
+    );
+    e.feed_text("jI   ");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed_text("jI      ");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    assert_eq!(e.buf().text().to_string(), "a\n   b\n      c\n");
+    e.tab_size_command("auto");
+    assert_eq!(e.cur().indent.width, 3);
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Detected
+    );
+}
+
+/// Indent detection RFC, the finish line: every file of the cause table
+/// opens with the indentation of its "wanted" column — its lines first,
+/// then its language's row, then the configuration.
+#[test]
+fn every_cause_resolves_to_its_wanted_indent() {
+    use crate::config::IndentStyle::{Spaces, Tabs};
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/indent");
+    let cases = [
+        ("01-yaml-glob.yml", Spaces, 2),
+        ("02-c-deref.c", Spaces, 2),
+        ("03-py-rawstring.py", Spaces, 2),
+        ("04-go-three-lines.go", Tabs, 4),
+        ("05-Makefile", Tabs, 4),
+        ("06-rust-quote-char.rs", Spaces, 2),
+        ("07-md-numbered.md", Spaces, 2),
+        ("08-gnu-style.c", Spaces, 2),
+        ("09-empty.yml", Spaces, 2),
+        ("10-lua-comment-quote.lua", Spaces, 2),
+        ("12-mixed-half.rs", Spaces, 4),
+        ("13-sh-glob.sh", Spaces, 2),
+        ("14-google-cpp.cc", Spaces, 2),
+        ("15-vimscript.vim", Spaces, 2),
+        ("16-py-tiny.py", Spaces, 4),
+        ("17-json-tiny.json", Spaces, 2),
+        ("18-lean-tiny.lean", Spaces, 2),
+        ("19-leading-inline-comment.c", Tabs, 4),
+        ("20-rust-rawstring.rs", Spaces, 4),
+        ("21-py-one-stray.py", Spaces, 4),
+        ("22-rs-one-stray.rs", Spaces, 4),
+        ("23-py-stray-two.py", Spaces, 4),
+    ];
+    let mut e = Editor::new(Buffer::from_text(""));
+    let directory = tempfile::tempdir().unwrap();
+    for (name, style, width) in cases {
+        // the Makefile row matches by filename: open it under its own name
+        let path = match name.strip_prefix("05-") {
+            Some(make) => {
+                let path = directory.path().join(make);
+                std::fs::copy(fixtures.join(name), &path).unwrap();
+                path
+            }
+            None => fixtures.join(name),
+        };
+        e.open_fixture(&path).unwrap();
+        let indent = e.cur().indent;
+        assert_eq!((indent.style, indent.width), (style, width), "{name}");
+    }
+}
+
+/// A new empty file takes its language's width: nothing in it to detect.
+#[test]
+fn a_new_file_takes_its_languages_width() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut e = Editor::new(Buffer::from_text(""));
+    for name in ["new.yml", "new.lean", "new.lua", "new.json"] {
+        e.open_fixture(&directory.path().join(name)).unwrap();
+        let indent = e.cur().indent;
+        assert_eq!(indent.width, 2, "{name}");
+        assert_eq!(
+            indent.width_source,
+            crate::editor::document::IndentSource::Language,
+            "{name}"
+        );
+    }
+    e.open_fixture(&directory.path().join("new.go")).unwrap();
+    assert_eq!(e.cur().indent.style, crate::config::IndentStyle::Tabs);
+    e.open_fixture(&directory.path().join("notes.txt")).unwrap();
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Configured,
+        "an unknown file takes the configuration"
+    );
+}
+
+/// `[language.<name>]` beats the built-in row and the flat keys, and loses
+/// to the file's own lines.
+#[test]
+fn language_config_sits_between_the_lines_and_the_row() {
+    let directory = tempfile::tempdir().unwrap();
+    let empty = directory.path().join("empty.rs");
+    let two = directory.path().join("two.rs");
+    std::fs::write(&two, "fn f() {\n  a;\n}\n").unwrap();
+    let mut e = Editor::new(Buffer::from_text(""));
+    e.config = crate::config::Config {
+        tab_size: 3,
+        language: [(
+            "rust".to_string(),
+            crate::config::LanguageIndent {
+                tab_size: Some(6),
+                indent_style: Some(crate::config::IndentStyle::Spaces),
+            },
+        )]
+        .into(),
+        ..Default::default()
+    };
+    e.open_fixture(&empty).unwrap();
+    assert_eq!(e.cur().indent.width, 6);
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::LanguageConfig
+    );
+    e.open_fixture(&two).unwrap();
+    assert_eq!(e.cur().indent.width, 2, "the file's lines win");
+}
+
+/// `indent_detect = false` leaves the language row and the configuration.
+#[test]
+fn detection_off_still_takes_the_language_row() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("tabs.py");
+    std::fs::write(&path, "def f():\n\treturn 1\n").unwrap();
+    let mut e = Editor::new(Buffer::from_text(""));
+    e.config = crate::config::Config {
+        indent_detect: false,
+        ..Default::default()
+    };
+    e.open_fixture(&path).unwrap();
+    let indent = e.cur().indent;
+    assert_eq!(
+        (indent.style, indent.width),
+        (crate::config::IndentStyle::Spaces, 4)
+    );
+    assert_eq!(
+        indent.style_source,
+        crate::editor::document::IndentSource::Language
+    );
+}
+
+/// A first save gives a scratch buffer a language: its row applies.
+#[test]
+fn a_first_save_resolves_the_language_row() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut e = Editor::new(Buffer::from_text("top\n"));
+    e.reresolve_indents();
+    assert_eq!(e.cur().indent.width, 4);
+    let path = directory.path().join("data.yml");
+    e.feed_text(&format!(":w {}\r", path.display()));
+    e.wait_io().unwrap();
+    assert_eq!(e.cur().indent.width, 2);
+    assert_eq!(
+        e.cur().indent.width_source,
+        crate::editor::document::IndentSource::Language
+    );
+}
+
+/// Indent detection RFC, two widths: a GNU-style file indents by two and
+/// draws its tabs eight wide; a shift measures with the tab width, moves by
+/// the indent width and writes spaces.
+#[test]
+fn a_file_storing_eight_columns_as_a_tab_keeps_two_widths() {
+    let mut e = Editor::new(Buffer::from_text(
+        "f ()\n{\n  if (a)\n    {\n      b ();\n\tc ();\n\t  d ();\n    }\n}\n",
+    ));
+    e.reresolve_indents();
+    let indent = e.cur().indent;
+    assert_eq!(indent.style, crate::config::IndentStyle::Spaces);
+    assert_eq!((indent.width, indent.tab), (2, 8));
+    assert_eq!(
+        indent.tab_source,
+        crate::editor::document::IndentSource::Detected
+    );
+    e.feed_text("6G>>");
+    assert_eq!(e.buf().line_text(5), "          c ();");
+    e.feed_text("j<<");
+    assert_eq!(e.buf().line_text(6), "        d ();");
+    e.open_explain();
+    let text = e.buf().text().to_string();
+    assert!(text.contains("tab width: 8 (detected)"), "{text}");
+}
+
+/// `:tab-size N` keeps setting both widths, so the habit is unchanged.
+#[test]
+fn tab_size_sets_both_widths() {
+    let mut e = Editor::new(Buffer::from_text("a\n  b\n\t  c\n\t  d\n"));
+    e.reresolve_indents();
+    assert_eq!(e.cur().indent.tab, 8);
+    e.tab_size_command("3");
+    let indent = e.cur().indent;
+    assert_eq!((indent.width, indent.tab), (3, 3));
+    assert_eq!(
+        indent.tab_source,
+        crate::editor::document::IndentSource::Manual
+    );
 }

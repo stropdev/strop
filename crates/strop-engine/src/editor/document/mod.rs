@@ -30,13 +30,13 @@ pub struct Document {
     /// typed into an extensionless file takes effect at `:w`.
     pub(crate) shebang: Option<strop_syntax::languages::LanguageId>,
     /// Resolved at open/reload and after `:tab-size`/`:indent-style`
-    /// (0051 R08): manual override → confident detection → config.
+    /// (0051 R08): manual override → detection → config.
     pub indent: Indent,
     /// Explicit `:tab-size N` / `:indent-style …` choices; they survive
     /// reloads and config refreshes, and other buffers never touch them.
     pub indent_override: IndentOverride,
     /// What the last detection pass concluded (None when `indent_detect`
-    /// is off) — `:explain` reports it with its confidence or reason.
+    /// is off) — `:explain` reports it with the counts it read.
     pub detection: Option<Detection>,
     /// What backs this document (0021 §4): the surface payload lives in
     /// the source variant; readonly derives from it at construction.
@@ -190,6 +190,14 @@ impl Document {
     /// Re-read the shebang: the text just met the disk (write, reload).
     pub(crate) fn redetect_syntax(&mut self) {
         self.shebang = strop_syntax::languages::shebang_in(self.buf.text());
+    }
+
+    /// Read the indentation the text shows again (indent detection RFC):
+    /// a reload replaced it, or `auto` cleared an override. Never while
+    /// editing — an indent that changes under an Insert session is worse
+    /// than a stale one.
+    pub(crate) fn redetect_indent(&mut self) {
+        self.detection = Some(detect_indent(self.buf.text()));
     }
 
     /// Syntax identity is data; parsers live on the display-analysis worker.
