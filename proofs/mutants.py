@@ -416,7 +416,7 @@ PAIRED = (
            "            out[count - 1] = (last.0, range.1);\n",
            ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.mergeInv_step", "Strop.Kernel.mergeStep_extends",
             "Strop.Kernel.mergeStep_head_holds", "Strop.Kernel.mergeStep_keeps_start"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Merge.lean",
                        "  if last.2.val < r.2.val then (last.1, r.2) else last",
                        "  (last.1, r.2)"),)),
     # a range that only touches the one before it stays apart, with the model
@@ -425,7 +425,7 @@ PAIRED = (
            "            if range.0 < last.1 || range.0 == last.0 {\n",
            "            if range.0 <= last.1 || range.0 == last.0 {\n",
            ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.merge_apart", "Strop.Kernel.foldl_apart"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Merge.lean",
                        "def Joins (last r : Usize × Usize) : Prop := r.1.val < last.2.val ∨ r.1.val = last.1.val",
                        "def Joins (last r : Usize × Usize) : Prop := r.1.val ≤ last.2.val ∨ r.1.val = last.1.val"),)),
     # the primary's index follows the merge, with the model updated to match:
@@ -434,7 +434,7 @@ PAIRED = (
            "        if k == primary {\n            held = count - 1;\n        }\n",
            "",
            ("Strop.Kernel.merge_loop_spec", "Strop.Kernel.merge_spec", "Strop.Kernel.merge_primary"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Merge.lean",
                        "def heldAt (l : List (Usize × Usize)) (p : Nat) : Nat := (mergeRev (l.take (p + 1))).length - 1",
                        "def heldAt (l : List (Usize × Usize)) (p : Nat) : Nat := 0"),)),
     # the same as offsets-forgets-removed, with the model updated to match:
@@ -443,7 +443,7 @@ PAIRED = (
            "        out[k] = edit.0.saturating_add(added).saturating_sub(removed);\n",
            "        out[k] = edit.0.saturating_add(added);\n",
            ("Strop.Kernel.offsets_loop_spec", "Strop.Kernel.satOffset_eq"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Offsets.lean",
                        "  min (es[i].1.val + satAdded (es.take i)) Usize.max - satRemoved (es.take i)",
                        "  min (es[i].1.val + satAdded (es.take i)) Usize.max"),)),
     # the first holder instead of the shortest, with the choice updated to match
@@ -452,7 +452,7 @@ PAIRED = (
            "            if best == ranges.len() {\n",
            ("Strop.Kernel.innermost_loop_spec", "Strop.Kernel.innerInv_take",
             "Strop.Kernel.innermost_least"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Innermost.lean",
                        "  ∀ j (hj : j < rs.length), j < n → Qualifies start stop strict rs[j] →\n"
                        "    ∀ (hi : i < rs.length), rs[i].2.val - rs[i].1.val ≤ rs[j].2.val - rs[j].1.val ∧\n"
                        "      (j < i → rs[i].2.val - rs[i].1.val < rs[j].2.val - rs[j].1.val)",
@@ -463,7 +463,7 @@ PAIRED = (
            "    !strict || range.0 < start || end < range.1\n",
            "    true\n",
            ("Strop.Kernel.innermost_loop_spec", "Strop.Kernel.qualifies_iff"),
-           lean=(Patch("Kernel/Selections.lean",
+           lean=(Patch("Kernel/Selections/Innermost.lean",
                        "  r.1.val ≤ start ∧ start ≤ stop ∧ stop ≤ r.2.val ∧ (strict = true → r.1.val < start ∨ stop < r.2.val)",
                        "  r.1.val ≤ start ∧ start ≤ stop ∧ stop ≤ r.2.val"),)),
     # a new table serves nothing: every slot starts dead
