@@ -636,7 +636,8 @@ PAIRED = (
     Mutant("viewport-window-one-short", "viewport.rs",
            "least(top.saturating_add(height), lines)",
            "least(top.saturating_add(height.saturating_sub(1)), lines)",
-           ("Strop.Kernel.Viewport.rows_crop",),
+           # the line a click lands on is then outside the window, too
+           ("Strop.Kernel.Viewport.rows_crop", "Strop.Kernel.Viewport.line_at_rows"),
            lean=(Patch("Kernel/Viewport.lean",
                        "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + h) n)",
                        "def window (top h n : Nat) : Nat × Nat := (min top n, min (top + (h - 1)) n)"),)),
