@@ -81,6 +81,10 @@ impl Editor {
         if search_jump || moving_jump {
             self.push_jump();
         }
+        let visual = matches!(
+            self.mode,
+            crate::editor::Mode::Visual | crate::editor::Mode::VisualLine
+        );
         let extras: Vec<_> = {
             let olds = self.extra_selections().to_vec();
             olds.iter()
@@ -91,11 +95,20 @@ impl Editor {
                     let head = resolved.as_ref().map_or(old.head, |resolved| {
                         grammar::cursor_after(self.buf(), old.head, command, resolved)
                     });
-                    old.with_head(if resolved_column.is_some() {
+                    let head = if resolved_column.is_some() {
                         head
                     } else {
                         self.clamp_pos(head)
-                    })
+                    };
+                    // in Visual every selection keeps its anchor (RFC §3)
+                    if visual {
+                        strop_core::selection::Selection {
+                            anchor: old.anchor,
+                            head,
+                        }
+                    } else {
+                        old.with_head(head)
+                    }
                 })
                 .collect()
         };

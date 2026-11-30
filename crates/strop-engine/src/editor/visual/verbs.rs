@@ -2,6 +2,7 @@
 //! does with the selection. Operators run through the one operator
 //! engine (`normal/operators.rs`); the rest are here.
 
+use strop_core::selection::Selection;
 use strop_core::Range;
 use strop_grammar::{self as grammar, Op};
 
@@ -62,6 +63,8 @@ fn perform(
     if writes_register && !editor.register_writable(register) {
         return;
     }
+    // several selections: every verb acts at each (many-selections RFC §3)
+    let many = super::many::several(editor);
     let applied = match verb {
         VisualVerb::Operator(op) => {
             visual_operate(editor, op, register, false, count.unwrap_or(1));
@@ -71,7 +74,14 @@ fn perform(
             visual_operate(editor, op, register, true, count.unwrap_or(1));
             true
         }
+        VisualVerb::Put { keep } if many => {
+            super::many::put(editor, register, count.unwrap_or(1), keep)
+        }
         VisualVerb::Put { keep } => visual_put(editor, register, count.unwrap_or(1), keep),
+        VisualVerb::Join { spaces } if many => {
+            super::many::join(editor, spaces);
+            true
+        }
         VisualVerb::Join { spaces } => {
             let (first, last) = selected_lines(editor);
             editor.mode = Mode::Normal;
@@ -79,20 +89,25 @@ fn perform(
             crate::editor::normal::edits::join_lines(editor, Some(last - first + 1), spaces);
             true
         }
+        VisualVerb::Replace if many => {
+            super::many::replace(editor, arg);
+            true
+        }
         VisualVerb::Replace => {
             visual_replace(editor, arg);
             true
         }
         VisualVerb::Surround => crate::editor::normal::surround::visual_surround(editor, arg),
+        VisualVerb::Insert { append } if many => {
+            super::many::insert(editor, append);
+            true
+        }
         VisualVerb::Insert { append } => {
             visual_insert(editor, append);
             true
         }
         VisualVerb::SwapEnds => {
-            let selection = editor.sels().primary();
-            editor
-                .sels_mut()
-                .stretch_primary(selection.head, selection.anchor);
+            super::many::swap_ends(editor);
             true
         }
         VisualVerb::Search { backward } => {
@@ -105,7 +120,12 @@ fn perform(
         }
         VisualVerb::Add { negative } => {
             let amount = count.unwrap_or(1) as i64;
-            visual_add(editor, if negative { -amount } else { amount });
+            let delta = if negative { -amount } else { amount };
+            if many {
+                super::many::add(editor, delta);
+            } else {
+                visual_add(editor, delta);
+            }
             true
         }
     };
@@ -116,17 +136,45 @@ fn perform(
 
 /// The selection's first and last line.
 pub(crate) fn selected_lines(editor: &Editor) -> (usize, usize) {
+    lines_of(editor, editor.sels().primary())
+}
+
+/// One selection's first and last line.
+pub(crate) fn lines_of(editor: &Editor, selection: Selection) -> (usize, usize) {
     strop_kernel::lines::span(
-        editor.buf().line_of(editor.anchor()),
-        editor.buf().line_of(editor.head()),
+        editor.buf().line_of(selection.anchor),
+        editor.buf().line_of(selection.head),
     )
 }
 
-/// The ranges an operator covers: the selection, one range per row
-/// of a block, or one per occurrence selection.
+/// The ranges an operator covers: the selection, one range per row of a
+/// block, or one per selection (many-selections RFC §3): the lines of
+/// selections that share lines are one range.
 fn selected_ranges(editor: &Editor, whole_lines: bool) -> Vec<Range> {
-    if whole_lines || editor.mode == Mode::VisualLine {
+    let lines = whole_lines || editor.mode == Mode::VisualLine;
+    if lines && editor.sels().count() == 1 {
         return vec![editor.selected_line_range()];
+    }
+    if lines {
+        let mut spans: Vec<(usize, usize)> = std::iter::once(editor.sels().primary())
+            .chain(editor.extra_selections().iter().copied())
+            .map(|selection| {
+                let range = editor.line_range_of(selection);
+                (range.start.get(), range.end.get())
+            })
+            .collect();
+        spans.sort_unstable();
+        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
+        for (start, end) in spans {
+            match merged.last_mut() {
+                Some(last) if start < last.1 => last.1 = last.1.max(end),
+                _ => merged.push((start, end)),
+            }
+        }
+        return merged
+            .into_iter()
+            .map(|(start, end)| Range::linewise(start, end))
+            .collect();
     }
     if editor.mode == Mode::VisualBlock {
         return editor.block_row_ranges();
@@ -188,20 +236,42 @@ fn visual_operate(
         return;
     };
     let head = editor.head();
+    // with several selections the range that holds the primary carries
+    // its cursor; a block's rows are one selection, led by its first row
+    let several = editor.sels().count() > 1;
+    let primary = if several {
+        ranges
+            .iter()
+            .position(|range| {
+                range.start.get() <= head && head < range.end.get().max(range.start.get() + 1)
+            })
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let operands: Vec<Operand> = ranges
         .iter()
         .enumerate()
         .map(|(index, range)| Operand {
-            cursor: if index == 0 { head } else { range.start.get() },
+            cursor: if index == primary {
+                head
+            } else {
+                range.start.get()
+            },
             range: *range,
             origin: range.start.get(),
             end_adjusted: false,
         })
         .collect();
-    let column = crate::editor::normal::operators::kept_column(editor, op, &operands[0]);
+    let column = crate::editor::normal::operators::kept_column(editor, op, &operands[primary]);
     let linewise = first.is_linewise();
     editor.mode = Mode::Normal;
     editor.sels_mut().collapse_extras();
+    // several ranges: each cursor lands on its own (many-selections RFC §3)
+    let lines: Vec<usize> = operands
+        .iter()
+        .map(|operand| editor.buf().line_of(operand.range.start))
+        .collect();
     crate::editor::normal::operators::apply_operator(
         editor,
         Operation {
@@ -214,6 +284,42 @@ fn visual_operate(
             column,
         },
     );
+    if several && matches!(op, Op::Yank | Op::Indent | Op::Dedent) {
+        land_on_lines(editor, op, &operands, &lines, primary);
+    }
+}
+
+/// After a yank or a shift over several ranges: each cursor at its range's
+/// start (a yank) or its first line's first non-blank (a shift).
+fn land_on_lines(
+    editor: &mut Editor,
+    op: Op,
+    operands: &[Operand],
+    lines: &[usize],
+    primary: usize,
+) {
+    let spots: Vec<usize> = operands
+        .iter()
+        .zip(lines)
+        .map(|(operand, &line)| {
+            if op == Op::Yank {
+                return operand.origin;
+            }
+            let (start, end) = (editor.buf().line_start(line), editor.buf().line_end(line));
+            (start..end)
+                .find(|at| !matches!(editor.buf().byte(*at), b' ' | b'\t'))
+                .unwrap_or(end)
+        })
+        .collect();
+    editor.set_head(spots[primary]);
+    editor.clamp_cursor();
+    let extras: Vec<usize> = spots
+        .iter()
+        .enumerate()
+        .filter(|&(k, _)| k != primary)
+        .map(|(_, &at)| editor.clamp_pos(at))
+        .collect();
+    editor.sels_mut().set_extras(extras);
 }
 
 /// `p` / `P`: the register takes the selection's place. The replaced
@@ -234,17 +340,7 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
     let newline = editor.newline_str();
     let body = register.text.repeat(count);
     let register_lines = register.shape == RegisterShape::Linewise;
-    // (text to insert, offset of the cursor inside it)
-    let (text, land) = match (linewise, register_lines) {
-        (true, true) => (body, 0),
-        (true, false) => (format!("{body}{newline}"), 0),
-        (false, true) => (format!("{newline}{body}"), newline.len()),
-        (false, false) => {
-            let last = body.chars().next_back().map_or(0, char::len_utf8);
-            let land = body.len().saturating_sub(last);
-            (body, land)
-        }
-    };
+    let (text, land) = put_text(newline, body, linewise, register_lines);
     editor.tx_begin();
     editor.buf_mut().delete(range);
     editor.buf_mut().insert(range.start, &text);
@@ -258,9 +354,35 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
         editor.delete_register(None, replaced, false);
     }
     editor.mode = Mode::Normal;
-    let at = range.start.get() + land;
-    if linewise || register_lines {
-        // on the first non-blank of the first line put
+    land_put(editor, range.start.get() + land, linewise || register_lines);
+    editor.flash(Range::charwise(editor.head(), editor.head()));
+    true
+}
+
+/// The text a put over a selection inserts, and where in it the cursor
+/// lands: lines put over characters go on lines of their own.
+pub(super) fn put_text(
+    newline: &str,
+    body: String,
+    linewise: bool,
+    register_lines: bool,
+) -> (String, usize) {
+    match (linewise, register_lines) {
+        (true, true) => (body, 0),
+        (true, false) => (format!("{body}{newline}"), 0),
+        (false, true) => (format!("{newline}{body}"), newline.len()),
+        (false, false) => {
+            let last = body.chars().next_back().map_or(0, char::len_utf8);
+            let land = body.len().saturating_sub(last);
+            (body, land)
+        }
+    }
+}
+
+/// The cursor after a put over a selection: at `at`, or on the first
+/// non-blank of its line when lines were put.
+pub(super) fn land_put(editor: &mut Editor, at: usize, lines: bool) {
+    if lines {
         let end = editor.buf().line_end(editor.buf().line_of(at));
         let text = (at..end)
             .find(|at| !matches!(editor.buf().byte(*at), b' ' | b'\t'))
@@ -270,8 +392,6 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
         editor.set_head(at);
     }
     editor.clamp_cursor();
-    editor.flash(Range::charwise(editor.head(), editor.head()));
-    true
 }
 
 /// `r<c>`: every selected character becomes `c`; line breaks stay.
@@ -373,6 +493,21 @@ fn visual_add(editor: &mut Editor, delta: i64) {
     };
     editor.mode = Mode::Normal;
     editor.tx_begin();
+    add_on_lines(editor, from, first, last, delta);
+    editor.tx_commit();
+    editor.set_head(from);
+    editor.clamp_cursor();
+}
+
+/// Add `delta` to the first number on each of lines `first..=last`, on the
+/// first from `from`.
+pub(super) fn add_on_lines(
+    editor: &mut Editor,
+    from: usize,
+    first: usize,
+    last: usize,
+    delta: i64,
+) {
     for line in (first..=last).rev() {
         let start = if line == first {
             from
@@ -386,7 +521,4 @@ fn visual_add(editor: &mut Editor, delta: i64) {
             editor.buf_mut().insert(range.start, &replacement);
         }
     }
-    editor.tx_commit();
-    editor.set_head(from);
-    editor.clamp_cursor();
 }

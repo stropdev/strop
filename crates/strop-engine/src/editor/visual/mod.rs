@@ -7,11 +7,14 @@
 use strop_core::Range;
 use strop_grammar::{self as grammar, Op};
 
+use strop_core::selection::Selection;
+
 use super::input::Action;
 use super::{Editor, Mode};
 use crate::keymap::Handler;
 use strop_core::frontend_input::Key;
 
+mod many;
 pub(crate) mod repeat;
 pub(crate) mod verbs;
 
@@ -37,6 +40,7 @@ impl Editor {
         if key == Key::Esc {
             self.mode = Mode::Normal;
             self.walker.clear();
+            self.leave_visual_at_heads();
             self.clamp_cursor();
             return;
         }
@@ -51,18 +55,44 @@ impl Editor {
             self.mode,
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock
         );
+        if target == Mode::VisualBlock {
+            // a block is one rectangle (keymap::cursors)
+            self.sels_mut().collapse_extras();
+        }
         if self.mode == target {
             self.mode = Mode::Normal;
+            self.leave_visual_at_heads();
             self.clamp_cursor();
         } else if visual {
             self.mode = target;
         } else {
-            // visual mode is primary-only — extras collapse (0013)
-            self.sels_mut().collapse_extras();
+            // every cursor stretches (many-selections RFC §3)
             let head = self.head();
             self.sels_mut().stretch_primary(head, head);
+            let extras: Vec<Selection> = self
+                .extra_selections()
+                .iter()
+                .map(|selection| Selection::cursor(selection.head))
+                .collect();
+            self.sels_mut().set_extra_selections(extras);
             self.mode = target;
         }
+    }
+
+    /// Leaving Visual with several selections: each becomes a cursor at
+    /// its head (many-selections RFC §3); a second Esc leaves one.
+    pub(crate) fn leave_visual_at_heads(&mut self) {
+        if self.sels().count() == 1 {
+            return;
+        }
+        let head = self.head();
+        self.sels_mut().collapse_primary(head);
+        let extras: Vec<usize> = self
+            .extra_selections()
+            .iter()
+            .map(|selection| self.clamp_pos(selection.head))
+            .collect();
+        self.sels_mut().set_extras(extras);
     }
 
     /// A text object in Visual: select it, or extend the selection by it.
@@ -127,8 +157,9 @@ impl Editor {
             .iter()
             .map(|((start, end), _)| self.buf().slice_string(Range::charwise(*start, *end)))
             .collect();
+        let register = super::Register::characterwise(texts.join("\n")).with_pieces(texts);
         if op == Op::Yank {
-            self.yank_register(named, super::Register::characterwise(texts.join("\n")));
+            self.yank_register(named, register);
             // helix rule: yank keeps the selections (and Visual mode)
             let flash = spans
                 .iter()
@@ -141,11 +172,7 @@ impl Editor {
         for ((start, end), _) in spans.iter().rev() {
             self.buf_mut().delete(Range::charwise(*start, *end));
         }
-        self.delete_register(
-            named,
-            super::Register::characterwise(texts.join("\n")),
-            false,
-        );
+        self.delete_register(named, register, false);
         // landings: each range start minus what lower deletes removed
         // (deletes applied bottom-up above)
         let mut shift = 0usize;
@@ -178,6 +205,9 @@ impl Editor {
     }
 
     fn toggle_visual_comments(&mut self) {
+        if many::several(self) {
+            return many::comment(self);
+        }
         let column = self.buf().col_of(self.head());
         let (first, _) = verbs::selected_lines(self);
         let lines = self.selected_line_range();
@@ -241,13 +271,23 @@ impl Editor {
                 arg,
                 key,
             } => match row.handler {
-                Handler::Visual(verb) => crate::editor::visual::verbs::visual_verb(
-                    self,
-                    verb,
-                    count,
-                    register,
-                    arg.unwrap_or('\0'),
-                ),
+                Handler::Visual(verb) => {
+                    let verb = |editor: &mut Editor| {
+                        crate::editor::visual::verbs::visual_verb(
+                            editor,
+                            verb,
+                            count,
+                            register,
+                            arg.unwrap_or('\0'),
+                        )
+                    };
+                    match crate::keymap::cursors::cursors(row.id) {
+                        Some(crate::keymap::cursors::Cursors::One(_)) => {
+                            super::selecting::at_primary(self, verb)
+                        }
+                        _ => verb(self),
+                    }
+                }
                 // the one place a selection command leaves Visual
                 Handler::Selection(act) => {
                     act(self);
@@ -287,6 +327,21 @@ impl Editor {
     }
 
     pub fn visual_range(&self) -> Option<Range> {
+        self.visual_range_of(self.sels().primary())
+    }
+
+    /// Every extra selection's range in Visual (many-selections RFC §3),
+    /// as the primary's is drawn.
+    pub fn extra_visual_ranges(&self) -> Vec<Range> {
+        self.extra_selections()
+            .iter()
+            .filter_map(|selection| self.visual_range_of(*selection))
+            .collect()
+    }
+
+    /// The range one selection covers in the current Visual mode.
+    pub(crate) fn visual_range_of(&self, selection: Selection) -> Option<Range> {
+        let (anchor, head) = (selection.anchor, selection.head);
         match self.mode {
             Mode::Visual => {
                 // charwise-inclusive spans whole CHARS (0020 §10): the
@@ -295,12 +350,12 @@ impl Editor {
                 // `v$`, or `vj` onto a shorter line)
                 // — except the buffer's last line, which has none to take
                 // — the whole break: a CRLF is one (plan 0108 D2)
-                let last = self.anchor().max(self.head());
+                let last = anchor.max(head);
                 let line = self.buf().line_of(last);
                 let at_line_end = last >= self.buf().line_end(line);
                 let at_buffer_end = line >= self.buf().last_content_line() && at_line_end;
                 let (s, e) = (
-                    self.anchor().min(self.head()),
+                    anchor.min(head),
                     if at_buffer_end {
                         last
                     } else if at_line_end {
@@ -311,13 +366,18 @@ impl Editor {
                 );
                 Some(Range::charwise(s, e.min(self.buf().len_bytes())).with_inclusive(true))
             }
-            Mode::VisualLine => Some(self.selected_line_range()),
+            Mode::VisualLine => Some(self.line_range_of(selection)),
             _ => None,
         }
     }
 
     fn selected_line_range(&self) -> Range {
-        let (a, b) = crate::editor::visual::verbs::selected_lines(self);
+        self.line_range_of(self.sels().primary())
+    }
+
+    /// The whole lines one selection touches.
+    pub(crate) fn line_range_of(&self, selection: Selection) -> Range {
+        let (a, b) = verbs::lines_of(self, selection);
         let start = self.buf().line_start(a);
         let end = if b + 1 >= self.buf().len_lines() {
             self.buf().len_bytes()

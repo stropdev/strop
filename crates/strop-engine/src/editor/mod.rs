@@ -66,6 +66,7 @@ mod privacy;
 pub mod recovery;
 mod registers;
 pub mod remote;
+pub(crate) mod selecting;
 mod shell;
 mod snippet;
 mod structural_indent;
@@ -200,7 +201,8 @@ pub struct Editor {
     /// highlights matches persistently (rootle: current match underlined).
     pub(crate) last_search: Option<LastSearch>,
     /// Live occurrence selection (0049 §7): needle + add-order ranges.
-    pub(crate) occurrence: Option<occurrence::OccurrenceState>,
+    /// Occurrence sessions and the selections an undo step began from.
+    pub(crate) selecting: selecting::Selecting,
     pub(crate) registers: registers::RegisterStore,
     /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
     pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
@@ -460,7 +462,7 @@ impl Editor {
             collections: HashMap::new(),
             collection_build: None,
             mode: Mode::Normal,
-            occurrence: None,
+            selecting: selecting::Selecting::default(),
             cmdline: cmdline::Cmdline::default(),
             walker: input::Walker::new(),
             last_search: None,
@@ -582,6 +584,14 @@ impl Editor {
         }
         self.run_input_action(|editor| {
             editor.feed_inner(key);
+            // the set stays honest after every command (many-selections RFC
+            // §2); planting lives in Normal mode only (#354)
+            if !editor.docs.is_empty() {
+                if editor.mode != Mode::Normal && editor.selecting.planting.is_some() {
+                    selecting::end_planting(editor);
+                }
+                editor.merge_cursors();
+            }
             editor.prepare_resolution_preview();
         });
         self.trace_state();

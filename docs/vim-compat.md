@@ -60,8 +60,9 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ ctrl-r` — redo
 - `✓ q<a>` — record macro into register
 - `✓ @<a>` — play macro (count repeats); @: repeats the last : command
-- `✓ Q` — plant a cursor at point (it merges with the cursor there until #354 makes it stay)
-- `✓ d y c > < gU gu g~ g? ! gc` — operators + motion/object: delete, yank, change, indent, case, rot13, filter (opens :{range}!), comment
+- `✓ Q` — plant a cursor that stays: motions move only the main cursor until Esc (Q again takes it back)
+- `✓ d y c > < gU gu g~ g? gc` — operators + motion/object: delete, yank, change, indent, case, rot13, comment
+- `✓ !` — filter operator + motion/object: opens :{range}! over the lines
 - `✓ dd yy cc` — an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)
 - `✓ D` — delete to line end
 - `✓ C` — change to line end
@@ -149,6 +150,8 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ i<a> a<a>` — objects select (vi[ works)
 - `✓ space |` — pipe the selected lines through shell
 - `✓ space y` — yank selection → clipboard
+- `✓ space m` — selections…
+- `✓ space m x` — drop the main selection (occurrences: skip this one)
 - `✓ space g` — git…
 - `✓ space g h` — history of the selected lines
 - `✓ space g y` — permalink to the selected lines: copy
@@ -186,7 +189,10 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ space S` — workspace symbols picker
 - `✓ space j` — jumplist picker
 - `✓ space u` — undo-tree browser
-- `✓ space c` — cursor on next line too (multicursor)
+- `✓ space c` — cursor on next line too (multicursor; a count adds that many)
+- `✓ space C` — cursor on the line above too (a count adds that many)
+- `✓ space m` — selections…
+- `✓ space m x` — drop the main selection (occurrences: skip this one)
 
 ## Panes
 
@@ -385,8 +391,6 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ :cfdo {cmd}` — run a command once in every file of the collection
 - `✓ :select-next` — select the next occurrence of the word or selection
 - `✓ :select-all` — select every occurrence in the buffer
-- `✓ :select-skip` — skip the next occurrence candidate
-- `✓ :select-pop` — drop the last-added occurrence
 - `✓ :tab-size [N|auto]` — indentation width for this file (alone: a selector)
 - `✓ :indent-style [spaces|tabs|auto]` — indent with tabs or spaces in this file
 - `✓ :recover [list|restore N|discard N]` — recover unsaved text after a crash
@@ -422,7 +426,7 @@ commands.
 Neovim binds these; strop uses the key for something else.
 
 - Normal: `space` — Neovim: move right. strop: the leader.
-- Normal: `Q` — Neovim: replay the last recorded register. strop: plant a cursor at point; it merges with the cursor there (`@@` replays).
+- Normal: `Q` — Neovim: replay the last recorded register. strop: plant a cursor that stays while motions move the main one; Esc ends planting (`@@` replays).
 - Normal: `gd gD` — Neovim: go to the local or global declaration by search. strop: language-server definition and declaration.
 - Normal: `gI` — Neovim: insert in column 1. strop: language-server implementation.
 - Normal: `gr` — Neovim: replace with a virtual character (`gr{char}`). strop: only the prefix of the language-server keys `grr` `grn` `gra` `gri`.

@@ -53,8 +53,8 @@ pub(super) fn pane_style<'a>(
     }
 }
 
-/// Occurrence selections (0049 §7): every stretched extra paints its
-/// range like the primary's visual selection; in a snippet session the
+/// Several selections (many-selections RFC §3, occurrences 0049 §7): every
+/// extra paints its range like the primary's visual selection; in a snippet session the
 /// linked stops and mirrored targets paint like the active placeholder
 /// (0069 D05).
 fn extra_selections(editor: &Editor, view: &PaneView) -> Vec<strop_core::Range> {
@@ -69,18 +69,9 @@ fn extra_selections(editor: &Editor, view: &PaneView) -> Vec<strop_core::Range> 
             .filter(|(a, b)| a < b)
             .map(|(start, end)| strop_core::Range::charwise(start, end))
             .collect(),
-        crate::editor::Mode::Visual => editor
-            .extra_selections()
-            .iter()
-            .filter(|s| !s.collapsed())
-            .map(|s| {
-                let (start, last) = s.range();
-                let end = editor
-                    .buf()
-                    .ceil_boundary((last + 1).min(editor.buf().len_bytes()));
-                strop_core::Range::charwise(start, end.min(editor.buf().len_bytes()))
-            })
-            .collect(),
+        crate::editor::Mode::Visual | crate::editor::Mode::VisualLine => {
+            editor.extra_visual_ranges()
+        }
         _ => Vec::new(),
     }
 }

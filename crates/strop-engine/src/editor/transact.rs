@@ -73,10 +73,16 @@ impl super::Editor {
     }
 
     pub(crate) fn tx_begin(&mut self) {
+        // a step already open keeps the selections it began from
+        if !self.buf().history().open() {
+            self.selecting.step = Some((self.current(), self.sels().clone()));
+        }
         self.buf_mut().begin_undo_group();
     }
     pub(crate) fn tx_commit(&mut self) {
+        let depth = self.buf().history().depth();
         self.buf_mut().commit_undo_group();
+        self.keep_step_selections(depth);
         self.collection_commit_sources(self.current());
         strop_trace::record_with(strop_trace::EventKind::History, || {
             serde_json::json!({
@@ -84,6 +90,25 @@ impl super::Editor {
                 "revision":self.buf().revision(),"history_nodes":self.buf().history().depth(),
             })
         });
+    }
+
+    /// A step that began or ended with several selections keeps both, so
+    /// `u` and `Ctrl-R` return to them (many-selections RFC §2). `depth` is
+    /// the history's size before the commit: a commit that made a step
+    /// pushed it there. A held group keeps its first selections until the
+    /// outermost release commits it.
+    pub(crate) fn keep_step_selections(&mut self, depth: usize) {
+        if self.buf().history().open() {
+            return;
+        }
+        let committed = self.buf().history().depth() > depth;
+        let Some((document, before)) = self.selecting.step.take() else {
+            return;
+        };
+        let after = self.sels().clone();
+        if committed && document == self.current() && (before.count() > 1 || after.count() > 1) {
+            self.buf_mut().keep_selections(depth, before, after);
+        }
     }
 
     /// The lease cannot be released without consuming each change exactly once.

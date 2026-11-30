@@ -147,7 +147,7 @@ pub const REASSIGNED: &[Reassigned] = &[
         Where::Normal,
         "Q",
         "replay the last recorded register",
-        "plant a cursor at point; it merges with the cursor there (`@@` replays)",
+        "plant a cursor that stays while motions move the main one; Esc ends planting (`@@` replays)",
     ),
     reassigned(
         Where::Normal,

@@ -95,13 +95,6 @@ impl SelectionSet {
         self.primary = Selection { anchor, head };
     }
 
-    /// `Q`: plant a cursor at the primary's head. It meets the primary, so
-    /// the merge folds it in at once (many-selections RFC §2).
-    pub fn toggle_extra(&mut self) {
-        self.extras.push(self.primary);
-        self.merge();
-    }
-
     /// Plant an extra cursor (both ends at `at`); one that meets a selection
     /// already there merges into it.
     pub fn plant_extra(&mut self, at: usize) {
@@ -193,7 +186,30 @@ impl SelectionSet {
         self.merge();
     }
 
-    /// Drop one extra by exact identity (occurrence pop, 0049 §7).
+    /// Make the extra `selection` the primary; the primary becomes an
+    /// extra. False when no extra is `selection`.
+    pub fn make_primary(&mut self, selection: Selection) -> bool {
+        let Some(at) = self.extras.iter().position(|extra| *extra == selection) else {
+            return false;
+        };
+        self.extras[at] = std::mem::replace(&mut self.primary, selection);
+        self.extras.sort_by_key(|extra| extra.range().0);
+        true
+    }
+
+    /// The selection before the primary in document order, wrapping to the
+    /// last; None with one selection.
+    pub fn before_primary(&self) -> Option<Selection> {
+        let start = self.primary.range().0;
+        self.extras
+            .iter()
+            .rev()
+            .find(|extra| extra.range().0 < start)
+            .or(self.extras.last())
+            .copied()
+    }
+
+    /// Drop one extra by exact identity (`Space m x`).
     /// Returns the removed selection when one matched.
     pub fn remove_extra(&mut self, selection: Selection) -> Option<Selection> {
         let at = self.extras.iter().position(|extra| *extra == selection)?;
@@ -220,7 +236,7 @@ mod tests {
     fn selections_that_meet_merge() {
         let mut s = SelectionSet::default();
         s.collapse_primary(5);
-        s.toggle_extra(); // a cursor on the primary is the primary
+        s.plant_extra(5); // a cursor on the primary is the primary
         assert_eq!(s.count(), 1);
         s.plant_extra(2);
         s.plant_extra(2); // a second cursor on the same byte merges

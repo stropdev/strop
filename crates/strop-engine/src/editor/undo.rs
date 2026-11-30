@@ -143,6 +143,8 @@ impl Editor {
                 });
                 self.reland_extras();
                 self.clamp_cursor();
+                let undone = self.buf().history().undone();
+                self.restore_step_selections(undone, true);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
             Ok(None) => self.message = "already at oldest change".into(),
@@ -166,6 +168,34 @@ impl Editor {
         self.sels_mut().set_extra_selections(extras);
     }
 
+    /// After `u` (`undo`) or `Ctrl-R` over a step that began or ended with
+    /// several selections: the selections it began from, or those it left,
+    /// each a cursor at its start (many-selections RFC §2). A step with one
+    /// selection on that side keeps Vim's landing.
+    fn restore_step_selections(&mut self, revision: Option<usize>, undo: bool) {
+        self.selecting.step = None;
+        let Some(set) = revision
+            .and_then(|revision| self.buf().history().selections(revision))
+            .map(|(before, after)| if undo { before } else { after })
+            .filter(|set| set.count() > 1)
+            .cloned()
+        else {
+            return;
+        };
+        let len = self.buf().len_bytes();
+        let caret = |editor: &Self, selection: strop_core::selection::Selection| {
+            editor.clamp_pos(editor.buf().clamp_boundary(selection.range().0.min(len)))
+        };
+        let primary = caret(self, set.primary());
+        let extras: Vec<usize> = set
+            .extra_heads()
+            .iter()
+            .map(|selection| caret(self, *selection))
+            .collect();
+        self.sels_mut().collapse_primary(primary);
+        self.sels_mut().set_extras(extras);
+    }
+
     /// `ctrl-r`: redo along the last-visited branch. Readonly buffers
     /// refuse through the normal mutation boundary.
     pub(crate) fn redo(&mut self) {
@@ -177,6 +207,8 @@ impl Editor {
                 self.set_head(moved.end.get());
                 self.reland_extras();
                 self.clamp_cursor();
+                let redone = self.buf().history().committed_position();
+                self.restore_step_selections(redone, false);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
             Ok(None) => self.message = "nothing to redo".into(),

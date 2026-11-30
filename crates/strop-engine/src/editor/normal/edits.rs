@@ -103,6 +103,21 @@ fn number_at(line: &str, col: usize) -> Option<Number> {
     })
 }
 
+/// `J` / `gJ` at each cursor (many-selections RFC §1): each joins the
+/// lines from its own; cursors whose lines meet join once.
+pub(crate) fn join_each(editor: &mut Editor, count: Option<usize>, spaces: bool) {
+    crate::editor::selecting::each_cursor(
+        editor,
+        |editor, at| {
+            let first = editor.buf().line_of(at);
+            let last =
+                (first + count.unwrap_or(2).max(2) - 1).min(editor.buf().last_content_line());
+            (editor.buf().line_start(first), editor.buf().line_end(last))
+        },
+        |editor| join_lines(editor, count, spaces),
+    );
+}
+
 /// `J` (`spaces`) / `gJ`: join `count` lines, at least two.
 pub(crate) fn join_lines(editor: &mut Editor, count: Option<usize>, spaces: bool) {
     let first = editor.buf().line_of(editor.head());
@@ -175,6 +190,28 @@ pub(crate) fn join_lines(editor: &mut Editor, count: Option<usize>, spaces: bool
     );
 }
 
+/// `~` at each cursor (many-selections RFC §1).
+pub(crate) fn toggle_case_each(editor: &mut Editor, count: usize) {
+    crate::editor::selecting::each_cursor(
+        editor,
+        |editor, at| (at, chars_after(editor, at, count)),
+        |editor| toggle_case(editor, count),
+    );
+}
+
+/// Where `count` characters from `at` end on its line.
+fn chars_after(editor: &Editor, at: usize, count: usize) -> usize {
+    let line_end = editor.buf().line_end(editor.buf().line_of(at));
+    let mut end = at;
+    for _ in 0..count {
+        if end >= line_end {
+            break;
+        }
+        end = editor.buf().ceil_boundary(end + 1);
+    }
+    end.max(at)
+}
+
 /// `~`: toggle the case of `count` characters and move past them.
 pub(crate) fn toggle_case(editor: &mut Editor, count: usize) {
     let line = editor.buf().line_of(editor.head());
@@ -183,13 +220,7 @@ pub(crate) fn toggle_case(editor: &mut Editor, count: usize) {
     if start >= line_end {
         return;
     }
-    let mut end = start;
-    for _ in 0..count {
-        if end >= line_end {
-            break;
-        }
-        end = editor.buf().ceil_boundary(end + 1);
-    }
+    let end = chars_after(editor, start, count);
     let text = editor.buf().slice_string(Range::charwise(start, end));
     let toggled: String = text
         .chars()
@@ -269,6 +300,19 @@ pub(crate) fn number_edit(editor: &Editor, at: usize, delta: i64) -> Option<(Ran
         Range::charwise(start + number.start, start + number.end),
         replacement,
     ))
+}
+
+/// `Ctrl-A` / `Ctrl-X` at each cursor (many-selections RFC §1): cursors
+/// on one number change it once.
+pub(crate) fn add_to_number_each(editor: &mut Editor, delta: i64) {
+    crate::editor::selecting::each_cursor(
+        editor,
+        |editor, at| {
+            number_edit(editor, at, delta)
+                .map_or((at, at), |(range, _)| (range.start.get(), range.end.get()))
+        },
+        |editor| add_to_number(editor, delta),
+    );
 }
 
 /// `Ctrl-A` / `Ctrl-X`: add `delta` to the number at or after the

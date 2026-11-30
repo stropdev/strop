@@ -54,6 +54,10 @@ pub struct Register {
     pub text: String,
     pub shape: RegisterShape,
     pub file_provenance: Option<std::sync::Arc<super::filesystem::draft::FileRegister>>,
+    /// What each of several cursors yanked, in document order
+    /// (many-selections RFC §4); empty for a yank from one. `text` is the
+    /// pieces joined by newlines.
+    pub pieces: Vec<String>,
 }
 
 impl Register {
@@ -62,6 +66,7 @@ impl Register {
             text: text.into(),
             shape: RegisterShape::Characterwise,
             file_provenance: None,
+            pieces: Vec::new(),
         }
     }
 
@@ -77,6 +82,7 @@ impl Register {
             text,
             shape: RegisterShape::Linewise,
             file_provenance: None,
+            pieces: Vec::new(),
         }
     }
 
@@ -87,11 +93,21 @@ impl Register {
             text: text.into(),
             shape: RegisterShape::Blockwise { width },
             file_provenance: None,
+            pieces: Vec::new(),
         }
     }
 
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
+    }
+
+    /// The register as several cursors yanked it: one piece each, in
+    /// document order (many-selections RFC §4).
+    pub(crate) fn with_pieces(mut self, pieces: Vec<String>) -> Self {
+        if pieces.len() > 1 {
+            self.pieces = pieces;
+        }
+        self
     }
 }
 

@@ -32,7 +32,14 @@ impl Editor {
             if self.review.preparing.is_some() {
                 self.review_cancel_pub();
             }
-            self.collapse_cursors();
+            if self.selecting.planting.is_some() {
+                // the first Esc ends planting; the cursors stay (#354)
+                super::selecting::end_planting(self);
+                let n = self.sels().count();
+                self.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
+            } else {
+                self.collapse_cursors();
+            }
             self.walker.clear();
             return;
         }
@@ -93,6 +100,16 @@ impl Editor {
     /// refuse there. The one grammar entrypoint — prompts, aliases and
     /// the Walker all land here.
     pub(crate) fn dispatch_grammar(&mut self, command: &grammar::Command) {
+        // while planting a motion moves only the primary; anything else
+        // ends planting and acts at every cursor (#354)
+        if self.selecting.planting.is_some() {
+            if command.op.is_none() && matches!(command.target, grammar::Target::Motion(_)) {
+                return super::selecting::planting_motion(self, |editor| {
+                    editor.move_cursor(command)
+                });
+            }
+            super::selecting::end_planting(self);
+        }
         match command.op {
             None if matches!(command.target, grammar::Target::Match { .. }) => {
                 self.select_match(command)
@@ -108,15 +125,49 @@ impl Editor {
             None => self.move_cursor(command),
             Some(grammar::Op::Yank) if self.buf().readonly => self.yank_only(command),
             Some(_) if self.buf().readonly => self.refuse_readonly(),
+            // the filter row is declared one (keymap::cursors)
+            Some(grammar::Op::Filter) => {
+                super::selecting::at_primary(self, |editor| editor.execute(command))
+            }
             Some(_) => self.execute(command),
         }
     }
 
-    /// A table row dispatch: typed count/register/arg ride the Action
+    /// A table row dispatch. A row declared one (many-selections RFC §1)
+    /// acts at the primary alone and says so.
+    fn dispatch_row(
+        &mut self,
+        row: &'static crate::keymap::Binding,
+        count: Option<usize>,
+        register: Option<char>,
+        arg: Option<char>,
+        key: char,
+    ) {
+        // while planting a motion moves only the primary; anything else
+        // but `Q` ends planting and acts at every cursor (#354)
+        if self.selecting.planting.is_some() && row.id != "cursor-toggle" {
+            if super::selecting::PLANTING_MOTIONS.contains(&row.id) {
+                return super::selecting::planting_motion(self, |editor| {
+                    editor.run_row(row, count, register, arg, key)
+                });
+            }
+            super::selecting::end_planting(self);
+        }
+        match crate::keymap::cursors::cursors(row.id) {
+            Some(crate::keymap::cursors::Cursors::One(_)) => {
+                super::selecting::at_primary(self, |editor| {
+                    editor.run_row(row, count, register, arg, key)
+                })
+            }
+            _ => self.run_row(row, count, register, arg, key),
+        }
+    }
+
+    /// A table row's action: typed count/register/arg ride the Action
     /// (0016 — no string inspection). Count semantics by id:
     /// most leaves repeat, insert entries carry it into the session,
     /// visible jumps treat it as a line offset, replace multiplies.
-    fn dispatch_row(
+    fn run_row(
         &mut self,
         row: &'static crate::keymap::Binding,
         count: Option<usize>,
@@ -228,14 +279,12 @@ impl Editor {
                         }
                         .run(self)
                     }
-                    "join" => crate::editor::normal::edits::join_lines(self, count, true),
-                    "join-raw" => crate::editor::normal::edits::join_lines(self, count, false),
+                    "join" => edits::join_each(self, count, true),
+                    "join-raw" => edits::join_each(self, count, false),
                     "repeat" => super::dot::repeat(self, count),
-                    "toggle-case" => crate::editor::normal::edits::toggle_case(self, n),
-                    "number-add" => crate::editor::normal::edits::add_to_number(self, n as i64),
-                    "number-subtract" => {
-                        crate::editor::normal::edits::add_to_number(self, -(n as i64))
-                    }
+                    "toggle-case" => edits::toggle_case_each(self, n),
+                    "number-add" => edits::add_to_number_each(self, n as i64),
+                    "number-subtract" => edits::add_to_number_each(self, -(n as i64)),
                     "scroll-pages" => self.scroll_counted(last, n),
                     // a count is the tab page to go to, not a repeat
                     "tab-step" => crate::editor::tabs::step(self, last == 'T', count),
@@ -270,7 +319,7 @@ impl Editor {
                 let c = arg.unwrap_or('\0');
                 use crate::keymap::AbsorbKind;
                 match kind {
-                    AbsorbKind::Replace => self.replace_char_n(c, n),
+                    AbsorbKind::Replace => self.replace_char_each(c, n),
                     AbsorbKind::MarkSet => self.set_mark(c),
                     AbsorbKind::MarkJump => self.jump_mark(c, true),
                     AbsorbKind::MarkLine => self.jump_mark(c, false),

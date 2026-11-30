@@ -97,17 +97,19 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
         .origin;
     match op {
         Op::Yank => {
-            // one register, parts joined with newlines (helix rule)
-            let text = operands
+            // one register, parts joined with newlines (helix rule), and
+            // one piece per cursor (many-selections RFC §4)
+            let texts: Vec<String> = operands
                 .iter()
                 .map(|o| editor.buf().slice_string(o.range))
-                .collect::<Vec<_>>()
-                .join("\n");
+                .collect();
+            let text = texts.join("\n");
             let mut register_text = if linewise {
                 Register::linewise(text)
             } else {
                 Register::characterwise(text)
-            };
+            }
+            .with_pieces(texts);
             register_text.file_provenance = editor.capture_filename_register(shapes(), false, true);
             editor.yank_register(register, register_text);
             if operands.len() == 1 {
@@ -140,6 +142,21 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                 0 => ".!".to_owned(),
                 more => format!(".,.+{more}!"),
             });
+        }
+        Op::Comment if operands.len() > 1 => {
+            // each operand's lines (many-selections RFC §1); lines that
+            // meet toggle once
+            let targets = operands
+                .iter()
+                .map(|operand| (operand_lines(editor, operand.range), operand.cursor))
+                .collect();
+            let primary = editor.head();
+            crate::editor::selecting::each_merged(
+                editor,
+                targets,
+                primary,
+                |editor, _, (start, end)| editor.toggle_comments(Range::linewise(start, end)),
+            );
         }
         Op::Comment => {
             let lines = Range::linewise(first.range.start, first.range.end);
@@ -202,7 +219,8 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     Register::linewise(text)
                 } else {
                     Register::characterwise(text)
-                };
+                }
+                .with_pieces(texts);
                 register_text.file_provenance = provenance;
                 editor.delete_register(register, register_text, reg_one);
             }
@@ -364,7 +382,7 @@ pub(crate) fn change_lines(
             (*p, (*at as isize + shift).max(0) as usize)
         })
         .collect();
-    let mut register = Register::linewise(texts.join(""));
+    let mut register = Register::linewise(texts.join("")).with_pieces(texts);
     register.file_provenance = provenance;
     editor.delete_register(register_name, register, false);
     editor.set_head(
@@ -386,6 +404,19 @@ pub(crate) fn change_lines(
     editor.enter_insert_from(keys);
     editor.clamp_cursor();
     editor.flash(Range::charwise(editor.head(), editor.head()));
+}
+
+/// The whole lines `range` touches: from its first line's start to just
+/// past its last line.
+pub(crate) fn operand_lines(editor: &Editor, range: Range) -> (usize, usize) {
+    let first = editor.buf().line_of(range.start);
+    let last = editor
+        .buf()
+        .line_of(range.end.get().saturating_sub(1).max(range.start.get()));
+    (
+        editor.buf().line_start(first),
+        past_line(editor.buf(), last),
+    )
 }
 
 /// The offset just past `line` and its break: the next line's start, or

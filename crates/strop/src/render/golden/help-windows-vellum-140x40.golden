@@ -37,7 +37,7 @@
     space g o                  permalink: open                                                                                              
     s u -                      status: stage / unstage / toggle the file, hunk                                                              
                                or section                                                                                                   
-  NORMAL    help [RO]  Windows                                                                                                  32%  224:1  
+  NORMAL    help [RO]  Windows                                                                                                  33%  234:1  
 
   0: 2:reset/#f6f2e9 2:#aeb3ba/#f6f2e9 7:#8a510f/#f6f2e9+b 128:#aeb3ba/#f6f2e9 1:reset/reset
   1: 139:reset/#f6f2e9 1:reset/reset
