@@ -234,39 +234,10 @@ pub(crate) fn ex_shift(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if !rest.is_empty() {
         return Err(format!("trailing characters: {rest}"));
     }
-    let indent = editor.cur_indent();
-    let width = indent.width.max(1);
-    let amount = (extra + 1) * width;
+    let amount = (extra + 1) * editor.cur_indent().width;
     editor.tx_begin();
     for line in first..=last {
-        let text = editor.buf().line_text(line);
-        let body = text.trim_start_matches([' ', '\t']);
-        if body.is_empty() && text.is_empty() {
-            continue;
-        }
-        let blanks = &text[..text.len() - body.len()];
-        let columns = blanks.chars().fold(0, |column, c| match c {
-            '\t' => (column / width + 1) * width,
-            _ => column + 1,
-        });
-        let columns = if right {
-            columns + amount
-        } else {
-            columns.saturating_sub(amount)
-        };
-        let replacement = match indent.style {
-            crate::config::IndentStyle::Spaces => " ".repeat(columns),
-            crate::config::IndentStyle::Tabs => {
-                "\t".repeat(columns / width) + &" ".repeat(columns % width)
-            }
-        };
-        if replacement != blanks {
-            let start = editor.buf().line_start(line);
-            editor
-                .buf_mut()
-                .delete(Range::charwise(start, start + blanks.len()));
-            editor.buf_mut().insert(start, &replacement);
-        }
+        editor.shift_line(line, right, amount);
     }
     editor.tx_commit();
     ex_land(editor, last);

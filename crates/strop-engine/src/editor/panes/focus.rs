@@ -100,7 +100,7 @@ impl Editor {
             .and_then(|document| {
                 document
                     .buf
-                    .try_cell_col_with_tab(head, self.indentation_at(pane.doc, head).width)
+                    .try_cell_col_with_tab(head, self.indentation_at(pane.doc, head).tab)
             })
             .map_or(0, |column| {
                 (self.left_inset(pane.doc) + column.get()).saturating_sub(pane.hscroll.get())

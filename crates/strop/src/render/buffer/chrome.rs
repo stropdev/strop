@@ -149,7 +149,7 @@ pub(super) fn render_title_rule(
             }
             scratch.runs.push((scratch.text.len(), border));
         }
-        RowPainter::new(grid, row, 0).fixed(scratch, w, document.indent.width.max(1));
+        RowPainter::new(grid, row, 0).fixed(scratch, w, document.indent.tab.max(1));
     });
 }
 

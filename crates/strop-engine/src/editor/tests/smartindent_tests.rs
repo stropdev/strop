@@ -422,7 +422,14 @@ fn changed_indent_settings_reject_a_pending_decision() {
     let mut editor = code_editor(&text, "large.rs");
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>x");
-    editor.config.tab_size = 2;
+    // a Rust file's width is its language's: change that
+    editor.config.language.insert(
+        "rust".into(),
+        crate::config::LanguageIndent {
+            tab_size: Some(2),
+            indent_style: None,
+        },
+    );
     editor.reresolve_indents();
     settle_indentation(&mut editor);
     assert_eq!(editor.buf().text().to_string(), text);

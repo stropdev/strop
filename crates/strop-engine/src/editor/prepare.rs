@@ -291,7 +291,7 @@ impl Editor {
                 let head = self.head();
                 let column_probe = self
                     .buf()
-                    .try_cell_col_with_tab(head, self.indentation_at(pane_doc, head).width);
+                    .try_cell_col_with_tab(head, self.indentation_at(pane_doc, head).tab);
                 if let Some(column) = column_probe {
                     self.view_mut().reveal_column(column, width);
                 } else {

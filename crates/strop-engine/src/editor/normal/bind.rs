@@ -17,7 +17,7 @@ pub(crate) fn bind_command<'a>(
     command: &'a Command,
 ) -> Result<Cow<'a, Command>, String> {
     let screen_layout = || strop_grammar::ScreenLayout {
-        tab_width: editor.cur_indent().width,
+        tab_width: editor.cur_indent().tab,
         allow_eol: editor.mode() != crate::editor::Mode::Normal && command.op.is_none(),
     };
     let target = match &command.target {

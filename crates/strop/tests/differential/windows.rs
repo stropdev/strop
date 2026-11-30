@@ -44,6 +44,7 @@ pub fn cases() -> Vec<Run> {
             name: format!("win/{name}"),
             text: TEXT.to_owned(),
             keys: (*keys).to_owned(),
+            vim: super::OPTIONS,
         })
         .collect();
     // every three window commands after the owner's case
@@ -55,6 +56,7 @@ pub fn cases() -> Vec<Run> {
                     name: format!("win/sv{a}{b}{c}"),
                     text: TEXT.to_owned(),
                     keys: format!("<c-w>s<c-w>v<c-w>{a}<c-w>{b}<c-w>{c}"),
+                    vim: super::OPTIONS,
                 });
             }
         }
