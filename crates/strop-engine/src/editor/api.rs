@@ -8,6 +8,12 @@
 use super::*;
 
 impl Editor {
+    /// Whether the frontend asks the terminal for mouse reports (mouse
+    /// RFC): `:set mouse=a`, the default; `:set mouse=` withdraws them.
+    pub fn mouse_capture(&self) -> bool {
+        self.config.mouse
+    }
+
     /// Focus identity for frame-preparation stamps (AR01).
     pub fn focus_epoch(&self) -> u64 {
         self.focus_epoch

@@ -465,11 +465,20 @@ impl Walker {
             // motion TEXT is literal (0020 §4): a space in /foo bar is
             // a space, not the leader token; Enter completes a search
             // as \r, not the word "enter"
+            // a whole motion (after at most a force) may be an arrow, Home
+            // or End: `d<Down>` is `dj`, `d<End>` is `d$` (Vim)
+            let whole = matches!(self.motion.as_str(), "" | "v" | "V" | "\x16");
             let motion_char = match key {
                 Key::Char(c) => c.to_string(),
                 Key::Enter => "\r".into(),
                 // `d ctrl-v j`: the blockwise force, as the grammar spells it
                 Key::CtrlV => "\x16".into(),
+                Key::Up if whole => "k".into(),
+                Key::Down if whole => "j".into(),
+                Key::Left if whole => "h".into(),
+                Key::Right if whole => "l".into(),
+                Key::Home if whole => "0".into(),
+                Key::End if whole => "$".into(),
                 _ => return self.invalid(),
             };
             let _ = token;
@@ -687,6 +696,9 @@ fn key_token(key: Key) -> String {
         Key::CtrlU => "ctrl-u".into(),
         Key::CtrlF => "ctrl-f".into(),
         Key::CtrlB => "ctrl-b".into(),
+        // Vim: <PageDown> is CTRL-F, <PageUp> is CTRL-B
+        Key::PageDown => "ctrl-f".into(),
+        Key::PageUp => "ctrl-b".into(),
         Key::CtrlCaret => "ctrl-^".into(),
         Key::CtrlV => "ctrl-v".into(),
         Key::CtrlL => "ctrl-l".into(),

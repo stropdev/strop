@@ -348,7 +348,7 @@ does not is listed at the end, under Missing and Reassigned.
 - `✓ :vs[plit] [file]` — split to the right
 - `✓ :cd [dir|-]` — change the project root (- goes back)
 - `✓ :pw[d]` — show the project root (Files, Search, terminals)
-- `✓ :se[t] {ro|noro}` — make this buffer readonly, or writable again
+- `✓ :se[t] {ro|noro|mouse=a|mouse=}` — make this buffer readonly or writable; turn the mouse on or off
 - `✓ :h[elp] [topic]` — the help buffer (this text; / searches it)
 - `✓ :mes[sages]` — the last 50 echo-row messages
 - `✓ :ju[mps]` — the jumplist picker

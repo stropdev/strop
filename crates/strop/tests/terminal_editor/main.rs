@@ -7,6 +7,7 @@ mod mixed_fixture;
 mod mixed_search;
 mod mixed_symbols;
 mod mixed_work;
+mod mouse;
 mod perf;
 
 pub(crate) use harness::*;

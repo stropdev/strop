@@ -97,6 +97,7 @@ pub enum DeferredInput {
         depth: usize,
     },
     Paste(String),
+    Mouse(strop_core::frontend_input::MouseEvent),
     Leaf {
         handler: fn(&mut Editor, char),
         key: char,
@@ -630,6 +631,7 @@ impl Editor {
                             editor.macro_depth = saved;
                         }
                         DeferredInput::Paste(text) => editor.paste_bracketed(&text),
+                        DeferredInput::Mouse(event) => crate::editor::mouse::apply(editor, event),
                         DeferredInput::Leaf {
                             handler,
                             key,

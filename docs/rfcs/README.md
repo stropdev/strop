@@ -75,7 +75,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Detect a file's indentation from its lines, fall back to the language, and keep tab width apart from indent width](2026-11-29-indent-detection.md) | accepted | complete | — | [#331](https://github.com/stropdev/strop/issues/331) |
 | — | [Show what can follow every pending key, and put surround behind a match prefix on `m`](2026-11-29-pending-key-cards-and-surround.md) | accepted | partial | — | [#339](https://github.com/stropdev/strop/issues/339) |
 | — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | partial | — | [#340](https://github.com/stropdev/strop/issues/340) |
-| — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | not-started | — | [#341](https://github.com/stropdev/strop/issues/341) |
+| — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | in-progress | click, drag, wheel, `Ctrl-E`/`Ctrl-Y`, arrows after an operator | [#341](https://github.com/stropdev/strop/issues/341) |
 
 ## Historical delivery
 

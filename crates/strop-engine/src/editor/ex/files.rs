@@ -125,7 +125,8 @@ pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     Ok(())
 }
 
-/// `:set`: vim's option surface, narrowly — `ro` / `noro`.
+/// `:set`: vim's option surface, narrowly — `ro` / `noro`, and `mouse=`
+/// (off) / `mouse=a` (on).
 pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     match call.arg {
         "ro" | "readonly" => {
@@ -146,6 +147,17 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
             }
             editor.buf_mut().clear_readonly();
             editor.message = "writable".into();
+        }
+        "mouse=" => {
+            editor.config.mouse = false;
+            editor.message = "mouse off".into();
+        }
+        "mouse=a" => {
+            editor.config.mouse = true;
+            editor.message = "mouse on".into();
+        }
+        arg if arg.starts_with("mouse=") => {
+            return Err(format!("mouse takes `a` (on) or nothing (off), not {arg}"))
         }
         arg => return Err(format!("unknown option: {arg}")),
     }

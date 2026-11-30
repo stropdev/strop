@@ -18,6 +18,9 @@ pub enum Key {
     Right,
     Home,
     End,
+    /// Vim's `<PageUp>` / `<PageDown>`: `Ctrl-B` / `Ctrl-F` in Normal.
+    PageUp,
+    PageDown,
     /// The forward-delete key.
     Delete,
     Tab,
@@ -180,10 +183,52 @@ impl KeyEvent {
     }
 }
 
+/// A mouse button (mouse RFC).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MouseButton {
+    Left,
+    Middle,
+    Right,
+}
+
+/// A wheel turn: `Up` shows earlier lines, `Down` later ones; `Left` and
+/// `Right` scroll sideways.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Wheel {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// What the pointer did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MouseKind {
+    Press(MouseButton),
+    /// The pointer moved with the button held.
+    Drag(MouseButton),
+    Release(MouseButton),
+    Wheel(Wheel),
+}
+
+/// One mouse report, decoded where the bytes are read. `column` and `row`
+/// are zero-based screen cells; `clicks` (1, 2 or 3) counts presses of the
+/// same button on the same cell in quick succession, so the engine never
+/// reads a clock and a recorded session replays exactly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MouseEvent {
+    pub kind: MouseKind,
+    pub column: u16,
+    pub row: u16,
+    pub modifiers: Modifiers,
+    pub clicks: u8,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Input {
     Key(KeyEvent),
     /// Committed text, not a physical-key reconstruction or IME preedit.
     Text(String),
     Paste(String),
+    Mouse(MouseEvent),
 }

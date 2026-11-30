@@ -4,7 +4,7 @@
 //! and every frontend's paint share one source. No toolkit types cross
 //! this boundary; frontends convert [`CellRect`] at their edge.
 
-use strop_core::id::DocumentId;
+use strop_core::id::{DisplayColumn, DocumentId};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -466,6 +466,34 @@ impl Editor {
             inset += cf.files.sidebar().outer_width();
         }
         inset
+    }
+
+    /// The text cell `byte` shows on, with its document's tab width: the
+    /// one byte-to-cell step the caret, a pane's cursor cell and the
+    /// horizontal reveal share. `None` while its line's layout is cold.
+    pub fn text_cell(&self, doc: DocumentId, byte: usize) -> Option<DisplayColumn> {
+        self.docs
+            .get(doc)?
+            .buf
+            .try_cell_col_with_tab(byte, self.indentation_at(doc, byte).tab)
+    }
+
+    /// The single byte-to-screen conversion (mouse RFC): the byte's text
+    /// cell projected through the horizontal `origin` by the proved `clip`
+    /// and moved right past the gutter, as a column of the pane. `None`
+    /// outside the pane's `columns` text columns or while the layout is
+    /// cold. A click on that column lands back on the byte's glyph
+    /// (`cell_at_clip`).
+    pub fn screen_column(
+        &self,
+        doc: DocumentId,
+        byte: usize,
+        origin: DisplayColumn,
+        columns: usize,
+    ) -> Option<usize> {
+        let cell = self.text_cell(doc, byte)?;
+        let visible = strop_kernel::viewport::clip(cell.get(), 1, origin.get(), columns)?;
+        Some(self.left_inset(doc) + visible.x)
     }
 }
 

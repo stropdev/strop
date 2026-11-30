@@ -1,0 +1,17 @@
+   1  let 名前 = "山田太郎";                    
+   2  let age = 42;                             
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  VISUAL    [scratch]                 50%  1:18 
+
+  0: 1:#858c9a/#1b1e24+b 5:#e8a848/#1b1e24 5:#e6e1d6/#1b1e24 1:reset/reset 1:#e6e1d6/#30405a 1:reset/reset 5:#e6e1d6/#30405a 1:reset/reset 1:#e6e1d6/#30405a 1:reset/reset 1:#e6e1d6/#1b1e24 1:reset/reset 1:#e6e1d6/#1b1e24 1:reset/reset 2:#e6e1d6/#1b1e24 19:#1b1e24/#1b1e24 1:reset/reset
+  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 13:#e6e1d6/#15171c 28:reset/#15171c 1:reset/reset
+  2: 1:#4a5160/#15171c 46:reset/#15171c 1:reset/reset
+  3: 1:#4a5160/#15171c 46:reset/#15171c 1:reset/reset
+  4: 1:#4a5160/#15171c 46:reset/#15171c 1:reset/reset
+  5: 1:#4a5160/#15171c 46:reset/#15171c 1:reset/reset
+  6: 1:#4a5160/#15171c 46:reset/#15171c 1:reset/reset
+  7: 10:#15171c/#b79ce6+b 2:reset/#1c1f25 9:#e6e1d6/#1c1f25 16:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 5:#a8adb8/#1c1f25
