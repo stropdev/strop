@@ -77,6 +77,11 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | partial | — | [#340](https://github.com/stropdev/strop/issues/340) |
 | — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | in-progress | click, drag, wheel, `Ctrl-E`/`Ctrl-Y`, arrows after an operator | [#341](https://github.com/stropdev/strop/issues/341) |
 
+| — | [Persistent editor sessions with local, WSL and SSH clients](2026-12-04-persistent-editor-sessions.md) | draft | not-started | — | [#371](https://github.com/stropdev/strop/issues/371) |
+| — | [Session replication, speculative editing, and recovery](2026-12-04-session-replication-and-recovery.md) | draft | not-started | — | [#372](https://github.com/stropdev/strop/issues/372) |
+| — | [An optional native GUI for persistent editor sessions](2026-12-04-native-gui-session-client.md) | draft | not-started | — | [#373](https://github.com/stropdev/strop/issues/373) |
+| — | [Collaborative editing across TUI and GUI sessions](2026-12-04-collaborative-editor-sessions.md) | draft | not-started | — | [#374](https://github.com/stropdev/strop/issues/374) |
+
 ## Historical delivery
 
 | Legacy | RFC | Decision | Implementation | Delivered slice | Issue |
