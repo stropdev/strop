@@ -1,268 +1,390 @@
 ---
 rfc: "2026-12-04-persistent-editor-sessions"
-title: "Persistent editor sessions with local, WSL and SSH clients"
+title: "One persistent editor architecture for local, WSL and SSH workspaces"
 status: "draft"
 implementation: "not-started"
 authors: ["tknawara"]
 created: "2026-12-04"
-updated: "2026-12-04"
-issue: "https://github.com/stropdev/strop/issues/371"
+updated: "2026-12-05"
+issue: "https://github.com/stropdev/strop/issues/391"
 milestone: "https://github.com/stropdev/strop/milestone/1"
 supersedes: []
 superseded_by: []
-blocked_on: []
+blocked_on: ["2026-12-05-proof-first-session-foundation"]
 ---
 
-# RFC: Persistent editor sessions with local, WSL and SSH clients
-
-## Problem and observable outcome
-
-Strop should let a person return to an editing session from either its terminal
-frontend or a native GUI. Closing a window, losing SSH or putting a laptop to sleep
-should detach that frontend while the workspace session continues on its host.
-Open documents, unsaved edits, undo, logical panes and running language servers
-belong to that session. The GUI provides a quiet space for deliberate editing and
-practice; agent orchestration remains the responsibility of external harnesses.
-
-This is a proposed change to session ownership, not a description of today's
-remote mode. At the reviewed baseline,
-[`2c5447a`](https://github.com/stropdev/strop/commit/2c5447a43a6c3cbb5ac97c85de7192171be118e4)
-(v0.80.0), the [SSH implementation](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/remote.md)
-keeps the editor local, uses SFTP for files and SSH commands for tools, and installs
-nothing on the host. Its connection lifecycle is not a persistent remote editor.
-The existing [headless command](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/scripting.md)
-runs a finite script against the real editor, disables session persistence and
-shuts down its terminals when the script finishes. It is not a session daemon.
-
-There are useful foundations. [Engine extraction](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-engine/src/lib.rs)
-already separates editing orchestration from the terminal frontend. Existing
-[project restoration](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/editor.md#sessions)
-restores local files and some navigation/history, but excludes splits, marks,
-registers, SSH files, terminals and unnamed buffers. Separate
-[draft recovery](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-engine/src/editor/recovery/mod.rs)
-preserves eligible unsaved text up to the last completed durable checkpoint.
-Neither currently implements the requested complete session lifetime.
-
-The observable outcome is one editing session that a user can detach from and
-reattach to through a local socket, WSL or SSH, using either frontend. Authoritative
-edit admission, LSP, Git, search and terminal processes execute beside the workspace.
-Permitted speculative editing uses the same pure implementation on the client,
-with compatible resolver state and explicit limits. Local use
-also crosses actual IPC; there is no separate embedded production route whose
-different behavior disguises protocol defects. Supported crash recovery is stated
-separately from uninterrupted survival of a client disconnect.
+# RFC: One persistent editor architecture for local, WSL and SSH workspaces
 
 ## Proof and test obligations
 
-These obligations precede the design because a visually convincing reconnect is
-insufficient evidence that edits, ownership and saves are correct. The
-[production-kernel discipline](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/AGENTS.md)
-applies: move decisions into shipped Rust, translate that code through
-Charon/Aeneas, state Lean claims over the translation and calibrate each claim
-with a mutant of the production decision. Do not create a handwritten protocol
-model and present its proof as proof of the implementation.
+The production foundation is the first implementation deliverable. Define the
+state, transitions and claims, implement the smallest production Rust reducer,
+and prove its relevant decisions before connecting host effects or frontends.
+This is not a plan to build the runtime first and add verification afterward.
+The [proof-first foundation RFC](2026-12-05-proof-first-session-foundation.md)
+([#386](https://github.com/stropdev/strop/issues/386)) owns the detailed proof
+boundary, trust assumptions and schedule bridge for this architecture.
 
-The following are candidate claim names, not assertions that these functions or
-proofs already exist. The replication RFC owns their precise state and premises.
+Lean proofs over Charon/Aeneas extraction of shipped Rust are the proof of
+record. A theorem must name its production decision, preconditions, arithmetic
+and representation bounds, and actual callers. Calibrate it with a source mutant
+that violates the intended property. An admission predicate does not establish
+system safety if another caller can mutate the document without admission.
 
-| Candidate production claim | Observable guarantee | Required counterexample mutation |
-| --- | --- | --- |
-| `session_admission_rejects_stale_writer` | An obsolete writer epoch or session incarnation cannot authorize a mutation. | Remove the epoch/incarnation comparison from production admission. |
-| `document_admission_preserves_revision` | A positional edit is admitted only against its stated document revision or an explicitly supported transformation. | Admit a stale revision without transformation. |
-| `receipt_replay_does_not_reapply` | Retrying an identified operation within retained receipt history cannot apply it twice. | Let a known operation pass into application again. |
-| `durable_ack_requires_committed_prefix` | A durability acknowledgement cannot exceed the storage-confirmed operation prefix. | Advance the durable watermark from receipt or application instead of storage completion. |
-| `detach_preserves_session_ownership` | Detaching a frontend cannot become a request to terminate its session or owned services. | Route detach through the stop transition. |
+| Production obligation | Required claim and calibration |
+| --- | --- |
+| Closed interaction transition | The proved command fragment satisfies declared text/interaction laws, including register selection and mode/undo boundaries; mutate the selected register or a mode transition. Determinism alone is not semantic correctness. |
+| Text-store refinement | Production readers and splice/undo functions implement the specified byte sequence; mutate a piece offset, omit inserted bytes or restore the wrong removed bytes. Valid edit ranges alone do not establish this claim. |
+| Mutation admission | Invalid ownership, stale incarnation/epoch/revision or invalid ranges leave authoritative state unchanged; omit each guard in a corresponding mutant. |
+| Atomic transaction | Text, edit-relevant interaction state, undo metadata and operation result advance together; mutate publication to omit one component. |
+| Retry and retained history | A retained operation cannot apply twice, and an identity below its history floor cannot become new; reapply a duplicate or bypass the floor. |
+| Replica reconciliation | Retiring an acknowledged pending prefix preserves the visible result under the stated matching-state premises; retire the wrong prefix in calibration. |
+| Durability and save ownership | Durable acknowledgements cannot exceed storage-confirmed state, and a save completion names its immutable snapshot; advance from receipt alone or clear newer dirty state. |
+| Bounded execution and framing | Checked arithmetic, resource limits and continuation progress prevent unbounded work in one transition; remove the relevant limit or permit counter overflow. |
 
-The receipt claim requires explicit retention and unknown-outcome behavior; it is
-not an unbounded exactly-once promise. Frame admission, bounds and identity
-decisions should join the kernel only where production actually calls them.
-Host effects need their own tests: proofs cannot establish that a filesystem
-flush completed, an SSH tunnel survived or an operating-system process detached.
+The authoritative text store is inside the extracted production proof boundary.
+Prove actual chunk lookup, byte iteration/materialization, UTF-8 boundary handling,
+replacement lowering and undo replay against the same byte-sequence semantics.
+Accepted batches produce exactly the specified splices; refusals preserve the
+committed state, and snapshots retain their original bytes. A proof of metadata
+with an opaque chunk-to-bytes oracle does not satisfy this obligation. An opaque
+Ropey mutation adapter is exploration-only: it cannot satisfy
+[#387](https://github.com/stropdev/strop/issues/387) or authorize production cutover.
+The declared toolchain, standard-primitive and host assumptions belong in the
+foundation RFC; they do not excuse an unproved authoritative storage algorithm.
+Existing [#282](https://github.com/stropdev/strop/issues/282) retains the totality,
+premise and arithmetic-gap work.
 
-Behavioral verification must drive the real engine through the production
-session API. Run representative and generated Vim sequences through both the
-existing Neovim differential oracle and the new client route, comparing text,
-selections, registers, undo and modified state. Preserve the preview/execute
-resolver contract. Files, search results, Git views, help and terminal inspection
-remain real buffers with the existing motions and actions, not frontend-only
-widgets with different editing rules.
+Use focused TLA+ specifications and TLC exploration for ownership transfer,
+message loss/duplication, acknowledgement loss, compaction and crash/save ordering.
+Check concrete bounded schedules against the production transition system through
+an explicit state projection. Model checks and trace conformance are not a proof
+that arbitrary Rust executions refine the model; identify that limitation and
+all fairness/storage assumptions. The user-directed proof programme permits this
+focused model work without reviving the retired assurance inventory.
 
-Real host journeys must cover bootstrap, attach, detach, reconnect, save conflicts,
-pending LSP replies, partial frames, stale views, interrupted saves and server
-termination. A dropped client must not kill a terminal or LSP owned by a live
-session. Restart tests must distinguish recovered editor state from restarted
-processes. Storage fault injection checks the actual persistence adapter and
-the advertised acknowledgement level. Tests must cross real local IPC, a real
-SSH server and the Windows-to-WSL bridge where that bridge is claimed supported.
+Use [#281](https://github.com/stropdev/strop/issues/281) for the Tauten adoption
+decision: enforce pure-kernel, core and effect-edge dependencies and capability
+boundaries where its actual checks apply. Tauten does not replace protocol proofs
+or establish transitive effect safety merely through annotations. There is one
+proof pipeline and one claim ownership scheme, not competing inventories.
 
-Performance is an adoption decision informed by measurements. Compare the
-candidate with the current embedded baseline at approximately p90, on the same
-machine under the same load: input-to-visible-update, local open/save, large
-buffers, search under typing and idle resource use. Also measure delayed and
-interrupted remote connections. Publish methodology and regressions. Timing
-budgets are measurements, not blocking CI gates; correctness checks still block.
+Behavioral checks run the real shared reducer and protocol route. Neovim remains
+the differential oracle for declared Vim semantics: text, modes, selections,
+registers, repeat, undo and modified state. Preview and execution use the same
+resolver and revision preconditions. Source, help, diagnostics, search, Git,
+directory and task-output surfaces retain real-buffer behavior. Generated and
+shrunk histories cover non-text events as well as mutations.
+
+Host tests cover actual journal writes, flushes, checkpoint publication, save
+rename, interrupted compaction, process ownership and restart. Exercise real
+local IPC, SSH and Windows-to-WSL connections. Withhold replies to show ordinary
+predicted input remains locally responsive; inspect accepted and durable progress
+separately. Faults must not manufacture successful acknowledgements or silently
+discard pending work. Every correctness/proof lane blocks; no unrun host lane
+may be presented as qualified.
+
+Measure approximately p90 input-to-visible-update, throughput, memory, startup,
+idle CPU and large-buffer behavior on the same machine under the same load.
+The previous embedded release is a comparison baseline used to find regressions,
+not an alternative architecture to retain. Timing budgets remain measurements,
+not flaky CI gates. Optimize the common path while preserving its contracts.
+
+## Problem and observable outcome
+
+The fixed goal is one persistent editor-session architecture. Local, WSL and SSH
+workspaces use the same document, editing, LSP and service wiring. The TUI, GUI
+and scripted client use the same codec and dispatcher. The owner authorizes a
+clean rewrite and does not require backward compatibility with the old runtime,
+wire formats or session schemas.
+
+[Architecture decision #391](https://github.com/stropdev/strop/issues/391) owns
+this RFC's disposition. [Epic #371](https://github.com/stropdev/strop/issues/371)
+tracks delivery and stays open until its implementation outcomes land. Design
+acceptance and epic closure are separate gates.
+
+At the reviewed [v0.80.0 baseline](https://github.com/stropdev/strop/commit/2c5447a43a6c3cbb5ac97c85de7192171be118e4),
+[SSH editing](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/remote.md)
+keeps the editor local, reads and saves through SFTP, and invokes remote tools
+through SSH. The [headless command](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/scripting.md)
+is a finite script driver, not a persistent daemon. Existing engine extraction
+and draft recovery supply useful implementation knowledge, not a finished
+session protocol or justification for retaining parallel service paths.
+
+The outcome is a workspace session that survives a client disconnect. A person
+can leave the terminal, attach the native GUI, and continue the same authoritative
+documents and editing context. LSP, Git, search, tasks and terminals remain on
+the workspace host. Crash recovery reconstructs the declared durable state;
+it is distinct from keeping a live process running while a frontend is absent.
+The GUI provides a quiet editing space; external harnesses continue to own agent
+orchestration.
 
 ## Decision and alternatives
 
-### One engine library, an independently owned session runtime, two clients
+### One workspace authority, explicit identities and logical views
 
-Keep `strop-engine` as reusable editing logic. A session runtime owns an engine
-instance, its event loop, services, durable state and client attachments. TUI and
-GUI clients render semantic views and send admitted actions. The runtime is not
-a renamed terminal renderer, and extracting it does not make it an agent harness.
+Run one serialized authority process per canonical workspace in the host's user
+and filesystem namespace. Host-side discovery and locking converge concurrent
+starts and transport aliases on that authority. A socket path or PID is a
+locator, not proof of ownership. The process owns one document store, an ordered
+mutation actor and one host effect broker. It continues independently of the
+client or bridge that started it.
 
-One authoritative document store exists per workspace. Named sessions and views
-may preserve different arrangements without creating another document authority.
-Workspace identity
-includes its host/user context and resolved root; a PID, transport connection or
-displayed path alone is insufficient. Concurrent discovery/creation must converge
-on one mutation authority, using host-owned locking and checked identity. This
-does not eliminate external file writers: the existing changed-on-disk refusal
-and explicit override behavior remain necessary.
+`WorkspaceId` identifies the host-resolved workspace. `SessionId` identifies its
+durable session. `DaemonIncarnation` changes on restart. `ViewId` identifies a
+logical editing context containing tabs/panes, with `PaneId` naming a pane.
+`AttachmentId` identifies a transient connection. `DocumentId` survives a rename;
+a path is its current binding. Writer epochs fence obsolete authority. These
+identities cannot be substituted for one another.
 
-Initially, one attached client holds mutation authority. Reader attachments may
-observe only the capabilities the protocol grants. Writer transfer is explicit
-and invalidates the previous writer's epoch. A second window does not silently
-become a second independent editor for the same session. Simultaneous
-collaborative editing requires the separate
-[collaboration proposal](2026-12-04-collaborative-editor-sessions.md); attach alone
-does not provide its concurrency semantics.
+A logical view owns its modal/grammar state, registers, macros/repeat/search
+state and pane selections. Reattaching to that view restores its context;
+another view has independent interaction state over the same documents. Pixel
+or cell dimensions, shaping caches, monitor placement and IME preedit belong to
+the frontend. Edit-relevant context commits with text; cosmetic view checkpoints
+may lag without changing the meaning of a durable edit.
 
-The session runtime owns documents, their revisions, undo and restorable logical
-tab/pane trees scoped to named sessions/views. Each attachment has an explicit
-view identity for focus, cursor/selection and
-viewport state. Commands that depend on a view name it; one client's resize must
-not rewrite another client's geometry. Restorable view intent can persist with
-the session, while terminal cells, GUI pixels, shaping and hit testing remain
-presentation concerns. Existing [issue #47](https://github.com/stropdev/strop/issues/47)
-continues to own current tab/split restoration; this epic integrates that work
-instead of creating a competing persistence schema.
+Initially one attachment holds the workspace mutation grant. Read-capable views
+may navigate independently but cannot mutate shared documents without that grant.
+Handoff is ordered and fences the former writer before accepting new mutations.
+The [collaboration RFC](2026-12-04-collaborative-editor-sessions.md) separately
+defines future concurrent-writer behavior; another attachment does not provide
+automatic merging or shared undo.
 
-The current boundary still contains
-[cell geometry](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop/src/render/mod.rs)
-and [cell-based mouse reports](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-core/src/frontend_input.rs).
-The proposal therefore requires a semantic presentation boundary, not simply
-serialization of today's terminal frame. Preserve intentional Vim display-column
-semantics while separating them from toolkit layout. Frontend caches are derived
-views, never a second authoritative document or independently connected LSP model.
+### A closed deterministic reducer shared with prediction
 
-### Same session semantics, transport-specific startup
+The core transition is an owned, typed operation conceptually shaped as
+`step(state, event) -> transition/effects`. Its complete inputs include relevant
+documents, interaction context and an exact semantic profile. Physical keyboard
+decoding, committed text and revision-qualified pointer actions become semantic
+events; process handles, handler closures, GPUI entities and terminal grids do
+not cross this boundary.
 
-Local clients connect to an actual local IPC endpoint. A WSL adapter selects a
-distribution/user and reaches the same runtime there. An SSH adapter uses the
-user's SSH authentication and reaches that runtime on the remote host. Discovery,
-compatible artifact installation and transport establishment vary; document,
-action, reconnect and lifetime semantics do not.
+The closed state includes pending counts/operators, modes, selections, registers,
+macros, repeat information, undo grouping, search/find state and semantic
+configuration. Non-text events are sequenced because they change later edit
+interpretation. Profile changes are explicit state transitions that invalidate
+or sequence affected predictions. Protocol agreement alone cannot authorize
+different command semantics.
 
-Bootstrap installs a compatible, verified backend into a per-user location when
-needed, then discovers or creates the requested session. Installation, session
-identity and an attachment's lifetime are separate. Concurrent installers,
-interrupted transfers, incompatible clients and missing platform artifacts must
-produce deterministic outcomes without disturbing a running session. Protocol
-errors never trigger an unrequested upgrade or kill-and-replace of active work.
+Authority and predictor execute the same Rust transitions. The client maintains
+a confirmed base plus a bounded pending tail and predicts only supported commands
+whose required state is available. It cannot dispatch predicted host effects.
+The authority validates the named base and applies the same semantics. A mismatch
+requires reconciliation, never a whole-buffer overwrite of authoritative text.
+The [replication RFC](2026-12-04-session-replication-and-recovery.md) owns that
+confirmed/pending and acknowledgement contract.
 
-The runtime must survive the connecting SSH or WSL bridge. An owned host service
-or equivalent correctly detached process holds that lifetime; retaining a child
-only until its stdio pipe closes is not persistence. Service execution remains
-the current straightforward local execution inside that host: filesystem calls,
-LSP processes, Git, search and PTYs beside the files. No second SFTP implementation
-is needed inside an engine editing its own host's workspace.
+Pipelined commands name either a confirmed semantic token or an earlier stable
+operation whose complete required post-state read set the authority can resolve.
+They never guess future commit IDs or silently run against current state after
+a predecessor fails. Absent documents retain authoritative version metadata;
+stale staged bytes cannot become available after a tail change. Activation needs
+a complete coherent hydration and bounded catch-up tail before commands use it.
 
-A later adapter may enter an existing container and connect to the same session
-service. This does not restore container provisioning, image building or a
-devcontainer management product. Linux/WSL x86_64 is the initial engine envelope.
-A native Windows GUI does not imply a native Windows server, other host
-architectures or supported container adapters already exist.
+Initially hydrate complete active ordinary source documents within declared
+limits. Missing text, stale state or unsupported prediction produces explicit
+suspension; it never fabricates bytes or invokes another grammar. Commands
+requiring host services wait explicitly while the event loop remains responsive.
+Large-document range replication is a later capability of the same protocol.
 
-### Disconnect survival and crash durability are different contracts
+Total termination is insufficient for responsiveness. Each invocation has bounded
+work; large counts, macro expansion and other long computations use checked fuel,
+continuations or revision-bound background results. Cancellation and stale-result
+admission remain part of the transition model. Do not turn a pure function into
+an uninterruptible event-loop stall.
 
-A client disconnect leaves the live session and its services intact. An explicit
-stop request closes the session using its dirty-document and running-process
-policy. A socket EOF cannot stand for both actions.
+### A proved byte store and measured index refinement
 
-A runtime crash or host reboot loses in-memory processes. Recovery reconstructs
-the committed editor state and restarts eligible services; it cannot resurrect an
-arbitrary running terminal command or promise that a language server's process
-memory survived. Define received, applied and durable operation watermarks and
-show pending/disconnected state honestly. The
-[replication and recovery RFC](2026-12-04-session-replication-and-recovery.md)
-owns replay, deduplication, checkpoints, unknown outcomes and acknowledgement
-guarantees. Saving a project file and durably retaining an unsaved draft remain
-distinct actions.
+The baseline [`Buffer`](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-core/src/buffer.rs)
+owns a Ropey rope. Its [mutation adapter](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-core/src/buffer/mutation.rs)
+captures removed bytes, converts byte offsets to character offsets, and calls
+Ropey's remove/insert operations. The current [extraction script](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/proofs/extract.sh)
+extracts the dependency-free kernel, not that store. Existing geometry proofs
+therefore provide useful foundations, not a proof of these applied bytes.
 
-The finite `strop headless SCRIPT` contract remains useful. Route it through the
-session API using an isolated ephemeral session, with persistence disabled and
-owned resources shut down at script completion. It must not attach implicitly
-to a person's live session. Pure in-process engine tests remain appropriate;
-they do not replace integration tests of the real local IPC production path.
+The first authoritative representation uses bounded immutable UTF-8 chunks and
+ordered piece descriptors naming checked chunk ranges. Chunk bytes belong to the
+proved state; a live chunk identity cannot be rebound to different contents.
+Use a flat descriptor sequence first to establish a small, tractable refinement.
+Production import, readers, boundary checks, piece splitting, splice construction
+and inverse edits share that extracted implementation. Reuse existing proved
+algorithms where their premises match; do not replace them with handwritten
+models or treat a reference-store theorem as proof of a different implementation.
 
-### Strongest alternative: keep the embedded editor and current SSH mode
+Preparation constructs replacement descriptors and inverse payloads against an
+immutable base. Bound inserted bytes, descriptor work, scans and preparation
+allocation, using continuations where needed. Chunk size alone does not bound an
+event's work. Recheck admission before publishing the complete transaction; no
+continuation exposes partial text or history. Exhausted limits produce typed
+refusal without changing committed state.
 
-The present architecture has fewer processes, no local IPC round trip and no
-remote backend installation/version negotiation. It is already shipped and
-tested. A GUI could be added without making persistent sessions the default,
-and ordinary terminal users may gain little from another runtime process.
+With `p` pieces, the first representation can require `O(p)` metadata work per
+edit even though unchanged text bytes are shared. Measure fragmentation, large
+files and sustained edits before making broad production performance claims.
+If the qualified workloads require a faster index, prove its lookup, splitting,
+concatenation and balancing refine the same byte semantics before production
+use. This is optimization of the one architecture, not an embedded fallback or
+permission to ship an opaque store. Ropey may serve as an exploration comparison
+or disposable derived cache; it cannot supply authoritative editing decisions.
 
-The proposed architecture earns its extra machinery only if it supplies valuable
-detach/reattach, shared frontend semantics and remote workspace ownership while
-remaining responsive and understandable locally. Network-authoritative edits
-also introduce latency; a nonblocking client event loop does not remove RTT.
-Measured results may require changing the design or retaining today's default
-while the session route remains experimental. This RFC proposes that evaluation;
-it does not declare the conclusion in advance.
+### Explicit transactions and one effect/LSP pipeline
+
+Replace implicit mutation publication with prepare/admit/commit. Current
+[`DocumentEdit`](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-engine/src/editor/transact/capability.rs)
+provides `DerefMut` and synchronizes on `Drop`; that mechanism is not the new
+authority boundary. Production callers receive no mutable authoritative buffer
+outside the commit gateway. Cleanup can abandon preparation, not silently publish
+an edit. Typing, paste, undo, redo, reload, collections, formatting and admitted
+LSP edits all use the same path.
+
+A committed unit includes checked document changes, resulting revisions,
+edit-relevant interaction state, undo metadata, operation identity/result and
+effect intents. The authority alone dispatches workspace effects through the
+broker. Services perform work asynchronously and return typed, stamped events;
+they cannot call back with unrestricted mutable engine access. Native clipboard
+and window integrations are explicit frontend adapters for targeted admitted
+effects or local presentation, never a speculative workspace-effect route.
+
+Remove separate local/remote configuration discovery, file access and LSP spawning.
+For example, the existing [remote LSP path](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/crates/strop-engine/src/editor/lsp/remote.rs)
+disappears: the authority always reads its host's project settings and starts its
+host's tools. One LSP lifecycle owns each configured server and its document
+version mapping. Reattachment does not reissue `didOpen` or spawn another server.
+Committed document changes drive one ordered stream for LSP, syntax and views.
+
+Service requests carry an input barrier so completion, hover, formatting and save
+observe the intended preceding edits. Replies name server incarnation, document
+identity and revision. Watchers, formatter results and LSP changes enter as
+proposals or stamped completions through the same admission rules. A remotely
+clean buffer does not authorize replacing client edits still in flight.
+
+Effects have identities and explicit pending/completed/unknown outcomes. A
+non-idempotent dispatch requires a durable intent and attempt fence before its
+one-use dispatch permission reaches the OS. The two records may share a flush.
+Recovery of a fence without a durable result is unknown even if launch never
+happened; it does not permit automatic replay. Edit deduplication is not
+exactly-once execution of arbitrary external work. Save publication uses immutable snapshots and a per-document
+ordered save stream; late completion cannot clear newer dirty state or overwrite
+a later save. Atomic in-memory multi-document changes do not imply atomic
+multi-file filesystem publication.
+
+### One codec, bounded transport and independent lifetime
+
+Every production client, including local TUI and isolated scripts, traverses the
+same codec and dispatcher over actual IPC. Local clients use a host socket. WSL
+and SSH bootstrap compatible backend artifacts and establish thin byte-stream
+bridges to the authority. No SSH server is required inside WSL. Adapters carry
+bytes and lifecycle/error information; they contain no document or service logic.
+
+Start with one reliable full-duplex stream, bounded frames and logical traffic
+classes. Cumulative byte credits are scoped to a stream incarnation, monotonic,
+overflow-checked and charged against encoded bytes. Reserve bounded control
+capacity and schedule classes fairly. Coalesce replaceable views, never drop
+user operations. A slow observer cannot stall the writer or create unbounded
+history. Control reservation cannot overtake bytes already in a TCP/SSH stream;
+bounded frames limit, but do not eliminate, head-of-line delay.
+
+Use immutable text snapshots and deltas rather than whole-rope copies per key or
+frame. Group commit amortizes storage flushes while shared prediction supplies
+immediate feedback. Optimize this common path; do not add an embedded shortcut,
+second local protocol or shared-memory bypass to conceal overhead.
+
+Require exact agreement on the new wire and semantic profile. A mismatch receives
+a typed refusal, not negotiated legacy behavior. Bootstrap cannot replace a live
+authority or reinterpret its journal with an incompatible executable. Matching
+profiles describe shared semantics, not equality of platform-specific binary
+hashes.
+
+### Retry, detach and recovery
+
+An operation's stable identity is `(ClientJournalId, sequence)` with a stable
+payload identity. Reconnect or grant renewal replaces its authorization envelope,
+not its operation identity. Outcome lookup is distinct from mutation admission.
+Known operations return their retained result; expired history receives a typed
+refusal. Unknown is never treated as proof that an operation did not execute.
+Journal identities are authority-issued session-bound generations. Durable
+issuance and retirement floors plus a bounded ordered registration table prevent
+an expired journal from registering again as new, without unlimited tombstones.
+
+Disconnect detaches a view attachment and leaves the authority, LSP and terminals
+running. Explicit stop follows the session's dirty-document and process policy.
+No socket EOF or bridge destructor stands for both actions. A runtime crash or
+host reboot is different: recover the durable transaction prefix and restart
+eligible services. Arbitrary running processes and unflushed local typing are
+not promised to survive.
+
+Received, accepted, durable and saved states have distinct meanings. Required
+document, interaction, undo and receipt state recover together. Pending client
+work remains recoverable under its declared local journal policy until the
+authority's durability acknowledgement permits retirement. Saving a file is a
+separate barrier and publication operation, not a synonym for retaining an
+unsaved draft.
 
 ## Compatibility and delivery
 
-Develop the session API and runtime as an explicit experimental route before
-default migration. Keep the existing TUI editing behavior and finite headless
-CLI contract. The GUI work follows the
-[native client RFC](2026-12-04-native-gui-session-client.md), consuming the same
-protocol rather than defining another backend.
+The new runtime is the only production path. At cutover delete the embedded TUI
+authority and SFTP/remote-service routing, including separate remote LSP logic.
+In-process reducer invocation remains useful for proofs and tests only. Preserve
+user document files; unsupported historical sessions or journals are refused
+without reinterpretation or modification. Migrating old state formats is not a
+prerequisite, and no compatibility maintenance is scheduled.
 
-The current no-install SSH route remains supported until the session replacement
-demonstrates the existing user journeys and an acceptable installation/connection
-experience. Replacing it requires an explicit accepted migration decision and
-updated documentation. Do not silently convert a file-opening command into a
-remote installation, or retain two permanent implementations without a clear
-product reason. Record comparison evidence before choosing the default.
+Implement the [proved reducer #387](https://github.com/stropdev/strop/issues/387),
+[pure protocol/recovery machine #388](https://github.com/stropdev/strop/issues/388) and
+[codec/flow control #389](https://github.com/stropdev/strop/issues/389) under the
+foundation contract. The dependency order is closed state/effect definitions and
+model exploration, extracted text-store and production reducer proofs,
+proved pure protocol/recovery transitions and schedule conformance, codec and
+transport adapters, then a minimal
+actual-IPC authority with journal/save fault tests. Shared prediction and TUI/script
+integration follow, then unified services and real WSL/SSH qualification. Native
+rendering work may proceed once view contracts are fixed; the
+[GUI client](2026-12-04-native-gui-session-client.md) integrates through the same
+qualified client core. Issues own detailed tasks and scheduling.
 
-Execution locality does not automatically enlarge supported operations. Existing
-issues retain ownership of their outcomes:
-[remote finder-open history #83](https://github.com/stropdev/strop/issues/83)
-decides its project identity and persistence without polluting local ranking;
-[remote Git write scope #88](https://github.com/stropdev/strop/issues/88)
-decides status/stage/commit/branch ownership and refusal rules independently of
-existing remote history reads; and
-[server-initiated `workspace/applyEdit` #74](https://github.com/stropdev/strop/issues/74)
-decides support and reviewed admission without bypassing revision checks.
-[Tab/split restoration #47](https://github.com/stropdev/strop/issues/47) continues
-to define its session format and missing-file behavior. Integrate their accepted
-outcomes into this architecture; placing services on a remote host must not
-silently mark those decisions resolved or expand their scope.
+The first isolated script client imports explicit inputs into a fresh temporary
+canonical workspace, runs the same authority binary over the same IPC and journal
+machinery, exports explicit outputs and stops its owned resources. A new SessionId
+inside the live document store is not isolation. Default execution does not write
+back into the live workspace. A later live-workspace script/harness must use that
+workspace's existing authority and admission gateway. Concurrent live-editor and
+script checks must establish this editor-protocol namespace boundary and absence
+of implicit write-back. A temporary workspace does not sandbox arbitrary external
+processes running as the same OS user; those remain external filesystem writers
+under the effect/change-detection contract. This is not a second engine
+mode. Initial authority support is Linux/WSL x86_64; the initial
+native GUI is Windows. Native Windows authority, additional architectures,
+existing-container adapters and concurrent collaboration remain separately
+qualified extensions of these boundaries.
 
-The [November worker removal](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/rfcs/2026-11-10-one-editor.md)
-removed a remote service/deployment platform, while the
-[GUI retirement](https://github.com/stropdev/strop/blob/2c5447a43a6c3cbb5ac97c85de7192171be118e4/docs/rfcs/2026-11-09-verified-foundation.md)
-removed an unshipped frontend and unused protocol. Those decisions remain
-historically accurate. A resident complete editor has a different purpose from
-the old remote worker, but that distinction does not justify restoring its
-entire implementation. This draft supersedes neither decision automatically.
-
-Issues own implementation tasks, sizing, release picks and acceptance evidence.
-Acceptance of this design should identify the exact decisions amended and the
-supported migration scope. Publishing or merging this draft does not constitute
-maintainer acceptance. External harnesses continue to own agent scheduling
-and orchestration; a session API can expose precise editing operations without
-making an agent panel central to either frontend.
+Existing [#47](https://github.com/stropdev/strop/issues/47) owns layout restoration,
+[#83](https://github.com/stropdev/strop/issues/83) finder-history ownership,
+[#88](https://github.com/stropdev/strop/issues/88) remote Git effect scope and
+[#74](https://github.com/stropdev/strop/issues/74) server-initiated `workspace/applyEdit`.
+Resolve and integrate those outcomes into the unified model; do not preserve
+transport-specific implementations or claim unresolved capabilities delivered.
+The former GUI and worker removals remain historical records. This draft records
+the requested replacement direction; proof, implementation and release claims
+remain tied to actual delivered work.
 
 ## Decision log and as-built notes
 
-- **2026-12-04 — Draft:** records the requested persistent-session direction and
-  the current v0.80.0 baseline. No runtime, protocol, GUI or deployment support is
-  claimed delivered by this document.
-- **2026-12-04 — Required evaluation:** local production use crosses real IPC;
-  compare it with the embedded baseline before default adoption. Timing results
-  inform that decision and do not become flaky CI timing gates.
-- **2026-12-04 — Scope boundary:** one mutation authority initially; collaboration,
-  additional server platforms and entry into existing containers require their
-  own implemented and tested capabilities.
+- **2026-12-04 — Initial draft:** proposed persistent sessions and a native client;
+  no implementation was claimed.
+- **2026-12-05 — Direction fixed after first review:** one runtime and service path,
+  clean rewrite, real local IPC, shared closed reducer/prediction and explicit
+  transaction/effect ownership. Removed adoption opt-outs and legacy compatibility.
+- **2026-12-05 — Proof-first delivery:** foundations precede host integration;
+  source-extracted Lean claims, focused model schedules, boundary enforcement and
+  real host tests have distinct responsibilities. Performance measurements guide
+  optimization without creating a second architecture.
+- **2026-12-05 — Text-store boundary fixed:** immutable chunks and a proved piece
+  sequence establish actual byte semantics first; optimized indexes must refine
+  those semantics. An opaque authoritative Ropey adapter is exploration-only.
+- **2026-12-05 — Independent second review:** tightened causal pipelining, partial
+  hydration, journal retirement and durable effect attempts. Assigned protocol
+  transitions before their adapters, separated decision #391 from epic #371,
+  and defined script isolation as a separate temporary canonical workspace.
+- **As built:** implementation remains not-started. Record actual PRs, proved
+  claims, host qualification and measured limits when those outcomes exist.
