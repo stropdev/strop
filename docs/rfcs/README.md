@@ -76,6 +76,11 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Show what can follow every pending key, and put surround behind a match prefix on `m`](2026-11-29-pending-key-cards-and-surround.md) | accepted | partial | — | [#339](https://github.com/stropdev/strop/issues/339) |
 | — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | partial | — | [#340](https://github.com/stropdev/strop/issues/340) |
 | — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | in-progress | click, drag, wheel, `Ctrl-E`/`Ctrl-Y`, arrows after an operator | [#341](https://github.com/stropdev/strop/issues/341) |
+| — | [One persistent editor architecture for local, WSL and SSH workspaces](2026-12-04-persistent-editor-sessions.md) | draft | not-started | — | [#391](https://github.com/stropdev/strop/issues/391) |
+| — | [One bounded session protocol for commands, replication and recovery](2026-12-04-session-replication-and-recovery.md) | draft | not-started | — | [#372](https://github.com/stropdev/strop/issues/372) |
+| — | [An optional native GUI for persistent editor sessions](2026-12-04-native-gui-session-client.md) | draft | not-started | — | [#373](https://github.com/stropdev/strop/issues/373) |
+| — | [Collaborative editing across TUI and GUI sessions](2026-12-04-collaborative-editor-sessions.md) | draft | not-started | — | [#374](https://github.com/stropdev/strop/issues/374) |
+| — | [Proof-first foundation for one persistent editor session path](2026-12-05-proof-first-session-foundation.md) | draft | not-started | — | [#386](https://github.com/stropdev/strop/issues/386) |
 
 ## Historical delivery
 
