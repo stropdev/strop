@@ -116,7 +116,7 @@ impl Editor {
         if let Some(rx) = self.git_rx.take() {
             forward(rx, tx.clone(), AppEvent::Git);
         }
-        if let Some(rx) = self.clip_rx.take() {
+        if let Some(rx) = self.clipboard.rx.take() {
             forward(rx, tx.clone(), AppEvent::Clipboard);
         }
         if let Some(rx) = self.preview_rx.take() {
@@ -290,7 +290,7 @@ impl Editor {
         self.io_pending()
             || self.terminals.pending()
             || !self.shell_requests.is_empty()
-            || self.clip_paste_pending.is_some()
+            || self.clipboard.pending.is_some()
             || self.picker.as_ref().is_some_and(|glue| {
                 glue.picker.streaming
                     || glue.rank_pending.is_some()

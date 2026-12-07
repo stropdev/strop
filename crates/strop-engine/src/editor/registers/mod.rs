@@ -16,8 +16,9 @@ use strop_core::id::DisplayColumn;
 use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket};
 
 use super::{trace, Editor};
-pub(crate) use clipboard::PasteDestination;
-use clipboard::{field_text, read_system_clipboard};
+use clipboard::field_text;
+pub use clipboard::ClipboardSource;
+pub(crate) use clipboard::{ClipboardReads, PasteDestination};
 pub use store::RegisterError;
 pub(crate) use store::{Origin, RegisterStore};
 
@@ -294,10 +295,16 @@ impl Editor {
         }
     }
 
+    /// Install the provider for future `+` and `*` reads. An in-flight
+    /// paste retains the source it started with.
+    pub fn set_clipboard_source(&mut self, source: Box<dyn ClipboardSource>) {
+        self.clipboard.source = source.into();
+    }
+
     /// `Space p` / `"+p` / `Ctrl-R +`: spawn a clipboard read; the
     /// result lands in `handle_clipboard` on a later tick.
     pub(crate) fn clipboard_read(&mut self, destination: PasteDestination) {
-        if self.clip_paste_pending.is_some() {
+        if self.clipboard.pending.is_some() {
             return; // one read in flight
         }
         let request = match self.worker_ids.allocate() {
@@ -313,7 +320,7 @@ impl Editor {
                 document: self.current(),
             },
         };
-        self.clip_paste_pending = Some((destination, ticket.clone()));
+        self.clipboard.pending = Some((destination, ticket.clone()));
         strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({"service":"clipboard","request":request.get(),
                 "document":{"slot":self.current().index(),"generation":self.current().generation()}})
@@ -329,13 +336,14 @@ impl Editor {
                 return;
             }
         }
-        let tx = self.clip_tx.clone();
+        let source = self.clipboard.source.clone();
+        let tx = self.clipboard.tx.clone();
         let handle = worker::spawn(
             "strop-clipboard",
             move |outcome| {
                 let _ = tx.send(Completion { ticket, outcome });
             },
-            |_| read_system_clipboard(),
+            move |_| source.read(),
         );
         self.worker_handles.insert(request, handle);
     }
@@ -343,7 +351,7 @@ impl Editor {
     /// One owned clipboard-read result.
     pub(crate) fn handle_clipboard(&mut self, result: ClipboardResult) {
         trace::services::clipboard(&result);
-        let Some((destination, ticket)) = self.clip_paste_pending.as_ref() else {
+        let Some((destination, ticket)) = self.clipboard.pending.as_ref() else {
             return;
         };
         if *ticket != result.ticket {
@@ -351,7 +359,7 @@ impl Editor {
             return;
         }
         let destination = *destination;
-        self.clip_paste_pending = None;
+        self.clipboard.pending = None;
         self.worker_handles.remove(&result.ticket.request);
         // the read answers the document and surface that asked (0023
         // §4): a switch mid-read must not paste into the newly active
