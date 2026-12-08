@@ -1,0 +1,78 @@
+//! A frame carries whole changed rows. Only an acknowledgement establishes
+//! a diff base; a painted but superseded grid is never a base.
+use super::{CursorStyle, Focus, Frame, Run};
+use std::io;
+
+pub struct Grid {
+    pub size: (u16, u16),
+    pub rows: Vec<Vec<Run>>,
+    pub cursor: Option<(u16, u16)>,
+    pub cursor_style: CursorStyle,
+    pub focus: Focus,
+    pub text_input: bool,
+}
+#[derive(Default)]
+pub struct Frames {
+    acked: Option<Grid>,
+    flight: Option<Grid>,
+    pending: Option<Grid>,
+    full: bool,
+    seq: u64,
+}
+impl Frames {
+    pub fn offer(&mut self, grid: Grid, full: bool) {
+        self.full |= full;
+        self.pending = Some(grid);
+    }
+    pub fn acknowledge(&mut self, seq: u64) -> io::Result<()> {
+        if seq == 0 || seq > self.seq {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unknown frame acknowledgement",
+            ));
+        }
+        if seq == self.seq {
+            if let Some(grid) = self.flight.take() {
+                self.acked = Some(grid);
+            }
+        }
+        Ok(())
+    }
+    pub fn next_frame(&mut self) -> io::Result<Option<Frame>> {
+        if self.flight.is_some() {
+            return Ok(None);
+        }
+        let Some(grid) = self.pending.take() else {
+            return Ok(None);
+        };
+        let seq = self
+            .seq
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("frame sequence exhausted"))?;
+        let base = self
+            .acked
+            .as_ref()
+            .filter(|base| !self.full && base.size == grid.size);
+        debug_assert_eq!(grid.rows.len(), usize::from(grid.size.1));
+        let rows = grid
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(i, row)| base.and_then(|b| b.rows.get(*i)) != Some(*row))
+            .map(|(i, row)| (i as u16, row.clone()))
+            .collect();
+        let frame = Frame {
+            seq,
+            size: grid.size,
+            rows,
+            cursor: grid.cursor,
+            cursor_style: grid.cursor_style,
+            focus: grid.focus,
+            text_input: grid.text_input,
+        };
+        self.seq = seq;
+        self.flight = Some(grid);
+        self.full = false;
+        Ok(Some(frame))
+    }
+}

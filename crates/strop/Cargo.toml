@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }

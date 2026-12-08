@@ -118,6 +118,7 @@ fn classify(event: &AppEvent) -> (Class, &'static str, usize) {
         AppEvent::Input(_) => semantic("input"),
         AppEvent::EditorKey(_) => semantic("editor key"),
         AppEvent::QuitIntent => semantic("quit intent"),
+        AppEvent::FrontendNotice(_) => semantic("frontend notice"),
         AppEvent::Lsp(_) => semantic("lsp"),
         AppEvent::Notify => (Class::Hint, "notify wake", 0),
         AppEvent::Completion => (Class::Hint, "completion wake", 0),
