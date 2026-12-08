@@ -44,7 +44,7 @@ use strop_core::Buffer;
 use strop_picker::Kind;
 
 use crate::editor::events::{AppEvent, EventSender, RecvTimeoutError};
-use crate::editor::frontend::{Delivery, Driver, Step};
+use crate::editor::frontend::{Delivery, Driver, FrontendEffect, Step};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
@@ -194,7 +194,11 @@ impl Drive {
 
     fn draw(&mut self) -> io::Result<()> {
         if !self.editor.should_quit() && self.editor.has_documents() {
-            if self.editor.take_repaint_request() {
+            if self
+                .editor
+                .take_frontend_effects()
+                .any(|effect| effect == FrontendEffect::Repaint)
+            {
                 self.terminal.clear()?;
             }
             self.terminal.draw(|frame| {

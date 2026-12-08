@@ -1,5 +1,5 @@
 //! Permalinks (0011 §5, R6, 0033 finding 1): revision-pinned source
-//! locations → GitHub/GitLab URLs, yanked via OSC52 or opened with the
+//! locations → GitHub/GitLab URLs, copied to the clipboard or opened with the
 //! platform opener. Building is pure — remotes and HEAD come from the
 //! cached git context, never a native read on the input path.
 //!
@@ -18,7 +18,7 @@ use super::{Editor, Mode};
 /// What the finished URL is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PermalinkIntent {
-    /// `space g y`: register + OSC52 payload.
+    /// `space g y`: register + clipboard write.
     Yank,
     /// `space g o`: the platform opener.
     Open,
@@ -114,7 +114,7 @@ impl Editor {
         match intent {
             PermalinkIntent::Yank => {
                 self.yank_register(None, super::Register::characterwise(url.clone()));
-                self.osc52 = Some(url);
+                self.clipboard_write = Some(url);
                 self.message = "permalink copied".into();
             }
             PermalinkIntent::Open => self.request_browser(url),

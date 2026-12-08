@@ -215,7 +215,7 @@ fn permalink_preserves_fqdn_authority_and_nested_repo_path() {
     assert_eq!(ready_url(&e), expected);
     e.yank_permalink();
     assert_eq!(e.register(None).text, expected);
-    assert_eq!(e.osc52.as_deref(), Some(expected.as_str()));
+    assert_eq!(e.clipboard_write.as_deref(), Some(expected.as_str()));
 }
 
 #[test]
@@ -239,7 +239,10 @@ fn permalink_pins_sha_and_yanks() {
     assert!(!url.contains("/main/"), "branch must resolve to SHA: {url}");
     e.yank_permalink();
     assert_eq!(e.register(None).text, url);
-    assert!(e.osc52.is_some(), "OSC52 payload staged for the TUI");
+    assert!(
+        e.clipboard_write.is_some(),
+        "clipboard write staged for the frontend"
+    );
 }
 
 /// An SSH alias remote resolves through the IO worker: OpenSSH
@@ -260,7 +263,7 @@ fn permalink_ssh_alias_resolves_on_io_worker() {
         "nothing is copied before OpenSSH answers"
     );
     assert!(
-        e.osc52.is_none(),
+        e.clipboard_write.is_none(),
         "no clipboard payload before OpenSSH answers"
     );
 
@@ -273,7 +276,7 @@ fn permalink_ssh_alias_resolves_on_io_worker() {
     })));
     let expected = format!("https://bbgithub.dev.bloomberg.com/acme/demo/blob/{sha}/f.rs#L2");
     assert_eq!(e.register(None).text, expected);
-    assert_eq!(e.osc52.as_deref(), Some(expected.as_str()));
+    assert_eq!(e.clipboard_write.as_deref(), Some(expected.as_str()));
 }
 
 /// A failed or unresolved alias publishes nothing — no guessed URL in
@@ -300,7 +303,10 @@ fn permalink_alias_failure_publishes_nothing() {
     assert!(e.message.contains("bbgithub"), "{}", e.message);
     assert!(e.message.contains("ssh"), "{}", e.message);
     assert!(e.register(None).text.is_empty(), "no guessed URL is copied");
-    assert!(e.osc52.is_none(), "no clipboard payload on failure");
+    assert!(
+        e.clipboard_write.is_none(),
+        "no clipboard payload on failure"
+    );
 }
 
 /// `space g o` on an alias: the browser is only requested after
@@ -330,7 +336,10 @@ fn permalink_alias_open_waits_for_resolution() {
         e.register(None).text.is_empty(),
         "open never touches the register"
     );
-    assert!(e.osc52.is_none(), "open never stages a clipboard payload");
+    assert!(
+        e.clipboard_write.is_none(),
+        "open never stages a clipboard payload"
+    );
 }
 
 /// `Space g B` toggles a per-buffer gutter; Enter dives into the

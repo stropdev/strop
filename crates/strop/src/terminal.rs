@@ -2,8 +2,8 @@
 //! this boundary; the trace writer owns a different, private file.
 use crate::editor::{
     self,
-    frontend::{Delivery, Driver, Step, FRAME_INTERVAL},
-    Editor, Mode,
+    frontend::{CursorShape, CursorStyle, Delivery, Driver, FrontendEffect, Step, FRAME_INTERVAL},
+    Editor,
 };
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
@@ -78,8 +78,8 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
     );
-    let mut captured = false;
-    capture_mouse(&mut output, editor.mouse_capture(), &mut captured)?;
+    let mut effects = TerminalEffects::default();
+    capture_mouse(&mut output, editor.mouse_capture(), &mut effects.captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     let (sender, receiver) = editor::events::channel();
     let (input_sender, input_receiver) = editor::events::channel();
@@ -90,56 +90,19 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     reader::spawn(input_sender, editor.interrupt())?;
     editor.trace_state();
     let mut driver = Driver::new(receiver, Some(input_receiver));
-    let mut sent_shape = None;
     while !editor.should_quit() {
         let end = run_turn(
             &mut driver,
             &mut editor,
             terminal.backend_mut(),
-            &mut captured,
+            &mut effects,
             Instant::now,
         )?;
         if editor.should_quit() {
             break;
         }
         if let Some(frame) = driver.frame_due(&editor, Instant::now()) {
-            use crossterm::cursor::SetCursorStyle;
-            let terminal_cursor = (editor.input_owner() == editor::InputOwner::Terminal)
-                .then(|| {
-                    editor
-                        .terminal_frame(editor.current())
-                        .map(|frame| frame.cursor)
-                })
-                .flatten();
-            let shape = if let Some(cursor) = terminal_cursor {
-                use strop_terminal::model::CursorShape;
-                match (cursor.shape, cursor.blinking) {
-                    (CursorShape::Bar, true) => SetCursorStyle::BlinkingBar,
-                    (CursorShape::Bar, false) => SetCursorStyle::SteadyBar,
-                    (CursorShape::Underline, true) => SetCursorStyle::BlinkingUnderScore,
-                    (CursorShape::Underline, false) => SetCursorStyle::SteadyUnderScore,
-                    (CursorShape::Block, true) => SetCursorStyle::BlinkingBlock,
-                    _ => SetCursorStyle::SteadyBlock,
-                }
-            } else if editor.input_normal() {
-                SetCursorStyle::SteadyBlock
-            } else if editor.picker_open()
-                || editor.cmdline_sigil().is_some()
-                || editor.mode() == Mode::Insert
-            {
-                SetCursorStyle::SteadyBar
-            } else if matches!(
-                editor.mode(),
-                Mode::Visual | Mode::VisualLine | Mode::VisualBlock
-            ) {
-                SetCursorStyle::SteadyUnderScore
-            } else {
-                SetCursorStyle::SteadyBlock
-            };
-            let repaint = editor.take_repaint_request();
-            present::present(&mut terminal, shape, &mut sent_shape, repaint, |frame| {
-                crate::render::frame_capture::draw(&mut editor, frame, true)
-            })?;
+            effects.paint(&mut editor, &mut terminal)?;
             driver.painted(frame, Instant::now());
         }
         if end == Step::Idle {
@@ -152,17 +115,52 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     driver.shutdown(&mut editor)
 }
 
+#[derive(Default)]
+struct TerminalEffects {
+    captured: bool,
+    repaint: bool,
+    sent_shape: Option<std::mem::Discriminant<crossterm::cursor::SetCursorStyle>>,
+}
+
+impl TerminalEffects {
+    fn paint<W: Write>(
+        &mut self,
+        editor: &mut Editor,
+        terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
+    ) -> io::Result<()> {
+        present::present(
+            terminal,
+            cursor_escape(editor.cursor_style()),
+            &mut self.sent_shape,
+            std::mem::take(&mut self.repaint),
+            |frame| crate::render::frame_capture::draw(editor, frame, true),
+        )
+    }
+}
+
+fn cursor_escape(style: CursorStyle) -> crossterm::cursor::SetCursorStyle {
+    use crossterm::cursor::SetCursorStyle::*;
+    match (style.shape, style.blinking) {
+        (CursorShape::Block, false) => SteadyBlock,
+        (CursorShape::Block, true) => BlinkingBlock,
+        (CursorShape::Bar, false) => SteadyBar,
+        (CursorShape::Bar, true) => BlinkingBar,
+        (CursorShape::Underline, false) => SteadyUnderScore,
+        (CursorShape::Underline, true) => BlinkingUnderScore,
+    }
+}
+
 fn run_turn(
     driver: &mut Driver,
     editor: &mut Editor,
     output: &mut impl Write,
-    captured: &mut bool,
+    effects: &mut TerminalEffects,
     now: impl Fn() -> Instant,
 ) -> io::Result<Step> {
     let mut turn = driver.turn(now(), Delivery::Recorded);
     loop {
         match turn.step(editor, now())? {
-            Step::Applied => event_output(output, editor, captured)?,
+            Step::Applied => event_output(output, editor, effects)?,
             end => return Ok(end),
         }
     }
@@ -174,16 +172,17 @@ mod tests;
 fn event_output(
     output: &mut impl Write,
     editor: &mut Editor,
-    captured: &mut bool,
+    effects: &mut TerminalEffects,
 ) -> io::Result<()> {
-    capture_mouse(output, editor.mouse_capture(), captured)?;
-    for payload in editor.take_terminal_output() {
-        write!(
-            output,
-            "\x1b]52;c;{}\x07",
-            base64_encode(payload.as_bytes())
-        )?;
-        output.flush()?;
+    capture_mouse(output, editor.mouse_capture(), &mut effects.captured)?;
+    for effect in editor.take_frontend_effects() {
+        match effect {
+            FrontendEffect::SetClipboard { text } => {
+                write!(output, "\x1b]52;c;{}\x07", base64_encode(text.as_bytes()))?;
+                output.flush()?;
+            }
+            FrontendEffect::Repaint => effects.repaint = true,
+        }
     }
     Ok(())
 }

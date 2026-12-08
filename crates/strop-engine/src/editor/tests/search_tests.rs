@@ -219,7 +219,7 @@ fn clipboard_yank_uses_counted_operator_state_and_backspace_cancels_it() {
     let mut e = Editor::new(Buffer::from_text("hello world again\n"));
     e.feed_text("2 yw");
     assert_eq!(e.register(Some('+')).text, "hello world ");
-    assert!(e.osc52.is_some());
+    assert!(e.clipboard_write.is_some());
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
     e.feed_text(" y<bs>x");
     assert_eq!(e.buf().text().to_string(), "ello world\n");

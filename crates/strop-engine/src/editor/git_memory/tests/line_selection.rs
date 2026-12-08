@@ -33,7 +33,7 @@ fn yank_after(keys: &str) -> (String, Editor) {
     assert!(e.walker.is_ground(), "{keys}: nothing left pending");
     assert_eq!(e.message, "permalink copied", "{keys}");
     let url = e.register(None).text;
-    assert_eq!(e.osc52.as_deref(), Some(url.as_str()), "{keys}");
+    assert_eq!(e.clipboard_write.as_deref(), Some(url.as_str()), "{keys}");
     (url.strip_prefix(&base).unwrap_or(&url).to_owned(), e)
 }
 
@@ -78,7 +78,7 @@ fn visual_permalink_open_requests_the_browser_once() {
             .collect();
     assert_eq!(opened, [format!("{base}#L1-L2")]);
     assert!(e.register(None).text.is_empty(), "open never yanks");
-    assert!(e.osc52.is_none());
+    assert!(e.clipboard_write.is_none());
 }
 
 /// Visual `Space y` still yanks the selection to the clipboard
@@ -133,7 +133,7 @@ fn assert_refused(e: &mut Editor) {
     e.feed_text(" gy");
     assert_eq!(e.message, "file is not in HEAD");
     assert!(e.register(None).text.is_empty(), "nothing copied");
-    assert!(e.osc52.is_none(), "no clipboard payload");
+    assert!(e.clipboard_write.is_none(), "no clipboard payload");
 }
 
 #[test]

@@ -270,8 +270,7 @@ pub struct Editor {
     pub(crate) preview_watchdog: picker::PreviewWatchdog,
     /// Insertion order for bounded preview cache eviction.
     pub(crate) preview_cache_order: std::collections::VecDeque<strop_workspace::ResourceLocation>,
-    /// Git memory (M3): per-buffer surface kinds, blame card, job channel,
-    /// OSC52 clipboard payload drained by the TUI.
+    /// The open blame card, if any.
     pub(crate) blame_card: Option<strop_git::memory::BlameCard>,
     /// Each full/range/tail document owns its own revision-checked gutter.
     pub(crate) blame_gutters: HashMap<strop_core::id::DocumentId, BlameGutter>,
@@ -281,10 +280,9 @@ pub struct Editor {
     pub(crate) generation: u64,
     pub(crate) git_tx: std::sync::mpsc::Sender<GitJob>,
     pub(crate) git_rx: Option<std::sync::mpsc::Receiver<GitJob>>,
-    pub(crate) osc52: Option<String>,
-    pub(crate) terminal_output: Vec<String>,
-    /// ctrl-l: the terminal desynced from the model — the draw loop
-    /// answers with a full repaint (vim's redraw).
+    pub(crate) clipboard_write: Option<String>,
+    frontend_effects: Vec<frontend::FrontendEffect>,
+    /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
     /// Last view-preparation stamp (AR01): preparation runs only when the
     /// view-relevant state or geometry changed; unchanged repaints stay pure.
@@ -521,8 +519,8 @@ impl Editor {
             git_tx,
             git_rx: Some(git_rx),
             needs_repaint: false,
-            osc52: None,
-            terminal_output: Vec::new(),
+            clipboard_write: None,
+            frontend_effects: Vec::new(),
             preview_tx,
             preview_rx: Some(preview_rx),
             preview_loads: HashMap::new(),

@@ -170,16 +170,53 @@ impl Editor {
         self.should_quit = true;
     }
 
-    /// Take a pending full-repaint request (ctrl-l desync recovery):
-    /// the draw loop consumes it exactly once.
-    pub fn take_repaint_request(&mut self) -> bool {
-        std::mem::take(&mut self.needs_repaint)
+    /// Drain one-shot effects. Coalesce full repaint requests until drained.
+    pub fn take_frontend_effects(
+        &mut self,
+    ) -> impl Iterator<Item = frontend::FrontendEffect> + use<> {
+        std::mem::take(&mut self.frontend_effects)
+            .into_iter()
+            .chain(
+                std::mem::take(&mut self.needs_repaint)
+                    .then_some(frontend::FrontendEffect::Repaint),
+            )
     }
 
-    /// Drain the queued host-effect payloads (OSC52 clipboard writes):
-    /// the terminal loop owns writing them to the tty.
-    pub fn take_terminal_output(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.terminal_output)
+    pub fn cursor_style(&self) -> frontend::CursorStyle {
+        use frontend::{CursorShape, CursorStyle};
+        use strop_terminal::model::CursorShape as Embedded;
+        if self.input_owner() == InputOwner::Terminal {
+            if let Some(frame) = self.terminal_frame(self.current()) {
+                let cursor = frame.cursor;
+                return CursorStyle {
+                    shape: match cursor.shape {
+                        Embedded::Bar => CursorShape::Bar,
+                        Embedded::Underline => CursorShape::Underline,
+                        Embedded::Block | Embedded::HollowBlock => CursorShape::Block,
+                    },
+                    blinking: cursor.blinking && cursor.shape != Embedded::HollowBlock,
+                };
+            }
+        }
+        let shape = if self.input_normal() {
+            CursorShape::Block
+        } else if self.picker_open()
+            || self.cmdline_sigil().is_some()
+            || self.mode() == Mode::Insert
+        {
+            CursorShape::Bar
+        } else if matches!(
+            self.mode(),
+            Mode::Visual | Mode::VisualLine | Mode::VisualBlock
+        ) {
+            CursorShape::Underline
+        } else {
+            CursorShape::Block
+        };
+        CursorStyle {
+            shape,
+            blinking: false,
+        }
     }
 
     /// The process-wide project directory (readonly; AR02).

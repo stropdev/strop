@@ -1,4 +1,4 @@
-//! The system clipboard (`+`/`*`): writes stage an OSC52 payload,
+//! The system clipboard (`+`/`*`): writes stage a frontend effect,
 //! reads run on a worker and land on the drain — never a subprocess on
 //! the input path (0001 §3).
 
