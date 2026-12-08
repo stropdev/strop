@@ -17,7 +17,7 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
         .send(AppEvent::EditorKey(key))
         .map_err(|_| io::Error::other("benchmark input queue refused its event"))?;
     loop {
-        let event = drive.events.recv_timeout(SETTLE).map_err(|error| {
+        let event = drive.driver.wait_event(SETTLE).map_err(|error| {
             io::Error::other(format!("benchmark input did not arrive: {error}"))
         })?;
         let input = matches!(event, AppEvent::EditorKey(_));
@@ -25,7 +25,7 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
         drive.editor.handle_app_event(event);
         let dispatched = Instant::now();
         if input {
-            drive.drain();
+            drive.drain()?;
             let frame_started = Instant::now();
             drive.draw()?;
             let painted = Instant::now();

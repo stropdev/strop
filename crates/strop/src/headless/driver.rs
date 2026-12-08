@@ -1,7 +1,8 @@
 //! Scripted inputs and native completions use the same channel and recording edge.
 use super::directives::{self, DirectiveKind};
 use crate::editor::{
-    events::{AppEvent, EventReceiver, RecvTimeoutError},
+    events::{AppEvent, RecvTimeoutError},
+    frontend::{self, Delivery, Step},
     trace::{drive::Action, seed::Seed},
     Editor,
 };
@@ -25,7 +26,7 @@ fn jobs_budget() -> Duration {
 struct Driver<'a> {
     editor: &'a mut Editor,
     terminal: Terminal<TestBackend>,
-    events: EventReceiver,
+    frontend: frontend::Driver,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WaitTarget {
@@ -46,29 +47,25 @@ impl Driver<'_> {
     fn apply(&mut self, action: Action) -> io::Result<()> {
         self.editor
             .recorded_action(action, self.editor.tape().sample_tick())?;
+        Self::finish_action(self.editor)
+    }
+    fn finish_action(editor: &mut Editor) -> io::Result<()> {
         // Match the terminal loop: retire producers before draining anything
         // queued behind the quit. Accepted writes still settle through events.
-        if self.editor.should_quit() {
-            self.editor.begin_shutdown()?;
+        if editor.should_quit() {
+            editor.begin_shutdown()?;
         }
-        drop(self.editor.take_terminal_output());
+        drop(editor.take_terminal_output());
         Ok(())
     }
     fn drain(&mut self) -> io::Result<()> {
-        let started = Instant::now();
-        for _ in 0..crate::editor::events::EVENTS_PER_TURN {
-            let Ok(event) = self.events.try_recv() else {
-                break;
-            };
-            self.apply(Action::Event(event))?;
-            if started.elapsed() >= crate::editor::events::TURN_BUDGET {
-                break;
-            }
+        let mut turn = self.frontend.turn(Instant::now(), Delivery::Recorded);
+        while turn.step(self.editor, Instant::now())? == Step::Applied {
+            Self::finish_action(self.editor)?;
         }
-        if self.editor.completion_retiring() {
-            self.apply(Action::Event(AppEvent::Completion))?;
-        }
-        Ok(())
+        self.frontend
+            .completion_wake(self.editor, Delivery::Recorded)?;
+        Self::finish_action(self.editor)
     }
     fn draw(&mut self) -> io::Result<()> {
         if !self.editor.should_quit() && self.editor.has_documents() {
@@ -116,7 +113,7 @@ impl Driver<'_> {
             } else {
                 remaining.min(crate::editor::events::QUIESCENCE_POLL)
             };
-            match self.events.recv_timeout(wait_for) {
+            match self.frontend.wait_event(wait_for) {
                 Ok(event) => self.apply(Action::Event(event))?,
                 Err(RecvTimeoutError::Timeout) if target == WaitTarget::Delay => return Ok(()),
                 // Physical worker completion can be silent after its
@@ -182,7 +179,7 @@ pub fn run_script(
     let mut driver = Driver {
         editor,
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
-        events,
+        frontend: frontend::Driver::new(events, None),
     };
     driver.apply(Action::Start { open })?;
     driver.draw()?;

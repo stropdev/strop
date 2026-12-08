@@ -1,6 +1,10 @@
 //! Real terminal lifecycle and event loop. No alternate-screen writes escape
 //! this boundary; the trace writer owns a different, private file.
-use crate::editor::{self, events::AppEvent, Editor, Mode};
+use crate::editor::{
+    self,
+    frontend::{Delivery, Driver, Step, FRAME_INTERVAL},
+    Editor, Mode,
+};
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
@@ -9,7 +13,7 @@ use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
 use std::io::{self, Write};
-use std::time::Duration;
+use std::time::Instant;
 mod decode;
 mod mouse;
 pub(crate) mod present;
@@ -85,61 +89,20 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     }
     reader::spawn(input_sender, editor.interrupt())?;
     editor.trace_state();
-    let mut redraw = true;
-    let mut painted_flash = false;
-    let mut painted_fade = false;
+    let mut driver = Driver::new(receiver, Some(input_receiver));
     let mut sent_shape = None;
-    let mut animation_due = std::time::Instant::now();
     while !editor.should_quit() {
-        let started = std::time::Instant::now();
-        let mut processed = 0;
-        for _ in 0..editor::events::EVENTS_PER_TURN {
-            let event = match input_receiver.try_recv() {
-                Ok(event) => Some(event),
-                Err(editor::events::TryRecvError::Disconnected) => {
-                    editor.request_quit();
-                    break;
-                }
-                Err(editor::events::TryRecvError::Empty) => receiver.try_recv().ok(),
-            };
-            let Some(event) = event else {
-                break;
-            };
-            editor.recorded_action(
-                editor::trace::drive::Action::Event(event),
-                editor.tape().sample_tick(),
-            )?;
-            editor.trace_state();
-            redraw = true;
-            processed += 1;
-            capture_mouse(
-                terminal.backend_mut(),
-                editor.mouse_capture(),
-                &mut captured,
-            )?;
-            for payload in editor.take_terminal_output() {
-                write!(
-                    terminal.backend_mut(),
-                    "\x1b]52;c;{}\x07",
-                    base64_encode(payload.as_bytes())
-                )?;
-                terminal.backend_mut().flush()?;
-            }
-            if editor.should_quit() || started.elapsed() >= editor::events::TURN_BUDGET {
-                break;
-            }
-        }
+        let end = run_turn(
+            &mut driver,
+            &mut editor,
+            terminal.backend_mut(),
+            &mut captured,
+            Instant::now,
+        )?;
         if editor.should_quit() {
             break;
         }
-        let flashing = editor.flash_range().is_some();
-        // 0064 §2: the cursor fade shares the flash's 16 ms animation
-        // budget — one cadence, never an extra thread or await.
-        let fading = editor.cursor_fade_progress().is_some();
-        if redraw
-            || ((flashing || painted_flash || fading || painted_fade)
-                && std::time::Instant::now() >= animation_due)
-        {
+        if let Some(frame) = driver.frame_due(&editor, Instant::now()) {
             use crossterm::cursor::SetCursorStyle;
             let terminal_cursor = (editor.input_owner() == editor::InputOwner::Terminal)
                 .then(|| {
@@ -177,54 +140,50 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
             present::present(&mut terminal, shape, &mut sent_shape, repaint, |frame| {
                 crate::render::frame_capture::draw(&mut editor, frame, true)
             })?;
-            redraw = false;
-            painted_flash = flashing;
-            painted_fade = fading;
-            animation_due = std::time::Instant::now() + Duration::from_millis(16);
+            driver.painted(frame, Instant::now());
         }
-        if processed == 0 {
-            if editor.completion_retiring() {
-                editor.recorded_action(
-                    editor::trace::drive::Action::Event(AppEvent::Completion),
-                    editor.tape().sample_tick(),
-                )?;
-                redraw = true;
-            }
+        if end == Step::Idle {
+            driver.completion_wake(&mut editor, Delivery::Recorded)?;
             // A retained unpark token closes the queue-empty/park race. The
             // timeout also notices terminal-reader shutdown and flash expiry.
-            std::thread::park_timeout(Duration::from_millis(16));
+            std::thread::park_timeout(FRAME_INTERVAL);
         }
     }
-    editor.begin_shutdown()?;
-    let settle_deadline = std::time::Instant::now() + Duration::from_secs(30);
-    while editor.async_pending() {
-        let remaining = settle_deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "editor jobs did not settle",
-            ));
-        }
-        match receiver.recv_timeout(remaining.min(editor::events::QUIESCENCE_POLL)) {
-            Ok(event) => editor.recorded_action(
-                editor::trace::drive::Action::Event(event),
-                editor.tape().sample_tick(),
-            )?,
-            // Physical source completion can follow its last event.
-            Err(editor::events::RecvTimeoutError::Timeout) => {
-                if editor.completion_retiring() {
-                    editor.recorded_action(
-                        editor::trace::drive::Action::Event(AppEvent::Completion),
-                        editor.tape().sample_tick(),
-                    )?;
-                }
-            }
-            Err(error) => return Err(io::Error::other(error)),
+    driver.shutdown(&mut editor)
+}
+
+fn run_turn(
+    driver: &mut Driver,
+    editor: &mut Editor,
+    output: &mut impl Write,
+    captured: &mut bool,
+    now: impl Fn() -> Instant,
+) -> io::Result<Step> {
+    let mut turn = driver.turn(now(), Delivery::Recorded);
+    loop {
+        match turn.step(editor, now())? {
+            Step::Applied => event_output(output, editor, captured)?,
+            end => return Ok(end),
         }
     }
-    editor.tape().finish()?;
-    if let Some(error) = editor.take_shutdown_error() {
-        return Err(io::Error::other(error));
+}
+
+#[cfg(test)]
+mod tests;
+
+fn event_output(
+    output: &mut impl Write,
+    editor: &mut Editor,
+    captured: &mut bool,
+) -> io::Result<()> {
+    capture_mouse(output, editor.mouse_capture(), captured)?;
+    for payload in editor.take_terminal_output() {
+        write!(
+            output,
+            "\x1b]52;c;{}\x07",
+            base64_encode(payload.as_bytes())
+        )?;
+        output.flush()?;
     }
     Ok(())
 }

@@ -206,7 +206,7 @@ pub(super) fn run() -> io::Result<()> {
             live.drive
                 .editor
                 .handle_app_event(AppEvent::EditorKey(Key::Char(c)));
-            live.drive.drain();
+            live.drive.drain()?;
             live.frame()
         })?;
     }
