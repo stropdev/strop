@@ -167,20 +167,20 @@ fn the_system_clipboard_lands_in_the_field_that_asked_or_nowhere() {
     let mut e = Editor::new(Buffer::from_text("doc\n"));
     e.feed_text(":");
     let read = ticket(&mut e);
-    e.clip_paste_pending = Some((PasteDestination::Prompt, read.clone()));
+    e.clipboard.pending = Some((PasteDestination::Prompt, read.clone()));
     deliver(&mut e, read);
     assert_eq!(e.cmdline.text(), ":clip");
     e.feed(Key::Esc);
     e.feed(Key::Esc);
     // the prompt closed while the provider ran: the text goes nowhere
     let read = ticket(&mut e);
-    e.clip_paste_pending = Some((PasteDestination::Prompt, read.clone()));
+    e.clipboard.pending = Some((PasteDestination::Prompt, read.clone()));
     deliver(&mut e, read);
     assert_eq!(e.buf().text(), "doc\n");
     assert!(e.message.contains("destination changed"), "{}", e.message);
     e.open_picker(Kind::Files);
     let read = ticket(&mut e);
-    e.clip_paste_pending = Some((PasteDestination::Picker, read.clone()));
+    e.clipboard.pending = Some((PasteDestination::Picker, read.clone()));
     deliver(&mut e, read);
     assert_eq!(query(&e), "clip");
 }

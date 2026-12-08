@@ -115,8 +115,9 @@ fn visual_space_y_yanks_selection_to_system_register() {
 fn clipboard_paste_inserts_read_result() {
     let mut e = Editor::new(Buffer::from_text("ab\n"));
     let ticket = clipboard_ticket(&mut e);
-    e.clip_paste_pending = Some((PUT, ticket.clone()));
-    e.clip_tx
+    e.clipboard.pending = Some((PUT, ticket.clone()));
+    e.clipboard
+        .tx
         .send(Completion {
             ticket,
             outcome: Outcome::Success("XY".into()),
@@ -130,8 +131,9 @@ fn clipboard_paste_inserts_read_result() {
 fn clipboard_paste_reports_missing_provider() {
     let mut e = Editor::new(Buffer::from_text("ab\n"));
     let ticket = clipboard_ticket(&mut e);
-    e.clip_paste_pending = Some((PUT, ticket.clone()));
-    e.clip_tx
+    e.clipboard.pending = Some((PUT, ticket.clone()));
+    e.clipboard
+        .tx
         .send(Completion {
             ticket,
             outcome: Outcome::failed(FailureKind::Unavailable, "no clipboard provider succeeded"),
@@ -146,11 +148,12 @@ fn clipboard_paste_reports_missing_provider() {
 fn clipboard_stale_ticket_never_pastes_into_newer_request() {
     let mut e = Editor::new(Buffer::from_text("ab\n"));
     let stale = clipboard_ticket(&mut e);
-    e.clip_paste_pending = Some((PUT, stale.clone()));
+    e.clipboard.pending = Some((PUT, stale.clone()));
     // a newer request superseded it before the stale result landed
     let fresh = clipboard_ticket(&mut e);
-    e.clip_paste_pending = Some((PUT, fresh));
-    e.clip_tx
+    e.clipboard.pending = Some((PUT, fresh));
+    e.clipboard
+        .tx
         .send(Completion {
             ticket: stale,
             outcome: Outcome::Success("POISON".into()),
@@ -162,7 +165,7 @@ fn clipboard_stale_ticket_never_pastes_into_newer_request() {
         "ab\n",
         "stale clipboard result must not paste over a newer request"
     );
-    assert!(e.clip_paste_pending.is_some(), "newer request survives");
+    assert!(e.clipboard.pending.is_some(), "newer request survives");
 }
 
 fn clipboard_ticket(e: &mut Editor) -> strop_core::worker::Ticket<crate::editor::ClipboardKey> {
