@@ -144,6 +144,35 @@ mod tests {
     }
 
     #[test]
+    fn ctrl_l_clears_then_repaints_unchanged_text() {
+        use crate::editor::{events::AppEvent, frontend::Delivery, Editor};
+        use crate::terminal::{event_output, TerminalEffects};
+        use strop_core::{frontend_input::Key, Buffer};
+        let writes = Writes::default();
+        let mut terminal = terminal(&writes);
+        let mut editor = Editor::new(Buffer::from_text("needle"));
+        let mut effects = TerminalEffects::default();
+        effects.paint(&mut editor, &mut terminal).unwrap();
+        writes.0.borrow_mut().clear();
+        Delivery::Recorded
+            .apply(&mut editor, AppEvent::EditorKey(Key::CtrlL))
+            .unwrap();
+        event_output(terminal.backend_mut(), &mut editor, &mut effects).unwrap();
+        effects.paint(&mut editor, &mut terminal).unwrap();
+        let bytes = writes.0.borrow().concat();
+        // Our fixed viewport clears from each row down; Fullscreen uses Clear(All).
+        let clear =
+            crossterm::terminal::Clear(crossterm::terminal::ClearType::FromCursorDown).to_string();
+        assert!(
+            find(&bytes, clear.as_bytes()).expect("viewport clear")
+                < find(&bytes, b"eedle").expect("unchanged buffer text repainted")
+        );
+        writes.0.borrow_mut().clear();
+        effects.paint(&mut editor, &mut terminal).unwrap();
+        assert_eq!(find(&writes.0.borrow().concat(), clear.as_bytes()), None);
+    }
+
+    #[test]
     fn a_changed_cursor_shape_is_sent_inside_the_update() {
         let writes = Writes::default();
         let mut terminal = terminal(&writes);

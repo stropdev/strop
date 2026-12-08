@@ -2,6 +2,77 @@ use super::*;
 use strop_core::{frontend_input::Key, Buffer, Range};
 
 #[test]
+fn cursor_follows_document_and_field_input_modes() {
+    for (keys, shape) in [
+        ("", CursorShape::Block),
+        ("i", CursorShape::Bar),
+        ("v", CursorShape::Underline),
+        ("V", CursorShape::Underline),
+        ("<c-v>", CursorShape::Underline),
+        (":", CursorShape::Bar),
+    ] {
+        let mut e = Editor::new(Buffer::from_text("abc"));
+        e.feed_text(keys);
+        assert_eq!(
+            e.cursor_style(),
+            CursorStyle {
+                shape,
+                blinking: false
+            },
+            "{keys}"
+        );
+    }
+    let mut e = Editor::new(Buffer::from_text("abc"));
+    e.open_picker(strop_picker::Kind::Buffers);
+    assert_eq!(e.cursor_style().shape, CursorShape::Bar);
+    e.feed(Key::Esc);
+    assert!(e.input_normal());
+    assert_eq!(e.cursor_style().shape, CursorShape::Block);
+}
+
+#[test]
+fn embedded_cursor_owns_shape_and_blink_only_in_terminal_input() {
+    use strop_terminal::model::{CursorShape as Embedded, Phase};
+    let mut e = Editor::new(Buffer::from_text(""));
+    let id = e.terminal_fixture(&[("x", Default::default())], Phase::Running);
+    e.feed_text("i");
+    assert_eq!(e.input_owner(), crate::editor::InputOwner::Terminal);
+    for (embedded, shape) in [
+        (Embedded::Block, CursorShape::Block),
+        (Embedded::HollowBlock, CursorShape::Block),
+        (Embedded::Underline, CursorShape::Underline),
+        (Embedded::Bar, CursorShape::Bar),
+    ] {
+        for blink in [false, true] {
+            {
+                let mut doc = e.doc_mut(id);
+                let crate::editor::DocumentSource::Terminal(source) = &mut doc.source else {
+                    panic!("terminal fixture")
+                };
+                let cursor = &mut std::sync::Arc::make_mut(source.frame.as_mut().unwrap()).cursor;
+                cursor.shape = embedded;
+                cursor.blinking = blink;
+            }
+            assert_eq!(
+                e.cursor_style(),
+                CursorStyle {
+                    shape,
+                    blinking: blink && embedded != Embedded::HollowBlock
+                }
+            );
+        }
+    }
+    e.feed_text(r"<c-\><c-n>");
+    assert_eq!(
+        e.cursor_style(),
+        CursorStyle {
+            shape: CursorShape::Block,
+            blinking: false
+        }
+    );
+}
+
+#[test]
 fn a_turn_leaves_excess_events_for_the_next_frame() {
     let (tx, rx) = channel();
     let mut driver = Driver::new(rx, None);

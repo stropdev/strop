@@ -97,7 +97,10 @@ fn space_y_yanks_motion_to_system_register() {
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
     e.feed_text(" yw");
     assert_eq!(e.register(Some('+')).text, "hello ");
-    assert!(e.osc52.is_some(), "OSC52 payload staged for the TUI");
+    assert!(
+        e.clipboard_write.is_some(),
+        "clipboard write staged for the frontend"
+    );
 }
 
 #[test]
@@ -105,7 +108,7 @@ fn visual_space_y_yanks_selection_to_system_register() {
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
     e.feed_text("vl y");
     assert_eq!(e.register(Some('+')).text, "he");
-    assert!(e.osc52.is_some());
+    assert!(e.clipboard_write.is_some());
 }
 
 #[test]

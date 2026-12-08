@@ -97,13 +97,11 @@ impl Editor {
                     crate::editor::collections::loans::take_shown(self);
                     crate::editor::git_memory::graph::consider(self);
                 }
-                // Logical OSC52 consumption is common to both modes; the
-                // actual escape write stays the terminal adapter's
-                // live-only effect, recorded as a request — never an
-                // AppEvent, never a silent drop in replay.
-                if let Some(text) = self.osc52.take() {
+                if let Some(text) = self.clipboard_write.take() {
+                    // The tape key is a recorded format name; old traces must still replay.
                     if self.tape.request("terminal.osc52", &text)? {
-                        self.terminal_output.push(text);
+                        self.frontend_effects
+                            .push(crate::editor::frontend::FrontendEffect::SetClipboard { text });
                     }
                 }
             }

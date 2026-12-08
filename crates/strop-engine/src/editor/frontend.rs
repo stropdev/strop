@@ -5,6 +5,26 @@ use super::{events::*, trace::drive::Action, Editor};
 use std::io;
 use std::time::{Duration, Instant};
 
+/// One-shot requests. Cursor style and mouse capture are polled state instead.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FrontendEffect {
+    SetClipboard { text: String },
+    Repaint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CursorShape {
+    Block,
+    Bar,
+    Underline,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CursorStyle {
+    pub shape: CursorShape,
+    pub blinking: bool,
+}
+
 pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 #[derive(Default, Clone, Copy)]

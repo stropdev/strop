@@ -116,14 +116,14 @@ fn permalink_waits_for_the_hunk_snapshot() {
         e.register(None).text.is_empty(),
         "nothing copied before the diff lands"
     );
-    assert!(e.osc52.is_none());
+    assert!(e.clipboard_write.is_none());
     assert_eq!(e.message, "waiting for the diff…");
     pump_hunks(&mut e);
     assert_eq!(e.register(None).text, link(&sha, 2));
-    assert_eq!(e.osc52.as_deref(), Some(link(&sha, 2).as_str()));
+    assert_eq!(e.clipboard_write.as_deref(), Some(link(&sha, 2).as_str()));
     assert_eq!(e.message, "permalink copied");
     // an edit while the diff is in flight drops the request
-    e.osc52 = None;
+    e.clipboard_write = None;
     e.feed_text("Goy");
     e.feed(Key::Esc);
     e.feed_text("4G gy");
@@ -132,7 +132,10 @@ fn permalink_waits_for_the_hunk_snapshot() {
     e.feed(Key::Esc);
     pump_hunks(&mut e);
     assert_eq!(e.message, "buffer changed — permalink dropped");
-    assert!(e.osc52.is_none(), "nothing copied for a moved buffer");
+    assert!(
+        e.clipboard_write.is_none(),
+        "nothing copied for a moved buffer"
+    );
 }
 
 #[test]

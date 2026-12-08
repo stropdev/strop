@@ -55,7 +55,6 @@ impl Driver<'_> {
         if editor.should_quit() {
             editor.begin_shutdown()?;
         }
-        drop(editor.take_terminal_output());
         Ok(())
     }
     fn drain(&mut self) -> io::Result<()> {
@@ -69,7 +68,12 @@ impl Driver<'_> {
     }
     fn draw(&mut self) -> io::Result<()> {
         if !self.editor.should_quit() && self.editor.has_documents() {
-            if self.editor.take_repaint_request() {
+            // Headless has no host clipboard; only a repaint affects its grid.
+            if self
+                .editor
+                .take_frontend_effects()
+                .any(|effect| effect == frontend::FrontendEffect::Repaint)
+            {
                 self.terminal.clear()?;
             }
             self.terminal

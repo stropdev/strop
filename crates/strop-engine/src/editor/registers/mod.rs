@@ -1,5 +1,5 @@
 //! Registers and paste (vim's " machinery) plus the system clipboard
-//! (`+` via OSC52/wl-paste, helix's playbook). Reads run on workers;
+//! (`+` and `*`). Reads run on workers;
 //! results land on the drain — never a subprocess on the input path.
 //!
 //! Register CONTENT is a typed domain (R13): [`Register`] carries its
@@ -220,9 +220,8 @@ impl Editor {
                     clipboard.len()
                 );
             }
-            // `+`/`*` are the system clipboard: the write stages an
-            // OSC52 payload for the terminal adapter to emit
-            Ok(Some(clipboard)) => self.osc52 = Some(clipboard),
+            // Stage the write for the recorded frontend-effect boundary.
+            Ok(Some(clipboard)) => self.clipboard_write = Some(clipboard),
             Ok(None) => {}
             Err(error) => self.message = error.to_string(),
         }
