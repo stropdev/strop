@@ -32,14 +32,27 @@ jobs:
       - name: Remote editing over real SSH on a Python-free host
         run: docker compose run --build --rm ssh-pythonfree
 
+  windows-gui:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: crates/strop-gui
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --check
+      - run: cargo build --release --locked
+      - run: cargo clippy --release --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked
+
   # The required status check on `main` (branch protection names `gate`):
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree]
+    needs: [test, ssh-pythonfree, windows-gui]
     if: always()
     steps:
       - name: Every lane is green
         run: |
           test "${{ needs.test.result }}" = success
           test "${{ needs.ssh-pythonfree.result }}" = success
+          test "${{ needs.windows-gui.result }}" = success
