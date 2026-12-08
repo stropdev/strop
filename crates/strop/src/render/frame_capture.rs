@@ -1,9 +1,10 @@
 //! Record the actual draw boundary and compare canonical cells during replay.
 use crate::editor::Editor;
 use ratatui::Frame;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::hash::{Hash, Hasher};
 use std::time::Instant;
+use strop_bridge::Run;
 use strop_trace::{enabled, record, EventKind};
 
 thread_local! {
@@ -15,11 +16,15 @@ pub fn place_cursor(frame: &mut Frame, position: (u16, u16)) {
     frame.set_cursor_position(position);
 }
 
+pub fn cursor_position() -> Option<(u16, u16)> {
+    CURSOR.with(std::cell::Cell::get)
+}
+
 /// Row runs retain every cell property without repeating the blank viewport.
 pub fn frame_observation(
     grid: &ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
-) -> Vec<Vec<Value>> {
+) -> Vec<Vec<Run>> {
     (area.y..area.bottom())
         .map(|y| {
             let mut runs = Vec::new();
@@ -30,15 +35,15 @@ pub fn frame_observation(
                 while end < area.right() && grid[(end, y)] == *cell {
                     end += 1;
                 }
-                runs.push(json!([
+                runs.push(Run(
                     end - x,
-                    cell.symbol(),
+                    cell.symbol().to_owned(),
                     color_code(cell.fg),
                     color_code(cell.bg),
                     color_code(cell.underline_color),
                     cell.modifier.bits(),
-                    cell.skip
-                ]));
+                    cell.skip,
+                ));
                 x = end;
             }
             runs
@@ -97,7 +102,7 @@ pub fn draw(editor: &mut Editor, frame: &mut Frame, record_action: bool) {
     });
     CURSOR.with(|cursor| cursor.set(None));
     crate::render::render(editor, frame);
-    let cursor = CURSOR.with(std::cell::Cell::get);
+    let cursor = cursor_position();
     let grid = frame.buffer_mut();
     if let Some(started) = started {
         let cell_hash =

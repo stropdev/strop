@@ -55,6 +55,7 @@ pub struct Driver {
     redraw: bool,
     painted_animation: bool,
     animation_due: Option<Instant>,
+    resize: Option<(u16, u16)>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -95,6 +96,9 @@ impl Turn<'_> {
                 Step::Finished
             });
         };
+        if let AppEvent::Resize { columns, rows } = event {
+            self.driver.resize = Some((columns, rows));
+        }
         self.delivery.apply(editor, event)?;
         if self.driver.input.is_some() {
             editor.trace_state();
@@ -120,6 +124,7 @@ impl Driver {
             redraw: true,
             painted_animation: false,
             animation_due: None,
+            resize: None,
         }
     }
     pub fn turn(&mut self, now: Instant, delivery: Delivery) -> Turn<'_> {
@@ -129,6 +134,10 @@ impl Driver {
             processed: 0,
             delivery,
         }
+    }
+    /// Most recent resize applied by the driver, for an offscreen viewport.
+    pub fn take_resize(&mut self) -> Option<(u16, u16)> {
+        self.resize.take()
     }
     pub fn wait_event(&self, wait: Duration) -> Result<AppEvent, RecvTimeoutError> {
         self.app.recv_timeout(wait)

@@ -1595,6 +1595,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b2231b7c3057d5e4ad0156fb3dc807d900806020c5ffa3ee6ff2c8c76fb8520"
 
 [[package]]
+name = "strop-bridge"
+version = "0.80.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "strop-core"
 version = "0.80.0"
 dependencies = [
@@ -1627,6 +1635,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "signal-hook",
+ "strop-bridge",
  "strop-core",
  "strop-engine",
  "strop-git",

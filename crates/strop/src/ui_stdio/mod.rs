@@ -1,0 +1,149 @@
+//! A single attached painted-grid client. All editor changes, including a
+//! failed host-effect notice, cross the same tape boundary as the TUI.
+mod clipboard;
+mod input;
+mod transport;
+use crate::{
+    editor::{
+        self,
+        events::AppEvent,
+        frontend::{self, Delivery, Driver, FrontendEffect, Step},
+        Editor, InputOwner, Mode,
+    },
+    render::frame_capture,
+};
+use ratatui::{backend::TestBackend, Terminal};
+use std::{io, thread, time::Instant};
+use strop_bridge::{
+    frames::{Frames, Grid},
+    CursorShape, CursorStyle, Focus, Server,
+};
+pub(crate) use transport::negotiate;
+use transport::{Reader, Transport, Writer};
+
+pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
+    let clipboard = clipboard::Clipboard::new();
+    editor.set_clipboard_source(Box::new(clipboard.clone()));
+    let (app_tx, app) = editor::events::channel();
+    let (input_tx, input) = editor::events::channel();
+    editor.connect_events(app_tx);
+    let mut driver = Driver::new(app, Some(input));
+    let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
+    let mut writer = Writer::start()?;
+    let reader = Reader::start(transport, input_tx, clipboard.clone())?;
+    let mut frames = Frames::default();
+    let result = (|| -> io::Result<()> {
+        while !editor.should_quit() {
+            if !writer.flush()? {
+                thread::park(); // Writer unparks when the output queue has room.
+                continue;
+            }
+            if let Some(seq) = reader.take_ack() {
+                frames.acknowledge(seq)?;
+            }
+            if let Some(id) = clipboard.take_request()? {
+                writer.queue(&Server::ClipboardRead { id })?;
+            }
+            let mut turn = driver.turn(Instant::now(), Delivery::Recorded);
+            let mut full = false;
+            let end = loop {
+                match turn.step(&mut editor, Instant::now())? {
+                    Step::Applied => {
+                        for effect in editor.take_frontend_effects() {
+                            match effect {
+                                FrontendEffect::Repaint => full = true,
+                                FrontendEffect::SetClipboard { text } => {
+                                    publish_copy(&mut editor, &mut writer, text)?;
+                                }
+                            }
+                        }
+                    }
+                    end => break end,
+                }
+            };
+            if editor.should_quit() {
+                break;
+            }
+            if let Some((cols, rows)) = driver.take_resize() {
+                terminal.backend_mut().resize(cols, rows);
+                full = true;
+            }
+            if let Some(due) = driver.frame_due(&editor, Instant::now()) {
+                if full {
+                    terminal.clear()?;
+                }
+                frames.offer(paint(&mut editor, &mut terminal)?, full);
+                driver.painted(due, Instant::now());
+            }
+            if let Some(frame) = frames.next_frame()? {
+                writer.queue(&Server::Frame(frame))?;
+            }
+            writer.flush()?;
+            if end == Step::Idle {
+                driver.completion_wake(&mut editor, Delivery::Recorded)?;
+                match driver.next_wake(&editor, Instant::now()) {
+                    Some(wait) => thread::park_timeout(wait),
+                    None => thread::park(),
+                }
+            }
+        }
+        reader.error().map_or(Ok(()), Err)
+    })();
+    // Even on codec or pipe failure, settle accepted writes before returning.
+    let close = clipboard.close();
+    let settle = driver.shutdown(&mut editor);
+    let result = result.and(close).and(settle);
+    let reason = result
+        .as_ref()
+        .err()
+        .map_or_else(|| "editor quit".into(), ToString::to_string);
+    result.and(writer.finish(reason))
+}
+fn publish_copy(editor: &mut Editor, writer: &mut Writer, text: String) -> io::Result<()> {
+    match writer.queue(&Server::SetClipboard { text }) {
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Delivery::Recorded.apply(
+            editor,
+            AppEvent::FrontendNotice(
+                "clipboard copy exceeds bridge message limit; register kept".into(),
+            ),
+        ),
+        result => result,
+    }
+}
+
+fn paint(editor: &mut Editor, terminal: &mut Terminal<TestBackend>) -> io::Result<Grid> {
+    let drawn = terminal.draw(|frame| frame_capture::draw(editor, frame, true))?;
+    editor.tape().healthy()?;
+    let view = editor.prepared_view();
+    let pane = view
+        .pane(view.active_pane)
+        .ok_or_else(|| io::Error::other("no prepared active pane"))?;
+    let focus = Focus {
+        pane: u32::try_from(view.active_pane).map_err(io::Error::other)?,
+        document: (u64::from(pane.doc.generation()) << 32) | pane.doc.index() as u64,
+        revision: pane.revision.get(),
+    };
+    let style = editor.cursor_style();
+    let cursor_style = CursorStyle {
+        shape: match style.shape {
+            frontend::CursorShape::Bar => CursorShape::Bar,
+            frontend::CursorShape::Block => CursorShape::Block,
+            frontend::CursorShape::Underline => CursorShape::Underline,
+        },
+        blinking: style.blinking,
+    };
+    let text_input = match editor.input_owner() {
+        InputOwner::Cmdline | InputOwner::Terminal => true,
+        InputOwner::Picker => !editor.input_normal(),
+        InputOwner::Document => editor.mode() == Mode::Insert,
+        _ => false,
+    };
+    Ok(Grid {
+        size: (drawn.area.width, drawn.area.height),
+        rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
+        cursor: frame_capture::cursor_position(),
+        focus,
+        cursor_style,
+        text_input,
+    })
+}

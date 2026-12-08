@@ -47,6 +47,9 @@ pub enum AppEvent {
     /// Bracketed paste: one text payload, never a key stream.
     Paste(String),
     QuitIntent,
+    /// A frontend could not publish an effect. Record the visible notice
+    /// as input so replay does not depend on that frontend being present.
+    FrontendNotice(String),
     Lsp(strop_lsp::LspEvent),
     LspAttach(super::lsp::attach::AttachRecord),
     Shell(ShellResult),
@@ -217,6 +220,7 @@ impl Editor {
             AppEvent::Notify => self.handle_notify(),
             AppEvent::Completion => self.handle_completion(),
             AppEvent::QuitIntent => self.should_quit = true,
+            AppEvent::FrontendNotice(message) => self.set_message(message),
             AppEvent::Lsp(event) => {
                 let readiness = matches!(
                     &event,

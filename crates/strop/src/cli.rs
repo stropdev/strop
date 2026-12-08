@@ -10,6 +10,7 @@ pub(crate) use location::FileLocation;
 #[derive(Debug)]
 pub enum Command {
     Edit {
+        ui_stdio: bool,
         path: Option<FileLocation>,
         readonly: bool,
         /// `strop -`: the buffer is stdin (streamed until EOF).
@@ -68,6 +69,7 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
     let mut initial_line = None;
     let mut theme = None;
     let mut headless = false;
+    let mut ui_stdio = false;
     let mut script = None;
     let mut replay = None;
     let mut operand = None;
@@ -92,6 +94,10 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                 continue;
             }
             match text.as_ref() {
+                "--ui-stdio" => {
+                    ui_stdio = true;
+                    continue;
+                }
                 "--theme" => {
                     let value = args
                         .next()
@@ -255,6 +261,18 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
             return Err("only one file or directory operand is supported".into());
         }
     }
+    if ui_stdio
+        && (stdin
+            || operand
+                .as_ref()
+                .and_then(|f| f.path.local_path())
+                .is_some_and(|p| p == std::path::Path::new("-")))
+    {
+        return Err("--ui-stdio reserves stdin for the protocol; `-` is not an operand".into());
+    }
+    if ui_stdio && (command.is_some() || replay.is_some() || headless) {
+        return Err("conflicting launch modes".into());
+    }
     if stdin && operand.is_some() {
         return Err("`-` reads the buffer from stdin; give no file operand with it".into());
     }
@@ -294,6 +312,7 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
             stdin,
         },
         (None, None, false) => Command::Edit {
+            ui_stdio,
             path: operand,
             readonly,
             stdin,
@@ -315,6 +334,24 @@ mod tests {
 
     fn parse(args: &[&str]) -> Result<Options, String> {
         super::parse(args.iter().map(OsString::from).collect())
+    }
+
+    #[test]
+    fn stdio_accepts_one_optional_path_but_not_stdin_or_another_mode() {
+        for args in [&["--ui-stdio"][..], &["--ui-stdio", "a.rs"]] {
+            assert!(matches!(
+                parse(args).unwrap().command,
+                Command::Edit { ui_stdio: true, .. }
+            ));
+        }
+        for args in [
+            &["--ui-stdio", "-"][..],
+            &["--ui-stdio", "a", "b"],
+            &["--ui-stdio", "headless", "s"],
+            &["--ui-stdio", "--version"],
+        ] {
+            assert!(parse(args).is_err());
+        }
     }
 
     #[test]

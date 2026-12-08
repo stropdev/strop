@@ -5,6 +5,7 @@ mod headless;
 mod render;
 mod replay;
 mod terminal;
+mod ui_stdio;
 mod update;
 
 use strop_engine::{config, editor, files, keymap, session};
@@ -160,7 +161,9 @@ fn execute(
             path,
             readonly,
             stdin,
+            ui_stdio,
         } => {
+            let bridge = ui_stdio.then(ui_stdio::negotiate).transpose()?;
             let Initial {
                 mut editor,
                 open,
@@ -168,6 +171,9 @@ fn execute(
             } = initial_editor(&path, readonly, false)?;
             editor.set_terminal_capture(terminal_capture);
             editor.set_frame_draw(Some(headless::frame_draw));
+            if bridge.is_some() {
+                editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
+            }
             let (configuration, error) = config::Config::load();
             editor.set_theme(theme_flag.unwrap_or(configuration.theme));
             editor.set_config(configuration);
@@ -196,7 +202,10 @@ fn execute(
             }
             let tick = editor.tape().sample_tick();
             editor.recorded_action(editor::trace::drive::Action::Start { open }, tick)?;
-            terminal::run(editor)?;
+            match bridge {
+                Some(transport) => ui_stdio::run(editor, transport)?,
+                None => terminal::run(editor)?,
+            }
         }
     }
     io::stdout().flush()?;
@@ -376,6 +385,10 @@ fn print_help() {
         &[
             ("-R, --readonly", "open read-only"),
             ("+LINE", "initial line for FILE (or use FILE:LINE)"),
+            (
+                "    --ui-stdio",
+                "drive a painted cell grid over stdin/stdout",
+            ),
             (
                 "    --theme NAME",
                 "colour theme for this run; :theme lists and switches",
