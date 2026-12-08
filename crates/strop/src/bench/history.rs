@@ -14,9 +14,8 @@ use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
 use super::{Drive, Fixture, Op, SETTLE};
-use crate::editor::events::AppEvent;
+use crate::editor::frontend::Delivery;
 use crate::editor::io::OpenIntent;
-use crate::editor::trace::drive::Action;
 use crate::editor::Editor;
 use crate::editor::Surface;
 
@@ -114,45 +113,17 @@ pub(super) fn git(dir: &std::path::Path, args: &[&str], stdin: Option<&[u8]>) ->
     }
 }
 
-fn apply(drive: &mut Drive, event: AppEvent) -> io::Result<()> {
-    let tick = drive.editor.tape().sample_tick();
-    drive.editor.recorded_action(Action::Event(event), tick)
-}
-
 /// Keys, each with whatever is queued and a frame.
 fn keys(drive: &mut Drive, keys: &[Key]) -> io::Result<()> {
     for key in keys {
-        apply(drive, AppEvent::EditorKey(*key))?;
-        while let Ok(event) = drive.events.try_recv() {
-            apply(drive, event)?;
-        }
-        drive.draw()?;
+        drive.key(*key)?;
     }
     Ok(())
 }
 
 /// Handle events as they arrive until `done`; parks on the channel.
 fn pump(drive: &mut Drive, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
-    let deadline = Instant::now() + SETTLE;
-    loop {
-        while let Ok(event) = drive.events.try_recv() {
-            apply(drive, event)?;
-        }
-        drive.draw()?;
-        if done(&drive.editor) {
-            return Ok(());
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        match drive.events.recv_timeout(remaining) {
-            Ok(event) => apply(drive, event)?,
-            Err(_) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "the history scenario did not settle",
-                ))
-            }
-        }
-    }
+    drive.wait_until(SETTLE, done)
 }
 
 fn log_rows(editor: &Editor) -> bool {
@@ -197,6 +168,7 @@ pub(super) fn run() -> io::Result<()> {
         .editor
         .request_open(repo.join(FILE), OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
+    drive.delivery = Delivery::Recorded;
     pump(&mut drive, |editor| editor.git().is_some())?;
 
     let mut log_plain = Op::new("log_no_graph");

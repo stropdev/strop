@@ -16,9 +16,8 @@ use strop_core::Buffer;
 use strop_picker::Kind;
 
 use super::{Drive, Fixture, Op, SETTLE};
-use crate::editor::events::AppEvent;
+use crate::editor::frontend::Delivery;
 use crate::editor::io::OpenIntent;
-use crate::editor::trace::drive::Action;
 use crate::editor::Editor;
 
 const OPEN_KEPT: Duration = Duration::from_millis(10);
@@ -46,45 +45,14 @@ fn source() -> String {
     text
 }
 
-/// Every event goes through the recorded-action path, the one the
-/// terminal loop uses: the after-event work runs for job results too,
-/// not only for keys.
-fn apply(drive: &mut Drive, event: AppEvent) -> io::Result<()> {
-    let tick = drive.editor.tape().sample_tick();
-    drive.editor.recorded_action(Action::Event(event), tick)
-}
-
 /// One key: the event, whatever is already queued, a frame.
 fn turn(drive: &mut Drive, key: Key) -> io::Result<()> {
-    apply(drive, AppEvent::EditorKey(key))?;
-    while let Ok(event) = drive.events.try_recv() {
-        apply(drive, event)?;
-    }
-    drive.draw()
+    drive.key(key)
 }
 
 /// Handle events as they arrive until `done`; parks on the channel.
 fn pump(drive: &mut Drive, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
-    let deadline = Instant::now() + SETTLE;
-    loop {
-        while let Ok(event) = drive.events.try_recv() {
-            apply(drive, event)?;
-        }
-        drive.draw()?;
-        if done(&drive.editor) {
-            return Ok(());
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        match drive.events.recv_timeout(remaining) {
-            Ok(event) => apply(drive, event)?,
-            Err(_) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "the symbols scenario did not settle",
-                ))
-            }
-        }
-    }
+    drive.wait_until(SETTLE, done)
 }
 
 fn settled(editor: &Editor) -> bool {
@@ -117,6 +85,7 @@ pub(super) fn run() -> io::Result<()> {
         .editor
         .request_open(path, OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
+    drive.delivery = Delivery::Recorded;
 
     let mut build = Op::new("build");
     let mut open_kept = Op::new("open_kept");

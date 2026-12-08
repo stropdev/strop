@@ -37,6 +37,7 @@ pub(crate) mod ex;
 mod explain;
 pub mod feedback;
 pub(crate) mod field;
+pub mod frontend;
 mod git;
 pub mod git_memory;
 pub mod git_work;

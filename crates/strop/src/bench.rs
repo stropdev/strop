@@ -43,9 +43,8 @@ use ratatui::Terminal;
 use strop_core::Buffer;
 use strop_picker::Kind;
 
-use crate::editor::events::{
-    AppEvent, EventReceiver, EventSender, RecvTimeoutError, EVENTS_PER_TURN, TURN_BUDGET,
-};
+use crate::editor::events::{AppEvent, EventSender, RecvTimeoutError};
+use crate::editor::frontend::{Delivery, Driver, Step};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
@@ -152,7 +151,8 @@ impl Drop for Fixture {
 struct Drive {
     editor: Editor,
     terminal: Terminal<TestBackend>,
-    events: EventReceiver,
+    driver: Driver,
+    delivery: Delivery,
     sender: EventSender,
 }
 
@@ -164,7 +164,8 @@ impl Drive {
         let mut drive = Self {
             editor,
             terminal: Terminal::new(TestBackend::new(cols, rows))?,
-            events,
+            driver: Driver::new(events, None),
+            delivery: Delivery::ReducerOnly,
             sender: tx,
         };
         drive.draw()?;
@@ -174,8 +175,8 @@ impl Drive {
     /// One external event through the shared handler, then a
     /// fairness-bounded turn and a frame — the headless `input` step.
     fn input(&mut self, event: AppEvent) -> io::Result<()> {
-        self.editor.handle_app_event(event);
-        self.drain();
+        self.delivery.apply(&mut self.editor, event)?;
+        self.drain()?;
         self.draw()
     }
 
@@ -185,20 +186,10 @@ impl Drive {
 
     /// One fairness-bounded turn of queued events (EVENTS_PER_TURN /
     /// TURN_BUDGET, as the live loop and the headless drain apply them).
-    fn drain(&mut self) {
-        let started = Instant::now();
-        for _ in 0..EVENTS_PER_TURN {
-            let Ok(event) = self.events.try_recv() else {
-                break;
-            };
-            self.editor.handle_app_event(event);
-            if started.elapsed() >= TURN_BUDGET {
-                break;
-            }
-        }
-        if self.editor.completion_retiring() {
-            self.editor.handle_app_event(AppEvent::Completion);
-        }
+    fn drain(&mut self) -> io::Result<()> {
+        let mut turn = self.driver.turn(Instant::now(), self.delivery);
+        while turn.step(&mut self.editor, Instant::now())? == Step::Applied {}
+        self.driver.completion_wake(&mut self.editor, self.delivery)
     }
 
     fn draw(&mut self) -> io::Result<()> {
@@ -230,7 +221,7 @@ impl Drive {
             )
         })?;
         loop {
-            self.drain();
+            self.drain()?;
             self.draw()?;
             if done(&self.editor) {
                 return Ok(());
@@ -247,11 +238,11 @@ impl Drive {
             } else {
                 remaining
             };
-            match self.events.recv_timeout(wait) {
-                Ok(event) => self.editor.handle_app_event(event),
-                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => {
-                    self.editor.handle_app_event(AppEvent::Completion)
-                }
+            match self.driver.wait_event(wait) {
+                Ok(event) => self.delivery.apply(&mut self.editor, event)?,
+                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => self
+                    .driver
+                    .completion_wake(&mut self.editor, self.delivery)?,
                 Err(RecvTimeoutError::Timeout) => {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
