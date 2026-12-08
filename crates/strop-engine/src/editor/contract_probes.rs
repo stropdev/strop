@@ -69,7 +69,7 @@ fn review_clipboard_reply_preserves_destination() {
         request: e.worker_ids.allocate().unwrap(),
         key: ClipboardKey { document: first },
     };
-    e.clip_paste_pending = Some((PUT, ticket.clone()));
+    e.clipboard.pending = Some((PUT, ticket.clone()));
     let second = e
         .docs
         .try_insert(Document::scratch(Buffer::from_text("second\n")))

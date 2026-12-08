@@ -100,7 +100,7 @@ pub use picker::{
     checked_hit_range, PickerGlue, PreviewKey, PreviewResult, PreviewSource, PreviewTitle,
     Previews, ReplacementHit, SearchScope,
 };
-pub use registers::{ClipboardKey, ClipboardResult, Register, RegisterError};
+pub use registers::{ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError};
 pub use shell::{ShellIntent, ShellKey, ShellResult};
 pub use symbols::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 
@@ -297,15 +297,7 @@ pub struct Editor {
     pub(crate) prepared: prepare::PreparedView,
     /// Worker-ticket admission counters (AR01 evidence).
     pub(crate) admissions: prepare::AdmissionProbe,
-    /// System-clipboard reads (paste from `+`) run on a worker thread;
-    /// `clip_paste_pending` remembers before/after AND the initiating
-    /// document until the read lands (0023 §4).
-    pub(crate) clip_tx: std::sync::mpsc::Sender<ClipboardResult>,
-    pub(crate) clip_rx: Option<std::sync::mpsc::Receiver<ClipboardResult>>,
-    pub(crate) clip_paste_pending: Option<(
-        registers::PasteDestination,
-        strop_core::worker::Ticket<ClipboardKey>,
-    )>,
+    clipboard: registers::ClipboardReads,
     /// LSP server pool (0014 wave 2): one client per (workspace root,
     /// server) — a rust file and a python file in one session get their
     /// own servers. Diagnostics by path, hover card, open bookkeeping.
@@ -399,7 +391,6 @@ impl Editor {
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
         let (preview_tx, preview_rx) = std::sync::mpsc::channel();
         let (shell_tx, shell_rx) = std::sync::mpsc::channel();
-        let (clip_tx, clip_rx) = std::sync::mpsc::channel();
         let (git_tx, git_rx) = git_channel();
         let mut docs = strop_core::id::Arena::default();
         // the source identity is set at construction, not by convention
@@ -528,9 +519,7 @@ impl Editor {
             preview_watchdog: picker::PreviewWatchdog::default(),
             preview_cache_order: std::collections::VecDeque::new(),
             lsp_servers: Vec::new(),
-            clip_tx,
-            clip_rx: Some(clip_rx),
-            clip_paste_pending: None,
+            clipboard: registers::ClipboardReads::default(),
             diags: HashMap::new(),
             pending_diags: HashMap::new(),
             hover_card: None,

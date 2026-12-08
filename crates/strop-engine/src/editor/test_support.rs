@@ -242,7 +242,7 @@ impl Editor {
     /// pending request.
     pub fn drain_clipboard(&mut self) {
         use std::sync::mpsc::TryRecvError;
-        while let Some(rx) = self.clip_rx.as_ref() {
+        while let Some(rx) = self.clipboard.rx.as_ref() {
             match rx.try_recv() {
                 Ok(result) => self.handle_clipboard(result),
                 Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
