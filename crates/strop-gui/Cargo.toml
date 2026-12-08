@@ -1,0 +1,28 @@
+[package]
+name = "strop-gui"
+version = "0.80.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Resolve the native window separately: building the Linux artifact must not
+# even require fetching GPUI's sources. The portable wire crate is shared.
+[workspace]
+
+[dependencies]
+strop-bridge = { path = "../strop-bridge" }
+gpui = { git = "https://github.com/zed-industries/zed", rev = "278361180c07efbbe137a99321888c3c5a014aa4", default-features = false, features = ["profiler"] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "278361180c07efbbe137a99321888c3c5a014aa4" }
+async-channel = "2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+serde_json = "1"

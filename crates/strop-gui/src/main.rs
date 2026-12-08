@@ -1,0 +1,329 @@
+#![windows_subsystem = "windows"]
+mod grid;
+mod keys;
+mod paint;
+mod platform;
+mod session;
+mod settings;
+mod text;
+mod timings;
+use gpui::{prelude::*, *};
+use grid::{Geometry, Grid};
+use keys::Keys;
+use session::Update;
+use settings::Settings;
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::mpsc,
+    time::{Duration, Instant},
+};
+use strop_bridge::Client;
+struct EditorWindow {
+    settings: Rc<Settings>,
+    icons: Rc<RefCell<platform::Icons>>,
+    grid: Rc<RefCell<Grid>>,
+    keys: Keys,
+    focus: FocusHandle,
+    tx: Option<mpsc::Sender<Client>>,
+    sent_size: Option<(u16, u16)>,
+    notice: Option<String>,
+    drop_until: Option<Instant>,
+    fatal: Option<String>,
+    blink: bool,
+    closing: bool,
+    timings: Option<Rc<timings::Timings>>,
+}
+impl EditorWindow {
+    fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
+        if let Some(tx) = &self.tx
+            && tx.send(msg).is_err()
+        {
+            self.tx = None;
+            cx.notify();
+        }
+    }
+    fn down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.fatal.is_some() || self.closing {
+            return;
+        }
+        let at = Instant::now();
+        if let Some(input) = self.keys.down(e) {
+            self.send(Client::Input(input), cx);
+            cx.stop_propagation();
+        } else if let Some(t) = &self.timings {
+            let grid = self.grid.borrow();
+            if grid.text_input
+                && let Some(focus) = grid.focus
+            {
+                t.down(at, focus)
+            }
+        }
+    }
+    fn up(&mut self, e: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(input) = self.keys.up(&e.keystroke) {
+            self.send(Client::Input(input), cx);
+            cx.stop_propagation();
+        }
+    }
+    fn receive(&mut self, msg: Update, w: &mut Window, cx: &mut Context<Self>) {
+        let frame = matches!(&msg, Update::Frame(_));
+        let result = session::apply(&mut self.grid.borrow_mut(), msg);
+        match result {
+            Ok(Some(reply)) => {
+                self.send(reply, cx);
+                if frame {
+                    self.blink = true;
+                    cx.notify()
+                }
+            }
+            Ok(None) => {
+                self.tx = None;
+                if self.fatal.is_none() {
+                    w.remove_window()
+                }
+            }
+            Err(e) => {
+                self.fatal = Some(e);
+                if let Some(tx) = self.tx.take() {
+                    let _ = tx.send(Client::Close);
+                }
+                cx.notify();
+            }
+        }
+    }
+    fn connect(
+        &mut self,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+        updates: async_channel::Receiver<Update>,
+    ) {
+        cx.spawn_in(w, async move |view, cx| {
+            while let Ok(msg) = updates.recv().await {
+                if view
+                    .update_in(cx, |v, w, cx| v.receive(msg, w, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.spawn_in(w, async move |view, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                if view
+                    .update(cx, |v, cx| {
+                        if v.drop_until.is_some_and(|until| Instant::now() >= until) {
+                            v.drop_until = None;
+                            cx.notify();
+                        }
+                        if v.grid.borrow().cursor.is_some_and(|(_, s)| s.blinking) {
+                            v.blink = !v.blink;
+                            cx.notify()
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.observe_window_activation(w, |v, w, cx| {
+            v.keys = Keys::default();
+            v.send(Client::Focus(w.is_window_active()), cx);
+        })
+        .detach();
+        self.send(Client::Focus(w.is_window_active()), cx);
+        let view = cx.weak_entity();
+        w.on_window_should_close(cx, move |_, cx| {
+            view.update(cx, |v, cx| {
+                if v.tx.is_none() || v.closing {
+                    return true;
+                }
+                v.closing = true;
+                v.send(Client::Close, cx);
+                false
+            })
+            .unwrap_or(true)
+        });
+    }
+    fn surface(&self, g: Geometry, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity();
+        let grid = self.grid.clone();
+        let settings = self.settings.clone();
+        let focus = self.focus.clone();
+        let blink = self.blink;
+        let timings = self.timings.clone();
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, w, cx| {
+                w.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
+                let grid = grid.borrow();
+                if let Err(e) = paint::draw(&grid, g, bounds, &settings, blink, w, cx) {
+                    let view = view.clone();
+                    cx.defer(move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.fatal = Some(e);
+                            cx.notify()
+                        })
+                    });
+                } else if let (Some(t), Some(f)) = (&timings, grid.focus) {
+                    t.painted(f, w)
+                }
+            },
+        )
+        .size_full()
+    }
+}
+impl Render for EditorWindow {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Err(e) = self.icons.borrow_mut().install(w) {
+            self.notice = Some(format!("window icon: {e}"));
+        }
+        let mut root = div()
+            .id("editor")
+            .relative()
+            .size_full()
+            .bg(rgb(0x15171c))
+            .text_color(rgb(0xe6e1d6))
+            .overflow_hidden()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::down))
+            .on_key_up(cx.listener(Self::up))
+            .on_drop(cx.listener(|v, _: &ExternalPaths, _, cx| {
+                v.drop_until = Some(Instant::now() + Duration::from_secs(3));
+                cx.notify();
+            }));
+        if self.fatal.is_none() {
+            match paint::geometry(&self.settings, w) {
+                Ok(g) => {
+                    let b = w.viewport_size();
+                    let dims = g.cells(b.width.into(), b.height.into());
+                    if self.sent_size != Some(dims) {
+                        self.sent_size = Some(dims);
+                        self.send(
+                            Client::Resize {
+                                cols: dims.0,
+                                rows: dims.1,
+                            },
+                            cx,
+                        );
+                    }
+                    root = root.child(self.surface(g, cx));
+                }
+                Err(e) => self.fatal = Some(e),
+            }
+        }
+        let message = self
+            .fatal
+            .as_deref()
+            .or(self.drop_until.map(|_| "drag-and-drop arrives in #409"))
+            .or(self.notice.as_deref());
+        if let Some(message) = message {
+            root = root.child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .p_2()
+                    .bg(rgb(0x292b31))
+                    .child(message.to_owned()),
+            )
+        }
+        root
+    }
+}
+fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let operand = args.next();
+    let invalid = args.next().is_some() || operand.as_deref() == Some(std::ffi::OsStr::new("-"));
+    let (settings, mut notice) = match platform::settings_file().and_then(|p| Settings::load(&p)) {
+        Ok(c) => (c, None),
+        Err(e) => (Settings::default(), Some(e)),
+    };
+    let timings =
+        std::env::var_os("STROP_GUI_TIMINGS").and_then(|p| {
+            match timings::Timings::open(p.into()) {
+                Ok(t) => Some(Rc::new(t)),
+                Err(e) => {
+                    notice = Some(format!("timings: {e}"));
+                    None
+                }
+            }
+        });
+    let (tx, rx) = mpsc::channel();
+    let (events, updates) = async_channel::bounded(4);
+    let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
+    let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
+    let icons = icon_owner.clone();
+    gpui_platform::application().run(move |cx| {
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit()
+            }
+        })
+        .detach();
+        let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
+        let opening = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("strop".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            move |w, cx| {
+                cx.new(|cx| {
+                    let focus = cx.focus_handle();
+                    w.focus(&focus, cx);
+                    let mut settings = settings;
+                    if !w
+                        .text_system()
+                        .all_font_names()
+                        .iter()
+                        .any(|f| f.eq_ignore_ascii_case(&settings.font))
+                    {
+                        notice = Some(format!("unknown font {:?}; using Consolas", settings.font));
+                        settings.font = "Consolas".into();
+                    }
+                    let mut view = EditorWindow {
+                        settings: Rc::new(settings),
+                        icons,
+                        grid: Rc::default(),
+                        focus,
+                        keys: Keys::default(),
+                        tx: (!invalid).then_some(tx),
+                        blink: true,
+                        sent_size: None,
+                        notice,
+                        drop_until: None,
+                        fatal: invalid.then(|| "expected zero or one file operand (not -)".into()),
+                        closing: false,
+                        timings,
+                    };
+                    view.connect(w, cx, updates);
+                    view
+                })
+            },
+        );
+        cx.spawn(async move |cx| {
+            if let Err(e) = opening.await {
+                eprintln!("open strop window: {e}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
+        cx.activate(true);
+    });
+    if let Some(t) = supervisor
+        && t.join().is_err()
+    {
+        eprintln!("WSL session worker stopped unexpectedly")
+    }
+}

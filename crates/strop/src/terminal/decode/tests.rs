@@ -19,6 +19,24 @@ fn keys(reads: &[&[u8]]) -> Vec<(KeyCode, Modifiers)> {
         .collect()
 }
 
+#[test]
+fn kitty_matches_the_shared_window_key_table() {
+    let table: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../../strop-bridge/tests/keys.json")).unwrap();
+    for entry in table {
+        let seq = entry["kitty"].as_str().unwrap();
+        let decoded = decode(&[seq.as_bytes()]);
+        let [Decoded::Key(event)] = decoded.as_slice() else {
+            panic!("not one key: {seq:?}")
+        };
+        assert_eq!(
+            serde_json::to_value(event).unwrap(),
+            entry["event"],
+            "{seq:?}"
+        );
+    }
+}
+
 const NONE: Modifiers = Modifiers {
     shift: false,
     control: false,
