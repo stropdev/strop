@@ -112,15 +112,20 @@ impl Keys {
         }
         Some(Input::Text(text.to_owned()))
     }
+    /// Windows may deliver the remaining key-ups to a different window.
+    pub fn deactivate(&mut self) -> impl Iterator<Item = Input> + use<> {
+        std::mem::take(self).held.into_values().map(release)
+    }
     pub fn up(&mut self, k: &Keystroke) -> Option<Input> {
         if self.pending.as_ref().is_some_and(|(key, _)| key == &k.key) {
             self.pending = None;
         }
-        self.held.remove(&k.key).map(|e| {
-            Input::Key(KeyEvent {
-                kind: KeyKind::Release,
-                ..e
-            })
-        })
+        self.held.remove(&k.key).map(release)
     }
+}
+fn release(event: KeyEvent) -> Input {
+    Input::Key(KeyEvent {
+        kind: KeyKind::Release,
+        ..event
+    })
 }

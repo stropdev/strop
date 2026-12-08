@@ -39,6 +39,9 @@ jobs:
         working-directory: crates/strop-gui
     steps:
       - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
       - run: cargo fmt --check
       - run: cargo build --release --locked
       - run: cargo clippy --release --locked --all-targets -- -D warnings
