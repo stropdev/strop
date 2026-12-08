@@ -4218,7 +4218,7 @@ dependencies = [
 
 [[package]]
 name = "strop-bridge"
-version = "0.80.0"
+version = "0.81.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4226,7 +4226,7 @@ dependencies = [
 
 [[package]]
 name = "strop-gui"
-version = "0.80.0"
+version = "0.81.0"
 dependencies = [
  "async-channel",
  "embed-resource",

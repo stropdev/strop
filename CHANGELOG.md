@@ -2,6 +2,13 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## 0.81.0 — 2026-12-08
+
+### Added
+
+- **An early preview of a native Windows window.** `crates/strop-gui` is a Windows program that runs strop inside WSL, next to your files, and paints its screen in a window of its own with the strop icon. There is no download for it yet ([#382](https://github.com/stropdev/strop/issues/382)): build it on Windows from a checkout with `cargo build --release` in `crates/strop-gui`, install this release inside WSL with `install.sh`, and run `target\release\strop-gui.exe`, optionally with a file (`strop-gui.exe C:\src\main.rs` opens it through `wslpath`). `%APPDATA%\strop\gui.toml` picks the WSL `distro`, `user`, starting directory (`cwd`, default `~`), the `strop` command and the `font` and `font_size` (Consolas 15 by default). The window and the editor inside WSL must speak the same protocol version; when they don't, the window says so and asks you to run `install.sh` inside WSL. It is keyboard only for now: the mouse ([#398](https://github.com/stropdev/strop/issues/398)), the Windows clipboard for `+` and `*` ([#399](https://github.com/stropdev/strop/issues/399)), IME composition ([#375](https://github.com/stropdev/strop/issues/375)) and Narrator ([#402](https://github.com/stropdev/strop/issues/402)) are not in it yet, and dropping a file on the window only says that drag and drop arrives in [#409](https://github.com/stropdev/strop/issues/409).
+- **`strop --ui-stdio [FILE]`** runs the editor for a program like that window: instead of drawing on a terminal, it sends the same cells the terminal would show as length-prefixed JSON messages on stdout, and reads keys, text, paste, mouse and resizes on stdin. Both sides say which protocol version they speak before any file is opened, and a mismatch ends the session with both versions named. `-` is refused as the file, because stdin carries the protocol. A clipboard copy too large for one message is refused with a visible message, and the register keeps the copied text.
+
 ## 0.80.0 — 2026-11-30
 
 ### Added
