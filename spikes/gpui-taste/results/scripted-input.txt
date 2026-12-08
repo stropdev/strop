@@ -1,0 +1,28 @@
+script layouts [0x4090809]
+script active layout 0x8090809
+script shift-down
+modifiers ModifiersChangedEvent { modifiers: Modifiers { control: false, alt: false, shift: true, platform: false, function: false }, capslock: Capslock { on: false } }
+script shift-up
+modifiers ModifiersChangedEvent { modifiers: Modifiers { control: false, alt: false, shift: false, platform: false, function: false }, capslock: Capslock { on: false } }
+script a-down
+key-down KeyDownEvent { keystroke: Keystroke { modifiers: Modifiers { control: false, alt: false, shift: false, platform: false, function: false }, key: "a", key_char: Some("a") }, is_held: false, prefer_character_input: false }
+commit "a" replacing None
+worker wsl-cat byte equality Ok(true)
+script a-repeat
+key-down KeyDownEvent { keystroke: Keystroke { modifiers: Modifiers { control: false, alt: false, shift: false, platform: false, function: false }, key: "a", key_char: Some("a") }, is_held: true, prefer_character_input: false }
+commit "a" replacing None
+script a-up
+key-up KeyUpEvent { keystroke: Keystroke { modifiers: Modifiers { control: false, alt: false, shift: false, platform: false, function: false }, key: "a", key_char: None } }
+script UK AltGr modifier
+modifiers ModifiersChangedEvent { modifiers: Modifiers { control: true, alt: true, shift: false, platform: false, function: false }, capslock: Capslock { on: false } }
+script UK AltGr+4
+key-down KeyDownEvent { keystroke: Keystroke { modifiers: Modifiers { control: true, alt: true, shift: false, platform: false, function: false }, key: "4", key_char: Some("€") }, is_held: false, prefer_character_input: true }
+commit "€" replacing None
+script UK AltGr+4 release
+key-up KeyUpEvent { keystroke: Keystroke { modifiers: Modifiers { control: true, alt: true, shift: false, platform: false, function: false }, key: "4", key_char: None } }
+script AltGr release
+modifiers ModifiersChangedEvent { modifiers: Modifiers { control: false, alt: false, shift: false, platform: false, function: false }, capslock: Capslock { on: false } }
+script synthetic IME cancel, no active composition
+commit "" replacing None
+script unloaded UK=true
+script done
