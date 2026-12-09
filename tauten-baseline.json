@@ -2719,7 +2719,7 @@
       "file": "crates/strop-engine/src/editor/normal.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-M001",
