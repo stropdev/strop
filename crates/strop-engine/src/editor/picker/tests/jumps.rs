@@ -10,7 +10,7 @@ fn jumps_picker_walks_history_and_ctrl_o_returns() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\nfour\n"));
     e.feed_text("G"); // jump to line 4
     e.feed_text("gg"); // jump back to line 1
-    e.open_picker(Kind::Jumps);
+    e.open_jumps_picker();
     e.wait_picker();
     let glue = e.picker.as_ref().unwrap();
     let texts: Vec<&str> = glue.picker.items.iter().map(|i| i.text.as_str()).collect();
@@ -40,7 +40,7 @@ fn jumps_picker_projects_older_selected_live_and_newer_rows() {
     e.feed_text("G3Ggg");
     e.feed(strop_core::frontend_input::Key::CtrlO);
     e.feed_text("j");
-    e.open_picker(Kind::Jumps);
+    e.open_jumps_picker();
     e.wait_picker();
     let glue = e.picker.as_ref().unwrap();
     let texts: Vec<&str> = glue
@@ -67,7 +67,7 @@ fn jumps_picker_filters_dead_documents() {
     let dead = e.current();
     e.close_buffer(true);
     assert!(e.docs.get(dead).is_none(), "the document is gone");
-    e.open_picker(Kind::Jumps);
+    e.open_jumps_picker();
     e.wait_picker();
     let glue = e.picker.as_ref().unwrap();
     assert!(
@@ -101,7 +101,7 @@ fn jumps_picker_speaks_the_query_language() {
     e.feed_text("G");
     e.open_fixture(&dir.path().join("tests/widget.rs")).unwrap();
     e.feed_text("G");
-    e.open_picker(Kind::Jumps);
+    e.open_jumps_picker();
     e.wait_picker();
     fn texts(e: &Editor) -> Vec<&str> {
         let picker = &e.picker.as_ref().unwrap().picker;
@@ -204,7 +204,7 @@ fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
     let label = e.doc(document).label(&e.cwd).into_owned();
     let last_line = e.doc(document).buf.line_of(e.doc(document).buf.len_bytes()) + 1;
     let beyond_eof = e.doc(document).buf.len_bytes() + 100;
-    e.open_picker(Kind::Jumps);
+    e.open_jumps_picker();
     e.picker_items_fixture(vec![
         Item {
             badge: None,

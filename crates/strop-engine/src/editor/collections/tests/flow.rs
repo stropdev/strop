@@ -226,10 +226,10 @@ fn nothing_to_collect_says_why() {
     assert_eq!(e.message, "nothing to collect — every hit is excluded");
 
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.feed(Key::CtrlO);
     assert_eq!(e.message, "nothing to collect — the list is empty");
-    e.open_picker(Kind::Buffers);
+    e.open_picker(strop_picker::Listing::Buffers);
     e.feed(Key::CtrlO);
     assert_eq!(
         e.message,

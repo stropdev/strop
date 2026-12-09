@@ -95,7 +95,7 @@ fn twin(seed: u64) -> Twin {
             });
         }
     }
-    through.open_picker(Kind::Search);
+    through.open_picker(strop_picker::Listing::Search);
     through.picker_items_fixture(items);
     through.feed(Key::CtrlO);
     let view = through.current();

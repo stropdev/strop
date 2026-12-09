@@ -205,7 +205,7 @@ fn two_collections_of_one_source_stay_in_step() {
     e.feed(Key::CtrlO);
     let first = e.current();
     // a second collection, of another search, over one of the same lines
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker.as_mut().unwrap().picker.paste("two");
     e.picker_items_fixture(vec![Item {
         badge: None,
@@ -236,7 +236,7 @@ fn a_source_without_a_final_newline_edits_like_any_other() {
     std::fs::write(&path, "one\nlast").unwrap();
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
     let a = e.open_fixture(&path).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "a.txt:2".into(),

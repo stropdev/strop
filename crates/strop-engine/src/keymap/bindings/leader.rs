@@ -30,7 +30,7 @@ pub(super) const ROWS: &[Binding] = &[
         live: true,
         readonly: true,
         id: "files",
-        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Kind::Files)),
+        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Listing::Files)),
     },
     Binding {
         keys: "space o",
@@ -70,7 +70,7 @@ pub(super) const ROWS: &[Binding] = &[
         live: true,
         readonly: true,
         id: "buffers",
-        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Kind::Buffers)),
+        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Listing::Buffers)),
     },
     Binding {
         keys: "space /",
@@ -190,7 +190,7 @@ pub(super) const ROWS: &[Binding] = &[
         live: true,
         readonly: true,
         id: "jumplist-picker",
-        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Kind::Jumps)),
+        handler: Handler::Leaf(|e, _| e.open_jumps_picker()),
     },
     Binding {
         keys: "space u",

@@ -9,7 +9,7 @@ fn picker_field_is_modal() {
     // rootle's input boxes: Esc enters normal mode on the field,
     // keys edit the query, i returns to insert, Esc closes
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.feed_text("main");
     e.feed(strop_core::frontend_input::Key::Esc);
     assert!(e.picker_open(), "esc once: picker stays open");
@@ -29,7 +29,7 @@ fn picker_normal_mode_jk_walk_results() {
         std::fs::write(dir.path().join(f), "x\n").unwrap();
         e.open_fixture(&dir.path().join(f)).unwrap();
     }
-    e.open_picker(Kind::Buffers);
+    e.open_picker(strop_picker::Listing::Buffers);
     e.wait_picker();
     let sel = |e: &Editor| e.picker.as_ref().unwrap().picker.selected;
     assert_eq!(sel(&e), 1, "the bar rests on the alternate buffer");
@@ -51,7 +51,7 @@ fn picker_normal_mode_jk_walk_results() {
 /// given keys: (final field text, still-normal?).
 fn field_after(query: &str, keys: &str) -> (String, bool) {
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.feed_text(query);
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text(keys);
@@ -81,7 +81,7 @@ fn picker_field_normal_mode_is_the_real_grammar() {
 #[test]
 fn picker_field_refusals_are_surfaced_never_swallowed() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.feed_text("main");
     e.feed(strop_core::frontend_input::Key::Esc);
     e.feed_text("qa"); // macros belong to the document surface
@@ -109,7 +109,7 @@ fn picker_arrows_navigate_and_move_caret() {
         std::fs::write(dir.path().join(f), "x\n").unwrap();
         e.open_fixture(&dir.path().join(f)).unwrap();
     }
-    e.open_picker(Kind::Buffers);
+    e.open_picker(strop_picker::Listing::Buffers);
     e.feed_text("a");
     e.wait_picker();
     e.feed(strop_core::frontend_input::Key::Down);
@@ -136,7 +136,7 @@ fn paste_into_picker_edits_the_field_not_the_document() {
     // remote field was silently dropped (or worse, could land in
     // the buffer behind the card)
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.paste_bracketed("main");
     assert_eq!(e.picker.as_ref().unwrap().picker.input.text(), "main");
     assert_eq!(e.buf().text(), "x\n", "the document is untouched");
@@ -156,7 +156,7 @@ fn paste_into_picker_edits_the_field_not_the_document() {
 #[test]
 fn paste_newline_into_picker_is_rejected_with_a_message() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.paste_bracketed("a\nb");
     assert_eq!(
         e.message, "picker input cannot contain a newline",
@@ -235,7 +235,7 @@ fn remote_hosts_empty_enter_opens_the_address_box() {
 fn paste_into_remote_address_field_is_accepted_verbatim() {
     // the connect-to-remote case: an ssh://user@host:port/path URL
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::RemoteAddress);
+    e.open_remote_address();
     e.paste_bracketed("ssh://user@example.com:2222/tmp/dir");
     assert_eq!(
         e.picker.as_ref().unwrap().picker.input.text(),

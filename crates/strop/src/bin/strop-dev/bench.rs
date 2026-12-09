@@ -41,7 +41,6 @@ use std::time::{Duration, Instant};
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_core::Buffer;
-use strop_picker::Kind;
 
 use crate::editor::events::{AppEvent, EventSender, RecvTimeoutError};
 use crate::editor::frontend::{Delivery, Driver, FrontendEffect, Step};
@@ -452,7 +451,7 @@ fn bench_picker_100k() -> io::Result<()> {
     let mut stream = Op::new("stream+settle");
     let mut frame = Op::new("frame_full");
     for _ in 0..3 {
-        drive.editor.open_picker(Kind::Search);
+        drive.editor.open_picker(strop_picker::Listing::Search);
         stream.try_time(|| {
             drive.input(AppEvent::Paste("needle_hit_".into()))?;
             drive.settle(SETTLE)
@@ -598,7 +597,7 @@ fn bench_drop_stale() -> io::Result<()> {
     let mut prime = Op::new("prime_10k");
     let mut supersede = Op::new("supersede+settle");
     for _ in 0..3 {
-        drive.editor.open_picker(Kind::Search);
+        drive.editor.open_picker(strop_picker::Listing::Search);
         prime.try_time(|| {
             drive.input(AppEvent::Paste("needle_alpha".into()))?;
             // Consume until 10k items have landed; the rest of the 50k

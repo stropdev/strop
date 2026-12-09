@@ -298,7 +298,7 @@ fn split_collection() {
 #[test]
 fn files_picker() {
     each("files", |editor| {
-        editor.open_picker(strop_picker::Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         editor.paste_bracketed("mod");
         editor.wait_picker();
@@ -310,7 +310,7 @@ fn files_picker() {
 #[test]
 fn files_picker_columns() {
     each("files-columns", |editor| {
-        editor.open_picker(strop_picker::Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         editor.picker_reset_fixture();
         let paths = [

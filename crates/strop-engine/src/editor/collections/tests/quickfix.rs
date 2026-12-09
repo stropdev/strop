@@ -29,7 +29,7 @@ fn many(root: &std::path::Path) -> (Editor, Vec<std::path::PathBuf>) {
             });
         }
     }
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(items);
     e.feed(Key::CtrlO);
     (e, paths)

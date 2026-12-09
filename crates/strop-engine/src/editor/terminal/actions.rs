@@ -110,7 +110,7 @@ impl Editor {
             return;
         }
         match action {
-            TerminalAction::SelectSessions => self.open_picker(strop_picker::Kind::Buffers),
+            TerminalAction::SelectSessions => self.open_picker(strop_picker::Listing::Buffers),
             TerminalAction::Stop { session } => self.stop_terminal_session(session),
             TerminalAction::NewTerminal { session, .. } => {
                 if let Some(location) = self

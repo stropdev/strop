@@ -131,7 +131,7 @@ fn wrapped_rows_never_cover_the_cursor_line() {
 fn the_echo_row_yields_to_an_open_picker() {
     let mut editor = Editor::new(Buffer::from_text("alpha\n"));
     editor.set_message("a message that must not leak under the card");
-    editor.open_picker(strop_picker::Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();
     let frame = grid(&mut editor, 100, 30);
     let text: String = (0..30).map(|y| row(&frame, y)).collect();

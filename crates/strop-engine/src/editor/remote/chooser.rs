@@ -182,7 +182,7 @@ impl Editor {
         }
     }
 
-    pub(crate) fn open_remote_address(&mut self) {
+    pub fn open_remote_address(&mut self) {
         self.set_picker(PickerGlue::diagnostics(Picker::new(
             Kind::RemoteAddress,
             Vec::new(),

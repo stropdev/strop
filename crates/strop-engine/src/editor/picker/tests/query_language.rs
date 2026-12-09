@@ -12,7 +12,7 @@ fn grep_query_language_end_to_end() {
     std::fs::write(dir.path().join("b.py"), "send = 1\n").unwrap();
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.cwd = dir.path().to_path_buf();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.feed_text("language:rust send");
     e.wait_picker();
     let p = &e.picker.as_ref().unwrap().picker;
@@ -34,7 +34,7 @@ fn invalid_query_never_launches() {
     std::fs::write(dir.path().join("a.rs"), "fn send() {}\n").unwrap();
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.cwd = dir.path().to_path_buf();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.feed_text("langauge:rust send");
     let p = &e.picker.as_ref().unwrap().picker;
     assert!(
@@ -52,7 +52,7 @@ fn invalid_query_never_launches() {
 #[test]
 fn ctrl_space_suggests_and_enter_completes() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.feed_text("lang");
     e.feed(strop_core::frontend_input::Key::CtrlSpace);
     let glue = e.picker.as_ref().unwrap();

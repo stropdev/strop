@@ -7,7 +7,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer as Grid;
 use ratatui::Terminal;
 use strop_core::theme::ThemeId;
-use strop_picker::Kind;
+use strop_picker::{Kind, Listing};
 
 use crate::editor::Editor;
 use crate::render::golden_tests::{editor, workspace};
@@ -18,7 +18,12 @@ fn frame(editor: &mut Editor, kind: Kind) -> Grid {
     match kind {
         // the palette selector builds its own items
         Kind::Theme => editor.feed_text(":theme<cr>"),
-        kind => editor.open_picker(kind),
+        kind => editor.open_picker(
+            Listing::ALL
+                .into_iter()
+                .find(|listing| listing.kind() == kind)
+                .expect("an engine-built picker kind"),
+        ),
     }
     editor.wait_picker();
     let mut terminal = Terminal::new(TestBackend::new(SIZE.0, SIZE.1)).unwrap();

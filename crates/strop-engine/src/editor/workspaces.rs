@@ -388,7 +388,7 @@ mod tests {
             .unwrap();
         editor.switch_to(outside);
         assert_eq!(editor.current_workspace_root(), pinned);
-        editor.open_picker(strop_picker::Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         assert_eq!(
             editor.picker.as_ref().unwrap().file_root.as_ref(),
             Some(&pinned)

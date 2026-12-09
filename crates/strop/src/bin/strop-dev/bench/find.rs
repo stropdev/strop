@@ -17,7 +17,6 @@ use std::time::Duration;
 
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
-use strop_picker::Kind;
 
 use super::{picker_settled_ok, Drive, Fixture, Op, SETTLE};
 use crate::editor::events::AppEvent;
@@ -72,7 +71,7 @@ pub(super) fn finder() -> io::Result<()> {
             40,
         )?;
         first_paint.try_time(|| {
-            drive.editor.open_picker(Kind::Files);
+            drive.editor.open_picker(strop_picker::Listing::Files);
             drive.draw()
         })?;
         catalog.try_time(|| drive.settle(SETTLE))?;

@@ -234,7 +234,7 @@ fn grep_respawns_reach_the_production_event_source() {
     e.cwd = dir.path().to_path_buf();
     let (tx, rx) = crate::editor::events::channel();
     e.connect_events(tx);
-    e.open_picker(strop_picker::Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     // type the query: respawns flow through the forwarded channel
     for c in "needle".chars() {
         e.feed(strop_core::frontend_input::Key::Char(c));

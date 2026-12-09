@@ -310,7 +310,7 @@ fn terminal_buffers_carry_term_names_in_the_buffer_list() {
     );
     assert_eq!(editor.buf().name.as_deref(), Some(expected.as_str()));
     assert_eq!(editor.doc(id).label(directory.path()), expected);
-    editor.open_picker(strop_picker::Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     let glue = editor.picker.as_ref().unwrap();
     let terminal_item = glue
         .picker

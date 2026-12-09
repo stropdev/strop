@@ -30,7 +30,7 @@ fn project(files: &[&str]) -> (tempfile::TempDir, Editor) {
 /// Take the Files stream away from the real walk: the test owns the
 /// ticket and delivers the catalog batch by batch.
 fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     let request = editor.worker_ids.allocate().unwrap();
     let glue = editor.picker.as_mut().unwrap();
     glue.revoke(CancelReason::Superseded);
@@ -189,7 +189,7 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
     editor.feed_text(":bd\r");
     let current = editor.buf().path.clone().unwrap();
     assert_eq!(current, root.join("c.rs"), "closing old.rs returns to c.rs");
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     assert_eq!(
         rows(&editor),
@@ -209,7 +209,7 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
 fn a_frecent_file_leads_its_equals_once_a_query_is_typed() {
     let (_dir, mut editor) = project(&["one/mod.rs", "two/mod.rs", "six/mod.rs", "x.rs"]);
     let root = editor.cwd.clone();
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.feed_text("mod.rs");
     editor.wait_picker();
     assert_eq!(
@@ -221,7 +221,7 @@ fn a_frecent_file_leads_its_equals_once_a_query_is_typed() {
     editor.open_fixture(&root.join("two/mod.rs")).unwrap();
     editor.open_fixture(&root.join("x.rs")).unwrap();
     editor.feed_text(":bd\r");
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.feed_text("mod.rs");
     editor.wait_picker();
     assert_eq!(selected(&editor), "two/mod.rs");
@@ -234,7 +234,7 @@ fn the_buffer_list_rests_on_the_alternate_buffer() {
     for name in ["a.rs", "b.rs", "c.rs"] {
         editor.open_fixture(&root.join(name)).unwrap();
     }
-    editor.open_picker(Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();
     assert_eq!(
         rows(&editor)[..2],
@@ -248,7 +248,7 @@ fn the_buffer_list_rests_on_the_alternate_buffer() {
         Some(root.join("b.rs").as_path())
     );
     // a typed query is a search of the list: its best match is selected
-    editor.open_picker(Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     editor.feed_text("rs");
     editor.wait_picker();
     assert_eq!(editor.picker.as_ref().unwrap().picker.selected, 0);
@@ -279,7 +279,7 @@ fn accepting_the_current_buffer_preserves_position_and_jump_history() {
 #[test]
 fn ctrl_u_clears_the_query_back_to_the_start() {
     let (_dir, mut editor) = project(&["alpha.rs", "beta.rs"]);
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.feed_text("alp");
     editor.wait_picker();
     assert_eq!(rows(&editor), ["alpha.rs"]);
@@ -301,7 +301,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     let root = editor.cwd.clone();
     std::fs::create_dir(root.join(".git")).unwrap();
     std::fs::write(root.join(".gitignore"), "target/\n").unwrap();
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     assert_eq!(rows(&editor), [".env", ".gitignore", "src/main.rs"]);
     assert_eq!(editor.picker.as_ref().unwrap().status_row, "");
@@ -325,7 +325,7 @@ fn alt_h_and_alt_i_toggle_hidden_and_ignored_files_in_the_finder() {
     // the toggles are the session's: a reopened finder keeps them, and
     // says so
     editor.close_picker();
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     assert_eq!(rows(&editor), ["src/main.rs", "target/out.rs"]);
     editor.handle_frontend_input(alt('h'));

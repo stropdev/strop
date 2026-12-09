@@ -12,7 +12,7 @@ fn workspace_symbols_lists_and_jump_lands_on_the_declaration() {
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     let picker = &editor.picker.as_ref().unwrap().picker;
     let texts: Vec<&str> = picker.items.iter().map(|item| item.text.as_str()).collect();
@@ -80,7 +80,7 @@ fn workspace_reply_cannot_claim_a_nested_or_same_basename_sibling_project() {
         std::fs::write(child.join("lib.rs"), "fn render() {}\n").unwrap();
     }
     let mut editor = Editor::new_in(Buffer::from_text(""), root.to_owned());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     arm_workspace_reply(&mut editor, &root.join("team-a/service"));
     let generation = editor.picker.as_ref().unwrap().wsymbols_generation;
@@ -132,7 +132,7 @@ fn changed_disk_witness_refuses_a_same_coordinate_jump_before_focus_moves() {
     std::fs::write(&path, "fn alpha() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), dir.path().to_owned());
     let origin = editor.current();
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     let stamp = std::fs::metadata(&path).unwrap().modified().unwrap();
     std::fs::write(&path, "fn omega() {}\n").unwrap();
@@ -163,7 +163,7 @@ fn warm_server_workspace_symbols_merge_dedup_and_supersede() {
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     arm_workspace_reply(&mut editor, dir.path());
     // The syntax tier listed both declarations; the live generation is 1.
@@ -240,7 +240,7 @@ fn workspace_symbols_server_rows_are_filtered_like_syntax_rows() {
     .unwrap();
     std::fs::write(dir.path().join("semantic.rs"), "").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     assert_eq!(
         editor.picker.as_ref().unwrap().picker.items.len(),
@@ -324,7 +324,7 @@ fn workspace_symbols_operator_free_keeps_static_list_fuzzy_narrowing() {
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     editor.paste_bracketed("wrap");
     editor.wait_picker();
@@ -349,7 +349,7 @@ fn workspace_symbols_wire_probe_never_carries_qualifiers() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("lib.rs"), "fn wrap() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     // A hermetic recorder from here on: every `lsp.wsymbols` ask is
     // captured; native launches are suppressed.
@@ -402,7 +402,7 @@ fn workspace_symbols_field_edits_notify_exactly_once_per_completed_command() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("lib.rs"), "fn wrap() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     // A hermetic recorder from here on: every `lsp.wsymbols` ask is
     // captured; each picker_input_changed re-asks exactly once.
@@ -464,7 +464,7 @@ fn workspace_symbols_invalid_query_keeps_the_list_and_retires_replies() {
     )
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     editor.paste_bracketed("kind:struct");
     editor.wait_picker();
@@ -493,7 +493,7 @@ fn workspace_symbols_status_rows_survive_ast_relaunch_unconsumed() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("lib.rs"), "struct St;\nfn wrap() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.wait_picker();
     editor.record_project_status(
         dir.path().join("web"),

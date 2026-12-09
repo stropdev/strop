@@ -7,7 +7,7 @@ fn file_queries_are_smart_case_by_default_with_overrides() {
         std::fs::write(dir.path().join(name), "").unwrap();
     }
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     // lowercase matches any case; one capital makes case count
     for (needle, rows) in [
         ("mixedcase", 3),

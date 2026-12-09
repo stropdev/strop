@@ -2,39 +2,20 @@
 
 use super::{Editor, Item, Kind, Payload, Picker, PickerGlue};
 use strop_picker::ItemFacts;
+use strop_picker::Listing;
 
 impl Editor {
-    pub fn open_picker(&mut self, kind: Kind) {
-        if kind == Kind::Actions {
-            self.context_actions();
-            return;
-        }
-        if kind == Kind::Search {
+    /// Open one of the pickers built from the editor's own state. The
+    /// other kinds have their own entry points (`open_jumps_picker`,
+    /// `open_branches`, `context_actions`, ...).
+    pub fn open_picker(&mut self, listing: Listing) {
+        let kind = listing.kind();
+        if listing == Listing::Search {
             self.open_search(false);
             return;
         }
-        if kind == Kind::RemoteHosts {
-            self.open_remote_picker();
-            return;
-        }
-        if kind == Kind::Jumps {
-            self.open_jumps_picker();
-            return;
-        }
-        if kind == Kind::RemoteAddress {
-            self.open_remote_address();
-            return;
-        }
-        if kind == Kind::TabSize {
-            self.open_tab_size_picker();
-            return;
-        }
-        if kind == Kind::Branches {
-            self.open_branches();
-            return;
-        }
-        let items = match kind {
-            Kind::Buffers => {
+        let items = match listing {
+            Listing::Buffers => {
                 let cwd = self.cwd.clone();
                 self.mru
                     .iter()
@@ -65,32 +46,22 @@ impl Editor {
                     })
                     .collect()
             }
-            // Grep/Replace stream only once input registers a request;
-            // Files launches its walk right after install.
-            Kind::Files | Kind::Search | Kind::RemoteHosts | Kind::RemoteAddress => vec![],
-            Kind::Jumps => unreachable!("the jumplist builds its own items"),
-            Kind::TabSize => unreachable!("the tab-size selector builds its own items"),
-            Kind::Theme => unreachable!("the theme selector builds its own items"),
-            Kind::Branches => unreachable!("the branch list arrives from its job"),
-            Kind::Actions => unreachable!("actions build their own captured selector"),
-            Kind::Symbols | Kind::WorkspaceSymbols => vec![],
-            Kind::Diagnostics | Kind::Locations => {
-                unreachable!("location lists use PickerGlue::diagnostics")
+            // Files launches its walk right after install; symbols stream
+            // from the outline and language servers.
+            Listing::Files | Listing::Symbols | Listing::WorkspaceSymbols | Listing::Search => {
+                vec![]
             }
         };
         let mut picker = Picker::new(kind, items, false);
-        match kind {
+        match listing {
             // The current buffer leads the list; the bar rests on the one
             // before it, so `Space b` Enter is the alternate (0093 §3.6).
-            Kind::Buffers => picker.resting_row = 1,
-            Kind::Files => picker.priors = self.file_priors(),
-            _ => {}
+            Listing::Buffers => picker.resting_row = 1,
+            Listing::Files => picker.priors = self.file_priors(),
+            Listing::Search | Listing::Symbols | Listing::WorkspaceSymbols => {}
         }
         self.set_picker(PickerGlue::diagnostics(picker));
-        if kind == Kind::Files {
-            self.picker_input_changed();
-        }
-        if kind == Kind::WorkspaceSymbols {
+        if matches!(listing, Listing::Files | Listing::WorkspaceSymbols) {
             self.picker_input_changed();
         }
     }
@@ -129,12 +100,12 @@ impl Editor {
     /// warm up. The canonical query AST drives admission; ranking is
     /// local per keystroke.
     pub(crate) fn open_workspace_symbols(&mut self) {
-        self.open_picker(Kind::WorkspaceSymbols);
+        self.open_picker(Listing::WorkspaceSymbols);
     }
 
     /// The jumplist as a menu: older records newest-first, the current
     /// position marked, then newer records; dead documents are filtered.
-    pub(crate) fn open_jumps_picker(&mut self) {
+    pub fn open_jumps_picker(&mut self) {
         let items = jump_items(self);
         self.set_picker(PickerGlue::diagnostics(Picker::new(
             Kind::Jumps,

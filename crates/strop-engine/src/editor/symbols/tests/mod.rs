@@ -149,7 +149,7 @@ fn a_retained_shard_requires_the_frozen_ropes_exact_bytes_and_grammar() {
     let source = "fn\n  alpha() {}\n";
     std::fs::write(&path, source).unwrap();
     let mut e = Editor::new_in(Buffer::from_text(""), dir.path().to_owned());
-    e.open_picker(Kind::WorkspaceSymbols);
+    e.open_picker(strop_picker::Listing::WorkspaceSymbols);
     e.wait_picker();
     let shard = e
         .picker
@@ -289,7 +289,7 @@ fn nothing_waits_for_a_build_that_is_stuck() {
     assert!(e.buf().text().to_string().contains("fn delta() {}"));
 
     // the finder lists
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.wait_picker();
     let listed: Vec<String> = e
         .picker

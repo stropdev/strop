@@ -361,7 +361,7 @@ mod warm_up {
     fn warm_editor(dir: &std::path::Path) -> Editor {
         let mut editor = Editor::new_in(Buffer::from_text(""), dir.to_path_buf());
         editor.lsp_state.attach.enabled = true;
-        editor.open_picker(strop_picker::Kind::WorkspaceSymbols);
+        editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
         editor
     }
 
@@ -421,7 +421,7 @@ mod warm_up {
         let dir = tempfile::tempdir().unwrap();
         // Services never started: nothing queues, nothing spawns.
         let mut cold = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-        cold.open_picker(strop_picker::Kind::WorkspaceSymbols);
+        cold.open_picker(strop_picker::Listing::WorkspaceSymbols);
         cold.lsp_warm_scope_projects(vec![candidate(dir.path().join("p"), "rust")]);
         assert!(cold.lsp_state.attach.warm_queue.is_empty());
         let mut warm = warm_editor(dir.path());
@@ -448,7 +448,7 @@ mod warm_up {
             .attach
             .warm_queue
             .push_back(candidate(dir.path().join("q"), "rust"));
-        warm.open_picker(strop_picker::Kind::Files);
+        warm.open_picker(strop_picker::Listing::Files);
         assert!(
             warm.lsp_state.attach.warm_queue.is_empty(),
             "installing another surface ends warm-up"
@@ -570,7 +570,7 @@ mod warm_up {
             .pending
             .insert(key.clone(), WorkerId::new(9));
         editor.lsp_state.attach.warm_attempts.insert(key);
-        editor.open_picker(strop_picker::Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         assert!(editor.lsp_state.attach.warm_queue.is_empty());
         assert!(editor.lsp_state.attach.warm_attempts.is_empty());
         let glue = editor.picker.as_ref().unwrap();

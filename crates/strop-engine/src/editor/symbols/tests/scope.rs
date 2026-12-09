@@ -194,7 +194,7 @@ fn buffers_with_no_symbol_list_have_no_path() {
     // a collection of excerpts from a.rs
     e.feed_text(":e a.rs\r");
     e.wait_io().unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![strop_picker::Item {
         badge: None,
         text: "fn alpha() {".into(),

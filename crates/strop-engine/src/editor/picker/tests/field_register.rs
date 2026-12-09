@@ -4,6 +4,7 @@ use crate::editor::registers::PasteDestination;
 use crate::editor::Register;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
+use strop_picker::Listing;
 
 fn query(e: &Editor) -> String {
     e.picker.as_ref().unwrap().picker.input.text().to_owned()
@@ -17,7 +18,7 @@ fn ctrl_r(e: &mut Editor, name: char) {
 #[test]
 fn a_yank_pastes_with_ctrl_r_in_every_text_input() {
     // the reported bug: `yiw`, then Ctrl-R " in Files, Search, / and :
-    for kind in [Kind::Files, Kind::Search] {
+    for kind in [Listing::Files, Listing::Search] {
         let mut e = Editor::new(Buffer::from_text("Needle\nneedle\n"));
         e.feed_text("yiw");
         e.open_picker(kind);
@@ -49,7 +50,7 @@ fn a_yank_pastes_with_ctrl_r_in_every_text_input() {
 fn search_with_field_takes_ctrl_r_and_ctrl_t_toggles_it() {
     let mut e = Editor::new(Buffer::from_text("Needle\n"));
     e.feed_text("yiw");
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.feed(Key::CtrlT);
     assert!(e.picker.as_ref().unwrap().picker.replacement_visible);
     assert_eq!(
@@ -78,7 +79,7 @@ fn fields_read_the_same_named_numbered_and_small_registers_as_put() {
         ('0', "delta"),
         ('"', "delta"),
     ] {
-        e.open_picker(Kind::Files);
+        e.open_picker(strop_picker::Listing::Files);
         ctrl_r(&mut e, name);
         assert_eq!(query(&e), expected, "Ctrl-R {name}");
         e.close_picker();
@@ -104,7 +105,7 @@ fn read_only_registers_are_views_of_editor_state() {
     assert_eq!(e.cmdline.text(), ":two2");
     e.feed(Key::Esc);
     e.feed(Key::Esc);
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     ctrl_r(&mut e, '%');
     assert!(query(&e).ends_with("note.txt"), "{}", query(&e));
     e.close_picker();
@@ -118,12 +119,12 @@ fn read_only_registers_are_views_of_editor_state() {
 fn a_one_line_linewise_register_pastes_its_line_and_more_lines_refuse() {
     let mut e = Editor::new(Buffer::from_text("first\nsecond\n"));
     e.feed_text("yy");
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     ctrl_r(&mut e, '"');
     assert_eq!(query(&e), "first");
     e.close_picker();
     e.feed_text("yj");
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.feed_text("keep");
     ctrl_r(&mut e, '"');
     assert_eq!(query(&e), "keep");
@@ -136,7 +137,7 @@ fn field_normal_mode_puts_with_p_and_a_named_register() {
     e.feed_text("yiw");
     e.yank_register(Some('a'), Register::characterwise("é"));
     e.yank_register(None, Register::characterwise("Needle"));
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     e.feed(Key::Esc);
     e.feed_text("p");
     assert_eq!(query(&e), "Needle");
@@ -178,7 +179,7 @@ fn the_system_clipboard_lands_in_the_field_that_asked_or_nowhere() {
     deliver(&mut e, read);
     assert_eq!(e.buf().text(), "doc\n");
     assert!(e.message.contains("destination changed"), "{}", e.message);
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     let read = ticket(&mut e);
     e.clipboard.pending = Some((PasteDestination::Picker, read.clone()));
     deliver(&mut e, read);
