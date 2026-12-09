@@ -14,13 +14,27 @@
 # locked dependencies. Stages that need build products in the image (bin,
 # release) copy them out of the cached target directory explicitly.
 
-FROM rust:alpine@sha256:1716b3aa042d735f4566d14dc54e8037de9d69556e2d5dd58131d93a613d173d AS builder
+FROM rust:alpine@sha256:1716b3aa042d735f4566d14dc54e8037de9d69556e2d5dd58131d93a613d173d AS toolchain
 RUN apk add --no-cache build-base git ripgrep neovim less curl ca-certificates xz \
     && rustup component add clippy rustfmt
 COPY .github/scripts/install-zig.sh /tmp/install-zig.sh
 RUN sh /tmp/install-zig.sh /opt/strop-zig && rm /tmp/install-zig.sh
 ENV ZIG=/opt/strop-zig/zig CARGO_TARGET_DIR=/cache/target
 WORKDIR /app
+
+# The toolchain plus the sshd the SSH suites provision, and python3 for the
+# other integration suites; no sources. Hosted CI builds just this stage (its
+# layers cached) and runs the gate lanes in it against the checkout and a
+# restored target cache (.github/workflows/ci.yml): BuildKit cache mounts do
+# not survive across hosted runners. Local qualification never uses it.
+FROM toolchain AS ci-env
+RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server python3
+
+# The same without python3, for the Python-free SSH gate in CI.
+FROM toolchain AS ci-env-pythonfree
+RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server
+
+FROM toolchain AS builder
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY docs ./docs

@@ -19,7 +19,13 @@ concurrency:
 
 jobs:
   # The Compose `test` gate split into its lanes, one job each, so the
-  # four builds run in parallel instead of one after another (#492).
+  # lanes run in parallel (#492). Each runs in the Dockerfile's `ci-env`
+  # image (toolchain layers cached through the GitHub cache) against the
+  # checkout and a target directory restored by actions/cache keyed on
+  # Cargo.lock, so a source-only change recompiles the workspace, not the 700
+  # locked dependencies. Same image contents as the Compose `test` stage, so
+  # the differential still runs the Neovim the image pins. `docker compose
+  # run --build --rm test` remains the local gate and runs every lane.
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -29,17 +35,51 @@ jobs:
     name: test (${{ matrix.lane }})
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ci-env
+          load: true
+          tags: strop-ci-env
+          cache-from: type=gha,scope=ci-env
+          cache-to: type=gha,scope=ci-env,mode=max
+      - uses: actions/cache@v6
+        with:
+          path: ~/ci-cache/${{ matrix.lane }}
+          key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile') }}
+          restore-keys: cargo-${{ matrix.lane }}-
       - name: gate lane ${{ matrix.lane }}
-        run: docker compose run --build --rm test
-        env:
-          LANES: ${{ matrix.lane }}
+        run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/${{ matrix.lane }}" ${{ matrix.lane }}
+      - name: Trim the cache (incremental state is not reusable)
+        run: |
+          sudo chown -R "$USER" ~/ci-cache
+          find ~/ci-cache -type d -name incremental -prune -exec rm -rf {} +
 
   ssh-pythonfree:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ci-env-pythonfree
+          load: true
+          tags: strop-ci-env-pythonfree
+          cache-from: type=gha,scope=ci-env-pythonfree
+          cache-to: type=gha,scope=ci-env-pythonfree,mode=max
+      - uses: actions/cache@v6
+        with:
+          path: ~/ci-cache/ssh
+          key: cargo-ssh-${{ hashFiles('Cargo.lock', 'Dockerfile') }}
+          restore-keys: cargo-ssh-
       - name: Remote editing over real SSH on a Python-free host
-        run: docker compose run --build --rm ssh-pythonfree
+        run: .github/scripts/ci-lane.sh strop-ci-env-pythonfree "$HOME/ci-cache/ssh" ssh-pythonfree
+      - name: Trim the cache
+        run: |
+          sudo chown -R "$USER" ~/ci-cache
+          find ~/ci-cache -type d -name incremental -prune -exec rm -rf {} +
 
   windows-gui:
     runs-on: windows-latest
@@ -48,6 +88,9 @@ jobs:
         working-directory: crates/strop-gui
     steps:
       - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
       - run: cargo fmt --check
       - run: cargo build --release --locked
       - run: cargo clippy --release --locked --all-targets -- -D warnings
