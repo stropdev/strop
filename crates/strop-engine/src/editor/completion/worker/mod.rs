@@ -117,9 +117,13 @@ impl Default for State {
         }
     }
 }
+fn retirement_room(retired: &[RetiredWork], retired_bytes: usize, bytes: usize) -> bool {
+    retired.len() < MAX_RETIRED_WORK && retired_bytes + bytes <= MAX_RETIRED_BYTES
+}
+
 impl State {
     fn room_for_retirement(&self, bytes: usize) -> bool {
-        self.retired.len() < MAX_RETIRED_WORK && self.retired_bytes + bytes <= MAX_RETIRED_BYTES
+        retirement_room(&self.retired, self.retired_bytes, bytes)
     }
     fn retire(&mut self, value: RetiredWork) {
         let bytes = value.charged_bytes();
@@ -136,18 +140,19 @@ impl State {
         revision: BufferRevision,
         text: &Rope,
     ) -> Result<(), WorkRefusal> {
-        let Some(source) = &self.source else {
+        let Some(source) = &mut self.source else {
             return Err(WorkRefusal::WrongSource);
         };
         if source.snapshot.revision == revision {
             return Ok(());
         }
-        if !self.room_for_retirement(source.snapshot.text.len_bytes()) {
+        if !retirement_room(
+            &self.retired,
+            self.retired_bytes,
+            source.snapshot.text.len_bytes(),
+        ) {
             return Err(WorkRefusal::Busy);
         }
-        let Some(source) = &mut self.source else {
-            unreachable!("source was checked above")
-        };
         let previous = std::mem::replace(
             &mut source.snapshot,
             FrozenSource {
@@ -273,14 +278,7 @@ impl Worker {
         let mut state = self.shared.state.lock();
         state.wake = true;
         self.shared.available.notify_one();
-        if state
-            .source
-            .as_ref()
-            .is_some_and(|source| source.owner == owner)
-        {
-            let Some(source) = &mut state.source else {
-                unreachable!("source was checked above")
-            };
+        if let Some(source) = state.source.as_mut().filter(|source| source.owner == owner) {
             if source.current_revision != revision {
                 // A bounded journal can lose continuity, but cannot publish as
                 // current without a real build of the replacement snapshot.

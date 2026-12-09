@@ -3,7 +3,7 @@ use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::Buffer;
 use strop_terminal::{
     launch::Launch,
-    model::{Effect, Palette, Update, MAX_COLUMNS, MAX_ROWS, MAX_SESSIONS},
+    model::{Effect, Ended, Palette, Update, MAX_COLUMNS, MAX_ROWS, MAX_SESSIONS},
     service::Target,
 };
 
@@ -264,7 +264,7 @@ impl Editor {
             }
             self.install_terminal_frame(document, frame);
         }
-        if !phase.live() {
+        if let Some(ended) = phase.ended() {
             for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
                 if pane.doc == document {
                     pane.terminal_input = false;
@@ -272,20 +272,19 @@ impl Editor {
             }
             if self.current() == document {
                 self.mode = Mode::Normal;
-                self.message = match phase {
-                    Phase::Exited {
+                self.message = match ended {
+                    Ended::Exited {
                         signal: Some(signal),
                         ..
                     } => format!("terminal ended by signal {signal}; output retained"),
-                    Phase::Exited {
+                    Ended::Exited {
                         code: Some(code), ..
                     } => format!("terminal exited: {code}; output retained"),
-                    Phase::Exited { .. } if initial => {
+                    Ended::Exited { .. } if initial => {
                         "terminal closed before program startup".into()
                     }
-                    Phase::Exited { .. } => "terminal ended; output retained".into(),
-                    Phase::Failed(message) => message,
-                    _ => unreachable!("non-live terminal phase"),
+                    Ended::Exited { .. } => "terminal ended; output retained".into(),
+                    Ended::Failed(message) => message.to_owned(),
                 };
             }
         } else if self.current() == document {

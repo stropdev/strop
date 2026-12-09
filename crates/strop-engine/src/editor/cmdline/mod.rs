@@ -62,7 +62,7 @@ pub(crate) struct Line {
 
 impl Line {
     pub(crate) fn new(context: Context) -> Self {
-        let sigil = sigil_of(&context);
+        let sigil = sigil_of(&context).char();
         let mut buffer = [0u8; 4];
         Self {
             edit: LineEdit::new(sigil.encode_utf8(&mut buffer).to_owned()),
@@ -80,6 +80,10 @@ impl Line {
     }
 
     pub(crate) fn sigil(&self) -> char {
+        self.kind().char()
+    }
+
+    pub(crate) fn kind(&self) -> Sigil {
         sigil_of(&self.context)
     }
 
@@ -147,14 +151,48 @@ impl Line {
     }
 }
 
-fn sigil_of(context: &Context) -> char {
+/// The kind of a text line, named by the key that opens it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sigil {
+    Ex,
+    Search,
+    SearchBackward,
+    Pipe,
+}
+impl Sigil {
+    pub(crate) fn of(key: char) -> Option<Self> {
+        match key {
+            ':' => Some(Self::Ex),
+            '/' => Some(Self::Search),
+            '?' => Some(Self::SearchBackward),
+            '|' => Some(Self::Pipe),
+            _ => None,
+        }
+    }
+    pub(crate) fn of_key(key: strop_core::frontend_input::Key) -> Option<Self> {
+        match key {
+            strop_core::frontend_input::Key::Char(key) => Self::of(key),
+            _ => None,
+        }
+    }
+    pub(crate) fn char(self) -> char {
+        match self {
+            Self::Ex => ':',
+            Self::Search => '/',
+            Self::SearchBackward => '?',
+            Self::Pipe => '|',
+        }
+    }
+}
+
+fn sigil_of(context: &Context) -> Sigil {
     match context {
-        Context::Ex(_) => ':',
+        Context::Ex(_) => Sigil::Ex,
         Context::Search {
             backward: false, ..
-        } => '/',
-        Context::Search { backward: true, .. } => '?',
-        Context::Pipe { .. } => '|',
+        } => Sigil::Search,
+        Context::Search { backward: true, .. } => Sigil::SearchBackward,
+        Context::Pipe { .. } => Sigil::Pipe,
     }
 }
 

@@ -313,17 +313,17 @@ impl Editor {
             }
         }
         let work = worker::MatchWork {
-            ticket,
+            ticket: ticket.clone(),
             rope,
             cancel,
         };
-        let failed = match self.analysis.worker() {
-            Some(worker) => worker.match_work(work).err(),
-            None => Some(Box::new(work)),
+        let sent = match self.analysis.worker() {
+            Some(worker) => worker.match_work(work).is_ok(),
+            None => false,
         };
-        if let Some(work) = failed {
+        if !sent {
             self.handle_match(Completion {
-                ticket: work.ticket,
+                ticket,
                 outcome: Outcome::failed(
                     FailureKind::Disconnected,
                     "display analysis worker stopped",

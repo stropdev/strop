@@ -7,24 +7,25 @@ use strop_core::frontend_input::Key;
 use strop_core::id::DocumentId;
 
 use super::keys::Action;
+use super::Sigil;
 use crate::editor::{Document, Editor, Mode};
 
 /// The open window: its buffer and which history it shows.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Window {
     pub doc: DocumentId,
-    pub sigil: char,
+    pub sigil: Sigil,
 }
 
 /// `q:`, `q/`, `q?`: open the window on `sigil`'s history with
 /// `typed` as its last line (`Ctrl-F` carries the open line in).
-pub(crate) fn open(editor: &mut Editor, sigil: char, typed: &str) {
+pub(crate) fn open(editor: &mut Editor, sigil: Sigil, typed: &str) {
     if editor.cmdline.window.is_some() {
         editor.message = "the command-line window is already open".into();
         return;
     }
     let mut text = String::new();
-    if let Some(history) = editor.cmdline.history.of(sigil) {
+    if let Some(history) = editor.cmdline.history.of(sigil.char()) {
         for line in history.iter() {
             text.push_str(line);
             text.push('\n');
@@ -52,8 +53,8 @@ pub(crate) fn from_line(editor: &mut Editor) {
     let Some(line) = editor.cmdline.line() else {
         return;
     };
-    let (sigil, body) = (line.sigil(), line.body().to_owned());
-    if sigil == '|' {
+    let (sigil, body) = (line.kind(), line.body().to_owned());
+    if sigil == Sigil::Pipe {
         return; // a pipe line has no history to edit beside
     }
     editor.cancel_cmdline();

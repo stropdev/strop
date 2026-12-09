@@ -7,49 +7,54 @@ use strop_core::layout::LineLayout;
 use super::{Register, RegisterShape};
 use crate::editor::Editor;
 
+/// The shapes that paste as text; a block pastes as its rectangle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TextShape {
+    Characterwise,
+    Linewise,
+}
+
 impl Editor {
     /// Paste one register's content without storing it (bracketed
     /// paste and clipboard results never touch the register file —
     /// vim's rule).
     pub(crate) fn paste_register(&mut self, register: &Register, count: usize, before: bool) {
-        match register.shape {
+        let shape = match register.shape {
             RegisterShape::Blockwise { width } => {
-                self.paste_blockwise(register, width, count, before)
+                return self.paste_blockwise(register, width, count, before)
             }
-            shape @ (RegisterShape::Characterwise | RegisterShape::Linewise) => self.paste_text(
-                register.text.repeat(count),
-                // one piece per cursor (many-selections RFC §4), each whole
-                // lines when the register is
-                register
-                    .pieces
-                    .iter()
-                    .map(|piece| {
-                        match shape {
-                            RegisterShape::Linewise => Register::linewise(piece.as_str()).text,
-                            _ => piece.clone(),
-                        }
-                        .repeat(count)
-                    })
-                    .collect(),
-                shape,
-                before,
-                if shape == RegisterShape::Linewise {
-                    register.file_provenance.as_ref()
-                } else {
-                    None
-                },
-                count,
-            ),
-        }
+            RegisterShape::Characterwise => TextShape::Characterwise,
+            RegisterShape::Linewise => TextShape::Linewise,
+        };
+        self.paste_text(
+            register.text.repeat(count),
+            // one piece per cursor (many-selections RFC §4), each whole
+            // lines when the register is
+            register
+                .pieces
+                .iter()
+                .map(|piece| {
+                    match shape {
+                        TextShape::Linewise => Register::linewise(piece.as_str()).text,
+                        TextShape::Characterwise => piece.clone(),
+                    }
+                    .repeat(count)
+                })
+                .collect(),
+            shape,
+            before,
+            if shape == TextShape::Linewise {
+                register.file_provenance.as_ref()
+            } else {
+                None
+            },
+            count,
+        )
     }
 
-    /// Insertion point, landing byte and exact bytes for one cursor's
-    /// charwise/linewise paste. A linewise paste below a final row
-    /// without its separator grows one (vim's `p` at EOF); the cursor
-    /// lands on the first non-blank of the first pasted row.
-    fn paste_points(&self, cursor: usize, text: &str, shape: RegisterShape, before: bool) -> Spot {
+    fn paste_points(&self, cursor: usize, text: &str, shape: TextShape, before: bool) -> Spot {
         match shape {
-            RegisterShape::Linewise => {
+            TextShape::Linewise => {
                 let line = self.buf().line_of(cursor);
                 let (at, prefix) = if before {
                     (self.buf().line_start(line), 0usize)
@@ -90,7 +95,7 @@ impl Editor {
                     },
                 }
             }
-            RegisterShape::Characterwise => {
+            TextShape::Characterwise => {
                 let at = if before {
                     cursor
                 } else {
@@ -116,7 +121,6 @@ impl Editor {
                     text: text.to_string(),
                 }
             }
-            RegisterShape::Blockwise { .. } => unreachable!("blockwise pastes its own way"),
         }
     }
 
@@ -124,7 +128,7 @@ impl Editor {
         &mut self,
         text: String,
         pieces: Vec<String>,
-        shape: RegisterShape,
+        shape: TextShape,
         before: bool,
         provenance: Option<&std::sync::Arc<crate::editor::filesystem::draft::FileRegister>>,
         count: usize,

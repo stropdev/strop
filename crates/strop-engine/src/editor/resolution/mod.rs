@@ -451,12 +451,17 @@ impl Editor {
                 return true;
             }
         }
-        if let Operation::Indentation(batch) = &ticket.key.operation {
-            self.launch_indentation(ticket.clone(), batch.clone(), cancel);
-            return true;
-        }
+        let task = match &ticket.key.operation {
+            Operation::Indentation(batch) => {
+                self.launch_indentation(ticket.clone(), batch.clone(), cancel);
+                return true;
+            }
+            Operation::Grammar(command) => worker::Task::Grammar(command.clone()),
+            Operation::Substitute(spec) => worker::Task::Substitute(spec.clone()),
+        };
         let work = worker::Work {
             ticket,
+            task,
             rope: self.buf().snapshot(),
             cancel,
         };

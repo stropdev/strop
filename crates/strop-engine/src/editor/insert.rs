@@ -54,6 +54,44 @@ impl Editor {
         self.paste_from(name, super::registers::PasteDestination::Insert);
     }
 
+    /// An electric key: its edits are planned against one revision before
+    /// any cursor moves, and a deferred plan keeps the same ordered input.
+    fn insert_structural(&mut self, key: Key, trigger: super::structural_indent::Trigger) {
+        let Some(edits) = self.resolve_indentation(trigger) else {
+            return;
+        };
+        let primary = edits.iter().find(|edit| edit.cursor.get() == self.head());
+        // The electric edit replaces buffer[start..cursor] with the
+        // planned span. Un-record exactly the bytes of that replaced
+        // span which this session typed (its longest recorded tail),
+        // then record the planned landing: replay re-runs the key
+        // through the same electric decision at the destination.
+        let removed = primary.map_or(0, |edit| {
+            let len = edit.cursor.get() - edit.start.get();
+            let replaced = self
+                .buf()
+                .text()
+                .byte_slice(edit.start.get()..edit.cursor.get());
+            let Some(recording) = self.recording_insert.as_deref() else {
+                return 0;
+            };
+            let recorded = recording.as_bytes();
+            (0..=len.min(recorded.len()))
+                .rev()
+                .find(|&k| {
+                    (0..k).all(|i| recorded[recorded.len() - k + i] == replaced.byte(len - k + i))
+                })
+                .unwrap_or(0)
+        });
+        if let (Some(recording), Some(edit)) = (&mut self.recording_insert, primary) {
+            recording.truncate(recording.len() - removed);
+            recording.push_str(&edit.text[..edit.landing]);
+        }
+        self.record_insert_key(key);
+        self.apply_indentation(&edits);
+        self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
+    }
+
     pub(crate) fn feed_insert(&mut self, key: Key) {
         if self.insert_keys.register {
             self.insert_keys.register = false;
@@ -96,41 +134,7 @@ impl Editor {
             _ => None,
         };
         if let Some(trigger) = trigger {
-            let Some(edits) = self.resolve_indentation(trigger) else {
-                return;
-            };
-            let primary = edits.iter().find(|edit| edit.cursor.get() == self.head());
-            // The electric edit replaces buffer[start..cursor] with the
-            // planned span. Un-record exactly the bytes of that replaced
-            // span which this session typed (its longest recorded tail),
-            // then record the planned landing: replay re-runs the key
-            // through the same electric decision at the destination.
-            let removed = primary.map_or(0, |edit| {
-                let len = edit.cursor.get() - edit.start.get();
-                let replaced = self
-                    .buf()
-                    .text()
-                    .byte_slice(edit.start.get()..edit.cursor.get());
-                let Some(recording) = self.recording_insert.as_deref() else {
-                    return 0;
-                };
-                let recorded = recording.as_bytes();
-                (0..=len.min(recorded.len()))
-                    .rev()
-                    .find(|&k| {
-                        (0..k)
-                            .all(|i| recorded[recorded.len() - k + i] == replaced.byte(len - k + i))
-                    })
-                    .unwrap_or(0)
-            });
-            if let (Some(recording), Some(edit)) = (&mut self.recording_insert, primary) {
-                recording.truncate(recording.len() - removed);
-                recording.push_str(&edit.text[..edit.landing]);
-            }
-            self.record_insert_key(key);
-            self.apply_indentation(&edits);
-            self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
-            return;
+            return self.insert_structural(key, trigger);
         }
         if matches!(
             key,
@@ -253,7 +257,7 @@ impl Editor {
                     }
                 }
             }
-            Key::Enter => unreachable!("structural Enter handled before dispatch"),
+            Key::Enter => self.insert_structural(key, super::structural_indent::Trigger::Enter),
             // vim's <Home>/<End>: the line's start and end; like an
             // arrow, the moved caret starts a new insert
             Key::Home => {
