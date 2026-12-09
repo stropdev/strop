@@ -17,6 +17,8 @@ Use `--` to open a file whose name would otherwise be a command or option:
 `strop -- compat` edits the file `compat`. Commands such as `strop compat`
 and `strop config` do not take an editor file or stdin operand.
 
+strop needs a true-colour terminal; see [your-terminal.md](your-terminal.md).
+
 ## Commands
 
 | Command | What it does |
