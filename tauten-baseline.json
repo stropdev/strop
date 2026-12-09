@@ -132,14 +132,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/mod.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::current_dir`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/namespace/local.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::File::open`",
@@ -207,14 +199,6 @@
       "file": "crates/strop-engine/src/editor/recovery/surface.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/registers/clipboard.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::process::Command::new`",
       "count": 1
     },
     {
@@ -2244,14 +2228,6 @@
     {
       "id": "TAU-M001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/analysis/worker.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 3
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/block.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
@@ -2351,7 +2327,7 @@
       "file": "crates/strop-engine/src/editor/completion/presentation.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 6
+      "count": 4
     },
     {
       "id": "TAU-M001",
@@ -2607,7 +2583,7 @@
       "file": "crates/strop-engine/src/editor/input.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 8
+      "count": 7
     },
     {
       "id": "TAU-M001",
@@ -2876,14 +2852,6 @@
     {
       "id": "TAU-M001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/registers/put.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/registers/store.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
@@ -2940,26 +2908,10 @@
     {
       "id": "TAU-M001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/terminal/actions.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/terminal/lifecycle.rs",
       "source": "clippy::match_wildcard_for_single_variants",
       "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 2
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/terminal/lifecycle.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
     },
     {
       "id": "TAU-M001",
@@ -7668,30 +7620,6 @@
     {
       "id": "TAU-P002",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/analysis/worker.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 4
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/cmdline/accept.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/completion/presentation.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 2
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/completion/words/mod.rs",
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
@@ -7704,14 +7632,6 @@
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
       "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/completion/worker/mod.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 2
     },
     {
       "id": "TAU-P002",
@@ -7740,14 +7660,6 @@
     {
       "id": "TAU-P002",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/insert.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/lsp/lifecycle/attach_outcomes.rs",
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
@@ -7768,38 +7680,6 @@
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
       "count": 6
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/registers/put.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/resolution/worker.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/terminal/actions.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/terminal/lifecycle.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
     },
     {
       "id": "TAU-P002",
