@@ -10,7 +10,7 @@ issue: https://github.com/stropdev/strop/issues/458
 milestone: 'Foundation 0: decisions and specs'
 supersedes: []
 superseded_by: []
-blocked_on: ["Decision 1: migrate and rebuild the Editor shell in place, or reset strop-engine", "Decision 3: the tier of the service crates", "Decision 5: painted cells stay the server's output contract", "Decision 12: which tauten rule families block", "The debloat cuts of milestone Foundation 1"]
+blocked_on: ["Decision 5: painted cells stay the server's output contract", "Decision 12: which tauten rule families block", "The debloat cuts of milestone Foundation 1"]
 ---
 
 # RFC: Engine, server and presentation on tauten's tiers
@@ -39,7 +39,7 @@ Delivery epic: [#458](https://github.com/stropdev/strop/issues/458). Review epic
 | `strop-kernel` | kernel | kernel | pure decisions, `no_std`, proved |
 | `strop-core`, `strop-grammar`, `strop-syntax`, `strop-workspace`, `strop-trace`, `strop-bridge` | core | foundation | the text model, the Vim resolver, syntax, the tape's model, the wire types |
 | `strop-fs` | core | io | the one file port: read, store, receipts |
-| `strop-git`, `strop-lsp`, `strop-terminal` | core now; model in core and I/O in edge later (decision 3) | services | service models and their I/O |
+| `strop-git`, `strop-lsp`, `strop-terminal` (and the picker's and fs's effectful halves) | core models; I/O halves in edge at layer `server` (decision 3, #532) | services | service models and their ports; the I/O crates sit with the server |
 | `strop-picker` | core | search | query language, ranking, the file walk |
 | `strop-engine` | core | engine | **the engine**: the reducer. State, the input machine, the ex table, documents, panes. No thread, clock, file or process |
 | `strop-view` (new) | core | view | cells from a `View` value; shared by every presentation |
@@ -326,9 +326,9 @@ Not cut: tabs, multi-cursor, libgit2. The debloat comes first among code changes
 |---|---|---|
 | Foundation 0: decisions and specs | the contracts the rest is built against | #459, #460, #461 |
 | Foundation 1: debloat | less to carry | #462, #463, #464; then the cuts as decided: #465 to #471; #423 belongs here in effect |
-| Foundation 2: layers enforced | the gate on; the outer cuts: view, session, typed boundaries | **#472**, #475, #521, #473, #474, #476, #483, #477, #524, #526, #498, #478, #502 (first half), #479, #480, #525, #481, #482 |
+| Foundation 2: layers enforced | the gate on; the outer cuts: view, session, typed boundaries | **#472**, #475, #521, #473, #474, #476, #483, #477, #532 (one PR per service), #524, #526, #498, #478, #502 (first half), #479, #480, #525, #481, #482 |
 | Foundation 3: the test oracle | a portable oracle, and a measure of it | #485, #490, #491, #489, #492, #484, #486, #487, #488, #527, #522, #528, #529, #530 |
-| Foundation 4: one path | one entry per kind; the `Editor` split | #493, #504, #505, #506, #503, #494, #495, #496, #497 (steps 1, 2), **#534**, #497 (rest), #499, #531, #500, #501, #502 (second half), #532, #523, #533 |
+| Foundation 4: one path | one entry per kind; the `Editor` split | #493, #504, #505, #506, #503, #494, #495, #496, #497 (steps 1, 2), **#534**, #497 (rest), #499, #531, #500, #501, #502 (second half), #523, #533 |
 | Foundation 5: proved core | the kernel along the edit spine | #507, #508, #509, #510, #511, #512, #513, #514 |
 | Foundation 6: models and release checks | the two models, trace validation, the shipped binary | #515, #516, #518, #517, #519, #520, #535 |
 
@@ -350,9 +350,9 @@ Not cut: tabs, multi-cursor, libgit2. The debloat comes first among code changes
 
 Numbers 1, 3, 4, 5, 7, 8 and 9 are already cited by the milestone issues and keep their meaning.
 
-1. **Rewrite or migrate.** Recommended: migrate, rebuild the `Editor` shell in place, checkpoint at #534.
+1. **Rewrite or migrate.** **Decided 2026-12-09: migrate**, rebuilding the `Editor` shell in place. #534 stays as a measurement checkpoint.
 2. **Crate names** (#371 Q8, reopened). Recommended: keep `strop-engine` as the reducer; add `strop-view` and `strop-server`.
-3. **The tier of the service crates.** Recommended: core with reasoned exceptions now; model and I/O halves when the server exists (#532).
+3. **The tier of the service crates.** **Decided 2026-12-09: model and I/O halves from the start** (S2, #532, in "Foundation 2"): model crates in `core`, I/O crates in `edge` at layer `server`, engine through ports. Doing the layering once rather than redoing it later.
 4. **The terminal in process or over the pipe.** Recommended: in process, on the same `Session`; the conformance suite runs the scenarios over the pipe.
 5. **The server's output contract.** Recommended: painted cells, plus a closed list of typed facts (#533); `View` stays inside the server process.
 6. **A TLA+ model of the ticket protocol.** Recommended: yes, small, after #499 (#517).
@@ -371,5 +371,6 @@ Numbers 1, 3, 4, 5, 7, 8 and 9 are already cited by the milestone issues and kee
 
 ## Decision log and as-built notes
 
-- 2026-12-09: drafted as the synthesis of the foundation review (#424, #432). Nothing here is accepted until the maintainer says so; a merged draft is not approval to implement. The quick fixes labelled `quick-fix` are ordinary bug fixes and gate set-up that don't depend on any decision above.
+- 2026-12-09: drafted as the synthesis of the foundation review (#424, #432). Nothing here is accepted until the maintainer says so; a merged draft is not approval to implement.
+- 2026-12-09: the maintainer decided 1 (migrate) and 3 (service crates split into model and I/O from the start; #532 moved to "Foundation 2"). The blocked-on list drops both. The quick fixes labelled `quick-fix` are ordinary bug fixes and gate set-up that don't depend on any decision above.
 - This RFC amends, and does not supersede, [Prove the production kernel and enforce release gates](2026-11-09-verified-foundation.md) (the proofs gate moves into hosted CI; tauten's claim record is added) and [Drive one editor with a painted-grid stdio bridge](2026-12-08-painted-grid-bridge.md) (protocol 2).
