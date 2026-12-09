@@ -142,3 +142,167 @@ pub fn workspace_complete(query: &Query, loose: &Settlement, children: &[Child])
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    const QUERY: Query = Query {
+        scope: 1,
+        policy: 2,
+        generation: 3,
+    };
+
+    fn complete(project: Option<u64>) -> Settlement {
+        settle(
+            QUERY,
+            project,
+            true,
+            Terminal::Success,
+            &[PathWork::Verified],
+        )
+    }
+
+    #[test]
+    fn schedule_skips_excluded_and_puts_hinted_paths_first() {
+        let declared = Hint::Declared {
+            project: 1,
+            language: None,
+        };
+        for hint in [Hint::None, Hint::LikelyHit, declared] {
+            assert!(matches!(schedule(Evidence::Excluded, hint), Schedule::Skip));
+        }
+        for evidence in [Evidence::Unknown, Evidence::Eligible] {
+            assert!(matches!(schedule(evidence, Hint::None), Schedule::Examine));
+            for hint in [Hint::LikelyHit, declared] {
+                assert!(matches!(schedule(evidence, hint), Schedule::ExamineFirst));
+            }
+        }
+    }
+
+    #[test]
+    fn settle_completes_only_on_success_exhaustion_and_every_path_verified() {
+        assert!(matches!(complete(None), Settlement::Complete(_)));
+        let none = settle(QUERY, None, true, Terminal::Success, &[]);
+        assert!(matches!(none, Settlement::Complete(_)));
+        let all = [PathWork::Verified, PathWork::Verified];
+        assert!(matches!(
+            settle(QUERY, None, true, Terminal::Success, &all),
+            Settlement::Complete(_)
+        ));
+        for unfinished in [PathWork::Queued, PathWork::Verifying] {
+            for paths in [
+                [unfinished, PathWork::Verified],
+                [PathWork::Verified, unfinished],
+            ] {
+                assert!(matches!(
+                    settle(QUERY, None, true, Terminal::Success, &paths),
+                    Settlement::Partial(Terminal::Success)
+                ));
+            }
+        }
+        assert!(matches!(
+            settle(QUERY, None, false, Terminal::Success, &all),
+            Settlement::Partial(Terminal::Success)
+        ));
+        let report = |terminal| settle(QUERY, None, true, terminal, &all);
+        assert!(matches!(
+            report(Terminal::Running),
+            Settlement::Partial(Terminal::Running)
+        ));
+        assert!(matches!(
+            report(Terminal::Truncated),
+            Settlement::Partial(Terminal::Truncated)
+        ));
+        assert!(matches!(
+            report(Terminal::Failed),
+            Settlement::Partial(Terminal::Failed)
+        ));
+        assert!(matches!(
+            report(Terminal::Unsupported),
+            Settlement::Partial(Terminal::Unsupported)
+        ));
+    }
+
+    #[test]
+    fn a_settlement_remembers_its_query_and_project() {
+        let Settlement::Complete(c) = complete(Some(9)) else {
+            panic!("expected a complete settlement");
+        };
+        assert_eq!(c.project, Some(9));
+        assert_eq!(c.query.scope, QUERY.scope);
+        assert_eq!(c.query.policy, QUERY.policy);
+        assert_eq!(c.query.generation, QUERY.generation);
+    }
+
+    #[test]
+    fn same_project_requires_both_absent_or_both_equal() {
+        assert!(same_project(None, None));
+        assert!(same_project(Some(0), Some(0)));
+        assert!(same_project(Some(5), Some(5)));
+        assert!(!same_project(Some(5), Some(6)));
+        assert!(!same_project(Some(5), None));
+        assert!(!same_project(None, Some(5)));
+        assert!(!same_project(None, Some(0)));
+    }
+
+    #[test]
+    fn current_needs_a_complete_report_matching_every_query_field_and_project() {
+        assert!(current(&QUERY, None, &complete(None)));
+        assert!(current(&QUERY, Some(4), &complete(Some(4))));
+        assert!(!current(&QUERY, Some(4), &complete(Some(5))));
+        assert!(!current(&QUERY, Some(4), &complete(None)));
+        assert!(!current(&QUERY, None, &complete(Some(4))));
+        let partial = Settlement::Partial(Terminal::Success);
+        assert!(!current(&QUERY, None, &partial));
+        let others = [
+            Query { scope: 9, ..QUERY },
+            Query { policy: 9, ..QUERY },
+            Query {
+                generation: 9,
+                ..QUERY
+            },
+        ];
+        for query in &others {
+            assert!(!current(query, None, &complete(None)));
+        }
+    }
+
+    fn child(project: u64, scan: Settlement) -> Child {
+        Child { project, scan }
+    }
+
+    #[test]
+    fn workspace_is_complete_only_when_the_loose_scan_and_every_child_are_current() {
+        assert!(workspace_complete(&QUERY, &complete(None), &[]));
+        let both = [child(1, complete(Some(1))), child(2, complete(Some(2)))];
+        assert!(workspace_complete(&QUERY, &complete(None), &both));
+        // The loose scan is for no project, and must itself be complete and current.
+        assert!(!workspace_complete(&QUERY, &complete(Some(1)), &[]));
+        let partial = Settlement::Partial(Terminal::Truncated);
+        assert!(!workspace_complete(&QUERY, &partial, &[]));
+        // A missing, partial or stale child (first or last) denies completeness.
+        let partial_first = [child(1, partial), child(2, complete(Some(2)))];
+        assert!(!workspace_complete(&QUERY, &complete(None), &partial_first));
+        let stale_last = [
+            child(1, complete(Some(1))),
+            child(
+                2,
+                settle(
+                    Query {
+                        generation: 0,
+                        ..QUERY
+                    },
+                    Some(2),
+                    true,
+                    Terminal::Success,
+                    &[],
+                ),
+            ),
+        ];
+        assert!(!workspace_complete(&QUERY, &complete(None), &stale_last));
+        let wrong_project = vec![child(3, complete(Some(4)))];
+        assert!(!workspace_complete(&QUERY, &complete(None), &wrong_project));
+    }
+}

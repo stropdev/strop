@@ -25,3 +25,30 @@ pub fn index_for_len(len: usize) -> Option<u32> {
         Some(len as u32)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_generation_advances_by_one_until_it_would_wrap() {
+        assert_eq!(next_generation(0), Some(1));
+        assert_eq!(next_generation(41), Some(42));
+        assert_eq!(next_generation(u32::MAX - 1), Some(u32::MAX));
+        assert_eq!(next_generation(u32::MAX), None);
+    }
+
+    #[test]
+    fn a_fresh_index_is_the_length_while_it_fits_u32() {
+        assert_eq!(index_for_len(0), Some(0));
+        assert_eq!(index_for_len(7), Some(7));
+        assert_eq!(index_for_len(u32::MAX as usize), Some(u32::MAX));
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn a_full_index_space_refuses_instead_of_truncating() {
+        assert_eq!(index_for_len(u32::MAX as usize + 1), None);
+        assert_eq!(index_for_len(usize::MAX), None);
+    }
+}
