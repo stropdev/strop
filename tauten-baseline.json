@@ -1164,7 +1164,7 @@
     {
       "id": "TAU-E001",
       "crate": "strop-editor",
-      "file": "crates/strop/src/bench/completion.rs",
+      "file": "crates/strop/src/bin/strop-dev/bench/completion.rs",
       "source": "clippy::map_err_ignore",
       "message": "`map_err(|_|...` wildcard pattern discards the original error",
       "count": 1
@@ -1540,7 +1540,7 @@
     {
       "id": "TAU-E003",
       "crate": "strop-editor",
-      "file": "crates/strop/src/bench.rs",
+      "file": "crates/strop/src/bin/strop-dev/bench.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 3
@@ -1548,7 +1548,7 @@
     {
       "id": "TAU-E003",
       "crate": "strop-editor",
-      "file": "crates/strop/src/bench/cmdline.rs",
+      "file": "crates/strop/src/bin/strop-dev/bench/cmdline.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 2

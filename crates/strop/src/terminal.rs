@@ -16,7 +16,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 mod decode;
 mod mouse;
-pub(crate) mod present;
+pub mod present;
 mod reader;
 
 /// Terminal restoration runs exactly once across the normal drop and

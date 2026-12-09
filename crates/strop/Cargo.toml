@@ -44,6 +44,11 @@ mimalloc = { version = "0.1", default-features = false }
 name = "strop"
 path = "src/main.rs"
 
+# Development tooling that does not ship: the speed scenarios.
+[[bin]]
+name = "strop-dev"
+path = "src/bin/strop-dev/main.rs"
+
 [dev-dependencies]
 # Only the SSH exec journeys (tests/ssh_exec) name it; the binary reaches it
 # through strop-engine.

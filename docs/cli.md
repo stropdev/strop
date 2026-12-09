@@ -27,7 +27,6 @@ and `strop config` do not take an editor file or stdin operand.
 | `strop export LOG` | strip a recording down to event types, safe to share |
 | `strop config` | show the config file and its current values |
 | `strop update` | update strop itself (`--check` only checks) |
-| `strop bench [SCENARIO]` | run the built-in speed tests |
 | `strop compat` | print the list of Vim keys strop supports |
 | `strop help` | print help |
 

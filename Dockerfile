@@ -82,7 +82,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     find crates docs -type f -exec touch {} + \
     && cargo build --release --locked -p strop-editor \
     && install -D -m755 /cache/target/release/strop /app/target/release/strop \
-    && strip /app/target/release/strop \
+    && install -D -m755 /cache/target/release/strop-dev /app/target/release/strop-dev \
+    && strip /app/target/release/strop /app/target/release/strop-dev \
     && ! readelf -d /app/target/release/strop | grep -q NEEDED \
     && file /app/target/release/strop | grep -qE "static-pie linked|statically linked" \
     && echo "static: ok"

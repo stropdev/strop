@@ -1,4 +1,4 @@
-//! `strop bench frame` (RFC 2026-11-28 D3, #323): the frames a user sees.
+//! `strop-dev bench frame` (RFC 2026-11-28 D3, #323): the frames a user sees.
 //! A generated repository — a highlighted Rust file of 10,000 lines,
 //! prose, a few commits, a staged and an unstaged change — driven through
 //! [`Drive`], and each view's steady frame painted through the live
