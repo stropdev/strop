@@ -217,14 +217,13 @@ fn real_pty_sessions_number_from_one_per_editor_in_term_names() {
 fn real_pty_nested_application_keys_stay_child_owned() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
-    editor.feed_text(":terminal printf 'READY\\n'; stty raw -echo; cat -v\r");
+    editor.feed_text(":terminal stty raw -echo; printf 'READY\\n'; cat -v\r");
     let document = editor.current();
     drain_until(
         &mut editor,
-        |editor| matches!(editor.terminal_phase(document), Some(Phase::Running)),
+        |editor| live_text(editor, document).contains("READY"),
         "raw child startup",
     );
-    std::thread::sleep(Duration::from_millis(100));
     editor.feed_terminal(Input::Text("\u{1b}\u{3}\u{17}\u{1b}[5~\u{2}\u{6}\n".into()));
     drain_until(
         &mut editor,

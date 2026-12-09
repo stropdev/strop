@@ -197,9 +197,9 @@ impl History {
                     depth: depths[i],
                     summary,
                     is_current: i == self.current,
-                    // a sibling with the same parent already exists →
+                    // a sibling (the root sentinel is not one) with the same parent exists →
                     // this revision forked off a branch
-                    branches: self.revisions[..i].iter().any(|r| r.parent == rev.parent),
+                    branches: self.revisions[1..i].iter().any(|r| r.parent == rev.parent),
                 }
             })
             .collect();
@@ -521,5 +521,118 @@ mod tests {
         // the branch through "a" is still reachable: redo from root picks
         // the last-visited child
         assert!(h.depth() >= 2);
+    }
+
+    fn insert_step(h: &mut History, text: &str) {
+        h.begin();
+        h.record(
+            edit(0, text, EditKind::Delete),
+            edit(0, text, EditKind::Insert),
+        );
+        h.commit();
+    }
+
+    fn summary_of(text: &str) -> String {
+        let mut h = History::default();
+        insert_step(&mut h, text);
+        h.tree_rows().remove(0).summary
+    }
+
+    #[test]
+    fn the_browser_truncates_a_summary_after_24_characters_and_marks_it() {
+        let exactly = "é".repeat(24);
+        assert_eq!(summary_of(&exactly), format!("+ \"{exactly}\""));
+        let over = "é".repeat(25);
+        assert_eq!(summary_of(&over), format!("+ \"{}…\"", "é".repeat(24)));
+        assert_eq!(summary_of("a\nb"), "+ \"a↵b\"");
+        let mut h = History::default();
+        h.begin();
+        h.record(
+            edit(0, "gone", EditKind::Insert),
+            edit(0, "gone", EditKind::Delete),
+        );
+        h.commit();
+        assert_eq!(h.tree_rows()[0].summary, "- \"gone\"");
+    }
+
+    /// Revisions: 1 "a" (root child), 2 "b" (child of 1), 3 "c" (child of 1, a branch).
+    fn forked() -> History {
+        let mut h = History::default();
+        insert_step(&mut h, "a");
+        insert_step(&mut h, "b");
+        h.undo_ops();
+        insert_step(&mut h, "c");
+        h
+    }
+
+    #[test]
+    fn the_tree_rows_describe_depth_branches_and_the_current_revision() {
+        let h = forked();
+        let rows = h.tree_rows();
+        let facts: Vec<_> = rows
+            .iter()
+            .map(|r| (r.index, r.parent, r.depth, r.is_current, r.branches))
+            .collect();
+        assert_eq!(
+            facts,
+            vec![
+                (3, 1, 2, true, true),
+                (2, 1, 2, false, false),
+                (1, 0, 1, false, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn jumping_across_a_fork_undoes_to_the_fork_then_redoes_down_the_target() {
+        let mut h = forked();
+        let ops = h.ops_to(2).unwrap();
+        assert_eq!(
+            ops,
+            vec![
+                edit(0, "c", EditKind::Delete),
+                edit(0, "b", EditKind::Insert)
+            ]
+        );
+        assert!(h.tree_rows()[1].is_current);
+        // the walk leaves redo pointing down the branch just visited
+        h.undo_ops();
+        assert_eq!(h.undone(), Some(2));
+        // forward, backward over several revisions, and to the root
+        let mut h = forked();
+        h.undo_ops();
+        assert_eq!(h.ops_to(2).unwrap(), vec![edit(0, "b", EditKind::Insert)]);
+        assert_eq!(
+            h.ops_to(0).unwrap(),
+            vec![
+                edit(0, "b", EditKind::Delete),
+                edit(0, "a", EditKind::Delete)
+            ]
+        );
+        assert!(!h.can_undo());
+    }
+
+    #[test]
+    fn jumping_to_the_current_or_an_unknown_revision_changes_nothing() {
+        let mut h = forked();
+        assert_eq!(h.ops_to(3).unwrap(), vec![]);
+        assert!(h.tree_rows()[0].is_current);
+        assert!(h.ops_to(4).is_none());
+        assert!(h.tree_rows()[0].is_current);
+    }
+
+    #[test]
+    fn navigating_commits_the_open_step_first() {
+        let mut h = History::default();
+        h.begin();
+        h.record(
+            edit(0, "x", EditKind::Delete),
+            edit(0, "x", EditKind::Insert),
+        );
+        let ops = h.navigate(HistoryAction::Undo).unwrap();
+        assert_eq!(ops, vec![edit(0, "x", EditKind::Delete)]);
+        assert!(!h.open() && !h.can_undo());
+        assert_eq!(h.navigate(HistoryAction::Redo).unwrap().len(), 1);
+        assert!(h.navigate(HistoryAction::Jump(9)).is_none());
     }
 }
