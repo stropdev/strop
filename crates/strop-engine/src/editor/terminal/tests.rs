@@ -1,7 +1,5 @@
 use super::*;
 use std::time::Duration;
-#[cfg(feature = "terminal")]
-use std::time::Instant;
 
 use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, Modifiers};
@@ -21,23 +19,43 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
     )
 }
 
-/// Drive the real service loop until `condition` holds; failure to
-/// converge is a test failure with the editor state attached, never a hang.
+/// Drive the real service loop until `condition` holds. It waits for the
+/// session channel itself, so there is no polling interval and no deadline
+/// to miss on a loaded machine; what it cannot wait out is a condition no
+/// live session can still make true, which fails with the editor state
+/// attached (a hung child is the test runner's to stop).
 #[cfg(feature = "terminal")]
-fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < deadline {
-        editor.drain_terminals();
+pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
+    loop {
+        while let Some(session) = editor
+            .terminals
+            .rx
+            .as_ref()
+            .and_then(|receiver| receiver.try_recv().ok())
+        {
+            editor.handle_terminal_update(session);
+        }
         if condition(editor) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        assert!(
+            editor
+                .terminals
+                .entries
+                .values()
+                .any(|entry| entry.phase.live()),
+            "terminal never reached {what}, and no session is left to get there: {}",
+            editor.message
+        );
+        let session = editor
+            .terminals
+            .rx
+            .as_ref()
+            .expect("the session channel")
+            .recv()
+            .expect("the session channel stays open while the editor lives");
+        editor.handle_terminal_update(session);
     }
-    assert!(
-        condition(editor),
-        "terminal never reached {what}: {}",
-        editor.message
-    );
 }
 
 #[cfg(feature = "terminal")]
