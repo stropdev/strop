@@ -5,6 +5,12 @@ use std::sync::mpsc::TryRecvError;
 use strop_core::worker::{FailureKind, Load, Outcome};
 use strop_picker::PickerMsg;
 
+/// A file opened as the startup read opens it (the shipping local read:
+/// a missing file is a new empty buffer carrying that path).
+pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buffer, String> {
+    super::io::open_startup_file(path.as_ref().to_path_buf())
+}
+
 impl Editor {
     /// Apply what the watcher thread queued (headless path; the TUI
     /// does the same on its `AppEvent::Notify` wake).
@@ -352,7 +358,6 @@ impl Editor {
 pub mod git {
     use super::super::{Editor, Surface};
     use std::process::Command;
-    use strop_core::Buffer;
 
     /// Repo with two commits; second adds a line to f.rs.
     pub fn fixture() -> (tempfile::TempDir, Editor) {
@@ -373,7 +378,9 @@ pub mod git {
         git(&["commit", "-qm", "first"]);
         std::fs::write(root.join("f.rs"), "fn a() {}\nfn b() {}\n").unwrap();
         git(&["commit", "-qam", "add b"]);
-        let mut e = Editor::new(Buffer::open(root.join("f.rs").to_str().unwrap()).unwrap());
+        let mut e = Editor::new(
+            crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
+        );
         e.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.is_some());
@@ -401,7 +408,9 @@ pub mod git {
         std::fs::write(root.join("a.rs"), "one\ntwo\n").unwrap();
         std::fs::write(root.join("b.rs"), "uno\ndos\n").unwrap();
         git(&["commit", "-qam", "touch both"]);
-        let mut e = Editor::new(Buffer::open(root.join("a.rs").to_str().unwrap()).unwrap());
+        let mut e = Editor::new(
+            crate::editor::test_support::open_buffer(root.join("a.rs").to_str().unwrap()).unwrap(),
+        );
         e.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.is_some());
@@ -438,7 +447,9 @@ pub mod git {
     /// An editor on `file` of the repository at `root`, with discovery
     /// settled: for tests that build their own history.
     pub fn editor_in(root: &std::path::Path, file: &str) -> Editor {
-        let mut e = Editor::new(Buffer::open(root.join(file).to_str().unwrap()).unwrap());
+        let mut e = Editor::new(
+            crate::editor::test_support::open_buffer(root.join(file).to_str().unwrap()).unwrap(),
+        );
         e.cwd = root.to_path_buf();
         e.discover_git();
         settle(&mut e, |editor| editor.git.is_some());

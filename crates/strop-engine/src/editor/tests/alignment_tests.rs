@@ -10,7 +10,7 @@ fn document_set_stays_honest() {
     let b = dir.path().join("align-b.rs");
     std::fs::write(&a, "a\n").unwrap();
     std::fs::write(&b, "b\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.open_fixture(&b).unwrap();
     assert_eq!(e.docs.len(), 2);
     e.fixture_git_context();
@@ -36,7 +36,7 @@ fn qa_quits_everything_and_refuses_dirty_buffers() {
     let b = dir.path().join("qa-b.rs");
     std::fs::write(&a, "a\n").unwrap();
     std::fs::write(&b, "b\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.open_fixture(&b).unwrap();
     e.feed_text("x"); // dirty the current buffer
     e.feed_text(":qa\r");

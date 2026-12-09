@@ -10,7 +10,6 @@ use crate::editor::git_memory::HeadLines;
 use crate::editor::test_support::git::{fixture, git_out, pump, pump_hunks, settle, settle_dives};
 use crate::editor::{Editor, Surface};
 use strop_core::frontend_input::Key;
-use strop_core::Buffer;
 
 const ORIGIN: &str = "https://github.com/stropdev/strop.git";
 
@@ -91,7 +90,9 @@ fn permalink_maps_rows_through_staged_and_unstaged_edits() {
     // one staged insertion above, then one unstaged insertion above it
     std::fs::write(root.join("f.rs"), "s\na\nb\n").unwrap();
     git(&["add", "f.rs"]);
-    let mut e = Editor::new(Buffer::open(root.join("f.rs").to_str().unwrap()).unwrap());
+    let mut e = Editor::new(
+        crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
+    );
     e.cwd = root.to_path_buf();
     e.discover_git();
     settle(&mut e, |e| e.git.is_some());

@@ -418,7 +418,7 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
                 },
             )
         } else {
-            match Buffer::open(&path) {
+            match crate::editor::io::open_startup_file(path.clone()) {
                 Ok(buffer) => {
                     let canonical = buffer
                         .file_identity()

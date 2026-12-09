@@ -7,7 +7,7 @@ fn marks_set_and_jump() {
     let second = directory.path().join("second.txt");
     std::fs::write(&first, "one\ntwo\nthree\n").unwrap();
     std::fs::write(&second, "alpha\nbeta\n").unwrap();
-    let mut e = Editor::new(Buffer::open(&first).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&first).unwrap());
     e.feed_text("jj"); // line 3
     e.feed_text("gmb"); // mark b here
     e.feed_text(&format!(":e {}<cr>", second.display()));
@@ -189,7 +189,7 @@ fn alternate_buffer_round_trips() {
     let b = dir.path().join("b.txt");
     std::fs::write(&a, "aaa\n").unwrap();
     std::fs::write(&b, "bbb\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text(&format!(":e {}\r", b.display()));
     e.wait_io().unwrap();
     assert!(e.buf().path.as_deref().unwrap().ends_with("b.txt"));
@@ -227,7 +227,7 @@ fn diagnostic_jumps_wrap() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("d.txt");
     std::fs::write(&p, "aaa\nbbb\nccc\nddd\n").unwrap();
-    let mut e = Editor::new(Buffer::open(p.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(p.to_str().unwrap()).unwrap());
     e.cwd = dir.path().to_path_buf();
     let mk = |line: usize, msg: &str| strop_lsp::ResolvedDiag {
         line: strop_core::id::LineIndex::new(line),
@@ -296,7 +296,8 @@ fn a_cli_opened_missing_file_saves_under_the_editor_cwd() {
     // against the editor's cwd — not the process cwd (tests never write
     // outside the tempdir).
     let dir = tempfile::tempdir().unwrap();
-    let buffer = Buffer::open("missing-file.txt").unwrap();
+    let name = std::path::PathBuf::from("missing-file.txt");
+    let buffer = Buffer::from_read(name.clone(), ropey::Rope::new(), None, name, true);
     let mut e = Editor::new_in(buffer, dir.path().to_path_buf());
     e.feed_text("ibrand new text");
     e.feed(strop_core::frontend_input::Key::Esc);
@@ -319,7 +320,7 @@ fn write_to_path_respects_overwrite_policy() {
     let b = dir.path().join("b.txt");
     std::fs::write(&a, "content a\n").unwrap();
     std::fs::write(&b, "content b\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text("ix");
     e.feed(strop_core::frontend_input::Key::Esc);
     // ordinary :w b.txt — b exists: refused, b unchanged

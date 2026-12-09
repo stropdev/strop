@@ -192,7 +192,6 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::editor::notify::Record;
-    use strop_core::Buffer;
 
     #[test]
     fn file_open_does_not_launch_a_declared_server_twice_during_subscription() {
@@ -208,7 +207,10 @@ mod tests {
         )
         .unwrap();
         let entries = strop_picker::read_workspace_declarations(dir.path()).unwrap();
-        let mut editor = Editor::new_in(Buffer::open(file).unwrap(), dir.path().to_owned());
+        let mut editor = Editor::new_in(
+            crate::editor::test_support::open_buffer(file).unwrap(),
+            dir.path().to_owned(),
+        );
         editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|_, _| {
             Err(std::io::Error::other("unexpected native access"))
         }));

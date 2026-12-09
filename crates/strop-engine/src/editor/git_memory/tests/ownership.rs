@@ -11,7 +11,10 @@ use strop_core::worker::{Completion, Failure, FailureKind, Load, Outcome, Ticket
 fn editor_with_context() -> (tempfile::TempDir, Editor) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("f.rs"), "one\ntwo\n").unwrap();
-    let mut e = Editor::new(Buffer::open(dir.path().join("f.rs").to_str().unwrap()).unwrap());
+    let mut e = Editor::new(
+        crate::editor::test_support::open_buffer(dir.path().join("f.rs").to_str().unwrap())
+            .unwrap(),
+    );
     e.cwd = dir.path().to_path_buf();
     e.git = Some(strop_git::GitContext {
         repo: strop_git::RepoTarget::Local {

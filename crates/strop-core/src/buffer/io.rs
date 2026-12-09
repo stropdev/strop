@@ -1,10 +1,9 @@
-//! Owned file writes: preparing and accepting are pure; execute belongs on a worker.
+//! Save admission: preparing and accepting are pure; the write is the worker's store.
 use super::Buffer;
 use crate::id::BufferRevision;
 use ropey::Rope;
-use std::fs;
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 pub struct SaveRequest {
@@ -19,7 +18,7 @@ pub struct SaveRequest {
 
 /// The frozen save plan (0058 WK09): admission evidence decomposed so the
 /// engine can route the write through the worker's Store intent. Carries
-/// the same fields [`SaveRequest::execute`] consumes in-process.
+/// the evidence the `strop-fs` store checks.
 pub struct SavePlan {
     pub text: Rope,
     pub origin: Option<PathBuf>,
@@ -43,9 +42,8 @@ pub struct SaveReceipt {
 }
 
 impl SaveReceipt {
-    /// A worker-served store's receipt (0058 WK09): identical retirement
-    /// evidence to the in-process writer's — [`Buffer::accept_save`]
-    /// cannot tell the difference.
+    /// A worker-served store's receipt (0058 WK09): the retirement
+    /// evidence [`Buffer::accept_save`] consumes.
     pub fn from_store(
         origin: Option<PathBuf>,
         target: PathBuf,
@@ -145,8 +143,8 @@ impl Buffer {
 }
 
 impl SaveRequest {
-    /// Decompose into the frozen plan for a worker-routed store (0058
-    /// WK09). `execute` stays for the in-process consumers.
+    /// Decompose into the frozen plan for the worker-routed store (0058
+    /// WK09), the one save path.
     pub fn into_plan(self) -> SavePlan {
         SavePlan {
             text: self.text,
@@ -158,66 +156,4 @@ impl SaveRequest {
             force: self.force,
         }
     }
-    /// Blocking filesystem work; no editor borrow crosses this boundary.
-    pub fn execute(self) -> io::Result<SaveReceipt> {
-        let target = if self.new_name {
-            self.target.clone()
-        } else {
-            fs::canonicalize(&self.target).unwrap_or_else(|_| self.target.clone())
-        };
-        let current = match fs::metadata(&target) {
-            Ok(metadata) => Some(metadata.modified()?),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error),
-        };
-        if !self.force && self.new_name && current.is_some() {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "file exists — :w! to overwrite",
-            ));
-        }
-        if !self.force && !self.new_name && current != self.baseline {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "file changed on disk — :w! to force",
-            ));
-        }
-        write_atomic(&target, &self.text, !self.new_name || self.force)?;
-        let stamp = Some(fs::metadata(&target)?.modified()?);
-        let canonical = fs::canonicalize(&target)?;
-        Ok(SaveReceipt {
-            origin: self.origin,
-            target: self.target,
-            canonical,
-            revision: self.revision,
-            stamp,
-        })
-    }
-}
-
-fn write_atomic(target: &Path, contents: &Rope, overwrite: bool) -> io::Result<()> {
-    let parent = target
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    match fs::metadata(target) {
-        Ok(metadata) => temporary
-            .as_file()
-            .set_permissions(metadata.permissions())?,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error),
-    }
-    for chunk in contents.chunks() {
-        temporary.write_all(chunk.as_bytes())?;
-    }
-    temporary.as_file().sync_all()?;
-    let result = if overwrite {
-        temporary.persist(target)
-    } else {
-        temporary.persist_noclobber(target)
-    };
-    result.map_err(|error| error.error)?;
-    fs::File::open(parent)?.sync_all()?;
-    Ok(())
 }

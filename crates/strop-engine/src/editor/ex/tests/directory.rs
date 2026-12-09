@@ -4,7 +4,6 @@
 
 use std::path::PathBuf;
 
-use strop_core::Buffer;
 use strop_workspace::ResourceLocation;
 
 use crate::editor::Editor;
@@ -18,7 +17,7 @@ fn two_projects() -> (tempfile::TempDir, PathBuf, PathBuf, Editor) {
     std::fs::create_dir(&one).unwrap();
     std::fs::create_dir(&two).unwrap();
     std::fs::write(one.join("a.txt"), "alpha\n").unwrap();
-    let mut buffer = Buffer::open(one.join("a.txt")).unwrap();
+    let mut buffer = crate::editor::test_support::open_buffer(one.join("a.txt")).unwrap();
     buffer.path = Some("a.txt".into());
     let editor = Editor::new_in(buffer, one.clone());
     (dir, one, two, editor)
