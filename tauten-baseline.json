@@ -1474,14 +1474,6 @@
       "count": 1
     },
     {
-      "id": "TAU-E001",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/endpoint.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 2
-    },
-    {
       "id": "TAU-E003",
       "crate": "strop-core",
       "file": "crates/strop-core/src/buffer/seed.rs",
@@ -2090,30 +2082,6 @@
       "count": 1
     },
     {
-      "id": "TAU-E003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/endpoint.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/directory.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 2
-    },
-    {
       "id": "TAU-G001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/ex/complete/rank.rs",
@@ -2719,7 +2687,7 @@
       "file": "crates/strop-engine/src/editor/normal.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-M001",
@@ -3264,14 +3232,6 @@
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 5
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/resource.rs",
-      "source": "clippy::match_wildcard_for_single_variants",
-      "message": "wildcard matches only a single variant and will also match any future added variants",
-      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -7642,14 +7602,6 @@
       "count": 1
     },
     {
-      "id": "TAU-P001",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::expect_used",
-      "message": "used `expect()` on a `Result` value",
-      "count": 1
-    },
-    {
       "id": "TAU-P002",
       "crate": "strop-core",
       "file": "crates/strop-core/src/buffer.rs",
@@ -7853,14 +7805,6 @@
       "id": "TAU-P002",
       "crate": "strop-syntax",
       "file": "crates/strop-syntax/src/languages.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
       "count": 1
@@ -10000,14 +9944,6 @@
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
       "count": 3
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 1
     },
     {
       "id": "TAU-P004",
