@@ -183,6 +183,61 @@ impl KeyEvent {
     }
 }
 
+impl Key {
+    /// The press a frontend reports for this key. The engine's normalizer
+    /// maps it back to the same key (checked for every variant in
+    /// `strop-engine`'s `input::frontend` tests).
+    pub fn event(self) -> KeyEvent {
+        let control = |letter: char| {
+            let mut event = KeyEvent::press(KeyCode::Char(letter));
+            event.modifiers.control = true;
+            event
+        };
+        let plain = |code: KeyCode| KeyEvent::press(code);
+        match self {
+            Self::Char(c) => plain(KeyCode::Char(c)),
+            Self::Esc => plain(KeyCode::Escape),
+            Self::Enter => plain(KeyCode::Enter),
+            Self::Backspace => plain(KeyCode::Backspace),
+            Self::Up => plain(KeyCode::Up),
+            Self::Down => plain(KeyCode::Down),
+            Self::Left => plain(KeyCode::Left),
+            Self::Right => plain(KeyCode::Right),
+            Self::Home => plain(KeyCode::Home),
+            Self::End => plain(KeyCode::End),
+            Self::PageUp => plain(KeyCode::PageUp),
+            Self::PageDown => plain(KeyCode::PageDown),
+            Self::Delete => plain(KeyCode::Delete),
+            Self::Tab => plain(KeyCode::Tab),
+            Self::Backtab => plain(KeyCode::BackTab),
+            Self::CtrlC => control('c'),
+            Self::CtrlD => control('d'),
+            Self::CtrlR => control('r'),
+            Self::CtrlO => control('o'),
+            Self::CtrlSpace => control(' '),
+            Self::CtrlN => control('n'),
+            Self::CtrlP => control('p'),
+            Self::CtrlY => control('y'),
+            Self::CtrlE => control('e'),
+            Self::CtrlW => control('w'),
+            Self::CtrlA => control('a'),
+            Self::CtrlX => control('x'),
+            Self::CtrlU => control('u'),
+            Self::CtrlF => control('f'),
+            Self::CtrlB => control('b'),
+            Self::CtrlCaret => control('6'),
+            Self::CtrlV => control('v'),
+            Self::CtrlL => control('l'),
+            Self::CtrlT => control('t'),
+            Self::Alt(c) => {
+                let mut event = KeyEvent::press(KeyCode::Char(c));
+                event.modifiers.alt = true;
+                event
+            }
+        }
+    }
+}
+
 /// A mouse button (mouse RFC).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MouseButton {

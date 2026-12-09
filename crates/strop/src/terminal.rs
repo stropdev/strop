@@ -85,9 +85,9 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     let (input_sender, input_receiver) = editor::events::channel();
     editor.connect_events(sender.clone());
     if editor.stdin_streaming() {
-        reader::spawn_stdin(sender.clone());
+        editor.spawn_stdin_reader();
     }
-    reader::spawn(input_sender, editor.interrupt())?;
+    reader::spawn(input_sender.into_requests(), editor.interrupt())?;
     editor.trace_state();
     let mut driver = Driver::new(receiver, Some(input_receiver));
     while !editor.should_quit() {

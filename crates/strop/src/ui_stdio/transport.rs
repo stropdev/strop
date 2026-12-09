@@ -1,5 +1,5 @@
 use super::{clipboard::Clipboard, input::Mirror};
-use crate::editor::events::{AppEvent, EventSender};
+use crate::editor::events::{Request, RequestSender};
 use std::{
     io::{self, BufReader, Read, Write},
     sync::{
@@ -47,7 +47,7 @@ pub(super) struct Reader {
     error: mpsc::Receiver<io::Error>,
 }
 impl Reader {
-    pub fn start(transport: Transport, input: EventSender, clip: Clipboard) -> io::Result<Self> {
+    pub fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
         let owner = thread::current();
         let (errors, error) = mpsc::channel();
         let ack = Arc::new(AtomicU64::new(0));
@@ -64,7 +64,7 @@ impl Reader {
                 }
                 // Ordered behind accepted input, including on EOF. The reader may
                 // backpressure here, never the editor; after quit no join on stdin.
-                let _ = input.send_blocking(AppEvent::QuitIntent);
+                let _ = input.send_blocking(Request::Quit);
             })?;
         Ok(Self { ack, error })
     }
@@ -78,23 +78,23 @@ impl Reader {
 }
 fn read_loop(
     mut stream: impl Read,
-    input: &EventSender,
+    input: &RequestSender,
     clip: &Clipboard,
     ack: impl Fn(u64),
 ) -> io::Result<()> {
     while let Some(msg) = codec::receive(&mut stream)? {
         let event = match msg {
-            Client::Input(input) => AppEvent::Input(input.mirror()),
+            Client::Input(input) => Request::Input(input.mirror()),
             Client::Resize { cols, rows } => {
                 if cols == 0 || rows == 0 || u32::from(cols) * u32::from(rows) > 131072 {
                     return Err(invalid("invalid bridge grid size"));
                 }
-                AppEvent::Resize {
+                Request::Resize {
                     columns: cols,
                     rows,
                 }
             }
-            Client::Focus(focus) => AppEvent::Focus(focus),
+            Client::Focus(focus) => Request::Focus(focus),
             Client::FrameAck { seq } => {
                 if seq == 0 {
                     return Err(invalid("invalid zero frame acknowledgement"));

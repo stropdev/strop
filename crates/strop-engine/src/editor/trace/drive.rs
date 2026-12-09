@@ -7,7 +7,7 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
-use crate::editor::events::AppEvent;
+use crate::editor::events::Event;
 use crate::editor::Editor;
 use strop_trace::replay::Tick;
 
@@ -18,7 +18,7 @@ pub struct StartupOpen {
 }
 
 /// Every external step a replay reproduces. `Event` carries the shared
-/// typed `AppEvent` (terminal input, paste, resize, GUI close, and every
+/// typed `Event` (terminal input, paste, resize, GUI close, and every
 /// completed worker/service result), so the live handler and the replayed
 /// handler are one function.
 #[derive(Serialize, Deserialize)]
@@ -31,7 +31,7 @@ pub enum Action {
     },
     /// One external delivery, recorded at handler entry — before stale
     /// filters or acceptance decisions, so rejected results replay too.
-    Event(AppEvent),
+    Event(Event),
     /// One rendered frame: the dimensions are inputs, the canonical cell
     /// observation is checked inside the shared draw.
     Frame { columns: u16, rows: u16 },
@@ -67,7 +67,9 @@ impl Editor {
         let frame = matches!(action, Action::Frame { .. });
         let focus_gained = matches!(
             &action,
-            Action::Event(crate::editor::events::AppEvent::Focus(true))
+            Action::Event(crate::editor::events::Event::Request(
+                crate::editor::events::Request::Focus(true)
+            ))
         );
         match action {
             Action::Start { open } => {

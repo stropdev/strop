@@ -1,6 +1,6 @@
 use super::attach::{AttachDecision, AttachRecord};
 use super::*;
-use crate::editor::{document::Document, events::AppEvent};
+use crate::editor::{document::Document, events::Completion};
 use strop_core::frontend_input::Key;
 use strop_core::worker::WorkerId;
 use strop_core::{
@@ -66,7 +66,7 @@ fn arm(e: &mut Editor, id: u64, kind: RequestKind, encoding: PositionEncoding) -
 }
 
 fn hover(e: &mut Editor, context: ReplyContext, text: &str) {
-    e.handle_app_event(AppEvent::Lsp(LspEvent::HoverText {
+    e.handle_app_event(Completion::Lsp(LspEvent::HoverText {
         context,
         text: text.into(),
     }));
@@ -79,7 +79,7 @@ fn diagnostics(
     diags: Vec<Diag>,
 ) {
     let path = e.buf().path.clone().unwrap();
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Diagnostics {
+    e.handle_app_event(Completion::Lsp(LspEvent::Diagnostics {
         context: strop_lsp::DiagnosticContext {
             server: context.stamp.server,
             document: context.stamp.document,

@@ -1,7 +1,7 @@
 //! Scripted inputs and native completions use the same channel and recording edge.
 use super::directives::{self, DirectiveKind};
 use crate::editor::{
-    events::{AppEvent, RecvTimeoutError},
+    events::{Event, RecvTimeoutError, Request},
     frontend::{self, Delivery, Step},
     trace::{drive::Action, seed::Seed},
     Editor,
@@ -81,7 +81,8 @@ impl Driver<'_> {
         }
         self.editor.tape().healthy()
     }
-    fn input(&mut self, event: AppEvent) -> io::Result<()> {
+    fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
+        let event = event.into();
         self.apply(Action::Event(event))?;
         self.drain()?;
         self.draw()
@@ -204,7 +205,7 @@ pub fn run_script(
             }
             DirectiveKind::Keys => {
                 for key in strop_core::frontend_input::notation::parse(arguments) {
-                    driver.input(AppEvent::Input(strop_core::frontend_input::Input::Key(key)))?;
+                    driver.input(Request::Input(strop_core::frontend_input::Input::Key(key)))?;
                     if driver.editor.should_quit() {
                         break;
                     }
@@ -214,7 +215,7 @@ pub fn run_script(
                 }
             }
             DirectiveKind::Input => {
-                driver.input(AppEvent::Input(
+                driver.input(Request::Input(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
                 if driver.editor.resolution().pending() {
@@ -222,7 +223,7 @@ pub fn run_script(
                 }
             }
             DirectiveKind::Key => {
-                driver.input(AppEvent::EditorKey(
+                driver.input(Request::key(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
                 if driver.editor.resolution().pending() {
@@ -231,14 +232,14 @@ pub fn run_script(
             }
             DirectiveKind::Paste => {
                 // what the frontends send, so the script exercises their path
-                driver.input(AppEvent::Input(strop_core::frontend_input::Input::Paste(
+                driver.input(Request::Input(strop_core::frontend_input::Input::Paste(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 )))?;
                 if driver.editor.resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
-            DirectiveKind::QuitIntent => driver.input(AppEvent::QuitIntent)?,
+            DirectiveKind::QuitIntent => driver.input(Request::Quit)?,
             DirectiveKind::Resize => {
                 let dimensions = arguments
                     .split_whitespace()
@@ -252,7 +253,7 @@ pub fn run_script(
                     ));
                 };
                 driver.terminal.backend_mut().resize(*columns, *rows);
-                driver.input(AppEvent::Resize {
+                driver.input(Request::Resize {
                     columns: *columns,
                     rows: *rows,
                 })?;

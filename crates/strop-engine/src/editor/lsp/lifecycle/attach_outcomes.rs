@@ -159,7 +159,9 @@ impl Editor {
                             std::thread::spawn(move || {
                                 while let Ok(event) = rx.recv() {
                                     if tx
-                                        .send_blocking(crate::editor::events::AppEvent::Lsp(event))
+                                        .send_blocking(crate::editor::events::Completion::Lsp(
+                                            event,
+                                        ))
                                         .is_err()
                                     {
                                         break;
@@ -366,7 +368,7 @@ fn trace_attach(record: &attach::AttachRecord) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::events::{AppEvent, MAX_SEMANTIC_EVENTS};
+    use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
     use std::time::Duration;
     use strop_core::{worker::WorkerId, Buffer};
     use strop_lsp::{registry::ServerSpec, Client, LspEvent, Workspace};
@@ -424,9 +426,9 @@ mod tests {
         assert_eq!(editor.lsp_servers.len(), 1);
 
         for _ in 0..MAX_SEMANTIC_EVENTS {
-            tx.send(AppEvent::QuitIntent).unwrap();
+            tx.send(Request::Quit).unwrap();
         }
-        assert!(tx.send(AppEvent::QuitIntent).is_err());
+        assert!(tx.send(Request::Quit).is_err());
         server_tx
             .send(LspEvent::Ready {
                 server,
@@ -451,7 +453,7 @@ mod tests {
                 .recv_timeout(Duration::from_secs(5))
                 .expect("late LSP terminal events must not be stranded");
             if index < MAX_SEMANTIC_EVENTS {
-                assert!(matches!(event, AppEvent::QuitIntent));
+                assert!(matches!(event, Event::Request(Request::Quit)));
             } else {
                 terminal.push(event);
             }
@@ -461,12 +463,12 @@ mod tests {
         let failed = terminal.next().unwrap();
         assert!(matches!(
             &ready,
-            AppEvent::Lsp(LspEvent::Ready { server: id, name })
+            Event::Completion(Completion::Lsp(LspEvent::Ready { server: id, name }))
                 if *id == server && name == "rust-analyzer"
         ));
         assert!(matches!(
             &failed,
-            AppEvent::Lsp(LspEvent::Failed { server: id, hint, .. })
+            Event::Completion(Completion::Lsp(LspEvent::Failed { server: id, hint, .. }))
                 if *id == server && hint == "install rust-analyzer"
         ));
 

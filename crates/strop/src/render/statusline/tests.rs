@@ -59,7 +59,7 @@ fn attach(editor: &mut Editor, id: u64, outcome: strop_engine::editor::AttachDec
 }
 
 fn fail(editor: &mut Editor, id: u64, reason: &str) {
-    editor.handle_app_event(strop_engine::editor::events::AppEvent::Lsp(
+    editor.handle_app_event(strop_engine::editor::events::Completion::Lsp(
         strop_lsp::LspEvent::Failed {
             server: strop_lsp::ServerId::new(id),
             name: "rust-analyzer".into(),
@@ -160,7 +160,7 @@ fn service_badges_appear_only_for_problems() {
         "{starting:?}"
     );
 
-    e.handle_app_event(strop_engine::editor::events::AppEvent::Lsp(
+    e.handle_app_event(strop_engine::editor::events::Completion::Lsp(
         strop_lsp::LspEvent::Ready {
             server: strop_lsp::ServerId::new(40),
             name: "rust-analyzer".into(),
@@ -545,7 +545,7 @@ fn terminal_hints_survive_golden_cell_sizes() {
     let ctrl = |editor: &mut Editor, ch: char| {
         use strop_core::frontend_input::{Input, KeyCode, KeyEvent, Modifiers};
         let code = KeyCode::Char(ch);
-        editor.handle_app_event(strop_engine::editor::events::AppEvent::Input(Input::Key(
+        editor.handle_app_event(strop_engine::editor::events::Request::Input(Input::Key(
             KeyEvent {
                 code,
                 modifiers: Modifiers {

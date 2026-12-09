@@ -307,7 +307,7 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     e.app_tx = Some(tx.clone());
     e.open_picker(strop_picker::Listing::Files);
     for _ in 0..crate::editor::events::MAX_SEMANTIC_EVENTS {
-        tx.send(crate::editor::events::AppEvent::EditorKey(
+        tx.send(crate::editor::events::Request::key(
             strop_core::frontend_input::Key::Char('x'),
         ))
         .unwrap();
@@ -316,10 +316,12 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     let terminal = std::iter::from_fn(|| rx.try_recv().ok()).any(|event| {
         matches!(
             event,
-            crate::editor::events::AppEvent::Picker(PickerEvent {
-                msg: PickerMsg::Finished(_),
-                ..
-            })
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Picker(
+                PickerEvent {
+                    msg: PickerMsg::Finished(_),
+                    ..
+                }
+            ))
         )
     });
     assert!(terminal, "the cancelled request publishes Finished");

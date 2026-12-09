@@ -21,7 +21,7 @@
 //! loom's instrumented types under `--cfg strop_loom` (shrunken bounds make
 //! exhaustive interleaving campaigns practical); without the cfg the
 //! identical source uses std types and loom never ships.
-use super::AppEvent;
+use super::{Completion, Event, Request};
 #[cfg(strop_loom)]
 use loom::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::collections::{HashSet, VecDeque};
@@ -107,11 +107,10 @@ enum Class {
     Semantic,
 }
 
-/// The paste text an event queues: what the lane's byte bound counts.
-/// Frontends send pastes as `Input::Paste`; `AppEvent::Paste` is the
-/// reducer's own spelling and counts the same.
-fn paste_bytes(event: &AppEvent) -> usize {
-    if let AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) = event {
+/// The paste text an event queues: what the lane's byte bound counts,
+/// whatever sent it.
+fn paste_bytes(event: &Event) -> usize {
+    if let Event::Request(Request::Input(Input::Paste(text))) = event {
         text.len()
     } else {
         0
@@ -119,41 +118,42 @@ fn paste_bytes(event: &AppEvent) -> usize {
 }
 
 /// (class, refusal label, payload bytes) for one event.
-fn classify(event: &AppEvent) -> (Class, &'static str, usize) {
+fn classify(event: &Event) -> (Class, &'static str, usize) {
     let semantic = |name: &'static str| (Class::Semantic, name, 0);
     match event {
-        AppEvent::TerminalUpdate(_) => (Class::Hint, "terminal wake", 0),
-        AppEvent::Resize { .. } => (Class::Hint, "resize", 0),
-        AppEvent::Focus(_) => (Class::Hint, "focus", 0),
-        AppEvent::ResumeInput => (Class::Hint, "resume input", 0),
-        AppEvent::Paste(_) | AppEvent::Input(Input::Paste(_)) => {
-            (Class::Semantic, "paste", paste_bytes(event))
-        }
-        AppEvent::Input(_) => semantic("input"),
-        AppEvent::EditorKey(_) => semantic("editor key"),
-        AppEvent::QuitIntent => semantic("quit intent"),
-        AppEvent::FrontendNotice(_) => semantic("frontend notice"),
-        AppEvent::Lsp(_) => semantic("lsp"),
-        AppEvent::Notify => (Class::Hint, "notify wake", 0),
-        AppEvent::Completion => (Class::Hint, "completion wake", 0),
-        AppEvent::LspAttach(_) => semantic("lsp attach"),
-        AppEvent::Shell(_) => semantic("shell"),
-        AppEvent::Io(_) => semantic("io"),
-        AppEvent::RemoteCompletion(_) => semantic("remote completion"),
-        AppEvent::Git(_) => semantic("git"),
-        AppEvent::Picker(_) => semantic("picker"),
-        AppEvent::PickerRanking(_) => semantic("picker ranking"),
-        AppEvent::Analysis(_) => semantic("analysis"),
-        AppEvent::Resolution(_) => semantic("resolution"),
-        AppEvent::Preview(_) => semantic("preview"),
-        AppEvent::Clipboard(_) => semantic("clipboard"),
-        AppEvent::Stdin(_) => semantic("stdin"),
+        Event::Request(request) => match request {
+            Request::Resize { .. } => (Class::Hint, "resize", 0),
+            Request::Focus(_) => (Class::Hint, "focus", 0),
+            Request::Input(Input::Paste(_)) => (Class::Semantic, "paste", paste_bytes(event)),
+            Request::Input(_) => semantic("input"),
+            Request::Notice(_) => semantic("notice"),
+            Request::Quit => semantic("quit"),
+        },
+        Event::Completion(completion) => match completion {
+            Completion::TerminalUpdate(_) => (Class::Hint, "terminal wake", 0),
+            Completion::ResumeInput => (Class::Hint, "resume input", 0),
+            Completion::Lsp(_) => semantic("lsp"),
+            Completion::Notify => (Class::Hint, "notify wake", 0),
+            Completion::CompletionWake => (Class::Hint, "completion wake", 0),
+            Completion::LspAttach(_) => semantic("lsp attach"),
+            Completion::Shell(_) => semantic("shell"),
+            Completion::Io(_) => semantic("io"),
+            Completion::RemoteCompletion(_) => semantic("remote completion"),
+            Completion::Git(_) => semantic("git"),
+            Completion::Picker(_) => semantic("picker"),
+            Completion::PickerRanking(_) => semantic("picker ranking"),
+            Completion::Analysis(_) => semantic("analysis"),
+            Completion::Resolution(_) => semantic("resolution"),
+            Completion::Preview(_) => semantic("preview"),
+            Completion::Clipboard(_) => semantic("clipboard"),
+            Completion::Stdin(_) => semantic("stdin"),
+        },
     }
 }
 
 #[derive(Default)]
 struct State {
-    semantic: VecDeque<AppEvent>,
+    semantic: VecDeque<Event>,
     paste_bytes: usize,
     terminal_wakes: VecDeque<strop_terminal::model::SessionId>,
     terminal_wake_set: HashSet<strop_terminal::model::SessionId>,
@@ -180,33 +180,33 @@ impl State {
             || self.completion
     }
 
-    fn pop_hint(&mut self) -> Option<AppEvent> {
+    fn pop_hint(&mut self) -> Option<Event> {
         if let Some(session) = self.terminal_wakes.pop_front() {
             self.terminal_wake_set.remove(&session);
-            return Some(AppEvent::TerminalUpdate(session));
+            return Some(Completion::TerminalUpdate(session).into());
         }
         if let Some((columns, rows)) = self.resize.take() {
-            return Some(AppEvent::Resize { columns, rows });
+            return Some(Request::Resize { columns, rows }.into());
         }
         if let Some(focused) = self.focus.take() {
-            return Some(AppEvent::Focus(focused));
+            return Some(Request::Focus(focused).into());
         }
         if self.resume_input {
             self.resume_input = false;
-            return Some(AppEvent::ResumeInput);
+            return Some(Completion::ResumeInput.into());
         }
         if self.notify {
             self.notify = false;
-            return Some(AppEvent::Notify);
+            return Some(Completion::Notify.into());
         }
         if self.completion {
             self.completion = false;
-            return Some(AppEvent::Completion);
+            return Some(Completion::CompletionWake.into());
         }
         None
     }
 
-    fn pop_semantic(&mut self) -> Option<AppEvent> {
+    fn pop_semantic(&mut self) -> Option<Event> {
         let event = self.semantic.pop_front()?;
         self.paste_bytes = self.paste_bytes.saturating_sub(paste_bytes(&event));
         Some(event)
@@ -214,7 +214,7 @@ impl State {
 
     /// Strict lane alternation when both classes are pending: neither
     /// input/cancellation nor terminal output can starve the other.
-    fn pop(&mut self) -> Option<AppEvent> {
+    fn pop(&mut self) -> Option<Event> {
         match (self.semantic.is_empty(), self.has_hint()) {
             (false, true) => {
                 self.semantic_turn = !self.semantic_turn;
@@ -255,13 +255,13 @@ fn lock(shared: &Shared) -> MutexGuard<'_, State> {
 
 /// A one-shot terminal fact must never be lost or park the editor's own
 /// cancellation path. Worker item batches stay bounded; completion is not a batch.
-fn terminal_fact(event: &AppEvent) -> bool {
+fn terminal_fact(event: &Event) -> bool {
     matches!(
         event,
-        AppEvent::Picker(crate::editor::picker::PickerEvent {
+        Event::Completion(Completion::Picker(crate::editor::picker::PickerEvent {
             msg: strop_picker::PickerMsg::Finished(_),
             ..
-        })
+        }))
     )
 }
 
@@ -277,18 +277,18 @@ fn has_room(state: &State, bytes: usize) -> bool {
 }
 
 /// Insert an admitted event, applying its class's coalescing policy.
-fn insert(state: &mut State, event: AppEvent) {
+fn insert(state: &mut State, event: Event) {
     match event {
-        AppEvent::TerminalUpdate(session) => {
+        Event::Completion(Completion::TerminalUpdate(session)) => {
             if state.terminal_wake_set.insert(session) {
                 state.terminal_wakes.push_back(session);
             }
         }
-        AppEvent::Resize { columns, rows } => state.resize = Some((columns, rows)),
-        AppEvent::Focus(focused) => state.focus = Some(focused),
-        AppEvent::ResumeInput => state.resume_input = true,
-        AppEvent::Notify => state.notify = true,
-        AppEvent::Completion => state.completion = true,
+        Event::Request(Request::Resize { columns, rows }) => state.resize = Some((columns, rows)),
+        Event::Request(Request::Focus(focused)) => state.focus = Some(focused),
+        Event::Completion(Completion::ResumeInput) => state.resume_input = true,
+        Event::Completion(Completion::Notify) => state.notify = true,
+        Event::Completion(Completion::CompletionWake) => state.completion = true,
         event => {
             state.paste_bytes = state.paste_bytes.saturating_add(paste_bytes(&event));
             state.semantic.push_back(event);
@@ -307,7 +307,8 @@ impl EventSender {
     /// Non-blocking admission (the default for every UI-side producer).
     /// A full semantic lane refuses: the producer gets its event back
     /// and the refusal is recorded for the UI to surface.
-    pub fn send(&self, event: AppEvent) -> Result<(), Box<SendError<AppEvent>>> {
+    pub fn send(&self, event: impl Into<Event>) -> Result<(), Box<SendError<Event>>> {
+        let event = event.into();
         let mut state = lock(&self.shared);
         if !state.receiver_live {
             return Err(Box::new(SendError(event)));
@@ -327,7 +328,8 @@ impl EventSender {
     /// Admission for native readers whose events may never be dropped
     /// (input/paste/quit). Backpressure parks the reader thread against
     /// the OS buffer — never a blocked UI send (AR06).
-    pub fn send_blocking(&self, event: AppEvent) -> Result<(), Box<SendError<AppEvent>>> {
+    pub fn send_blocking(&self, event: impl Into<Event>) -> Result<(), Box<SendError<Event>>> {
+        let event = event.into();
         let mut state = lock(&self.shared);
         let (class, _, bytes) = classify(&event);
         if matches!(class, Class::Hint) {
@@ -362,6 +364,36 @@ impl EventSender {
         lock(&self.shared).refusals.drain(..).collect()
     }
 }
+impl EventSender {
+    /// The half a presentation may hold: it can send requests and nothing else.
+    pub fn into_requests(self) -> RequestSender {
+        RequestSender(self)
+    }
+}
+
+/// What a presentation holds to reach the editor (SESS-2). A request that
+/// does not fit the lane, or arrives after the editor is gone, is refused
+/// and the sender is told; a refusal is also recorded for the editor's
+/// status line.
+#[derive(Clone)]
+pub struct RequestSender(EventSender);
+
+/// The editor did not take the request: the lane is full or closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Refused;
+
+impl RequestSender {
+    /// Non-blocking admission.
+    pub fn send(&self, request: Request) -> Result<(), Refused> {
+        self.0.send(request).map_err(|_| Refused)
+    }
+
+    /// For a reader that may never lose input: parks until there is room.
+    pub fn send_blocking(&self, request: Request) -> Result<(), Refused> {
+        self.0.send_blocking(request).map_err(|_| Refused)
+    }
+}
+
 impl Clone for EventSender {
     fn clone(&self) -> Self {
         lock(&self.shared).senders += 1;
@@ -389,7 +421,7 @@ pub struct EventReceiver {
 }
 
 impl EventReceiver {
-    pub fn try_recv(&self) -> Result<AppEvent, TryRecvError> {
+    pub fn try_recv(&self) -> Result<Event, TryRecvError> {
         let mut state = lock(&self.shared);
         if let Some(event) = state.pop() {
             drop(state);
@@ -402,7 +434,7 @@ impl EventReceiver {
         Err(TryRecvError::Empty)
     }
 
-    pub fn recv_timeout(&self, timeout: Duration) -> Result<AppEvent, RecvTimeoutError> {
+    pub fn recv_timeout(&self, timeout: Duration) -> Result<Event, RecvTimeoutError> {
         let deadline = Instant::now().checked_add(timeout);
         let mut state = lock(&self.shared);
         loop {
@@ -497,15 +529,15 @@ mod loom_tests {
                 let (tx, rx) = channel();
                 let tx2 = tx.clone();
                 let writer = loom::thread::spawn(move || {
-                    tx.send(AppEvent::QuitIntent).expect("lane has room");
-                    tx.send(AppEvent::Resize {
+                    tx.send(Request::Quit).expect("lane has room");
+                    tx.send(Request::Resize {
                         columns: 3,
                         rows: 3,
                     })
                     .expect("hint");
-                    tx.send(AppEvent::TerminalUpdate(SessionId::new(1)))
+                    tx.send(Completion::TerminalUpdate(SessionId::new(1)))
                         .expect("hint");
-                    tx.send(AppEvent::Resize {
+                    tx.send(Request::Resize {
                         columns: 5,
                         rows: 5,
                     })
@@ -513,7 +545,7 @@ mod loom_tests {
                     1usize // one semantic event admitted
                 });
                 let paster = loom::thread::spawn(move || {
-                    tx2.send(AppEvent::Input(Input::Paste("abc".into())))
+                    tx2.send(Request::Input(Input::Paste("abc".into())))
                         .expect("lane has room");
                     1usize
                 });
@@ -522,8 +554,8 @@ mod loom_tests {
                 let mut wakes = 0usize;
                 loop {
                     match rx.try_recv() {
-                        Ok(AppEvent::Resize { .. }) => resizes += 1,
-                        Ok(AppEvent::TerminalUpdate(_)) => wakes += 1,
+                        Ok(Request::Resize { .. }) => resizes += 1,
+                        Ok(Completion::TerminalUpdate(_)) => wakes += 1,
                         Ok(_) => semantic += 1,
                         Err(TryRecvError::Empty) => loom::thread::yield_now(),
                         Err(TryRecvError::Disconnected) => break,
@@ -551,18 +583,18 @@ mod loom_tests {
             builder.check(|| {
                 let (tx, rx) = channel();
                 for _ in 0..MAX_SEMANTIC_EVENTS {
-                    tx.send(AppEvent::QuitIntent).expect("filling the lane");
+                    tx.send(Request::Quit).expect("filling the lane");
                 }
                 let blocker = loom::thread::spawn(move || {
                     // The lane is full: this parks until a pop or the close.
-                    tx.send_blocking(AppEvent::Input(Input::Paste("xy".into())))
+                    tx.send_blocking(Request::Input(Input::Paste("xy".into())))
                 });
                 drop(rx);
                 let result = blocker.join().unwrap();
                 assert!(result.is_err(), "the close hands the event back");
                 assert!(matches!(
                     result.err().unwrap().0,
-                    AppEvent::Input(Input::Paste(_))
+                    Request::Input(Input::Paste(_))
                 ));
             });
         }
@@ -576,10 +608,10 @@ mod loom_tests {
             builder.check(|| {
                 let (tx, rx) = channel();
                 for _ in 0..MAX_SEMANTIC_EVENTS {
-                    tx.send(AppEvent::QuitIntent).expect("prefill");
+                    tx.send(Request::Quit).expect("prefill");
                 }
                 let blocker = loom::thread::spawn(move || {
-                    tx.send_blocking(AppEvent::Input(Input::Paste("xy".into())))
+                    tx.send_blocking(Request::Input(Input::Paste("xy".into())))
                         .expect("a pop frees room");
                     // The sender drops HERE, inside its loom thread — loom
                     // objects must not outlive their execution context.
@@ -588,7 +620,7 @@ mod loom_tests {
                 let mut paste_seen = false;
                 loop {
                     match rx.try_recv() {
-                        Ok(AppEvent::Input(Input::Paste(_))) => {
+                        Ok(Request::Input(Input::Paste(_))) => {
                             paste_seen = true;
                             seen += 1;
                         }

@@ -1,0 +1,114 @@
+//! The two kinds of thing that reach the reducer. A presentation sends a
+//! [`Request`]; a worker, a timer or a watcher delivers a [`Completion`].
+//! They travel on one lane as an [`Event`], and the type system keeps them
+//! apart: a presentation holds a `RequestSender`, which cannot carry a
+//! completion (SESS-2).
+use serde::{Deserialize, Serialize};
+use strop_core::frontend_input::{Input, Key};
+
+use crate::editor::ShellResult;
+
+/// What a presentation may send.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Request {
+    /// A key, text, a paste or the mouse. Physical facts are kept until the
+    /// engine has selected the owner of the input.
+    Input(Input),
+    /// The terminal resized: a redraw is owed even with no input (0020 §12).
+    Resize {
+        columns: u16,
+        rows: u16,
+    },
+    Focus(bool),
+    /// A fact the presentation could not publish, as a closed list: it
+    /// never puts text of its own on the message line (SESS-11).
+    Notice(Notice),
+    /// The window was closed, or the process was told to end.
+    Quit,
+}
+
+/// What a presentation can tell the user through the editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Notice {
+    /// The copy did not fit the bridge's message limit; the register kept it.
+    ClipboardCopyTooLarge,
+    ClipboardUnavailable,
+}
+
+impl Notice {
+    pub(crate) fn message(self) -> &'static str {
+        match self {
+            Self::ClipboardCopyTooLarge => {
+                "clipboard copy exceeds bridge message limit; register kept"
+            }
+            Self::ClipboardUnavailable => "clipboard unavailable; register kept",
+        }
+    }
+}
+
+impl Request {
+    /// A key the way a frontend reports it.
+    pub fn key(key: Key) -> Self {
+        Self::Input(Input::Key(key.event()))
+    }
+
+    /// Input the editor ignores once it is finishing.
+    pub(super) fn needs_live_view(&self) -> bool {
+        matches!(self, Self::Input(_) | Self::Focus(_) | Self::Resize { .. })
+    }
+}
+
+/// Everything a worker, a timer or a watcher delivers. Only the engine
+/// (and, after #479, the server) constructs one.
+#[derive(Serialize, Deserialize)]
+pub enum Completion {
+    TerminalUpdate(strop_terminal::model::SessionId),
+    Lsp(strop_lsp::LspEvent),
+    LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
+    Shell(ShellResult),
+    Io(crate::editor::io::IoEvent),
+    RemoteCompletion(Box<crate::editor::ex::complete::paths::RemoteCompletionEvent>),
+    Git(Box<crate::editor::GitJob>),
+    Picker(crate::editor::picker::PickerEvent),
+    PickerRanking(crate::editor::picker::ranking::Event),
+    Analysis(crate::editor::analysis::AnalysisEvent),
+    Resolution(crate::editor::resolution::ResolutionEvent),
+    ResumeInput,
+    Preview(crate::editor::picker::PreviewResult),
+    /// Filesystem notifications landed on the bounded notify queue
+    /// (0058 S7): a pure wake hint — the records ARE the state, so
+    /// coalescing is legal (AR06).
+    Notify,
+    /// Completion owns bounded provider-state slots; this event only wakes a
+    /// tape-recorded drain of those slots, so duplicate wakes may coalesce.
+    CompletionWake,
+    Clipboard(crate::editor::ClipboardResult),
+    /// `strop -`: one read of stdin, or `None` at its end.
+    Stdin(Option<String>),
+}
+
+impl Completion {
+    /// Deliveries that start no work once the view is finishing.
+    pub(super) fn needs_live_view(&self) -> bool {
+        matches!(self, Self::ResumeInput | Self::Stdin(_) | Self::Notify)
+    }
+}
+
+/// One entry of the lane, and one entry of the tape.
+#[derive(Serialize, Deserialize)]
+pub enum Event {
+    Request(Request),
+    Completion(Completion),
+}
+
+impl From<Request> for Event {
+    fn from(request: Request) -> Self {
+        Self::Request(request)
+    }
+}
+
+impl From<Completion> for Event {
+    fn from(completion: Completion) -> Self {
+        Self::Completion(completion)
+    }
+}

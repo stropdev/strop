@@ -19,7 +19,7 @@ use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
 use super::{picker_settled_ok, Drive, Fixture, Op, SETTLE};
-use crate::editor::events::AppEvent;
+use crate::editor::events::Request;
 use crate::editor::Editor;
 
 const FIRST_PAINT: Duration = Duration::from_millis(20);
@@ -169,7 +169,9 @@ pub(super) fn search() -> io::Result<()> {
             drive.editor.open_search(false);
             drive.key(Key::CtrlU)?;
             let started = std::time::Instant::now();
-            drive.input(AppEvent::Paste(needle.into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                needle.into(),
+            )))?;
             drive.wait_until(SETTLE, |editor| {
                 editor
                     .picker()

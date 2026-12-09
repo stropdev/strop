@@ -34,13 +34,13 @@ fn edited_scratch_survives() {
 /// EOF makes it an ordinary editable scratch buffer.
 #[test]
 fn stdin_streams_into_a_following_buffer_until_eof() {
-    use crate::editor::events::AppEvent;
+    use crate::editor::events::Completion;
     let mut e = Editor::new(Buffer::from_text(""));
     e.adopt_stdin();
     assert!(e.stdin_streaming());
     assert_eq!(e.buf().name.as_deref(), Some("stdin"));
-    e.handle_app_event(AppEvent::Stdin(Some("one\ntw".into())));
-    e.handle_app_event(AppEvent::Stdin(Some("o\nthree\n".into())));
+    e.handle_app_event(Completion::Stdin(Some("one\ntw".into())));
+    e.handle_app_event(Completion::Stdin(Some("o\nthree\n".into())));
     assert_eq!(e.buf().text().to_string(), "one\ntwo\nthree\n");
     assert_eq!(e.buf().line_of(e.head()), 2, "the cursor follows the tail");
     assert!(!e.buf().is_dirty());
@@ -55,13 +55,13 @@ fn stdin_streams_into_a_following_buffer_until_eof() {
         "read-only while streaming"
     );
     e.feed_text("gg");
-    e.handle_app_event(AppEvent::Stdin(Some("four\n".into())));
+    e.handle_app_event(Completion::Stdin(Some("four\n".into())));
     assert_eq!(
         e.buf().line_of(e.head()),
         0,
         "a cursor that left the tail stays put"
     );
-    e.handle_app_event(AppEvent::Stdin(None));
+    e.handle_app_event(Completion::Stdin(None));
     assert!(!e.stdin_streaming());
     assert!(!e.buf().readonly);
     assert!(e.message().contains("4 lines"), "{}", e.message());

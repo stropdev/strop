@@ -1,6 +1,6 @@
 //! Editor normalization runs only after the engine has selected the input owner.
 //! The native frontend must preserve modifiers and releases for other owners.
-use crate::editor::{events::AppEvent, Editor};
+use crate::editor::Editor;
 use strop_core::frontend_input::Key;
 use strop_core::frontend_input::{Input, KeyCode, KeyEvent, KeyKind};
 
@@ -18,8 +18,8 @@ impl Editor {
         match input {
             Input::Key(key) => {
                 let chord = self.picker_alt_chord(&key);
-                for event in editor_events(key, chord).into_iter().flatten() {
-                    self.handle_app_event(event);
+                for key in editor_keys(key, chord).into_iter().flatten() {
+                    self.handle_editor_key(key);
                 }
             }
             Input::Paste(text) => {
@@ -30,7 +30,7 @@ impl Editor {
                 } else {
                     text
                 };
-                self.handle_app_event(AppEvent::Paste(text));
+                self.handle_paste(text);
             }
             Input::Text(text) => {
                 for ch in text.chars() {
@@ -45,18 +45,18 @@ impl Editor {
 /// Legacy Alt also represents a coalesced Escape prefix. Preserve existing editor
 /// semantics, including Esc before an unmapped base key, but never apply to PTYs.
 /// A chord the focused picker binds is the one exception: it arrives whole.
-fn editor_events(mut key: KeyEvent, chord: Option<char>) -> [Option<AppEvent>; 2] {
+fn editor_keys(mut key: KeyEvent, chord: Option<char>) -> [Option<Key>; 2] {
     if key.kind == KeyKind::Release {
         return [None, None];
     }
     if let Some(letter) = chord {
-        return [Some(AppEvent::EditorKey(Key::Alt(letter))), None];
+        return [Some(Key::Alt(letter)), None];
     }
     let alt = key.modifiers.alt;
     key.modifiers.alt = false;
-    let base = editor_key(key).map(AppEvent::EditorKey);
+    let base = editor_key(key);
     if alt {
-        [Some(AppEvent::EditorKey(Key::Esc)), base]
+        [Some(Key::Esc), base]
     } else {
         [base, None]
     }
@@ -144,17 +144,66 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::Mode;
+    use crate::editor::{events::Request, Mode};
     fn send(editor: &mut Editor, code: KeyCode, alt: bool, control: bool) {
         let mut event = KeyEvent::press(code);
         event.modifiers.alt = alt;
         event.modifiers.control = control;
-        editor.handle_app_event(AppEvent::Input(Input::Key(event)));
+        editor.handle_app_event(Request::Input(Input::Key(event)));
     }
     fn send_shifted(editor: &mut Editor, ch: char) {
         let mut event = KeyEvent::press(KeyCode::Char(ch));
         event.modifiers.shift = true;
-        editor.handle_app_event(AppEvent::Input(Input::Key(event)));
+        editor.handle_app_event(Request::Input(Input::Key(event)));
+    }
+    #[test]
+    fn a_keys_frontend_press_normalizes_back_to_the_key() {
+        use Key::*;
+        let keys = [
+            Char('a'),
+            Char('G'),
+            Char('é'),
+            Esc,
+            Enter,
+            Backspace,
+            Up,
+            Down,
+            Left,
+            Right,
+            Home,
+            End,
+            PageUp,
+            PageDown,
+            Delete,
+            Tab,
+            Backtab,
+            CtrlC,
+            CtrlD,
+            CtrlR,
+            CtrlO,
+            CtrlSpace,
+            CtrlN,
+            CtrlP,
+            CtrlY,
+            CtrlE,
+            CtrlW,
+            CtrlA,
+            CtrlX,
+            CtrlU,
+            CtrlF,
+            CtrlB,
+            CtrlCaret,
+            CtrlV,
+            CtrlL,
+            CtrlT,
+        ];
+        for key in keys {
+            assert_eq!(editor_keys(key.event(), None), [Some(key), None], "{key:?}");
+        }
+        assert_eq!(
+            editor_keys(Alt('r').event(), Some('r')),
+            [Some(Alt('r')), None]
+        );
     }
     #[test]
     fn coalesced_escape_leaves_insert_before_applying_motion() {
@@ -180,7 +229,7 @@ mod tests {
         let mut event = KeyEvent::press(KeyCode::Char('x'));
         event.kind = KeyKind::Release;
         event.modifiers.alt = true;
-        editor.handle_app_event(AppEvent::Input(Input::Key(event)));
+        editor.handle_app_event(Request::Input(Input::Key(event)));
         assert_eq!(editor.mode, Mode::Insert);
         assert_eq!(editor.buf().text().to_string(), "abc");
         send(&mut editor, KeyCode::Function(7), true, false);

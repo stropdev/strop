@@ -214,7 +214,7 @@ fn base_of(token: &str) -> (&str, &str) {
 #[derive(Debug)]
 pub(crate) struct RemoteCompletionState {
     /// Worker deliveries; the TUI forwards this onto the app channel
-    /// (Main wires `AppEvent::RemoteCompletion`), headless drains it.
+    /// (Main wires `Completion::RemoteCompletion`), headless drains it.
     pub tx: Sender<RemoteCompletionEvent>,
     pub rx: Option<Receiver<RemoteCompletionEvent>>,
     pub(crate) pending: Option<Ticket<RemoteCompletionKey>>,

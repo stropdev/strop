@@ -12,6 +12,7 @@ pub use open::open_startup_file;
 mod remote_tests;
 mod save;
 mod session;
+pub(super) mod stdin;
 #[cfg(test)]
 mod store_tests;
 use super::{Document, Editor};

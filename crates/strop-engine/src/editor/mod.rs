@@ -672,7 +672,7 @@ impl Editor {
 }
 
 /// Local-channel delivery and fixture helpers for engine-consumer tests;
-/// live drivers use the shared AppEvent channel.
+/// live drivers use the shared Event channel.
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 #[cfg(test)]

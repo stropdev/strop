@@ -10,7 +10,7 @@ use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 use strop_fs::notify::{NotifyConfig, NotifyManager, Subscription};
 use strop_workspace::ResourceLocation;
 
-use super::super::events::AppEvent;
+use super::super::events::Completion;
 use super::super::io::Opened;
 use super::super::{Document, Editor};
 use super::{Record, ReloadKey, SubscribedScope};
@@ -161,7 +161,7 @@ impl Editor {
         let wake = self.app_tx.clone();
         let notify = move || {
             if let Some(wake) = &wake {
-                let _ = wake.send(AppEvent::Notify);
+                let _ = wake.send(Completion::Notify);
             }
         };
         let spawned = std::thread::Builder::new()

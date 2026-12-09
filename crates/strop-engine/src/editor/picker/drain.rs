@@ -1,12 +1,12 @@
 //! Ticket-stamped picker deliveries. Live and headless drivers both
-//! forward worker messages through the shared AppEvent channel.
+//! forward worker messages through the shared Event channel.
 
 use std::sync::mpsc::Receiver;
 
 use strop_core::worker::{FailureKind, Load, Outcome, Ticket};
 use strop_picker::PickerMsg;
 
-use super::super::events::AppEvent;
+use super::super::events::Completion;
 use super::super::trace;
 use super::super::Editor;
 use super::{PickerEvent, PickerKey, PreviewEntry, PreviewResult};
@@ -30,7 +30,7 @@ pub(crate) fn forward_picker_stream(
                 Ok(msg) => {
                     let terminal = matches!(msg, PickerMsg::Finished(_));
                     if tx
-                        .send_blocking(AppEvent::Picker(PickerEvent {
+                        .send_blocking(Completion::Picker(PickerEvent {
                             ticket: ticket.clone(),
                             msg,
                         }))
@@ -47,7 +47,7 @@ pub(crate) fn forward_picker_stream(
                     // event: synthesize one with the same ticket
                     let outcome =
                         Outcome::failed(FailureKind::Disconnected, "picker worker channel closed");
-                    let _ = tx.send_blocking(AppEvent::Picker(PickerEvent {
+                    let _ = tx.send_blocking(Completion::Picker(PickerEvent {
                         ticket: ticket.clone(),
                         msg: PickerMsg::Finished(outcome),
                     }));
@@ -59,7 +59,7 @@ pub(crate) fn forward_picker_stream(
 }
 
 impl Editor {
-    /// One picker stream event: the TUI's AppEvent deliveries and the
+    /// One picker stream event: the TUI's Event deliveries and the
     /// headless drain both land here. Only the owning ticket may touch
     /// the model; everything else is a trace-level rejection.
     pub(crate) fn handle_picker_event(&mut self, event: PickerEvent) {

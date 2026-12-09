@@ -8,13 +8,13 @@ use strop_core::Buffer;
 
 use super::golden::assert_golden;
 use super::golden_tests::{frame, Settle, THEMES};
-use crate::editor::events::AppEvent;
+use crate::editor::events::Request;
 use crate::editor::Editor;
 
 const SIZE: (u16, u16) = (48, 8);
 
 fn send(editor: &mut Editor, kind: MouseKind, (column, row): (u16, u16)) {
-    editor.handle_app_event(AppEvent::Input(Input::Mouse(MouseEvent {
+    editor.handle_app_event(Request::Input(Input::Mouse(MouseEvent {
         kind,
         column,
         row,

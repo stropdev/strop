@@ -3,7 +3,7 @@
 
 use super::store::{Build, BuildId, Producer};
 use super::{open, warm, SymbolState};
-use crate::editor::events::AppEvent;
+use crate::editor::events::Request;
 use crate::editor::lsp::state::Binding;
 use crate::editor::lsp::LspServer;
 use crate::editor::trace::drive::Action;
@@ -34,7 +34,7 @@ fn editor(name: &str, text: &str) -> Editor {
 /// run it: the event, then the after-event work.
 fn turn(editor: &mut Editor, key: Key) {
     editor
-        .apply_recorded(Action::Event(AppEvent::EditorKey(key)))
+        .apply_recorded(Action::Event(Request::key(key).into()))
         .unwrap();
 }
 

@@ -109,12 +109,13 @@ fn attached_server_diagnostics_survive_full_replay() {
         })
         .unwrap();
     e.recorded_action(
-        Action::Event(AppEvent::Io(
-            crate::editor::io::IoEvent::WorkspaceDeclarations {
+        Action::Event(
+            Completion::Io(crate::editor::io::IoEvent::WorkspaceDeclarations {
                 request,
                 outcome: strop_core::worker::Outcome::Success(Default::default()),
-            },
-        )),
+            })
+            .into(),
+        ),
         Tick::default(),
     )
     .unwrap();
@@ -129,8 +130,11 @@ fn attached_server_diagnostics_survive_full_replay() {
         outcome: AttachDecision::Attached,
         layers: Vec::new(),
     };
-    e.recorded_action(Action::Event(AppEvent::LspAttach(attach)), Tick::default())
-        .unwrap();
+    e.recorded_action(
+        Action::Event(Completion::LspAttach(Box::new(attach)).into()),
+        Tick::default(),
+    )
+    .unwrap();
     let event = LspEvent::Diagnostics {
         context: strop_lsp::DiagnosticContext {
             server: ServerId::new(3),
@@ -149,8 +153,11 @@ fn attached_server_diagnostics_survive_full_replay() {
             message: "source diagnostic".into(),
         }],
     };
-    e.recorded_action(Action::Event(AppEvent::Lsp(event)), Tick::default())
-        .unwrap();
+    e.recorded_action(
+        Action::Event(Completion::Lsp(event).into()),
+        Tick::default(),
+    )
+    .unwrap();
     assert_eq!(e.diag_counts(e.current()), (1, 0));
     e.tape.finish().unwrap();
     let replayed = drive::replay(e.tape.fixture_nodes(), |_, _, _, _| {

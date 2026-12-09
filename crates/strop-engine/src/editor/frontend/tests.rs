@@ -78,7 +78,7 @@ fn a_turn_leaves_excess_events_for_the_next_frame() {
     let mut driver = Driver::new(rx, None);
     let mut editor = Editor::new(Buffer::from_text(&"x".repeat(EVENTS_PER_TURN + 2)));
     for _ in 0..=EVENTS_PER_TURN {
-        tx.send(AppEvent::EditorKey(Key::Char('l'))).unwrap();
+        tx.send(Request::key(Key::Char('l'))).unwrap();
     }
     let now = Instant::now();
     let mut turn = driver.turn(now, Delivery::Recorded);
@@ -95,8 +95,8 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
     let (input, keys) = channel();
     let mut driver = Driver::new(rx, Some(keys));
     let mut editor = Editor::new(Buffer::from_text("abc"));
-    app.send(AppEvent::EditorKey(Key::Char('b'))).unwrap();
-    input.send(AppEvent::EditorKey(Key::Char('l'))).unwrap();
+    app.send(Request::key(Key::Char('b'))).unwrap();
+    input.send(Request::key(Key::Char('l'))).unwrap();
     let now = Instant::now();
     let mut turn = driver.turn(now, Delivery::Recorded);
     assert_eq!(turn.step(&mut editor, now).unwrap(), Step::Applied);

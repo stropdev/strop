@@ -4,7 +4,7 @@
 //! state directory; and nothing waits for one.
 
 use super::*;
-use crate::editor::events::AppEvent;
+use crate::editor::events::{self, Event, Request};
 use crate::editor::git_memory::types::{LogDone, LogRequest};
 use crate::editor::test_support::git::{fixture, pump, settle};
 use crate::editor::trace::drive::Action;
@@ -21,13 +21,14 @@ fn editor() -> (tempfile::TempDir, tempfile::TempDir, Editor) {
 
 /// One turn of the event loop for `event`: the handler, then the
 /// after-event work, as the terminal and the headless driver run it.
-fn turn(e: &mut Editor, event: AppEvent) {
+fn turn(e: &mut Editor, event: impl Into<Event>) {
+    let event = event.into();
     e.apply_recorded(Action::Event(event)).unwrap();
 }
 
 /// Open the log and deliver its end as git having taken `took`: the
 /// surface's own request, replaced by one whose completion is this.
-fn finish_log(e: &mut Editor, took: Duration) -> AppEvent {
+fn finish_log(e: &mut Editor, took: Duration) -> Event {
     e.open_log(false);
     let doc = e.current();
     let real = e.log_requests[&doc].ticket.clone();
@@ -43,13 +44,14 @@ fn finish_log(e: &mut Editor, took: Duration) -> AppEvent {
             published: false,
         },
     );
-    AppEvent::Git(GitJob::Log(Completion {
+    events::Completion::Git(Box::new(GitJob::Log(Completion {
         ticket: owner,
         outcome: Outcome::Success(LogDone {
             rows: Vec::new(),
             took,
         }),
-    }))
+    })))
+    .into()
 }
 
 fn graph_file(state: &std::path::Path, e: &Editor) -> std::path::PathBuf {
@@ -63,12 +65,13 @@ fn a_slow_read_builds_once_after_its_event() {
     let (_repository, state, mut e) = editor();
     let done = finish_log(&mut e, Duration::from_millis(250));
     // the handler alone starts nothing: the key path never builds
-    if let AppEvent::Git(job) = done {
+    if let Event::Completion(events::Completion::Git(job)) = done {
+        let job = *job;
         e.handle_git_job(job);
     }
     assert!(!e.git_work.graph.building());
     // the after-event work does
-    turn(&mut e, AppEvent::EditorKey(Key::Char('j')));
+    turn(&mut e, Request::key(Key::Char('j')));
     let first = e.git_work.graph.building.clone().expect("a build started");
     // a second slow read during the build starts no other
     let done = finish_log(&mut e, Duration::from_millis(250));
@@ -119,7 +122,7 @@ fn nothing_waits_for_a_graph_build() {
     });
     let origin = e.current();
     // keys move
-    turn(&mut e, AppEvent::EditorKey(Key::Char('j')));
+    turn(&mut e, Request::key(Key::Char('j')));
     assert_eq!(e.buf().line_of(e.head()), 1);
     // the log opens and fills
     e.open_log(false);

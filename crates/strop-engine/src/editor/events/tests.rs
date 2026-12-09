@@ -3,18 +3,18 @@
 //! lane fairness under sustained output, and finite-work vs service
 //! liveness at shutdown.
 use super::*;
-use strop_core::frontend_input::Input;
+use strop_core::frontend_input::{Input, Key};
 use strop_terminal::model::SessionId;
 
 fn session(n: u64) -> SessionId {
     SessionId::new(n)
 }
 
-fn key(c: char) -> AppEvent {
-    AppEvent::EditorKey(Key::Char(c))
+fn key(c: char) -> Request {
+    Request::key(Key::Char(c))
 }
 
-fn drain(rx: &EventReceiver) -> Vec<AppEvent> {
+fn drain(rx: &EventReceiver) -> Vec<Event> {
     let mut events = Vec::new();
     while let Ok(event) = rx.try_recv() {
         events.push(event);
@@ -22,21 +22,21 @@ fn drain(rx: &EventReceiver) -> Vec<AppEvent> {
     events
 }
 
-fn wakes(events: &[AppEvent]) -> Vec<SessionId> {
+fn wakes(events: &[Event]) -> Vec<SessionId> {
     events
         .iter()
         .filter_map(|event| match event {
-            AppEvent::TerminalUpdate(session) => Some(*session),
+            Event::Completion(Completion::TerminalUpdate(session)) => Some(*session),
             _ => None,
         })
         .collect()
 }
 
-fn pastes(events: &[AppEvent]) -> Vec<&str> {
+fn pastes(events: &[Event]) -> Vec<&str> {
     events
         .iter()
         .filter_map(|event| match event {
-            AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) => Some(text.as_str()),
+            Event::Request(Request::Input(Input::Paste(text))) => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -46,10 +46,10 @@ fn pastes(events: &[AppEvent]) -> Vec<&str> {
 fn terminal_wakes_coalesce_per_session_without_losing_sessions() {
     let (tx, rx) = channel();
     for _ in 0..1000 {
-        tx.send(AppEvent::TerminalUpdate(session(1))).unwrap();
+        tx.send(Completion::TerminalUpdate(session(1))).unwrap();
     }
-    tx.send(AppEvent::TerminalUpdate(session(2))).unwrap();
-    tx.send(AppEvent::TerminalUpdate(session(1))).unwrap();
+    tx.send(Completion::TerminalUpdate(session(2))).unwrap();
+    tx.send(Completion::TerminalUpdate(session(1))).unwrap();
     // A flood for one session retains one wake; FIFO of first arrival.
     let events = drain(&rx);
     assert_eq!(wakes(&events), vec![session(1), session(2)]);
@@ -61,30 +61,33 @@ fn terminal_wakes_coalesce_per_session_without_losing_sessions() {
 fn resize_and_focus_are_latest_wins() {
     let (tx, rx) = channel();
     for columns in 80..90u16 {
-        tx.send(AppEvent::Resize { columns, rows: 24 }).unwrap();
+        tx.send(Request::Resize { columns, rows: 24 }).unwrap();
     }
-    tx.send(AppEvent::Focus(true)).unwrap();
-    tx.send(AppEvent::Focus(false)).unwrap();
+    tx.send(Request::Focus(true)).unwrap();
+    tx.send(Request::Focus(false)).unwrap();
     let events = drain(&rx);
     assert_eq!(events.len(), 2);
     assert!(
         matches!(
             events[0],
-            AppEvent::Resize {
+            Event::Request(Request::Resize {
                 columns: 89,
                 rows: 24
-            }
+            })
         ),
         "only the latest resize survives"
     );
-    assert!(matches!(events[1], AppEvent::Focus(false)));
+    assert!(matches!(events[1], Event::Request(Request::Focus(false))));
 }
 
 #[test]
 fn semantic_events_are_never_coalesced_or_reordered() {
     let (tx, rx) = channel();
     for i in 0..500 {
-        tx.send(AppEvent::Paste(format!("chunk-{i}"))).unwrap();
+        tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
+            format!("chunk-{i}"),
+        )))
+        .unwrap();
     }
     let events = drain(&rx);
     assert_eq!(events.len(), 500);
@@ -102,8 +105,11 @@ fn sustained_output_flood_stays_bounded_and_input_is_never_lost() {
     // order; no send is refused.
     let (tx, rx) = channel();
     for i in 0..500 {
-        tx.send(AppEvent::TerminalUpdate(session(7))).unwrap();
-        tx.send(AppEvent::Paste(format!("paste-{i}"))).unwrap();
+        tx.send(Completion::TerminalUpdate(session(7))).unwrap();
+        tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
+            format!("paste-{i}"),
+        )))
+        .unwrap();
     }
     assert!(tx.take_refusals().is_empty());
     let events = drain(&rx);
@@ -124,14 +130,17 @@ fn sustained_output_flood_stays_bounded_and_input_is_never_lost() {
 fn lanes_alternate_so_neither_class_starves() {
     let (tx, rx) = channel();
     for i in 0..5u64 {
-        tx.send(AppEvent::TerminalUpdate(session(i + 1))).unwrap();
-        tx.send(AppEvent::Paste(format!("p{i}"))).unwrap();
+        tx.send(Completion::TerminalUpdate(session(i + 1))).unwrap();
+        tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
+            format!("p{i}"),
+        )))
+        .unwrap();
     }
     let events = drain(&rx);
     // Strict alternation while both lanes are pending.
     let hints: Vec<bool> = events
         .iter()
-        .map(|event| matches!(event, AppEvent::TerminalUpdate(_)))
+        .map(|event| matches!(event, Event::Completion(Completion::TerminalUpdate(_))))
         .collect();
     assert_eq!(
         hints,
@@ -151,12 +160,12 @@ fn a_full_semantic_lane_refuses_visibly_and_recovers_after_drain() {
     assert_eq!(
         tx.take_refusals(),
         vec![AdmissionRefusal {
-            class: "editor key",
+            class: "input",
             bytes: 0
         }]
     );
     // Hints still admit while the semantic lane is full.
-    tx.send(AppEvent::Resize {
+    tx.send(Request::Resize {
         columns: 120,
         rows: 40,
     })
@@ -170,12 +179,11 @@ fn a_full_semantic_lane_refuses_visibly_and_recovers_after_drain() {
 fn paste_bytes_are_bounded_but_a_lone_oversize_paste_is_never_stranded() {
     let (tx, rx) = channel();
     let half = "x".repeat(MAX_QUEUED_PASTE_BYTES / 2);
-    tx.send(AppEvent::Input(Input::Paste(half.clone())))
-        .unwrap();
-    tx.send(AppEvent::Input(Input::Paste(half))).unwrap();
+    tx.send(Request::Input(Input::Paste(half.clone()))).unwrap();
+    tx.send(Request::Input(Input::Paste(half))).unwrap();
     // The lane is at the byte bound: a further paste is refused.
     assert!(tx
-        .send(AppEvent::Input(Input::Paste("one byte too many".into())))
+        .send(Request::Input(Input::Paste("one byte too many".into())))
         .is_err());
     let refusals = rx.take_refusals();
     assert_eq!(
@@ -190,7 +198,7 @@ fn paste_bytes_are_bounded_but_a_lone_oversize_paste_is_never_stranded() {
     // silently dropped.
     assert_eq!(drain(&rx).len(), 2);
     let huge = "y".repeat(MAX_QUEUED_PASTE_BYTES * 2);
-    tx.send(AppEvent::Input(Input::Paste(huge))).unwrap();
+    tx.send(Request::Input(Input::Paste(huge))).unwrap();
     let events = drain(&rx);
     assert_eq!(pastes(&events).len(), 1);
     assert_eq!(pastes(&events)[0].len(), MAX_QUEUED_PASTE_BYTES * 2);
@@ -200,11 +208,17 @@ fn paste_bytes_are_bounded_but_a_lone_oversize_paste_is_never_stranded() {
 fn send_blocking_backpressures_the_reader_until_the_lane_drains() {
     let (tx, rx) = channel();
     for i in 0..MAX_SEMANTIC_EVENTS {
-        tx.send(AppEvent::Paste(format!("{i}"))).unwrap();
+        tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
+            format!("{i}"),
+        )))
+        .unwrap();
     }
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let reader = std::thread::spawn(move || {
-        tx.send_blocking(AppEvent::Paste("last".into())).unwrap();
+        tx.send_blocking(Request::Input(strop_core::frontend_input::Input::Paste(
+            "last".into(),
+        )))
+        .unwrap();
         done_tx.send(()).unwrap();
     });
     // Free exactly one slot: the blocked reader completes.
@@ -233,7 +247,10 @@ fn send_blocking_unblocks_when_the_receiver_closes() {
 #[test]
 fn disconnect_is_observed_only_after_every_admitted_event_drains() {
     let (tx, rx) = channel();
-    tx.send(AppEvent::Paste("kept".into())).unwrap();
+    tx.send(Request::Input(strop_core::frontend_input::Input::Paste(
+        "kept".into(),
+    )))
+    .unwrap();
     let other = tx.clone();
     drop(tx);
     // A live clone keeps the channel open: drained-empty reads are
@@ -281,8 +298,7 @@ fn refused_admission_is_surfaced_in_the_editor_message() {
     let event = rx.try_recv().unwrap();
     e.handle_app_event(event);
     assert!(
-        e.message
-            .contains("event queue full — refused: 1×editor key"),
+        e.message.contains("event queue full — refused: 1×input"),
         "{}",
         e.message
     );
@@ -323,17 +339,17 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
 fn forwarded_semantic_event_survives_a_full_lane() {
     let (tx, rx) = channel();
     for _ in 0..MAX_SEMANTIC_EVENTS {
-        tx.send(AppEvent::QuitIntent).unwrap();
+        tx.send(Request::Quit).unwrap();
     }
     assert!(
-        tx.send(AppEvent::QuitIntent).is_err(),
+        tx.send(Request::Quit).is_err(),
         "the semantic lane is full: admission is refused"
     );
     let (job_tx, job_rx) = std::sync::mpsc::channel::<&'static str>();
     let (picked_up_tx, picked_up) = std::sync::mpsc::channel();
     forward(job_rx, tx.clone(), move |marker| {
         picked_up_tx.send(()).ok();
-        AppEvent::Paste(marker.into())
+        Completion::Stdin(Some(marker.into()))
     });
     job_tx.send("marker").unwrap();
     // Wait until the forwarder holds the marker and is about to deliver
@@ -347,7 +363,7 @@ fn forwarded_semantic_event_survives_a_full_lane() {
     loop {
         match rx.recv_timeout(std::time::Duration::from_secs(5)) {
             Ok(event) => {
-                let marker = matches!(&event, AppEvent::Paste(text) if text == "marker");
+                let marker = matches!(&event, Event::Completion(Completion::Stdin(Some(text))) if text == "marker");
                 events.push(event);
                 if marker {
                     break;
@@ -360,7 +376,7 @@ fn forwarded_semantic_event_survives_a_full_lane() {
     assert!(
         events[..MAX_SEMANTIC_EVENTS]
             .iter()
-            .all(|event| matches!(event, AppEvent::QuitIntent)),
+            .all(|event| matches!(event, Event::Request(Request::Quit))),
         "the forwarded marker lands after every admitted event, in order"
     );
 }

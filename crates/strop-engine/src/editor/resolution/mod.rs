@@ -711,7 +711,7 @@ impl Editor {
         {
             self.resolution.resume_scheduled = true;
             if let Some(sender) = &self.app_tx {
-                if sender.send(super::events::AppEvent::ResumeInput).is_err() {
+                if sender.send(super::events::Completion::ResumeInput).is_err() {
                     self.message = "deferred input channel closed".into();
                 }
             }

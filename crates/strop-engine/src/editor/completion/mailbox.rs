@@ -4,7 +4,7 @@ mod prepared;
 #[cfg(test)]
 mod tests;
 use super::model::{CompletionDelivery, DeliveryScope};
-use crate::editor::events::{AppEvent, EventSender};
+use crate::editor::events::{Completion, EventSender};
 use parking_lot::{Condvar, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -277,6 +277,6 @@ impl CompletionMailbox {
 
 fn wake_owner(sender: Option<EventSender>) {
     if let Some(sender) = sender {
-        let _ = sender.send(AppEvent::Completion);
+        let _ = sender.send(Completion::CompletionWake);
     }
 }

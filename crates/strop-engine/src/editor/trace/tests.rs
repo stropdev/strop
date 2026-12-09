@@ -1,5 +1,5 @@
 //! Hermetic replay regressions (R11/R12): real shell/picker preparation
-//! and the production AppEvent handlers, recorded on a fixture tape and
+//! and the production Event handlers, recorded on a fixture tape and
 //! replayed end to end. No native command ever runs; a missing recorded
 //! observation fails the test instead of consulting the host.
 use std::io;
@@ -8,7 +8,7 @@ use std::rc::Rc;
 use strop_core::worker::{Completion, FailureKind, Outcome};
 use strop_trace::replay::Tape;
 
-use crate::editor::events::AppEvent;
+use crate::editor::events::{self, Event, Request};
 use crate::editor::picker::PickerEvent;
 use crate::editor::shell::ProcessOutput;
 use crate::editor::Editor;
@@ -32,7 +32,8 @@ fn fixture_with(text: &str) -> Editor {
     editor
 }
 
-fn action(editor: &mut Editor, event: AppEvent) {
+fn action(editor: &mut Editor, event: impl Into<Event>) {
+    let event = event.into();
     let mut tick = editor.tape.now();
     tick.monotonic_ms += 1;
     editor.recorded_action(Action::Event(event), tick).unwrap();
@@ -57,7 +58,7 @@ fn cursor_fade_retriggers_only_on_focus_returns_and_large_jumps() {
     assert_eq!(editor.cursor_fade_progress(), Some(0));
     keys(&mut editor, "kk"); // small steps keep the cursor steady
     assert_eq!(editor.presentation.cursor_fade, Some(started));
-    action(&mut editor, AppEvent::Focus(true));
+    action(&mut editor, Request::Focus(true));
     let refocused = editor.presentation.cursor_fade.unwrap();
     assert!(refocused.monotonic_ms > started.monotonic_ms);
     // The window closes: 200 ms later the cursor is unfaded again.
@@ -80,12 +81,12 @@ fn keys(editor: &mut Editor, text: &str) {
     for key in strop_core::frontend_input::notation::parse(text) {
         action(
             editor,
-            AppEvent::Input(strop_core::frontend_input::Input::Key(key)),
+            Request::Input(strop_core::frontend_input::Input::Key(key)),
         );
     }
 }
 
-fn complete(editor: &mut Editor, command: &str, text: &str) -> AppEvent {
+fn complete(editor: &mut Editor, command: &str, text: &str) -> Event {
     let ticket = editor
         .shell_requests
         .values()
@@ -93,13 +94,14 @@ fn complete(editor: &mut Editor, command: &str, text: &str) -> AppEvent {
         .unwrap()
         .ticket
         .clone();
-    AppEvent::Shell(Completion {
+    events::Completion::Shell(Completion {
         ticket,
         outcome: Outcome::Success(ProcessOutput {
             stdout: text.into(),
             stderr: String::new(),
         }),
     })
+    .into()
 }
 
 /// The engine's test renderer (0046): deterministic plain-text cells via a
@@ -175,7 +177,7 @@ fn duplicate_pipe_completion_is_applied_once_and_replay_undo_restores_original()
     let event = complete(&mut editor, "cat", "replaced\n");
     let wire = serde_json::to_value(&event).unwrap();
     action(&mut editor, event);
-    action(&mut editor, serde_json::from_value(wire).unwrap());
+    action(&mut editor, serde_json::from_value::<Event>(wire).unwrap());
     assert_eq!(editor.buf().text().to_string(), "replaced\n");
     keys(&mut editor, "u");
     assert_eq!(editor.buf().text().to_string(), "source\n");
@@ -195,7 +197,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     let second = editor.picker.as_ref().unwrap().active.clone().unwrap();
     action(
         &mut editor,
-        AppEvent::Picker(PickerEvent {
+        events::Completion::Picker(PickerEvent {
             ticket: first,
             msg: PickerMsg::Finished(Outcome::Success(())),
         }),
@@ -203,7 +205,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     assert!(editor.picker.as_ref().unwrap().picker.streaming);
     action(
         &mut editor,
-        AppEvent::Picker(PickerEvent {
+        events::Completion::Picker(PickerEvent {
             ticket: second.clone(),
             msg: PickerMsg::Items(
                 vec![Item {
@@ -218,7 +220,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     );
     action(
         &mut editor,
-        AppEvent::Picker(PickerEvent {
+        events::Completion::Picker(PickerEvent {
             ticket: second,
             msg: PickerMsg::Finished(Outcome::Success(())),
         }),
@@ -346,7 +348,7 @@ fn replay_preserves_rejected_filesystem_notification_status() {
             FailureKind::Unavailable,
             "worker refused: capability not admitted here: Notify",
         )));
-    action(&mut editor, AppEvent::Notify);
+    action(&mut editor, events::Completion::Notify);
     assert!(editor.message.contains("freshness is on demand"));
     let replayed = replay_fixture(&editor);
     assert_eq!(replayed.message, editor.message);
@@ -379,7 +381,7 @@ fn queued_notification_after_last_pane_close_replays_to_quit() {
         }],
     );
     let (tx, rx) = channel();
-    tx.send(AppEvent::Notify).unwrap();
+    tx.send(events::Completion::Notify).unwrap();
 
     keys(&mut editor, ":q!<cr>");
     assert!(editor.panes.is_empty());
