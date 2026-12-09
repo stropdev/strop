@@ -381,3 +381,61 @@ fn replayed_state(text: &str) -> Value {
     );
     state
 }
+
+/// Records `characters` typed into a one-line file with `--log-content`
+/// and returns the log's path and size.
+fn typed_session(root: &Path, characters: usize) -> (std::path::PathBuf, u64) {
+    let file = root.join(format!("typed-{characters}.txt"));
+    let script = root.join(format!("typed-{characters}.keys"));
+    let trace = root.join(format!("typed-{characters}.jsonl"));
+    std::fs::write(&file, "\n").unwrap();
+    std::fs::write(&script, format!("keys i{}\n", "a".repeat(characters))).unwrap();
+    successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            file.as_os_str(),
+            "--log-file".as_ref(),
+            trace.as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    let size = std::fs::metadata(&trace).unwrap().len();
+    (trace, size)
+}
+
+/// #455: a `--log-content` recording grows with the number of actions,
+/// not with the square of it. Each action's observation witnesses the
+/// undo history by its size and position, never by value.
+#[test]
+fn full_recording_grows_linearly_replays_and_still_catches_a_changed_key() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let (_, small) = typed_session(root, 250);
+    let (trace, large) = typed_session(root, 1000);
+    // 1000 actions: bounded bytes per action (it was 126 kB each, with the
+    // whole history in every observation) ...
+    assert!(large < 1000 * 32 * 1024, "{large} bytes for 1000 actions");
+    // ... and four times the input is about four times the log (it was
+    // ten times).
+    assert!(large < small * 5, "{small} bytes for 250, {large} for 1000");
+    successful(run(root, &["replay".as_ref(), trace.as_os_str()]));
+
+    let recorded = std::fs::read_to_string(&trace).unwrap();
+    let key = r#""Input":{"Key":{"code":{"Char":"a"}"#;
+    assert!(recorded.contains(key));
+    let tampered = root.join("tampered.jsonl");
+    std::fs::write(
+        &tampered,
+        recorded.replacen(key, &key.replace("\"a\"", "\"b\""), 1),
+    )
+    .unwrap();
+    let refused = run(root, &["replay".as_ref(), tampered.as_os_str()]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("diverged"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
+}
