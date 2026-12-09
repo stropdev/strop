@@ -106,7 +106,18 @@ impl DeclExtractor {
                 tree_sitter_typescript::LANGUAGE_TSX.into(),
                 include_str!("../queries/typescript/symbols.scm"),
             ),
-            _ => return None,
+            LanguageId::Json
+            | LanguageId::Bash
+            | LanguageId::Fish
+            | LanguageId::CMake
+            | LanguageId::Markdown
+            | LanguageId::MarkdownInline
+            | LanguageId::MarkdownRustdoc
+            | LanguageId::Toml
+            | LanguageId::Yaml
+            | LanguageId::Html
+            | LanguageId::Css
+            | LanguageId::Lean => return None,
         })
     }
 
@@ -231,7 +242,24 @@ impl DeclExtractor {
             LanguageId::Rust => &["impl_item", "trait_item"],
             LanguageId::Python => &["class_definition"],
             LanguageId::C | LanguageId::Cpp => &["class_specifier", "struct_specifier"],
-            _ => &[],
+            LanguageId::JavaScript
+            | LanguageId::TypeScript
+            | LanguageId::Tsx
+            | LanguageId::Go
+            | LanguageId::Json
+            | LanguageId::Bash
+            | LanguageId::Fish
+            | LanguageId::Lua
+            | LanguageId::CMake
+            | LanguageId::Markdown
+            | LanguageId::MarkdownInline
+            | LanguageId::MarkdownRustdoc
+            | LanguageId::Java
+            | LanguageId::Toml
+            | LanguageId::Yaml
+            | LanguageId::Html
+            | LanguageId::Css
+            | LanguageId::Lean => &[],
         };
         let mut node = decl.parent();
         while let Some(parent) = node {

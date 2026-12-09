@@ -162,7 +162,7 @@ impl Highlighter {
     fn rebind(&mut self, ranges: &[Range]) -> Result<(), HighlightError> {
         self.parser
             .set_included_ranges(ranges)
-            .map_err(|_| HighlightError::Parse)?;
+            .map_err(|_rejected| HighlightError::Parse)?;
         if self
             .tree
             .as_ref()

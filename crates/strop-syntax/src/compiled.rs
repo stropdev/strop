@@ -41,7 +41,7 @@ pub(crate) fn compiled(id: LanguageId) -> Option<&'static Compiled> {
 }
 
 fn compile(id: LanguageId) -> Option<Compiled> {
-    let spec = id.spec();
+    let spec = id.spec()?;
     let highlights = Query::new(&spec.language, spec.highlights).ok()?;
     let classes = highlights
         .capture_names()

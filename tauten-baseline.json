@@ -1403,14 +1403,6 @@
     },
     {
       "id": "TAU-E001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/injections.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
       "crate": "strop-terminal",
       "file": "crates/strop-terminal/src/pty/mod.rs",
       "source": "clippy::map_err_ignore",
@@ -2740,14 +2732,6 @@
     {
       "id": "TAU-M001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/open.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/picker/preview.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
@@ -3144,22 +3128,6 @@
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/languages.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/symbols.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 2
     },
     {
       "id": "TAU-M001",
@@ -7628,14 +7596,6 @@
     {
       "id": "TAU-P002",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/open.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 6
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::panic",
       "message": "`panic` should not be present in production code",
@@ -7679,14 +7639,6 @@
       "file": "crates/strop-lsp/src/protocol.rs",
       "source": "clippy::panic",
       "message": "`panic` should not be present in production code",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/languages.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
       "count": 1
     },
     {
