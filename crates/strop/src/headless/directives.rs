@@ -12,6 +12,7 @@ pub(super) enum DirectiveKind {
     Resize,
     Frame,
     State,
+    Text,
     Settle,
     Wait,
     QuitIntent,
@@ -62,6 +63,11 @@ const DIRECTIVES: &[DirectiveSpec] = &[
     DirectiveSpec {
         kind: DirectiveKind::State,
         name: "state",
+        arguments: "",
+    },
+    DirectiveSpec {
+        kind: DirectiveKind::Text,
+        name: "text",
         arguments: "",
     },
     DirectiveSpec {

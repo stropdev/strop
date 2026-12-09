@@ -286,6 +286,15 @@ pub fn run_script(
                     writeln!(out)?;
                 }
             }
+            DirectiveKind::Text => {
+                // A quit editor has no buffer left to print.
+                let text = if driver.editor.has_documents() {
+                    driver.editor.observation().text
+                } else {
+                    String::new()
+                };
+                writeln!(out, "─── text {}", serde_json::Value::String(text))?;
+            }
             DirectiveKind::State => writeln!(
                 out,
                 "─── state {}",

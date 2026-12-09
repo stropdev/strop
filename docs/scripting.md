@@ -18,7 +18,8 @@ screen, on a 100×30 grid, and feeds it the script (see
 | `paste` | `JSON_STRING` | one paste, e.g. `"first\nsecond"` |
 | `resize` | `COLS ROWS` | change the screen size |
 | `frame` | | print the screen as text |
-| `state` | | print the editor's state as JSON |
+| `state` | | print the editor's [observation](#the-observation) as JSON |
+| `text` | | print the current buffer's text, as one JSON string |
 | `settle` | `[MS]` | wait until background work is finished; fails after MS (default 120000) |
 | `wait` | `MS` | wait this long |
 | `quit-intent` | | quit at once, as when the terminal window is closed |
@@ -54,6 +55,32 @@ A project can name its own language-server command, and strop runs it only
 after you allow that project with [`:trust`](editor.md#trust). Scripts
 follow the same rule and use the same saved answers. A headless run does
 not load or save a session.
+
+## The observation
+
+`state` prints what an observer may know about the editor between two
+inputs, as one JSON object on a line starting `─── state `. The engine
+exposes the same value as `Editor::observation()` (`strop_engine::editor::Observation`),
+and tests read it instead of the editor's fields.
+
+| Field | Meaning |
+| --- | --- |
+| `mode` | `NORMAL`, `INSERT`, `VISUAL`, `COMMAND`, `TERMINAL`, ... |
+| `cursor`, `line`, `col` | the primary cursor: byte offset; 1-based line and byte column |
+| `selections`, `extra_cursors` | every selection as `{anchor, head}` byte offsets, primary first; the heads of the others |
+| `cmdline`, `message` | the open command line with its sigil (`:2`); the echo row |
+| `panes`, `active_pane`, `layout` | the pane count, the active pane, the window tree as Vim's `winlayout()` with 1-based window numbers |
+| `tabs`, `active_tab` | the window tree of every tab page; the current one |
+| `picker`, `picker_input`, `picker_items`, `picker_streaming` | a picker is open, its query, how many items, still streaming |
+| `register`, `registers` | the unnamed register; `0 1 2 - a b` |
+| `dirty`, `dirty_buffers` | unsaved changes in this buffer; how many buffers have them |
+| `terminal`, `completion` | the terminal and the completion menu, as small objects |
+
+The buffer text is not in `state`: session logs embed that JSON and carry
+file text only when asked. `text` prints it, as one line `─── text "..."`
+with a JSON string, so a carriage return or a line break inside the text
+cannot be mistaken for the end of the output. In Rust it is
+`Observation::text`.
 
 ## Reporting a bug
 

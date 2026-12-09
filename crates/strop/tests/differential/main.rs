@@ -300,11 +300,10 @@ fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resu
     let file = dir.join("fixture.txt");
     std::fs::write(&file, text).unwrap();
     let script = dir.join("script.strop");
-    // Text is not in the state JSON: `:w` after the dump (so 'modified'
-    // is observed before the save) writes the buffer into the fixture.
+    // The state JSON carries no text: the `text` directive prints the buffer.
     writeln!(
         std::fs::File::create(&script).unwrap(),
-        "resize 80 23\nkeys {keys}\nsettle 5000\nstate\nkeys <esc>:w<cr>\nsettle 5000"
+        "resize 80 23\nkeys {keys}\nsettle 5000\nstate\ntext"
     )
     .unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_strop"));
@@ -312,8 +311,8 @@ fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resu
     hermetic(&mut command, dir);
     let out = command.output().expect("strop runs");
     if !out.status.success() {
-        // A partial run may already have printed `state` but not written
-        // the observed text. It cannot be compared with the oracle.
+        // A partial run may already have printed `state` but not `text`.
+        // It cannot be compared with the oracle.
         return Err(format!(
             "strop {}: {}",
             out.status,
@@ -331,6 +330,13 @@ fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resu
             )
         })?;
     let v: serde_json::Value = serde_json::from_str(json.trim_start_matches("─── state ")).unwrap();
+    let observed_text: String = serde_json::from_str(
+        stdout
+            .lines()
+            .find_map(|l| l.strip_prefix("─── text "))
+            .expect("no text line"),
+    )
+    .unwrap();
     // Neovim reads a CRLF file as 'fileformat' dos: its lines and
     // registers carry no `\r`. strop keeps the bytes; compare the lines.
     let lines = |text: &str| {
@@ -344,7 +350,7 @@ fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resu
         serde_json::from_value(v["registers"].clone()).unwrap();
     Ok(State {
         text: {
-            let text = lines(&std::fs::read_to_string(&file).unwrap());
+            let text = lines(&observed_text);
             text.strip_suffix('\n').unwrap_or(&text).to_owned()
         },
         line: v["line"].as_u64().unwrap() as usize,
