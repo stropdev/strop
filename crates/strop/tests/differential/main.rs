@@ -34,8 +34,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 mod cmdline;
+mod coverage;
 mod critique;
 mod divergences;
+mod documented;
 mod ex;
 mod generated;
 mod hand;
@@ -82,6 +84,7 @@ fn corpus() -> Vec<Run> {
         vim: OPTIONS,
     }));
     runs.extend(written("keys/", keys::CASES));
+    runs.extend(written("documented/", documented::CASES));
     runs.extend(written("ex/", ex::CASES));
     runs.extend(written("cmdline/", cmdline::CASES));
     runs.extend(generated::cases());
