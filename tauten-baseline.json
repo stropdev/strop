@@ -1556,14 +1556,6 @@
     {
       "id": "TAU-E003",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/ex/complete/paths/mod.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/explain.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
@@ -1588,23 +1580,7 @@
     {
       "id": "TAU-E003",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/filesystem/mod.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/filesystem/reconcile.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_work/mod.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
@@ -1701,14 +1677,6 @@
       "id": "TAU-E003",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/resolution/indentation.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/shell.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
