@@ -247,7 +247,6 @@ impl CompletionContext {
             || self.scope.sources.len() > MAX_COMPLETION_SELECTIONS
             || editor.finishing
             || editor.panes.is_empty()
-            || !editor.config.completion.enabled
             || (!self.invocation.manual() && !editor.config.completion.auto_popup)
             || editor.mode != Mode::Insert
             || editor.input_owner() != InputOwner::Document
@@ -277,8 +276,6 @@ impl CompletionContext {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(super) enum ContextRefusal {
-    #[error("code completion is disabled")]
-    Disabled,
     #[error("automatic completion is disabled; manual completion remains available")]
     AutomaticDisabled,
     #[error("completion belongs to Insert mode in a source buffer")]
@@ -307,9 +304,6 @@ pub(super) fn capture(
     settings_generation: u64,
     previous: Option<&Arc<CompletionScope>>,
 ) -> Result<CompletionContext, ContextRefusal> {
-    if !editor.config.completion.enabled {
-        return Err(ContextRefusal::Disabled);
-    }
     if !invocation.manual() && !editor.config.completion.auto_popup {
         return Err(ContextRefusal::AutomaticDisabled);
     }

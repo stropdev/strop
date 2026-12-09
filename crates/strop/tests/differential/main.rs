@@ -50,8 +50,9 @@ mod windows;
 type Case = (&'static str, &'static str, &'static str);
 
 /// The Neovim options a case runs under unless it says otherwise. Neovim
-/// detects nothing, so strop runs these cases with `indent_detect = false`:
-/// spaces, indent width and tab width 4, whatever the fixture's text shows.
+/// detects nothing, so strop pins these cases with `:tab-size 4` and
+/// `:indent-style spaces`: spaces, indent width and tab width 4, whatever
+/// the fixture's text shows.
 pub const OPTIONS: &str = "shiftwidth=4 tabstop=4 expandtab";
 
 /// One case as the runner sees it; generated cases own their strings.
@@ -294,18 +295,23 @@ fn strop_keys(keys: &str) -> String {
 fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Result<State, String> {
     let keys = strop_keys(keys);
     let crlf = is_crlf(text);
-    if vim == OPTIONS {
-        let config = dir.join("config/strop");
-        std::fs::create_dir_all(&config).unwrap();
-        std::fs::write(config.join("config.toml"), "indent_detect = false\n").unwrap();
-    }
+    // Neovim detects nothing: pin strop's indent as `OPTIONS` states it.
+    let pin = if vim == OPTIONS {
+        "keys :tab-size 4<cr>:indent-style spaces<cr>\n"
+    } else {
+        ""
+    };
     let file = dir.join("fixture.txt");
     std::fs::write(&file, text).unwrap();
     let script = dir.join("script.strop");
     // The state JSON carries no text: the `text` directive prints the buffer.
     writeln!(
         std::fs::File::create(&script).unwrap(),
-        "resize 80 23\nkeys {keys}\nsettle 5000\nstate\ntext"
+        "resize 80 23
+{pin}keys {keys}
+settle 5000
+state
+text"
     )
     .unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_strop"));

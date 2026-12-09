@@ -10,10 +10,9 @@ use strop_kernel::indent::{self, Say, Style, Verdict};
 use strop_syntax::indent_defaults::{IndentDefault, RowStyle};
 
 /// What each index of the `sources` slice is, and the fallback after them.
-const SOURCES: [IndentSource; 5] = [
+const SOURCES: [IndentSource; 4] = [
     IndentSource::Manual,
     IndentSource::Detected,
-    IndentSource::LanguageConfig,
     IndentSource::Language,
     IndentSource::Configured,
 ];
@@ -48,9 +47,8 @@ impl Editor {
 
     /// Indent resolution (indent detection RFC), per property, strongest
     /// first: `:tab-size`/`:indent-style` on the buffer, the file's lines
-    /// (unless `indent_detect` is off or the language's row says not to),
-    /// `[language.<name>]`, the built-in language row, then the flat
-    /// `tab_size`/`indent_style`. Overrides live on the document, so
+    /// (unless the language's row says not to), the built-in language row,
+    /// then `tab_size`/`indent_style`. Overrides live on the document, so
     /// reloads and config refreshes preserve them.
     pub(crate) fn resolve_indent_for(&mut self, document: DocumentId) {
         let Some(doc) = self.docs.get(document) else {
@@ -59,14 +57,13 @@ impl Editor {
         let row =
             strop_syntax::indent_defaults::indent_row(doc.syntax_path(), doc.syntax_language());
         let builtin = row.map_or(IndentDefault::Configured, |row| row.default);
-        let consult = self.config.indent_detect
-            && !matches!(
-                builtin,
-                IndentDefault::Row {
-                    consult_content: false,
-                    ..
-                }
-            );
+        let consult = !matches!(
+            builtin,
+            IndentDefault::Row {
+                consult_content: false,
+                ..
+            }
+        );
         let manual = Say {
             style: doc.indent_override.style.map(IndentStyle::kernel),
             width: doc.indent_override.width.map(columns),
@@ -90,13 +87,6 @@ impl Editor {
             },
             Some(Verdict::Unknown) | None => SILENT,
         };
-        let configured = row
-            .and_then(|row| self.config.language.get(row.name))
-            .map_or(SILENT, |language| Say {
-                style: language.indent_style.map(IndentStyle::kernel),
-                width: language.tab_size.map(columns),
-                tab: language.tab_size.map(columns),
-            });
         let language = match builtin {
             IndentDefault::Row { style, width, .. } => Say {
                 style: Some(match style {
@@ -109,7 +99,7 @@ impl Editor {
             IndentDefault::Configured => SILENT,
         };
         let resolved = indent::resolve(
-            &[manual, detected, configured, language],
+            &[manual, detected, language],
             self.config.indent_style.kernel(),
             columns(self.config.tab_size),
         );

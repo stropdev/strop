@@ -291,22 +291,6 @@ fn place_buffer_cursor(
         editor.view_top(),
         editor.view().hscroll,
     )?;
-    // 0064 §2: while the fade-in runs, the Normal-mode block is
-    // software-painted toward its final appearance and the native
-    // cursor stays hidden; when the window closes the final frame is
-    // exactly the unfaded cursor below. Presentation only.
-    if matches!(editor.mode(), Mode::Normal)
-        && !editor.picker_open()
-        && editor.cmdline_sigil().is_none()
-    {
-        if let Some(progress) = editor.cursor_fade_progress() {
-            let cell = &mut frame.buffer_mut()[at];
-            let fg = cell.fg;
-            cell.set_bg(style::fade_mix(t.base, t.text, progress));
-            cell.set_fg(style::fade_mix(fg, t.base, progress));
-            return Some(at);
-        }
-    }
     place_cursor(frame, cursor, at);
     Some(at)
 }
