@@ -114,6 +114,16 @@ pub const MISSING: &[Missing] = &[
     ),
     missing(
         Where::Ex,
+        &[":set wrap", ":set nowrap", ":set number", ":set tabstop=4"],
+        "soft wrap and every `:set` option except `ro` and `mouse`; long lines scroll sideways",
+    ),
+    missing(
+        Where::Ex,
+        &[":map", ":nmap", ":noremap", ":nnoremap", ":unmap"],
+        "key remapping; the keys are fixed",
+    ),
+    missing(
+        Where::Ex,
         &[":tabs", ":tabdo", ":tabfind", ":tcd"],
         "list tab pages, run a command in each, find into one, a directory per tab page",
     ),
@@ -203,6 +213,27 @@ pub const REASSIGNED: &[Reassigned] = &[
         "insert the character below or above",
         "dismiss or accept the completion menu",
     ),
+];
+
+/// A key that keeps its Neovim meaning and does one more thing, or a
+/// default that differs. Listed so "a difference is a bug" stays true.
+pub struct Difference {
+    pub keys: &'static str,
+    pub neovim: &'static str,
+    pub strop: &'static str,
+}
+
+pub const DIFFERENCES: &[Difference] = &[
+    Difference {
+        keys: "y",
+        neovim: "yanks into the unnamed register only",
+        strop: "also copies to the system clipboard (not `d`, `c`, `x` or a named register; a yank over 1 MB stays in strop)",
+    },
+    Difference {
+        keys: "gb gB",
+        neovim: "unbound",
+        strop: "select the next occurrence of the word or selection, or all of them",
+    },
 ];
 
 /// A search pattern Neovim reads one way and strop another. Search runs

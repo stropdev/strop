@@ -2,7 +2,9 @@
 
 Generated from the command table (`strop compat`).
 `✓` works today; `(soon)` is planned. What Neovim binds and strop
-does not is listed at the end, under Missing and Reassigned.
+does not is listed at the end, under Missing and Reassigned. Where strop
+differs from Neovim on purpose, the difference is listed under Reassigned,
+Deliberate differences or Search patterns; any other difference is a bug.
 
 ## Moving
 
@@ -419,6 +421,8 @@ commands.
 - Visual: `=` `gq` `gw` `zf` — reindent, reflow and fold the selection
 - Insert: `ctrl-v` `ctrl-k` `ctrl-a` — insert a literal key, a digraph, the last inserted text
 - Ex: `:fold` `:mksession` `:digraphs` — folds, session files, digraphs
+- Ex: `:set wrap` `:set nowrap` `:set number` `:set tabstop=4` — soft wrap and every `:set` option except `ro` and `mouse`; long lines scroll sideways
+- Ex: `:map` `:nmap` `:noremap` `:nnoremap` `:unmap` — key remapping; the keys are fixed
 - Ex: `:tabs` `:tabdo` `:tabfind` `:tcd` — list tab pages, run a command in each, find into one, a directory per tab page
 
 ## Reassigned
@@ -436,6 +440,13 @@ Neovim binds these; strop uses the key for something else.
 - Visual: `m` — Neovim: set a mark. strop: the match prefix (`ms` wraps the selection, `mi` `ma` select an object); marks are set with `gm`.
 - Visual: `ctrl-c` — Neovim: leave Visual. strop: toggle comments on the selected lines (`Esc` leaves).
 - Insert: `ctrl-e ctrl-y` — Neovim: insert the character below or above. strop: dismiss or accept the completion menu.
+
+## Deliberate differences
+
+Strop behaves differently here on purpose, with the same keys.
+
+- `y` — Neovim: yanks into the unnamed register only. strop: also copies to the system clipboard (not `d`, `c`, `x` or a named register; a yank over 1 MB stays in strop).
+- `gb gB` — Neovim: unbound. strop: select the next occurrence of the word or selection, or all of them.
 
 ## Search patterns
 

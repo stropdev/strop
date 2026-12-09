@@ -17,7 +17,7 @@
 </div>
 
 **strop** is a modal text editor written in Rust. Its keys are Vim's, checked
-against Neovim key for key by a test suite of about four thousand key
+against Neovim key for key by a test suite of thousands of key
 sequences; [docs/vim-compat.md](docs/vim-compat.md) lists what is there and,
 at the end, what is still missing. There are no plugins to install: finding files, searching
 and replacing across a project, git blame and history, and language servers
@@ -140,8 +140,10 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
   of search hits is one you edit: the changes land in the files.
 - **One binary, nothing to set up.** No plugins, no downloads when it
   runs; languages and themes are built in.
-- **Vim's keys, checked.** Where strop differs from Neovim it is a bug,
-  and a test suite that runs both side by side finds it.
+- **Vim's keys, checked.** A test suite runs strop and Neovim side by side.
+  The few deliberate differences, and what is missing (soft wrap, `:set`
+  options, key remapping), are listed in [docs/vim-compat.md](docs/vim-compat.md);
+  any other difference is a bug.
 
 The [RFC registry](docs/rfcs/README.md) distinguishes design decisions from what landed.
 See [open issues](https://github.com/stropdev/strop/issues) for what is missing and

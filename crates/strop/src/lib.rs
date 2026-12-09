@@ -111,7 +111,14 @@ fn execute(
             configuration.print_knobs();
         }
         cli::Command::Update { check_only } => update::update(check_only)?,
-        cli::Command::Replay { trace } => replay::write_script(&trace, &mut io::stdout().lock())?,
+        cli::Command::Replay { trace } => {
+            // `strop replay --script LOG | head` closes the pipe early;
+            // that is the reader being done, not an error.
+            match replay::write_script(&trace, &mut io::stdout().lock()) {
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
+                other => other?,
+            }
+        }
         cli::Command::ReplayFull { .. } | cli::Command::ExportMetadata { .. } => {
             return Err("replay/export must run outside live startup".into());
         }
@@ -366,7 +373,10 @@ fn print_help() {
                 "strip a recording down to event types, safe to share",
             ),
             ("config", "show the config file and its current values"),
-            ("update", "self-update (--check only checks)"),
+            (
+                "update",
+                "self-update an install.sh install (--check only checks)",
+            ),
             ("compat", "print the list of Vim keys strop supports"),
             ("help", "print this help"),
         ],
@@ -388,6 +398,10 @@ fn print_help() {
             (
                 "    --log[=PATH]",
                 "record this session for a bug report (or STROP_LOG)",
+            ),
+            (
+                "    --log-file PATH",
+                "the same, with the path as its own argument",
             ),
             (
                 "    --log-content",
