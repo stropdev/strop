@@ -245,10 +245,13 @@ pub(super) async fn request_locations(
                 }
                 Ok(None) => Some(Vec::new()),
                 Err(error) => {
-                    let _ = env.tx.send(LspEvent::Note {
-                        context,
-                        text: format!("{} failed: {error}", kind.label()),
-                    });
+                    strop_core::shutdown::send_or_shutdown(
+                        &env.tx,
+                        LspEvent::Note {
+                            context,
+                            text: format!("{} failed: {error}", kind.label()),
+                        },
+                    );
                     return;
                 }
             }
@@ -267,10 +270,13 @@ pub(super) async fn request_locations(
             match socket.request::<req::References>(params).await {
                 Ok(items) => items,
                 Err(error) => {
-                    let _ = env.tx.send(LspEvent::Note {
-                        context,
-                        text: format!("{} failed: {error}", kind.label()),
-                    });
+                    strop_core::shutdown::send_or_shutdown(
+                        &env.tx,
+                        LspEvent::Note {
+                            context,
+                            text: format!("{} failed: {error}", kind.label()),
+                        },
+                    );
                     return;
                 }
             }
@@ -304,28 +310,37 @@ pub(super) async fn request_locations(
         Some(locs) => {
             let (items, dropped) = locations(locs, &env.workspace);
             if items.is_empty() && dropped > 0 {
-                let _ = env.tx.send(LspEvent::Note {
-                    context,
-                    text: format!("no file on {} {}", env.workspace.label(), kind.label()),
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &env.tx,
+                    LspEvent::Note {
+                        context,
+                        text: format!("no file on {} {}", env.workspace.label(), kind.label()),
+                    },
+                );
             } else {
                 let sources = source_lines(&items);
-                let _ = env.tx.send(LspEvent::Locations {
-                    context,
-                    kind,
-                    items,
-                    sources,
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &env.tx,
+                    LspEvent::Locations {
+                        context,
+                        kind,
+                        items,
+                        sources,
+                    },
+                );
             }
         }
         // Ok(None) for references: an explicit empty list.
         None => {
-            let _ = env.tx.send(LspEvent::Locations {
-                context,
-                kind,
-                items: Vec::new(),
-                sources: Vec::new(),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::Locations {
+                    context,
+                    kind,
+                    items: Vec::new(),
+                    sources: Vec::new(),
+                },
+            );
         }
     }
 }

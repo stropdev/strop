@@ -347,11 +347,14 @@ impl WireEnv {
     /// a terminal failure unless we asked to quit.
     fn report_dead(&self, detail: impl std::fmt::Display) {
         if !self.quitting.load(Ordering::Relaxed) {
-            let _ = self.tx.send(LspEvent::Failed {
-                server: self.id,
-                name: self.name.clone(),
-                hint: format!("language-service write failed: {detail} — {}", self.hint),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &self.tx,
+                LspEvent::Failed {
+                    server: self.id,
+                    name: self.name.clone(),
+                    hint: format!("language-service write failed: {detail} — {}", self.hint),
+                },
+            );
         }
     }
 

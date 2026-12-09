@@ -105,7 +105,8 @@ impl Drop for GutterWorker {
         self.sender = None;
         if let Err(mpsc::RecvTimeoutError::Disconnected) = self.done.recv_timeout(JOIN) {
             if let Some(thread) = self.thread.take() {
-                let _ = thread.join();
+                // a panic is recorded as a trace `Panic` event at the join
+                strop_core::shutdown::join_reporting("git-gutter", thread).ok();
             }
         }
     }

@@ -213,8 +213,11 @@ impl SourceWorker {
             Err(error) => {
                 shared.closing.store(true, Ordering::Release);
                 shared.wake.notify_one();
-                let _ = thread.join();
-                return Err(Failure::new(FailureKind::ThreadStart, error.to_string()));
+                let mut message = error.to_string();
+                if let Err(panic) = strop_core::shutdown::join_reporting("picker-source", thread) {
+                    message = format!("{message}; {panic}");
+                }
+                return Err(Failure::new(FailureKind::ThreadStart, message));
             }
         };
         Ok(Self {

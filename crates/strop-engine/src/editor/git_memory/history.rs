@@ -45,7 +45,10 @@ impl Pager {
         };
         if due && !self.rows.is_empty() {
             let page = std::mem::take(&mut self.rows);
-            let _ = self.tx.send(GitJob::LogPage(self.ticket.clone(), page));
+            strop_core::shutdown::send_or_shutdown(
+                &self.tx,
+                GitJob::LogPage(self.ticket.clone(), page),
+            );
             self.last = Some(Instant::now());
         }
     }

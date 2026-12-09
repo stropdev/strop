@@ -168,7 +168,7 @@ impl Pool {
         });
         // a helper that stopped only leaves its chunks to the others
         for helper in self.helpers.iter().take(chunks - 1) {
-            let _ = helper.send(shared.clone());
+            strop_core::shutdown::send_or_shutdown(&helper, shared.clone());
         }
         shared.work();
         let mut left = lock(&shared.left);

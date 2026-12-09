@@ -138,7 +138,7 @@ pub(crate) fn publish(
     {
         return false;
     }
-    let _ = tx.send(PreviewResult { ticket, outcome });
+    strop_core::shutdown::send_or_shutdown(&tx, PreviewResult { ticket, outcome });
     true
 }
 

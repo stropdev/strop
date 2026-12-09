@@ -91,9 +91,13 @@ impl Editor {
         let handle = worker::spawn(
             "remote-destination-write",
             move |outcome| {
-                let _ = tx.send(IoEvent::Remote(RemoteEvent::DestinationWritten(
-                    Completion { ticket, outcome },
-                )));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Remote(RemoteEvent::DestinationWritten(Completion {
+                        ticket,
+                        outcome,
+                    })),
+                );
             },
             move |_| match crate::session::remotes::remember(&root, directory) {
                 Ok(()) => Outcome::Success(()),

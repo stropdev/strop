@@ -165,7 +165,7 @@ impl Editor {
                     keyboard,
                     Some(Palette::for_theme(self.presentation.theme)),
                     move |session| {
-                        let _ = sender.send(session);
+                        strop_core::shutdown::send_or_shutdown(&sender, session);
                     },
                 )
                 .map(|service| {

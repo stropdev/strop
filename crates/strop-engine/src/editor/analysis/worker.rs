@@ -317,7 +317,7 @@ impl Worker {
                     }
                 }
                 drop(slots);
-                let _ = events.send(AnalysisEvent::Stopped);
+                strop_core::shutdown::send_or_shutdown(&events, AnalysisEvent::Stopped);
             })?;
         Ok(Self { sender })
     }

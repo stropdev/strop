@@ -40,9 +40,13 @@ impl Editor {
         let handle = worker::spawn(
             "strop-fs-verify",
             move |outcome| {
-                let _ = tx.send(IoEvent::Filesystem(Box::new(FsEvent::Verified(Box::new(
-                    Completion { ticket, outcome },
-                )))));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Filesystem(Box::new(FsEvent::Verified(Box::new(Completion {
+                        ticket,
+                        outcome,
+                    })))),
+                );
             },
             move |token| match crate::editor::namespace::verify(&local, &client, &receipt, &token) {
                 Ok(result) => Outcome::Success(result),

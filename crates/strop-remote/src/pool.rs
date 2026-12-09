@@ -430,7 +430,7 @@ fn not_connected() -> RemoteError {
 
 fn refuse(job: Job, error: RemoteError) {
     // A gone receiver simply drops the job (and its lease).
-    let _ = job.reply.send(Err(error));
+    strop_core::shutdown::send_or_shutdown(&job.reply, Err(error));
 }
 
 /// Process one job to completion. Connection policy: clean SFTP refusals
@@ -536,7 +536,7 @@ fn dispatch(
                 status.set(SessionState::Disconnected);
                 refuse(job, RemoteError::fault(&remote, fault));
             } else {
-                let _ = job.reply.send(Ok(reply));
+                strop_core::shutdown::send_or_shutdown(&job.reply, Ok(reply));
             }
         }
         Err(mut fault) => {

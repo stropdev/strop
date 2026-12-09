@@ -78,16 +78,22 @@ impl Client {
         let mut state = self.sync.lock();
         if state.ready {
             if self.queue.send(WireJob::Request(request)) == super::queue::Admission::Refused {
-                let _ = self.tx.send(LspEvent::Note {
-                    context,
-                    text: "cancelled — the server's wire queue is full".into(),
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &self.tx,
+                    LspEvent::Note {
+                        context,
+                        text: "cancelled — the server's wire queue is full".into(),
+                    },
+                );
             }
         } else if state.pending_requests.len() >= super::sync::MAX_PENDING_REQUESTS {
-            let _ = self.tx.send(LspEvent::Note {
-                context,
-                text: "cancelled — too many requests pending server startup".into(),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &self.tx,
+                LspEvent::Note {
+                    context,
+                    text: "cancelled — too many requests pending server startup".into(),
+                },
+            );
         } else {
             state.pending_requests.push(request);
         }
@@ -342,11 +348,11 @@ async fn will_rename_files(
             Vec::new()
         }
     };
-    let _ = env.tx.send(LspEvent::WorkspaceEdits { context, edits });
+    strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::WorkspaceEdits { context, edits });
 }
 
 pub(super) fn note(env: &WireEnv, context: ReplyContext, text: String) {
-    let _ = env.tx.send(LspEvent::Note { context, text });
+    strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::Note { context, text });
 }
 
 async fn hover(
@@ -383,7 +389,10 @@ async fn hover(
             if text.is_empty() {
                 note(&env, context, "no hover information at the cursor".into());
             } else {
-                let _ = env.tx.send(LspEvent::HoverText { context, text });
+                strop_core::shutdown::send_or_shutdown(
+                    &env.tx,
+                    LspEvent::HoverText { context, text },
+                );
             }
         }
         Ok(None) => note(&env, context, "no hover information at the cursor".into()),
@@ -424,7 +433,10 @@ async fn goto(
         Ok(Some(response)) => match wire::first_location(response) {
             Some(location) => match wire::to_server_location(location, &env.workspace) {
                 Ok(location) => {
-                    let _ = env.tx.send(LspEvent::GotoLocation { context, location });
+                    strop_core::shutdown::send_or_shutdown(
+                        &env.tx,
+                        LspEvent::GotoLocation { context, location },
+                    );
                 }
                 Err(uri) => note(
                     &env,
@@ -460,7 +472,10 @@ async fn switch_header(env: WireEnv, tdp: lt::TextDocumentPositionParams, contex
                         column: ServerColumn::new(0),
                     },
                 };
-                let _ = env.tx.send(LspEvent::GotoLocation { context, location });
+                strop_core::shutdown::send_or_shutdown(
+                    &env.tx,
+                    LspEvent::GotoLocation { context, location },
+                );
             }
             None => note(
                 &env,
@@ -503,7 +518,7 @@ async fn format(env: WireEnv, uri: lt::Url, context: ReplyContext, tab_width: us
                 .into_iter()
                 .map(wire::server_edit)
                 .collect();
-            let _ = env.tx.send(LspEvent::Edits { context, edits });
+            strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::Edits { context, edits });
         }
         Err(error) => note(&env, context, format!("format failed: {error}")),
     }
@@ -526,7 +541,10 @@ async fn rename(
     match env.socket.request::<lt::request::Rename>(params).await {
         Ok(Some(edit)) => match wire::workspace_edits(&env, edit) {
             Ok(edits) => {
-                let _ = env.tx.send(LspEvent::WorkspaceEdits { context, edits });
+                strop_core::shutdown::send_or_shutdown(
+                    &env.tx,
+                    LspEvent::WorkspaceEdits { context, edits },
+                );
             }
             Err(refusal) => note(
                 &env,
@@ -536,10 +554,13 @@ async fn rename(
         },
         // A null reply is an explicit empty edit set.
         Ok(None) => {
-            let _ = env.tx.send(LspEvent::WorkspaceEdits {
-                context,
-                edits: Vec::new(),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::WorkspaceEdits {
+                    context,
+                    edits: Vec::new(),
+                },
+            );
         }
         Err(error) => note(&env, context, format!("rename failed: {error}")),
     }
@@ -593,14 +614,20 @@ async fn code_actions(env: WireEnv, tdp: lt::TextDocumentPositionParams, context
                     }
                 })
                 .collect();
-            let _ = env.tx.send(LspEvent::ActionList { context, actions });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::ActionList { context, actions },
+            );
         }
         // A null reply is an explicit empty action list.
         Ok(None) => {
-            let _ = env.tx.send(LspEvent::ActionList {
-                context,
-                actions: Vec::new(),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::ActionList {
+                    context,
+                    actions: Vec::new(),
+                },
+            );
         }
         Err(error) => note(&env, context, format!("code action failed: {error}")),
     }

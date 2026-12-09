@@ -195,7 +195,10 @@ impl Editor {
         let handle = worker::spawn(
             "search-review",
             move |outcome| {
-                let _ = tx.send(IoEvent::Review(Box::new(Completion { ticket, outcome })));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Review(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |cancel| prepare(input, &cancel),
         );

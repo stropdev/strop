@@ -129,7 +129,7 @@ impl ResolutionWorker {
                         return;
                     }
                 }
-                let _ = events.send(ResolutionEvent::Stopped);
+                strop_core::shutdown::send_or_shutdown(&events, ResolutionEvent::Stopped);
             })?;
         Ok(Self { sender })
     }

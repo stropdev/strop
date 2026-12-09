@@ -141,10 +141,13 @@ impl Editor {
         let handle = worker::spawn(
             name,
             move |outcome| {
-                let _ = tx.send(make(Completion {
-                    ticket: emit_ticket,
-                    outcome,
-                }));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    make(Completion {
+                        ticket: emit_ticket,
+                        outcome,
+                    }),
+                );
             },
             work,
         );
@@ -181,10 +184,13 @@ impl Editor {
         let tx = self.git_tx.clone();
         let emit_ticket = ticket.clone();
         let prepared = worker::prepare(move |outcome| {
-            let _ = tx.send(GitJob::Hunks(Completion {
-                ticket: emit_ticket,
-                outcome,
-            }));
+            strop_core::shutdown::send_or_shutdown(
+                &tx,
+                GitJob::Hunks(Completion {
+                    ticket: emit_ticket,
+                    outcome,
+                }),
+            );
         });
         let handle = prepared.cancel_handle();
         let queued = self
@@ -219,7 +225,7 @@ impl Editor {
                 partial: None,
             },
         };
-        let _ = self.git_tx.send(make(completion));
+        strop_core::shutdown::send_or_shutdown(&self.git_tx, make(completion));
     }
 
     /// The index moved under every cached diff: a new git view, the

@@ -29,9 +29,13 @@ impl Editor {
         let handle = worker::spawn(
             "strop-fs-prepare",
             move |outcome| {
-                let _ = tx.send(IoEvent::Filesystem(Box::new(FsEvent::Prepared(Box::new(
-                    Completion { ticket, outcome },
-                )))));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Filesystem(Box::new(FsEvent::Prepared(Box::new(Completion {
+                        ticket,
+                        outcome,
+                    })))),
+                );
             },
             work,
         );

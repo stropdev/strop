@@ -48,10 +48,10 @@ impl Editor {
         let handle = worker::spawn(
             "directory-update",
             move |outcome| {
-                let _ = tx.send(IoEvent::DirectoryFilter(Box::new(Completion {
-                    ticket,
-                    outcome,
-                })));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::DirectoryFilter(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |token| {
                 let work = || -> Result<Opened, String> {

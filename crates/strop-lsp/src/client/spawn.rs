@@ -89,14 +89,17 @@ pub(crate) fn client_router(
         );
         if let Some(context) = context {
             let diags = params.diagnostics.iter().map(diag_from_lsp).collect();
-            let _ = st.tx.send(LspEvent::Diagnostics {
-                context,
-                doc: strop_workspace::ResourceLocation {
-                    filesystem: diag_workspace.target(),
-                    path,
+            strop_core::shutdown::send_or_shutdown(
+                &st.tx,
+                LspEvent::Diagnostics {
+                    context,
+                    doc: strop_workspace::ResourceLocation {
+                        filesystem: diag_workspace.target(),
+                        path,
+                    },
+                    diags,
                 },
-                diags,
-            });
+            );
         }
         ControlFlow::Continue(())
     });
@@ -110,11 +113,14 @@ pub(crate) fn client_router(
             serde_json::json!({"service":"lsp","server":st.id,"method":"window/showMessage",
                 "message":strop_trace::preview(&params.message)})
         });
-        let _ = st.tx.send(LspEvent::ServerMessage {
-            server: st.id,
-            name: name.clone(),
-            text: params.message,
-        });
+        strop_core::shutdown::send_or_shutdown(
+            &st.tx,
+            LspEvent::ServerMessage {
+                server: st.id,
+                name: name.clone(),
+                text: params.message,
+            },
+        );
         ControlFlow::Continue(())
     });
     router.notification::<LogMessage>(move |st, params| {
@@ -370,17 +376,23 @@ impl Client {
                         } else {
                             format!("{hint} ({reason})")
                         };
-                        let _ = initializing.tx.send(LspEvent::Failed {
-                            server: id,
-                            name: name.clone(),
-                            hint,
-                        });
+                        strop_core::shutdown::send_or_shutdown(
+                            &initializing.tx,
+                            LspEvent::Failed {
+                                server: id,
+                                name: name.clone(),
+                                hint,
+                            },
+                        );
                         return;
                     }
-                    let _ = initializing.tx.send(LspEvent::Ready {
-                        server: id,
-                        name: name.clone(),
-                    });
+                    strop_core::shutdown::send_or_shutdown(
+                        &initializing.tx,
+                        LspEvent::Ready {
+                            server: id,
+                            name: name.clone(),
+                        },
+                    );
                 }
                 // The connection ended under the handshake: the process
                 // run reports why (spawn failure, exit status, stderr) —
@@ -394,11 +406,14 @@ impl Client {
                         Ok(Err(error)) => format!("initialize refused: {error}"),
                         _ => "initialize timed out".to_string(),
                     };
-                    let _ = initializing.tx.send(LspEvent::Failed {
-                        server: id,
-                        name: name.clone(),
-                        hint: format!("{reason} — {hint}"),
-                    });
+                    strop_core::shutdown::send_or_shutdown(
+                        &initializing.tx,
+                        LspEvent::Failed {
+                            server: id,
+                            name: name.clone(),
+                            hint: format!("{reason} — {hint}"),
+                        },
+                    );
                 }
             }
         });

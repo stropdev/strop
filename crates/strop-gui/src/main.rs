@@ -86,7 +86,7 @@ impl EditorWindow {
             Err(e) => {
                 self.fatal = Some(e);
                 if let Some(tx) = self.tx.take() {
-                    let _ = tx.send(Client::Close);
+                    strop_core::shutdown::send_or_shutdown(&tx, Client::Close);
                 }
                 cx.notify();
             }

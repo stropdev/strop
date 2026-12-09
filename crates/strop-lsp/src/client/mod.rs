@@ -116,7 +116,8 @@ impl Client {
         let Some(handle) = handle else { return };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = handle.join();
+            // a panic is recorded as a trace `Panic` event at the join
+            strop_core::shutdown::join_reporting("lsp-client", handle).ok();
             let _ = tx.send(());
         });
         if rx.recv_timeout(timeout).is_err() {

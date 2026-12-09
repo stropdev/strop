@@ -64,11 +64,14 @@ pub(super) struct Launch {
 
 impl Launch {
     fn fail(&self, reason: String) {
-        let _ = self.tx.send(LspEvent::Failed {
-            server: self.id,
-            name: self.name.clone(),
-            hint: format!("{reason} — {}", self.hint),
-        });
+        strop_core::shutdown::send_or_shutdown(
+            &self.tx,
+            LspEvent::Failed {
+                server: self.id,
+                name: self.name.clone(),
+                hint: format!("{reason} — {}", self.hint),
+            },
+        );
     }
 
     fn cannot_run(&self, reason: &str) -> String {
@@ -222,11 +225,14 @@ pub(super) fn dropped(
 ) -> impl FnMut(usize) + Send + 'static {
     let (tx, name) = (tx.clone(), name.to_owned());
     move |tokens| {
-        let _ = tx.send(LspEvent::NotificationDropped {
-            server,
-            name: name.clone(),
-            tokens,
-        });
+        strop_core::shutdown::send_or_shutdown(
+            &tx,
+            LspEvent::NotificationDropped {
+                server,
+                name: name.clone(),
+                tokens,
+            },
+        );
     }
 }
 

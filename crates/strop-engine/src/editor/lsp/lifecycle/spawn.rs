@@ -104,7 +104,7 @@ impl Editor {
                         ..cancelled
                     },
                 };
-                let _ = done.send(record);
+                strop_core::shutdown::send_or_shutdown(&done, record);
             },
             move |token| match attach::discover(input, &token) {
                 Some(record) => strop_core::worker::Outcome::Success(record),
