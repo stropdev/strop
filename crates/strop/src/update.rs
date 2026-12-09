@@ -334,7 +334,8 @@ fn extract_archive(
         let flags = std::ffi::OsStr::new(if verbose { "-tvzf" } else { "-tzf" });
         let listing = run_tool("tar", &[flags, archive])
             .map_err(|error| format!("read release archive: {error}"))?;
-        String::from_utf8(listing).map_err(|_| "release archive has a non-UTF-8 path".to_string())
+        String::from_utf8(listing)
+            .map_err(|error| format!("release archive has a non-UTF-8 path: {error}"))
     };
     let names = list(false)?;
     // The verbose listing starts every line with the entry's type letter.
