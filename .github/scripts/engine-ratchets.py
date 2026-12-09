@@ -14,8 +14,9 @@ it. Each is a constant below that may only go down:
                  (moved here from `ratchet_tests.rs`: tests don't test source text)
 
 A number that grows fails. A number that shrank must be lowered in the same
-change (so the ratchet only turns one way); the cycle's line count has a
-tolerance, because every edit inside the cycle moves it. Nothing here reduces a
+change (so the ratchet only turns one way). The cycle's line count is advisory:
+it is printed and warned on when it grows, but never fails, because every edit
+inside the cycle moves it. Nothing here reduces a
 number: that is the work of milestone "Foundation 4: one path".
 
 Graph model. Nodes are the crate's top-level modules, except `editor`, which is
@@ -35,8 +36,9 @@ from pathlib import Path
 
 # --- the ratchets: lower them, never raise them --------------------------------
 CYCLE_MODULES = 41
-CYCLE_LINES = 53274
-CYCLE_LINES_TOLERANCE = 250
+# Advisory: printed and warned on growth, never blocking (it moves with every
+# unrelated edit inside the cycle). Refresh it with --report when convenient.
+CYCLE_LINES = 53234
 CYCLE_MEMBERS: list[str] = [
     "editor",
     "editor::actions",
@@ -82,8 +84,8 @@ CYCLE_MEMBERS: list[str] = [
 ]
 LONG_FUNCTIONS = 134
 LONG_FUNCTION_LINES = 100
-PANIC_SITES = 20  # unwrap() / expect( / panic!
-UNREACHABLE_SITES = 17
+PANIC_SITES = 19  # unwrap() / expect( / panic!
+UNREACHABLE_SITES = 16
 EDITOR_FIELDS = 104
 EDITOR_IMPL_BLOCKS = 151
 # ---------------------------------------------------------------------------------
@@ -474,10 +476,6 @@ def check(m: dict) -> list[str]:
     left = sorted(set(CYCLE_MEMBERS) - set(m["scc"]))
     if left:
         errors.append(f"modules left the cycle: remove {left} from CYCLE_MEMBERS in this change")
-    if m["scc_lines"] > CYCLE_LINES:
-        errors.append(f"module cycle grew to {m['scc_lines']} lines (ratchet {CYCLE_LINES})")
-    elif m["scc_lines"] < CYCLE_LINES - CYCLE_LINES_TOLERANCE:
-        errors.append(f"module cycle shrank to {m['scc_lines']} lines: lower CYCLE_LINES from {CYCLE_LINES}")
     ratchet("functions over %d lines" % LONG_FUNCTION_LINES, len(m["long"]), LONG_FUNCTIONS, "split the function instead of raising the constant")
     ratchet("production unwrap/expect/panic! sites", m["panics"], PANIC_SITES, "return an error instead")
     ratchet("production unreachable! sites", m["unreachable"], UNREACHABLE_SITES, "make the case unrepresentable or return an error")
@@ -542,6 +540,12 @@ def main() -> int:
             print(f"  long: {name} {length} lines at {rel}:{line}")
         return 0
     errors = check(m)
+    if m["scc_lines"] > CYCLE_LINES:
+        print(
+            f"warning: module cycle grew to {m['scc_lines']} lines (advisory {CYCLE_LINES}); "
+            "not blocking, but the cycle should not get bigger",
+            file=sys.stderr,
+        )
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
     if not errors:
