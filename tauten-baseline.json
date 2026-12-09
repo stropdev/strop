@@ -1508,14 +1508,6 @@
     {
       "id": "TAU-E003",
       "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/chrome.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
       "file": "crates/strop/src/terminal.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
@@ -2733,14 +2725,6 @@
       "id": "TAU-M001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/picker/mod.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/open.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 1
@@ -7387,14 +7371,6 @@
     },
     {
       "id": "TAU-P001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/picker/mod.rs",
-      "source": "clippy::expect_used",
-      "message": "used `expect()` on an `Option` value",
-      "count": 1
-    },
-    {
-      "id": "TAU-P001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/analysis/mod.rs",
       "source": "clippy::expect_used",
@@ -7624,14 +7600,6 @@
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
       "count": 2
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/open.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 6
     },
     {
       "id": "TAU-P002",
@@ -10016,86 +9984,6 @@
       "source": "clippy::undocumented_unsafe_blocks",
       "message": "unsafe block missing a safety comment",
       "count": 3
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/chrome.rs",
-      "source": "clippy::allow_attributes",
-      "message": "#[allow] attribute found",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/chrome.rs",
-      "source": "clippy::allow_attributes_without_reason",
-      "message": "`allow` attribute without specifying a reason",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/content.rs",
-      "source": "clippy::allow_attributes",
-      "message": "#[allow] attribute found",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/content.rs",
-      "source": "clippy::allow_attributes_without_reason",
-      "message": "`allow` attribute without specifying a reason",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/rows/collection.rs",
-      "source": "clippy::allow_attributes",
-      "message": "#[allow] attribute found",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/buffer/rows/collection.rs",
-      "source": "clippy::allow_attributes_without_reason",
-      "message": "`allow` attribute without specifying a reason",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/picker/preview.rs",
-      "source": "clippy::allow_attributes",
-      "message": "#[allow] attribute found",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/picker/preview.rs",
-      "source": "clippy::allow_attributes_without_reason",
-      "message": "`allow` attribute without specifying a reason",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/picker/rows/search.rs",
-      "source": "clippy::allow_attributes",
-      "message": "#[allow] attribute found",
-      "count": 1
-    },
-    {
-      "id": "TAU-X001",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/render/picker/rows/search.rs",
-      "source": "clippy::allow_attributes_without_reason",
-      "message": "`allow` attribute without specifying a reason",
-      "count": 1
     },
     {
       "id": "TAU-X001",
