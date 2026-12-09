@@ -17,6 +17,7 @@ mod attributes;
 mod guard;
 pub mod local;
 pub mod notify;
+mod rewrite;
 mod stage;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ pub mod workspace_manifest;
 pub use guard::reserved as is_protocol_path;
 pub use listing::{assemble, list, parent, ListedDirectory, ObservedEntry};
 pub use observation::observe;
+pub use rewrite::rewrite;
 use strop_workspace::operation::{FsFailure, FsFailureKind};
 
 pub(crate) fn failure(kind: FsFailureKind, detail: impl Into<String>) -> FsFailure {
