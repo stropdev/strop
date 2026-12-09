@@ -2,7 +2,7 @@
 //! `Ctrl-D`, `Ctrl-O`, and Replace mode (`R`).
 
 use strop_core::frontend_input::Key;
-use strop_core::id::ByteOffset;
+use strop_core::id::{ByteOffset, DisplayColumn};
 use strop_core::Range;
 
 use crate::editor::structural_indent::Edit;
@@ -26,8 +26,8 @@ pub(crate) struct InsertKeys {
 /// `Ctrl-O` waiting for its one Normal command.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct OneCommand {
-    /// The cursor stood past the line's last character.
-    at_line_end: bool,
+    /// The line the cursor stood past the last character of, if it did.
+    at_line_end: Option<usize>,
     /// The `Ctrl-O` key itself has passed.
     armed: bool,
 }
@@ -162,13 +162,16 @@ pub(crate) fn insert_shift(editor: &mut Editor, right: bool) {
 
 /// `Ctrl-O`: one Normal-mode command, then back to Insert.
 pub(crate) fn insert_one_command(editor: &mut Editor) {
-    let line_end = editor.buf().line_end(editor.buf().line_of(editor.head()));
+    let line = editor.buf().line_of(editor.head());
     editor.insert_keys.one_command = Some(OneCommand {
-        at_line_end: editor.head() >= line_end,
+        at_line_end: (editor.head() >= editor.buf().line_end(line)).then_some(line),
         armed: false,
     });
     editor.mode = Mode::Normal;
+    // stepping back onto the last character keeps the wanted column
+    let wanted = editor.view().desired_column;
     editor.clamp_cursor();
+    editor.view_mut().desired_column = wanted;
 }
 
 /// After a key in Normal mode: if it completed the one command
@@ -183,6 +186,8 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
         return;
     }
     let at_end = one.at_line_end;
+    // Vim: `$` (and any motion after it) wants the end of the line
+    let wants_end = editor.view().desired_column == Some(DisplayColumn::new(usize::MAX));
     if editor.mode == Mode::Insert {
         editor.insert_keys.one_command = None;
         return;
@@ -195,11 +200,20 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
     // resumes as a new insert, with a fresh origin (vim's Insstart)
     editor.insert_keys.origin = None;
     editor.mode = Mode::Insert;
-    let line_end = editor.buf().line_end(editor.buf().line_of(editor.head()));
-    // the cursor stood past the last character: it goes back there
+    let line = editor.buf().line_of(editor.head());
+    let line_end = editor.buf().line_end(line);
+    // the cursor stood past the last character of this line, or the
+    // command asked for the line's end: it goes past the last character
     // if the command left it on that character
-    if at_end && editor.buf().ceil_boundary(editor.head() + 1) >= line_end {
+    let past_end = at_end == Some(line) || wants_end;
+    if past_end
+        && editor.head() < line_end
+        && editor.buf().ceil_boundary(editor.head() + 1) >= line_end
+    {
+        let wanted = editor.view().desired_column;
         editor.set_head(line_end);
+        // a wanted line end stays wanted for the next `Ctrl-O j`
+        editor.view_mut().desired_column = wanted;
     }
 }
 

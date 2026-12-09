@@ -140,6 +140,18 @@ pub const CASES: &[Case] = &[
     ("gv after an edit inside", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVjj<esc>3GddggjgvD"),
     ("gi after a line is added above", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GAZ<esc>ggyyPgggiQ<esc>"),
     ("gi after an edit below", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GAZ<esc>GddgggiQ<esc>"),
+    // Ctrl-O from Insert: the caret may rest past the last character
+    ("insert ctrl-o dollar", "hello\n", "i<c-o>$X<esc>"),
+    ("insert ctrl-o dollar on a longer line", "hello world\nnext\n", "wi<c-o>$X<esc>"),
+    ("insert ctrl-o dollar then j", "hello\nworld wide\n", "i<c-o>$<c-o>jX<esc>"),
+    ("insert ctrl-o e at the end of a line", "one two\nthree\n", "wi<c-o>eX<esc>"),
+    ("insert ctrl-o w at the end of a line", "one two\nthree\n", "wi<c-o>wX<esc>"),
+    ("insert ctrl-o counted dollar", "one\ntwo\nthree\n", "i<c-o>2$X<esc>"),
+    ("insert ctrl-o after A stays at the end", "abc\n", "A<c-o>0<c-o>$X<esc>"),
+    ("insert ctrl-o l at the end of a line", "abc\ndef\n", "A<c-o>lX<esc>"),
+    ("insert ctrl-o h from the end of a line", "abc\ndef\n", "A<c-o>hX<esc>"),
+    ("insert ctrl-o 0 from the end of a line", "abc\ndef\n", "A<c-o>0X<esc>"),
+    ("insert ctrl-o dollar on an empty line", "\nabc\n", "i<c-o>$X<esc>"),
     // two Escapes in a row are two Escapes, never Alt-Esc (B4)
     ("double escape leaves insert and stays in normal", "abc\n", "ix<esc><esc>x"),
 ];
