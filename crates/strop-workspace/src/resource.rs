@@ -101,7 +101,7 @@ impl ResourceLocation {
         let path = crate::directory::display_path(&self.path);
         match &self.filesystem {
             Filesystem::Local => path,
-            other => format!("{}{path}", other.label()),
+            other @ Filesystem::Remote(_) => format!("{}{path}", other.label()),
         }
     }
 
@@ -110,7 +110,7 @@ impl ResourceLocation {
     pub fn local_path(&self) -> Option<&std::path::Path> {
         match &self.filesystem {
             Filesystem::Local => Some(&self.path),
-            _ => None,
+            Filesystem::Remote(_) => None,
         }
     }
 }

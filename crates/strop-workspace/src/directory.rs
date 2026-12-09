@@ -43,7 +43,6 @@ impl<'de> serde::Deserialize<'de> for EntryName {
 /// Lossless display: valid Unicode remains readable; controls, backslashes and
 /// invalid native bytes have distinct visible spellings. This is not an input URI.
 pub fn display_path(path: &Path) -> String {
-    use std::fmt::Write as _;
     let mut out = String::new();
     for chunk in path.as_os_str().as_encoded_bytes().utf8_chunks() {
         for character in chunk.valid().chars() {
@@ -56,13 +55,13 @@ pub fn display_path(path: &Path) -> String {
                     if value.is_control()
                         || matches!(value, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') =>
                 {
-                    let _ = write!(out, "\\u{{{:X}}}", value as u32);
+                    out.push_str(&format!("\\u{{{:X}}}", value as u32));
                 }
                 value => out.push(value),
             }
         }
         for byte in chunk.invalid() {
-            let _ = write!(out, "\\x{byte:02X}");
+            out.push_str(&format!("\\x{byte:02X}"));
         }
     }
     out

@@ -30,7 +30,7 @@ order = [
     "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
-clean = ["strop-kernel", "strop-bridge", "strop-grammar"]
+clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
 
