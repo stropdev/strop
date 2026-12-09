@@ -381,13 +381,14 @@ pub struct BlockRect {
 }
 
 impl Editor {
-    /// Test fixtures only: rooted at the process directory. The engine
-    /// does not read the environment in production, so a frontend passes
-    /// its directory to [`Editor::new_in`].
+    /// Test fixtures only: an editor rooted at a fixed, nonexistent
+    /// project directory, so a fixture never walks or probes the real
+    /// one. Fixtures that need a real directory call [`Editor::new_in`];
+    /// frontends pass theirs the same way (the engine does not read the
+    /// process environment).
     #[cfg(any(test, feature = "test-support"))]
     pub fn new(buf: Buffer) -> Self {
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        Self::new_in(buf, cwd)
+        Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.
