@@ -13,9 +13,12 @@ services:
       context: .
       dockerfile: Dockerfile
       target: test
+      args:
+        # One or more of: lint unit differential loom (.github/scripts/gate.sh).
+        LANES: ${LANES:-lint unit differential loom}
     # The gate runs at image-build time (RUN steps); if the image
     # exists, the gate passed. The command is just a confirmation.
-    command: 'echo "gate passed: fmt + clippy -D warnings + cargo test + loom"'
+    command: 'echo "gate passed: ${LANES:-lint unit differential loom}"'
 
   # The editor over a real sshd inside a Python-free image; the full test
   # image intentionally has python3 for other integration suites.

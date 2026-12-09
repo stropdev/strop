@@ -1,0 +1,46 @@
+#!/bin/sh
+# The blocking test gate, by lane (#492). The Dockerfile `test` stage runs the
+# lanes named in LANES. Locally all four run in order; CI runs each lane in
+# its own job, in parallel. A lane is one cargo build profile:
+#   lint          fmt and clippy -D warnings
+#   unit          every workspace test except the Neovim differential
+#   differential  the Neovim differential (one #[test], about 200 s)
+#   loom          the Loom campaign over the shipped synchronization seams
+# A Loom name filter matching nothing passes silently, so the lane counts the
+# campaigns it selects and refuses any number but LOOM_TESTS: a renamed or
+# cfg'd-out campaign fails, and a new one is counted by bumping the number.
+set -eu
+: "${LOOM_TESTS:?}"
+test_env() {
+    STROP_DIFF_TMPDIR=/tmp/strop-differential STROP_REQUIRE_SSH_TESTS=1 \
+        STROP_REQUIRE_NVIM=1 STROP_JOBS_BUDGET_MS=300000 "$@"
+}
+for lane in "$@"; do
+    echo "== gate lane: $lane"
+    case "$lane" in
+        lint)
+            cargo fmt --check
+            cargo clippy --locked --workspace --all-targets -- -D warnings
+            ;;
+        unit)
+            test_env cargo test --locked --workspace -- --skip differential_vs_nvim
+            ;;
+        differential)
+            test_env cargo test --locked -p strop-editor --test differential
+            ;;
+        loom)
+            export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"
+            found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp loom -- --list \
+                | grep -c ': test$' || true)
+            if [ "$found" -ne "$LOOM_TESTS" ]; then
+                echo "Loom lane matched $found tests, expected $LOOM_TESTS" >&2
+                exit 1
+            fi
+            cargo test --locked -p strop-core -p strop-engine -p strop-lsp loom
+            ;;
+        *)
+            echo "unknown gate lane: $lane" >&2
+            exit 2
+            ;;
+    esac
+done
