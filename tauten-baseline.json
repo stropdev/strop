@@ -1331,30 +1331,6 @@
     },
     {
       "id": "TAU-E001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/atoms.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/classes.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/lower.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
       "crate": "strop-lsp",
       "file": "crates/strop-lsp/src/client/api.rs",
       "source": "clippy::map_err_ignore",
@@ -3136,38 +3112,6 @@
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/parse.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/atoms.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/lower.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 2
     },
     {
       "id": "TAU-M001",
@@ -6967,7 +6911,7 @@
       "file": "crates/strop-grammar/src/resolve/objects.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 7
+      "count": 4
     },
     {
       "id": "TAU-N002",
@@ -7683,14 +7627,6 @@
     },
     {
       "id": "TAU-P001",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/resolve/objects.rs",
-      "source": "clippy::expect_used",
-      "message": "used `expect()` on a `Result` value",
-      "count": 3
-    },
-    {
-      "id": "TAU-P001",
       "crate": "strop-picker",
       "file": "crates/strop-picker/src/query/lexer.rs",
       "source": "clippy::unwrap_used",
@@ -7893,14 +7829,6 @@
       "id": "TAU-P002",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/session.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-grammar",
-      "file": "crates/strop-grammar/src/query/parse/atoms.rs",
       "source": "clippy::unreachable",
       "message": "usage of the `unreachable!` macro",
       "count": 1

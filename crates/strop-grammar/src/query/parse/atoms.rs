@@ -71,7 +71,19 @@ impl Parser<'_> {
             Node::Any { nl } => *nl,
             Node::Break => true,
             Node::Rep { node, .. } => Self::is_break_atom(node),
-            _ => false,
+            Node::Seq(_)
+            | Node::Alt(_)
+            | Node::Group { .. }
+            | Node::PrefixOpt(_)
+            | Node::Literal(_)
+            | Node::LineStart
+            | Node::LineEnd
+            | Node::BufStart
+            | Node::BufEnd
+            | Node::WordStart
+            | Node::WordEnd
+            | Node::SetStart
+            | Node::SetEnd => false,
         }
     }
 
@@ -270,7 +282,8 @@ impl Parser<'_> {
                 }
                 v
             }
-            _ => unreachable!("kind filtered by caller"),
+            // The caller passes only the four type letters above.
+            _ => return Err(QueryError::BadCharCode { at }),
         };
         let ch = char::from_u32(n).ok_or(QueryError::BadCharCode { at })?;
         Ok(Node::Literal(ch.to_string().into_bytes()))
@@ -474,10 +487,13 @@ impl Parser<'_> {
         }
         // unknown escape: the literal char that followed the backslash
         // (vim's rule: `a\qb` matches "aqb" — corpus-pinned)
-        let ch = self.char_at(at + 1).map_err(|_| QueryError::Unsupported {
-            construct: "invalid UTF-8 in pattern",
-            at,
-        })?;
+        // The refusal points at the backslash, not at the bad byte after it.
+        let ch = self
+            .char_at(at + 1)
+            .map_err(|InvalidUtf8 { .. }| QueryError::Unsupported {
+                construct: "invalid UTF-8 in pattern",
+                at,
+            })?;
         self.at = at + 1 + ch.len_utf8();
         Ok(Node::Literal(ch.to_string().into_bytes()))
     }
