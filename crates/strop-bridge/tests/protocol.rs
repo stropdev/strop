@@ -123,3 +123,97 @@ fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
     assert_eq!(resized.rows.len(), 2);
     assert!(flow.acknowledge(resized.seq + 1).is_err());
 }
+/// A JSON string whose encoded payload (quotes included) is exactly `payload` bytes.
+fn text_of_payload(payload: usize) -> String {
+    "a".repeat(payload - 2)
+}
+#[test]
+fn a_payload_of_exactly_the_limit_is_accepted_and_one_more_byte_is_refused() {
+    let packet = encode(&text_of_payload(MAX_PAYLOAD)).unwrap();
+    assert_eq!(packet.len(), MAX_PAYLOAD + 4);
+    let back = receive::<String>(&mut packet.as_slice()).unwrap().unwrap();
+    assert_eq!(back.len(), MAX_PAYLOAD - 2);
+    assert_eq!(
+        encode(&text_of_payload(MAX_PAYLOAD + 1))
+            .unwrap_err()
+            .kind(),
+        ErrorKind::FileTooLarge
+    );
+    // The receiver applies the same limit to the header alone, before reading any payload.
+    let header = |len: usize| (len as u32).to_le_bytes();
+    assert_eq!(
+        receive::<String>(&mut &header(MAX_PAYLOAD + 1)[..])
+            .unwrap_err()
+            .kind(),
+        ErrorKind::FileTooLarge
+    );
+    // At the limit the header is accepted, so a missing payload is a truncation instead.
+    assert_eq!(
+        receive::<String>(&mut &header(MAX_PAYLOAD)[..])
+            .unwrap_err()
+            .kind(),
+        ErrorKind::UnexpectedEof
+    );
+}
+/// Fails with `kind` on the first `failures` reads, then serves `data`.
+struct Flaky<'a> {
+    kind: ErrorKind,
+    failures: usize,
+    data: &'a [u8],
+}
+impl std::io::Read for Flaky<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.failures > 0 {
+            self.failures -= 1;
+            return Err(self.kind.into());
+        }
+        self.data.read(buf)
+    }
+}
+#[test]
+fn an_interrupted_read_is_retried_and_any_other_error_is_surfaced() {
+    let packet = encode(&Client::Close).unwrap();
+    let mut reader = Flaky {
+        kind: ErrorKind::Interrupted,
+        failures: 3,
+        data: &packet,
+    };
+    assert_eq!(receive::<Client>(&mut reader).unwrap(), Some(Client::Close));
+    let mut reader = Flaky {
+        kind: ErrorKind::BrokenPipe,
+        failures: 1,
+        data: &packet,
+    };
+    assert_eq!(
+        receive::<Client>(&mut reader).unwrap_err().kind(),
+        ErrorKind::BrokenPipe
+    );
+}
+#[derive(Default)]
+struct Sink {
+    bytes: Vec<u8>,
+    flushed_after: Option<usize>,
+}
+impl std::io::Write for Sink {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.bytes.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.flushed_after = Some(self.bytes.len());
+        Ok(())
+    }
+}
+#[test]
+fn send_writes_the_exact_packet_then_flushes() {
+    let mut sink = Sink::default();
+    send(&mut sink, &Client::Focus(true)).unwrap();
+    let packet = encode(&Client::Focus(true)).unwrap();
+    assert_eq!(sink.bytes, packet);
+    assert_eq!(sink.flushed_after, Some(packet.len()));
+    // An oversize message writes nothing at all.
+    let mut sink = Sink::default();
+    let err = send(&mut sink, &text_of_payload(MAX_PAYLOAD + 1)).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::FileTooLarge);
+    assert!(sink.bytes.is_empty() && sink.flushed_after.is_none());
+}
