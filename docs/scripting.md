@@ -82,7 +82,8 @@ environment does the same as `--log=PATH`.
 running any command, and prints the state it ends in. It needs a complete
 log made with `--log-content`, and the strop version that made it; a
 version that records differently refuses the log and asks you to record
-again. `strop replay --script` is different. It gives you the keys as a
+again (logs made by 0.81 or earlier fail with `replay documents diverged`).
+`strop replay --script` is different. It gives you the keys as a
 script. Running that script really does run the commands again, and a
 language server may answer differently, so read it first. From a log made
 without `--log-content` the script has the keys but not the file text; run
