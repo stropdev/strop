@@ -12,10 +12,28 @@ use strop_kernel::viewport;
 use super::{Editor, Mode};
 
 impl Editor {
-    /// Half-page scroll (vim ctrl-d/ctrl-u): the cursor moves with the
-    /// view so its screen row holds.
+    /// Half-page scroll (vim ctrl-d/ctrl-u).
     pub(crate) fn scroll_half_page(&mut self, down: bool) {
-        self.scroll_by(self.view_rows().max(2) / 2, down);
+        self.scroll_window(self.view_rows().max(2) / 2, down);
+    }
+
+    /// `Ctrl-D` / `Ctrl-U` by `rows`: the window and the cursor both move
+    /// `rows` lines, so the cursor keeps its screen row. Down, the window
+    /// stops once the last line is at its bottom and the cursor goes on
+    /// alone; up, the window stops at the first line and the cursor goes on.
+    fn scroll_window(&mut self, rows: usize, down: bool) {
+        let height = self.view_rows();
+        let last = self.buf().last_content_line();
+        let top = self.view_top();
+        let line = self.buf().line_of(self.head());
+        let (top, line) = if down {
+            let furthest = (last + 1).saturating_sub(height);
+            ((top + rows).min(furthest).max(top), (line + rows).min(last))
+        } else {
+            (top.saturating_sub(rows), line.saturating_sub(rows))
+        };
+        self.view_mut().view_top = top;
+        self.move_to_line_keeping_column(line);
     }
 
     /// Full-page scroll (vim ctrl-f/ctrl-b).
@@ -115,6 +133,10 @@ impl Editor {
         } else {
             line.saturating_sub(rows)
         };
+        self.move_to_line_keeping_column(line);
+    }
+
+    fn move_to_line_keeping_column(&mut self, line: usize) {
         let col = self.buf().col_of(self.head());
         let start = self.buf().line_start(line);
         let end = self.buf().line_end(line);
@@ -162,7 +184,7 @@ impl Editor {
                 .byte_at(p)
                 .is_some_and(|b| b == b' ' || b == b'\t')
         {
-            p += 1;
+            p = p.saturating_add(1);
         }
         let target = p.min(e);
         if target != self.head() {
@@ -176,8 +198,8 @@ impl Editor {
     pub(crate) fn scroll_counted(&mut self, which: char, n: usize) {
         let counted = n > 1;
         match (which, counted) {
-            ('d', true) => self.scroll_by(n, true),
-            ('u', true) => self.scroll_by(n, false),
+            ('d', true) => self.scroll_window(n, true),
+            ('u', true) => self.scroll_window(n, false),
             ('d', false) => self.scroll_half_page(true),
             ('u', false) => self.scroll_half_page(false),
             ('f', _) => self.scroll_full_page(true),
@@ -258,7 +280,7 @@ impl Editor {
             }
             Some((i, _)) => {
                 if back {
-                    (i + 1).min(positions.len() - 1)
+                    i.saturating_add(1).min(positions.len().saturating_sub(1))
                 } else {
                     i.saturating_sub(1)
                 }

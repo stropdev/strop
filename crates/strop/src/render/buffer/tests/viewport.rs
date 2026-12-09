@@ -572,3 +572,58 @@ fn cursor_fade_paints_the_block_then_restores_the_unfaded_cursor() {
     assert_eq!(terminal.backend().buffer()[caret], unfaded);
     terminal.backend_mut().assert_cursor_position(caret);
 }
+
+/// The first visible text row and the cursor's screen row after painting.
+fn top_and_cursor_row(
+    editor: &mut Editor,
+    terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>,
+) -> (String, u16) {
+    terminal
+        .draw(|frame| crate::render::paint(editor, frame))
+        .unwrap();
+    let first = row_symbols(terminal.backend().buffer(), 0, 0, 38).concat();
+    let first = first.split_whitespace().last().unwrap().to_string();
+    (first, terminal.get_cursor_position().unwrap().y)
+}
+
+#[test]
+fn half_page_scroll_moves_the_window_and_the_cursor_together() {
+    // Expected values come from Neovim 0.12 with a 20-row window over a
+    // 200-line file ("line 001" ..): top line / cursor line after each key.
+    let text: String = (1..=200).map(|i| format!("line {i:03}\n")).collect();
+    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut terminal = viewport_terminal(40, 21);
+    let mut after = |e: &mut Editor, keys: &str| {
+        e.feed_text(keys);
+        top_and_cursor_row(e, &mut terminal)
+    };
+    assert_eq!(after(&mut e, ""), ("001".into(), 0));
+    // Ctrl-d, Ctrl-d, Ctrl-u, 5 Ctrl-d: top 11 / 21 / 11 / 16, cursor on top
+    for (keys, top) in [("<c-d>", "011"), ("<c-d>", "021"), ("<c-u>", "011")] {
+        assert_eq!(after(&mut e, keys), (top.into(), 0), "{keys}");
+    }
+    assert_eq!(after(&mut e, "5<c-d>"), ("016".into(), 0));
+}
+
+#[test]
+fn half_page_scroll_at_the_end_moves_only_the_cursor() {
+    // Neovim: from top 170: Ctrl-d gives top 180 / cursor 180, then the
+    // last line is at the bottom: top 181 / cursor 190, top 181 / cursor
+    // 200; Ctrl-u gives top 171 / cursor 190 (screen rows 0, 9, 19, 19).
+    let text: String = (1..=200).map(|i| format!("line {i:03}\n")).collect();
+    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut terminal = viewport_terminal(40, 21);
+    top_and_cursor_row(&mut e, &mut terminal);
+    e.feed_text("170Gzt");
+    assert_eq!(top_and_cursor_row(&mut e, &mut terminal), ("170".into(), 0));
+    for (keys, top, row) in [
+        ("<c-d>", "180", 0),
+        ("<c-d>", "181", 9),
+        ("<c-d>", "181", 19),
+        ("<c-u>", "171", 19),
+    ] {
+        e.feed_text(keys);
+        let seen = top_and_cursor_row(&mut e, &mut terminal);
+        assert_eq!(seen, (top.into(), row), "{keys}");
+    }
+}
