@@ -77,7 +77,9 @@ pub(super) fn lower(
     }
     let regex = Regex::builder()
         .build_many_from_hir(&[Hir::concat(parts)])
-        .map_err(|_| QueryError::TooComplex)?;
+        // Built from an already-validated Hir, the only failure is the size
+        // limit: that is the typed refusal `TooComplex`.
+        .map_err(|_size_limit| QueryError::TooComplex)?;
     Ok(Program {
         regex,
         groups,
@@ -95,7 +97,19 @@ fn final_dollar(node: &Node) -> bool {
         Node::Seq(items) => items.last().is_some_and(final_dollar),
         Node::Alt(branches) => branches.iter().any(final_dollar),
         Node::Group { node, .. } => final_dollar(node),
-        _ => false,
+        Node::Rep { .. }
+        | Node::PrefixOpt(_)
+        | Node::Literal(_)
+        | Node::Set(_)
+        | Node::Any { .. }
+        | Node::Break
+        | Node::LineStart
+        | Node::BufStart
+        | Node::BufEnd
+        | Node::WordStart
+        | Node::WordEnd
+        | Node::SetStart
+        | Node::SetEnd => false,
     }
 }
 
@@ -110,7 +124,16 @@ fn markers(node: &Node, zs: &mut bool, ze: &mut bool) {
         Node::Rep { node, .. } | Node::Group { node, .. } => markers(node, zs, ze),
         Node::SetStart => *zs = true,
         Node::SetEnd => *ze = true,
-        _ => {}
+        Node::Literal(_)
+        | Node::Set(_)
+        | Node::Any { .. }
+        | Node::Break
+        | Node::LineStart
+        | Node::LineEnd
+        | Node::BufStart
+        | Node::BufEnd
+        | Node::WordStart
+        | Node::WordEnd => {}
     }
 }
 

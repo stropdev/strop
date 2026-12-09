@@ -81,7 +81,7 @@ impl Parser<'_> {
         }
         let ch = self
             .char_at(self.at)
-            .map_err(|_| QueryError::BadClass { at })?;
+            .map_err(|InvalidUtf8 { .. }| QueryError::BadClass { at })?;
         self.at += ch.len_utf8();
         Ok(ch as u32)
     }

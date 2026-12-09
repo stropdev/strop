@@ -81,6 +81,20 @@ enum Node {
     SetEnd,
 }
 
+/// The pattern holds no whole UTF-8 character at byte `at`.
+struct InvalidUtf8 {
+    at: usize,
+}
+
+impl From<InvalidUtf8> for QueryError {
+    fn from(error: InvalidUtf8) -> Self {
+        QueryError::Unsupported {
+            construct: "invalid UTF-8 in pattern",
+            at: error.at,
+        }
+    }
+}
+
 // ------------------------------------------------------------------ parser
 
 #[derive(Clone, Copy, PartialEq)]
@@ -173,20 +187,14 @@ impl<'a> Parser<'a> {
     fn starts_with(&self, s: &[u8]) -> bool {
         self.pat[self.at.min(self.pat.len())..].starts_with(s)
     }
-    fn char_at(&self, at: usize) -> Result<char, QueryError> {
-        let lead = *self.pat.get(at).ok_or(QueryError::Unsupported {
-            construct: "invalid UTF-8 in pattern",
-            at,
-        })?;
+    fn char_at(&self, at: usize) -> Result<char, InvalidUtf8> {
+        let lead = *self.pat.get(at).ok_or(InvalidUtf8 { at })?;
         let len = utf8_len(lead);
         let end = (at + len).min(self.pat.len());
         std::str::from_utf8(&self.pat[at..end])
             .ok()
             .and_then(|s| s.chars().next())
-            .ok_or(QueryError::Unsupported {
-                construct: "invalid UTF-8 in pattern",
-                at,
-            })
+            .ok_or(InvalidUtf8 { at })
     }
 
     /// alt := seq ( '|' seq )*
@@ -234,10 +242,14 @@ impl<'a> Parser<'a> {
             }
             let atom = self.parse_atom()?;
             let atom = self.parse_quantifier(atom)?;
-            self.branch_start = match &atom {
-                Node::Seq(items) if items.is_empty() => self.branch_start,
-                _ => Self::is_break_atom(&atom),
+            let empty_seq = if let Node::Seq(items) = &atom {
+                items.is_empty()
+            } else {
+                false
             };
+            if !empty_seq {
+                self.branch_start = Self::is_break_atom(&atom);
+            }
             // merge adjacent literal runs (one literal per run)
             if let Node::Literal(bytes) = &atom {
                 if let Some(Node::Literal(prev)) = items.last_mut() {

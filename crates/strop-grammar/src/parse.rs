@@ -110,7 +110,7 @@ fn surround_add(tail: &str) -> MatchForm {
         Some(_) => MatchForm::Invalid,
         None => match as_motion(tail) {
             Parse::Incomplete => MatchForm::Incomplete,
-            _ => MatchForm::Invalid,
+            Parse::Invalid | Parse::QueryError(_) | Parse::Complete(_) => MatchForm::Invalid,
         },
     }
 }

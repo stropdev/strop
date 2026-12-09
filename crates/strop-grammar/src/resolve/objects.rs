@@ -259,9 +259,12 @@ pub(crate) fn bracket_pair(
     close: char,
 ) -> Option<(usize, usize)> {
     // delimiters are ASCII by construction (the parser's alias map)
-    let (open, close) = (open as u32, close as u32);
-    let open = u8::try_from(open).expect("ascii delimiter");
-    let close = u8::try_from(close).expect("ascii delimiter");
+    let (Ok(open), Ok(close)) = (
+        u8::try_from(u32::from(open)),
+        u8::try_from(u32::from(close)),
+    ) else {
+        return None;
+    };
     let n = buf.len_bytes();
     if n == 0 {
         return None;
@@ -313,7 +316,7 @@ pub(crate) fn bracket_pair(
 /// the cursor sits before any quote on the line; nothing when past the
 /// last pair.
 pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, usize)> {
-    let q = u8::try_from(q as u32).expect("ascii delimiter");
+    let q = u8::try_from(u32::from(q)).ok()?;
     let line = buf.line_of(pos);
     let start = buf.line_start(line);
     let end = buf.line_end(line);
