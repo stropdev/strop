@@ -1,0 +1,76 @@
+# Strop specifications
+
+A **spec** is the current contract of one component: what it takes, what it returns, what always holds, how it refuses, and what checks each of those. It is one to three pages, has no history section, and is edited in the same pull request as the code it describes.
+
+| Document | Says | Changes when |
+|---|---|---|
+| [RFC](../rfcs/README.md) | A decision and why it was made. Dated; the maintainer accepts it | A new decision replaces it |
+| **Spec** (this directory) | What a component must do today so that the decisions hold: interface, rules, invariants, errors | The component changes |
+| [Decision log](decisions.md) | One dated line per design choice, with its reason and a link | Append only |
+
+An RFC is not edited to follow the code. A spec is. Git has the history and the decision log has the reasons.
+
+Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09-foundation-engine-server-presentation.md), epic [#458](https://github.com/stropdev/strop/issues/458)). The specs are the contracts that milestones "Foundation 2" to "Foundation 6" are built against.
+
+## Documents
+
+| Spec | Component | Issue |
+|---|---|---|
+| [edit.md](edit.md) | The one edit transaction: batches, revisions, origins, atomicity | #459 |
+| [history.md](history.md) | The undo tree, steps, undo, redo and jump, what is persisted | #459 |
+| [positions.md](positions.md) | Every holder of a position in a document and the rule it follows after an edit | #459 |
+| `scheduler.md`, `state.md` | Effects, tickets and the scheduler; the `Editor` field table | #460 |
+| `fs.md`, `session.md`, `tape.md`, `bridge.md` | The file port, the session, the tape and the bridge | #461 |
+
+Language servers, Git and layout get a spec when those services are split (#532).
+
+## Target and today
+
+A spec describes the **target**: the component as the foundation plan leaves it. Where the code on `main` still differs, the spec says so in a sentence that starts with **today:** and gives `file:line`. The pull request that closes the gap deletes that sentence. When no "today:" is left, the spec describes `HEAD`.
+
+This is what lets a spec be written before the migration and stay true after it. It also means a "today:" sentence is a work item: each one names the issue that removes it.
+
+## Shape of a spec
+
+Sections, in this order. A section that does not apply is left out.
+
+1. **Purpose.** Two or three sentences.
+2. **Code.** The crates and modules that implement it, target and today.
+3. **Interface.** The types and functions other components may use, as Rust signatures. Names can change in implementation; the responsibilities and the invariants cannot without a spec change.
+4. **Rules.** Behaviour that needs a table or a list: states, orders, policies.
+5. **Invariants.** A table of what always holds. Each row has an ID, one sentence, and what holds it.
+6. **Errors.** Every refusal, as a typed value.
+7. **Migration.** The steps from today's code, each with `file:line` and the issue that takes it.
+8. **Out of scope.**
+
+Budget: about three pages. A longer spec describes a component that should be split.
+
+## Invariants name their evidence
+
+An invariant is one sentence that is either true of the code or a bug. Its ID is stable (`EDIT-3`, `HIST-2`). The last column says what holds it, strongest evidence first:
+
+| Kind | Meaning | The column holds |
+|---|---|---|
+| `lean` | Proved in Lean over the Aeneas translation of the shipped function (`AGENTS.md`, "Verification") | The theorem's name in `proofs/`, or `planned #N` |
+| `tla` | An invariant TLC checks over a small model, with a mutant configuration that must fail | `models/FILE.tla:Name`, or `planned #N` |
+| `type` | A violation does not compile | The type or signature that makes it so |
+| `test` | Checked on examples: unit, property, differential, golden or end to end | The test's path and name, or `planned #N` |
+| `gate` | A tauten rule or a CI script | The rule ID or script |
+
+Every invariant names an existing check, or a planned one by issue number. An invariant with nothing in that column is not accepted. When the planned check lands, its pull request replaces `planned #N` with the name.
+
+A statement a proof issue will prove is written here first, in words a user can read, so that the Lean theorem is stated against an agreed sentence. `AGENTS.md`'s survival rule applies to specs too: a sentence nothing checks and nothing plans to check is deleted.
+
+Nothing checks this directory mechanically yet. Until a script does, review holds the rules above.
+
+## Changing a component
+
+1. **Spec.** Change the interface, the rules or the invariants here first. A new design choice gets a line in [decisions.md](decisions.md). A change to something an accepted RFC fixes needs the maintainer and an RFC amendment, not a spec edit.
+2. **Proof.** For a decision that should be proved: move it into `strop-kernel`, state the theorem, add the claim and its mutant (`AGENTS.md`, "Verification").
+3. **Code and tests.** Implement it, add the tests the invariants name, and delete the "today:" sentences the change makes false.
+
+A pull request that changes behaviour and no spec is incomplete. A pull request that changes only a spec is a proposal and says so.
+
+## The RFCs
+
+The 123 files in `docs/rfcs/` stay as the record of how decisions were reached. Read a spec to learn what a component must do; read an RFC to learn why. They move behind an archive index once the specs are accepted (decision F17 in the log); that move is not part of setting this directory up.

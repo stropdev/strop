@@ -4,6 +4,11 @@ Strop is a modal text editor in Rust. The [vision and design contract](docs/rfcs
 and the accepted [RFCs](docs/rfcs/README.md) govern the editor. Numeric citations below are
 legacy IDs in that registry. These rules govern any agent or human working in this repo.
 
+What a component must do today is in its [spec](docs/specs/README.md): interface, rules,
+invariants and the check that holds each one. Read the spec before changing a component it
+covers, change the spec first when the contract changes, and record a design choice as one
+line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec says what.
+
 ## Doctrine (never trade these away)
 
 1. **Fidelity**: the vim grammar is the product. Deviations are bugs, and bugs are found
