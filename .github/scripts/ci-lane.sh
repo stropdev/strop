@@ -8,7 +8,7 @@
 #   usage: ci-lane.sh IMAGE CACHE_DIR (absolute, outside the checkout) lint|unit|differential|loom|ssh-pythonfree
 set -eu
 image=$1 cache=$2 lane=$3
-mkdir -p "$cache/target" "$cache/registry"
+mkdir -p "$cache/target" "$cache/registry" "$cache/git"
 # The Dockerfile owns the Loom campaign count; read it rather than copy it.
 loom_tests=$(sed -n 's/^ARG LOOM_TESTS=//p' Dockerfile)
 case "$lane" in
@@ -27,6 +27,7 @@ exec docker run --rm \
     -v "$PWD/.github/scripts/gate.sh:/usr/local/bin/strop-gate:ro" \
     -v "$cache/target:/cache/target" \
     -v "$cache/registry:/usr/local/cargo/registry" \
+    -v "$cache/git:/usr/local/cargo/git" \
     --tmpfs /tmp/strop-differential \
     -e LOOM_TESTS="$loom_tests" \
     -e CARGO_TERM_COLOR=never \
