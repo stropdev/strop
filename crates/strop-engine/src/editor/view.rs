@@ -184,7 +184,7 @@ impl Editor {
                 .byte_at(p)
                 .is_some_and(|b| b == b' ' || b == b'\t')
         {
-            p += 1;
+            p = p.saturating_add(1);
         }
         let target = p.min(e);
         if target != self.head() {
@@ -280,7 +280,7 @@ impl Editor {
             }
             Some((i, _)) => {
                 if back {
-                    (i + 1).min(positions.len() - 1)
+                    i.saturating_add(1).min(positions.len().saturating_sub(1))
                 } else {
                     i.saturating_sub(1)
                 }
