@@ -1,17 +1,19 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
-use crate::{grid::Grid, platform, settings::Settings};
+use crate::{platform, settings::Settings};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
     sync::mpsc,
     thread,
 };
-use strop_bridge::{Client, ClipboardError, Frame, PROTOCOL, Server, codec};
+use strop_bridge::{Client, Frame, PROTOCOL, Server, codec};
 
 pub enum Update {
     Frame(Frame),
     ClipboardRead(u64),
+    SetClipboard(String),
+    Notice(String),
     Quit,
     Error(String),
 }
@@ -101,7 +103,9 @@ fn drive(
                 Some(Server::ClipboardRead { id }) => {
                     let _ = events.send_blocking(Update::ClipboardRead(id));
                 }
-                Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
+                Some(Server::SetClipboard { text }) => {
+                    let _ = events.send_blocking(Update::SetClipboard(text));
+                }
                 Some(Server::Bye { reason }) if reason == "editor quit" => return Ok(()),
                 Some(Server::Bye { reason }) => return Err(reason),
                 Some(Server::Hello { .. }) => return Err("unexpected second Hello".into()),
@@ -133,16 +137,5 @@ fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
         }
         Some(Server::Bye { reason }) => Err(reason),
         _ => Err("expected strop Hello; check the strop path in gui.toml".into()),
-    }
-}
-pub fn apply(grid: &mut Grid, update: Update) -> Result<Option<Client>, String> {
-    match update {
-        Update::Frame(frame) => grid.apply(frame).map(Some),
-        Update::ClipboardRead(id) => Ok(Some(Client::ClipboardReply {
-            id,
-            result: Err(ClipboardError::Unavailable),
-        })),
-        Update::Error(e) => Err(e),
-        Update::Quit => Ok(None),
     }
 }

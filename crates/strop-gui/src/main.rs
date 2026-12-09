@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod clipboard;
 mod grid;
 mod keys;
 mod paint;
@@ -26,6 +27,7 @@ struct EditorWindow {
     keys: Keys,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
+    input: mpsc::Sender<clipboard::Request>,
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
     drop_until: Option<Instant>,
@@ -36,15 +38,23 @@ struct EditorWindow {
 }
 impl EditorWindow {
     fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
-        if let Some(tx) = &self.tx
-            && tx.send(msg).is_err()
-        {
+        let Some(tx) = &self.tx else { return };
+        let failed = match msg {
+            Client::FrameAck { .. } => tx.send(msg).is_err(),
+            _ => self.input.send(clipboard::Request::Forward(msg)).is_err(),
+        };
+        if failed {
             self.tx = None;
             cx.notify();
         }
     }
     fn down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.fatal.is_some() || self.closing {
+            return;
+        }
+        if clipboard::shortcut(e) {
+            self.request(clipboard::Request::Paste, cx);
+            cx.stop_propagation();
             return;
         }
         let at = Instant::now();
@@ -66,31 +76,53 @@ impl EditorWindow {
             cx.stop_propagation();
         }
     }
+    fn request(&mut self, req: clipboard::Request, cx: &mut Context<Self>) {
+        if self.input.send(req).is_err() {
+            self.notice = Some("clipboard worker stopped".into());
+            cx.notify();
+        }
+    }
     fn receive(&mut self, msg: Update, w: &mut Window, cx: &mut Context<Self>) {
-        let frame = matches!(&msg, Update::Frame(_));
-        let result = session::apply(&mut self.grid.borrow_mut(), msg);
-        match result {
-            Ok(Some(reply)) => {
-                self.send(reply, cx);
-                if frame {
-                    self.blink = true;
-                    cx.notify()
+        let error = match msg {
+            Update::SetClipboard(text) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                return;
+            }
+            Update::ClipboardRead(id) => {
+                self.request(clipboard::Request::Read(id), cx);
+                return;
+            }
+            Update::Notice(notice) => {
+                self.notice = Some(notice);
+                cx.notify();
+                return;
+            }
+            Update::Frame(frame) => {
+                let applied = self.grid.borrow_mut().apply(frame);
+                match applied {
+                    Ok(ack) => {
+                        self.send(ack, cx);
+                        self.blink = true;
+                        cx.notify();
+                        return;
+                    }
+                    Err(e) => e,
                 }
             }
-            Ok(None) => {
+            Update::Quit => {
                 self.tx = None;
                 if self.fatal.is_none() {
                     w.remove_window()
                 }
+                return;
             }
-            Err(e) => {
-                self.fatal = Some(e);
-                if let Some(tx) = self.tx.take() {
-                    let _ = tx.send(Client::Close);
-                }
-                cx.notify();
-            }
+            Update::Error(e) => e,
+        };
+        self.fatal = Some(error);
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(Client::Close);
         }
+        cx.notify();
     }
     fn connect(
         &mut self,
@@ -258,6 +290,7 @@ fn main() {
         });
     let (tx, rx) = mpsc::channel();
     let (events, updates) = async_channel::bounded(4);
+    let input = clipboard::worker(tx.clone(), events.clone());
     let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
     let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
     let icons = icon_owner.clone();
@@ -299,6 +332,7 @@ fn main() {
                         focus,
                         keys: Keys::default(),
                         tx: (!invalid).then_some(tx),
+                        input,
                         blink: true,
                         sent_size: None,
                         notice,

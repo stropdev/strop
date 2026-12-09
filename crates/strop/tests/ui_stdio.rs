@@ -226,6 +226,17 @@ fn edits_match_headless_cells_and_clipboard_reply_pastes_and_replays() {
     peer.chars("iZ");
     peer.until(|rows| rows == expected);
     peer.key(KeyCode::Escape);
+    peer.chars("\"+yy");
+    loop {
+        match peer.recv() {
+            Server::SetClipboard { text } => {
+                assert_eq!(text, "Zoriginal\n");
+                break;
+            }
+            Server::Frame(frame) => peer.apply(frame),
+            other => panic!("expected clipboard write, got {other:?}"),
+        }
+    }
     peer.chars("\"+p");
     loop {
         match peer.recv() {
