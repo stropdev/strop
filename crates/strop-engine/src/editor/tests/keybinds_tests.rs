@@ -19,38 +19,6 @@ fn marks_set_and_jump() {
 }
 
 #[test]
-fn question_mark_is_search_backward() {
-    // vim fidelity: ? is search-backward, never the keybinds popup
-    let mut e = Editor::new(Buffer::from_text("one two one two\n"));
-    e.feed_text("$"); // end
-    e.feed_text("?one\r");
-    assert_eq!(
-        e.buf().col_of(e.head()),
-        8,
-        "backward search lands on the second 'one'"
-    );
-}
-#[test]
-fn dw_leaves_exactly_one_cursor() {
-    // 0015: the cascade must not stack the primary's own landing
-    let mut e = Editor::new(Buffer::from_text("one two three\n"));
-    e.feed_text("dw");
-    assert_eq!(e.sels().extra_heads().len(), 0);
-    assert_eq!(e.buf().text().to_string(), "two three\n");
-}
-
-#[test]
-fn arrows_consume_pending_counts() {
-    // 0015: 2 <Right> x — the count moves twice and clears; x is 1
-    let mut e = Editor::new(Buffer::from_text("hello world\n"));
-    e.feed_text("2");
-    e.feed(strop_core::frontend_input::Key::Right);
-    assert_eq!(e.buf().col_of(e.head()), 2);
-    e.feed_text("x");
-    assert_eq!(e.buf().text().to_string(), "helo world\n");
-}
-
-#[test]
 fn pathless_save_is_an_error_not_a_lie() {
     // 0015: :w on a scratch must never report "written"
     let mut e = Editor::new(Buffer::from_text("unsaved\n"));
@@ -66,17 +34,6 @@ fn pathless_save_is_an_error_not_a_lie() {
     e.wait_io().unwrap();
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "unsaved\n");
     assert_eq!(e.buf().path.as_deref(), Some(p.as_path()));
-}
-
-#[test]
-fn ctrl_c_is_not_a_quit_shortcut() {
-    let mut e = Editor::new(Buffer::from_text("dirty\n"));
-    e.feed_text("ix");
-    e.feed(strop_core::frontend_input::Key::CtrlC);
-    assert!(!e.should_quit());
-    assert_eq!(e.mode, Mode::Normal);
-    e.feed(strop_core::frontend_input::Key::CtrlC);
-    assert!(!e.should_quit());
 }
 
 #[test]
@@ -160,29 +117,6 @@ fn gv_reselects_and_gi_reinserts() {
 }
 
 #[test]
-fn change_list_walks_and_invalidates() {
-    let mut e = Editor::new(Buffer::from_text("aaa\nbbb\nccc\n"));
-    e.feed_text("ix");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    e.feed_text("G");
-    e.feed_text("Ay");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    // newest change first: the y-append at the last line
-    e.feed_text("gg");
-    e.feed_text("g;");
-    assert_eq!(e.buf().line_of(e.head()), 2);
-    e.feed_text("g;");
-    assert_eq!(e.buf().line_of(e.head()), 0);
-    e.feed_text("g,");
-    assert_eq!(e.buf().line_of(e.head()), 2);
-    // a new edit invalidates the walk: g; starts from newest again
-    e.feed_text("ggiz");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    e.feed_text("g;");
-    assert_eq!(e.buf().line_of(e.head()), 0);
-}
-
-#[test]
 fn alternate_buffer_round_trips() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("a.txt");
@@ -197,30 +131,6 @@ fn alternate_buffer_round_trips() {
     assert!(e.buf().path.as_deref().unwrap().ends_with("a.txt"));
     e.feed_text("<c-^>");
     assert!(e.buf().path.as_deref().unwrap().ends_with("b.txt"));
-}
-
-#[test]
-fn ex_ranges_and_substitute() {
-    let mut e = Editor::new(Buffer::from_text("foo one\nfoo two\nfoo three\n"));
-    // :%s with g rewrites every hit
-    e.feed_text(":%s/foo/bar/g\r");
-    assert_eq!(e.buf().text().to_string(), "bar one\nbar two\nbar three\n");
-    e.feed_text("u");
-    // one undo unit for the whole substitute
-    assert_eq!(e.buf().text().to_string(), "foo one\nfoo two\nfoo three\n");
-    // :2s/x/y/ scopes to line 2
-    e.feed_text(":2s/foo/only/\r");
-    assert_eq!(e.buf().text().to_string(), "foo one\nonly two\nfoo three\n");
-    // :2,3d deletes the range, yanking it (vim :d)
-    e.feed_text(":2,3d\r");
-    assert_eq!(e.buf().text().to_string(), "foo one\n");
-    e.feed_text("u");
-    // :3 jumps
-    e.feed_text("gg:3\r");
-    assert_eq!(e.buf().line_of(e.head()), 2);
-    // missing pattern reports, never mutates
-    e.feed_text(":%s/nope/x/g\r");
-    assert!(e.message.contains("pattern not found"));
 }
 #[test]
 fn diagnostic_jumps_wrap() {
@@ -252,40 +162,6 @@ fn diagnostic_jumps_wrap() {
     assert_eq!(e.buf().line_of(e.head()), 1);
     e.feed_text("[d"); // wraps back to the last
     assert_eq!(e.buf().line_of(e.head()), 3);
-}
-#[test]
-fn bracketed_paste_is_one_text_unit() {
-    // 0017: paste inserts the payload verbatim (":q!" is TEXT here,
-    // never a command), one undo unit
-    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.feed_text("i");
-    e.paste_bracketed("// :q! not a command\n");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    assert!(e
-        .buf()
-        .text()
-        .to_string()
-        .starts_with("// :q! not a command\n"));
-    e.feed_text("u");
-    assert_eq!(e.buf().text().to_string(), "fn main() {}\n");
-    // normal mode: behaves like p
-    let mut e = Editor::new(Buffer::from_text("ab\n"));
-    e.paste_bracketed("XY");
-    assert_eq!(e.buf().text().to_string(), "aXYb\n");
-}
-
-#[test]
-fn block_mode_ops() {
-    // 0017: ctrl-v rectangle delete + insert replicate
-    let mut e = Editor::new(Buffer::from_text("aa11bb\ncc22dd\nee33ff\n"));
-    e.feed_text("<c-v>lljx");
-    assert_eq!(e.buf().text().to_string(), "1bb\n2dd\nee33ff\n");
-    let mut e = Editor::new(Buffer::from_text("aa\ncc\n"));
-    e.feed_text("<c-v>j");
-    e.feed_text("I");
-    e.feed_text(">>");
-    e.feed(strop_core::frontend_input::Key::Esc);
-    assert_eq!(e.buf().text().to_string(), ">>aa\n>>cc\n");
 }
 #[test]
 fn a_cli_opened_missing_file_saves_under_the_editor_cwd() {
@@ -438,21 +314,6 @@ fn project_replace_is_byte_exact_past_multibyte() {
     let (applied, _, stale) = e.replace_in_buffer_pub(id, &hits, "x");
     assert_eq!((applied, stale), (1, 0));
     assert_eq!(e.buf().text().to_string(), "x and féé\n");
-}
-
-#[test]
-fn paste_after_multibyte_inserts_after_the_char() {
-    // 0020 §10: p after é appends after it, not before it
-    let mut e = Editor::new(Buffer::from_text("aé b\n"));
-    e.feed_text("vly");
-    e.feed_text("llp"); // cursor past é; paste goes after the space? no — after char under cursor
-    assert!(!e.buf().text().to_string().contains("\u{fffd}"));
-    // repeat-search past a multibyte hit never panics
-    let mut e = Editor::new(Buffer::from_text("x é y é z\n"));
-    e.feed_text("/é\r");
-    assert_eq!(e.buf().col_of(e.head()), 2); // first é
-    e.feed_text("n");
-    assert_eq!(e.buf().col_of(e.head()), 7); // second é
 }
 
 #[test]

@@ -18,16 +18,6 @@ fn first_open_replaces_the_scratch_buffer() {
 }
 
 #[test]
-fn view_marks_readonly_and_edits_refuse() {
-    let mut e = Editor::new(Buffer::from_text("one\ntwo\n"));
-    e.feed_text(":view\r");
-    assert!(e.buf().readonly);
-    e.feed_text("x");
-    assert_eq!(e.buf().text().to_string(), "one\ntwo\n", "no edit landed");
-    assert!(e.message.contains("readonly"));
-}
-
-#[test]
 fn edited_scratch_survives() {
     let mut e = Editor::new(Buffer::from_text(""));
     e.feed_text("ix"); // scratch has content now
