@@ -5,6 +5,42 @@ use strop_core::Range;
 
 use super::{Editor, Mode, CURSOR_FADE_MS, FLASH_FOR};
 
+/// A remembered place (`gv` area, `gi` position) as Vim keeps it: a line
+/// that follows line inserts and deletes, and a column that does not
+/// move with edits on its line.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct LinePos {
+    row: usize,
+    col: usize,
+}
+
+impl LinePos {
+    pub(crate) fn at(buf: &strop_core::Buffer, offset: usize) -> Self {
+        let (row, col) = buf.point_of(offset);
+        Self { row, col }
+    }
+
+    /// The byte offset now, the column held within its line and its break.
+    pub(crate) fn offset(self, buf: &strop_core::Buffer) -> usize {
+        let start = buf.line_start(self.row);
+        let next = if self.row + 1 < buf.len_lines() {
+            buf.line_start(self.row + 1)
+        } else {
+            buf.len_bytes()
+        };
+        (start + self.col).min(next)
+    }
+
+    /// Follow one edit's rows (before its own line numbers shift).
+    pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize) {
+        self.row = if self.row > old_end {
+            self.row - old_end + new_end
+        } else {
+            self.row.min(new_end)
+        };
+    }
+}
+
 impl Editor {
     /// The primary cursor's byte offset (was the `cursor` field).
     #[inline]
@@ -276,12 +312,20 @@ impl Editor {
                 .clamp_boundary(offset.min(self.buf().len_bytes()))
         };
         match name {
-            '<' => self
-                .last_visual
-                .map(|last| clamp(last.anchor.min(last.head))),
-            '>' => self
-                .last_visual
-                .map(|last| clamp(last.anchor.max(last.head))),
+            '<' => self.last_visual.map(|last| {
+                clamp(
+                    last.anchor
+                        .offset(self.buf())
+                        .min(last.head.offset(self.buf())),
+                )
+            }),
+            '>' => self.last_visual.map(|last| {
+                clamp(
+                    last.anchor
+                        .offset(self.buf())
+                        .max(last.head.offset(self.buf())),
+                )
+            }),
             '\'' | '`' => self
                 .view()
                 .jumps
@@ -290,7 +334,7 @@ impl Editor {
                 .filter(|record| record.document == self.current())
                 .map(|record| clamp(record.offset)),
             '.' => self.buf().history().change_positions().last().copied(),
-            '^' => self.last_insert_pos.map(clamp),
+            '^' => self.last_insert_pos.map(|at| clamp(at.offset(self.buf()))),
             name => self
                 .marks
                 .get(&name)

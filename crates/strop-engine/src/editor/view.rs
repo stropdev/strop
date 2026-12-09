@@ -217,10 +217,8 @@ impl Editor {
             self.message = "no previous visual selection".into();
             return;
         };
-        let max = self.buf().len_bytes();
-        let (a, h) = (anchor.min(max), head.min(max));
-        let a = self.buf().clamp_boundary(a);
-        let h = self.buf().clamp_boundary(h);
+        let a = self.buf().clamp_boundary(anchor.offset(self.buf()));
+        let h = self.buf().clamp_boundary(head.offset(self.buf()));
         self.sels_mut().stretch_primary(a, h);
         self.mode = mode;
     }
@@ -231,7 +229,7 @@ impl Editor {
             self.message = "no previous insert".into();
             return;
         };
-        let pos = self.buf().clamp_boundary(pos.min(self.buf().len_bytes()));
+        let pos = self.buf().clamp_boundary(pos.offset(self.buf()));
         self.set_head(pos);
         self.mode = Mode::Insert;
     }

@@ -11,6 +11,7 @@ use strop_core::selection::Selection;
 
 use super::input::Action;
 use super::{Editor, Mode};
+use crate::editor::cursor::LinePos;
 use crate::keymap::Handler;
 use strop_core::frontend_input::Key;
 
@@ -22,8 +23,8 @@ pub(crate) mod verbs;
 /// its ends.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LastVisual {
-    pub(crate) anchor: usize,
-    pub(crate) head: usize,
+    pub(crate) anchor: crate::editor::cursor::LinePos,
+    pub(crate) head: crate::editor::cursor::LinePos,
     pub(crate) mode: Mode,
 }
 
@@ -33,8 +34,8 @@ impl Editor {
         // exit path (Esc, operator, yank) leaves the last range behind
         let p = self.sels().primary();
         self.last_visual = Some(LastVisual {
-            anchor: p.anchor,
-            head: p.head,
+            anchor: LinePos::at(self.buf(), p.anchor),
+            head: LinePos::at(self.buf(), p.head),
             mode: self.mode,
         });
         if key == Key::Esc {

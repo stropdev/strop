@@ -165,6 +165,7 @@ impl super::Editor {
             }
         }
         let collection_updates = self.prepare_collection_updates(id, &clean_views);
+        let is_current = id == self.current();
         let Some(document) = self.docs.get_mut(id) else {
             return;
         };
@@ -205,6 +206,21 @@ impl super::Editor {
             *position = at;
             true
         });
+        // `gv` and `gi` remember places in the current document; their
+        // lines follow inserted and deleted lines as in Vim.
+        if is_current {
+            for change in document.buf.changes() {
+                let (old_end, new_end) = (change.edit.old_end_point.0, change.edit.new_end_point.0);
+                for place in self
+                    .last_visual
+                    .iter_mut()
+                    .flat_map(|last| [&mut last.anchor, &mut last.head])
+                    .chain(self.last_insert_pos.iter_mut())
+                {
+                    place.through_edit(old_end, new_end);
+                }
+            }
+        }
         for (index, pane) in self.panes.iter_mut().enumerate() {
             if pane.doc == id && (map_active || index != active) {
                 pane.sels.map_positions(map);
