@@ -248,6 +248,29 @@ mod tests {
     }
 
     #[test]
+    fn planting_a_range_the_primary_or_an_extra_already_owns_adds_nothing() {
+        let mut s = SelectionSet::default();
+        s.stretch_primary(2, 5);
+        s.plant_extra_selection(2, 5);
+        assert_eq!(
+            (s.count(), s.primary()),
+            (1, Selection { anchor: 2, head: 5 })
+        );
+        // the same range in the other direction is still the primary's range
+        s.plant_extra_selection(5, 2);
+        assert_eq!(
+            (s.count(), s.primary()),
+            (1, Selection { anchor: 2, head: 5 })
+        );
+        s.plant_extra_selection(8, 10);
+        assert_eq!(s.count(), 2);
+        s.plant_extra_selection(10, 8);
+        s.plant_extra_selection(8, 10);
+        assert_eq!(s.count(), 2);
+        assert_eq!(s.primary(), Selection { anchor: 2, head: 5 });
+    }
+
+    #[test]
     fn a_cursor_inside_a_selection_joins_it_and_the_primary_survives() {
         let mut s = SelectionSet::default();
         s.stretch_primary(8, 3); // backwards over 3..8

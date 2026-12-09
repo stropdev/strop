@@ -240,11 +240,26 @@ fn run(fixture: &str, script: &[Token]) -> Result<(), String> {
     .unwrap_or_else(|_| Err("undo/redo panicked".into()))
 }
 
+/// The base seed: fixed by default so pull-request runs are reproducible;
+/// `STROP_FUZZ_SEED` (decimal or `0x` hex) rotates it for scheduled runs.
+fn base_seed() -> u64 {
+    const DEFAULT: u64 = 0x0001_08d2;
+    let Ok(text) = std::env::var("STROP_FUZZ_SEED") else {
+        return DEFAULT;
+    };
+    let text = text.trim();
+    let parsed = match text.strip_prefix("0x") {
+        Some(hex) => u64::from_str_radix(hex, 16),
+        None => text.parse(),
+    };
+    parsed.unwrap_or_else(|_| panic!("STROP_FUZZ_SEED must be a u64, got {text:?}"))
+}
+
 /// Each fixture runs on its own thread with its own generator, so the
-/// test costs about one fixture's time and stays deterministic.
+/// test costs about one fixture's time and stays deterministic for a seed.
 #[test]
 fn random_keys_keep_the_editor_sound() {
-    const SEED: u64 = 0x0001_08d2;
+    let base = base_seed();
     const SCRIPTS: usize = 40;
     const STEPS: usize = 30;
     let failures: Vec<String> = std::thread::scope(|scope| {
@@ -253,7 +268,7 @@ fn random_keys_keep_the_editor_sound() {
             .enumerate()
             .map(|(index, fixture)| {
                 scope.spawn(move || {
-                    let seed = SEED + index as u64;
+                    let seed = base.wrapping_add(index as u64);
                     let mut rng = Lcg(seed);
                     let mut failures = Vec::new();
                     for script in 0..SCRIPTS {
@@ -278,7 +293,7 @@ fn random_keys_keep_the_editor_sound() {
     });
     assert!(
         failures.is_empty(),
-        "{} failing scripts; the first:\n{}",
+        "{} failing scripts (replay with STROP_FUZZ_SEED={base:#x}); the first:\n{}",
         failures.len(),
         failures[0]
     );

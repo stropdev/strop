@@ -619,12 +619,11 @@ mod tests {
         e.prepare_view(geometry());
         let settled = e.prepared_view().panes[0].bounds;
         assert_eq!(settled, WindowBounds::Complete);
-        assert!(
-            initial == WindowBounds::Loading || initial == WindowBounds::Complete,
-            "bounds are declared, never empty: {initial:?}"
+        assert_eq!(
+            initial,
+            WindowBounds::Loading,
+            "the first paint precedes the analysis the wait below admits"
         );
-        // If analysis was still in flight initially, the first paint is
-        // honestly Loading; after the wait it must be Complete.
     }
 
     /// The moved picker geometry: exact arithmetic for the field split,

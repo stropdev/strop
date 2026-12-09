@@ -328,14 +328,19 @@ fn forwarded_semantic_event_survives_a_full_lane() {
         "the semantic lane is full: admission is refused"
     );
     let (job_tx, job_rx) = std::sync::mpsc::channel::<&'static str>();
-    forward(job_rx, tx.clone(), |marker| AppEvent::Paste(marker.into()));
+    let (picked_up_tx, picked_up) = std::sync::mpsc::channel();
+    forward(job_rx, tx.clone(), move |marker| {
+        picked_up_tx.send(()).ok();
+        AppEvent::Paste(marker.into())
+    });
     job_tx.send("marker").unwrap();
-    // Let the forwarder attempt its delivery while the lane is still
-    // full: armed, that attempt is the refusal that kills it. A parked
-    // (honest) forwarder is unobservable from here, so the attempt
-    // window is a generous scheduling margin, never a success barrier —
-    // the honest build delivers whenever it runs.
-    std::thread::sleep(std::time::Duration::from_millis(200));
+    // Wait until the forwarder holds the marker and is about to deliver
+    // it into the still-full lane: armed, that attempt is the refusal
+    // that kills it. A parked (honest) forwarder is unobservable from
+    // here, so this is a deadline-bounded condition, never a sleep.
+    picked_up
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the forwarder never picked the marker up");
     let mut events = Vec::new();
     loop {
         match rx.recv_timeout(std::time::Duration::from_secs(5)) {

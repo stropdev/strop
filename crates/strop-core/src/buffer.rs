@@ -577,3 +577,29 @@ mod safety_tests {
         assert_eq!(b.line_of(4), 0, "the CRLF pair belongs to its line");
     }
 }
+
+#[cfg(test)]
+mod history_move_tests {
+    use super::*;
+
+    fn span(m: Option<crate::buffer::mutation::HistoryMove>) -> (usize, usize) {
+        let m = m.expect("a history step");
+        (m.start.get(), m.end.get())
+    }
+
+    #[test]
+    fn undo_and_redo_report_where_the_text_changed() {
+        let mut b = Buffer::from_text("héllo");
+        // an inserted multibyte run is reported by bytes
+        b.edit().insert(id::ByteOffset::new(1), "→→").unwrap();
+        assert_eq!(span(b.undo().unwrap()), (1, 1));
+        assert_eq!(span(b.redo().unwrap()), (1, 7));
+        // a deletion collapses on redo and re-inserts on undo
+        let at = id::ByteOffset::new(1);
+        let end = id::ByteOffset::new(7);
+        b.edit().delete(Range::charwise(at, end)).unwrap();
+        assert_eq!(span(b.undo().unwrap()), (1, 7));
+        assert_eq!(span(b.redo().unwrap()), (1, 1));
+        assert_eq!(b.text().to_string(), "héllo");
+    }
+}

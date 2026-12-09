@@ -413,7 +413,7 @@ fn a_persistence_failure_is_visible_and_writes_nothing() {
     let status = editor.recovery_status();
     assert!(status.last_error.is_some(), "the failure reaches status");
     assert!(
-        editor.message.contains("checkpoint failed") || status.last_error.is_some(),
+        editor.message.contains("checkpoint failed"),
         "{}",
         editor.message
     );
