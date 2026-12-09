@@ -157,8 +157,11 @@ and `.github/scripts/release-local.sh`.
 1. **Local qualification**: a clean committed Linux/WSL checkout whose GitHub
    `ci` run is green (test, ssh-pythonfree) passes the
    Compose `test` and `proofs` gates, the release fixtures, a
-   changed-feature smoke and the static artifact checks. `proofs` runs locally
-   because its toolchain image does not fit a hosted runner. The supported
+   changed-feature smoke and the static artifact checks. `proofs` there runs
+   every stage including the mutant calibration; in hosted CI a change that
+   touches `crates/strop-kernel` or `proofs/` runs it without the mutants
+   (the `proofs` job, tauten's public toolchain image), and the whole gate
+   runs nightly (`proofs-nightly.yml`). The supported
    release artifact is `x86_64-unknown-linux-musl`; every other platform is
    out of scope. Never claim an unrun lane passed.
 2. **GitHub release**: `gh release view v<x.y.z>` — exists publicly and latest,

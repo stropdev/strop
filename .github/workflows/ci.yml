@@ -2,9 +2,10 @@ name: ci
 
 # The blocking gates (plans/0086 §8). Every job here must be green on the
 # commit a release is cut from: `.github/scripts/release-local.sh qualify`
-# refuses a commit whose ci run is not successful. The Lean `proofs` gate
-# needs a ~20 GB toolchain image that does not fit a hosted runner, so it
-# runs in local qualification instead (same compose service, same rule).
+# refuses a commit whose ci run is not successful. The Lean `proofs` job runs
+# only when a change touches the kernel or its proofs (extract, drift, build
+# and axiom audit; tauten's public toolchain image, #507); the mutant
+# calibration runs nightly (proofs-nightly.yml) and in local qualification.
 on:
   push:
     branches: [main]
@@ -135,6 +136,57 @@ jobs:
       - name: cargo tauten check (workspace) and the structure check (strop-gui)
         run: .github/scripts/tauten-gate.sh
 
+  # Does this change touch the proved kernel or its proofs? Compared with the
+  # first parent: the base of a pull request, the previous tip of main.
+  proofs-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      kernel: ${{ steps.diff.outputs.kernel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if git diff --name-only HEAD^1 HEAD | grep -Eq '^(crates/strop-kernel/|proofs/|\.github/scripts/proofs-ci\.sh$)'; then
+            echo "kernel=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kernel=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The kernel proofs gate (#507, decision 11): the pinned public toolchain
+  # image of tauten (about 4.4 GB to pull, 20 GB unpacked), then proofs/gate.sh
+  # without the mutants: the translation must equal the committed
+  # proofs/Extracted/, every theorem must build and keep Lean's three standard
+  # axioms, and proofs/claims.toml must name every public kernel function.
+  # Skipped, not failed, for a change that touches neither.
+  proofs:
+    needs: proofs-changes
+    if: needs.proofs-changes.outputs.kernel == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space for the image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune --all --force
+          df -h /
+      - name: Pull the pinned proofs toolchain image
+        run: |
+          start=$(date +%s)
+          docker pull "$(sh .github/scripts/proofs-ci.sh --image)"
+          echo "image pull: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h /
+      - name: Proofs gate without the mutants
+        run: |
+          start=$(date +%s)
+          sh .github/scripts/proofs-ci.sh
+          echo "gate without mutants: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Supply chain (#473): advisories, yanked crates, licences, bans and
   # sources, per deny.toml. Fetches the advisory database, so a new advisory
   # against a locked crate fails here until it is updated or ignored with a
@@ -182,7 +234,7 @@ jobs:
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model, model-trace]
+    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, proofs-changes, proofs, deny, model, model-trace]
     if: always()
     steps:
       - name: Every lane is green
@@ -192,6 +244,9 @@ jobs:
           test "${{ needs.no-terminal.result }}" = success
           test "${{ needs.windows-gui.result }}" = success
           test "${{ needs.tauten.result }}" = success
+          test "${{ needs.proofs-changes.result }}" = success
+          # skipped: the change touches neither the kernel nor its proofs
+          case "${{ needs.proofs.result }}" in success|skipped) ;; *) exit 1 ;; esac
           test "${{ needs.deny.result }}" = success
           test "${{ needs.model.result }}" = success
           test "${{ needs.model-trace.result }}" = success
