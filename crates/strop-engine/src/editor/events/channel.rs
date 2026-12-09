@@ -111,9 +111,10 @@ enum Class {
 /// Frontends send pastes as `Input::Paste`; `AppEvent::Paste` is the
 /// reducer's own spelling and counts the same.
 fn paste_bytes(event: &AppEvent) -> usize {
-    match event {
-        AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) => text.len(),
-        _ => 0,
+    if let AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) = event {
+        text.len()
+    } else {
+        0
     }
 }
 
