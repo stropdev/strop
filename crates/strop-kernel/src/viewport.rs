@@ -292,4 +292,44 @@ mod tests {
         assert_eq!(pick(&rects, 10, 7), Some(2));
         assert_eq!(pick(&rects, 20, 0), None);
     }
+
+    fn rect(x: usize, y: usize, width: usize, height: usize) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn a_selection_inside_a_scrolled_list_does_not_move_it() {
+        assert_eq!(follow(4, 4, 5, 10), 4);
+        assert_eq!(follow(4, 8, 5, 10), 4);
+        assert_eq!(follow(4, 9, 5, 10), 5);
+    }
+
+    #[test]
+    fn a_rectangle_inside_another_one_must_fit_from_its_offset() {
+        // a rectangle not at the origin holds one at the same corner
+        assert!(covers(rect(5, 5, 10, 10), rect(5, 5, 5, 5)));
+        assert!(covers(rect(5, 5, 10, 10), rect(10, 10, 5, 5)));
+        // one sticking out of the right edge, or the bottom, is not held
+        assert!(!covers(rect(0, 0, 10, 10), rect(8, 0, 5, 1)));
+        assert!(!covers(rect(0, 0, 10, 10), rect(0, 8, 1, 5)));
+        assert!(!covers(rect(5, 5, 10, 10), rect(11, 5, 5, 1)));
+        assert!(!covers(rect(5, 5, 10, 10), rect(5, 11, 1, 5)));
+    }
+
+    #[test]
+    fn a_cell_picks_a_pane_by_its_offset_from_the_pane() {
+        let panes = [rect(2, 2, 3, 3), rect(5, 2, 3, 3)];
+        assert_eq!(pick(&panes, 3, 3), Some(0));
+        assert_eq!(pick(&panes, 4, 4), Some(0));
+        assert_eq!(pick(&panes, 5, 2), Some(1));
+        assert_eq!(pick(&panes, 8, 2), None);
+        assert_eq!(pick(&panes, 2, 5), None);
+        assert_eq!(pick(&panes, 1, 3), None);
+        assert_eq!(pick(&panes, 3, 1), None);
+    }
 }

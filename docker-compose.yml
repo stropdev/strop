@@ -1,6 +1,7 @@
 # strop build/test/release services (plans/0002 §4, plans/0086 §8).
 #   docker compose run --build --rm test            # fmt + clippy -D warnings + cargo test + Loom
 #   docker compose run --build --rm proofs          # Lean proofs over the kernel translation
+#   docker compose run --build --rm mutants         # interim mutation lane (#527), tauten's dev image
 #   docker compose run --build --rm ssh-pythonfree  # editing over real sshd, no Python on the host
 #   docker compose run --build --rm -e VERSION=x.y.z release   # tarball → ./dist/
 #   docker compose run --build --rm bench           # perf scenarios (measurement, not a gate)
@@ -95,6 +96,37 @@ services:
     volumes:
       - ${STROP_DIST:-./dist}:/dist
 
+  # Interim mutation lane (#527, RFC 2026-12-09 V2): cargo-mutants 27.1.0 from
+  # tauten's own dev image, built from the tagged tauten source so strop pins
+  # no image of its own. Replaced by `cargo tauten mutants` (tauten-dev/tauten#126,
+  # strop#522): the runner and tauten-mutants.json are in that command's shape.
+  # The checkout is mounted read-only; cargo-mutants works in copies, one
+  # target directory per job. Extra arguments reach the runner:
+  #   docker compose run --build --rm mutants -p strop-kernel --shard 1/4
+  mutants:
+    build:
+      context: https://github.com/tauten-dev/tauten.git#v0.9.1:docker
+    image: strop-mutants-tools:tauten-0.9.1
+    init: true
+    cpus: ${MUTANTS_CPUS:-4}
+    mem_limit: ${MUTANTS_MEMORY:-12g}
+    working_dir: /work/strop
+    entrypoint:
+      - python3
+      - .github/scripts/mutants.py
+      - --out
+      - /tmp/mutants
+      - --jobs
+      - ${MUTANTS_JOBS:-4}
+    volumes:
+      - type: bind
+        source: .
+        target: /work/strop
+        read_only: true
+      - mutants-registry:/usr/local/cargo/registry
+    tmpfs:
+      - /tmp:size=8g,exec
+
   # plans/0086: the Lean gate over the Charon/Aeneas translation of
   # crates/strop-kernel — regenerate proofs/Extracted and refuse drift,
   # lake build, axiom audit, calibration mutants. Pinned toolchain shared
@@ -105,3 +137,6 @@ services:
       context: .
       dockerfile: proofs/Dockerfile
       target: gate
+
+volumes:
+  mutants-registry:

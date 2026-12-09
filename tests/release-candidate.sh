@@ -41,7 +41,7 @@ cat > "$W/bin/docker" <<'DOCKER'
 set -eu
 for last do :; done
 case "$last" in
-    test|proofs) echo "fixture compose: $last" ;;
+    test|proofs|mutants) echo "fixture compose: $last" ;;
     release)
         git rev-parse HEAD >> "$W/builds"
         cp strop "$W/export/$PKG/strop"

@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Interim mutation lane (#527): cargo-mutants judged per crate by tier policy.
+
+This is the stand-in for `cargo tauten mutants` (tauten-dev/tauten#126, RFC
+2026-12-09-test-suite-mutation-policy). The policy shape and the file formats
+are the RFC's, so that adopting the command is a swap of this runner (#522):
+
+* `[package.metadata.tauten]` `mutants = "strict" | "ratchet"` opts a crate in
+  (the command will default it from `tier`; until then absent means not run),
+  and `mutant-paths = [globs]` restricts a crate to those files.
+* `tauten-mutants.json` at the workspace root is the list of accepted
+  survivors, one entry per mutant key (crate, file, function, mutation, no
+  line or column) with a count, a `kind` (`equivalent`, `timeout`, `debt`) and
+  a `reason`. A `strict` crate accepts only entries with a reason and a kind
+  other than `debt`. A `ratchet` crate may carry `debt`, which only shrinks.
+
+A survivor the list does not accept fails the run. A list entry that no
+survivor matches, in a crate the run covered in full, fails it too: the list
+must shrink in the same change. An unlisted timeout fails. A crate for which
+no mutant was selected is reported `not run` and is never reported clean.
+
+Exit 0 every judged crate meets its policy; 1 a problem; 2 could not run.
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import tomllib
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LIST = os.path.join(ROOT, "tauten-mutants.json")
+POLICIES = ("strict", "ratchet")
+
+
+def fail(msg):
+    print(f"mutants: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def packages(root):
+    """Opted-in crates: {name: (policy, paths)} from each Cargo.toml."""
+    meta = json.loads(
+        subprocess.run(
+            ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
+            cwd=root, capture_output=True, text=True, check=True,
+        ).stdout
+    )
+    found = {}
+    for pkg in meta["packages"]:
+        tauten = (pkg.get("metadata") or {}).get("tauten") or {}
+        policy = tauten.get("mutants")
+        if policy is None:
+            continue
+        if policy not in POLICIES:
+            fail(f"{pkg['name']}: mutants = {policy!r}, expected one of {POLICIES}")
+        found[pkg["name"]] = (policy, tauten.get("mutant-paths", []))
+    return found
+
+
+def key_of(scenario):
+    """(crate, file, function, mutation): the mutant without line and column."""
+    m = scenario["Mutant"]
+    name = re.sub(r"^[^:]+:\d+:\d+: ", "", m["name"])
+    return (m["package"], m["file"], (m.get("function") or {}).get("function_name", ""), name)
+
+
+def load_list(path):
+    if not os.path.exists(path):
+        return {}
+    data = json.load(open(path))
+    if data.get("version") != 1:
+        fail(f"{path}: unsupported version {data.get('version')!r}")
+    entries = {}
+    for e in data["entries"]:
+        k = (e["crate"], e["file"], e["function"], e["mutation"])
+        if k in entries:
+            fail(f"{path}: duplicate entry {k}")
+        entries[k] = e
+    return entries
+
+
+def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
+    """One cargo-mutants run; `only` re-runs just those mutant names."""
+    out = os.path.join(outdir, label or name)
+    os.makedirs(out, exist_ok=True)
+    cmd = ["cargo", "mutants", "--package", name, "--output", out,
+           "--jobs", str(args.jobs), "--cargo-arg=--locked", "--no-shuffle"]
+    if only is None:
+        if args.shard:
+            cmd += ["--shard", args.shard]
+        if args.in_diff:
+            cmd += ["--in-diff", args.in_diff]
+        for p in paths:
+            cmd += ["--file", p]
+    else:
+        for n in only:
+            cmd += ["-F", "^" + re.escape(n) + "$"]
+    if timeout:
+        cmd += ["--timeout", str(timeout)]
+    # Each parallel job must build in its own copy's target directory: a
+    # shared CARGO_TARGET_DIR gave a wrong count (#430).
+    env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
+    start = time.time()
+    status = subprocess.run(cmd, cwd=ROOT, env=env).returncode
+    seconds = time.time() - start
+    outcomes = os.path.join(out, "mutants.out", "outcomes.json")
+    # 0 clean, 2 missed mutants, 3 timeouts: complete runs. Any other (4: the
+    # unmutated tree fails its tests; 1: bad config; a build error) is a
+    # failure to run.
+    if status not in (0, 2, 3) or not os.path.exists(outcomes):
+        fail(f"{name}: cargo-mutants exited {status}; the run does not count")
+    return json.load(open(outcomes))["outcomes"], seconds
+
+
+def settle_timeouts(name, paths, args, outdir, outcomes, listed):
+    """Run every timeout the list does not accept once more, with a longer
+    limit: on a loaded machine a slow test is not a mutant that cannot
+    terminate. Returns the outcomes with the retried ones replaced."""
+    def unlisted(o):
+        return o["summary"] == "Timeout" and (
+            listed.get(key_of(o["scenario"])) or {}).get("kind") != "timeout"
+    names = [o["scenario"]["Mutant"]["name"] for o in outcomes if unlisted(o)]
+    if not names:
+        return outcomes, 0
+    print(f"mutants: {name}: re-running {len(names)} unlisted timeout(s) with a longer limit")
+    again, seconds = run_crate(name, paths, args, outdir, only=names,
+                               timeout=max(60, 3 * (args.timeout or 20)),
+                               label=name + "-retry")
+    by_name = {o["scenario"]["Mutant"]["name"]: o for o in again if o["scenario"] != "Baseline"}
+    return [by_name.get(o["scenario"]["Mutant"]["name"], o) if unlisted(o) else o
+            for o in outcomes], seconds
+
+
+def judge(name, policy, outcomes, seconds, listed, full):
+    counts = collections.Counter()
+    missed = collections.Counter()
+    timeouts = collections.Counter()
+    for o in outcomes:
+        if o["scenario"] == "Baseline":
+            continue
+        summary = o["summary"]
+        counts[summary] += 1
+        if summary == "MissedMutant":
+            missed[key_of(o["scenario"])] += 1
+        elif summary == "Timeout":
+            timeouts[key_of(o["scenario"])] += 1
+    selected = sum(counts.values())
+    problems = []
+    accepted = 0
+    mine = {k: e for k, e in listed.items() if k[0] == name}
+    for label, found in (("missed", missed), ("timeout", timeouts)):
+        for k, n in sorted(found.items()):
+            e = mine.get(k)
+            want = (e or {}).get("count", 0)
+            if e is None or n > want or (label == "timeout") != (e["kind"] == "timeout"):
+                kind = "unlisted" if e is None else "beyond its listed count"
+                problems.append(f"{label} mutant {kind}: {k[1]} in {k[2] or '-'}: {k[3]} (x{n})")
+            else:
+                accepted += n
+    for k, e in sorted(mine.items()):
+        if policy == "strict" and (not e.get("reason") or e["kind"] == "debt"):
+            problems.append(f"strict crate lists a survivor without a reason or as debt: {k[1]}: {k[3]}")
+        if full and selected:
+            have = missed.get(k, 0) + timeouts.get(k, 0)
+            # A loop that cannot terminate is a timeout or, when it fills
+            # memory first, a crash: the same mutant lands on either from
+            # one run to the next, so such an entry is stale only when no
+            # run of it times out at all.
+            if have < (1 if e["kind"] == "timeout" else e["count"]):
+                problems.append(
+                    f"stale list entry (survivor gone or fewer, shrink tauten-mutants.json): "
+                    f"{k[1]} in {k[2] or '-'}: {k[3]} (listed {e['count']}, found {have})")
+    status = "not run" if selected == 0 else ("FAIL" if problems else "ok")
+    line = (f"{name}: {status} ({policy}) selected {selected}, "
+            f"caught {counts['CaughtMutant']}, missed {counts['MissedMutant']}, "
+            f"timeout {counts['Timeout']}, unviable {counts['Unviable']}, "
+            f"accepted by the list {accepted}, {seconds:.0f}s")
+    return line, problems
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--package", "-p", action="append", default=[],
+                    help="only these crates (a partial run); default every opted-in crate")
+    ap.add_argument("--file", action="append", default=[], metavar="GLOB",
+                    help="only mutants in these files (a partial run)")
+    ap.add_argument("--shard", help="k/n: a partial run, judges no stale entries")
+    ap.add_argument("--in-diff", help="a unified diff file: only mutants on changed lines")
+    ap.add_argument("--changed", metavar="BASE",
+                    help="shorthand for --in-diff of `git diff BASE...HEAD` and only the crates it touches")
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--timeout", type=int, help="seconds per mutant, default cargo-mutants' own")
+    ap.add_argument("--out", default=os.path.join(ROOT, "target", "mutants-lane"))
+    ap.add_argument("--list", default=LIST)
+    ap.add_argument("--print-entries", action="store_true",
+                    help="print the survivors as list entries (kind debt, no reason) for review")
+    args = ap.parse_args()
+
+    opted = packages(ROOT)
+    chosen = args.package or sorted(opted)
+    for n in chosen:
+        if n not in opted:
+            fail(f"{n} has no `mutants` policy in [package.metadata.tauten]")
+    partial = bool(args.package or args.file or args.shard or args.in_diff or args.changed)
+    if args.changed:
+        diff = subprocess.run(["git", "diff", f"{args.changed}...HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout
+        os.makedirs(args.out, exist_ok=True)
+        args.in_diff = os.path.join(args.out, "changed.diff")
+        open(args.in_diff, "w").write(diff)
+        touched = set(re.findall(r"^\+\+\+ b/crates/([^/]+)/", diff, re.M))
+        chosen = [n for n in chosen if n in touched]
+        print(f"mutants: changed crates: {', '.join(chosen) or 'none'}")
+    listed = load_list(args.list)
+    full = not partial
+    failed = False
+    not_run = [n for n in opted if n not in chosen]
+    if not_run and partial:
+        print(f"mutants: partial run; not run: {', '.join(sorted(not_run))}")
+    for name in chosen:
+        policy, paths = opted[name]
+        paths = args.file or paths
+        outcomes, seconds = run_crate(name, paths, args, args.out, timeout=args.timeout)
+        outcomes, extra = settle_timeouts(name, paths, args, args.out, outcomes, listed)
+        seconds += extra
+        line, problems = judge(name, policy, outcomes, seconds, listed, full)
+        print(line)
+        if args.print_entries:
+            tally = collections.Counter()
+            for o in outcomes:
+                if o["scenario"] != "Baseline" and o["summary"] in ("MissedMutant", "Timeout"):
+                    tally[(key_of(o["scenario"]), o["summary"])] += 1
+            for (k, s), n in sorted(tally.items()):
+                print(json.dumps({"crate": k[0], "file": k[1], "function": k[2], "mutation": k[3],
+                                  "count": n, "kind": "timeout" if s == "Timeout" else "debt"}))
+        for p in problems:
+            print(f"  error: {p}")
+        failed = failed or bool(problems)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

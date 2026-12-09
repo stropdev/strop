@@ -222,4 +222,34 @@ mod tests {
         assert!(slots == before);
         assert_eq!(place(&mut [], 1, 0, 0, 1, 100, 1), None);
     }
+
+    #[test]
+    fn equally_old_entries_give_up_the_first_slot() {
+        let mut slots = table(3);
+        for subject in 0..3 {
+            place(&mut slots, subject, 0, 0, 1, 100, 5).unwrap();
+        }
+        assert_eq!(victim(&slots), 0);
+        // one use makes slot 0 the newest; the tie of the others goes to slot 1
+        touch(&mut slots, 0, 6);
+        assert_eq!(victim(&slots), 1);
+    }
+
+    #[test]
+    fn a_touch_past_the_table_changes_nothing() {
+        let mut slots = table(3);
+        place(&mut slots, 1, 0, 0, 1, 100, 1).unwrap();
+        let before = slots.clone();
+        touch(&mut slots, 3, 9);
+        touch(&mut slots, usize::MAX, 9);
+        assert!(slots == before);
+    }
+
+    #[test]
+    fn a_value_exactly_at_the_limit_is_kept() {
+        let mut slots = table(2);
+        assert_eq!(place(&mut slots, 1, 0, 0, 100, 100, 1), Some(0));
+        assert!(find(&slots, 1, 0, 0).is_some());
+        assert_eq!(place(&mut slots, 2, 0, 0, 0, 0, 2), Some(1));
+    }
 }

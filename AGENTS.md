@@ -120,6 +120,14 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   adaptors in proved code, explicit loops over slices. After changing it run
   `sh proofs/refresh.sh` and commit `proofs/Extracted/` — the gate refuses
   drift between the crate and the committed translation.
+- **Mutation testing** (RFC 2026-12-09 V2): `cargo-mutants` is run per crate by
+  `.github/scripts/mutants.py` (compose service `mutants`, run by `release-local.sh qualify`),
+  judged against `tauten-mutants.json` by the policy a crate
+  opts into with `mutants = "strict" | "ratchet"` in `[package.metadata.tauten]`. A
+  `strict` (kernel) crate lists a survivor only with a reason; a `ratchet` crate's list
+  only shrinks. A survivor becomes a test at the lowest layer that sees it; the list is
+  for mutants no test can tell apart. This is the interim shape of `cargo tauten mutants`
+  (tauten-dev/tauten#126); #522 swaps the runner.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,

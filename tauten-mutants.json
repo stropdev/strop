@@ -1,0 +1,509 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/boundary.rs",
+   "function": "deepest",
+   "mutation": "replace += with *= in deepest",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/boundary.rs",
+   "function": "encloses",
+   "mutation": "replace += with *= in encloses",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/cache.rs",
+   "function": "find",
+   "mutation": "replace += with *= in find",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/cache.rs",
+   "function": "retire",
+   "mutation": "replace += with *= in retire",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/cache.rs",
+   "function": "victim",
+   "mutation": "replace += with *= in victim",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/coverage.rs",
+   "function": "all_verified",
+   "mutation": "replace += with *= in all_verified",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/coverage.rs",
+   "function": "workspace_complete",
+   "mutation": "replace += with *= in workspace_complete",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/editmap.rs",
+   "function": "keep_disjoint",
+   "mutation": "replace += with *= in keep_disjoint",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/editmap.rs",
+   "function": "map_span_closed",
+   "mutation": "replace < with <= in map_span_closed",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: `inside == after` gives the same smaller of the two"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/editmap.rs",
+   "function": "map_span_closed",
+   "mutation": "replace > with >= in map_span_closed",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: `last == first` returns `(first, first)` on either branch"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/editmap.rs",
+   "function": "map_through_edits",
+   "mutation": "replace += with *= in map_through_edits",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/editmap.rs",
+   "function": "validate_batch",
+   "mutation": "replace += with *= in validate_batch",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/excerpt.rs",
+   "function": "clamp",
+   "mutation": "replace > with >= in clamp",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: at equality `bound` and `value` are the same number"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "clamp",
+   "mutation": "replace > with >= in clamp",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: at equality `bound` and `value` are the same number"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "count_off",
+   "mutation": "replace += with *= in count_off",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "count_step",
+   "mutation": "replace += with *= in count_step",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "reach",
+   "mutation": "replace += with *= in reach",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "resolve",
+   "mutation": "replace += with *= in resolve",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "tally",
+   "mutation": "replace += with *= in tally",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/indent.rs",
+   "function": "width",
+   "mutation": "replace += with *= in width",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "clip",
+   "mutation": "replace += with *= in clip",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "cover",
+   "mutation": "replace += with *= in cover",
+   "count": 3,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "least",
+   "mutation": "replace < with <= in least",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: the branches differ only when the operands are equal, and then both return that same value"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "most",
+   "mutation": "replace < with <= in most",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: the branches differ only when the operands are equal, and then both return that same value"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "project",
+   "mutation": "replace += with *= in project",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "replace_window",
+   "mutation": "replace += with *= in replace_window",
+   "count": 3,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/intervals.rs",
+   "function": "uncover",
+   "mutation": "replace += with *= in uncover",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/layout.rs",
+   "function": "least",
+   "mutation": "replace < with <= in least",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: the branches differ only when the operands are equal, and then both return that same value"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/layout.rs",
+   "function": "tile",
+   "mutation": "replace + with * in tile",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "the last child's length `min(minimum + room, left)` always equals the remainder `left` when the minimum fits, and `left` is smaller when it does not, so the `k + 1 == len` branch and the computed one agree"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/layout.rs",
+   "function": "tile",
+   "mutation": "replace += with *= in tile",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/layout.rs",
+   "function": "total",
+   "mutation": "replace += with *= in total",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/lines.rs",
+   "function": "new_line",
+   "mutation": "replace += with *= in new_line",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/lines.rs",
+   "function": "old_line",
+   "mutation": "replace += with *= in old_line",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/lines.rs",
+   "function": "old_span",
+   "mutation": "replace += with *= in old_span",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/lines.rs",
+   "function": "runs",
+   "mutation": "replace += with *= in runs",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/lines.rs",
+   "function": "sign_row",
+   "mutation": "replace < with <= in sign_row",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: at `line == last` both branches return `last`"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/rank.rs",
+   "function": "before",
+   "mutation": "replace < with <= in before",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "guarded by a `!=` on the same operands just above, so `>`/`>=` (`<`/`<=`) differ only on an equality the guard excluded"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/rank.rs",
+   "function": "before",
+   "mutation": "replace > with >= in before",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "guarded by a `!=` on the same operands just above, so `>`/`>=` (`<`/`<=`) differ only on an equality the guard excluded"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/rank.rs",
+   "function": "merge",
+   "mutation": "replace += with *= in merge",
+   "count": 4,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/selections.rs",
+   "function": "innermost",
+   "mutation": "replace += with *= in innermost",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/selections.rs",
+   "function": "merge",
+   "mutation": "replace += with *= in merge",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/selections.rs",
+   "function": "merge",
+   "mutation": "replace > with >= in merge",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: a range ending where the output range ends rewrites that end with the same value"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/selections.rs",
+   "function": "offsets",
+   "mutation": "replace += with *= in offsets",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "cells",
+   "mutation": "replace += with *= in cells",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "fit",
+   "mutation": "replace += with *= in fit",
+   "count": 2,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "fit",
+   "mutation": "replace -= with += in fit",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "`first -= 1` becomes `first += 1` or `first /= 1`: the run's left edge never reaches 0, so the widening loop cannot terminate"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "fit",
+   "mutation": "replace -= with /= in fit",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "`first -= 1` becomes `first += 1` or `first /= 1`: the run's left edge never reaches 0, so the widening loop cannot terminate"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "fit",
+   "mutation": "replace < with <= in fit",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "the loop's bound `t < 2 * CAPS` leaves `t` at 40 or 41 on either form, and both fail the `t < 2 * CAPS` return check, so the result is the same run"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/tabline.rs",
+   "function": "label_cells",
+   "mutation": "replace < with <= in label_cells",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: a name exactly `cap` wide costs `cap` cells on either branch"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "clip",
+   "mutation": "replace > with >= in clip",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: `cell == origin` gives `origin` on either branch"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "follow",
+   "mutation": "replace < with <= in follow",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: `selected == top` leaves `first = top` on either branch"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "glyph_at",
+   "mutation": "replace += with *= in glyph_at",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "keep",
+   "mutation": "replace < with <= in keep",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: at the edge row both branches return that row"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "keep",
+   "mutation": "replace > with >= in keep",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: at the edge row both branches return that row"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "least",
+   "mutation": "replace < with <= in least",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "tie: the branches differ only when the operands are equal, and then both return that same value"
+  },
+  {
+   "crate": "strop-kernel",
+   "file": "crates/strop-kernel/src/viewport.rs",
+   "function": "pick",
+   "mutation": "replace += with *= in pick",
+   "count": 1,
+   "kind": "timeout",
+   "reason": "the loop's own step `+= 1` becomes `*= 1`: the index or counter never advances, so the loop cannot terminate; no test can finish to observe it"
+  }
+ ]
+}

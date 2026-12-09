@@ -447,4 +447,93 @@ mod tests {
             }
         }
     }
+
+    fn counts(tab_led: u32, space_led: u32, wide: u32, steps: [u32; 4], off: [u32; 4]) -> Tally {
+        Tally {
+            tab_led,
+            space_led,
+            wide,
+            steps,
+            off,
+        }
+    }
+
+    // `steps` naming only the width 2 (the last of WIDTHS), nothing off its grid.
+    const TWO: [u32; 4] = [0, 0, 0, 1];
+    const NONE: [u32; 4] = [0; 4];
+
+    #[test]
+    fn a_width_needs_a_step_and_four_fifths_of_the_lines_on_its_grid() {
+        // lines indented with no step to witness a width say nothing
+        assert_eq!(verdict(&counts(0, 4, 0, NONE, NONE)), Verdict::Unknown);
+        // a step that most lines do not sit on says nothing either
+        assert_eq!(verdict(&counts(0, 4, 0, [1; 4], [4; 4])), Verdict::Unknown);
+        assert_eq!(
+            verdict(&counts(0, 5, 0, [1; 4], [1, 1, 1, 1])),
+            Verdict::Spaces { width: 8 }
+        );
+        assert_eq!(
+            verdict(&counts(0, 5, 0, [1; 4], [2, 2, 2, 1])),
+            Verdict::Spaces { width: 2 }
+        );
+        assert_eq!(
+            verdict(&counts(0, 4, 0, TWO, NONE)),
+            Verdict::Spaces { width: 2 }
+        );
+    }
+
+    #[test]
+    fn spaces_under_eight_columns_in_a_tab_file_read_as_tabs_at_eight() {
+        // a few wide lines and tabs enough: tabs store the eighth column
+        assert_eq!(
+            verdict(&counts(2, 8, 0, TWO, NONE)),
+            Verdict::SpacesAndTabs { width: 2 }
+        );
+        // no width, no pairing
+        assert_eq!(verdict(&counts(2, 8, 0, NONE, NONE)), Verdict::Unknown);
+        // a width of eight is the tab's own width
+        assert_eq!(
+            verdict(&counts(2, 8, 0, [1, 0, 0, 0], NONE)),
+            Verdict::Spaces { width: 8 }
+        );
+        // a tenth of the lines wide is the limit
+        assert_eq!(
+            verdict(&counts(2, 10, 1, TWO, NONE)),
+            Verdict::SpacesAndTabs { width: 2 }
+        );
+        assert_eq!(
+            verdict(&counts(2, 9, 1, TWO, NONE)),
+            Verdict::Spaces { width: 2 }
+        );
+        assert_eq!(
+            verdict(&counts(2, 8, 8, TWO, NONE)),
+            Verdict::Spaces { width: 2 }
+        );
+        // the space lines must be a quarter of the tab lines
+        assert_eq!(
+            verdict(&counts(20, 5, 0, TWO, NONE)),
+            Verdict::SpacesAndTabs { width: 2 }
+        );
+        assert_eq!(verdict(&counts(21, 5, 0, TWO, NONE)), Verdict::Tabs);
+    }
+
+    #[test]
+    fn tabs_or_spaces_win_a_mixed_file_only_by_two_to_one() {
+        // no width: tabs at exactly twice the space lines, not one fewer
+        assert_eq!(verdict(&counts(6, 3, 3, NONE, NONE)), Verdict::Tabs);
+        assert_eq!(verdict(&counts(5, 3, 3, NONE, NONE)), Verdict::Unknown);
+        assert_eq!(verdict(&counts(1, 3, 3, NONE, NONE)), Verdict::Unknown);
+        // a width: spaces at exactly twice the tab lines, not one fewer
+        assert_eq!(
+            verdict(&counts(2, 4, 4, TWO, NONE)),
+            Verdict::Spaces { width: 2 }
+        );
+        assert_eq!(verdict(&counts(3, 5, 5, TWO, NONE)), Verdict::Unknown);
+        assert_eq!(
+            verdict(&counts(1, 5, 5, TWO, NONE)),
+            Verdict::Spaces { width: 2 }
+        );
+        // spaces with no width never win
+        assert_eq!(verdict(&counts(2, 4, 4, NONE, NONE)), Verdict::Unknown);
+    }
 }

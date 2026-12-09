@@ -111,4 +111,17 @@ mod tests {
             Some((120, 120))
         );
     }
+
+    #[test]
+    fn a_body_with_no_source_text_still_takes_its_edits() {
+        // body 10..11 is only the added terminator of an empty source at 100
+        assert_eq!(
+            source_edit(10, 11, 100, 100, 11, 11, true),
+            Some((100, 100))
+        );
+        assert_eq!(
+            source_edit(10, 11, 100, 100, 10, 11, true),
+            Some((100, 100))
+        );
+    }
 }

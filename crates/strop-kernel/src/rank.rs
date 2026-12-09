@@ -94,4 +94,20 @@ mod tests {
         });
         assert_eq!(out, sorted);
     }
+
+    #[test]
+    fn the_tail_of_either_run_follows_the_other_when_it_runs_out() {
+        let a = [key(9, 0, 1), key(8, 0, 2)];
+        let b = [key(7, 0, 3), key(6, 0, 4), key(5, 0, 5)];
+        let mut out = Vec::new();
+        merge(&a, &b, &mut out);
+        assert_eq!(out, [a[0], a[1], b[0], b[1], b[2]]);
+        out.clear();
+        merge(&b, &a, &mut out);
+        assert_eq!(out, [a[0], a[1], b[0], b[1], b[2]]);
+        out.clear();
+        merge(&a, &[], &mut out);
+        merge(&[], &b, &mut out);
+        assert_eq!(out, [a[0], a[1], b[0], b[1], b[2]]);
+    }
 }

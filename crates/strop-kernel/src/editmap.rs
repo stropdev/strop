@@ -254,4 +254,31 @@ mod tests {
         assert_eq!(map_span_closed(0, 5, 4, 6, 10), (0, 4));
         assert_eq!(map_span_closed(7, 7, 0, 3, 1), (5, 5));
     }
+
+    #[test]
+    fn a_span_past_the_edit_shifts_by_its_delta() {
+        // replace 4..8 with 2 bytes: a span at 12..15 moves back by two
+        assert_eq!(map_span(12, 15, 4, 8, 6, false), (10, 13));
+        assert_eq!(map_span(20, 20, 4, 8, 6, false), (18, 18));
+    }
+
+    #[test]
+    fn a_plan_filter_reads_only_what_both_slices_hold() {
+        let ranges = [(0, 2), (2, 4), (3, 5)];
+        // a longer verdict slice keeps its unread tail as it was
+        let mut keep = [false, false, false, true, true];
+        keep_disjoint(&ranges, &mut keep);
+        assert_eq!(keep, [true, true, false, true, true]);
+        // a shorter one stops where it ends
+        let mut keep = [false; 2];
+        keep_disjoint(&ranges, &mut keep);
+        assert_eq!(keep, [true, true]);
+    }
+
+    #[test]
+    fn an_edit_ending_at_the_buffer_end_is_in_bounds() {
+        assert_eq!(validate_batch(10, &[(8, 10)]), Ok(()));
+        assert_eq!(validate_batch(10, &[(10, 10)]), Ok(()));
+        assert_eq!(validate_batch(0, &[(0, 0)]), Ok(()));
+    }
 }
