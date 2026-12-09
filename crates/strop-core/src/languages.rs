@@ -98,14 +98,16 @@ pub fn language_for_extension(ext_with_dot: &str) -> Option<&'static str> {
     language_for_extension_name(ext_with_dot.strip_prefix('.')?)
 }
 
+/// A language by canonical name or documented alias.
+pub fn language_named(name_or_alias: &str) -> Option<&'static Language> {
+    LANGUAGES.iter().find(|language| {
+        language.name == name_or_alias || language.aliases.contains(&name_or_alias)
+    })
+}
+
 /// A language's extensions, by canonical name or documented alias.
 pub fn extensions_for_language(name_or_alias: &str) -> Option<&'static [&'static str]> {
-    LANGUAGES
-        .iter()
-        .find(|language| {
-            language.name == name_or_alias || language.aliases.contains(&name_or_alias)
-        })
-        .map(|language| language.extensions)
+    language_named(name_or_alias).map(|language| language.extensions)
 }
 
 /// Every canonical language name (suggestions/discovery).

@@ -347,22 +347,9 @@ impl SearchQuery {
             return;
         }
         match field {
-            Field::Language => match languages::extensions_for_language(value) {
-                Some(_) => {
-                    let name = languages::language_names()
-                        .find(|name| *name == value)
-                        .unwrap_or_else(|| {
-                            languages::LANGUAGES
-                                .iter()
-                                .find(|l| l.aliases.contains(&value))
-                                .map(|l| l.name)
-                                .unwrap_or(value)
-                        });
-                    let name = languages::LANGUAGES
-                        .iter()
-                        .find(|l| l.name == name)
-                        .map(|l| l.name)
-                        .unwrap();
+            Field::Language => match languages::language_named(value) {
+                Some(language) => {
+                    let name = language.name;
                     if negated {
                         self.exclude_languages.push(name);
                     } else {

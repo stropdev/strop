@@ -149,7 +149,7 @@ The release is done when all four checks pass, and not one moment before.
   + `cargo test --locked` are the gate (docker `test` stage, 0002 §4). All three green,
   always, before a change is done.
 - No `unwrap`/`expect` outside tests and `main`'s top edge; libraries return typed
-  errors (`thiserror`), the binary aggregates (`anyhow` at the edge only).
+  errors (`thiserror`), the binary aggregates them as `Box<dyn Error>` at the edge.
 - No `unsafe` without a comment naming the invariant it relies on and why safe Rust
   can't express it.
 - Hot paths (input→render, per-keystroke preview): no avoidable allocation, no

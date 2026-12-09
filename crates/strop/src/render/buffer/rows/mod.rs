@@ -70,8 +70,8 @@ pub(super) fn render_pane(
     // matching delimiters (0051 §7 R09): the engine owns pairing
     // (source-aware, cancellable, collection-projected); this frame
     // only paints the endpoints that map into view bytes. Passive —
-    // never scrolls, never blocks, active pane only. Computed before
-    // the rope borrow below: a miss submits worker work (&mut editor)
+    // never scrolls, never blocks, active pane only. A read of the pair
+    // that frame preparation already admitted (`&self`): a miss paints none.
     let pair = if view.overlays {
         editor.pair_highlight_cached(
             view.doc,
