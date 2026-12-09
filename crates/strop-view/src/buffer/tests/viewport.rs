@@ -459,7 +459,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     // The pane rows of the right column are the track (the bottom
     // row is the status line); the thumb sits at the top while the
     // viewport is at line 0, painted over the track.
-    let thumb = crate::render::tokens().scrollbar_thumb();
+    let thumb = crate::tokens().scrollbar_thumb();
     assert_eq!(grid[(39, 0)].bg, thumb, "the thumb is a cell background");
     assert_eq!(grid[(39, 0)].symbol(), " ");
     // no track (rule 4): the rest of the column is blank, on the base plane
@@ -540,9 +540,9 @@ fn a_git_mark_under_the_thumb_stays_visible() {
         strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 101),
     );
     let mut terminal = viewport_terminal(40, 30);
-    terminal.draw(|f| crate::render::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
-    let tokens = crate::render::tokens();
+    let tokens = crate::tokens();
     let thumb = tokens.scrollbar_thumb();
     // line 2 maps to row 0, inside the thumb that starts the file
     assert_eq!(grid[(39, 0)].symbol(), "\u{258e}");
