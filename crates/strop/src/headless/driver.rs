@@ -2,7 +2,7 @@
 use super::directives::{self, DirectiveKind};
 use crate::editor::{
     events::{Event, RecvTimeoutError, Request},
-    frontend::{self, Delivery, Step},
+    frontend::{self, Delivery, HostOutputs, Step, Stepped},
     trace::{drive::Action, seed::Seed},
     Editor,
 };
@@ -23,10 +23,33 @@ fn jobs_budget() -> Duration {
         .map_or(DEFAULT, Duration::from_millis)
 }
 
+/// What the engine has asked of the host and the script has not yet seen.
+#[derive(Default)]
+struct Seen {
+    quit: bool,
+    repaint: bool,
+}
+
+impl Seen {
+    /// Take one step's host outputs. Headless has no host clipboard; only a
+    /// repaint affects its grid. Quit retires the producers before anything
+    /// queued behind it drains, as the terminal loop does; accepted writes
+    /// still settle through events.
+    fn absorb(&mut self, editor: &mut Editor, host: HostOutputs) -> io::Result<()> {
+        self.quit = host.quit;
+        self.repaint |= host.repaint;
+        if host.quit {
+            editor.begin_shutdown()?;
+        }
+        Ok(())
+    }
+}
+
 struct Driver<'a> {
     editor: &'a mut Editor,
     terminal: Terminal<TestBackend>,
     frontend: frontend::Driver,
+    seen: Seen,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WaitTarget {
@@ -47,33 +70,29 @@ impl Driver<'_> {
     fn apply(&mut self, action: Action) -> io::Result<()> {
         self.editor
             .recorded_action(action, self.editor.tape().sample_tick())?;
-        Self::finish_action(self.editor)
-    }
-    fn finish_action(editor: &mut Editor) -> io::Result<()> {
-        // Match the terminal loop: retire producers before draining anything
-        // queued behind the quit. Accepted writes still settle through events.
-        if editor.should_quit() {
-            editor.begin_shutdown()?;
-        }
-        Ok(())
+        let host = self.editor.host_outputs();
+        self.seen.absorb(self.editor, host)
     }
     fn drain(&mut self) -> io::Result<()> {
         let mut turn = self.frontend.turn(Instant::now(), Delivery::Recorded);
-        while turn.step(self.editor, Instant::now())? == Step::Applied {
-            Self::finish_action(self.editor)?;
+        loop {
+            let Stepped { step, host } = turn.step(self.editor, Instant::now())?;
+            self.seen.absorb(self.editor, host)?;
+            if step != Step::Applied {
+                break;
+            }
         }
-        self.frontend
-            .completion_wake(self.editor, Delivery::Recorded)?;
-        Self::finish_action(self.editor)
+        if let Some(host) = self
+            .frontend
+            .completion_wake(self.editor, Delivery::Recorded)?
+        {
+            self.seen.absorb(self.editor, host)?;
+        }
+        Ok(())
     }
     fn draw(&mut self) -> io::Result<()> {
-        if !self.editor.should_quit() && self.editor.has_documents() {
-            // Headless has no host clipboard; only a repaint affects its grid.
-            if self
-                .editor
-                .take_frontend_effects()
-                .any(|effect| effect == frontend::FrontendEffect::Repaint)
-            {
+        if !self.seen.quit && self.editor.has_documents() {
+            if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
             self.terminal
@@ -185,12 +204,13 @@ pub fn run_script(
         editor,
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
         frontend: frontend::Driver::new(events, None),
+        seen: Seen::default(),
     };
     driver.apply(Action::Start { open })?;
     driver.draw()?;
     for line in steps {
         let (kind, arguments) = directives::parse(line)?;
-        if driver.editor.should_quit() && kind != DirectiveKind::Settle {
+        if driver.seen.quit && kind != DirectiveKind::Settle {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!("editor quit with unconsumed directive: {line}"),
@@ -206,7 +226,7 @@ pub fn run_script(
             DirectiveKind::Keys => {
                 for key in strop_core::frontend_input::notation::parse(arguments) {
                     driver.input(Request::Input(strop_core::frontend_input::Input::Key(key)))?;
-                    if driver.editor.should_quit() {
+                    if driver.seen.quit {
                         break;
                     }
                 }

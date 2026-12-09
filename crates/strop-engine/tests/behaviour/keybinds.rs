@@ -42,10 +42,10 @@ fn ctrl_c_is_not_a_quit_shortcut() {
     let mut e = Editor::new(Buffer::from_text("dirty\n"));
     e.feed_text("ix");
     e.feed(strop_core::frontend_input::Key::CtrlC);
-    assert!(!e.should_quit());
+    assert!(!e.host_outputs().quit);
     assert_eq!(e.observation().mode, Mode::Normal.chip());
     e.feed(strop_core::frontend_input::Key::CtrlC);
-    assert!(!e.should_quit());
+    assert!(!e.host_outputs().quit);
 }
 
 #[test]

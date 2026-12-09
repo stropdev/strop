@@ -43,7 +43,7 @@ use ratatui::Terminal;
 use strop_core::Buffer;
 
 use crate::editor::events::{Event, EventSender, RecvTimeoutError, Request};
-use crate::editor::frontend::{Delivery, Driver, FrontendEffect, Step};
+use crate::editor::frontend::{Delivery, Driver, HostOutputs, Step, Stepped};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
@@ -153,6 +153,8 @@ struct Drive {
     driver: Driver,
     delivery: Delivery,
     sender: EventSender,
+    /// A full repaint the engine asked for and no frame has honoured yet.
+    repaint: bool,
 }
 
 impl Drive {
@@ -166,6 +168,7 @@ impl Drive {
             driver: Driver::new(events, None),
             delivery: Delivery::ReducerOnly,
             sender: tx,
+            repaint: false,
         };
         drive.draw()?;
         Ok(drive)
@@ -175,7 +178,8 @@ impl Drive {
     /// fairness-bounded turn and a frame — the headless `input` step.
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
         let event = event.into();
-        self.delivery.apply(&mut self.editor, event)?;
+        let host = self.delivery.apply(&mut self.editor, event)?;
+        self.note(host);
         self.drain()?;
         self.draw()
     }
@@ -188,17 +192,31 @@ impl Drive {
     /// TURN_BUDGET, as the live loop and the headless drain apply them).
     fn drain(&mut self) -> io::Result<()> {
         let mut turn = self.driver.turn(Instant::now(), self.delivery);
-        while turn.step(&mut self.editor, Instant::now())? == Step::Applied {}
-        self.driver.completion_wake(&mut self.editor, self.delivery)
+        loop {
+            let Stepped { step, host } = turn.step(&mut self.editor, Instant::now())?;
+            self.repaint |= host.repaint;
+            if step != Step::Applied {
+                break;
+            }
+        }
+        if let Some(host) = self
+            .driver
+            .completion_wake(&mut self.editor, self.delivery)?
+        {
+            self.note(host);
+        }
+        Ok(())
+    }
+
+    fn note(&mut self, host: HostOutputs) {
+        self.repaint |= host.repaint;
     }
 
     fn draw(&mut self) -> io::Result<()> {
-        if !self.editor.should_quit() && self.editor.has_documents() {
-            if self
-                .editor
-                .take_frontend_effects()
-                .any(|effect| effect == FrontendEffect::Repaint)
-            {
+        let host = self.editor.host_outputs();
+        self.repaint |= host.repaint;
+        if !host.quit && self.editor.has_documents() {
+            if std::mem::take(&mut self.repaint) {
                 self.terminal.clear()?;
             }
             self.terminal.draw(|frame| {
@@ -243,10 +261,18 @@ impl Drive {
                 remaining
             };
             match self.driver.wait_event(wait) {
-                Ok(event) => self.delivery.apply(&mut self.editor, event)?,
-                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => self
-                    .driver
-                    .completion_wake(&mut self.editor, self.delivery)?,
+                Ok(event) => {
+                    let host = self.delivery.apply(&mut self.editor, event)?;
+                    self.note(host);
+                }
+                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => {
+                    if let Some(host) = self
+                        .driver
+                        .completion_wake(&mut self.editor, self.delivery)?
+                    {
+                        self.note(host);
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,

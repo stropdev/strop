@@ -18,8 +18,8 @@ use std::sync::mpsc::Receiver;
 mod channel;
 pub use channel::{
     channel, AdmissionRefusal, EventReceiver, EventSender, RecvTimeoutError, Refused,
-    RequestSender, TryRecvError, EVENTS_PER_TURN, MAX_QUEUED_PASTE_BYTES, MAX_SEMANTIC_EVENTS,
-    TURN_BUDGET,
+    RequestSender, StdinSink, TryRecvError, EVENTS_PER_TURN, MAX_QUEUED_PASTE_BYTES,
+    MAX_SEMANTIC_EVENTS, TURN_BUDGET,
 };
 
 /// Shutdown and headless jobs barriers also observe physical source
@@ -111,12 +111,10 @@ impl Editor {
         self.start_notifications();
     }
 
-    /// Start the stdin reader (`strop -`). It delivers on the editor's
-    /// event lane, so `connect_events` must have run.
-    pub fn spawn_stdin_reader(&self) {
-        if let Some(sender) = &self.app_tx {
-            super::io::stdin::spawn_reader(sender.clone());
-        }
+    /// The handle the `strop -` reader delivers stdin through. It needs
+    /// `connect_events` to have run.
+    pub fn stdin_sink(&self) -> Option<StdinSink> {
+        self.app_tx.clone().map(StdinSink)
     }
 
     /// A quit may remove the last pane before the drivers have drained the

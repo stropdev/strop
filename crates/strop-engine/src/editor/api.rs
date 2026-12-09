@@ -10,7 +10,7 @@ use super::*;
 impl Editor {
     /// Whether the frontend asks the terminal for mouse reports (mouse
     /// RFC): `:set mouse=a`, the default; `:set mouse=` withdraws them.
-    pub fn mouse_capture(&self) -> bool {
+    pub(crate) fn mouse_capture(&self) -> bool {
         self.config.mouse
     }
 
@@ -160,7 +160,7 @@ impl Editor {
     /// Whether the editor is quitting (readonly; AR02): quit itself is
     /// an admitted action (`close_buffer`, GUI close request or
     /// [`Editor::request_quit`]).
-    pub fn should_quit(&self) -> bool {
+    pub(crate) fn should_quit(&self) -> bool {
         self.should_quit
     }
 
@@ -170,19 +170,19 @@ impl Editor {
         self.should_quit = true;
     }
 
-    /// Drain one-shot effects. Coalesce full repaint requests until drained.
-    pub fn take_frontend_effects(
-        &mut self,
-    ) -> impl Iterator<Item = frontend::FrontendEffect> + use<> {
-        std::mem::take(&mut self.frontend_effects)
-            .into_iter()
-            .chain(
-                std::mem::take(&mut self.needs_repaint)
-                    .then_some(frontend::FrontendEffect::Repaint),
-            )
+    /// What the engine asks of its host now: the one-shot outputs are taken
+    /// (a repaint request coalesces until taken), the state outputs are read.
+    pub fn host_outputs(&mut self) -> frontend::HostOutputs {
+        frontend::HostOutputs {
+            set_clipboard: self.clipboard_out.take(),
+            repaint: std::mem::take(&mut self.needs_repaint),
+            cursor_style: self.cursor_style(),
+            mouse_capture: self.mouse_capture(),
+            quit: self.should_quit,
+        }
     }
 
-    pub fn cursor_style(&self) -> frontend::CursorStyle {
+    pub(crate) fn cursor_style(&self) -> frontend::CursorStyle {
         use frontend::{CursorShape, CursorStyle};
         use strop_terminal::model::CursorShape as Embedded;
         if self.input_owner() == InputOwner::Terminal {

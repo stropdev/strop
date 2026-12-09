@@ -385,12 +385,34 @@ pub struct Refused;
 impl RequestSender {
     /// Non-blocking admission.
     pub fn send(&self, request: Request) -> Result<(), Refused> {
-        self.0.send(request).map_err(|_| Refused)
+        if self.0.send(request).is_ok() {
+            Ok(())
+        } else {
+            Err(Refused)
+        }
     }
 
     /// For a reader that may never lose input: parks until there is room.
     pub fn send_blocking(&self, request: Request) -> Result<(), Refused> {
-        self.0.send_blocking(request).map_err(|_| Refused)
+        if self.0.send_blocking(request).is_ok() {
+            Ok(())
+        } else {
+            Err(Refused)
+        }
+    }
+}
+
+/// What the `strop -` reader holds: it can deliver stdin chunks and nothing else.
+pub struct StdinSink(pub(in crate::editor) EventSender);
+
+impl StdinSink {
+    /// One read of stdin (`Some`) or its end (`None`); parks until there is room.
+    pub fn send(&self, chunk: Option<String>) -> Result<(), Refused> {
+        if self.0.send_blocking(Completion::Stdin(chunk)).is_ok() {
+            Ok(())
+        } else {
+            Err(Refused)
+        }
     }
 }
 
@@ -409,9 +431,11 @@ impl Drop for EventSender {
         let mut state = lock(&self.shared);
         state.senders = state.senders.saturating_sub(1);
         if state.senders == 0 {
-            // Wake the receiver so it observes the disconnect.
+            // Wake the receiver so it observes the disconnect, also when it
+            // sleeps until its next deadline rather than polling.
             drop(state);
             self.shared.available.notify_all();
+            self.owner.unpark();
         }
     }
 }

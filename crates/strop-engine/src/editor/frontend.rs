@@ -5,11 +5,29 @@ use super::{events::*, trace::drive::Action, Editor};
 use std::io;
 use std::time::{Duration, Instant};
 
-/// One-shot requests. Cursor style and mouse capture are polled state instead.
+/// Everything the engine asks of its host after one step (#526). The
+/// one-shot fields are set for the step that caused them and not repeated;
+/// the state fields hold the current value on every step. A presentation
+/// reads no other state of the editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostOutputs {
+    /// Copy this text to the system clipboard. Once.
+    pub set_clipboard: Option<String>,
+    /// Paint every cell, not only what changed. Once.
+    pub repaint: bool,
+    pub cursor_style: CursorStyle,
+    /// Whether the host delivers mouse reports (`:set mouse`).
+    pub mouse_capture: bool,
+    /// The editor is done: stop the loop and shut down.
+    pub quit: bool,
+}
+
+/// What one [`Turn::step`] returns: how the turn went, and what the engine
+/// asks of the host because of it.
 #[derive(Debug, PartialEq, Eq)]
-pub enum FrontendEffect {
-    SetClipboard { text: String },
-    Repaint,
+pub struct Stepped {
+    pub step: Step,
+    pub host: HostOutputs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,17 +54,15 @@ pub enum Delivery {
 }
 
 impl Delivery {
-    pub fn apply(self, editor: &mut Editor, event: impl Into<Event>) -> io::Result<()> {
+    pub fn apply(self, editor: &mut Editor, event: impl Into<Event>) -> io::Result<HostOutputs> {
         let event = event.into();
         match self {
             Self::Recorded => {
-                editor.recorded_action(Action::Event(event), editor.tape().sample_tick())
+                editor.recorded_action(Action::Event(event), editor.tape().sample_tick())?;
             }
-            Self::ReducerOnly => {
-                editor.handle_app_event(event);
-                Ok(())
-            }
+            Self::ReducerOnly => editor.handle_app_event(event),
         }
+        Ok(editor.host_outputs())
     }
 }
 
@@ -75,38 +91,49 @@ pub struct Turn<'a> {
 }
 
 impl Turn<'_> {
-    pub fn step(&mut self, editor: &mut Editor, now: Instant) -> io::Result<Step> {
+    pub fn step(&mut self, editor: &mut Editor, now: Instant) -> io::Result<Stepped> {
         if self.processed >= EVENTS_PER_TURN
             || (self.processed != 0 && now.duration_since(self.start) >= TURN_BUDGET)
             || (self.driver.input.is_some() && editor.should_quit())
         {
-            return Ok(Step::Finished);
+            return Ok(stepped(editor, Step::Finished));
         }
         let event = match self.driver.input.as_ref().map(EventReceiver::try_recv) {
             Some(Ok(event)) => Some(event),
             Some(Err(TryRecvError::Disconnected)) => {
                 editor.request_quit();
-                return Ok(Step::InputClosed);
+                return Ok(stepped(editor, Step::InputClosed));
             }
             _ => self.driver.app.try_recv().ok(),
         };
         let Some(event) = event else {
-            return Ok(if self.processed == 0 {
+            let step = if self.processed == 0 {
                 Step::Idle
             } else {
                 Step::Finished
-            });
+            };
+            return Ok(stepped(editor, step));
         };
         if let Event::Request(Request::Resize { columns, rows }) = event {
             self.driver.resize = Some((columns, rows));
         }
-        self.delivery.apply(editor, event)?;
+        let host = self.delivery.apply(editor, event)?;
         if self.driver.input.is_some() {
             editor.trace_state();
         }
         self.processed += 1;
         self.driver.redraw = true;
-        Ok(Step::Applied)
+        Ok(Stepped {
+            step: Step::Applied,
+            host,
+        })
+    }
+}
+
+fn stepped(editor: &mut Editor, step: Step) -> Stepped {
+    Stepped {
+        step,
+        host: editor.host_outputs(),
     }
 }
 
@@ -143,12 +170,18 @@ impl Driver {
     pub fn wait_event(&self, wait: Duration) -> Result<Event, RecvTimeoutError> {
         self.app.recv_timeout(wait)
     }
-    pub fn completion_wake(&mut self, editor: &mut Editor, delivery: Delivery) -> io::Result<()> {
-        if editor.completion_retiring() {
-            delivery.apply(editor, Completion::CompletionWake)?;
-            self.redraw = true;
+    /// Deliver the completion wake the retiring provider is owed, if any.
+    pub fn completion_wake(
+        &mut self,
+        editor: &mut Editor,
+        delivery: Delivery,
+    ) -> io::Result<Option<HostOutputs>> {
+        if !editor.completion_retiring() {
+            return Ok(None);
         }
-        Ok(())
+        let host = delivery.apply(editor, Completion::CompletionWake)?;
+        self.redraw = true;
+        Ok(Some(host))
     }
     fn frame_wait(&self, animated: bool, now: Instant) -> Option<Duration> {
         if self.redraw {
@@ -199,8 +232,10 @@ impl Driver {
             ));
         }
         match self.wait_event(remaining.min(QUIESCENCE_POLL)) {
-            Ok(event) => Delivery::Recorded.apply(editor, event),
-            Err(RecvTimeoutError::Timeout) => self.completion_wake(editor, Delivery::Recorded),
+            Ok(event) => Delivery::Recorded.apply(editor, event).map(drop),
+            Err(RecvTimeoutError::Timeout) => {
+                self.completion_wake(editor, Delivery::Recorded).map(drop)
+            }
             Err(error) => Err(io::Error::other(error)),
         }
     }

@@ -152,13 +152,15 @@ mod tests {
         let mut terminal = terminal(&writes);
         let mut editor = Editor::new(Buffer::from_text("needle"));
         let mut effects = TerminalEffects::default();
-        effects.paint(&mut editor, &mut terminal).unwrap();
+        let cursor = editor.host_outputs().cursor_style;
+        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
         writes.0.borrow_mut().clear();
-        Delivery::Recorded
+        let host = Delivery::Recorded
             .apply(&mut editor, Request::key(Key::CtrlL))
             .unwrap();
-        event_output(terminal.backend_mut(), &mut editor, &mut effects).unwrap();
-        effects.paint(&mut editor, &mut terminal).unwrap();
+        event_output(terminal.backend_mut(), host, &mut effects).unwrap();
+        let cursor = editor.host_outputs().cursor_style;
+        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
         let bytes = writes.0.borrow().concat();
         // Our fixed viewport clears from each row down; Fullscreen uses Clear(All).
         let clear =
@@ -168,7 +170,8 @@ mod tests {
                 < find(&bytes, b"eedle").expect("unchanged buffer text repainted")
         );
         writes.0.borrow_mut().clear();
-        effects.paint(&mut editor, &mut terminal).unwrap();
+        let cursor = editor.host_outputs().cursor_style;
+        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
         assert_eq!(find(&writes.0.borrow().concat(), clear.as_bytes()), None);
     }
 

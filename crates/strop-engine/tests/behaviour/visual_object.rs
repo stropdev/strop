@@ -34,5 +34,5 @@ fn insert_register_is_literal_and_replayed_by_dot() {
     assert_eq!(e.observation().text, "yank\nyankstart\nend\n");
     e.feed_text("j0.");
     assert_eq!(e.observation().text, "yank\nyankstart\nyankend\n");
-    assert!(!e.should_quit());
+    assert!(!e.host_outputs().quit);
 }

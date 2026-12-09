@@ -2,7 +2,7 @@
 //! this boundary; the trace writer owns a different, private file.
 use crate::editor::{
     self,
-    frontend::{CursorShape, CursorStyle, Delivery, Driver, FrontendEffect, Step, FRAME_INTERVAL},
+    frontend::{CursorShape, CursorStyle, Delivery, Driver, HostOutputs, Step, Stepped},
     Editor,
 };
 use crossterm::event::{
@@ -79,37 +79,45 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
         )
     );
     let mut effects = TerminalEffects::default();
-    capture_mouse(&mut output, editor.mouse_capture(), &mut effects.captured)?;
+    let mut host = editor.host_outputs();
+    capture_mouse(&mut output, host.mouse_capture, &mut effects.captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     let (sender, receiver) = editor::events::channel();
     let (input_sender, input_receiver) = editor::events::channel();
     editor.connect_events(sender.clone());
-    if editor.stdin_streaming() {
-        editor.spawn_stdin_reader();
+    if let Some(sink) = editor.stdin_sink().filter(|_| editor.stdin_streaming()) {
+        reader::spawn_stdin(sink);
     }
     reader::spawn(input_sender.into_requests(), editor.interrupt())?;
     editor.trace_state();
     let mut driver = Driver::new(receiver, Some(input_receiver));
-    while !editor.should_quit() {
-        let end = run_turn(
+    while !host.quit {
+        let Stepped { step, host: last } = run_turn(
             &mut driver,
             &mut editor,
             terminal.backend_mut(),
             &mut effects,
             Instant::now,
         )?;
-        if editor.should_quit() {
+        host = last;
+        if host.quit {
             break;
         }
         if let Some(frame) = driver.frame_due(&editor, Instant::now()) {
-            effects.paint(&mut editor, &mut terminal)?;
+            effects.paint(&mut editor, &mut terminal, host.cursor_style)?;
             driver.painted(frame, Instant::now());
         }
-        if end == Step::Idle {
-            driver.completion_wake(&mut editor, Delivery::Recorded)?;
-            // A retained unpark token closes the queue-empty/park race. The
-            // timeout also notices terminal-reader shutdown and flash expiry.
-            std::thread::park_timeout(FRAME_INTERVAL);
+        if step == Step::Idle {
+            if let Some(woken) = driver.completion_wake(&mut editor, Delivery::Recorded)? {
+                event_output(terminal.backend_mut(), woken, &mut effects)?;
+            }
+            // A retained unpark token closes the queue-empty/park race, and
+            // the last request sender's drop unparks too: sleep until the
+            // engine's next deadline, or until woken.
+            match driver.next_wake(&editor, Instant::now()) {
+                Some(wait) => std::thread::park_timeout(wait),
+                None => std::thread::park(),
+            }
         }
     }
     driver.shutdown(&mut editor)
@@ -127,10 +135,11 @@ impl TerminalEffects {
         &mut self,
         editor: &mut Editor,
         terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
+        cursor: CursorStyle,
     ) -> io::Result<()> {
         present::present(
             terminal,
-            cursor_escape(editor.cursor_style()),
+            cursor_escape(cursor),
             &mut self.sent_shape,
             std::mem::take(&mut self.repaint),
             |frame| crate::render::frame_capture::draw(editor, frame, true),
@@ -156,12 +165,13 @@ fn run_turn(
     output: &mut impl Write,
     effects: &mut TerminalEffects,
     now: impl Fn() -> Instant,
-) -> io::Result<Step> {
+) -> io::Result<Stepped> {
     let mut turn = driver.turn(now(), Delivery::Recorded);
     loop {
-        match turn.step(editor, now())? {
-            Step::Applied => event_output(output, editor, effects)?,
-            end => return Ok(end),
+        let stepped = turn.step(editor, now())?;
+        event_output(output, stepped.host.clone(), effects)?;
+        if stepped.step != Step::Applied {
+            return Ok(stepped);
         }
     }
 }
@@ -169,21 +179,19 @@ fn run_turn(
 #[cfg(test)]
 mod tests;
 
+/// Do what the engine asked of the terminal for one step, in the order it
+/// asked: mouse reports on or off, the clipboard write, then a full repaint.
 fn event_output(
     output: &mut impl Write,
-    editor: &mut Editor,
+    host: HostOutputs,
     effects: &mut TerminalEffects,
 ) -> io::Result<()> {
-    capture_mouse(output, editor.mouse_capture(), &mut effects.captured)?;
-    for effect in editor.take_frontend_effects() {
-        match effect {
-            FrontendEffect::SetClipboard { text } => {
-                write!(output, "\x1b]52;c;{}\x07", base64_encode(text.as_bytes()))?;
-                output.flush()?;
-            }
-            FrontendEffect::Repaint => effects.repaint = true,
-        }
+    capture_mouse(output, host.mouse_capture, &mut effects.captured)?;
+    if let Some(text) = host.set_clipboard {
+        write!(output, "\x1b]52;c;{}\x07", base64_encode(text.as_bytes()))?;
+        output.flush()?;
     }
+    effects.repaint |= host.repaint;
     Ok(())
 }
 

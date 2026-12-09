@@ -380,3 +380,16 @@ fn forwarded_semantic_event_survives_a_full_lane() {
         "the forwarded marker lands after every admitted event, in order"
     );
 }
+
+#[test]
+fn dropping_the_last_sender_wakes_a_parked_owner() {
+    let (tx, rx) = channel();
+    let started = std::time::Instant::now();
+    let closer = std::thread::spawn(move || drop(tx));
+    // A woken (or already-unparked) owner returns at once; the bound only
+    // keeps a lost wake from hanging the test.
+    std::thread::park_timeout(std::time::Duration::from_secs(10));
+    closer.join().unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(9));
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Disconnected)));
+}

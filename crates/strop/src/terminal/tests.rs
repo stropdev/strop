@@ -20,10 +20,10 @@ fn copying_a_permalink_writes_one_osc52_request() {
     };
     let mut out = present::output(Vec::new());
     for key in notation::parse(" gy") {
-        Delivery::Recorded
+        let host = Delivery::Recorded
             .apply(&mut editor, Request::Input(Input::Key(key)))
             .unwrap();
-        event_output(&mut out, &mut editor, &mut effects).unwrap();
+        event_output(&mut out, host, &mut effects).unwrap();
     }
     assert_eq!(
         out.get_ref(),
@@ -47,7 +47,7 @@ fn a_single_turn_flushes_release_yank_and_capture_in_order() {
     let now = Instant::now();
     let mut out = present::output(Vec::new());
     let end = run_turn(&mut driver, &mut editor, &mut out, &mut captured, || now).unwrap();
-    assert_eq!(end, Step::Finished);
+    assert_eq!(end.step, Step::Finished);
     assert_eq!(
         out.get_ref(),
         format!("{}\x1b]52;c;YWJjCg==\x07{}", mouse::RELEASE, mouse::CAPTURE).as_bytes()
