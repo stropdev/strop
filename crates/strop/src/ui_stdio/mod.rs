@@ -10,7 +10,7 @@ use crate::{
         frontend::{self, Delivery, Driver, HostOutputs, Step, Stepped},
         Editor, InputOwner, Mode,
     },
-    render::frame_capture,
+    frame_capture,
 };
 use ratatui::{backend::TestBackend, Terminal};
 use std::{io, thread, time::Instant};

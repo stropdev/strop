@@ -112,7 +112,7 @@ impl Live {
             SetCursorStyle::SteadyBlock,
             &mut self.sent,
             false,
-            |frame| crate::render::frame_capture::draw(editor, frame, false),
+            |frame| crate::frame_capture::draw(editor, frame, false),
         )
     }
 

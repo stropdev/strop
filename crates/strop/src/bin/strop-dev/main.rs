@@ -3,7 +3,7 @@
 mod bench;
 
 use std::process::ExitCode;
-use strop_editor::{headless, render, terminal};
+use strop_editor::{frame_capture, terminal};
 use strop_engine::{editor, session};
 
 /// The same allocator as `strop`: timings measured over another one would

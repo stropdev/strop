@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -10,8 +10,8 @@ repository = "https://github.com/stropdev/strop"
 homepage = "https://strop.dev"
 
 # Layer order, earliest first: a crate may use crates in its own or an earlier
-# layer, never a later one. `view` and `server` are reserved for the
-# planned `strop-view` and `strop-server` crates (#478, #479).
+# layer, never a later one. `view` holds `strop-view` (#478); `server` is
+# reserved for the planned `strop-server` (#479).
 [workspace.metadata.tauten]
 layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
 
@@ -30,7 +30,7 @@ order = [
     "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
-clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace"]
+clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-view"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
 

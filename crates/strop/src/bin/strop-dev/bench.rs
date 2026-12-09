@@ -13,7 +13,7 @@
 //! qualification runs those.
 //!
 //! Two scenario families:
-//! - Buffer scenarios drive `Editor::feed` + `headless::frame_string`
+//! - Buffer scenarios drive `Editor::feed` + `strop_view::frame_string`
 //!   on in-memory text.
 //! - Stress scenarios (picker streams, project replace, cancel/reopen,
 //!   stale-worker drops) need the async services, so they generate
@@ -220,7 +220,7 @@ impl Drive {
                 self.terminal.clear()?;
             }
             self.terminal.draw(|frame| {
-                crate::render::frame_capture::draw(&mut self.editor, frame, false);
+                crate::frame_capture::draw(&mut self.editor, frame, false);
             })?;
         }
         Ok(())
@@ -392,7 +392,7 @@ fn bench_input_frame() -> io::Result<()> {
         let c = (b'a' + (i % 26) as u8) as char;
         frame.time(|| {
             e.feed(Key::Char(c));
-            let _ = crate::headless::frame_string(&mut e, 160, 50);
+            let _ = strop_view::frame_string(&mut e, 160, 50);
         });
     }
     e.feed(Key::Esc);
@@ -440,7 +440,7 @@ fn bench_line_1mb() {
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
-            let _ = crate::headless::frame_string(&mut e, 120, 40);
+            let _ = strop_view::frame_string(&mut e, 120, 40);
         });
         home.time(|| e.feed_text("0"));
         find.time(|| e.feed_text("fZ"));

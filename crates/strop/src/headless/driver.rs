@@ -96,7 +96,7 @@ impl Driver<'_> {
                 self.terminal.clear()?;
             }
             self.terminal
-                .draw(|frame| crate::render::frame_capture::draw(self.editor, frame, true))?;
+                .draw(|frame| crate::frame_capture::draw(self.editor, frame, true))?;
         }
         self.editor.tape().healthy()
     }
@@ -302,7 +302,7 @@ pub fn run_script(
                     buffer.area.width, buffer.area.height
                 )?;
                 for y in 0..buffer.area.height {
-                    for symbol in super::row_symbols(buffer, y) {
+                    for symbol in strop_view::row_symbols(buffer, y) {
                         write!(out, "{symbol}")?;
                     }
                     writeln!(out)?;

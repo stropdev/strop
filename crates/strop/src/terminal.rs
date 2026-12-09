@@ -142,7 +142,7 @@ impl TerminalEffects {
             cursor_escape(cursor),
             &mut self.sent_shape,
             std::mem::take(&mut self.repaint),
-            |frame| crate::render::frame_capture::draw(editor, frame, true),
+            |frame| crate::frame_capture::draw(editor, frame, true),
         )
     }
 }

@@ -1520,6 +1520,7 @@ dependencies = [
  "strop-syntax",
  "strop-terminal",
  "strop-trace",
+ "strop-view",
  "strop-workspace",
  "tempfile",
  "unicode-segmentation",
@@ -1734,6 +1735,29 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "strop-view"
+version = "0.81.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "ropey",
+ "strop-core",
+ "strop-engine",
+ "strop-git",
+ "strop-grammar",
+ "strop-kernel",
+ "strop-lsp",
+ "strop-picker",
+ "strop-syntax",
+ "strop-terminal",
+ "strop-trace",
+ "strop-workspace",
+ "tempfile",
+ "unicode-segmentation",
+ "vt100",
 ]
 
 [[package]]
