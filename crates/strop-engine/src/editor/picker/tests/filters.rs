@@ -9,6 +9,7 @@ use strop_core::frontend_input::Key;
 use strop_core::symbol_kind::SymbolKind;
 use strop_core::Buffer;
 use strop_picker::query::Field;
+use strop_picker::Listing;
 
 /// Every list that takes filters, except Search (its own suite).
 const LISTS: [Kind; 7] = [
@@ -75,8 +76,10 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
                 let second = diagnostic(&e, "check is undefined");
                 e.fixture_insert_diagnostics(e.current(), second);
                 e.open_diagnostics_picker();
+            } else if kind == Kind::Buffers {
+                e.open_picker(Listing::Buffers);
             } else {
-                e.open_picker(kind);
+                e.open_jumps_picker();
             }
         }
         Kind::Locations => {
@@ -85,7 +88,9 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
                 vec!["fn parse_config() {}".into(), "def check():".into()],
             );
         }
-        _ => e.open_picker(kind),
+        Kind::Files => e.open_picker(Listing::Files),
+        Kind::WorkspaceSymbols => e.open_picker(Listing::WorkspaceSymbols),
+        other => unreachable!("{other:?} is not in LISTS"),
     }
     e.wait_picker();
     e
@@ -262,7 +267,7 @@ fn symbols_kind_filters_every_lsp_kind() {
     // used to pass every `kind:` filter
     let root = workspace();
     let mut e = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    e.open_picker(Kind::Symbols);
+    e.open_picker(strop_picker::Listing::Symbols);
     let row = |name: &str, kind: SymbolKind, line: usize| {
         strop_picker::Item::symbol(strop_picker::SymbolRow {
             name,

@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn retired_stream_generation_never_publishes() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.open_picker(Kind::Search);
+        e.open_picker(strop_picker::Listing::Search);
         let g1 = arm_stream(&mut e);
         // ProviderPartial(g1): the live generation publishes.
         e.handle_picker_event(PickerEvent {
@@ -187,7 +187,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("lib.rs"), "fn wrap() {}\n").unwrap();
         let mut e = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-        e.open_picker(Kind::WorkspaceSymbols);
+        e.open_picker(strop_picker::Listing::WorkspaceSymbols);
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
         let g = e.picker.as_ref().unwrap().wsymbols_generation;
@@ -256,7 +256,7 @@ mod tests {
         // A new picker instance may use the same query and exact paths.
         // Its first generation is still distinct from the retired one.
         e.close_picker();
-        e.open_picker(Kind::WorkspaceSymbols);
+        e.open_picker(strop_picker::Listing::WorkspaceSymbols);
         e.wait_picker();
         super::super::query_tests::workspace_symbols::arm_workspace_reply(&mut e, dir.path());
         e.handle_lsp_event(LspEvent::WorkspaceSymbols {
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn truncated_completion_stays_visibly_incomplete() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.open_picker(Kind::Search);
+        e.open_picker(strop_picker::Listing::Search);
         let g1 = arm_stream(&mut e);
         // TruncateIndex: the source reports its bounds were hit.
         e.handle_picker_event(PickerEvent {
@@ -317,7 +317,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut e = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
         e.lsp_state.attach.enabled = true;
-        e.open_picker(Kind::WorkspaceSymbols);
+        e.open_picker(strop_picker::Listing::WorkspaceSymbols);
         e.wait_picker();
         // WarmStart ×3 already in flight.
         for n in 0..3u64 {
@@ -361,7 +361,7 @@ mod tests {
         assert_eq!(e.lsp_state.attach.warm_queue.len(), 1);
         // ClosePopup: warm-up is on demand — the queue dies with the
         // symbols surface.
-        e.open_picker(Kind::Files);
+        e.open_picker(strop_picker::Listing::Files);
         assert!(
             e.lsp_state.attach.warm_queue.is_empty(),
             "installing another surface ends warm-up"

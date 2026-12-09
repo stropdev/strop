@@ -10,7 +10,7 @@ fn collection_view_gutters_source_line_numbers() {
     std::fs::write(&a, "alpha one\nalpha two\nalpha three\n").unwrap();
     let mut e = Editor::new(Buffer::from_text("scratch\n"));
     e.open_fixture(&a).unwrap();
-    e.open_picker(strop_picker::Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![strop_picker::Item {
         badge: None,
         text: "a.txt:3".into(),
@@ -60,7 +60,7 @@ fn collection_bodies_project_syntax_and_paint_hits() {
     .unwrap();
     let mut e = Editor::new(Buffer::from_text("scratch\n"));
     e.open_fixture(&a).unwrap();
-    e.open_picker(strop_picker::Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![strop_picker::Item {
         badge: None,
         text: "a.rs:1 · fn send_request".into(),

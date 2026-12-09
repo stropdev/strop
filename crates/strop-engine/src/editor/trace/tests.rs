@@ -316,7 +316,7 @@ fn seed_refuses_mid_session_capture() {
         Seed::capture(&editor).is_ok(),
         "a shell request is not an open picker"
     );
-    editor.open_picker(strop_picker::Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     assert!(Seed::capture(&editor).is_err());
 }
 

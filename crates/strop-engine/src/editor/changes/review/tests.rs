@@ -195,10 +195,10 @@ fn deliver_review_saves(e: &mut Editor, first: DocumentId, second: DocumentId) {
 #[test]
 fn batch_save_overlap_reports_the_refusal_only_to_the_collection() {
     use strop_core::frontend_input::Key;
-    use strop_picker::{Item, Kind, Payload};
+    use strop_picker::{Item, Payload};
     let (mut e, dir, a, b) = two_file_editor();
     let review = e.current();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "a.txt:1: alpha here".into(),

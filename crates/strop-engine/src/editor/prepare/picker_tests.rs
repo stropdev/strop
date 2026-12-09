@@ -148,7 +148,7 @@ fn symbol_status_rows_share_the_bounded_allocation() {
 #[test]
 fn empty_error_and_replacement_states_preserve_usable_geometry() {
     let mut empty = Editor::new(Buffer::from_text(""));
-    empty.open_picker(Kind::Files);
+    empty.open_picker(strop_picker::Listing::Files);
     let initial = prepare(&mut empty, 100, 30);
     assert!(initial.results.is_some());
     assert!(initial.preview.is_some());

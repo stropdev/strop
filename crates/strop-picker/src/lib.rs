@@ -194,6 +194,41 @@ impl Kind {
     }
 }
 
+/// The pickers `Editor::open_picker` builds itself: each one opens from
+/// the editor's own state or from a stream it launches. Every other
+/// [`Kind`] opens through its own entry point (the jumplist, the tab-size
+/// and theme selectors, branches, actions, diagnostics, location lists,
+/// remote destinations), so the argument type cannot name a picker the
+/// opener has no way to build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Listing {
+    Files,
+    Buffers,
+    Search,
+    Symbols,
+    WorkspaceSymbols,
+}
+
+impl Listing {
+    pub const ALL: [Listing; 5] = [
+        Listing::Files,
+        Listing::Buffers,
+        Listing::Search,
+        Listing::Symbols,
+        Listing::WorkspaceSymbols,
+    ];
+
+    pub fn kind(self) -> Kind {
+        match self {
+            Listing::Files => Kind::Files,
+            Listing::Buffers => Kind::Buffers,
+            Listing::Search => Kind::Search,
+            Listing::Symbols => Kind::Symbols,
+            Listing::WorkspaceSymbols => Kind::WorkspaceSymbols,
+        }
+    }
+}
+
 /// Which text field owns input in the Search workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {

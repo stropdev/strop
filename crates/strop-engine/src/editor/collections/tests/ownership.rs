@@ -47,11 +47,11 @@ fn stale_source_load_cannot_complete_a_newer_collection() {
     std::fs::write(&old, "OLD_SOURCE\n").unwrap();
     std::fs::write(&new, "NEW_SOURCE\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![hit(&old, "OLD_SOURCE")]);
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     let old_owner = editor.collection_build.as_ref().unwrap().owner;
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![hit(&new, "NEW_SOURCE")]);
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     let mut old_event = None;
@@ -92,7 +92,7 @@ fn a_collection_finishing_after_typing_does_not_steal_the_view() {
     std::fs::write(&path, "LATE_SOURCE\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin\n"), dir.path().to_path_buf());
     let origin = editor.current();
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![hit(&path, "LATE_SOURCE")]);
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     editor.feed_text("iuser <esc>");

@@ -264,7 +264,7 @@ mod tests {
                 editor.open_search(false);
                 editor.paste_bracketed("needle");
             } else {
-                editor.open_picker(strop_picker::Kind::Files);
+                editor.open_picker(strop_picker::Listing::Files);
             }
             editor.wait_picker();
             let mut terminal =
@@ -312,7 +312,7 @@ mod tests {
         std::fs::write(&path, text).unwrap();
         let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.open_fixture(&path).unwrap();
-        editor.open_picker(strop_picker::Kind::WorkspaceSymbols);
+        editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
         editor.wait_picker();
         editor.picker_reset_fixture();
         editor.picker_items_fixture(vec![strop_picker::Item {
@@ -351,7 +351,7 @@ mod tests {
         std::fs::write(&path, text).unwrap();
         let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
         editor.open_fixture(&path).unwrap();
-        editor.open_picker(strop_picker::Kind::Symbols);
+        editor.open_picker(strop_picker::Listing::Symbols);
         editor.wait_picker();
         editor.picker_reset_fixture();
         editor.picker_items_fixture(vec![strop_picker::Item {

@@ -40,7 +40,7 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
     .unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
-    editor.open_picker(strop_picker::Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
 
     let grid = draw(&mut editor, 100, 30);
@@ -86,7 +86,7 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
     );
 
     // symbols join the same workspace; the transient card stays floating
-    editor.open_picker(strop_picker::Kind::Symbols);
+    editor.open_picker(strop_picker::Listing::Symbols);
     editor.picker_items_fixture(vec![strop_picker::Item {
         badge: Some("fn".into()),
         text: "dispatch  container.rs · :12".into(),
@@ -111,7 +111,7 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
     assert_eq!(grid[(preview.x, band_row)].symbol(), "│");
 
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_picker(strop_picker::Kind::RemoteAddress);
+    editor.open_remote_address();
     let grid = draw(&mut editor, 100, 30);
     assert_ne!(
         grid[(2, 0)].symbol(),
@@ -131,7 +131,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
     std::fs::write(&path, "fn selected_resource() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
     let document = editor.open_fixture(&path).unwrap();
-    editor.open_picker(strop_picker::Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     editor.picker_reset_fixture();
     editor.picker_items_fixture(vec![strop_picker::Item {
@@ -229,7 +229,7 @@ fn workspace_symbols_scrollbar_paints_track_thumb_and_moves_with_selection() {
     let path = root.path().join("container.rs");
     std::fs::write(&path, "fn dispatch() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_picker(strop_picker::Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     editor.picker_items_fixture((0..40).map(|n| symbol_fixture(&path, n)).collect());
     let (track_x, rows) = track_column(&mut editor, 100, 30);
     let row_count = editor.picker().unwrap().picker.rows.len();
@@ -310,7 +310,7 @@ fn short_lists_keep_the_reserved_column_empty_when_text_overflows() {
     let path = root.path().join("container.rs");
     std::fs::write(&path, "fn dispatch() {}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_picker(strop_picker::Kind::WorkspaceSymbols);
+    editor.open_picker(strop_picker::Listing::WorkspaceSymbols);
     let long = "x".repeat(200);
     editor.picker_items_fixture(
         (0..3)
@@ -345,7 +345,7 @@ fn floating_card_picker_uses_the_same_scrollbar_vocabulary() {
     // paints the same reserved column, quiet track and accent thumb,
     // and the thumb moves with the selection.
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
-    editor.open_picker(strop_picker::Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     let scratch = editor.mru()[0];
     editor.picker_items_fixture(
         (0..30)
@@ -385,7 +385,7 @@ fn jump_preview_marks_the_live_buffer_destination_line() {
     let mut editor = Editor::new(Buffer::from_text(&text));
     let document = editor.current();
     let offset = editor.buf().line_start(41);
-    editor.open_picker(strop_picker::Kind::Jumps);
+    editor.open_jumps_picker();
     editor.picker_items_fixture(vec![strop_picker::Item {
         badge: None,
         text: "jump to dispatch".into(),
@@ -418,7 +418,7 @@ fn unopened_file_preview_loads_and_highlights_through_preparation() {
     let path = root.path().join("buried.rs");
     std::fs::write(&path, "fn buried_evidence() -> u32 {\n    42\n}\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_picker(strop_picker::Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
 
     // The file was never opened as a document: preparation must admit the
@@ -634,7 +634,7 @@ fn the_workspace_card_margin_shows_no_backdrop() {
     std::fs::write(&path, &wide).unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
-    editor.open_picker(strop_picker::Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.wait_picker();
     let grid = draw(&mut editor, 120, 30);
     for y in 0..29 {
@@ -655,7 +655,7 @@ fn the_workspace_card_margin_shows_no_backdrop() {
 fn file_finder_folder_column_does_not_move_while_scrolling() {
     let root = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.open_picker(strop_picker::Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     editor.picker_reset_fixture();
     let items = (0..60)

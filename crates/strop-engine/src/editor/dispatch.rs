@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn late_cards_cannot_consume_modal_field_input() {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        editor.open_picker(strop_picker::Kind::RemoteAddress);
+        editor.open_remote_address();
         editor.hover_card = Some("late docs".into());
         editor.feed_text("host");
         assert_eq!(editor.picker.as_ref().unwrap().picker.input.text(), "host");

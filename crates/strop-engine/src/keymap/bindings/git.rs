@@ -40,7 +40,7 @@ pub(super) const ROWS: &[Binding] = &[
         live: true,
         readonly: true,
         id: "git-branches",
-        handler: Handler::Leaf(|e, _| e.open_picker(strop_picker::Kind::Branches)),
+        handler: Handler::Leaf(|e, _| e.open_branches()),
     },
     Binding {
         keys: "space g l",

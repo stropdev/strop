@@ -34,7 +34,7 @@ fn open_through(route: OpenRoute, root: &std::path::Path, path: &std::path::Path
         }
         OpenRoute::Picker => {
             let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
-            editor.open_picker(strop_picker::Kind::Files);
+            editor.open_picker(strop_picker::Listing::Files);
             editor.picker_items_fixture(vec![strop_picker::Item {
                 badge: None,
                 text: "src/sample.rs".into(),

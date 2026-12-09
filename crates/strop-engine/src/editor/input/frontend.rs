@@ -203,7 +203,7 @@ mod tests {
             strop_core::Buffer::from_text(""),
             directory.path().to_owned(),
         );
-        picker.open_picker(strop_picker::Kind::Files);
+        picker.open_picker(strop_picker::Listing::Files);
         send_shifted(&mut picker, 'g');
         assert_eq!(picker.picker.as_ref().unwrap().picker.input.text(), "G");
 

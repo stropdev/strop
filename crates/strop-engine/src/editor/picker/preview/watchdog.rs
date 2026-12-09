@@ -181,11 +181,10 @@ mod tests {
     use std::sync::mpsc::{channel, TryRecvError};
     use strop_core::worker::{CancelReason, Load};
     use strop_core::Buffer;
-    use strop_picker::Kind;
 
     fn editor() -> Editor {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        editor.open_picker(Kind::Search);
+        editor.open_picker(strop_picker::Listing::Search);
         editor.wait_picker();
         editor
     }

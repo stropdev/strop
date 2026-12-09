@@ -97,7 +97,7 @@ fn picker_previews_highlight_through_preparation() {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join(name), source).unwrap();
         let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-        editor.open_picker(strop_picker::Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         // The preview's analysis is admitted by preparation (AR01), so
         // the draw must go through the frame boundary, not bare paint.

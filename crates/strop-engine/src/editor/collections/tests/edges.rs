@@ -13,7 +13,7 @@ fn one_excerpt() -> (Editor, DocumentId, DocumentId) {
     std::fs::write(&path, text).unwrap();
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.clone());
     let source = e.open_fixture(&path).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "a.txt:2".into(),

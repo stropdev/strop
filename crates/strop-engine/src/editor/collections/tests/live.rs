@@ -9,7 +9,7 @@ fn context_merges_preserve_same_line_matches_and_source_position() {
     std::fs::write(&path, "before\nfn hit() { hit(); }\nafter\nmore\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     let items = [4, 12].map(|column| Item {
         badge: None,
         text: "hit".into(),
@@ -62,7 +62,7 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     editor.open_fixture(&path).unwrap();
     let source = editor.current();
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![Item {
         badge: None,
         text: "needle".into(),
@@ -210,7 +210,7 @@ fn gap_fixture(dir: &std::path::Path) -> (Editor, DocumentId, DocumentId) {
     let a_id = editor.current();
     editor.open_fixture(&b).unwrap();
     let b_id = editor.current();
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     editor.picker_items_fixture(vec![
         Item {
             badge: None,

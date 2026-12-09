@@ -23,7 +23,7 @@ fn cursor_follows_document_and_field_input_modes() {
         );
     }
     let mut e = Editor::new(Buffer::from_text("abc"));
-    e.open_picker(strop_picker::Kind::Buffers);
+    e.open_picker(strop_picker::Listing::Buffers);
     assert_eq!(e.cursor_style().shape, CursorShape::Bar);
     e.feed(Key::Esc);
     assert!(e.input_normal());

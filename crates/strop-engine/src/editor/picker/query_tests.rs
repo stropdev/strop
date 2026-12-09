@@ -1,5 +1,6 @@
 use super::*;
 use strop_core::{frontend_input::Key, Buffer};
+use strop_picker::Listing;
 
 mod case_defaults;
 mod selected_roots;
@@ -11,10 +12,10 @@ fn filter_only_files_and_literal_content_share_scope() {
     std::fs::write(dir.path().join("a.rs"), "request.id() request.id()\n").unwrap();
     std::fs::write(dir.path().join("b.py"), "request.id()\n").unwrap();
     std::fs::write(dir.path().join(".hidden.rs"), "request.id()\n").unwrap();
-    for kind in [Kind::Files, Kind::Search] {
+    for kind in [Listing::Files, Listing::Search] {
         let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
         editor.open_picker(kind);
-        editor.paste_bracketed(if kind == Kind::Files {
+        editor.paste_bracketed(if kind == Listing::Files {
             "language:rust hidden:exclude"
         } else {
             "language:rust hidden:exclude text:\"request.id()\""
@@ -23,7 +24,7 @@ fn filter_only_files_and_literal_content_share_scope() {
         let picker = &editor.picker.as_ref().unwrap().picker;
         assert_eq!(
             picker.rows.len(),
-            if kind == Kind::Files { 1 } else { 2 },
+            if kind == Listing::Files { 1 } else { 2 },
             "{kind:?}: {:?}",
             picker.error
         );
@@ -49,7 +50,7 @@ fn invalid_file_query_cannot_accept_the_previous_ranked_result() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("a.rs"), "needle\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     let origin = editor.current();
     editor.paste_bracketed("language:");
@@ -97,7 +98,7 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     let source = editor.open_fixture(&dir.path().join("a.txt")).unwrap();
     editor.doc_mut(source).buf.path = Some("a.txt".into());
     editor.feed_text("iunsaved <esc>");
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
@@ -112,7 +113,7 @@ fn reopening_a_picker_revalidates_successful_disk_previews() {
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     for expected in ["before\n", "after\n"] {
         std::fs::write(&path, expected).unwrap();
-        editor.open_picker(Kind::Files);
+        editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         assert!(matches!(
             editor.picker_preview().unwrap().2,
@@ -143,7 +144,7 @@ fn a_source_warning_keeps_results_acceptable() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("a.txt"), "needle\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     // register a stream by hand (the worker_lifecycle pattern: no real rg)
     let picker = editor.picker.as_ref().unwrap().id;
     let request = editor.worker_ids.allocate().unwrap();
@@ -199,7 +200,7 @@ fn a_source_warning_keeps_results_acceptable() {
 #[test]
 fn qualifier_edits_do_not_clear_ranked_results() {
     let mut editor = Editor::new(Buffer::from_text("x\n"));
-    editor.open_picker(Kind::Search);
+    editor.open_picker(strop_picker::Listing::Search);
     let glue = editor.picker.as_mut().unwrap();
     glue.picker.append(vec![Item {
         badge: None,

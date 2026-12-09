@@ -17,7 +17,7 @@ fn files_walk_and_accept_in_the_focused_documents_selected_root() {
         .unwrap();
     editor.open_fixture(&two_file).unwrap();
 
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
         editor.picker.as_ref().unwrap().file_root,
         Some(strop_workspace::ResourceLocation::local(two.clone()))
@@ -54,7 +54,7 @@ fn selecting_another_root_cannot_retarget_an_open_files_surface() {
         .unwrap();
     let source = second.join("second.txt");
     editor.open_fixture(&source).unwrap();
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     let owner = editor.picker.as_ref().unwrap().active.clone().unwrap();
     assert_eq!(owner.key.cwd, second);
 
@@ -91,7 +91,7 @@ fn directory_browsing_uses_its_selected_parent_root_without_chdir() {
         strop_workspace::ResourceLocation::local(project.clone())
     );
 
-    editor.open_picker(Kind::Files);
+    editor.open_picker(strop_picker::Listing::Files);
     assert_eq!(
         editor.picker.as_ref().unwrap().file_root,
         Some(strop_workspace::ResourceLocation::local(project.clone()))

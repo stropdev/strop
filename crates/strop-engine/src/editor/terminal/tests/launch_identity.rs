@@ -67,7 +67,7 @@ fn terminal_fixtures_retain_full_launch_identity_and_ignore_shell_metadata() {
         remote_label
     );
 
-    editor.open_picker(strop_picker::Kind::Buffers);
+    editor.open_picker(strop_picker::Listing::Buffers);
     let rows = &editor.picker.as_ref().unwrap().picker.items;
     let local_prefix = format!(
         "term:///host/launch//{}:",

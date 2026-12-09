@@ -28,7 +28,7 @@ fn fixture_in(root: &std::path::Path) -> (Editor, std::path::PathBuf, std::path:
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), root.clone());
     e.open_fixture(&a).unwrap();
     e.open_fixture(&b).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     let items = vec![
         Item {
             badge: None,
@@ -199,7 +199,7 @@ fn unopened_sources_load_in_the_background_and_assemble() {
     let a = root.join("late-a.txt");
     std::fs::write(&a, "late one\n").unwrap();
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), root.clone());
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![Item {
         badge: None,
         text: "hit".into(),
@@ -241,7 +241,7 @@ fn remote_sources_join_collections() {
         },
     );
     let remote = e.docs.try_insert(remote_doc).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![
         Item {
             badge: None,
@@ -293,7 +293,7 @@ fn relative_startup_path_collects_all_hits() {
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), root.clone());
     e.open_fixture(std::path::Path::new("a.txt")).unwrap();
     e.open_fixture(&root.join("b.txt")).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     let items = vec![
         Item {
             badge: None,
@@ -395,7 +395,7 @@ fn collection_loads_unopened_sources_in_the_background() {
     std::fs::write(&a, "alpha zzq one\nkeep a\n").unwrap();
     std::fs::write(&b, "beta zzq two\nkeep b\n").unwrap();
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![
         Item {
             badge: None,
@@ -450,7 +450,7 @@ fn one_card_per_file_with_gap_rows() {
     .unwrap();
     let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
     e.open_fixture(&a).unwrap();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker_items_fixture(vec![
         Item {
             text: "a.txt:3".into(),

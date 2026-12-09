@@ -33,7 +33,7 @@ fn rank_fixture(e: &mut Editor) {
 /// Register a grep-stream request without launching rg: the glue
 /// only needs the ticket; events are injected by hand.
 fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
     let request = e.worker_ids.allocate().unwrap();
     let ticket = Ticket {
@@ -72,7 +72,7 @@ fn register_preview(
 #[test]
 fn files_request_registers_before_launch_and_cancels_on_close() {
     let mut e = editor();
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     let glue = e.picker.as_ref().unwrap();
     assert!(glue.picker.streaming, "the walk streams");
     assert!(
@@ -192,7 +192,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
 #[test]
 fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
     let mut e = editor();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker
         .as_mut()
         .unwrap()
@@ -228,7 +228,7 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
 #[test]
 fn preview_failure_is_visible_and_retryable_after_reopen() {
     let mut e = editor();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker
         .as_mut()
         .unwrap()
@@ -262,7 +262,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
     assert!(!e.previews.contains_key(&path), "negative cache forgotten");
     assert!(!e.preview_loads.contains_key(&path));
     // …so an explicit reopen can retry with a fresh request
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker
         .as_mut()
         .unwrap()
@@ -305,7 +305,7 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     let (tx, rx) = crate::editor::events::channel();
     let mut e = editor();
     e.app_tx = Some(tx.clone());
-    e.open_picker(Kind::Files);
+    e.open_picker(strop_picker::Listing::Files);
     for _ in 0..crate::editor::events::MAX_SEMANTIC_EVENTS {
         tx.send(crate::editor::events::AppEvent::EditorKey(
             strop_core::frontend_input::Key::Char('x'),
@@ -328,7 +328,7 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
 #[test]
 fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
     let mut e = editor();
-    e.open_picker(Kind::Search);
+    e.open_picker(strop_picker::Listing::Search);
     e.picker
         .as_mut()
         .unwrap()
