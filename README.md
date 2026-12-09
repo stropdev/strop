@@ -125,6 +125,10 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
 - **Terminals**: `Space t` opens a shell in a split below; `Ctrl-\ Ctrl-N`
   leaves it, and its output is a buffer you can search and yank from →
   **[docs/terminal.md](docs/terminal.md)**
+- **Your terminal and the Windows window**: true colour is required, the
+  kitty keyboard protocol is optional, and the Windows window's
+  `gui.toml` → **[docs/your-terminal.md](docs/your-terminal.md)**,
+  **[docs/gui.md](docs/gui.md)**
 - **Scripts and bug reports**: run strop from a script of keys with no
   screen, and record a session to attach to a bug report →
   **[docs/scripting.md](docs/scripting.md)**

@@ -404,7 +404,7 @@ fn print_help() {
     out.push('\n');
     out.push_str(&paint(
         "2",
-        "  Remote URL: ssh://[user@]host[:port]/absolute/path[:LINE]\n  Keys: Space ? in the editor · Themes: :theme · Config: strop config\n  Docs: https://strop.dev · https://github.com/stropdev/strop\n",
+        "  Remote URL: ssh://[user@]host[:port]/absolute/path[:LINE]\n  Keys: Space ? in the editor · Themes: :theme · Config: strop config\n  Terminal needs (true colour, optional kitty keys): docs/your-terminal.md\n  Docs: https://strop.dev · https://github.com/stropdev/strop\n",
     ));
     print!("{out}");
 }
