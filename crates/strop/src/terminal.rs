@@ -84,8 +84,8 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
     let (sender, receiver) = editor::events::channel();
     let (input_sender, input_receiver) = editor::events::channel();
     editor.connect_events(sender.clone());
-    if editor.stdin_streaming() {
-        editor.spawn_stdin_reader();
+    if let Some(sink) = editor.stdin_sink().filter(|_| editor.stdin_streaming()) {
+        reader::spawn_stdin(sink);
     }
     reader::spawn(input_sender.into_requests(), editor.interrupt())?;
     editor.trace_state();
