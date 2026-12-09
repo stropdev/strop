@@ -3,8 +3,21 @@ mod capability;
 pub use capability::{BufferEdit, DocumentEdit};
 #[cfg(test)]
 mod tests;
+use strop_core::history::Closed;
 use strop_core::id::{BufferRevision, DocumentId};
+use strop_core::selection::SelectionSet;
 use strop_core::{Change, EditError, Replacement};
+
+/// An open undo group on one document. Not `Clone`: closing consumes it,
+/// so a group is closed exactly once (`docs/specs/history.md`).
+#[must_use = "an open step is closed with `Editor::close_step`"]
+#[derive(Debug)]
+pub(crate) struct Step {
+    document: DocumentId,
+    core: strop_core::history::Step,
+    /// The selections the group began from; held by the outermost step only.
+    began: Option<SelectionSet>,
+}
 
 /// Every range refers to the same pre-edit document snapshot.
 #[derive(Debug, Clone)]
@@ -72,43 +85,61 @@ impl super::Editor {
         self.doc_mut(document).buf.system_edit().replace_all(text)
     }
 
-    pub(crate) fn tx_begin(&mut self) {
-        // a step already open keeps the selections it began from
-        if !self.buf().history().open() {
-            self.selecting.step = Some((self.current(), self.sels().clone()));
-        }
-        self.buf_mut().begin_undo_group();
-    }
-    pub(crate) fn tx_commit(&mut self) {
-        let depth = self.buf().history().depth();
-        self.buf_mut().commit_undo_group();
-        self.keep_step_selections(depth);
-        self.collection_commit_sources(self.current());
-        strop_trace::record_with(strop_trace::EventKind::History, || {
-            serde_json::json!({
-                "operation":"commit","buffer":self.buf().trace_id(),"document":self.current(),
-                "revision":self.buf().revision(),"history_nodes":self.buf().history().depth(),
-            })
-        });
+    /// Run `body` as one undo step on `document`: the step closes when
+    /// `body` returns, however it returns, and a step opened inside it joins
+    /// it (the outermost close commits).
+    pub(crate) fn step<R>(
+        &mut self,
+        document: DocumentId,
+        body: impl FnOnce(&mut Self, &Step) -> R,
+    ) -> R {
+        let step = self.open_step(document);
+        let result = body(self, &step);
+        self.close_step(step);
+        result
     }
 
-    /// A step that began or ended with several selections keeps both, so
-    /// `u` and `Ctrl-R` return to them (many-selections RFC §2). `depth` is
-    /// the history's size before the commit: a commit that made a step
-    /// pushed it there. A held group keeps its first selections until the
-    /// outermost release commits it.
-    pub(crate) fn keep_step_selections(&mut self, depth: usize) {
-        if self.buf().history().open() {
-            return;
+    /// For a session that outlives the event (Insert, `:s///c`): the caller
+    /// keeps the step in its state and closes it later with `close_step`.
+    pub(crate) fn open_step(&mut self, document: DocumentId) -> Step {
+        let outermost = !self.doc(document).buf.history().open();
+        // a step already open keeps the selections it began from
+        let began = outermost.then(|| self.sels().clone());
+        let core = self.doc_mut(document).buf.open_step();
+        Step {
+            document,
+            core,
+            began,
         }
-        let committed = self.buf().history().depth() > depth;
-        let Some((document, before)) = self.selecting.step.take() else {
-            return;
+    }
+
+    pub(crate) fn close_step(&mut self, step: Step) -> Closed {
+        let Step {
+            document,
+            core,
+            began,
+        } = step;
+        let Some(doc) = self.docs.get_mut(document) else {
+            return Closed::Empty;
         };
-        let after = self.sels().clone();
-        if committed && document == self.current() && (before.count() > 1 || after.count() > 1) {
-            self.buf_mut().keep_selections(depth, before, after);
+        let depth = doc.buf.history().depth();
+        let closed = self.doc_mut(document).buf.close_step(core);
+        // A step that began or ended with several selections keeps both, so
+        // `u` and `Ctrl-R` return to them (many-selections RFC §2).
+        if let (Closed::Committed(_), Some(before)) = (closed, began) {
+            let after = self.sels().clone();
+            if document == self.current() && (before.count() > 1 || after.count() > 1) {
+                self.buf_mut().keep_selections(depth, before, after);
+            }
         }
+        self.collection_commit_sources(document);
+        strop_trace::record_with(strop_trace::EventKind::History, || {
+            serde_json::json!({
+                "operation":"commit","buffer":self.doc(document).buf.trace_id(),"document":document,
+                "revision":self.doc(document).buf.revision(),"history_nodes":self.doc(document).buf.history().depth(),
+            })
+        });
+        closed
     }
 
     /// The lease cannot be released without consuming each change exactly once.

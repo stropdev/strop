@@ -6,9 +6,6 @@
 //! cursor lands where its own run left it, moved by the runs above it
 //! (kernel `selections::offsets`, claim `offsets_landing`).
 
-use strop_core::id::DocumentId;
-use strop_core::selection::SelectionSet;
-
 use super::occurrence::OccurrenceState;
 use super::Editor;
 
@@ -17,9 +14,6 @@ use super::Editor;
 pub(crate) struct Selecting {
     /// A live `gb`/`gB` session (0049 §7).
     pub(crate) occurrence: Option<OccurrenceState>,
-    /// The selections the open undo step began from, in its document
-    /// (§2): kept with the step when it commits.
-    pub(crate) step: Option<(DocumentId, SelectionSet)>,
     /// `Q` planting (§5, #354): Some while motions move only the primary.
     pub(crate) planting: Option<Planting>,
 }
@@ -187,7 +181,7 @@ pub(crate) fn each_target(
     if targets.is_empty() {
         return;
     }
-    one_step(editor, |editor| {
+    editor.step(editor.current(), |editor, _step| {
         // runs[k] = (start, end, new_len); landed[k]: past the run's start
         let mut runs = vec![(0, 0, 0); targets.len()];
         let mut landed = vec![0; targets.len()];
@@ -218,25 +212,6 @@ pub(crate) fn each_target(
                 .map(|(_, &at)| at),
         );
     });
-}
-
-/// `edit` as one undo step whatever commits it makes inside: the group is
-/// held open until it returns, and the step keeps the selections it began
-/// from and left (§2).
-pub(crate) fn one_step(editor: &mut Editor, edit: impl FnOnce(&mut Editor)) {
-    editor.tx_begin();
-    let document = editor.current();
-    editor.buf_mut().hold_undo_group();
-    edit(editor);
-    if editor.docs.get(document).is_none() {
-        return;
-    }
-    let depth = editor.doc(document).buf.history().depth();
-    editor.doc_mut(document).buf.release_undo_group();
-    if editor.current() == document {
-        editor.keep_step_selections(depth);
-    }
-    editor.collection_commit_sources(document);
 }
 
 /// Move every cursor to `to(editor, head)`, keeping which is primary;

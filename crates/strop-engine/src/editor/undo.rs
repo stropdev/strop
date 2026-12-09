@@ -173,7 +173,6 @@ impl Editor {
     /// each a cursor at its start (many-selections RFC §2). A step with one
     /// selection on that side keeps Vim's landing.
     fn restore_step_selections(&mut self, revision: Option<usize>, undo: bool) {
-        self.selecting.step = None;
         let Some(set) = revision
             .and_then(|revision| self.buf().history().selections(revision))
             .map(|(before, after)| if undo { before } else { after })

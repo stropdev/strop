@@ -137,11 +137,11 @@ impl Editor {
         let Some(end) = self.replaced_end(cursor, count) else {
             return;
         };
-        self.tx_begin();
-        self.buf_mut().delete(Range::charwise(cursor, end));
         let text = c.encode_utf8(&mut [0; 4]).repeat(count);
-        self.buf_mut().insert(cursor, &text);
-        self.tx_commit();
+        self.step(self.current(), |editor, _step| {
+            editor.buf_mut().delete(Range::charwise(cursor, end));
+            editor.buf_mut().insert(cursor, &text);
+        });
         self.set_head(cursor + text.len() - c.len_utf8()); // last replaced char
         self.flash(Range::charwise(self.head(), self.head()));
         super::edits::record_keys(self, format!("{count}r{c}"));
@@ -170,7 +170,7 @@ impl Editor {
                 .ceil_boundary(at + 1)
                 .min(editor.buf().line_end(editor.buf().line_of(at)))
         });
-        self.enter_insert_from("a");
+        self.enter_insert_from("a", None);
     }
 
     /// `A`: append at each cursor's line end.
@@ -178,7 +178,7 @@ impl Editor {
         crate::editor::selecting::move_each(self, |editor, at| {
             editor.buf().line_end(editor.buf().line_of(at))
         });
-        self.enter_insert_from("A");
+        self.enter_insert_from("A", None);
     }
 
     /// `o`: open a line below, auto-indented. Dot-repeat replays `o`
@@ -192,7 +192,7 @@ impl Editor {
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());
-        self.enter_insert_from("o");
+        self.enter_insert_from("o", None);
         self.apply_indentation(&edits);
     }
 
@@ -206,7 +206,7 @@ impl Editor {
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());
-        self.enter_insert_from("O");
+        self.enter_insert_from("O", None);
         self.apply_indentation(&edits);
     }
 }

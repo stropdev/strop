@@ -169,7 +169,7 @@ impl Editor {
             self.flash(Range::charwise(flash.0, flash.1));
             return;
         }
-        self.tx_begin();
+        let step = self.open_step(self.current());
         for ((start, end), _) in spans.iter().rev() {
             self.buf_mut().delete(Range::charwise(*start, *end));
         }
@@ -196,10 +196,10 @@ impl Editor {
         );
         self.mode = Mode::Normal;
         if op == Op::Change {
-            // no commit: the insert session closes the undo unit
-            self.enter_insert_from("v...");
+            // the insert session closes the undo unit
+            self.enter_insert_from("v...", Some(step));
         } else {
-            self.tx_commit();
+            self.close_step(step);
         }
         self.clamp_cursor();
         self.flash(Range::charwise(self.head(), self.head()));
@@ -232,7 +232,7 @@ impl Editor {
                 return;
             }
         };
-        self.tx_begin();
+        let step = self.open_step(self.current());
         if let Err(error) = self.apply(
             self.current(),
             self.buf().revision(),
@@ -242,9 +242,10 @@ impl Editor {
             },
         ) {
             self.message = error.to_string();
+            self.close_step(step);
             return;
         }
-        self.tx_commit();
+        self.close_step(step);
         self.set_head(head);
         self.clamp_cursor();
         self.flash(Range::charwise(lines.start, lines.start));

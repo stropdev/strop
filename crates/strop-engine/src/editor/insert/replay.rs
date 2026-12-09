@@ -108,7 +108,6 @@ impl Editor {
                 }
             })
             .collect();
-        self.tx_begin();
         self.apply_indentation(&edits);
         if let Some(recording) = &mut self.recording_insert {
             recording.push_str(text);

@@ -4,6 +4,7 @@
 //! and replay both insert the document's own break, CRLF or LF.
 
 use super::cursor::LinePos;
+use super::transact::Step;
 use super::{Editor, Mode};
 use strop_core::frontend_input::Key;
 pub(crate) mod keys;
@@ -31,10 +32,10 @@ impl Editor {
 
     /// Enter insert mode and start recording (dot-repeat, 0001 §2.1).
     /// `keys` is what got us here (`i`, `o`, `ci[`, …).
-    pub(crate) fn enter_insert_from(&mut self, keys: &str) {
-        // an insert session is one undo unit (with the change op, if any, that
-        // opened it); plain entries open a fresh transaction
-        self.tx_begin();
+    /// `step` is the undo step the operator that opened Insert already
+    /// holds (`c`, `s`): the deletion and the typed text are one step.
+    pub(crate) fn enter_insert_from(&mut self, keys: &str, step: Option<Step>) {
+        self.own_insert_step(step);
         if !matches!(keys, "o" | "O") {
             self.insert_open = None;
         }
@@ -47,6 +48,18 @@ impl Editor {
         // before it opened Insert
         if matches!(keys, "i" | "a" | "A" | "o" | "O") {
             self.dot.enter(super::dot::Change::Keys(keys.into()));
+        }
+    }
+
+    /// The Insert session owns one undo step, with the operator that opened
+    /// it when there is one; entering again while a session is live joins it.
+    pub(crate) fn own_insert_step(&mut self, step: Option<Step>) {
+        let document = self.current();
+        let step = step.unwrap_or_else(|| self.open_step(document));
+        if self.insert_keys.step.is_none() {
+            self.insert_keys.step = Some(step);
+        } else {
+            self.close_step(step);
         }
     }
 
@@ -210,7 +223,10 @@ impl Editor {
                 }
                 self.clamp_cursor();
                 self.merge_cursors();
-                self.tx_commit(); // the insert session is one undo unit
+                // the insert session is one undo unit
+                if let Some(step) = self.insert_keys.step.take() {
+                    self.close_step(step);
+                }
             }
             Key::Backspace => {
                 // cascade: every cursor deletes one char back, bottom-up

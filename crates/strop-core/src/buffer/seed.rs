@@ -141,12 +141,12 @@ mod tests {
     #[test]
     fn seed_round_trips_content_history_and_disk_baseline() {
         let mut buffer = Buffer::from_text("line\nline two\n");
-        buffer.begin_undo_group();
+        let step = buffer.open_step();
         buffer
             .edit()
             .replace(crate::Range::charwise(5, 8), "XY")
             .unwrap();
-        buffer.commit_undo_group();
+        let _ = buffer.close_step(step);
         buffer.disk_stamp = Some(std::time::UNIX_EPOCH);
         let seed = buffer.seed();
         let mut restored = seed.into_buffer().unwrap();
@@ -161,12 +161,12 @@ mod tests {
     #[test]
     fn history_that_disagrees_with_text_is_rejected() {
         let mut buffer = Buffer::from_text("abc\n");
-        buffer.begin_undo_group();
+        let step = buffer.open_step();
         buffer
             .edit()
             .replace(crate::Range::charwise(0, 1), "z")
             .unwrap();
-        buffer.commit_undo_group();
+        let _ = buffer.close_step(step);
         let mut seed = buffer.seed();
         seed.text = "different bytes\n".into();
         assert!(seed.into_buffer().is_err());

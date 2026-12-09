@@ -163,7 +163,7 @@ pub(super) fn insert(editor: &mut Editor, append: bool) {
     editor.mode = Mode::Normal;
     editor.sels_mut().collapse_primary(primary);
     editor.sels_mut().set_extras(extras);
-    editor.enter_insert_from("i");
+    editor.enter_insert_from("i", None);
 }
 
 /// `o` / `O`: every selection's cursor goes to its other end.

@@ -21,6 +21,8 @@ pub(crate) struct InsertKeys {
     /// Replace mode (`R`): what each typed character replaced (`None`
     /// for one appended at the line's end), newest last.
     pub(crate) replaced: Option<Vec<Option<char>>>,
+    /// The session's undo step, closed when Insert ends.
+    pub(crate) step: Option<crate::editor::transact::Step>,
 }
 
 /// `Ctrl-O` waiting for its one Normal command.
@@ -220,7 +222,7 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
 /// `R`: Insert mode that types over the text.
 pub(crate) fn enter_replace(editor: &mut Editor) {
     editor.sels_mut().collapse_extras();
-    editor.enter_insert_from("i");
+    editor.enter_insert_from("i", None);
     editor.insert_keys.replaced = Some(Vec::new());
     crate::editor::normal::edits::record_keys(editor, "R".into());
 }

@@ -133,18 +133,18 @@ impl Buffer {
     pub fn clear_changes(&mut self) {
         self.changes.clear();
     }
-    pub fn begin_undo_group(&mut self) {
-        self.history.begin();
+    /// Open an undo group on this buffer, or join the one that is open.
+    pub fn open_step(&mut self) -> crate::history::Step {
+        self.history.open_step()
     }
-    pub fn commit_undo_group(&mut self) {
-        self.history.commit();
+    /// Close a step; the outermost close commits the group.
+    pub fn close_step(&mut self, step: crate::history::Step) -> crate::history::Closed {
+        self.history.close_step(step)
     }
-    /// Hold one undo group open across nested commits (`History::hold`).
-    pub fn hold_undo_group(&mut self) {
-        self.history.hold();
-    }
-    pub fn release_undo_group(&mut self) {
-        self.history.release();
+    /// Commit the group that edits opened by themselves (a view's edit
+    /// written into a source), unless a step holds it open.
+    pub fn settle_group(&mut self) {
+        self.history.commit_unless_stepping();
     }
     /// Keep the selections around a committed revision (`History::keep_selections`).
     pub fn keep_selections(
@@ -242,12 +242,12 @@ impl Buffer {
         if prepared.is_empty() {
             return Ok(self.revision());
         }
-        self.history.begin();
+        self.history.ensure_open();
         for replacement in prepared.edits.into_iter().rev() {
             self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
         }
         if !undo_open {
-            self.history.commit();
+            self.history.commit_unless_stepping();
         }
         Ok(self.revision())
     }

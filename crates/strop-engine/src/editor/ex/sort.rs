@@ -68,10 +68,10 @@ pub(crate) fn ex_sort(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if sorted != original {
         let start = editor.buf().line_start(first);
         let end = editor.buf().line_end(last);
-        editor.tx_begin();
-        editor.buf_mut().delete(Range::charwise(start, end));
-        editor.buf_mut().insert(start, &sorted.join("\n"));
-        editor.tx_commit();
+        editor.step(editor.current(), |editor, _step| {
+            editor.buf_mut().delete(Range::charwise(start, end));
+            editor.buf_mut().insert(start, &sorted.join("\n"));
+        });
     }
     ex_land(editor, first);
     Ok(())

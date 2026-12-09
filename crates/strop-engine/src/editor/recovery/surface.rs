@@ -463,14 +463,13 @@ impl Editor {
         };
         let record = self.recovery.prior[offer.draft].record.clone();
         self.switch_to(offer.document);
-        {
-            let mut buf = self.buf_mut();
+        let current = self.current();
+        self.step(current, |editor, _step| {
+            let mut buf = editor.buf_mut();
             let end = buf.len_bytes();
-            buf.begin_undo_group();
             buf.delete(strop_core::Range::charwise(0, end));
             buf.insert(0, &text.to_string());
-            buf.commit_undo_group();
-        }
+        });
         self.set_head(0);
         self.clamp_cursor();
         self.forget_prior_draft(&record);

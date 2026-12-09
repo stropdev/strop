@@ -120,11 +120,11 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             editor.flash(first.range);
         }
         Op::Indent | Op::Dedent => {
-            editor.tx_begin();
-            for operand in operands.iter().rev() {
-                editor.apply_indent(operand.range, op == Op::Indent, shift_levels);
-            }
-            editor.tx_commit();
+            editor.step(editor.current(), |editor, _step| {
+                for operand in operands.iter().rev() {
+                    editor.apply_indent(operand.range, op == Op::Indent, shift_levels);
+                }
+            });
             land_in_line(editor, column);
             editor.merge_cursors();
             editor.flash(Range::charwise(editor.head(), editor.head()));
@@ -171,17 +171,17 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             );
         }
         Op::Upper | Op::Lower | Op::ToggleCase | Op::Rot13 => {
-            editor.tx_begin();
-            for operand in operands.iter().rev() {
-                let text = editor.buf().slice_string(operand.range);
-                let cased = recase(op, &text);
-                if cased != text {
-                    let start = operand.range.start;
-                    editor.buf_mut().delete(operand.range);
-                    editor.buf_mut().insert(start, &cased);
+            editor.step(editor.current(), |editor, _step| {
+                for operand in operands.iter().rev() {
+                    let text = editor.buf().slice_string(operand.range);
+                    let cased = recase(op, &text);
+                    if cased != text {
+                        let start = operand.range.start;
+                        editor.buf_mut().delete(operand.range);
+                        editor.buf_mut().insert(start, &cased);
+                    }
                 }
-            }
-            editor.tx_commit();
+            });
             editor.set_head(primary_origin);
             let mut origins: Vec<usize> = operands
                 .iter()
@@ -207,7 +207,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                 .collect();
             let empty = operands.iter().all(|o| o.range.is_empty());
             let provenance = editor.capture_filename_register(shapes(), true, true);
-            editor.tx_begin();
+            let step = editor.open_step(editor.current());
             for operand in operands.iter().rev() {
                 editor.filename_delete_hint(operand.range, operand.range.is_linewise());
                 editor.buf_mut().delete(operand.range);
@@ -261,8 +261,8 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             starts.sort_unstable();
             editor.sels_mut().set_extras(starts);
             if op == Op::Change {
-                // no commit: the insert session closes the undo unit
-                editor.enter_insert_from(keys);
+                // the insert session closes the undo unit
+                editor.enter_insert_from(keys, Some(step));
                 // clamp AFTER the mode switch — insert mode allows
                 // the end-of-line cursor C just earned (0001 §5.5)
                 editor.clamp_cursor();
@@ -271,7 +271,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     land_in_line(editor, column);
                 }
                 editor.clamp_cursor();
-                editor.tx_commit();
+                editor.close_step(step);
             }
             editor.flash(Range::charwise(editor.head(), editor.head()));
         }
@@ -337,7 +337,7 @@ pub(crate) fn change_lines(
                 .collect()
         })
         .collect();
-    editor.tx_begin();
+    let step = editor.open_step(editor.current());
     // apply bottom-up: each entry's range is still valid when it
     // applies; record (primary?, landing, net byte delta) per entry
     // and shift higher landings by the nets of the lower ones
@@ -401,7 +401,7 @@ pub(crate) fn change_lines(
         .collect();
     starts.sort_unstable();
     editor.sels_mut().set_extras(starts);
-    editor.enter_insert_from(keys);
+    editor.enter_insert_from(keys, Some(step));
     editor.clamp_cursor();
     editor.flash(Range::charwise(editor.head(), editor.head()));
 }
