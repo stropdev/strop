@@ -210,19 +210,19 @@ fn compound_begin(editor: &mut Editor) -> (DocumentId, bool) {
     let document = editor.current();
     let deferring = editor.resolution.enabled;
     if editor.cmdline.ex.compound == 0 {
-        editor.buf_mut().hold_undo_group();
+        editor.cmdline.ex.compound_step = Some(editor.open_step(document));
         editor.resolution.enabled = false;
     }
     editor.cmdline.ex.compound += 1;
     (document, deferring)
 }
 
-fn compound_end(editor: &mut Editor, (document, deferring): (DocumentId, bool)) {
+fn compound_end(editor: &mut Editor, (_, deferring): (DocumentId, bool)) {
     editor.cmdline.ex.compound -= 1;
     if editor.cmdline.ex.compound == 0 {
         editor.resolution.enabled = deferring;
-        if editor.docs.get(document).is_some() {
-            editor.doc_mut(document).buf.release_undo_group();
+        if let Some(step) = editor.cmdline.ex.compound_step.take() {
+            editor.close_step(step);
         }
     }
 }

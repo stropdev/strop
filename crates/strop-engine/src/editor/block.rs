@@ -70,7 +70,7 @@ impl Editor {
             at_line_ends: true,
             home: Some((first, rect.left_cell)),
         });
-        self.enter_insert_from("<c-v>I");
+        self.enter_insert_from("<c-v>I", None);
     }
     pub fn block_rect_pub(&self) -> Option<BlockRect> {
         self.block_rect()
@@ -319,7 +319,7 @@ impl Editor {
                 at_line_ends: false,
                 home: None,
             });
-            self.enter_insert_from("<c-v>c");
+            self.enter_insert_from("<c-v>c", None);
         }
     }
 
@@ -407,7 +407,7 @@ impl Editor {
             at_line_ends: false,
             home: Some((rect.first_line, rect.left_cell)),
         });
-        self.enter_insert_from("<c-v>I");
+        self.enter_insert_from("<c-v>I", None);
     }
 
     pub(crate) fn block_replicate(&mut self, typed: &str) {

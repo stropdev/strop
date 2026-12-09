@@ -11,7 +11,7 @@ use strop_core::{Range, Replacement};
 
 use super::SubstitutionPlan;
 use crate::editor::ex::*;
-use crate::editor::transact::ChangeSet;
+use crate::editor::transact::{ChangeSet, Step};
 use crate::editor::Editor;
 
 /// An open confirmation: the matches not yet answered, in the
@@ -28,6 +28,8 @@ pub(crate) struct Confirm {
     replaced: usize,
     /// Where the last accepted replacement starts, as the text is now.
     last: Option<usize>,
+    /// The undo step the session owns: every accepted replacement is in it.
+    step: Step,
 }
 
 /// How a confirmation ended; it decides where the cursor rests.
@@ -55,8 +57,11 @@ impl Confirm {
 
 pub(crate) fn begin_confirm(editor: &mut Editor, plan: SubstitutionPlan) {
     editor.push_jump();
+    let document = editor.current();
+    let step = editor.open_step(document);
     editor.cmdline.ex.confirm = Some(Confirm {
-        document: editor.current(),
+        document,
+        step,
         revision: editor.buf().revision(),
         remaining: plan.edits.into(),
         delta: 0,
@@ -125,8 +130,8 @@ fn finish_confirm(editor: &mut Editor, ending: Ending) {
     let Some(confirm) = editor.cmdline.ex.confirm.take() else {
         return;
     };
+    editor.close_step(confirm.step);
     if editor.current() == confirm.document {
-        editor.tx_commit();
         match (ending, confirm.last) {
             (Ending::All, Some(last)) => ex_land(editor, editor.buf().line_of(last)),
             (Ending::Replaced, Some(last)) => {
@@ -150,7 +155,9 @@ pub(crate) fn feed_confirm(editor: &mut Editor, key: Key) {
         confirm.document == editor.current() && confirm.revision == editor.buf().revision()
     });
     if !valid {
-        editor.cmdline.ex.confirm = None;
+        if let Some(confirm) = editor.cmdline.ex.confirm.take() {
+            editor.close_step(confirm.step);
+        }
         editor.message = "substitute stopped: the buffer changed".into();
         return;
     }

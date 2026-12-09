@@ -169,14 +169,14 @@ pub(crate) fn join_lines(editor: &mut Editor, count: Option<usize>, spaces: bool
         ));
     }
     let start = editor.buf().line_start(first);
-    editor.tx_begin();
-    for (range, space) in edits.iter().rev() {
-        editor.buf_mut().delete(*range);
-        if *space {
-            editor.buf_mut().insert(range.start, " ");
+    editor.step(editor.current(), |editor, _step| {
+        for (range, space) in edits.iter().rev() {
+            editor.buf_mut().delete(*range);
+            if *space {
+                editor.buf_mut().insert(range.start, " ");
+            }
         }
-    }
-    editor.tx_commit();
+    });
     editor.set_head(start + column);
     editor.clamp_cursor();
     editor.flash(Range::charwise(editor.head(), editor.head()));
@@ -237,12 +237,12 @@ pub(crate) fn toggle_case(editor: &mut Editor, count: usize) {
             }
         })
         .collect();
-    editor.tx_begin();
-    if toggled != text {
-        editor.buf_mut().delete(Range::charwise(start, end));
-        editor.buf_mut().insert(start, &toggled);
-    }
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        if toggled != text {
+            editor.buf_mut().delete(Range::charwise(start, end));
+            editor.buf_mut().insert(start, &toggled);
+        }
+    });
     // past the toggled text, not one byte — a multibyte char would
     // otherwise park the cursor mid-char for the next edit
     editor.set_head(start + toggled.len());
@@ -321,10 +321,10 @@ pub(crate) fn add_to_number(editor: &mut Editor, delta: i64) {
     let Some((range, replacement)) = number_edit(editor, editor.head(), delta) else {
         return;
     };
-    editor.tx_begin();
-    editor.buf_mut().delete(range);
-    editor.buf_mut().insert(range.start, &replacement);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        editor.buf_mut().delete(range);
+        editor.buf_mut().insert(range.start, &replacement);
+    });
     editor.set_head(range.start.get() + replacement.len() - 1);
     editor.flash(Range::charwise(editor.head(), editor.head()));
     let key = if delta < 0 { '\x18' } else { '\x01' };

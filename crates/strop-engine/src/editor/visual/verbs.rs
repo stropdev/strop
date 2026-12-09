@@ -341,10 +341,10 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
     let body = register.text.repeat(count);
     let register_lines = register.shape == RegisterShape::Linewise;
     let (text, land) = put_text(newline, body, linewise, register_lines);
-    editor.tx_begin();
-    editor.buf_mut().delete(range);
-    editor.buf_mut().insert(range.start, &text);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        editor.buf_mut().delete(range);
+        editor.buf_mut().insert(range.start, &text);
+    });
     if !keep {
         let replaced = if linewise {
             Register::linewise(replaced)
@@ -400,18 +400,18 @@ fn visual_replace(editor: &mut Editor, c: char) {
     let Some(first) = ranges.first().copied() else {
         return;
     };
-    editor.tx_begin();
-    for range in ranges.iter().rev() {
-        let text = editor.buf().slice_string(*range);
-        let replaced: String = text
-            .chars()
-            .map(|old| if matches!(old, '\n' | '\r') { old } else { c })
-            .collect();
-        let start = range.start;
-        editor.buf_mut().delete(*range);
-        editor.buf_mut().insert(start, &replaced);
-    }
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        for range in ranges.iter().rev() {
+            let text = editor.buf().slice_string(*range);
+            let replaced: String = text
+                .chars()
+                .map(|old| if matches!(old, '\n' | '\r') { old } else { c })
+                .collect();
+            let start = range.start;
+            editor.buf_mut().delete(*range);
+            editor.buf_mut().insert(start, &replaced);
+        }
+    });
     editor.mode = Mode::Normal;
     editor.sels_mut().collapse_extras();
     editor.set_head(first.start.get());
@@ -443,7 +443,7 @@ fn visual_insert(editor: &mut Editor, append: bool) {
         (false, ..) => editor.buf().line_start(first),
     };
     editor.set_head(at);
-    editor.enter_insert_from("i");
+    editor.enter_insert_from("i", None);
 }
 
 /// `*` / `#`: search for the selected text, literally.
@@ -492,9 +492,9 @@ fn visual_add(editor: &mut Editor, delta: i64) {
         editor.buf().line_start(first)
     };
     editor.mode = Mode::Normal;
-    editor.tx_begin();
-    add_on_lines(editor, from, first, last, delta);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        add_on_lines(editor, from, first, last, delta);
+    });
     editor.set_head(from);
     editor.clamp_cursor();
 }

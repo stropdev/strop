@@ -83,9 +83,9 @@ pub(crate) fn ex_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     register.file_provenance =
         editor.capture_filename_register([(Range::charwise(start, end), true)], true, false);
     editor.delete_register(name, register, false);
-    editor.tx_begin();
-    remove_lines(editor, first, last);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        remove_lines(editor, first, last);
+    });
     ex_land(editor, first);
     let count = last - first + 1;
     if count > 2 {
@@ -147,15 +147,15 @@ pub(crate) fn ex_move(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     };
     if destination != first && destination != last + 1 {
         let text = lines_text(editor, first, last);
-        editor.tx_begin();
-        if destination > last {
-            insert_lines(editor, destination, &text);
-            remove_lines(editor, first, last);
-        } else {
-            insert_lines(editor, destination, &text);
-            remove_lines(editor, first + count, last + count);
-        }
-        editor.tx_commit();
+        editor.step(editor.current(), |editor, _step| {
+            if destination > last {
+                insert_lines(editor, destination, &text);
+                remove_lines(editor, first, last);
+            } else {
+                insert_lines(editor, destination, &text);
+                remove_lines(editor, first + count, last + count);
+            }
+        });
     }
     ex_land_in_column(editor, landing, column);
     if count > 2 {
@@ -171,9 +171,9 @@ pub(crate) fn ex_copy(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     let count = last - first + 1;
     let text = lines_text(editor, first, last);
     let column = ex_column(editor);
-    editor.tx_begin();
-    insert_lines(editor, destination, &text);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        insert_lines(editor, destination, &text);
+    });
     ex_land_in_column(editor, destination + count - 1, column);
     if count > 2 {
         editor.message = format!("{count} more lines");
@@ -216,10 +216,10 @@ pub(crate) fn ex_join(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     }
     let start = editor.buf().line_start(first);
     let end = editor.buf().line_end(last);
-    editor.tx_begin();
-    editor.buf_mut().delete(Range::charwise(start, end));
-    editor.buf_mut().insert(start, &joined);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        editor.buf_mut().delete(Range::charwise(start, end));
+        editor.buf_mut().insert(start, &joined);
+    });
     ex_land(editor, first);
     Ok(())
 }
@@ -235,11 +235,11 @@ pub(crate) fn ex_shift(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
         return Err(format!("trailing characters: {rest}"));
     }
     let amount = (extra + 1) * editor.cur_indent().width;
-    editor.tx_begin();
-    for line in first..=last {
-        editor.shift_line(line, right, amount);
-    }
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        for line in first..=last {
+            editor.shift_line(line, right, amount);
+        }
+    });
     ex_land(editor, last);
     let count = last - first + 1;
     if count > 2 {
@@ -275,9 +275,9 @@ pub(crate) fn ex_put(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
         line
     };
     let count = text.matches('\n').count();
-    editor.tx_begin();
-    insert_lines(editor, index, &text);
-    editor.tx_commit();
+    editor.step(editor.current(), |editor, _step| {
+        insert_lines(editor, index, &text);
+    });
     ex_land(editor, index + count - 1);
     if count > 2 {
         editor.message = format!("{count} more lines");

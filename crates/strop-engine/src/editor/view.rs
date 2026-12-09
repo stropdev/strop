@@ -253,6 +253,7 @@ impl Editor {
         };
         let pos = self.buf().clamp_boundary(pos.offset(self.buf()));
         self.set_head(pos);
+        self.own_insert_step(None);
         self.mode = Mode::Insert;
     }
 

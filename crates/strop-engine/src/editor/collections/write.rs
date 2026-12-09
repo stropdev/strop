@@ -391,7 +391,7 @@ impl Editor {
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
         for source in self.collection_source_documents(document) {
             if let Some(doc) = self.docs.get_mut(source) {
-                doc.buf.commit_undo_group();
+                doc.buf.settle_group();
             }
         }
         self.collection_command_boundary(document);

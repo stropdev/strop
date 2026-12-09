@@ -135,7 +135,7 @@ impl Editor {
     ) {
         // nvim rule: every command is one undo unit — a lone paste must
         // commit its own revision (it used to ride the *next* command's)
-        self.tx_begin();
+        let step = self.open_step(self.current());
         let cursors = self.all_cursors();
         if cursors.len() == 1 {
             let spot = self.paste_points(self.head(), &text, shape, before);
@@ -144,7 +144,7 @@ impl Editor {
             self.clear_filename_hint();
             self.set_head(spot.land);
             self.clamp_cursor();
-            self.tx_commit();
+            self.close_step(step);
             return;
         }
         // multicursor paste (0013 §3): the register at every cursor, a
@@ -189,7 +189,7 @@ impl Editor {
         );
         self.merge_cursors();
         self.clamp_cursor();
-        self.tx_commit();
+        self.close_step(step);
     }
 
     /// Blockwise put (vim's counted block paste): every register row
@@ -292,13 +292,13 @@ impl Editor {
             tail.push_str(sep);
             edits.push((len, tail));
         }
-        self.tx_begin();
-        for (at, text) in edits.iter().rev() {
-            self.buf_mut().insert(*at, text);
-        }
-        self.set_head(row0_land);
-        self.clamp_cursor();
-        self.tx_commit();
+        self.step(self.current(), |editor, _step| {
+            for (at, text) in edits.iter().rev() {
+                editor.buf_mut().insert(*at, text);
+            }
+            editor.set_head(row0_land);
+            editor.clamp_cursor();
+        });
     }
 }
 

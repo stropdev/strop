@@ -158,6 +158,9 @@ pub(crate) struct ExState {
     /// Depth of running compound commands (`:g`, `:normal`): inside one,
     /// everything resolves at once and the undo group stays open.
     pub compound: usize,
+    /// The one undo step of the outermost compound command; the commands
+    /// it runs join it.
+    pub compound_step: Option<crate::editor::transact::Step>,
     /// The lines `:g` marked and has yet to visit.
     pub marked: global::MarkedLines,
     /// `Ctrl-C` the key reader saw while a compound command runs.

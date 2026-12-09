@@ -300,14 +300,14 @@ impl Editor {
     /// "i a A o O I" row: insert entries by key.
     pub(crate) fn insert_entry_pub(&mut self, key: char) {
         match key {
-            'i' => self.enter_insert_from("i"),
+            'i' => self.enter_insert_from("i", None),
             'a' => self.append(),
             'A' => self.append_eol(),
             'o' => self.open_below(),
             'O' => self.open_above(),
             'I' => {
                 self.run_motion("^");
-                self.enter_insert_from("I");
+                self.enter_insert_from("I", None);
             }
             _ => {}
         }

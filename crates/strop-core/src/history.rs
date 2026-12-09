@@ -63,11 +63,11 @@ pub struct History {
     current: usize,
     /// Open transaction: (undo ops, redo ops), recorded in apply order.
     pending: Option<(Vec<Edit>, Vec<Edit>)>,
-    /// A compound command (`:g`, `:normal` over a range, a command run at
-    /// each cursor) holds the open transaction across the commits of the
-    /// commands it runs; holds nest, and the outermost release commits.
+    /// Steps that are open. A command that runs other commands (`:g`,
+    /// `:normal` over a range, a command run at each cursor) opens the
+    /// outer step; the inner ones join it, and the outermost close commits.
     #[serde(skip)]
-    held: usize,
+    steps: usize,
 }
 
 impl Default for History {
@@ -84,7 +84,7 @@ impl Default for History {
             }],
             current: 0,
             pending: None,
-            held: 0,
+            steps: 0,
         }
     }
 }
@@ -157,7 +157,7 @@ impl History {
     }
 
     pub(crate) fn navigate(&mut self, action: HistoryAction) -> Option<Vec<Edit>> {
-        self.commit();
+        self.commit_pending();
         match action {
             HistoryAction::Undo => self.undo_ops(),
             HistoryAction::Redo => self.redo_ops(),
@@ -270,34 +270,73 @@ impl History {
     }
 }
 
+/// An open undo group on one document. Not `Clone`, not `Copy`:
+/// [`History::close`] consumes it, so a group is closed exactly once.
+#[must_use = "an open step is closed with `History::close`"]
+#[derive(Debug)]
+pub struct Step(());
+
+/// What closing a step did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Closed {
+    /// The outermost step closed and the group held edits: a new node.
+    Committed(RevisionId),
+    /// The outermost step closed and nothing was recorded: no node.
+    Empty,
+    /// An inner step closed: the group stays open.
+    Joined,
+}
+
+/// A node of the tree; 0 is the root, the text as loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RevisionId(usize);
+
+impl RevisionId {
+    pub fn index(self) -> usize {
+        self.0
+    }
+}
+
 impl History {
-    pub fn begin(&mut self) {
+    /// Open a group, or join the one that is open.
+    pub fn open_step(&mut self) -> Step {
+        self.ensure_open();
+        self.steps += 1;
+        Step(())
+    }
+
+    /// Close `step`. Only the outermost close commits.
+    pub fn close_step(&mut self, step: Step) -> Closed {
+        let Step(()) = step;
+        self.steps = self.steps.saturating_sub(1);
+        if self.steps > 0 {
+            return Closed::Joined;
+        }
+        match self.commit_pending() {
+            Some(index) => Closed::Committed(RevisionId(index)),
+            None => Closed::Empty,
+        }
+    }
+
+    /// The group an edit is recorded into exists. An edit made outside any
+    /// step opens one by itself; it ends with the next step or move.
+    pub(crate) fn ensure_open(&mut self) {
         if self.pending.is_none() {
             self.pending = Some((Vec::new(), Vec::new()));
         }
     }
 
-    /// Keep one transaction open until `release`: every `commit` in
-    /// between is a no-op, so the whole compound command is one undo step.
-    pub fn hold(&mut self) {
-        self.begin();
-        self.held += 1;
-    }
-
-    pub fn release(&mut self) {
-        self.held = self.held.saturating_sub(1);
-        self.commit();
-    }
-
-    pub fn commit(&mut self) {
-        if self.held > 0 {
-            return;
+    /// Commit the open group unless a step holds it open.
+    pub(crate) fn commit_unless_stepping(&mut self) {
+        if self.steps == 0 {
+            self.commit_pending();
         }
-        let Some((undo, redo)) = self.pending.take() else {
-            return;
-        };
+    }
+
+    fn commit_pending(&mut self) -> Option<usize> {
+        let (undo, redo) = self.pending.take()?;
         if undo.is_empty() {
-            return;
+            return None;
         }
         let rev = Revision {
             parent: self.current,
@@ -310,6 +349,7 @@ impl History {
         let idx = self.revisions.len() - 1;
         self.revisions[self.current].last_child = Some(idx);
         self.current = idx;
+        Some(idx)
     }
 
     /// Record one buffer mutation's inverse+forward pair.
@@ -507,12 +547,12 @@ mod tests {
     #[test]
     fn linear_undo_redo() {
         let mut h = History::default();
-        h.begin();
+        let step = h.open_step();
         h.record(
             edit(0, "", EditKind::Delete),
             edit(0, "x", EditKind::Insert),
         );
-        h.commit();
+        let _ = h.close_step(step);
         assert!(h.can_undo());
         let ops = h.undo_ops().unwrap();
         assert_eq!(ops, vec![edit(0, "", EditKind::Delete)]);
@@ -527,31 +567,31 @@ mod tests {
     #[test]
     fn edit_after_undo_forks_a_branch() {
         let mut h = History::default();
-        h.begin();
+        let step = h.open_step();
         h.record(
             edit(0, "", EditKind::Delete),
             edit(0, "a", EditKind::Insert),
         );
-        h.commit();
+        let _ = h.close_step(step);
         h.undo_ops();
-        h.begin();
+        let step = h.open_step();
         h.record(
             edit(0, "", EditKind::Delete),
             edit(0, "b", EditKind::Insert),
         );
-        h.commit();
+        let _ = h.close_step(step);
         // the branch through "a" is still reachable: redo from root picks
         // the last-visited child
         assert!(h.depth() >= 2);
     }
 
     fn insert_step(h: &mut History, text: &str) {
-        h.begin();
+        let step = h.open_step();
         h.record(
             edit(0, text, EditKind::Delete),
             edit(0, text, EditKind::Insert),
         );
-        h.commit();
+        let _ = h.close_step(step);
     }
 
     fn summary_of(text: &str) -> String {
@@ -568,12 +608,12 @@ mod tests {
         assert_eq!(summary_of(&over), format!("+ \"{}…\"", "é".repeat(24)));
         assert_eq!(summary_of("a\nb"), "+ \"a↵b\"");
         let mut h = History::default();
-        h.begin();
+        let step = h.open_step();
         h.record(
             edit(0, "gone", EditKind::Insert),
             edit(0, "gone", EditKind::Delete),
         );
-        h.commit();
+        let _ = h.close_step(step);
         assert_eq!(h.tree_rows()[0].summary, "- \"gone\"");
     }
 
@@ -646,7 +686,7 @@ mod tests {
     #[test]
     fn navigating_commits_the_open_step_first() {
         let mut h = History::default();
-        h.begin();
+        let _step = h.open_step();
         h.record(
             edit(0, "x", EditKind::Delete),
             edit(0, "x", EditKind::Insert),
