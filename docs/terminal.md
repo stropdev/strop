@@ -58,4 +58,5 @@ program in it. A program that put itself in the background (`nohup`,
 
 When one terminal is shown in two panes, the pane you type in sets its
 size. The prebuilt strop needs nothing else installed. To build strop from
-source you need Zig 0.16.0.
+source you need Zig 0.16.0, or build with `-p strop-editor --no-default-features` to leave
+the terminal out (`Space t` and `:terminal` then say it is not built in).

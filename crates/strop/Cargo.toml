@@ -6,13 +6,19 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# The embedded terminal, on in every released binary. Off, the build needs no
+# Zig and the terminal commands answer "built without terminal support".
+default = ["terminal"]
+terminal = ["strop-engine/terminal"]
+
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
-strop-engine = { path = "../strop-engine" }
+strop-engine = { path = "../strop-engine", default-features = false }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
-strop-terminal = { path = "../strop-terminal" }
+strop-terminal = { path = "../strop-terminal", default-features = false }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }
 strop-git = { path = "../strop-git" }
@@ -44,7 +50,7 @@ path = "src/main.rs"
 strop-remote = { path = "../strop-remote" }
 libc = "0.2"
 vt100 = "0.15"
-strop-engine = { path = "../strop-engine", features = ["test-support"] }
+strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).

@@ -74,6 +74,11 @@ strop runs on Linux and WSL, x86_64. The older crates.io, Homebrew, Linux
 aarch64 and macOS releases can still be downloaded but get no new versions.
 On Windows, run strop inside WSL.
 
+Building from source needs Zig 0.16.0 for the embedded terminal.
+`cargo build -p strop-editor --no-default-features` leaves the terminal out and needs no Zig;
+`Space t` and `:terminal` then answer "built without terminal support".
+The released binaries include the terminal.
+
 ## The keys on one card
 
 ```

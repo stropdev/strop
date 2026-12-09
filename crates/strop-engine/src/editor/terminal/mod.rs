@@ -10,11 +10,11 @@ mod input;
 mod lifecycle;
 mod presentation;
 mod privacy;
-#[cfg(test)]
+#[cfg(all(test, feature = "terminal"))]
 mod pty_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "terminal"))]
 mod theme_tests;
 use super::{Editor, Pane};
 use std::{
