@@ -1,13 +1,20 @@
 //! Incremental immutable row/text publication. Old inspection snapshots remain
 //! valid while the worker trims history or replaces the live screen tail.
-use crate::model::{ProjectedRow, Row, MAX_HISTORY_LINES, MAX_PROJECTION_BYTES};
+use crate::model::Row;
+#[cfg(feature = "emulator")]
+use crate::model::{ProjectedRow, MAX_HISTORY_LINES, MAX_PROJECTION_BYTES};
+#[cfg(feature = "emulator")]
 use crate::Error;
+#[cfg(feature = "emulator")]
 use imbl::Vector;
+#[cfg(feature = "emulator")]
 use ropey::Rope;
+#[cfg(feature = "emulator")]
 use std::sync::Arc;
 
 pub(crate) const ROW_STORAGE_LIMIT: usize = 32 * 1024 * 1024;
 
+#[cfg(feature = "emulator")]
 #[derive(Default)]
 pub(crate) struct Projection {
     pub rows: Vector<ProjectedRow>,
@@ -17,6 +24,7 @@ pub(crate) struct Projection {
     storage: usize,
 }
 
+#[cfg(feature = "emulator")]
 impl Projection {
     pub fn reset(&mut self) -> Result<(), Error> {
         self.origin = self

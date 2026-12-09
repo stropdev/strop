@@ -9,6 +9,8 @@ mod mixed_symbols;
 mod mixed_work;
 mod mouse;
 mod perf;
+#[cfg(feature = "terminal")]
+mod real_terminal;
 
 pub(crate) use harness::*;
 pub(crate) use perf::benchmark_binary;

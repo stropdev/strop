@@ -1,5 +1,7 @@
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(feature = "terminal")]
+use std::time::Instant;
 
 use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, Modifiers};
@@ -21,6 +23,7 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
 
 /// Drive the real service loop until `condition` holds; failure to
 /// converge is a test failure with the editor state attached, never a hang.
+#[cfg(feature = "terminal")]
 fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while Instant::now() < deadline {
@@ -37,6 +40,7 @@ fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &
     );
 }
 
+#[cfg(feature = "terminal")]
 fn live_text(editor: &Editor, document: DocumentId) -> String {
     editor
         .terminal_frame(document)
@@ -86,6 +90,7 @@ fn line(editor: &Editor) -> usize {
 /// an ordered resize the child's own `stty` attests, and a truthful
 /// exit — with emulation and presentation still engine-owned.
 #[test]
+#[cfg(feature = "terminal")]
 fn terminal_journey_runs_through_the_namespace_worker() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
@@ -144,6 +149,7 @@ fn terminal_journey_runs_through_the_namespace_worker() {
 /// syscall) coalesces at the worker's pump instead of drowning the
 /// bounded stream in per-write chunks — the tail always lands.
 #[test]
+#[cfg(feature = "terminal")]
 fn terminal_flood_coalesces_without_losing_the_tail() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
@@ -169,6 +175,7 @@ fn terminal_flood_coalesces_without_losing_the_tail() {
 /// A one-shot command retains its final frame in the terminal document
 /// with its exit status; `i` has no child to enter.
 #[test]
+#[cfg(feature = "terminal")]
 fn terminal_command_exit_retains_the_final_frame() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());

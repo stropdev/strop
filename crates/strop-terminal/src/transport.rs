@@ -2,8 +2,13 @@
 //! in-process PTY; a remote one is that PTY running `ssh -tt` on the
 //! endpoint's multiplexed connection, so Ctrl-C is a byte into the PTY
 //! and a resize is `TIOCSWINSZ`, which ssh forwards as a window change.
-use crate::{launch::Launch, Error};
+#[cfg(feature = "emulator")]
+use crate::launch::Launch;
+#[cfg(feature = "emulator")]
+use crate::Error;
+#[cfg(feature = "emulator")]
 use std::ffi::{OsStr, OsString};
+#[cfg(feature = "emulator")]
 use std::path::PathBuf;
 use strop_remote::exec::ExecHost;
 
@@ -19,6 +24,7 @@ pub enum Target {
 
 /// What the local PTY runs for `launch` on `target`, and whether
 /// typeahead is held until the child first speaks.
+#[cfg(feature = "emulator")]
 pub(crate) fn local_launch(target: &Target, launch: &Launch) -> Result<(Launch, bool), Error> {
     let Target::Remote(host) = target else {
         return Ok((launch.clone(), false));
@@ -45,6 +51,7 @@ pub(crate) fn local_launch(target: &Target, launch: &Launch) -> Result<(Launch, 
 
 /// The remote argv: ssh forwards no environment beyond TERM, so the
 /// launch's variables travel as `env NAME=VALUE` words ahead of it.
+#[cfg(feature = "emulator")]
 fn remote_argv(launch: &Launch) -> Vec<OsString> {
     let mut argv = Vec::with_capacity(2 + launch.environment.len() + launch.arguments.len());
     argv.push(OsString::from("env"));
@@ -59,7 +66,7 @@ fn remote_argv(launch: &Launch) -> Vec<OsString> {
     argv
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "emulator"))]
 mod tests {
     use super::*;
 

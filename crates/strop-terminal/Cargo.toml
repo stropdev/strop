@@ -9,6 +9,13 @@ homepage.workspace = true
 description = "Owned terminal sessions (in-process PTY, local or over ssh) and bounded VT snapshots for strop"
 build = "build.rs"
 
+[features]
+# The pinned libghostty-vt emulator and the PTY client around it. Building it
+# needs Zig 0.16.0; without it the crate keeps the session model and a
+# service whose sessions fail with "built without terminal support".
+default = ["emulator"]
+emulator = ["dep:cc", "dep:flate2", "dep:tar"]
+
 [dependencies]
 strop-core = { path = "../strop-core" }
 strop-remote = { path = "../strop-remote" }
@@ -23,9 +30,9 @@ rustix-openpty = "=0.2.0"
 libc = "0.2"
 
 [build-dependencies]
-cc = "1"
-flate2 = "1"
-tar = "0.4"
+cc = { version = "1", optional = true }
+flate2 = { version = "1", optional = true }
+tar = { version = "0.4", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

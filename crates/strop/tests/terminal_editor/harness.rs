@@ -415,8 +415,3 @@ pub(crate) fn strip_track(row: &str) -> &str {
 pub(crate) fn line(screen: &str, expected: &str) -> bool {
     screen.lines().any(|line| strip_track(line) == expected)
 }
-/// The text of one pane column range (0064 §1 geometry-aware split
-/// checks; the divider and track glyphs stay out of the slice).
-pub(crate) fn cells(row: &str, from: usize, to: usize) -> String {
-    row.chars().skip(from).take(to - from).collect::<String>()
-}

@@ -41,6 +41,18 @@ jobs:
       - name: Remote editing over real SSH on a Python-free host
         run: docker compose run --build --rm ssh-pythonfree
 
+  # The terminal is a Cargo feature (#468): everything else builds and tests
+  # with no Zig on the machine.
+  no-terminal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: build and test without the terminal feature, with no ZIG
+        run: |
+          unset ZIG
+          cargo build --locked -p strop-editor --no-default-features
+          cargo test --locked -p strop-engine -p strop-editor --no-default-features
+
   windows-gui:
     runs-on: windows-latest
     defaults:
@@ -92,13 +104,14 @@ jobs:
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, windows-gui, tauten, deny]
+    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny]
     if: always()
     steps:
       - name: Every lane is green
         run: |
           test "${{ needs.test.result }}" = success
           test "${{ needs.ssh-pythonfree.result }}" = success
+          test "${{ needs.no-terminal.result }}" = success
           test "${{ needs.windows-gui.result }}" = success
           test "${{ needs.tauten.result }}" = success
           test "${{ needs.deny.result }}" = success

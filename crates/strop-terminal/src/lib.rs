@@ -4,14 +4,24 @@
 //! multiplexed connection. Frontend state never owns child handles — it
 //! enqueues intents on a service and takes immutable updates; emulation
 //! stays here.
+#[cfg(feature = "emulator")]
 pub mod client;
 pub mod launch;
+#[cfg(feature = "emulator")]
 mod local;
 pub mod model;
 mod projection;
+#[cfg(feature = "emulator")]
 mod pty;
+#[cfg(feature = "emulator")]
+pub mod service;
+/// Without the emulator no session can exist: the same `Service` surface,
+/// uninhabited, whose `start` refuses.
+#[cfg(not(feature = "emulator"))]
+#[path = "service_unavailable.rs"]
 pub mod service;
 mod transport;
+#[cfg(feature = "emulator")]
 mod vt;
 
 #[derive(Debug, thiserror::Error)]
