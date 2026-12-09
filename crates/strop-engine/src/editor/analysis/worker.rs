@@ -14,6 +14,13 @@ use strop_syntax::{HighlightError, Highlighter, IndentGuides};
 /// The actor has stopped; the work it was sent is gone with the message.
 pub(crate) struct Disconnected;
 
+impl<T> From<mpsc::SendError<T>> for Disconnected {
+    fn from(error: mpsc::SendError<T>) -> Self {
+        let mpsc::SendError(_unsent) = error;
+        Self
+    }
+}
+
 pub(crate) struct Work {
     pub ticket: Ticket<AnalysisKey>,
     pub rope: ropey::Rope,
@@ -317,17 +324,17 @@ impl Worker {
     pub fn analyze(&self, work: Work) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Analyze(work))
-            .map_err(|_| Disconnected)
+            .map_err(Disconnected::from)
     }
     pub fn match_work(&self, work: MatchWork) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Match(work))
-            .map_err(|_| Disconnected)
+            .map_err(Disconnected::from)
     }
     pub fn syntax(&self, job: SyntaxJob) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Syntax(job))
-            .map_err(|_| Disconnected)
+            .map_err(Disconnected::from)
     }
     pub fn edits(&self, target: AnalysisTarget, edits: Vec<strop_core::Change>) -> bool {
         self.sender.send(Message::Edits(target, edits)).is_ok()

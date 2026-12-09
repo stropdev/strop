@@ -170,9 +170,10 @@ impl Sigil {
         }
     }
     pub(crate) fn of_key(key: strop_core::frontend_input::Key) -> Option<Self> {
-        match key {
-            strop_core::frontend_input::Key::Char(key) => Self::of(key),
-            _ => None,
+        if let strop_core::frontend_input::Key::Char(key) = key {
+            Self::of(key)
+        } else {
+            None
         }
     }
     pub(crate) fn char(self) -> char {
