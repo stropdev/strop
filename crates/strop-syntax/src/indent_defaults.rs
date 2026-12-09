@@ -61,8 +61,9 @@ pub fn indent_row(path: Option<&Path>, language: Option<LanguageId>) -> Option<I
             },
         });
     }
-    language.map(|language| IndentRow {
-        name: languages::name(language),
+    let language = language?;
+    Some(IndentRow {
+        name: languages::name(language)?,
         default: language_default(language),
     })
 }
@@ -115,7 +116,7 @@ mod tests {
     fn every_registered_language_has_a_row_or_is_configured() {
         for language in languages::all() {
             let row = indent_row(None, Some(language)).expect("a registered language has a row");
-            assert_eq!(row.name, languages::name(language));
+            assert_eq!(Some(row.name), languages::name(language));
             if let IndentDefault::Row { width, style, .. } = row.default {
                 match style {
                     RowStyle::Spaces => assert!(width.is_some(), "{language:?}"),

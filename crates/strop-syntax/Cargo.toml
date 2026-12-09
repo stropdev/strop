@@ -46,3 +46,36 @@ streaming-iterator = "0.1"
 [package.metadata.tauten]
 tier = "core"
 layer = "foundation"
+# A new third-party dependency is a reviewed change (TAU-T003, #524).
+allowed-deps = [
+    "serde",
+    "imbl",
+    "tree-sitter",
+    "tree-sitter-rust",
+    "tree-sitter-bash",
+    "tree-sitter-c",
+    "tree-sitter-cpp",
+    "tree-sitter-cmake",
+    "tree-sitter-c-sharp",
+    "tree-sitter-css",
+    "tree-sitter-fish",
+    "tree-sitter-go",
+    "tree-sitter-html",
+    "tree-sitter-java",
+    "tree-sitter-javascript",
+    "tree-sitter-json",
+    "tree-sitter-lean",
+    "tree-sitter-lua",
+    "tree-sitter-md",
+    "tree-sitter-php",
+    "tree-sitter-python",
+    "tree-sitter-ruby",
+    "tree-sitter-sequel",
+    "tree-sitter-typescript",
+    "tree-sitter-toml-ng",
+    "tree-sitter-yaml",
+    "ropey",
+    "streaming-iterator",
+    "tree-sitter-language",
+    "cc",
+]

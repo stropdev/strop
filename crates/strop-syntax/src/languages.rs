@@ -49,8 +49,10 @@ pub enum ColonPolicy {
 
 impl LanguageId {
     /// The registry entry this identity names.
-    pub fn spec(self) -> LanguageSpec {
-        entry(self).spec()
+    /// `None` only for an identity the registry does not list, which the
+    /// registry test rules out.
+    pub fn spec(self) -> Option<LanguageSpec> {
+        entry(self).map(Entry::spec)
     }
 
     pub fn colon_policy(self) -> ColonPolicy {
@@ -63,7 +65,20 @@ impl LanguageId {
             | LanguageId::JavaScript
             | LanguageId::TypeScript
             | LanguageId::Tsx => ColonPolicy::Label,
-            _ => ColonPolicy::None,
+            LanguageId::Rust
+            | LanguageId::Json
+            | LanguageId::Bash
+            | LanguageId::Fish
+            | LanguageId::Lua
+            | LanguageId::CMake
+            | LanguageId::Markdown
+            | LanguageId::MarkdownInline
+            | LanguageId::MarkdownRustdoc
+            | LanguageId::Toml
+            | LanguageId::Yaml
+            | LanguageId::Html
+            | LanguageId::Css
+            | LanguageId::Lean => ColonPolicy::None,
         }
     }
 }
@@ -419,7 +434,7 @@ fn entry_for_shebang(first_line: &str) -> Option<&'static Entry> {
 /// Exact basename wins over extension, which wins over the bounded shebang.
 /// Non-UTF-8 filename bytes never become a lossy path used for I/O.
 pub fn detect(path: &Path, first_line: Option<&str>) -> Option<LanguageSpec> {
-    detect_id(path, first_line).map(LanguageId::spec)
+    detect_id(path, first_line).and_then(LanguageId::spec)
 }
 
 /// [`detect`] as an identity — what an analysis key carries — without
@@ -504,8 +519,8 @@ pub(crate) fn index(id: LanguageId) -> usize {
 
 /// The registry name of a language (`rust`, `markdown`): what
 /// `[language.<name>]` in `config.toml` uses.
-pub fn name(id: LanguageId) -> &'static str {
-    entry(id).name
+pub fn name(id: LanguageId) -> Option<&'static str> {
+    entry(id).map(|entry| entry.name)
 }
 
 /// Every registered language.
@@ -514,11 +529,8 @@ pub(crate) fn all() -> impl Iterator<Item = LanguageId> {
     LANGUAGES.iter().map(|entry| entry.id)
 }
 
-fn entry(id: LanguageId) -> &'static Entry {
-    match LANGUAGES.iter().find(|entry| entry.id == id) {
-        Some(entry) => entry,
-        None => unreachable!("every LanguageId has exactly one registry entry"),
-    }
+fn entry(id: LanguageId) -> Option<&'static Entry> {
+    LANGUAGES.iter().find(|entry| entry.id == id)
 }
 
 #[cfg(test)]
