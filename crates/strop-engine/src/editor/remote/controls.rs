@@ -45,10 +45,10 @@ impl Editor {
         let handle = worker::spawn(
             "remote-control",
             move |outcome| {
-                let _ = tx.send(IoEvent::Remote(RemoteEvent::Control(Completion {
-                    ticket,
-                    outcome,
-                })));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Remote(RemoteEvent::Control(Completion { ticket, outcome })),
+                );
             },
             move |token| {
                 let result = match operation {

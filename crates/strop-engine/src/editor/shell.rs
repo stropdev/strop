@@ -239,7 +239,7 @@ impl Editor {
         let handle = worker::spawn(
             "strop-shell",
             move |outcome| {
-                let _ = tx.send(ShellResult { ticket, outcome });
+                strop_core::shutdown::send_or_shutdown(&tx, ShellResult { ticket, outcome });
             },
             move |token| {
                 if token.is_cancelled() {

@@ -384,10 +384,10 @@ impl Editor {
         let handle = worker::spawn(
             "fs-notify-reload",
             move |outcome| {
-                let _ = tx.send(IoEvent::NotifyReload(Box::new(Completion {
-                    ticket,
-                    outcome,
-                })));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::NotifyReload(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |cancel| reload_run(&local, &path, &cancel),
         );

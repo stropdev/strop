@@ -69,12 +69,15 @@ pub(crate) async fn workspace_symbols(env: WireEnv, generation: u64, query: Stri
                 .into_iter()
                 .filter_map(|info| information_row(info, &env))
                 .collect::<Vec<_>>();
-            let _ = env.tx.send(LspEvent::WorkspaceSymbols {
-                server,
-                encoding,
-                generation,
-                symbols,
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::WorkspaceSymbols {
+                    server,
+                    encoding,
+                    generation,
+                    symbols,
+                },
+            );
         }
         Ok(Some(lt::WorkspaceSymbolResponse::Nested(entries))) => {
             let symbols = entries
@@ -95,27 +98,36 @@ pub(crate) async fn workspace_symbols(env: WireEnv, generation: u64, query: Stri
                     })
                 })
                 .collect::<Vec<_>>();
-            let _ = env.tx.send(LspEvent::WorkspaceSymbols {
-                server,
-                encoding,
-                generation,
-                symbols,
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::WorkspaceSymbols {
+                    server,
+                    encoding,
+                    generation,
+                    symbols,
+                },
+            );
         }
         Ok(None) => {
-            let _ = env.tx.send(LspEvent::WorkspaceSymbols {
-                server,
-                encoding,
-                generation,
-                symbols: Vec::new(),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::WorkspaceSymbols {
+                    server,
+                    encoding,
+                    generation,
+                    symbols: Vec::new(),
+                },
+            );
         }
         Err(error) => {
-            let _ = env.tx.send(LspEvent::WorkspaceSymbolsFailed {
-                server,
-                generation,
-                reason: format!("workspace symbols failed: {error}"),
-            });
+            strop_core::shutdown::send_or_shutdown(
+                &env.tx,
+                LspEvent::WorkspaceSymbolsFailed {
+                    server,
+                    generation,
+                    reason: format!("workspace symbols failed: {error}"),
+                },
+            );
         }
     }
 }
@@ -146,7 +158,7 @@ pub(super) async fn document_symbols(
                 .into_iter()
                 .filter_map(|info| information_row(info, &env))
                 .collect::<Vec<_>>();
-            let _ = env.tx.send(LspEvent::Symbols { context, symbols });
+            strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::Symbols { context, symbols });
         }
         Ok(Some(lt::DocumentSymbolResponse::Nested(tree))) => {
             let doc = ResourceLocation {
@@ -155,7 +167,7 @@ pub(super) async fn document_symbols(
             };
             let mut symbols = Vec::new();
             flatten_symbols(&tree, "", &doc, &mut symbols);
-            let _ = env.tx.send(LspEvent::Symbols { context, symbols });
+            strop_core::shutdown::send_or_shutdown(&env.tx, LspEvent::Symbols { context, symbols });
         }
         Ok(None) => note(&env, context, "no symbols in this document".into()),
         Err(error) => note(&env, context, format!("document symbols failed: {error}")),

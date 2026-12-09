@@ -227,20 +227,29 @@ pub fn capture_with(
                 .name("capture-stdin".into())
                 .spawn_scoped(scope, move || {
                     let written = chunks.iter().try_for_each(|chunk| stdin.write_all(chunk));
-                    let _ = input_tx.send(Stream::Stdin(written.map(|()| stdin)));
+                    crate::shutdown::send_or_shutdown(
+                        &input_tx,
+                        Stream::Stdin(written.map(|()| stdin)),
+                    );
                 })
                 .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
         }
         std::thread::Builder::new()
             .name("capture-stdout".into())
             .spawn_scoped(scope, move || {
-                let _ = out_tx.send(Stream::Stdout(read_pipe(stdout, out_limit, 0)));
+                crate::shutdown::send_or_shutdown(
+                    &out_tx,
+                    Stream::Stdout(read_pipe(stdout, out_limit, 0)),
+                );
             })
             .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
         std::thread::Builder::new()
             .name("capture-stderr".into())
             .spawn_scoped(scope, move || {
-                let _ = tx.send(Stream::Stderr(read_pipe(stderr, err_limit, err_tail)));
+                crate::shutdown::send_or_shutdown(
+                    &tx,
+                    Stream::Stderr(read_pipe(stderr, err_limit, err_tail)),
+                );
             })
             .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
         let deadline = Instant::now() + policy.deadline;
@@ -350,7 +359,7 @@ fn stream_stdout(mut pipe: impl Read, tx: &std::sync::mpsc::SyncSender<StreamEve
     loop {
         match pipe.read(&mut chunk) {
             Ok(0) => {
-                let _ = tx.send(StreamEvent::Stdout(Ok(())));
+                crate::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Ok(())));
                 return;
             }
             Ok(seen) => {
@@ -360,7 +369,7 @@ fn stream_stdout(mut pipe: impl Read, tx: &std::sync::mpsc::SyncSender<StreamEve
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => {
-                let _ = tx.send(StreamEvent::Stdout(Err(error)));
+                crate::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Err(error)));
                 return;
             }
         }
@@ -427,7 +436,10 @@ pub fn stream_with<E>(
         std::thread::Builder::new()
             .name("stream-stderr".into())
             .spawn_scoped(scope, move || {
-                let _ = tx.send(StreamEvent::Stderr(read_pipe(stderr, err_limit, err_tail)));
+                crate::shutdown::send_or_shutdown(
+                    &tx,
+                    StreamEvent::Stderr(read_pipe(stderr, err_limit, err_tail)),
+                );
             })
             .map_err(|error| failure(FailureKind::ThreadStart, error.to_string()))?;
         let deadline = Instant::now() + policy.deadline;
@@ -504,7 +516,7 @@ mod tests {
         let _owner = crate::worker::spawn(
             "capture-oracle",
             move |outcome| {
-                let _ = tx.send(outcome);
+                crate::shutdown::send_or_shutdown(&tx, outcome);
             },
             move |token| {
                 crate::worker::Outcome::Success(capture_with(&mut sh(script), &token, &policy))
@@ -599,7 +611,7 @@ mod tests {
         let _owner = crate::worker::spawn(
             "stream-oracle",
             move |outcome| {
-                let _ = tx.send(outcome);
+                crate::shutdown::send_or_shutdown(&tx, outcome);
             },
             move |token| {
                 let mut seen = Vec::new();

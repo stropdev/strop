@@ -15,6 +15,7 @@ pub mod process;
 mod range;
 pub mod searchguard;
 pub mod selection;
+pub mod shutdown;
 pub mod symbol_kind;
 pub mod theme;
 pub mod viewguard;

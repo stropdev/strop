@@ -227,10 +227,13 @@ impl Client {
                     encoding,
                     kind: request.input.kind,
                 };
-                let _ = self.tx.send(LspEvent::Note {
-                    context,
-                    text: "cancelled — the document closed".into(),
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &self.tx,
+                    LspEvent::Note {
+                        context,
+                        text: "cancelled — the document closed".into(),
+                    },
+                );
                 false
             } else {
                 true
@@ -289,15 +292,21 @@ impl Client {
                 kind: request.input.kind,
             };
             if !state.owns(self.id, &request.stamp, &request.input.path) {
-                let _ = self.tx.send(LspEvent::Note {
-                    context,
-                    text: "cancelled — the document changed or closed during startup".into(),
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &self.tx,
+                    LspEvent::Note {
+                        context,
+                        text: "cancelled — the document changed or closed during startup".into(),
+                    },
+                );
             } else if self.queue.send(WireJob::Request(request)) == Admission::Refused {
-                let _ = self.tx.send(LspEvent::Note {
-                    context,
-                    text: "cancelled — the server's wire queue is full".into(),
-                });
+                strop_core::shutdown::send_or_shutdown(
+                    &self.tx,
+                    LspEvent::Note {
+                        context,
+                        text: "cancelled — the server's wire queue is full".into(),
+                    },
+                );
             }
         }
         state.ready = true;

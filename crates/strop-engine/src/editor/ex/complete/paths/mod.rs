@@ -436,7 +436,7 @@ impl Editor {
         let handle = worker::spawn(
             "strop-remote-complete",
             move |outcome| {
-                let _ = tx.send(Completion { ticket, outcome });
+                strop_core::shutdown::send_or_shutdown(&tx, Completion { ticket, outcome });
             },
             move |cancel| {
                 let job = CompletionJob {

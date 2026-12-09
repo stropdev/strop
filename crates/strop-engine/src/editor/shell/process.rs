@@ -189,13 +189,13 @@ mod unix {
         let out = reader(stdout, {
             let tx = tx.clone();
             move |r| {
-                let _ = tx.send(IoDone::Stdout(r));
+                strop_core::shutdown::send_or_shutdown(&tx, IoDone::Stdout(r));
             }
         });
         let err = reader(stderr, {
             let tx = tx.clone();
             move |r| {
-                let _ = tx.send(IoDone::Stderr(r));
+                strop_core::shutdown::send_or_shutdown(&tx, IoDone::Stderr(r));
             }
         });
         let writer = if let Some(text) = input {
@@ -207,7 +207,7 @@ mod unix {
                 {
                     let tx = tx.clone();
                     move |r| {
-                        let _ = tx.send(IoDone::Input(r));
+                        strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(r));
                     }
                 },
                 move |_| {
@@ -224,7 +224,7 @@ mod unix {
                 },
             ))
         } else {
-            let _ = tx.send(IoDone::Input(Outcome::Success(())));
+            strop_core::shutdown::send_or_shutdown(&tx, IoDone::Input(Outcome::Success(())));
             None
         };
         drop(tx);

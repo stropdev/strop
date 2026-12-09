@@ -91,7 +91,10 @@ impl Editor {
         let handle = worker::spawn(
             "workspace-declarations",
             move |outcome| {
-                let _ = tx.send(IoEvent::WorkspaceDeclarations { request, outcome });
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::WorkspaceDeclarations { request, outcome },
+                );
             },
             move |_| match strop_picker::read_workspace_declarations(&root) {
                 Ok(entries) => Outcome::Success(entries),

@@ -122,7 +122,7 @@ impl LocalPty {
                     // Revocation and supervision failures: no code is guessed.
                     Ok(Settlement::Revoked) | Err(_) => (None, None),
                 };
-                let _ = exit_tx.send(Phase::Exited { code, signal });
+                strop_core::shutdown::send_or_shutdown(&exit_tx, Phase::Exited { code, signal });
                 nudge(&wake);
             })
             .map_err(|error| io_error("spawn pty waiter", error))?;
@@ -270,7 +270,7 @@ fn read_output(master: File, output: SyncSender<Output>, wake: UnixDatagram) {
     use std::io::Read;
     let mut buffer = vec![0u8; READ_CHUNK];
     let finish = |output: &SyncSender<Output>| {
-        let _ = output.send(Output::Closed);
+        strop_core::shutdown::send_or_shutdown(&output, Output::Closed);
         nudge(&wake);
     };
     loop {

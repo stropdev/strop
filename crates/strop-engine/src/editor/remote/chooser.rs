@@ -65,10 +65,10 @@ impl Editor {
         let handle = worker::spawn(
             "remote-destinations",
             move |outcome| {
-                let _ = tx.send(IoEvent::Remote(RemoteEvent::Choices(Completion {
-                    ticket,
-                    outcome,
-                })));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Remote(RemoteEvent::Choices(Completion { ticket, outcome })),
+                );
             },
             move |token| {
                 let mut notes = Vec::new();

@@ -162,10 +162,10 @@ impl Editor {
         let handle = worker::spawn(
             "remote-write",
             move |outcome| {
-                let _ = sender.send(IoEvent::Remote(RemoteEvent::Write(Box::new(Completion {
-                    ticket,
-                    outcome,
-                }))));
+                strop_core::shutdown::send_or_shutdown(
+                    &sender,
+                    IoEvent::Remote(RemoteEvent::Write(Box::new(Completion { ticket, outcome }))),
+                );
             },
             move |token| match client.save(&destination, bytes, expect, &token) {
                 Ok(stamp) => Outcome::Success(stamp),
