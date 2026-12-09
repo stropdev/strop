@@ -176,83 +176,9 @@ impl Editor {
         key: char,
     ) {
         use crate::keymap::Handler;
-        if self.buf().readonly {
-            // dispatch capability check on existing stable command ids,
-            // not a second grammar: git handlers act on their stamped
-            // source targets; navigation/yank/visual stay shared
-            let allowed = match row.handler {
-                Handler::Alias(_) => true, // resolved typed op is checked by dispatch_grammar
-                Handler::Leaf(_) => {
-                    row.sections.contains(&"git")
-                        || matches!(
-                            row.id,
-                            "search-next"
-                                | "search-prev"
-                                | "visual-enter"
-                                | "visual-block"
-                                | "pane-nav"
-                                | "pane-split"
-                                | "pane-close"
-                                | "window-focus"
-                                | "window-split"
-                                | "window-close"
-                                | "window-equal"
-                                | "tab-step"
-                                | "tab-previous"
-                                | "window-to-tab"
-                                | "hunk-next"
-                                | "hunk-prev"
-                                | "clip-yank"
-                                | "redraw"
-                                | "view-place"
-                                | "visible-jumps"
-                                | "scroll-pages"
-                                | "scroll-lines"
-                                | "enter"
-                                | "collection-file-next"
-                                | "collection-file-prev"
-                                | "quickfix-next"
-                                | "quickfix-prev"
-                                | "jumplist"
-                                | "jump-forward"
-                                | "goto-definition"
-                                | "switch-source-header"
-                                | "references"
-                                | "implementation"
-                                | "type-definition"
-                                | "declaration"
-                                | "diagnostic-next"
-                                | "diagnostic-prev"
-                                | "hover"
-                                | "remote-open"
-                                | "files"
-                                | "directory-reveal"
-                                | "buffers"
-                                | "search"
-                                | "replace-global"
-                                | "help"
-                                | "alternate-buffer"
-                                | "word-search"
-                                | "document-symbols"
-                                | "diagnostics"
-                                | "code-actions"
-                                | "code-actions-key"
-                                | "jumplist-picker"
-                                | "undo-tree"
-                        )
-                }
-                Handler::AbsorbChar(
-                    crate::keymap::AbsorbKind::Find
-                    | crate::keymap::AbsorbKind::MarkSet
-                    | crate::keymap::AbsorbKind::MarkJump
-                    | crate::keymap::AbsorbKind::MarkLine,
-                ) => true,
-                _ => false,
-            };
-            if !allowed {
-                self.refuse_readonly();
-                return;
-            }
+        if self.buf().readonly && !row.readonly {
+            self.refuse_readonly();
+            return;
         }
         let n = count.unwrap_or(1);
         match row.handler {
