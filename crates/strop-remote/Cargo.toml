@@ -17,3 +17,8 @@ tokio = { version = "1", features = ["rt", "process", "io-util", "time"] }
 
 [dev-dependencies]
 tempfile = "3"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "io"

@@ -9,6 +9,12 @@ publish = false
 # even require fetching GPUI's sources. The portable wire crate is shared.
 [workspace]
 
+# Layer order, earliest first: a crate may use crates in its own or an earlier
+# layer, never a later one. The same list as the main workspace
+# (this crate is checked in its own run).
+[workspace.metadata.tauten]
+layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
+
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "278361180c07efbbe137a99321888c3c5a014aa4", default-features = false, features = ["profiler"] }
@@ -26,3 +32,8 @@ embed-resource = "3"
 
 [dev-dependencies]
 serde_json = "1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "edge"
+layer = "presentation"

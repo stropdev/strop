@@ -49,3 +49,8 @@ cc = "1.2"
 
 [dev-dependencies]
 streaming-iterator = "0.1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "foundation"
