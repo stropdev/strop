@@ -30,3 +30,4 @@ exec docker run --rm \
     -e CARGO_TERM_COLOR=never \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
     "$image" sh -c "$cmd"
+# (warm-cache measurement run)
