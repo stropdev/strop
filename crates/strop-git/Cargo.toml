@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-git2 = { version = "0.20", default-features = false }
+git2 = { version = "0.21", default-features = false }
 serde = { version = "1", features = ["derive"] }
 strop-core = { path = "../strop-core" }
 strop-fs = { path = "../strop-fs" }

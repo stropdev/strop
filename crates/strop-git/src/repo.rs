@@ -101,11 +101,12 @@ impl Repo {
         remotes
             .iter()
             .flatten()
+            .flatten()
             .filter_map(|name| {
                 self.inner
                     .find_remote(name)
                     .ok()
-                    .and_then(|r| r.url().map(|u| (name.to_string(), u.to_string())))
+                    .and_then(|r| r.url().ok().map(|u| (name.to_string(), u.to_string())))
             })
             .collect()
     }
@@ -128,7 +129,7 @@ impl Repo {
         self.inner
             .head()
             .ok()
-            .and_then(|h| h.shorthand().map(String::from))
+            .and_then(|h| h.shorthand().ok().map(String::from))
     }
 
     /// The pure cached view (R6): snapshot HEAD, branch and remotes

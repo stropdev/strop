@@ -333,7 +333,7 @@ impl Repo {
             return Some(branch);
         }
         let head = self.inner.find_reference("HEAD").ok()?;
-        let target = head.symbolic_target()?;
+        let target = head.symbolic_target().ok()??;
         Some(
             target
                 .strip_prefix("refs/heads/")
