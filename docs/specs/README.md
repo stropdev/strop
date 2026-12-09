@@ -19,7 +19,8 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [edit.md](edit.md) | The one edit transaction: batches, revisions, origins, atomicity | #459 |
 | [history.md](history.md) | The undo tree, steps, undo, redo and jump, what is persisted | #459 |
 | [positions.md](positions.md) | Every holder of a position in a document and the rule it follows after an edit | #459 |
-| `scheduler.md`, `state.md` | Effects, tickets and the scheduler; the `Editor` field table | #460 |
+| [scheduler.md](scheduler.md) | Effects, tickets, the scheduler and its ports; what the tape gates | #460 |
+| [state.md](state.md) | Every `Editor` field and `impl Editor` block with its owner; the pull requests of the split | #460 |
 | `fs.md`, `session.md`, `tape.md`, `bridge.md` | The file port, the session, the tape and the bridge | #461 |
 
 Language servers, Git and layout get a spec when those services are split (#532).
