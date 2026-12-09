@@ -1,0 +1,7 @@
+# mr replaces the pair around the cursor.
+buffer "say \"hello there\" now\n"
+resize 40 5
+keys fhmr"'
+text
+keys mr'(
+text

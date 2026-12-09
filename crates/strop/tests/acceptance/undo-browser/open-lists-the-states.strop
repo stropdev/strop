@@ -1,0 +1,8 @@
+# Space u opens the undo history as a tree.
+buffer "one\n"
+resize 60 14
+keys xix<esc>ay<esc>
+keys <space>u
+settle
+frame
+state

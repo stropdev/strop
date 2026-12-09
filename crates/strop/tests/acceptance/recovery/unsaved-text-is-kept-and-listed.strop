@@ -1,0 +1,11 @@
+# :recover lists the copies of unsaved text; headless keeps drafts in memory only,
+# so the list says so and names the buffer that has a draft.
+# file notes.txt "saved text\n"
+# open notes.txt
+resize 70 14
+settle
+keys Aunsaved <esc>
+settle 3000
+keys :recover<cr>
+settle
+frame

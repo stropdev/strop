@@ -1,0 +1,5 @@
+# mss surrounds the whole line.
+buffer "  call me\nnext\n"
+resize 30 5
+keys mss[
+text

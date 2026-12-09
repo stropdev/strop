@@ -1,0 +1,16 @@
+# :cdo runs one command on every hit line of the collection.
+# file origin.txt "start here\n"
+# file a.rs "let colour = 1;\nlet other = 2;\nlet colour = 3;\n"
+# open origin.txt
+resize 60 20
+keys <space>/
+paste "colour"
+settle
+keys <c-o>
+settle
+keys :cdo s/colour/color/<cr>
+settle
+frame
+keys :w<cr>
+settle
+state

@@ -1,0 +1,7 @@
+# With no saved copies, :recover list says so.
+buffer "text\n"
+resize 70 5
+keys :recover list<cr>
+state
+settle
+frame

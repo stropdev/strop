@@ -1,0 +1,7 @@
+# md deletes the pair around the cursor, nested pairs innermost first.
+buffer "f(a, [b, c])\n"
+resize 40 5
+keys fbmd[
+text
+keys fcmd(
+text

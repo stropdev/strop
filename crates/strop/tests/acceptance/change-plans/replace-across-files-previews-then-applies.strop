@@ -1,0 +1,27 @@
+# Space R: the first Enter shows the plan, the second applies it, u restores every file.
+# file origin.txt "start here\n"
+# file a.txt "old name\nold again\n"
+# file b.txt "an old one\n"
+# open origin.txt
+resize 70 20
+keys <space>R
+paste "old"
+settle
+keys <tab>
+paste "new"
+settle
+keys <cr>
+settle
+frame
+keys <cr>
+settle
+frame
+state
+keys u
+settle
+keys :e a.txt<cr>
+settle
+text
+keys :e b.txt<cr>
+settle
+text

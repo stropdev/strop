@@ -1,0 +1,76 @@
+─── frame 60×24
+      search needle_ — 3 hits in 2 files                    
+                                                            
+━━━━━ a.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   1  fn first() {                                          
+   2      needle_one();                                     
+   3  }                                                     
+   4                                                        
+   5  fn second() {                                         
+   6      needle_two();                                     
+   7  }                                                     
+                                                            
+━━━━━ b.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hit 
+   1  fn third() {                                          
+   2      needle_three();                                   
+   3  }                                                     
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+ › 3 hits in 2 files — ]q next, Enter opens the file, :w    
+   writes                                                   
+  NORMAL    collection: search needle_           33%   5:5  
+─── frame 60×24
+      search needle_ — 3 hits in 2 files                    
+                                                            
+━━━━━ a.rs ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   1  fn first() {                                          
+   2      alpha();                                          
+   3  }                                                     
+   4                                                        
+   5  fn second() {                                         
+   6      beta();                                           
+   7  }                                                     
+                                                            
+━━━━━ b.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hit 
+   1  fn third() {                                          
+   2      needle_three();                                   
+   3  }                                                     
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+  NORMAL    collection: search needle_ ●         60%   9:8  
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":8,"cursor":93,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":9,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"needle_two","registers":{"-":"needle_two","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":93,"head":93}],"tabs":[1],"terminal":null}
+─── frame 60×24
+      search needle_ — 3 hits in 2 files                    
+                                                            
+━━━━━ a.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   1  fn first() {                                          
+   2      alpha();                                          
+   3  }                                                     
+   4                                                        
+   5  fn second() {                                         
+   6      beta();                                           
+   7  }                                                     
+                                                            
+━━━━━ b.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hit 
+   1  fn third() {                                          
+   2      needle_three();                                   
+   3  }                                                     
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+ › collection: wrote 1 file(s)                              
+  NORMAL    collection: search needle_           60%   9:8  

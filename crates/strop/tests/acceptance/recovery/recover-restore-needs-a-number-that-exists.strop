@@ -1,0 +1,7 @@
+# :recover restore and discard refuse a number with no copy behind it.
+buffer "text\n"
+resize 70 5
+keys :recover restore 7<cr>
+state
+keys :recover discard 7<cr>
+state

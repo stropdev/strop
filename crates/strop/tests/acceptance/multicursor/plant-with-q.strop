@@ -1,0 +1,10 @@
+# Q plants a cursor that stays while motions move the main one; Esc ends planting.
+buffer "alpha beta gamma\n"
+resize 30 6
+keys Qw
+state
+keys wQ
+state
+keys <esc>
+settle
+frame

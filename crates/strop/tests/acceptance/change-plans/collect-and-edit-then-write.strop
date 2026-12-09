@@ -1,0 +1,22 @@
+# A project search collected into one buffer: edit three hits in two files,
+# :w writes both files and leaves nothing dirty.
+# file origin.txt "start here\n"
+# file a.rs "fn first() {\n    needle_one();\n}\n\nfn second() {\n    needle_two();\n}\n"
+# file b.rs "fn third() {\n    needle_three();\n}\n"
+# open origin.txt
+resize 60 24
+keys <space>/
+paste "needle_"
+settle
+keys <c-o>
+settle
+frame
+keys /needle_one<cr>cwalpha<esc>
+settle
+keys /needle_two<cr>cwbeta<esc>
+settle
+frame
+keys :w<cr>
+settle
+state
+frame

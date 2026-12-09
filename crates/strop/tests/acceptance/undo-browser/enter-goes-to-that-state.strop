@@ -1,0 +1,12 @@
+# Enter on a row puts the text back to that state and closes the browser.
+buffer "base\n"
+resize 60 14
+keys A one<esc>A two<esc>A three<esc>
+text
+keys <space>u
+settle
+keys j<cr>
+settle
+text
+settle
+frame

@@ -1,0 +1,22 @@
+─── frame 60×20
+      search colour — 2 hits in 1 file                      
+                                                            
+━━━━━ a.rs ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   1  let color = 1;                                        
+   2  let other = 2;                                        
+   3  let color = 3;                                        
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+ › :cdo s/colour/color/ — ran on 2 lines in 1 file          
+  NORMAL    collection: search colour ●           66%  4:5  
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":5,"cursor":45,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":4,"message":"collection: wrote 1 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":45,"head":45}],"tabs":[1],"terminal":null}

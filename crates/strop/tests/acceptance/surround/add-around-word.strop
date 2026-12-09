@@ -1,0 +1,8 @@
+# ms adds a pair around a motion.
+buffer "alpha beta\n"
+resize 30 5
+keys wmsiw"
+text
+state
+keys umsiw(
+text

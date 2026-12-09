@@ -1,0 +1,3 @@
+─── text "alpha \"beta\"\n"
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":8,"cursor":7,"dirty":true,"dirty_buffers":1,"extra_cursors":[],"layout":1,"line":1,"message":"","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":7,"head":7}],"tabs":[1],"terminal":null}
+─── text "alpha (beta)\n"

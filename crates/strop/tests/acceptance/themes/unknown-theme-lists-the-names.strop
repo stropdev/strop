@@ -1,0 +1,7 @@
+# A name strop does not have keeps the current theme and lists the names.
+buffer "text\n"
+resize 100 6
+keys :theme nonesuch<cr>
+state
+settle
+frame

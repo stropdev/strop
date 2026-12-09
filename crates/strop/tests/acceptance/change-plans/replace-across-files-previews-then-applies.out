@@ -1,0 +1,45 @@
+─── frame 70×20
+   1  replace: 2 file(s) to change                                    
+   2  Enter applies and writes the files · q cancels                  
+   3  3 matches included, 0 excluded                                  
+   4                                                                  
+   5  --- a/a.txt                                                     
+   6  +++ b/a.txt                                                     
+   7  @@ -1,2 +1,2 @@                                                 
+   8  -old name                                                       
+   9  +new name                                                       
+  10  -old again                                                      
+  11  +new again                                                      
+  12                                                                  
+  13  --- a/b.txt                                                     
+  14  +++ b/b.txt                                                     
+  15  @@ -1,1 +1,1 @@                                                 
+  16  -an old one                                                     
+  17  +an new one                                                     
+~                                                                     
+ › replace: review of 2 file(s) — Enter applies and writes            
+  NORMAL    review: replace [RO]                            5%   1:1  
+─── frame 70×20
+   1  replace: changed and wrote 2 file(s)                            
+   2  u reverts the buffers and the files · q closes                  
+   3  3 matches included, 0 excluded                                  
+   4                                                                  
+   5  --- a/a.txt                                                     
+   6  +++ b/a.txt                                                     
+   7  @@ -1,2 +1,2 @@                                                 
+   8  -old name                                                       
+   9  +new name                                                       
+  10  -old again                                                      
+  11  +new again                                                      
+  12                                                                  
+  13  --- a/b.txt                                                     
+  14  +++ b/b.txt                                                     
+  15  @@ -1,1 +1,1 @@                                                 
+  16  -an old one                                                     
+  17  +an new one                                                     
+~                                                                     
+ › replace: wrote 2 file(s)                                           
+  NORMAL    review: replace [RO]                            5%   1:1  
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"replace: wrote 2 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── text "old name\nold again\n"
+─── text "an old one\n"

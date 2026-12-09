@@ -1,0 +1,12 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"lsp: /nonexistent/acceptance-ls no such file — install `/nonexistent/acceptance-ls` or fix the command in languages.toml","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── frame 70×10
+   1  fn main() {}                                                    
+~                                                                     
+~                                                                     
+~                                                                     
+~                                                                     
+~                                                                     
+~                                                                     
+ › lsp: /nonexistent/acceptance-ls no such file — install             
+   `/nonexistent/acceptance-ls` or fix the command in languages.toml  
+  NORMAL    main.rs  main                            LSP?  100%  1:1  
