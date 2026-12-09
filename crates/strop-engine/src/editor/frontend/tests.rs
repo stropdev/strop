@@ -82,10 +82,10 @@ fn a_turn_leaves_excess_events_for_the_next_frame() {
     }
     let now = Instant::now();
     let mut turn = driver.turn(now, Delivery::Recorded);
-    while turn.step(&mut editor, now).unwrap() == Step::Applied {}
+    while turn.step(&mut editor, now).unwrap().step == Step::Applied {}
     assert_eq!(editor.head(), EVENTS_PER_TURN);
     let mut turn = driver.turn(now, Delivery::Recorded);
-    assert_eq!(turn.step(&mut editor, now).unwrap(), Step::Applied);
+    assert_eq!(turn.step(&mut editor, now).unwrap().step, Step::Applied);
     assert_eq!(editor.head(), EVENTS_PER_TURN + 1);
 }
 
@@ -99,21 +99,21 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
     input.send(Request::key(Key::Char('l'))).unwrap();
     let now = Instant::now();
     let mut turn = driver.turn(now, Delivery::Recorded);
-    assert_eq!(turn.step(&mut editor, now).unwrap(), Step::Applied);
+    assert_eq!(turn.step(&mut editor, now).unwrap().step, Step::Applied);
     assert_eq!(editor.head(), 1);
     assert_eq!(
-        turn.step(&mut editor, now + TURN_BUDGET).unwrap(),
+        turn.step(&mut editor, now + TURN_BUDGET).unwrap().step,
         Step::Finished
     );
     let mut turn = driver.turn(now + TURN_BUDGET, Delivery::Recorded);
     assert_eq!(
-        turn.step(&mut editor, now + TURN_BUDGET).unwrap(),
+        turn.step(&mut editor, now + TURN_BUDGET).unwrap().step,
         Step::Applied
     );
     assert_eq!(editor.head(), 0);
     drop(input);
     assert_eq!(
-        turn.step(&mut editor, now + TURN_BUDGET).unwrap(),
+        turn.step(&mut editor, now + TURN_BUDGET).unwrap().step,
         Step::InputClosed
     );
     assert!(editor.should_quit());
@@ -158,4 +158,46 @@ fn shutdown_reports_an_expired_settle_deadline_without_waiting() {
     let error = driver.settle_step(&mut editor, now, now).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::TimedOut);
     assert_eq!(error.to_string(), "editor jobs did not settle");
+}
+
+#[test]
+fn an_idle_editor_sleeps_until_woken_not_for_a_fixed_interval() {
+    let (_tx, rx) = channel();
+    let mut driver = Driver::new(rx, None);
+    let e = Editor::new(Buffer::from_text("text"));
+    let now = Instant::now();
+    driver.painted(driver.frame_due(&e, now).unwrap(), now);
+    assert_eq!(driver.next_wake(&e, now), None);
+    assert_eq!(driver.next_wake(&e, now + Duration::from_secs(60)), None);
+}
+
+#[test]
+fn host_outputs_report_each_step_once_and_the_state_every_time() {
+    let (tx, rx) = channel();
+    let mut driver = Driver::new(rx, None);
+    let mut e = Editor::new(Buffer::from_text("abc\n"));
+    for key in strop_core::frontend_input::notation::parse(":set mouse=<cr>\"+yy<c-l>") {
+        tx.send(Request::Input(strop_core::frontend_input::Input::Key(key)))
+            .unwrap();
+    }
+    let now = Instant::now();
+    let mut turn = driver.turn(now, Delivery::Recorded);
+    let mut copies = Vec::new();
+    let mut repaints = 0;
+    let last = loop {
+        let Stepped { step, host } = turn.step(&mut e, now).unwrap();
+        copies.extend(host.set_clipboard.clone());
+        repaints += usize::from(host.repaint);
+        if step != Step::Applied {
+            break host;
+        }
+    };
+    assert_eq!(
+        copies,
+        ["abc\n"],
+        "the copy is reported by its own step only"
+    );
+    assert_eq!(repaints, 1, "so is the repaint");
+    assert!(!last.mouse_capture, "state holds on every step");
+    assert!(!last.quit);
 }

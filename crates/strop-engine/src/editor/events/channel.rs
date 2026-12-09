@@ -431,9 +431,11 @@ impl Drop for EventSender {
         let mut state = lock(&self.shared);
         state.senders = state.senders.saturating_sub(1);
         if state.senders == 0 {
-            // Wake the receiver so it observes the disconnect.
+            // Wake the receiver so it observes the disconnect, also when it
+            // sleeps until its next deadline rather than polling.
             drop(state);
             self.shared.available.notify_all();
+            self.owner.unpark();
         }
     }
 }

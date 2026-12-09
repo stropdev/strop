@@ -51,7 +51,8 @@ fn idle_frontend_wake_retires_the_worker_and_owes_a_frame() {
         driver
             .turn(now, Delivery::Recorded)
             .step(&mut editor, now)
-            .unwrap(),
+            .unwrap()
+            .step,
         Step::Idle
     );
     assert!(driver.frame_due(&editor, now).is_none());

@@ -283,7 +283,7 @@ pub struct Editor {
     pub(crate) git_tx: std::sync::mpsc::Sender<GitJob>,
     pub(crate) git_rx: Option<std::sync::mpsc::Receiver<GitJob>>,
     pub(crate) clipboard_write: Option<String>,
-    frontend_effects: Vec<frontend::FrontendEffect>,
+    clipboard_out: Option<String>,
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
     /// Last view-preparation stamp (AR01): preparation runs only when the
@@ -516,7 +516,7 @@ impl Editor {
             git_rx: Some(git_rx),
             needs_repaint: false,
             clipboard_write: None,
-            frontend_effects: Vec::new(),
+            clipboard_out: None,
             preview_tx,
             preview_rx: Some(preview_rx),
             preview_loads: HashMap::new(),

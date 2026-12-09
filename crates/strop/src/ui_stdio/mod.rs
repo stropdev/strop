@@ -7,7 +7,7 @@ use crate::{
     editor::{
         self,
         events::{Notice, Request},
-        frontend::{self, Delivery, Driver, FrontendEffect, Step},
+        frontend::{self, Delivery, Driver, HostOutputs, Step, Stepped},
         Editor, InputOwner, Mode,
     },
     render::frame_capture,
@@ -32,8 +32,11 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let mut writer = Writer::start()?;
     let reader = Reader::start(transport, input_tx.into_requests(), clipboard.clone())?;
     let mut frames = Frames::default();
+    let mut host = editor.host_outputs();
+    // a repaint the engine asked for between two turns
+    let mut owed_repaint = false;
     let result = (|| -> io::Result<()> {
-        while !editor.should_quit() {
+        while !host.quit {
             if !writer.flush()? {
                 thread::park(); // Writer unparks when the output queue has room.
                 continue;
@@ -45,23 +48,19 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 writer.queue(&Server::ClipboardRead { id })?;
             }
             let mut turn = driver.turn(Instant::now(), Delivery::Recorded);
-            let mut full = false;
+            let mut full = std::mem::take(&mut owed_repaint);
             let end = loop {
-                match turn.step(&mut editor, Instant::now())? {
-                    Step::Applied => {
-                        for effect in editor.take_frontend_effects() {
-                            match effect {
-                                FrontendEffect::Repaint => full = true,
-                                FrontendEffect::SetClipboard { text } => {
-                                    publish_copy(&mut editor, &mut writer, text)?;
-                                }
-                            }
-                        }
-                    }
-                    end => break end,
+                let Stepped { step, host: last } = turn.step(&mut editor, Instant::now())?;
+                full |= last.repaint;
+                if let Some(text) = last.set_clipboard.clone() {
+                    publish_copy(&mut editor, &mut writer, text)?;
+                }
+                host = last;
+                if step != Step::Applied {
+                    break step;
                 }
             };
-            if editor.should_quit() {
+            if host.quit {
                 break;
             }
             if let Some((cols, rows)) = driver.take_resize() {
@@ -72,7 +71,7 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 if full {
                     terminal.clear()?;
                 }
-                frames.offer(paint(&mut editor, &mut terminal)?, full);
+                frames.offer(paint(&mut editor, &mut terminal, &host)?, full);
                 driver.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
@@ -80,7 +79,11 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
             }
             writer.flush()?;
             if end == Step::Idle {
-                driver.completion_wake(&mut editor, Delivery::Recorded)?;
+                if let Some(woken) = driver.completion_wake(&mut editor, Delivery::Recorded)? {
+                    debug_assert!(woken.set_clipboard.is_none(), "a wake copies nothing");
+                    owed_repaint |= woken.repaint;
+                    host = woken;
+                }
                 match driver.next_wake(&editor, Instant::now()) {
                     Some(wait) => thread::park_timeout(wait),
                     None => thread::park(),
@@ -101,14 +104,18 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
 }
 fn publish_copy(editor: &mut Editor, writer: &mut Writer, text: String) -> io::Result<()> {
     match writer.queue(&Server::SetClipboard { text }) {
-        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => {
-            Delivery::Recorded.apply(editor, Request::Notice(Notice::ClipboardCopyTooLarge))
-        }
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Delivery::Recorded
+            .apply(editor, Request::Notice(Notice::ClipboardCopyTooLarge))
+            .map(drop),
         result => result,
     }
 }
 
-fn paint(editor: &mut Editor, terminal: &mut Terminal<TestBackend>) -> io::Result<Grid> {
+fn paint(
+    editor: &mut Editor,
+    terminal: &mut Terminal<TestBackend>,
+    host: &HostOutputs,
+) -> io::Result<Grid> {
     let drawn = terminal.draw(|frame| frame_capture::draw(editor, frame, true))?;
     editor.tape().healthy()?;
     let view = editor.prepared_view();
@@ -120,7 +127,7 @@ fn paint(editor: &mut Editor, terminal: &mut Terminal<TestBackend>) -> io::Resul
         document: (u64::from(pane.doc.generation()) << 32) | pane.doc.index() as u64,
         revision: pane.revision.get(),
     };
-    let style = editor.cursor_style();
+    let style = host.cursor_style;
     let cursor_style = CursorStyle {
         shape: match style.shape {
             frontend::CursorShape::Bar => CursorShape::Bar,

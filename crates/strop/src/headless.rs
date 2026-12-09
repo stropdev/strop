@@ -204,7 +204,7 @@ mod script_tests {
             None,
         )
         .unwrap_err();
-        assert!(e.should_quit());
+        assert!(e.host_outputs().quit);
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod script_tests {
         let mut out = Vec::new();
         crate::headless::run_script(&mut e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None)
             .unwrap();
-        assert!(e.should_quit());
+        assert!(e.host_outputs().quit);
     }
 
     #[test]

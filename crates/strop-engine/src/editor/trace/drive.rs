@@ -102,8 +102,7 @@ impl Editor {
                 if let Some(text) = self.clipboard_write.take() {
                     // The tape key is a recorded format name; old traces must still replay.
                     if self.tape.request("terminal.osc52", &text)? {
-                        self.frontend_effects
-                            .push(crate::editor::frontend::FrontendEffect::SetClipboard { text });
+                        self.clipboard_out = Some(text);
                     }
                 }
             }
