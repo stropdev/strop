@@ -53,14 +53,23 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
-  # The crate graph as tauten layers (#472): an upward edge between crates
-  # fails here. Pinned cargo-tauten release, digest checked by the script.
+  # The tauten gate (#472, #475): layers, and every error-level finding held
+  # by tauten-baseline.json, which can only shrink. Pinned cargo-tauten
+  # release, digest checked by the script; the Clippy pass needs the Rust
+  # release cargo-tauten is built for and Zig for strop-terminal.
   tauten:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: cargo tauten check --structure-only (workspace and strop-gui)
-        run: .github/scripts/tauten-structure.sh
+      - name: Rust 1.98.0 with Clippy, and Zig
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal --component clippy
+          rustup default 1.98.0
+          sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo tauten check (workspace) and the structure check (strop-gui)
+        run: .github/scripts/tauten-gate.sh
 
   # Supply chain (#473): advisories, yanked crates, licences, bans and
   # sources, per deny.toml. Fetches the advisory database, so a new advisory
