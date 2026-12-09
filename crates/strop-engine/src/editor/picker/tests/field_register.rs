@@ -95,7 +95,7 @@ fn read_only_registers_are_views_of_editor_state() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("note.txt");
     std::fs::write(&path, "one two\n").unwrap();
-    let mut e = Editor::new(Buffer::open(&path).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
     e.feed_text("/two<cr>:2<cr>");
     e.feed_text(":");
     ctrl_r(&mut e, '/');

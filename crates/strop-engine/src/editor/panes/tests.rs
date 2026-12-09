@@ -11,7 +11,7 @@ fn vsplit_shares_buffer_and_navigates() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("vsplit-a.rs");
     std::fs::write(&a, "fn a() {}\nfn b() {}\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text("j"); // line 2
     e.feed_text(":vs<cr>");
     assert_eq!(e.panes.len(), 2);
@@ -35,7 +35,7 @@ fn split_with_path_opens_other_file() {
     let b = dir.path().join("split-b.rs");
     std::fs::write(&a, "fn a() {}\n").unwrap();
     std::fs::write(&b, "fn b() {}\n").unwrap();
-    let mut e = Editor::new(Buffer::open(a.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(a.to_str().unwrap()).unwrap());
     e.feed_text(&format!(":vs {}<cr>", b.display()));
     e.wait_io().unwrap();
     assert_eq!(e.panes.len(), 2);

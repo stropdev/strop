@@ -47,7 +47,9 @@ fn tab_size_from_config() {
 fn new_file_opens_empty_and_saves() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("new.rs");
-    let mut e = Editor::new(Buffer::open(&path).expect("missing file is a new buffer"));
+    let mut e = Editor::new(
+        crate::editor::test_support::open_buffer(&path).expect("missing file is a new buffer"),
+    );
     assert_eq!(e.buf().len_bytes(), 0);
     e.feed_text("ifresh");
     e.feed(strop_core::frontend_input::Key::Esc);

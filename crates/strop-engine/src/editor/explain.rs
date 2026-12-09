@@ -455,7 +455,7 @@ mod tests {
         let path = dir.path().join("locked.txt");
         std::fs::write(&path, "locked\n").unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
-        let buffer = Buffer::open(&path).unwrap();
+        let buffer = crate::editor::test_support::open_buffer(&path).unwrap();
         assert_eq!(
             buffer.readonly_reason,
             Some(strop_core::ReadonlyReason::Filesystem)

@@ -27,7 +27,6 @@ use super::*;
 use crate::editor::test_support::git::pump_hunks;
 use crate::editor::Surface;
 use strop_core::frontend_input::Key;
-use strop_core::Buffer;
 
 /// A git repo with one committed file, edited in-memory.
 fn fixture() -> (tempfile::TempDir, Editor) {
@@ -55,7 +54,9 @@ fn fixture() -> (tempfile::TempDir, Editor) {
         .current_dir(root)
         .output()
         .unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("f.rs").to_str().unwrap()).unwrap());
+    let mut e = Editor::new(
+        crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
+    );
     e.discover_git();
     (dir, e)
 }
@@ -288,7 +289,7 @@ fn directory_alias_and_physical_path_stage_the_same_native_hunk() {
 
     for cwd in [&project, &alias] {
         let path = cwd.join(rel);
-        let mut e = Editor::new(Buffer::open(&path).unwrap());
+        let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
         e.cwd = cwd.clone();
         e.discover_git();
         pump_hunks(&mut e);
@@ -352,7 +353,9 @@ fn note_fixture(base: &str, worktree: &str) -> (tempfile::TempDir, Editor, strop
         "base",
     ]);
     std::fs::write(root.join("note"), worktree).unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("note").to_str().unwrap()).unwrap());
+    let mut e = Editor::new(
+        crate::editor::test_support::open_buffer(root.join("note").to_str().unwrap()).unwrap(),
+    );
     e.discover_git();
     pump_hunks(&mut e);
     let repo = strop_git::Repo::discover(root).unwrap();

@@ -111,10 +111,10 @@ fn review_save_preserves_symlink() {
     let link = dir.path().join("link.txt");
     std::fs::write(&target, "old\n").unwrap();
     std::os::unix::fs::symlink(&target, &link).unwrap();
-    let mut b = Buffer::open(&link).unwrap();
-    b.edit().insert(0, "new ").unwrap();
-    let receipt = b.prepare_save(None, false).unwrap().execute().unwrap();
-    assert!(b.accept_save(receipt));
+    let mut e = Editor::new(Buffer::from_text(""));
+    e.open_fixture(&link).unwrap();
+    e.feed_text("inew \x1b:w\r");
+    e.wait_io().unwrap();
     assert!(
         std::fs::symlink_metadata(&link)
             .unwrap()

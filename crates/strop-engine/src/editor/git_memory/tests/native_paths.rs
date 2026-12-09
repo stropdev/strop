@@ -6,7 +6,6 @@ use std::process::Command;
 
 use crate::editor::{Editor, Surface};
 use strop_core::frontend_input::Key;
-use strop_core::Buffer;
 
 use super::{pump, settle};
 
@@ -57,7 +56,7 @@ fn commit_navigation_keeps_native_identity_when_display_labels_collide() {
     git(root, &["commit", "-qam", "both native files"]);
 
     let mut editor = Editor::new_in(
-        Buffer::open(root.join("notes.txt")).unwrap(),
+        crate::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
         root.to_owned(),
     );
     editor.discover_git();
@@ -113,7 +112,7 @@ fn control_characters_in_filenames_keep_one_row_and_a_native_dive_target() {
     git(root, &["commit", "-qam", "control filename"]);
 
     let mut editor = Editor::new_in(
-        Buffer::open(root.join("notes.txt")).unwrap(),
+        crate::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
         root.to_owned(),
     );
     editor.discover_git();

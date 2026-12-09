@@ -22,7 +22,10 @@ enum OpenRoute {
 
 fn open_through(route: OpenRoute, root: &std::path::Path, path: &std::path::Path) -> Editor {
     let editor = match route {
-        OpenRoute::Cli => Editor::new_in(Buffer::open(path).unwrap(), root.to_path_buf()),
+        OpenRoute::Cli => Editor::new_in(
+            crate::editor::test_support::open_buffer(path).unwrap(),
+            root.to_path_buf(),
+        ),
         OpenRoute::Edit => {
             let mut editor = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
             editor.feed_text(&format!(":e {}\r", path.display()));
@@ -158,7 +161,10 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
     std::fs::write(&path, "fn main() {}\n").unwrap();
 
     for vertical in [true, false] {
-        let mut editor = Editor::new_in(Buffer::open(&path).unwrap(), root.path().to_path_buf());
+        let mut editor = Editor::new_in(
+            crate::editor::test_support::open_buffer(&path).unwrap(),
+            root.path().to_path_buf(),
+        );
         {
             let mut buffer = editor.fixture_buf_mut();
             buffer.mark_dirty();
@@ -226,7 +232,10 @@ fn title_rules_carry_focus_and_the_divider_does_not() {
     let path = root.path().join("sample.rs");
     std::fs::write(&path, "fn main() {}\n").unwrap();
     for vertical in [true, false] {
-        let mut editor = Editor::new_in(Buffer::open(&path).unwrap(), root.path().to_path_buf());
+        let mut editor = Editor::new_in(
+            crate::editor::test_support::open_buffer(&path).unwrap(),
+            root.path().to_path_buf(),
+        );
         editor.split(vertical, None);
         let t = crate::render::style::Tokens::new(editor.theme());
         let mut frames = Vec::new();
@@ -272,7 +281,10 @@ fn workspace_title_clipping_prints_controls_and_preserves_graphemes() {
     let path = root.path().join("deep/tab\t界e\u{301}.rs");
     std::fs::create_dir(path.parent().unwrap()).unwrap();
     std::fs::write(&path, "\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::open(&path).unwrap(), root.path().to_path_buf());
+    let mut editor = Editor::new_in(
+        crate::editor::test_support::open_buffer(&path).unwrap(),
+        root.path().to_path_buf(),
+    );
     editor.split(true, None);
 
     let grid = draw(&mut editor, 24, 10);
@@ -291,7 +303,10 @@ fn non_utf8_workspace_title_uses_lossy_display_without_changing_identity() {
         .path()
         .join(std::ffi::OsStr::from_bytes(b"bad-\xff.rs"));
     std::fs::write(&path, "\n").unwrap();
-    let mut editor = Editor::new_in(Buffer::open(&path).unwrap(), root.path().to_path_buf());
+    let mut editor = Editor::new_in(
+        crate::editor::test_support::open_buffer(&path).unwrap(),
+        root.path().to_path_buf(),
+    );
     editor.split(true, None);
 
     let grid = draw(&mut editor, 48, 16);
