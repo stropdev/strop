@@ -23,18 +23,20 @@ impl LinePos {
     /// The byte offset now, the column held within its line and its break.
     pub(crate) fn offset(self, buf: &strop_core::Buffer) -> usize {
         let start = buf.line_start(self.row);
-        let next = if self.row + 1 < buf.len_lines() {
-            buf.line_start(self.row + 1)
+        let next_row = self.row.saturating_add(1);
+        let next = if next_row < buf.len_lines() {
+            buf.line_start(next_row)
         } else {
             buf.len_bytes()
         };
-        (start + self.col).min(next)
+        start.saturating_add(self.col).min(next)
     }
 
     /// Follow one edit's rows (before its own line numbers shift).
     pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize) {
         self.row = if self.row > old_end {
-            self.row - old_end + new_end
+            // `row > old_end`, so the difference is at least one.
+            self.row.abs_diff(old_end).saturating_add(new_end)
         } else {
             self.row.min(new_end)
         };
