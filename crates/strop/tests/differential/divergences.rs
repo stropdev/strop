@@ -2,8 +2,11 @@
 //! reason and the cases it explains (a name, or a prefix ending in `*`).
 //! The list is capped: a new reason means retiring one first.
 
-/// The corpus may never shrink below this (0095 §4).
-pub const MINIMUM_CASES: usize = 1619;
+/// The corpus may never shrink below this (0095 §4). It is the corpus's real size:
+/// raising it with a new case is expected, and lowering it needs a reason
+/// stated in the diff (a deleted family, a merged duplicate), never a
+/// failing run. The comparison prints the count it ran.
+pub const MINIMUM_CASES: usize = 6798;
 
 pub const MAXIMUM_KNOWN: usize = 10;
 
