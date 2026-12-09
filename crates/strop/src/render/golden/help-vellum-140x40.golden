@@ -1,5 +1,5 @@
-   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More                                                                         ▮
-   strop <version> · ]] [[ section · enter open · / search · q close                                                                          ▮
+   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More                                                                          
+   strop <version> · ]] [[ section · enter open · / search · q close                                                                           
                                                                                                                                             
   ━ Move ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
                                                                                                                                             
@@ -39,8 +39,8 @@
     gD                         declaration (LSP)                                                                                            
   NORMAL    help [RO]  Move                                                                                                      0%    1:2  
 
-  0: 2:reset/#f6f2e9 6:#f6f2e9/#8a510f+b 59:#656d7b/#f6f2e9 72:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  1: 2:reset/#f6f2e9 1:#262a30/#f6f2e9 12:#262a30/#f6f2e9+b 3:#656d7b/#f6f2e9 2:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 2:#8a510f/#f6f2e9+b 11:#656d7b/#f6f2e9 5:#2a6a94/#f6f2e9+b 8:#656d7b/#f6f2e9 1:#8a510f/#f6f2e9+b 10:#656d7b/#f6f2e9 1:#8a510f/#f6f2e9+b 6:#656d7b/#f6f2e9 74:reset/#f6f2e9 1:#656d7b/#f6f2e9
+  0: 2:reset/#f6f2e9 6:#f6f2e9/#8a510f+b 59:#656d7b/#f6f2e9 72:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  1: 2:reset/#f6f2e9 1:#262a30/#f6f2e9 12:#262a30/#f6f2e9+b 3:#656d7b/#f6f2e9 2:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 2:#8a510f/#f6f2e9+b 11:#656d7b/#f6f2e9 5:#2a6a94/#f6f2e9+b 8:#656d7b/#f6f2e9 1:#8a510f/#f6f2e9+b 10:#656d7b/#f6f2e9 1:#8a510f/#f6f2e9+b 6:#656d7b/#f6f2e9 74:reset/#f6f2e9 1:#f6f2e9/#656d7b
   2: 139:reset/#f6f2e9 1:reset/reset
   3: 2:reset/#f6f2e9 2:#aeb3ba/#f6f2e9 4:#8a510f/#f6f2e9+b 131:#aeb3ba/#f6f2e9 1:reset/reset
   4: 139:reset/#f6f2e9 1:reset/reset

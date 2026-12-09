@@ -78,6 +78,14 @@ changes. Pickers, the key hints, completion, hover and the `:` line are all
 drawn the same way: a rounded box with its title at the top left and its
 keys along the bottom edge.
 
+The right-hand column of a pane is a scrollbar and a map of your changes
+in one. The grey bar is the scrollbar: its length is the part of the file
+you can see and its place is where you are. A coloured `▎` is a changed
+span of the file against Git (the sign colours of the gutter: added, changed,
+deleted), placed by its position in the whole file, and drawn on top of the
+bar, so a change under the window is never hidden by it. A terminal pane
+shows the bar only.
+
 Things appear only when they have something to say. The scrollbar is
 hidden when the whole file fits. Pane titles appear when there are two or
 more panes. `LSP!` appears when a language server failed and `LSP?` when

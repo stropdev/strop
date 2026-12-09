@@ -5,7 +5,7 @@
                                pane move / cycle / focus 1-9                    
     ctrl-o / ctrl-i            jump back / forward (jumplist; tab is ctrl-i)    
     space w v / -              pane split (vertical / horizontal)               
-    space w q                  close pane (last → buffer)                      ▮
+    space w q                  close pane (last → buffer)                       
     ctrl-w h / j / k / l / w / W / p                                            
                                window: left / down / up / right / next /        
                                previous / last used (ctrl-w ctrl-{key} is the   
@@ -21,7 +21,7 @@
     ctrl-l                     redraw: full repaint when the terminal desyncs   
                                                                                 
   ━ Git ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
-  NORMAL    help [RO]  Windows                                      33%  234:1  
+  NORMAL    help [RO]  Windows                                      32%  234:1  
 
   0: 2:reset/#f6f2e9 2:#aeb3ba/#f6f2e9 7:#8a510f/#f6f2e9+b 68:#aeb3ba/#f6f2e9 1:reset/reset
   1: 79:reset/#f6f2e9 1:reset/reset
@@ -30,7 +30,7 @@
   4: 2:reset/#f6f2e9 58:#262a30/#f6f2e9 19:reset/#f6f2e9 1:reset/reset
   5: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 6:#1f6e5c/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 6:#1f6e5c/#f6f2e9+b 57:#262a30/#f6f2e9 3:reset/#f6f2e9 1:reset/reset
   6: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 48:#262a30/#f6f2e9 14:reset/#f6f2e9 1:reset/reset
-  7: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 44:#262a30/#f6f2e9 22:reset/#f6f2e9 1:#656d7b/#f6f2e9
+  7: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 44:#262a30/#f6f2e9 22:reset/#f6f2e9 1:#f6f2e9/#656d7b
   8: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 6:#1f6e5c/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 43:reset/#f6f2e9 1:reset/reset
   9: 2:reset/#f6f2e9 70:#262a30/#f6f2e9 7:reset/#f6f2e9 1:reset/reset
  10: 2:reset/#f6f2e9 75:#262a30/#f6f2e9 2:reset/#f6f2e9 1:reset/reset

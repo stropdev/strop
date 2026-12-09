@@ -202,3 +202,41 @@ fn unknown_theme_names_keep_the_palette_and_list_the_choices() {
         .contains("hone, kiln, slate, carbide, vellum, paper, paper-dark"));
     assert!(editor.message().contains("nord"));
 }
+
+fn channel(value: u8) -> f64 {
+    let value = f64::from(value) / 255.0;
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn contrast(first: ratatui::style::Color, second: ratatui::style::Color) -> f64 {
+    let ratatui::style::Color::Rgb(r1, g1, b1) = first else {
+        panic!("{first:?} is not a true colour")
+    };
+    let ratatui::style::Color::Rgb(r2, g2, b2) = second else {
+        panic!("{second:?} is not a true colour")
+    };
+    let luminance = |r, g, b| 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    let (a, b) = (luminance(r1, g1, b1), luminance(r2, g2, b2));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The right-margin thumb is a cell background, and it must read against
+/// the base plane (3:1) on every palette. A sign colour cannot also clear
+/// 3:1 against the thumb (both sit on the same side of the base), so a mark
+/// over the thumb is drawn on the base plane, as a notch in the bar.
+#[test]
+fn the_scrollbar_thumb_is_visible_on_every_theme() {
+    for id in ThemeId::ALL {
+        let t = Tokens::new(id);
+        let ratio = contrast(t.scrollbar_thumb(), t.base);
+        assert!(
+            ratio >= 3.0,
+            "{}: thumb {ratio:.2}:1 on the base",
+            id.name()
+        );
+    }
+}

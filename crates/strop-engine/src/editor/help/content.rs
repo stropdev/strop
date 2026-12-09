@@ -348,6 +348,11 @@ pub(super) const REVIEW: &[Row] = &[
     keys("$1 \\1", "With a regex: term, captures expand in With"),
 ];
 
+pub(super) const ON_SCREEN: &[Row] = &[label(
+    "right margin",
+    "The grey bar is the scrollbar: where the window is in the file. A coloured ▎ is a changed span (added, changed, deleted), drawn over the bar",
+)];
+
 pub(super) const DOCUMENTATION: &[Row] = &[keys(
     "enter",
     "On a hover card: open full searchable documentation; Ctrl-O returns",
@@ -441,6 +446,7 @@ pub(super) const TABS: &[TabSpec] = &[
             Source::Section("terminal"),
             Source::Rows("Remote", REMOTE),
             Source::Rows("Indentation", INDENTATION),
+            Source::Rows("On screen", ON_SCREEN),
             Source::Rows("Documentation", DOCUMENTATION),
             Source::LspServers,
         ],

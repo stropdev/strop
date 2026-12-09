@@ -1,16 +1,16 @@
-   1  replace: 2 file(s) to change                                             ▮
-   2  Enter applies and writes the files · q cancels                           ▮
-   3  5 matches included, 0 excluded                                           ▮
-   4                                                                           ▮
-   5  --- a/docs/remote.md                                                     ▮
-   6  +++ b/docs/remote.md                                                     ▮
-   7  @@ -1,5 +1,5 @@                                                          ▮
-   8   # Remote                                                                ▮
-   9                                                                           ▮
-  10  -The modeline identifies the endpoint.                                   ▮
-  11  +The status row identifies the endpoint.                                 ▮
-  12                                                                           ▮
-  13  -The modeline names the fixed root.                                      ▮
+   1  replace: 2 file(s) to change                                              
+   2  Enter applies and writes the files · q cancels                            
+   3  5 matches included, 0 excluded                                            
+   4                                                                            
+   5  --- a/docs/remote.md                                                      
+   6  +++ b/docs/remote.md                                                      
+   7  @@ -1,5 +1,5 @@                                                           
+   8   # Remote                                                                 
+   9                                                                            
+  10  -The modeline identifies the endpoint.                                    
+  11  +The status row identifies the endpoint.                                  
+  12                                                                            
+  13  -The modeline names the fixed root.                                       
   14  +The status row names the fixed root.                                     
   15                                                                            
   16  --- a/src/render/statusline.rs                                            
@@ -23,19 +23,19 @@
  › replace: review of 2 file(s) — Enter applies and writes                      
   NORMAL    review: replace [RO]                                      2%   1:1  
 
-  0: 1:#656d7b/#efeadf+b 33:#8a510f/#efeadf 45:#efeadf/#efeadf 1:#656d7b/#f6f2e9
-  1: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 46:#262a30/#f6f2e9 27:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  2: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 30:#262a30/#f6f2e9 43:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  3: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 73:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  4: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 20:#8a510f/#f6f2e9 53:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  5: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 20:#8a510f/#f6f2e9 53:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  6: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 15:#656d7b/#fdfbf6 58:#fdfbf6/#fdfbf6 1:#656d7b/#f6f2e9
-  7: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 9:#262a30/#f6f2e9 64:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  8: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 72:reset/#f6f2e9 1:#656d7b/#f6f2e9
-  9: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 38:#b8323f/#f3dcd8 35:#f3dcd8/#f3dcd8 1:#656d7b/#f6f2e9
- 10: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 40:#3f7a3a/#dfeadb 33:#dfeadb/#dfeadb 1:#656d7b/#f6f2e9
- 11: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 72:reset/#f6f2e9 1:#656d7b/#f6f2e9
- 12: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 35:#b8323f/#f3dcd8 38:#f3dcd8/#f3dcd8 1:#656d7b/#f6f2e9
+  0: 1:#656d7b/#efeadf+b 33:#8a510f/#efeadf 45:#efeadf/#efeadf 1:#f6f2e9/#656d7b
+  1: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 46:#262a30/#f6f2e9 27:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  2: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 30:#262a30/#f6f2e9 43:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  3: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 73:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  4: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 20:#8a510f/#f6f2e9 53:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  5: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 20:#8a510f/#f6f2e9 53:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  6: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 15:#656d7b/#fdfbf6 58:#fdfbf6/#fdfbf6 1:#f6f2e9/#656d7b
+  7: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 9:#262a30/#f6f2e9 64:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  8: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 72:reset/#f6f2e9 1:#f6f2e9/#656d7b
+  9: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 38:#b8323f/#f3dcd8 35:#f3dcd8/#f3dcd8 1:#f6f2e9/#656d7b
+ 10: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 40:#3f7a3a/#dfeadb 33:#dfeadb/#dfeadb 1:#f6f2e9/#656d7b
+ 11: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 72:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 12: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 35:#b8323f/#f3dcd8 38:#f3dcd8/#f3dcd8 1:#f6f2e9/#656d7b
  13: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 37:#3f7a3a/#dfeadb 36:#dfeadb/#dfeadb 1:reset/reset
  14: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 73:reset/#f6f2e9 1:reset/reset
  15: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 30:#8a510f/#f6f2e9 43:reset/#f6f2e9 1:reset/reset

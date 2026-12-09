@@ -12,7 +12,7 @@
     backspace ctrl-h           delete before the cursor; on an empty line,      
                                cancel                                           
     delete                     delete under the cursor (at the end: before it)  
-    ctrl-w                     delete the word before the cursor               ▮
+    ctrl-w                     delete the word before the cursor                
     ctrl-u                     delete everything before the cursor              
     left                       one character left                               
     right                      one character right                              
@@ -37,7 +37,7 @@
  11: 2:reset/#15171c 2:#e6e1d6/#15171c 9:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 54:#e6e1d6/#15171c 5:reset/#15171c 1:reset/reset
  12: 2:reset/#15171c 35:#e6e1d6/#15171c 42:reset/#15171c 1:reset/reset
  13: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#7fb2d4/#15171c+b 68:#e6e1d6/#15171c 1:reset/#15171c 1:reset/reset
- 14: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 54:#e6e1d6/#15171c 15:reset/#15171c 1:#858c9a/#15171c
+ 14: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 54:#e6e1d6/#15171c 15:reset/#15171c 1:#15171c/#858c9a
  15: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 56:#e6e1d6/#15171c 13:reset/#15171c 1:reset/reset
  16: 2:reset/#15171c 2:#e6e1d6/#15171c 4:#7fb2d4/#15171c+b 41:#e6e1d6/#15171c 30:reset/#15171c 1:reset/reset
  17: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 41:#e6e1d6/#15171c 29:reset/#15171c 1:reset/reset

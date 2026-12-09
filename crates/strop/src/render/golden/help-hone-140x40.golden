@@ -1,5 +1,5 @@
-   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More                                                                         ▮
-   strop <version> · ]] [[ section · enter open · / search · q close                                                                          ▮
+   Move  Edit  Visual  Leader  Windows  Git  Lists  Commands  More                                                                          
+   strop <version> · ]] [[ section · enter open · / search · q close                                                                           
                                                                                                                                             
   ━ Move ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
                                                                                                                                             
@@ -39,8 +39,8 @@
     gD                         declaration (LSP)                                                                                            
   NORMAL    help [RO]  Move                                                                                                      0%    1:2  
 
-  0: 2:reset/#15171c 6:#15171c/#e8a848+b 59:#858c9a/#15171c 72:reset/#15171c 1:#858c9a/#15171c
-  1: 2:reset/#15171c 1:#e6e1d6/#15171c 12:#e6e1d6/#15171c+b 3:#858c9a/#15171c 2:#e8a848/#15171c+b 1:#e6e1d6/#15171c 2:#e8a848/#15171c+b 11:#858c9a/#15171c 5:#7fb2d4/#15171c+b 8:#858c9a/#15171c 1:#e8a848/#15171c+b 10:#858c9a/#15171c 1:#e8a848/#15171c+b 6:#858c9a/#15171c 74:reset/#15171c 1:#858c9a/#15171c
+  0: 2:reset/#15171c 6:#15171c/#e8a848+b 59:#858c9a/#15171c 72:reset/#15171c 1:#15171c/#858c9a
+  1: 2:reset/#15171c 1:#e6e1d6/#15171c 12:#e6e1d6/#15171c+b 3:#858c9a/#15171c 2:#e8a848/#15171c+b 1:#e6e1d6/#15171c 2:#e8a848/#15171c+b 11:#858c9a/#15171c 5:#7fb2d4/#15171c+b 8:#858c9a/#15171c 1:#e8a848/#15171c+b 10:#858c9a/#15171c 1:#e8a848/#15171c+b 6:#858c9a/#15171c 74:reset/#15171c 1:#15171c/#858c9a
   2: 139:reset/#15171c 1:reset/reset
   3: 2:reset/#15171c 2:#4a5160/#15171c 4:#e8a848/#15171c+b 131:#4a5160/#15171c 1:reset/reset
   4: 139:reset/#15171c 1:reset/reset

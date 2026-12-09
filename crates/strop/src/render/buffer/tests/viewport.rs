@@ -348,7 +348,7 @@ fn diff_background_and_annotation_use_absolute_cells() {
     let style = super::super::RowStyle {
         note: Some((
             "  ▍\t界Z".into(),
-            ratatui::style::Style::default().fg(crate::render::tokens().muted),
+            ratatui::style::Style::default().fg(crate::render::tokens().scrollbar_thumb()),
         )),
         ..Default::default()
     };
@@ -356,7 +356,7 @@ fn diff_background_and_annotation_use_absolute_cells() {
     // the note starts at the line's ABSOLUTE end cell (4); its tab
     // expands from absolute stops (4→8), so scrolling keeps it aligned
     assert_eq!(row_symbols(&grid, 0, 0, 4), [" ", "界", " ", "Z"]);
-    assert_eq!(grid[(3, 0)].fg, crate::render::tokens().muted);
+    assert_eq!(grid[(3, 0)].fg, crate::render::tokens().scrollbar_thumb());
 }
 
 #[test]
@@ -466,9 +466,12 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     // The pane rows of the right column are the track (the bottom
     // row is the status line); the thumb sits at the top while the
     // viewport is at line 0, painted over the track.
-    assert_eq!(grid[(39, 0)].symbol(), "\u{25ae}");
-    // no track (rule 4): the rest of the column is blank
+    let thumb = crate::render::tokens().scrollbar_thumb();
+    assert_eq!(grid[(39, 0)].bg, thumb, "the thumb is a cell background");
+    assert_eq!(grid[(39, 0)].symbol(), " ");
+    // no track (rule 4): the rest of the column is blank, on the base plane
     assert!((1..9).all(|y| grid[(39, y)].symbol() == " "));
+    assert!((1..9).all(|y| grid[(39, y)].bg != thumb));
     // No hunks: no change spans anywhere in the column.
     assert!((0..9).all(|y| grid[(39, y)].symbol() != "\u{258e}"));
 
@@ -507,21 +510,62 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     e.set_head(99 * 5); // start of line 100 in the 5-byte-lines fixture
     terminal.draw(|f| crate::render::paint(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
-    let thumb_row = (0..10)
-        .find(|&y| grid[(39, y)].symbol() == "\u{25ae}")
-        .unwrap();
+    let thumb_row = (0..10).find(|&y| grid[(39, y)].bg == thumb).unwrap();
     assert!(
         (2..=4).contains(&thumb_row),
         "half-scrolled thumb rides the travel space: row {thumb_row}"
     );
     // and it is a THUMB, not a dot: with a 1-cell minimum it stays one
     // cell here, but it never paints outside the track.
-    assert!(
-        (0..9)
-            .filter(|&y| grid[(39, y)].symbol() == "\u{25ae}")
-            .count()
-            >= 1
+    assert!((0..9).filter(|&y| grid[(39, y)].bg == thumb).count() >= 1);
+    // no `▮` glyph anywhere: a glyph shorter than the cell breaks the bar
+    assert!((0..10).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
+}
+
+/// A hunk under the thumb is drawn over it, in its sign colour, on the base
+/// plane: a notch in the bar (no sign colour can contrast with the thumb and
+/// with the base at once). The rest of the thumb stays one thumb-coloured run.
+#[test]
+fn a_git_mark_under_the_thumb_stays_visible() {
+    let text = format!("{}\n", "line\n".repeat(100));
+    let mut e = Editor::new(Buffer::from_text(&text));
+    let hunk = strop_git::Hunk {
+        kind: strop_git::HunkKind::Add,
+        new_start: 2,
+        new_count: 1,
+        old_start: 1,
+        old_count: 0,
+        lines: vec![strop_git::DiffLine {
+            origin: strop_git::LineOrigin::Addition,
+            old_lineno: None,
+            new_lineno: Some(2),
+            text: b"added\n".to_vec(),
+            has_newline: true,
+        }],
+    };
+    e.fixture_set_hunks(
+        strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 101),
     );
+    let mut terminal = viewport_terminal(40, 30);
+    terminal.draw(|f| crate::render::paint(&mut e, f)).unwrap();
+    let grid = terminal.backend().buffer();
+    let tokens = crate::render::tokens();
+    let thumb = tokens.scrollbar_thumb();
+    // line 2 maps to row 0, inside the thumb that starts the file
+    assert_eq!(grid[(39, 0)].symbol(), "\u{258e}");
+    assert_eq!(grid[(39, 0)].fg, tokens.diff_add);
+    assert_eq!(
+        grid[(39, 0)].bg,
+        tokens.base,
+        "the mark is a notch in the bar"
+    );
+    let rows: Vec<u16> = (0..29).filter(|&y| grid[(39, y)].bg == thumb).collect();
+    assert!(rows.len() >= 3, "the thumb is several rows: {rows:?}");
+    assert!(
+        rows.windows(2).all(|pair| pair[1] == pair[0] + 1),
+        "the thumb below the mark is one unbroken run: {rows:?}"
+    );
+    assert!((0..29).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
 }
 
 #[test]

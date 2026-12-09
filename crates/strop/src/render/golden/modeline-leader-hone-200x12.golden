@@ -1,5 +1,5 @@
-   1  let value_0 = alpha + beta * 0;                                                                                                                                                                  ▮
-   2  let value_1 = alpha + beta * 1;                                                                                                                                                                  ▮
+   1  let value_0 = alpha + beta * 0;                                                                                                                                                                   
+   2  let value_1 = alpha + beta * 1;                                                                                                                                                                   
    3  let value_2 = alpha + beta * 2;                                ╭ space g ───────────────────────────────────────────────────╮                                                                     
    4  let value_3 = alpha + beta * 3;                                │  g  status: changed files               s  hunk: stage     │                                                                     
    5  let value_4 = alpha + beta * 4;                                │  c  commit (:wq commits, :q! aborts)    u  hunk: unstage   │                                                                     
@@ -11,8 +11,8 @@
   11  let value_10 = alpha + beta * 10;                                                                                                                                                                 
  PENDING    feature/modeline-design  crates/strop/src/render/statusline/layout.rs                                                                                          space g   ●1 ▲2    2%   1:1  
 
-  0: 1:#858c9a/#1b1e24+b 5:#e8a848/#1b1e24 31:#e6e1d6/#1b1e24 162:#1b1e24/#1b1e24 1:#858c9a/#15171c
-  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:#858c9a/#15171c
+  0: 1:#858c9a/#1b1e24+b 5:#e8a848/#1b1e24 31:#e6e1d6/#1b1e24 162:#1b1e24/#1b1e24 1:#15171c/#858c9a
+  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 162:reset/#15171c 1:#15171c/#858c9a
   2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 32:reset/#15171c 1:#858c9a/#1c1f25 9:#e6e1d6/#1c1f25+b 52:#858c9a/#1c1f25 68:reset/#15171c 1:reset/reset
   3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 32:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 22:#e6e1d6/#1c1f25 14:reset/#1c1f25 3:#e8a848/#23272f+b 12:#e6e1d6/#1c1f25 5:reset/#1c1f25 1:#858c9a/#1c1f25 68:reset/#15171c 1:reset/reset
   4: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 31:#e6e1d6/#15171c 32:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 33:#e6e1d6/#1c1f25 3:reset/#1c1f25 3:#e8a848/#23272f+b 14:#e6e1d6/#1c1f25 3:reset/#1c1f25 1:#858c9a/#1c1f25 68:reset/#15171c 1:reset/reset
