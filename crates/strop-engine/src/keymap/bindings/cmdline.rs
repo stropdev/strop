@@ -11,6 +11,7 @@ const fn row(keys: &'static str, desc: &'static str, id: &'static str) -> Bindin
         labels: &[],
         sections: &["cmdline"],
         live: true,
+        readonly: false,
         id,
         handler: Handler::TextLine,
     }
@@ -25,6 +26,7 @@ const fn key(keys: &'static str, desc: &'static str, id: &'static str) -> Bindin
         labels: &[],
         sections: &["cmdline"],
         live: true,
+        readonly: false,
         id,
         handler: Handler::Contextual,
     }
@@ -132,6 +134,7 @@ pub(super) const ROWS: &[Binding] = &[
         ],
         sections: &["cmdline"],
         live: true,
+        readonly: false,
         id: "cmdline-window-open",
         handler: Handler::Contextual,
     },

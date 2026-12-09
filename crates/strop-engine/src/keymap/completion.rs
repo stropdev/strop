@@ -8,6 +8,7 @@ pub const REQUEST: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-request",
     handler: Handler::Contextual,
 };
@@ -17,6 +18,7 @@ pub const LANGUAGE: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-language",
     handler: Handler::Contextual,
 };
@@ -26,6 +28,7 @@ pub const WORDS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-words",
     handler: Handler::Contextual,
 };
@@ -35,6 +38,7 @@ pub const ARROWS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-arrows",
     handler: Handler::Contextual,
 };
@@ -44,6 +48,7 @@ pub const ACCEPT: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-accept",
     handler: Handler::Contextual,
 };
@@ -53,6 +58,7 @@ pub const DISMISS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "completion-dismiss",
     handler: Handler::Contextual,
 };
@@ -62,6 +68,7 @@ pub const CYCLE: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
+    readonly: false,
     id: "insert-tab",
     handler: Handler::Contextual,
 };

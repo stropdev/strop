@@ -125,6 +125,13 @@ pub struct Binding {
     /// Section ids (`SECTIONS`); the first is the row's home group.
     pub sections: &'static [&'static str],
     pub live: bool,
+    /// Whether the row may run on a readonly buffer (the git browser,
+    /// blame, help). Rows that edit, or whose handler is not a pure
+    /// navigation, yank, pane, picker or git action, say `false`; every
+    /// row declares it, so a new row cannot skip the decision. Rows that
+    /// resolve to a grammar command are checked again when the typed
+    /// operation runs.
+    pub readonly: bool,
     pub id: &'static str,
     pub handler: Handler,
 }

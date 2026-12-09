@@ -35,6 +35,7 @@ const PLACEHOLDER: Binding = Binding {
     labels: &[],
     sections: &[],
     live: false,
+    readonly: false,
     id: "",
     handler: Handler::Soon,
 };
