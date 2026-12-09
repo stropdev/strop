@@ -23,8 +23,8 @@
                                ctrl-w / ctrl-a: the word / WORD under the                                                                   
                                cursor                                                                                                       
     tab                        next completion, written into the line (after                                                                
-                               the last: what was typed)                                                                                   ▮
-    s-tab                      previous completion                                                                                         ▮
+                               the last: what was typed)                                                                                    
+    s-tab                      previous completion                                                                                          
     ctrl-p                     older history line; previous completion while                                                                
                                the menu is open                                                                                             
     ctrl-n                     newer history line; next completion while the                                                                
@@ -64,8 +64,8 @@
  22: 2:reset/#15171c 71:#e6e1d6/#15171c 66:reset/#15171c 1:reset/reset
  23: 2:reset/#15171c 35:#e6e1d6/#15171c 102:reset/#15171c 1:reset/reset
  24: 2:reset/#15171c 2:#e6e1d6/#15171c 3:#7fb2d4/#15171c+b 69:#e6e1d6/#15171c 63:reset/#15171c 1:reset/reset
- 25: 2:reset/#15171c 54:#e6e1d6/#15171c 83:reset/#15171c 1:#858c9a/#15171c
- 26: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#8ecdb8/#15171c+b 41:#e6e1d6/#15171c 89:reset/#15171c 1:#858c9a/#15171c
+ 25: 2:reset/#15171c 54:#e6e1d6/#15171c 83:reset/#15171c 1:#15171c/#858c9a
+ 26: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#8ecdb8/#15171c+b 41:#e6e1d6/#15171c 89:reset/#15171c 1:#15171c/#858c9a
  27: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 66:#e6e1d6/#15171c 63:reset/#15171c 1:reset/reset
  28: 2:reset/#15171c 45:#e6e1d6/#15171c 92:reset/#15171c 1:reset/reset
  29: 2:reset/#15171c 2:#e6e1d6/#15171c 6:#8ecdb8/#15171c+b 66:#e6e1d6/#15171c 63:reset/#15171c 1:reset/reset

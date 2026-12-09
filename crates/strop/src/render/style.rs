@@ -162,6 +162,12 @@ impl Tokens {
         }
     }
 
+    /// The scrollbar thumb's cell background: one plane that stands out
+    /// from the base by at least 3:1 on every theme (`theme_tests`).
+    pub(crate) fn scrollbar_thumb(&self) -> Color {
+        self.muted
+    }
+
     /// Syntax class → ink (one projection; `:theme` swaps the palette).
     pub(crate) fn class(&self, class: strop_syntax::Class) -> Color {
         use strop_syntax::Class as C;

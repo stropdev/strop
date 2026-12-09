@@ -1,7 +1,7 @@
-   1  //! The modeline's width plan.           ▮
-   2  pub(super) struct Modeline {             ▮
-   3      chip: String,                        ▮
-   4  }                                        ▮
+   1  //! The modeline's width plan.            
+   2  pub(super) struct Modeline {              
+   3      chip: String,                         
+   4  }                                         
    ╭ delete ───────────────────────────────╮    
    │        d  whole line                  │    
    │        i  inside…                     │ize 
@@ -11,10 +11,10 @@
   11                                            
  PENDING    layout.rs  "a3d  ●1 ▲2   27%   8:1  
 
-  0: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 30:#e6e1d6/#15171c 11:reset/#15171c 1:#858c9a/#15171c
-  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 28:#e6e1d6/#15171c 13:reset/#15171c 1:#858c9a/#15171c
-  2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 17:#e6e1d6/#15171c 24:reset/#15171c 1:#858c9a/#15171c
-  3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#e6e1d6/#15171c 40:reset/#15171c 1:#858c9a/#15171c
+  0: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 30:#e6e1d6/#15171c 11:reset/#15171c 1:#15171c/#858c9a
+  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 28:#e6e1d6/#15171c 13:reset/#15171c 1:#15171c/#858c9a
+  2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 17:#e6e1d6/#15171c 24:reset/#15171c 1:#15171c/#858c9a
+  3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#e6e1d6/#15171c 40:reset/#15171c 1:#15171c/#858c9a
   4: 1:#858c9a/#15171c+b 2:#858c9a/#15171c 1:#858c9a/#1c1f25 8:#e6e1d6/#1c1f25+b 32:#858c9a/#1c1f25 3:reset/#15171c 1:reset/reset
   5: 1:#858c9a/#15171c+b 2:#858c9a/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 11:#e6e1d6/#1c1f25 18:reset/#1c1f25 1:#858c9a/#1c1f25 3:reset/#15171c 1:reset/reset
   6: 1:#858c9a/#15171c+b 2:#858c9a/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 9:#e8a848/#23272f+b 8:#e6e1d6/#1c1f25 21:reset/#1c1f25 1:#858c9a/#1c1f25 3:#e6e1d6/#15171c 1:reset/reset

@@ -1,6 +1,6 @@
-   1  //! The modeline's width plan.           ▮
-   2  pub(super) struct Modeline {             ▮
-   3      chip: String,                        ▮
+   1  //! The modeline's width plan.            
+   2  pub(super) struct Modeline {              
+   3      chip: String,                         
    4  }                                         
    5                                            
    6  impl Modeline {                           
@@ -11,9 +11,9 @@
   11      }                                     
   INSERT    layout.rs ●  … › fit     33%  10:22 
 
-  0: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 30:#e6e1d6/#15171c 11:reset/#15171c 1:#858c9a/#15171c
-  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 28:#e6e1d6/#15171c 13:reset/#15171c 1:#858c9a/#15171c
-  2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 17:#e6e1d6/#15171c 24:reset/#15171c 1:#858c9a/#15171c
+  0: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 30:#e6e1d6/#15171c 11:reset/#15171c 1:#15171c/#858c9a
+  1: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 28:#e6e1d6/#15171c 13:reset/#15171c 1:#15171c/#858c9a
+  2: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 17:#e6e1d6/#15171c 24:reset/#15171c 1:#15171c/#858c9a
   3: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#e6e1d6/#15171c 40:reset/#15171c 1:reset/reset
   4: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 41:reset/#15171c 1:reset/reset
   5: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 15:#e6e1d6/#15171c 26:reset/#15171c 1:reset/reset
