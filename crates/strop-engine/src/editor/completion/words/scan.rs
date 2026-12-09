@@ -66,7 +66,7 @@ pub(super) fn visit(
 pub(super) fn boundary(rope: &Rope, byte: usize) -> Result<usize, IndexError> {
     let character = rope
         .try_byte_to_char(byte)
-        .map_err(|_| IndexError::InvalidGeometry)?;
+        .map_err(|_source| IndexError::InvalidGeometry)?;
     if rope.char_to_byte(character) != byte {
         return Err(IndexError::InvalidGeometry);
     }

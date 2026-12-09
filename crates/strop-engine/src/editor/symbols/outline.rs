@@ -193,7 +193,7 @@ impl Worker {
 
     /// Queue one job; `Err` returns it when the thread is gone.
     pub fn submit(&self, work: Work) -> Result<(), ()> {
-        self.sender.send(Job::Outline(work)).map_err(|_| ())
+        self.sender.send(Job::Outline(work)).map_err(|_source| ())
     }
 
     pub fn prepare_server(
@@ -210,6 +210,6 @@ impl Worker {
                 location,
                 rows,
             })
-            .map_err(|_| ())
+            .map_err(|_source| ())
     }
 }

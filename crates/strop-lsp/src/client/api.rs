@@ -205,9 +205,11 @@ pub(super) fn request_position(
     let uri = workspace
         .uri(&input.path)
         .ok_or("cannot map the document path onto a file URI")?;
-    let line = u32::try_from(input.line.get()).map_err(|_| "line is out of protocol range")?;
+    let line =
+        u32::try_from(input.line.get()).map_err(|_overflow| "line is out of protocol range")?;
     let column = crate::to_server_col_slice(input.line_text.as_slice(), input.byte_col, encoding);
-    let character = u32::try_from(column.get()).map_err(|_| "column is out of protocol range")?;
+    let character =
+        u32::try_from(column.get()).map_err(|_overflow| "column is out of protocol range")?;
     Ok(lt::TextDocumentPositionParams {
         text_document: lt::TextDocumentIdentifier { uri },
         position: lt::Position { line, character },

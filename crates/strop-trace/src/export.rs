@@ -59,8 +59,8 @@ pub fn scan(
         if ended {
             return Err(io::Error::other("records after trace terminal"));
         }
-        let row: Row =
-            serde_json::from_slice(&bytes).map_err(|_| io::Error::other("invalid trace record"))?;
+        let row: Row = serde_json::from_slice(&bytes)
+            .map_err(|error| io::Error::other(format!("invalid trace record: {error}")))?;
         // A file never mixes versions.
         if version.is_none() {
             version = Some(row.schema_version);
@@ -130,18 +130,18 @@ pub fn metadata(input: impl BufRead, mut out: impl Write) -> io::Result<()> {
 pub fn replay_nodes(input: impl BufRead) -> io::Result<Vec<crate::replay::Node>> {
     let mut nodes = Vec::new();
     let mut full = false;
-    let complete = scan(input, |row| {
-        if row.seq == 1 {
-            full = row.event == EventKind::SessionStart && row.fields["full_content"] == true;
-        }
-        if row.event == EventKind::Replay {
-            nodes.push(
-                serde_json::from_value(row.fields)
-                    .map_err(|_| io::Error::other("invalid forensic record"))?,
-            );
-        }
-        Ok(())
-    })?;
+    let complete =
+        scan(input, |row| {
+            if row.seq == 1 {
+                full = row.event == EventKind::SessionStart && row.fields["full_content"] == true;
+            }
+            if row.event == EventKind::Replay {
+                nodes.push(serde_json::from_value(row.fields).map_err(|error| {
+                    io::Error::other(format!("invalid forensic record: {error}"))
+                })?);
+            }
+            Ok(())
+        })?;
     if nodes
         .iter()
         .any(|node| matches!(node, crate::replay::Node::Opaque { .. }))

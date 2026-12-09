@@ -98,7 +98,7 @@ impl Vt {
                     3
                 };
                 let name = CStr::from_bytes_with_nul(&function[..=length])
-                    .map_err(|_| Error::Protocol("invalid function-key encoding".into()))?;
+                    .map_err(|_source| Error::Protocol("invalid function-key encoding".into()))?;
                 (name, 0)
             }
             KeyCode::Function(_) => {

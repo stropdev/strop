@@ -580,7 +580,7 @@ impl Repo {
                 .inner
                 .head()
                 .and_then(|head| head.peel_to_commit())
-                .map_err(|_| GitError::Native("nothing to amend: no commit yet".into()))?;
+                .map_err(|_source| GitError::Native("nothing to amend: no commit yet".into()))?;
             text.push_str(head.message().unwrap_or_default().trim_end());
         }
         text.push_str("\n\n# Write the message above; lines starting with # are left out.\n");

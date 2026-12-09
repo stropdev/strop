@@ -222,7 +222,7 @@ impl<K: Send + 'static> RankingWorker<K> {
         self.latest.store(ticket.request.get(), Ordering::Release);
         self.requests
             .send(Message::Filter(Work { ticket, request }))
-            .map_err(|_| io::Error::other("picker ranking worker stopped"))
+            .map_err(|error| io::Error::other(format!("picker ranking worker stopped: {error}")))
     }
     pub fn retire(self, picker: crate::Picker) -> io::Result<()> {
         if let Err(mpsc::SendError(Message::Retire(picker))) =
