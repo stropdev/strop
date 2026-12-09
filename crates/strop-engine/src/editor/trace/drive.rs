@@ -132,7 +132,7 @@ impl Editor {
         if !frame && self.tape.observes() {
             // Frames check the canonical cell grid instead; every other
             // action checks the full logical observation.
-            self.tape.check(&self.observation())?;
+            self.tape.check(&self.witness())?;
         }
         Ok(())
     }
@@ -141,7 +141,7 @@ impl Editor {
     /// Document content is witnessed by digest — the startup seed carries
     /// the text itself; every per-action check proving equality does not
     /// need to ship it again.
-    fn observation(&self) -> serde_json::Value {
+    fn witness(&self) -> serde_json::Value {
         let documents: Vec<_> = self
             .docs
             .iter()

@@ -57,6 +57,7 @@ mod multicursor_tests;
 pub(crate) mod namespace;
 pub(crate) mod normal;
 pub(crate) mod notify;
+mod observation;
 mod occurrence;
 #[cfg(test)]
 mod occurrence_tests;
@@ -96,6 +97,7 @@ pub use git_memory::{git_channel, BlameGutter, GitJob};
 pub use git_memory::{CommitFiles, FilesRow, PreparedDiff, PreparedFiles, Sidebar, SidebarRow};
 pub use git_work::{StatusRow, StatusView};
 pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
+pub use observation::Observation;
 pub use panes::{Axis, Layout, Pane, Placement};
 pub use picker::{
     checked_hit_range, PickerGlue, PreviewKey, PreviewResult, PreviewSource, PreviewTitle,
@@ -650,6 +652,15 @@ impl Editor {
         self.cmdline.sigil()
     }
 
+    /// The editor as an observer sees it. Reads only; builds the buffer's
+    /// text, so a caller on a hot path that does not need it wants
+    /// [`state_json`].
+    ///
+    /// Needs an open document ([`Editor::has_documents`]).
+    pub fn observation(&self) -> Observation {
+        Observation::of(self, true)
+    }
+
     /// The current document's indent (config default or detected at
     /// open — resolved eagerly, so reads never rescan).
     pub(crate) fn cur_indent(&self) -> document::Indent {
@@ -681,50 +692,16 @@ impl Drop for Editor {
     }
 }
 
-/// The headless `state` directive's logical observation (0006): mode,
-/// cursor, pending input, picker and register state — no cells. The
-/// binary's headless driver prints it; the forensic observation embeds it.
+/// The headless `state` directive's logical observation (0006): the
+/// [`Observation`] as JSON, without the buffer text (the `text` directive
+/// prints that). The binary's headless driver prints it; the forensic
+/// observation embeds it.
 pub fn state_json(editor: &Editor) -> String {
     if editor.docs.is_empty() {
         return serde_json::json!({"should_quit":editor.should_quit,"documents":0,"message":editor.message}).to_string();
     }
-    let lifecycle_registers: serde_json::Map<String, serde_json::Value> =
-        ['0', '1', '2', '-', 'a', 'b']
-            .into_iter()
-            .map(|name| (name.to_string(), editor.register(Some(name)).text.into()))
-            .collect();
-    serde_json::json!({
-        // an open command line is its own state (the differential harness
-        // compares it with Neovim's `mode()`)
-        "mode": if editor.terminal_input_active() {
-            "TERMINAL"
-        } else if editor.cmdline.is_open() {
-            "COMMAND"
-        } else {
-            editor.mode.chip()
-        },
-        "cursor": editor.head(),
-        "line": editor.buf().line_of(editor.head()) + 1,
-        "col": editor.buf().col_of(editor.head()) + 1,
-        "cmdline": editor.cmdline.text(),
-        "message": editor.message,
-        "extra_cursors": editor.extra_selections().iter().map(|s| s.head).collect::<Vec<_>>(),
-        "panes": editor.panes.len(),
-        "active_pane": editor.active_pane,
-        "layout": editor.layout().outline(),
-        "tabs": editor.tabs.layouts().map(Layout::outline).collect::<Vec<_>>(),
-        "active_tab": tabs::current(editor),
-        "picker": editor.picker_open(),
-        "picker_input": editor.picker.as_ref().map(|g| g.picker.input.text().to_string()),
-        "picker_items": editor.picker.as_ref().map(|g| g.picker.items.len()),
-        "picker_streaming": editor.picker.as_ref().map(|g| g.picker.streaming),
-        "register": editor.register(None).text,
-        // the lifecycle registers the differential harness diffs (0092)
-        "registers": lifecycle_registers,
-        "dirty": editor.buf().is_dirty(),
-        "dirty_buffers": editor.docs.iter().filter(|(_, doc)| doc.buf.is_dirty()).count(),
-        "terminal":editor.terminal_status(editor.current()),
-        "completion": editor.completion_snapshot(true),
-    })
-    .to_string()
+    match serde_json::to_string(&Observation::of(editor, false)) {
+        Ok(json) => json,
+        Err(error) => serde_json::json!({ "error": error.to_string() }).to_string(),
+    }
 }
