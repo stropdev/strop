@@ -29,6 +29,7 @@ use std::sync::mpsc::SendError;
 #[cfg(not(strop_loom))]
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use strop_core::frontend_input::Input;
 
 /// The unpark token of the owning driver thread (0057 VF11 seam).
 #[cfg(not(strop_loom))]
@@ -106,6 +107,17 @@ enum Class {
     Semantic,
 }
 
+/// The paste text an event queues: what the lane's byte bound counts.
+/// Frontends send pastes as `Input::Paste`; `AppEvent::Paste` is the
+/// reducer's own spelling and counts the same.
+fn paste_bytes(event: &AppEvent) -> usize {
+    if let AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) = event {
+        text.len()
+    } else {
+        0
+    }
+}
+
 /// (class, refusal label, payload bytes) for one event.
 fn classify(event: &AppEvent) -> (Class, &'static str, usize) {
     let semantic = |name: &'static str| (Class::Semantic, name, 0);
@@ -114,7 +126,9 @@ fn classify(event: &AppEvent) -> (Class, &'static str, usize) {
         AppEvent::Resize { .. } => (Class::Hint, "resize", 0),
         AppEvent::Focus(_) => (Class::Hint, "focus", 0),
         AppEvent::ResumeInput => (Class::Hint, "resume input", 0),
-        AppEvent::Paste(text) => (Class::Semantic, "paste", text.len()),
+        AppEvent::Paste(_) | AppEvent::Input(Input::Paste(_)) => {
+            (Class::Semantic, "paste", paste_bytes(event))
+        }
         AppEvent::Input(_) => semantic("input"),
         AppEvent::EditorKey(_) => semantic("editor key"),
         AppEvent::QuitIntent => semantic("quit intent"),
@@ -194,9 +208,7 @@ impl State {
 
     fn pop_semantic(&mut self) -> Option<AppEvent> {
         let event = self.semantic.pop_front()?;
-        if let AppEvent::Paste(text) = &event {
-            self.paste_bytes = self.paste_bytes.saturating_sub(text.len());
-        }
+        self.paste_bytes = self.paste_bytes.saturating_sub(paste_bytes(&event));
         Some(event)
     }
 
@@ -278,9 +290,7 @@ fn insert(state: &mut State, event: AppEvent) {
         AppEvent::Notify => state.notify = true,
         AppEvent::Completion => state.completion = true,
         event => {
-            if let AppEvent::Paste(text) = &event {
-                state.paste_bytes = state.paste_bytes.saturating_add(text.len());
-            }
+            state.paste_bytes = state.paste_bytes.saturating_add(paste_bytes(&event));
             state.semantic.push_back(event);
         }
     }
@@ -503,7 +513,7 @@ mod loom_tests {
                     1usize // one semantic event admitted
                 });
                 let paster = loom::thread::spawn(move || {
-                    tx2.send(AppEvent::Paste("abc".into()))
+                    tx2.send(AppEvent::Input(Input::Paste("abc".into())))
                         .expect("lane has room");
                     1usize
                 });
@@ -545,12 +555,15 @@ mod loom_tests {
                 }
                 let blocker = loom::thread::spawn(move || {
                     // The lane is full: this parks until a pop or the close.
-                    tx.send_blocking(AppEvent::Paste("xy".into()))
+                    tx.send_blocking(AppEvent::Input(Input::Paste("xy".into())))
                 });
                 drop(rx);
                 let result = blocker.join().unwrap();
                 assert!(result.is_err(), "the close hands the event back");
-                assert!(matches!(result.err().unwrap().0, AppEvent::Paste(_)));
+                assert!(matches!(
+                    result.err().unwrap().0,
+                    AppEvent::Input(Input::Paste(_))
+                ));
             });
         }
     }
@@ -566,7 +579,7 @@ mod loom_tests {
                     tx.send(AppEvent::QuitIntent).expect("prefill");
                 }
                 let blocker = loom::thread::spawn(move || {
-                    tx.send_blocking(AppEvent::Paste("xy".into()))
+                    tx.send_blocking(AppEvent::Input(Input::Paste("xy".into())))
                         .expect("a pop frees room");
                     // The sender drops HERE, inside its loom thread — loom
                     // objects must not outlive their execution context.
@@ -575,7 +588,7 @@ mod loom_tests {
                 let mut paste_seen = false;
                 loop {
                     match rx.try_recv() {
-                        Ok(AppEvent::Paste(_)) => {
+                        Ok(AppEvent::Input(Input::Paste(_))) => {
                             paste_seen = true;
                             seen += 1;
                         }

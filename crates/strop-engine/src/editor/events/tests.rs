@@ -3,6 +3,7 @@
 //! lane fairness under sustained output, and finite-work vs service
 //! liveness at shutdown.
 use super::*;
+use strop_core::frontend_input::Input;
 use strop_terminal::model::SessionId;
 
 fn session(n: u64) -> SessionId {
@@ -35,7 +36,7 @@ fn pastes(events: &[AppEvent]) -> Vec<&str> {
     events
         .iter()
         .filter_map(|event| match event {
-            AppEvent::Paste(text) => Some(text.as_str()),
+            AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text)) => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -169,11 +170,12 @@ fn a_full_semantic_lane_refuses_visibly_and_recovers_after_drain() {
 fn paste_bytes_are_bounded_but_a_lone_oversize_paste_is_never_stranded() {
     let (tx, rx) = channel();
     let half = "x".repeat(MAX_QUEUED_PASTE_BYTES / 2);
-    tx.send(AppEvent::Paste(half.clone())).unwrap();
-    tx.send(AppEvent::Paste(half)).unwrap();
+    tx.send(AppEvent::Input(Input::Paste(half.clone())))
+        .unwrap();
+    tx.send(AppEvent::Input(Input::Paste(half))).unwrap();
     // The lane is at the byte bound: a further paste is refused.
     assert!(tx
-        .send(AppEvent::Paste("one byte too many".into()))
+        .send(AppEvent::Input(Input::Paste("one byte too many".into())))
         .is_err());
     let refusals = rx.take_refusals();
     assert_eq!(
@@ -188,7 +190,7 @@ fn paste_bytes_are_bounded_but_a_lone_oversize_paste_is_never_stranded() {
     // silently dropped.
     assert_eq!(drain(&rx).len(), 2);
     let huge = "y".repeat(MAX_QUEUED_PASTE_BYTES * 2);
-    tx.send(AppEvent::Paste(huge)).unwrap();
+    tx.send(AppEvent::Input(Input::Paste(huge))).unwrap();
     let events = drain(&rx);
     assert_eq!(pastes(&events).len(), 1);
     assert_eq!(pastes(&events)[0].len(), MAX_QUEUED_PASTE_BYTES * 2);
