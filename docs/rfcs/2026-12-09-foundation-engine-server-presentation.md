@@ -1,8 +1,8 @@
 ---
 rfc: 2026-12-09-foundation-engine-server-presentation
 title: Rebuild strop as engine, server and presentation on tauten's tiers, gated layer by layer
-status: draft
-implementation: not-started
+status: accepted
+implementation: in-progress
 authors: [Fable]
 created: 2026-12-09
 updated: 2026-12-09
@@ -10,7 +10,7 @@ issue: https://github.com/stropdev/strop/issues/458
 milestone: 'Foundation 0: decisions and specs'
 supersedes: []
 superseded_by: []
-blocked_on: ["Decision 5: painted cells stay the server's output contract", "Decision 12: which tauten rule families block", "The debloat cuts of milestone Foundation 1"]
+blocked_on: []
 ---
 
 # RFC: Engine, server and presentation on tauten's tiers
@@ -346,31 +346,32 @@ Not cut: tabs, multi-cursor, libgit2. The debloat comes first among code changes
 
 **Compatibility.** Keys, files and sessions are unchanged by the plan itself; each debloat cut states what a user loses. Tapes from older versions are refused by version with a clear message (decision 7). The bridge's first public compatibility promise is made in #444 before #382.
 
-## Decisions waiting on the maintainer
+## Decisions (all taken 2026-12-09)
 
 Numbers 1, 3, 4, 5, 7, 8 and 9 are already cited by the milestone issues and keep their meaning.
 
 1. **Rewrite or migrate.** **Decided 2026-12-09: migrate**, rebuilding the `Editor` shell in place. #534 stays as a measurement checkpoint.
-2. **Crate names** (#371 Q8, reopened). Recommended: keep `strop-engine` as the reducer; add `strop-view` and `strop-server`.
+2. **Crate names** (#371 Q8, reopened). **Decided 2026-12-09 (as recommended):** keep `strop-engine` as the reducer; add `strop-view` and `strop-server`.
 3. **The tier of the service crates.** **Decided 2026-12-09: model and I/O halves from the start** (S2, #532, in "Foundation 2"): model crates in `core`, I/O crates in `edge` at layer `server`, engine through ports. Doing the layering once rather than redoing it later.
-4. **The terminal in process or over the pipe.** Recommended: in process, on the same `Session`; the conformance suite runs the scenarios over the pipe.
-5. **The server's output contract.** Recommended: painted cells, plus a closed list of typed facts (#533); `View` stays inside the server process.
-6. **A TLA+ model of the ticket protocol.** Recommended: yes, small, after #499 (#517).
-7. **The tape's contract.** Recommended: a debugging artifact for the current version, with golden tapes (#518).
-8. **Trust Ropey or prove a text store.** Recommended: trust it, with a differential test against the proved `Vec<u8>` semantics (#510).
-9. **Overflow checks in release builds.** Recommended: on, after measuring (#474).
-10. **The bridge's compatibility promise** (#444).
-11. **The proofs image and whether the proofs check is required** (#507). Recommended: tauten's public image, required, path-filtered.
-12. **Which tauten rule families block.** Recommended: the families listed under "Gate levels"; arithmetic, indexing and docs ratcheted outside the kernel (#475, #521).
-13. **Mutation policy.** Recommended: tauten#126's defaults as they are; the engine's nightly budget set after #530 measures it.
-14. **The debloat cuts**, one decision each: #465, #466, #467, #468, #469, #470, #471, and the three private grammars.
-15. **Feature work during the foundation.** Recommended: bugs and the items already in flight continue; new feature issues wait (#347, #353, #360 in v0.82.0; #351, #352).
+4. **The terminal in process or over the pipe.** **Decided 2026-12-09 (as recommended):** in process, on the same `Session`; the conformance suite runs the scenarios over the pipe.
+5. **The server's output contract.** **Decided 2026-12-09 (as recommended):** painted cells, plus a closed list of typed facts (#533); `View` stays inside the server process.
+6. **A TLA+ model of the ticket protocol.** **Decided 2026-12-09 (as recommended):** yes, small, after #499 (#517).
+7. **The tape's contract.** **Decided 2026-12-09 (as recommended):** a debugging artifact for the current version, with golden tapes (#518).
+8. **Trust Ropey or prove a text store.** **Decided 2026-12-09 (as recommended):** trust it, with a differential test against the proved `Vec<u8>` semantics (#510).
+9. **Overflow checks in release builds.** **Decided 2026-12-09 (as recommended):** on, after measuring (#474).
+10. **The bridge's compatibility promise** (#444). **Decided 2026-12-09 (as recommended in #444):** the editor accepts protocol N and N-1 for at least one release cycle.
+11. **The proofs image and whether the proofs check is required** (#507). **Decided 2026-12-09 (as recommended):** tauten's public image, required, path-filtered.
+12. **Which tauten rule families block.** **Decided 2026-12-09 (as recommended):** the families listed under "Gate levels"; arithmetic, indexing and docs ratcheted outside the kernel (#475, #521).
+13. **Mutation policy.** **Decided 2026-12-09 (as recommended):** tauten#126's defaults as they are; the engine's nightly budget set after #530 measures it.
+14. **The debloat cuts**, one decision each: #465, #466, #467, #468, #469, #470, #471, and the three private grammars. **Decided 2026-12-09: every cut as recommended in its issue**: cut the C#, SQL, PHP and Ruby grammars and the three private grammars, keeping Lean; `strop update` spawns curl and tar; config down to 4 keys; the terminal behind a default-on feature; remove permalinks, the commit-graph store and the dive sidebar; remove `.strop/workspace.toml`; remove the duplicate entry points except themes.
+15. **Feature work during the foundation.** **Decided 2026-12-09 (as recommended):** bugs and the items already in flight continue; new feature issues wait (#347, #353, #360 in v0.82.0; #351, #352).
 16. **One observation for tests and harnesses** (#484), with the external edit interface #384 closed until someone needs it.
 17. **Archive the 122 RFCs** behind an index once the specs exist (#459).
-18. **Versioning.** Recommended: stay on 0.x through the foundation; decide 1.0 when "Foundation 6" passes.
+18. **Versioning.** **Decided 2026-12-09 (as recommended):** stay on 0.x through the foundation; decide 1.0 when "Foundation 6" passes.
 
 ## Decision log and as-built notes
 
 - 2026-12-09: drafted as the synthesis of the foundation review (#424, #432). Nothing here is accepted until the maintainer says so; a merged draft is not approval to implement.
+- 2026-12-09: the maintainer adopted the recommendation for every remaining decision (2, 4 to 18), including every debloat cut. The RFC is accepted for implementation.
 - 2026-12-09: the maintainer decided 1 (migrate) and 3 (service crates split into model and I/O from the start; #532 moved to "Foundation 2"). The blocked-on list drops both. The quick fixes labelled `quick-fix` are ordinary bug fixes and gate set-up that don't depend on any decision above.
 - This RFC amends, and does not supersede, [Prove the production kernel and enforce release gates](2026-11-09-verified-foundation.md) (the proofs gate moves into hosted CI; tauten's claim record is added) and [Drive one editor with a painted-grid stdio bridge](2026-12-08-painted-grid-bridge.md) (protocol 2).
