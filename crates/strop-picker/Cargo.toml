@@ -31,3 +31,8 @@ base64 = "0.22"
 nucleo-matcher = "0.3"
 tempfile = "3"
 flate2 = "1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "search"

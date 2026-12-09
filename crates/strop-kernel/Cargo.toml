@@ -31,3 +31,10 @@ start_from = [
     "strop_kernel::tabline",
     "strop_kernel::viewport",
 ]
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "kernel"
+layer = "kernel"
+# No third-party dependency: a kernel crate must stay extractable.
+allowed-deps = []

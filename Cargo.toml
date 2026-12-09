@@ -9,6 +9,12 @@ license = "MIT"
 repository = "https://github.com/stropdev/strop"
 homepage = "https://strop.dev"
 
+# Layer order, earliest first: a crate may use crates in its own or an earlier
+# layer, never a later one. `view` and `server` are reserved for the
+# planned `strop-view` and `strop-server` crates (#478, #479).
+[workspace.metadata.tauten]
+layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
+
 [workspace.dependencies]
 # A line break is `\n` (CRLF stays one break, its `\r` is the line's
 # last byte), as in Vim and tree-sitter: no Unicode or lone-CR breaks

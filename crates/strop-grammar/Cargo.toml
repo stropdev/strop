@@ -17,3 +17,8 @@ regex-syntax = "0.8"
 ropey.workspace = true
 serde = { version = "1", features = ["derive"] }
 unicode-normalization = "0.1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "foundation"

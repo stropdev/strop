@@ -44,11 +44,20 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
+  # The crate graph as tauten layers (#472): an upward edge between crates
+  # fails here. Pinned cargo-tauten release, digest checked by the script.
+  tauten:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: cargo tauten check --structure-only (workspace and strop-gui)
+        run: .github/scripts/tauten-structure.sh
+
   # The required status check on `main` (branch protection names `gate`):
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, windows-gui]
+    needs: [test, ssh-pythonfree, windows-gui, tauten]
     if: always()
     steps:
       - name: Every lane is green
@@ -56,3 +65,4 @@ jobs:
           test "${{ needs.test.result }}" = success
           test "${{ needs.ssh-pythonfree.result }}" = success
           test "${{ needs.windows-gui.result }}" = success
+          test "${{ needs.tauten.result }}" = success
