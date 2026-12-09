@@ -381,9 +381,11 @@ pub struct BlockRect {
 }
 
 impl Editor {
+    /// Test fixtures only: rooted at the process directory. The engine
+    /// does not read the environment in production, so a frontend passes
+    /// its directory to [`Editor::new_in`].
+    #[cfg(any(test, feature = "test-support"))]
     pub fn new(buf: Buffer) -> Self {
-        // cwd is the process directory (project-wide): pickers walk it,
-        // LSP/git resolve against it; a file's own dir is not the project.
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         Self::new_in(buf, cwd)
     }

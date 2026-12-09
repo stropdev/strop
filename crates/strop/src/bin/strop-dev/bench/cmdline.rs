@@ -7,14 +7,13 @@ use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
 use super::{gen_source, Op};
-use crate::editor::Editor;
 
 pub(super) fn run() {
     let text = gen_source(100_000).replace("value", "foo");
     let mut substitute = Op::new("key+frame :%s");
     let mut complete = Op::new("key+frame :wri tab");
     for _ in 0..4 {
-        let mut e = Editor::new(Buffer::from_text(&text));
+        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
         for key in ":%s/foo/bar/g".chars() {
             substitute.time(|| {
                 e.feed(Key::Char(key));

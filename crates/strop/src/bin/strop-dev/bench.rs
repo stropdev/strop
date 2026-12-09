@@ -284,7 +284,7 @@ fn bench_buffer(lines: usize, label: &str) {
     let mut undo = Op::new("u");
     for _ in 0..3 {
         let t0 = Instant::now();
-        let mut e = Editor::new(Buffer::from_text(&text));
+        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         e.feed_text(&format!(":{}\r", lines / 2));
         session.time(|| {
@@ -315,7 +315,7 @@ const NAV_SEARCH: Duration = Duration::from_millis(20);
 fn bench_nav_100k() -> io::Result<()> {
     let mut text = gen_source(100_000);
     text.push_str("needle_zzz\n");
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
     let mut g = Op::new("G");
     let mut gg = Op::new("gg");
     let mut j500 = Op::new("500j");
@@ -337,7 +337,7 @@ fn bench_nav_100k() -> io::Result<()> {
 /// 1k cursors: 999 stacked cursors, then one cascaded insert.
 fn bench_cursors_1k() {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
-    let mut e = Editor::new(Buffer::from_text(&lines));
+    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&lines));
     let mut add = Op::new("add_cursor");
     for _ in 0..999 {
         add.time(|| e.feed_text(" c"));
@@ -358,7 +358,7 @@ fn bench_cursors_1k() {
 /// the median (D3).
 fn bench_input_frame() -> io::Result<()> {
     let text = gen_source(10_000);
-    let mut e = Editor::new(Buffer::from_text(&text));
+    let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
     e.feed_text(":5000\r");
     e.feed_text("i");
     let mut frame = Op::new("key+frame");
@@ -410,7 +410,7 @@ fn bench_line_1mb() {
     let mut words = Op::new("500w");
     for _ in 0..3 {
         let t0 = Instant::now();
-        let mut e = Editor::new(Buffer::from_text(&text));
+        let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
