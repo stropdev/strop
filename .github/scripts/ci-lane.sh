@@ -20,6 +20,8 @@ case "$lane" in
         ;;
     *) cmd="strop-gate $lane" ;;
 esac
+# Debug info off: the gates never read it, and emitting and linking it is a
+# large share of a cold workspace build on a 4-core runner.
 exec docker run --rm \
     -v "$PWD:/app" \
     -v "$PWD/.github/scripts/gate.sh:/usr/local/bin/strop-gate:ro" \
@@ -28,6 +30,6 @@ exec docker run --rm \
     --tmpfs /tmp/strop-differential \
     -e LOOM_TESTS="$loom_tests" \
     -e CARGO_TERM_COLOR=never \
+    -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
     "$image" sh -c "$cmd"
-# (warm-cache measurement run)

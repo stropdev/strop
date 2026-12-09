@@ -47,7 +47,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/ci-cache/${{ matrix.lane }}
-          key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile') }}
+          key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile', '.github/scripts/ci-lane.sh') }}
           restore-keys: cargo-${{ matrix.lane }}-
       - name: gate lane ${{ matrix.lane }}
         run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/${{ matrix.lane }}" ${{ matrix.lane }}
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/ci-cache/ssh
-          key: cargo-ssh-${{ hashFiles('Cargo.lock', 'Dockerfile') }}
+          key: cargo-ssh-${{ hashFiles('Cargo.lock', 'Dockerfile', '.github/scripts/ci-lane.sh') }}
           restore-keys: cargo-ssh-
       - name: Remote editing over real SSH on a Python-free host
         run: .github/scripts/ci-lane.sh strop-ci-env-pythonfree "$HOME/ci-cache/ssh" ssh-pythonfree
