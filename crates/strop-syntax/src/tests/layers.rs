@@ -45,24 +45,15 @@ fn nesting_past_the_depth_cap_keeps_the_rest_of_the_window_coloured() {
 
 #[test]
 fn a_combined_html_closer_keeps_its_colour_when_its_opener_is_off_screen() {
-    for (path, source, from, closer) in [
-        ("page.md", "<div>\n\npara\n\n</div>\n", "para", "div>"),
-        (
-            "page.php",
-            "<html>\n<?php echo 1; ?>\n<div>\n<b>t</b>\n</div>\n</html>\n",
-            "<b>",
-            "html>",
-        ),
-    ] {
-        let from = source.find(from).expect("window start");
-        let closer = source.rfind(closer).expect("closing tag");
-        let spans = windowed(path, source, from, source.len());
-        let tag = spans
-            .iter()
-            .find(|span| span.start <= closer && closer < span.end)
-            .unwrap_or_else(|| panic!("{path}: the closing tag is coloured: {spans:?}"));
-        assert_eq!(tag.class, Class::Tag, "{path}");
-    }
+    let (path, source) = ("page.md", "<div>\n\npara\n\n</div>\n");
+    let from = source.find("para").expect("window start");
+    let closer = source.rfind("div>").expect("closing tag");
+    let spans = windowed(path, source, from, source.len());
+    let tag = spans
+        .iter()
+        .find(|span| span.start <= closer && closer < span.end)
+        .unwrap_or_else(|| panic!("{path}: the closing tag is coloured: {spans:?}"));
+    assert_eq!(tag.class, Class::Tag, "{path}");
 }
 
 #[test]

@@ -61,23 +61,6 @@ pub const LANGUAGES: &[Language] = &[
         extensions: &["sh", "bash", "zsh", "ksh"],
         aliases: &["sh", "bash", "shell"],
     },
-    // Experimental syntax highlighting (0070); no server/formatter.
-    Language {
-        name: "sovel",
-        extensions: &["sov"],
-        aliases: &["sov"],
-    },
-    // Syntax highlighting via presentation grammar (0083); no server.
-    Language {
-        name: "weft",
-        extensions: &["weft"],
-        aliases: &["weft"],
-    },
-    Language {
-        name: "splicery",
-        extensions: &["spl"],
-        aliases: &["splicery", "spl"],
-    },
     Language {
         name: "lean",
         extensions: &["lean"],
@@ -125,29 +108,6 @@ mod tests {
         assert_eq!(language_for_extension_name("lua"), Some("lua"));
         assert_eq!(extensions_for_language("lua"), Some(&["lua"][..]));
         assert!(language_names().any(|name| name == "lua"));
-    }
-
-    #[test]
-    fn sovel_resolves_through_extension_name_and_alias() {
-        assert_eq!(language_for_extension(".sov"), Some("sovel"));
-        assert_eq!(language_for_extension_name("sov"), Some("sovel"));
-        assert_eq!(extensions_for_language("sovel"), Some(&["sov"][..]));
-        assert_eq!(extensions_for_language("sov"), Some(&["sov"][..]));
-        assert!(language_names().any(|name| name == "sovel"));
-    }
-
-    #[test]
-    fn weft_and_splicery_resolve_through_extension_name_and_alias() {
-        // 0083: lang:weft / lang:splicery filters agree with detection.
-        assert_eq!(language_for_extension(".weft"), Some("weft"));
-        assert_eq!(language_for_extension_name("weft"), Some("weft"));
-        assert_eq!(extensions_for_language("weft"), Some(&["weft"][..]));
-        assert_eq!(language_for_extension(".spl"), Some("splicery"));
-        assert_eq!(language_for_extension_name("spl"), Some("splicery"));
-        assert_eq!(extensions_for_language("splicery"), Some(&["spl"][..]));
-        assert_eq!(extensions_for_language("spl"), Some(&["spl"][..]));
-        assert!(language_names().any(|name| name == "weft"));
-        assert!(language_names().any(|name| name == "splicery"));
     }
 
     #[test]

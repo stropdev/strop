@@ -2,7 +2,7 @@
 //! of a language is indented with when its lines show nothing. Data beside
 //! the registry, matched by filename first (a Makefile needs no grammar),
 //! then by language. The values follow Helix's `languages.toml`, with Java
-//! and C# at 4; Neovim's runtime makes the same kind of choice per filetype.
+//! at 4; Neovim's runtime makes the same kind of choice per filetype.
 
 use crate::languages::{self, LanguageId};
 use std::path::Path;
@@ -92,7 +92,6 @@ pub fn language_default(language: LanguageId) -> IndentDefault {
         | L::Tsx
         | L::Html
         | L::Css
-        | L::Ruby
         | L::Bash
         | L::CMake
         | L::C
@@ -102,11 +101,9 @@ pub fn language_default(language: LanguageId) -> IndentDefault {
             width: Some(2),
             consult_content: false,
         },
-        L::Rust | L::Python | L::Java | L::CSharp | L::Php | L::Fish | L::Sql => spaces(4),
-        // injection-only grammars and the presentation-only languages
-        L::MarkdownInline | L::MarkdownRustdoc | L::Sovel | L::Weft | L::Splicery => {
-            IndentDefault::Configured
-        }
+        L::Rust | L::Python | L::Java | L::Fish => spaces(4),
+        // injection-only grammars
+        L::MarkdownInline | L::MarkdownRustdoc => IndentDefault::Configured,
     }
 }
 

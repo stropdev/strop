@@ -1,6 +1,6 @@
 //! 0063 §2 syntax-definition fallback: declaration extraction over the
 //! statically linked grammars (Rust, Python, C, C++, Lua, Go, Java,
-//! JavaScript, TypeScript/TSX, C#, PHP, Ruby — 0107 §9). This is the
+//! JavaScript, TypeScript/TSX — 0107 §9). This is the
 //! bounded, honest tier — useful when a semantic server is unavailable
 //! or still loading — never a promise of semantic truth: macro-expanded
 //! and inferred declarations are not found.
@@ -105,18 +105,6 @@ impl DeclExtractor {
             LanguageId::Tsx => (
                 tree_sitter_typescript::LANGUAGE_TSX.into(),
                 include_str!("../queries/typescript/symbols.scm"),
-            ),
-            LanguageId::CSharp => (
-                tree_sitter_c_sharp::LANGUAGE.into(),
-                include_str!("../queries/c-sharp/symbols.scm"),
-            ),
-            LanguageId::Php => (
-                tree_sitter_php::LANGUAGE_PHP.into(),
-                include_str!("../queries/php/symbols.scm"),
-            ),
-            LanguageId::Ruby => (
-                tree_sitter_ruby::LANGUAGE.into(),
-                include_str!("../queries/ruby/symbols.scm"),
             ),
             _ => return None,
         })
@@ -243,7 +231,6 @@ impl DeclExtractor {
             LanguageId::Rust => &["impl_item", "trait_item"],
             LanguageId::Python => &["class_definition"],
             LanguageId::C | LanguageId::Cpp => &["class_specifier", "struct_specifier"],
-            LanguageId::Ruby => &["class", "module", "singleton_class"],
             _ => &[],
         };
         let mut node = decl.parent();

@@ -1,34 +1,9 @@
 //! Bundled grammars at the real draw boundary: styled cells through
 //! `render::paint` on a TestBackend, including narrow panes, Markdown
-//! fences and edits inside heredocs.
+//! fences and picker previews.
 use crate::editor::Editor;
 use ratatui::style::Color;
 use strop_core::Buffer;
-
-const WEFT: &str = "// weft miniature: review context profile target
-review showcase {
-    context \"realm\" at \"release\";
-    profile \"p\";
-    target plan = proposal \"plan\";
-    asset contract = citation \"contract-4\";
-    shared := {1, 2, 3};
-    algebra := shared | {9} & shared - {2};
-    need contract;
-    assume ready: accepts(\"sdk\");
-    check members: forall x in algebra { x in shared };
-}
-";
-
-const SPLICERY: &str = "# splicery miniature: edit replace between heredoc
-edit \"docs/operations.md\" {
-  @begin := one line \"<!-- policy:begin -->\"
-  @end_marker := one line \"<!-- policy:end -->\"
-  replace between @begin and @end_marker with <<'POLICY'
-Attempts: 3
-Backoff: exponential
-POLICY
-}
-";
 
 type Grid = Vec<Vec<(String, Color)>>;
 
@@ -113,111 +88,12 @@ fn lean_declarations_are_coloured_in_source_and_markdown_fences() {
 }
 
 #[test]
-fn weft_cells_carry_class_colors_at_both_widths() {
-    let class = |class| crate::render::tokens().class(class);
-    let keyword = class(strop_syntax::Class::Keyword);
-    let string = class(strop_syntax::Class::String);
-    let number = class(strop_syntax::Class::Number);
-    let operator = class(strop_syntax::Class::Operator);
-    let comment = class(strop_syntax::Class::Comment);
-    // the theme keeps classes distinguishable on the syntax surface
-    assert_ne!(keyword, string);
-    assert_ne!(keyword, number);
-    assert_ne!(keyword, operator);
-
-    let mut editor = editor_with("showcase.weft", WEFT);
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-    let _ = draw(&mut editor, &mut terminal);
-    editor.wait_analysis();
-    let wide = draw(&mut editor, &mut terminal);
-
-    assert_eq!(fg_at(row_with(&wide, "review showcase"), "review"), keyword);
-    assert_eq!(
-        fg_at(row_with(&wide, "review showcase"), "showcase"),
-        crate::render::tokens().class(strop_syntax::Class::Variable),
-        "the review name is a plain variable, not a guessed keyword"
-    );
-    assert_eq!(
-        fg_at(row_with(&wide, "context \"realm\""), "\"realm\""),
-        string
-    );
-    assert_eq!(fg_at(row_with(&wide, "// weft"), "//"), comment);
-    assert_eq!(fg_at(row_with(&wide, "shared :="), "1"), number);
-    // the narrow pane keeps the classes a side-by-side split would
-    // show; a width change is a new analysis window, so settle it too
-    let mut narrow = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 15)).unwrap();
-    let _ = draw(&mut editor, &mut narrow);
-    editor.wait_analysis();
-    let thin = draw(&mut editor, &mut narrow);
-    assert_eq!(
-        fg_at(row_with(&thin, "review showcase"), "review"),
-        keyword,
-        "narrow pane keeps keyword color"
-    );
-}
-
-#[test]
-fn splicery_heredoc_body_stays_colored_across_an_edit_inside_it() {
-    let string = crate::render::tokens().class(strop_syntax::Class::String);
-    let keyword = crate::render::tokens().class(strop_syntax::Class::Keyword);
-    let comment = crate::render::tokens().class(strop_syntax::Class::Comment);
-
-    let mut editor = editor_with("policy.spl", SPLICERY);
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-    let _ = draw(&mut editor, &mut terminal);
-    editor.wait_analysis();
-    let settled = draw(&mut editor, &mut terminal);
-
-    assert_eq!(fg_at(row_with(&settled, "edit \"docs"), "edit"), keyword);
-    assert_eq!(fg_at(row_with(&settled, "# splicery"), "#"), comment);
-    let body = row_with(&settled, "Backoff: exponential");
-    assert_eq!(
-        fg_at(body, "Backoff"),
-        string,
-        "heredoc body renders as one raw string span"
-    );
-
-    // edit inside the heredoc body: the interim frame must not crash or
-    // drop the body's color, and the settled frame must agree
-    editor.feed_text("gg6j0i# <esc>");
-    let interim = draw(&mut editor, &mut terminal);
-    let edited = row_with(&interim, "# Backoff");
-    assert_eq!(
-        fg_at(edited, "Backoff"),
-        string,
-        "interim frame keeps the heredoc body string-colored"
-    );
-    editor.wait_analysis();
-    let after = draw(&mut editor, &mut terminal);
-    let edited = row_with(&after, "# Backoff");
-    assert_eq!(
-        fg_at(edited, "#"),
-        string,
-        "the inserted text joins the raw body span after settle"
-    );
-    assert_eq!(fg_at(edited, "Backoff"), string);
-}
-
-#[test]
-fn picker_previews_highlight_both_grammars_through_preparation() {
+fn picker_previews_highlight_through_preparation() {
     // The preview's syntax analysis is admitted with the same window;
     // the keyword paints a different foreground than the declared name.
-    for (name, source, head, keyword_spell, name_spell) in [
-        (
-            "buried.weft",
-            "review buried {\n    context \"c\" at \"s\";\n}\n",
-            "review buried",
-            "review",
-            "buried",
-        ),
-        (
-            "buried.spl",
-            "edit \"buried.txt\" {\n  @h := one text \"x\"\n}\n",
-            "edit \"buried",
-            "edit",
-            "buried",
-        ),
-    ] {
+    let (name, source, head, keyword_spell, name_spell) =
+        ("buried.rs", "fn buried() {}\n", "fn buried", "fn", "buried");
+    {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join(name), source).unwrap();
         let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());

@@ -78,13 +78,6 @@ const CASES: &[Case] = &[
         ],
     },
     Case {
-        path: "a.php",
-        seed: "<html>\n<?php echo 1; // c\n$q = mysqli_query($c, \"select * from t\"); ?>\n<div><?php if ($x) { ?>\n<b>t</b>\n<?php } ?></div>\n</html>\n",
-        tokens: &[
-            "<?php ", " ?>", "\n", "<div>", "</div>", "\"", "echo 2;", " ", "/* ", " */",
-        ],
-    },
-    Case {
         path: "a.py",
         seed: "def f():\n    \"\"\"Doc *x*.\n\n    ```python\n    y = 1\n    ```\n    \"\"\"\n    return 1\n",
         tokens: &[

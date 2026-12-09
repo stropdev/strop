@@ -17,25 +17,15 @@ pub enum LanguageId {
     Bash,
     Fish,
     Lua,
-    Sql,
     CMake,
     Markdown,
     MarkdownInline,
     MarkdownRustdoc,
     Java,
-    CSharp,
-    Ruby,
-    Php,
     Toml,
     Yaml,
     Html,
     Css,
-    /// Experimental syntax highlighting (0070); presentation grammar only.
-    Sovel,
-    /// Syntax highlighting via presentation grammar (0083); no server.
-    Weft,
-    /// Experimental syntax highlighting (0083); presentation grammar only.
-    Splicery,
     Lean,
 }
 
@@ -51,7 +41,7 @@ pub enum ColonPolicy {
     /// block colon (`if ready:`), where a colon inside brackets is a
     /// slice or annotation, not a block.
     Statement,
-    /// A trailing `:` deepens anywhere in code — the C-family/Go/PHP
+    /// A trailing `:` deepens anywhere in code — the C-family/Go
     /// label colon: access specifiers (`private:`), `case`/`default:`
     /// arms and named labels all open a one-unit deeper body.
     Label,
@@ -69,12 +59,10 @@ impl LanguageId {
             LanguageId::C
             | LanguageId::Cpp
             | LanguageId::Java
-            | LanguageId::CSharp
             | LanguageId::Go
             | LanguageId::JavaScript
             | LanguageId::TypeScript
-            | LanguageId::Tsx
-            | LanguageId::Php => ColonPolicy::Label,
+            | LanguageId::Tsx => ColonPolicy::Label,
             _ => ColonPolicy::None,
         }
     }
@@ -255,17 +243,6 @@ static LANGUAGES: &[Entry] = &[
         injections: "",
     },
     Entry {
-        id: LanguageId::Sql,
-        name: "sql",
-        grammar: || tree_sitter_sequel::LANGUAGE.into(),
-        extensions: &["sql"],
-        filenames: &[],
-        interpreters: &[],
-        aliases: &["sql"],
-        highlights: include_str!("../queries/sql/highlights.scm"),
-        injections: "",
-    },
-    Entry {
         id: LanguageId::CMake,
         name: "cmake",
         grammar: || tree_sitter_cmake::LANGUAGE.into(),
@@ -325,39 +302,6 @@ static LANGUAGES: &[Entry] = &[
         injections: include_str!("../queries/java/injections.scm"),
     },
     Entry {
-        id: LanguageId::CSharp,
-        name: "c-sharp",
-        grammar: || tree_sitter_c_sharp::LANGUAGE.into(),
-        extensions: &["cs", "csx"],
-        filenames: &[],
-        interpreters: &[],
-        aliases: &["csharp", "c#", "cs", "c-sharp"],
-        highlights: include_str!("../queries/c-sharp/highlights.scm"),
-        injections: "",
-    },
-    Entry {
-        id: LanguageId::Ruby,
-        name: "ruby",
-        grammar: || tree_sitter_ruby::LANGUAGE.into(),
-        extensions: &["rb", "rbw", "rake", "gemspec"],
-        filenames: &["Gemfile", "Rakefile", "Vagrantfile", "Guardfile"],
-        interpreters: &["ruby"],
-        aliases: &["ruby", "rb"],
-        highlights: include_str!("../queries/ruby/highlights.scm"),
-        injections: "",
-    },
-    Entry {
-        id: LanguageId::Php,
-        name: "php",
-        grammar: || tree_sitter_php::LANGUAGE_PHP.into(),
-        extensions: &["php", "phtml"],
-        filenames: &[],
-        interpreters: &["php"],
-        aliases: &["php"],
-        highlights: include_str!("../queries/php/highlights.scm"),
-        injections: include_str!("../queries/php/injections.scm"),
-    },
-    Entry {
         id: LanguageId::Toml,
         name: "toml",
         grammar: || tree_sitter_toml_ng::LANGUAGE.into(),
@@ -399,44 +343,6 @@ static LANGUAGES: &[Entry] = &[
         interpreters: &[],
         aliases: &["css"],
         highlights: include_str!("../queries/css/highlights.scm"),
-        injections: "",
-    },
-    // Experimental syntax highlighting only (0070): a dedicated
-    // presentation grammar, statically linked; no server, no formatter,
-    // no symbols. Appended last so existing detection precedence stands.
-    Entry {
-        id: LanguageId::Sovel,
-        name: "sovel",
-        grammar: || crate::sovel::LANGUAGE.into(),
-        extensions: &["sov"],
-        filenames: &[],
-        interpreters: &[],
-        aliases: &["sovel", "sov"],
-        highlights: include_str!("../queries/sovel/highlights.scm"),
-        injections: "",
-    },
-    // Syntax highlighting via presentation grammar (0083): statically
-    // linked; no server, no formatter, no symbols.
-    Entry {
-        id: LanguageId::Weft,
-        name: "weft",
-        grammar: || crate::weft::LANGUAGE.into(),
-        extensions: &["weft"],
-        filenames: &[],
-        interpreters: &[],
-        aliases: &["weft"],
-        highlights: include_str!("../queries/weft/highlights.scm"),
-        injections: "",
-    },
-    Entry {
-        id: LanguageId::Splicery,
-        name: "splicery",
-        grammar: || crate::splicery::LANGUAGE.into(),
-        extensions: &["spl"],
-        filenames: &[],
-        interpreters: &[],
-        aliases: &["splicery", "spl"],
-        highlights: include_str!("../queries/splicery/highlights.scm"),
         injections: "",
     },
     Entry {

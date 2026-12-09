@@ -28,14 +28,14 @@ languages where it opens a block:
 
 - **Python**: a block colon (`if ready:`) indents the next line; a colon
   inside brackets (a slice or an annotation) does not.
-- **C, C++, Java, C#, Go, JavaScript/TypeScript, PHP**: a label colon
+- **C, C++, Java, Go, JavaScript/TypeScript**: a label colon
   indents what follows it: access specifiers (`private:`, `public:`),
   `case` and `default:`, and named labels. In a C++ class, Enter after
   `private:` puts the members one level inside the section.
 - **Rust, JSON, CSS and prose**: a colon at the end of a line never indents.
 
 Bracket indentation works in Rust, Python, JavaScript, TypeScript, Go, C,
-C++, JSON, Java, C# and CSS. Brackets inside strings and comments do not
+C++, JSON, Java and CSS. Brackets inside strings and comments do not
 count. In prose and in languages not listed here, a new line copies the
 indentation of the line above. A new buffer with no name still indents
 after an opening brace. strop does not reformat code, does not indent HTML
@@ -197,7 +197,7 @@ goes away. Messages about other projects or other problems stay.
 `Space s` lists the current file's symbols. The list is fetched when the
 file is opened and after each edit, so it opens with the key and without
 asking the server again; it is never a list from before an edit. In Rust,
-Python, C, C++, Lua, Go, Java, JavaScript, TypeScript, C#, PHP and Ruby
+Python, C, C++, Lua, Go, Java, JavaScript and TypeScript
 files that no server serves, the list comes from the syntax tree
 (functions, methods, types, modules, constants, Rust `impl` blocks) and
 the message line says so.
@@ -460,9 +460,9 @@ keys included.
 
 ## Syntax and display
 
-Syntax highlighting covers 26 languages (including CMake, Markdown, TOML,
+Syntax highlighting covers 19 languages (including CMake, Markdown, TOML,
 YAML, HTML and CSS), all built into the binary. Code blocks inside Markdown
-are highlighted in their own language, for any of the 26. The same goes for
+are highlighted in their own language, for any of the 19. The same goes for
 code examples in documentation comments: Rust doc comments, JS/TS/TSX,
 C/C++ and Java doc blocks, Go block comments above a declaration, and
 Python docstrings. A code block you forgot to close ends with its comment.

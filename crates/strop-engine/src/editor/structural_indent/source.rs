@@ -109,7 +109,6 @@ fn request(document: &Document, trigger: Trigger) -> Request {
                 | LanguageId::Cpp
                 | LanguageId::Json
                 | LanguageId::Java
-                | LanguageId::CSharp
                 | LanguageId::Css
         )
     });
