@@ -1,6 +1,6 @@
 //! A delayed-rendering clipboard owner can stall GetClipboardData. Resolve
-//! reads on one worker; ordinary input stays behind earlier paste shortcuts,
-//! while frame acknowledgements never wait on the clipboard.
+//! reads off-thread. Keep keys ordered behind paste shortcuts, but a server
+//! register read must not hold up input (e.g. Esc cancels a pending paste).
 use crate::session::Update;
 use std::{sync::mpsc, thread};
 use strop_bridge::{Client, ClipboardError, codec, input::Input};
@@ -21,14 +21,53 @@ pub fn shortcut(k: &gpui::KeyDownEvent) -> bool {
             (true, "v") | (false, "insert")
         )
 }
-pub fn worker(
+pub struct Clipboard {
+    ordered: mpsc::Sender<Request>,
+    reads: mpsc::Sender<Request>,
+}
+impl Clipboard {
+    pub fn new(wire: mpsc::Sender<Client>, updates: async_channel::Sender<Update>) -> Self {
+        Self::with_reader(wire, updates, native::read)
+    }
+    fn with_reader(
+        wire: mpsc::Sender<Client>,
+        updates: async_channel::Sender<Update>,
+        read: impl FnMut() -> Result<String, ClipboardError> + Send + 'static,
+    ) -> Self {
+        // OpenClipboard is exclusive. Serialize our native reads with each
+        // other, not with non-clipboard inputs, frame acks, or window paint.
+        let read = std::sync::Arc::new(std::sync::Mutex::new(read));
+        let lane = |wire, updates| {
+            let read = read.clone();
+            worker(wire, updates, move || {
+                let mut reader = read
+                    .lock()
+                    .map_err(|_| ClipboardError::Failed("clipboard reader stopped".into()))?;
+                reader()
+            })
+        };
+        Self {
+            ordered: lane(wire.clone(), updates.clone()),
+            reads: lane(wire, updates),
+        }
+    }
+    pub fn send(&self, req: Request) -> Result<(), mpsc::SendError<Request>> {
+        match req {
+            Request::Read(_) => &self.reads,
+            _ => &self.ordered,
+        }
+        .send(req)
+    }
+}
+fn worker(
     wire: mpsc::Sender<Client>,
     updates: async_channel::Sender<Update>,
+    mut read: impl FnMut() -> Result<String, ClipboardError> + Send + 'static,
 ) -> mpsc::Sender<Request> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         for req in rx {
-            let msg = match resolve(req, native::read) {
+            let msg = match resolve(req, &mut read) {
                 Ok(msg) => msg,
                 Err(e) => {
                     if updates
@@ -168,6 +207,35 @@ mod tests {
             Client::ClipboardReply {
                 id: 1,
                 result: Err(ClipboardError::TooLarge)
+            }
+        );
+    }
+    #[test]
+    fn a_delayed_register_read_does_not_hold_later_user_input() {
+        let (wire, rx) = mpsc::channel();
+        let (updates, _) = async_channel::bounded(1);
+        let (entered, started) = mpsc::channel();
+        let (finish, wait) = mpsc::channel();
+        let clipboard = Clipboard::with_reader(wire, updates, move || {
+            entered.send(()).unwrap();
+            wait.recv().unwrap();
+            Ok("late".into())
+        });
+        clipboard.send(Request::Read(7)).unwrap();
+        started.recv().unwrap();
+        clipboard
+            .send(Request::Forward(Client::Focus(false)))
+            .unwrap();
+        assert_eq!(
+            rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap(),
+            Client::Focus(false)
+        );
+        finish.send(()).unwrap();
+        assert_eq!(
+            rx.recv().unwrap(),
+            Client::ClipboardReply {
+                id: 7,
+                result: Ok("late".into())
             }
         );
     }

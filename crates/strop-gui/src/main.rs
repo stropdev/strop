@@ -27,7 +27,7 @@ struct EditorWindow {
     keys: Keys,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
-    input: mpsc::Sender<clipboard::Request>,
+    input: clipboard::Clipboard,
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
     drop_until: Option<Instant>,
@@ -290,7 +290,7 @@ fn main() {
         });
     let (tx, rx) = mpsc::channel();
     let (events, updates) = async_channel::bounded(4);
-    let input = clipboard::worker(tx.clone(), events.clone());
+    let input = clipboard::Clipboard::new(tx.clone(), events.clone());
     let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
     let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
     let icons = icon_owner.clone();
