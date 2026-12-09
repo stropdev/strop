@@ -462,8 +462,12 @@ impl Repo {
     /// hunk must come from this file's current index↔worktree delta.
     pub fn discard_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), GitError> {
         let path = self.workdir.join(rel);
-        let bytes = std::fs::read(&path).map_err(|error| io("read", &path, error))?;
-        let lines = split_lines_bytes(&bytes);
+        strop_fs::rewrite(&path, |bytes| Self::without_hunk(bytes, hunk))
+    }
+
+    /// `bytes` with the hunk's new-side region replaced by its old side.
+    fn without_hunk(bytes: &[u8], hunk: &Hunk) -> Result<Vec<u8>, GitError> {
+        let lines = split_lines_bytes(bytes);
         let new_side: Vec<&DiffLine> = hunk
             .lines
             .iter()
@@ -501,7 +505,7 @@ impl Repo {
         for (text, newline) in &lines[hi..] {
             write(text, *newline);
         }
-        std::fs::write(&path, out).map_err(|error| io("write", &path, error))
+        Ok(out)
     }
 
     /// Local branches (current first), then remote-tracking ones; each

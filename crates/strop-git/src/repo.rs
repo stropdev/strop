@@ -22,6 +22,12 @@ pub enum GitError {
     NothingStaged,
 }
 
+impl From<strop_workspace::operation::FsFailure> for GitError {
+    fn from(failure: strop_workspace::operation::FsFailure) -> Self {
+        Self::Native(failure.to_string())
+    }
+}
+
 impl std::fmt::Display for GitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

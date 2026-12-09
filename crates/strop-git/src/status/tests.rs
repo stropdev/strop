@@ -343,6 +343,32 @@ fn discard_hunk_reverts_only_that_hunk() {
     assert!(repo.discard_hunk(Path::new("a.rs"), &delta[0]).is_err());
 }
 
+/// The hunk is rewritten through the store: an executable file stays
+/// executable.
+#[test]
+fn discard_hunk_keeps_the_file_mode() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (dir, repo) = fixture();
+    let path = dir.path().join("a.rs");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    git(
+        dir.path(),
+        &["-c", "core.fileMode=true", "commit", "-qam", "exec"],
+    );
+    std::fs::write(&path, "fn a() {}\nfn B() {}\nfn c() {}\n").unwrap();
+    let tree = repo.status().unwrap();
+    let delta = hunks(&repo, &tree.entries[0]);
+    repo.discard_hunk(Path::new("a.rs"), &delta[0]).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "fn a() {}\nfn b() {}\nfn c() {}\n"
+    );
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+}
+
 #[test]
 fn branches_list_current_first_then_remotes() {
     let (dir, repo) = fixture();
