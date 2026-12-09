@@ -53,7 +53,7 @@ impl GutterWorker {
                         }
                         #[cfg(test)]
                         Message::Reads(reply) => {
-                            let _ = reply.send(bases.reads());
+                            strop_core::shutdown::send_or_shutdown(&reply, bases.reads());
                         }
                     }
                 }

@@ -365,9 +365,13 @@ impl Editor {
         let handle = worker::spawn_effect(
             "strop-fs-apply",
             move |outcome| {
-                let _ = tx.send(IoEvent::Filesystem(Box::new(FsEvent::Applied(Box::new(
-                    Completion { ticket, outcome },
-                )))));
+                strop_core::shutdown::send_or_shutdown(
+                    &tx,
+                    IoEvent::Filesystem(Box::new(FsEvent::Applied(Box::new(Completion {
+                        ticket,
+                        outcome,
+                    })))),
+                );
             },
             move |token| {
                 Outcome::Success(crate::editor::namespace::execute(
