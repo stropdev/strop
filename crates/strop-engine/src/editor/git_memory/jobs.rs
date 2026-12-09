@@ -5,7 +5,7 @@
 //! before touching any editor state, so a stale reply can never clear
 //! a newer owner's loading state or publish over it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::editor::document::DocumentSource;
 use crate::files::FileTarget;
@@ -14,9 +14,9 @@ use strop_core::worker::{
     self, CancelReason, Completion, Failure, FailureKind, Load, Outcome, Ticket, WorkerId,
 };
 
+use super::history;
 use super::types::*;
-use super::{graph, history};
-use super::{CommitFiles, Surface};
+use super::{CommitFile, Surface};
 use crate::editor::{trace, Editor};
 use strop_git::memory::{BlameCard, BlameLine};
 use strop_git::{GitContext, GitError, RepoTarget};
@@ -30,10 +30,6 @@ enum DiveLanding {
     Files {
         sha: String,
         files: super::PreparedFiles,
-    },
-    Delta {
-        cf: CommitFiles,
-        path: PathBuf,
     },
     Mismatch,
 }
@@ -608,17 +604,6 @@ impl Editor {
                         sha: sha.clone(),
                         files: files.clone(),
                     },
-                    (
-                        DiveTarget::FileDelta { sha, path },
-                        Some(Surface::Diff {
-                            commit: Some(cf), ..
-                        }),
-                    ) if cf.sha == *sha && cf.files.index_of(path).is_some() => {
-                        DiveLanding::Delta {
-                            cf: cf.clone(),
-                            path: path.clone(),
-                        }
-                    }
                     _ => DiveLanding::Mismatch,
                 }
             });
@@ -650,17 +635,15 @@ impl Editor {
                     DiveTarget::FileDelta { path, .. } => path.clone(),
                     _ => return,
                 };
-                let commit = CommitFiles {
+                let binary = files.file_at_path(&path).is_some_and(|file| file.binary);
+                let commit = CommitFile {
                     repo: key.repo.clone(),
                     sha,
-                    files,
                     current: path.clone(),
+                    binary,
                 };
                 self.message.clear();
                 self.open_delta("git diff", diff, None, Some(commit));
-            }
-            (DiveLanding::Delta { cf, path }, Outcome::Success(DiveData::Delta(diff))) => {
-                self.load_commit_delta(&cf, &path, diff);
             }
             // a payload that does not match its target cannot come
             // from our producers; reject rather than mis-publish
@@ -684,7 +667,6 @@ impl Editor {
             GitJob::Mutation(c) => self.handle_mutation_completion(c),
             GitJob::LogPage(ticket, rows) => history::handle_page(self, ticket, rows),
             GitJob::Log(c) => history::handle_completion(self, c),
-            GitJob::Graph(c) => graph::handle_completion(self, c),
             GitJob::Gutter(c) => self.handle_gutter_completion(c),
             GitJob::Card(c) => self.handle_card_completion(c),
             GitJob::Dive(c) => self.handle_dive_completion(c),

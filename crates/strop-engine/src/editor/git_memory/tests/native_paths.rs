@@ -37,7 +37,7 @@ fn current_file(editor: &Editor) -> Option<&Path> {
 }
 
 #[test]
-fn commit_navigation_keeps_native_identity_when_display_labels_collide() {
+fn commit_file_keeps_native_identity_when_display_labels_collide() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let first = PathBuf::from(OsStr::from_bytes(b"\xfe.rs"));
@@ -82,18 +82,6 @@ fn commit_navigation_keeps_native_identity_when_display_labels_collide() {
         "new second"
     };
     assert!(initial_text.contains(expected));
-
-    editor.feed_text("]f");
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
-    let expected = if initial == first {
-        "new second"
-    } else {
-        "new first"
-    };
-    assert!(editor.buf().text().to_string().contains(expected));
-    editor.feed_text("[f");
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
-    assert_eq!(editor.buf().text().to_string(), initial_text);
 }
 
 #[test]

@@ -144,7 +144,7 @@ package)
     sh tests/packaged-binary.sh "$BINARY"
     # The find budgets (plans/0093 §7): finder paint and per-key list,
     # search first hit and completion; the symbols budgets (plans/0099
-    # §7); the history budgets (plans/0101 §5.1, needs git); and the
+    # §7); and the
     # in-buffer search and large-file open budgets (2026-11-28 D4, D7), and the
     # structural-indent budget (2026-11-28 D2), the status and gutter
     # budgets (2026-11-28 D6, #315, need git), and the frame budgets (D3).
@@ -167,7 +167,6 @@ package)
     bench find
     bench search
     bench symbols
-    bench history
     bench status
     bench hunks
     bench nav_100k

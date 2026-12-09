@@ -29,7 +29,6 @@ fn on_a_branch(text: &str, path: &str, branch: &str) -> Editor {
         },
         head_sha: None,
         head_branch: Some(branch.into()),
-        remotes: Vec::new(),
     }));
     editor
 }
