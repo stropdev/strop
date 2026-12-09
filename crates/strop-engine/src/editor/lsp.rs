@@ -4,6 +4,7 @@
 //! identity — diagnostics, bindings and navigation never alias its paths
 //! onto the local disk (0036 RW8).
 
+use super::cmdline::Sigil;
 use super::{trace, Editor};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
@@ -198,7 +199,7 @@ impl Editor {
             self.message = "rename: no name under the cursor".into();
             return;
         }
-        self.begin_text_line(':', Default::default());
+        self.begin_text_line(Sigil::Ex, Default::default());
         self.cmdline_paste(&format!("rename {name}"));
     }
 

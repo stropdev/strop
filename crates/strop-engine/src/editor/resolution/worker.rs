@@ -1,7 +1,7 @@
 //! One CPU owner for expensive pure grammar resolution (indentation runs on
 //! the syntax tree's owner instead, see `indentation.rs`). No thread per key and
 //! no join on the editor thread; a frozen rope is the complete read input.
-use super::{Operation, ResolutionData, ResolutionEvent, ResolutionKey};
+use super::{ResolutionData, ResolutionEvent, ResolutionKey};
 use crate::editor::ex::substitute;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -9,8 +9,15 @@ use std::sync::{
 };
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 
+/// What the worker computes. Indentation runs on the syntax tree's owner and
+/// never reaches this worker.
+pub(super) enum Task {
+    Grammar(strop_grammar::Command),
+    Substitute(crate::editor::ex::substitute::SubstituteSpec),
+}
 pub(super) struct Work {
     pub ticket: Ticket<ResolutionKey>,
+    pub task: Task,
     pub rope: ropey::Rope,
     pub cancel: Arc<AtomicBool>,
 }
@@ -30,25 +37,22 @@ impl ResolutionWorker {
                         Outcome::Cancelled(CancelReason::Superseded)
                     } else {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            if let Operation::Substitute(mut spec) =
-                                work.ticket.key.operation.clone()
-                            {
-                                spec.query = spec.query.cancellable(work.cancel.clone());
-                                let buffer = strop_core::Buffer::from_snapshot(work.rope);
-                                let substitution = substitute::plan(&buffer, &spec)?;
-                                return Ok(ResolutionData {
-                                    resolved: Vec::new(),
-                                    plan: None,
-                                    layouts: Vec::new(),
-                                    indentation: None,
-                                    substitution: Some(substitution),
-                                });
-                            }
-                            let buffer = strop_core::Buffer::from_snapshot(work.rope);
-                            let Operation::Grammar(mut command) = work.ticket.key.operation.clone()
-                            else {
-                                unreachable!()
+                            let mut command = match work.task {
+                                Task::Substitute(mut spec) => {
+                                    spec.query = spec.query.cancellable(work.cancel.clone());
+                                    let buffer = strop_core::Buffer::from_snapshot(work.rope);
+                                    let substitution = substitute::plan(&buffer, &spec)?;
+                                    return Ok(ResolutionData {
+                                        resolved: Vec::new(),
+                                        plan: None,
+                                        layouts: Vec::new(),
+                                        indentation: None,
+                                        substitution: Some(substitution),
+                                    });
+                                }
+                                Task::Grammar(command) => command,
                             };
+                            let buffer = strop_core::Buffer::from_snapshot(work.rope);
                             bind_cancellation(&mut command.target, &work.cancel);
                             let resolved = strop_grammar::resolve_many_cancellable(
                                 &buffer,

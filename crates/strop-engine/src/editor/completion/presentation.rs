@@ -175,16 +175,11 @@ impl<'a> CompletionMenu<'a> {
                 let item = &entry.item.protocol();
                 let unsupported =
                     super::acceptance::unsupported_item(&entry.item).map(|refusal| match refusal {
-                        super::acceptance::AcceptanceRefusal::Snippet => "snippet unsupported",
-                        super::acceptance::AcceptanceRefusal::WhitespaceMode => {
+                        super::acceptance::UnsupportedItem::Snippet => "snippet unsupported",
+                        super::acceptance::UnsupportedItem::WhitespaceMode => {
                             "whitespace adjustment unsupported"
                         }
-                        super::acceptance::AcceptanceRefusal::Command => {
-                            "server command unsupported"
-                        }
-                        _ => unreachable!(
-                            "item support only classifies represented protocol effects"
-                        ),
+                        super::acceptance::UnsupportedItem::Command => "server command unsupported",
                     });
                 CompletionRow {
                     label: entry.item.label(),
@@ -287,25 +282,7 @@ fn provider<'a>(source: &'static str, provider: &'a ProviderState) -> Completion
         ProviderState::Initializing => ("pending", "language service starting"),
         ProviderState::Unavailable(reason) => ("unavailable", *reason),
         ProviderState::Failed(failure) => ("failed", failure.message.as_str()),
-        ProviderState::Settled(delivery) => match &delivery.payload {
-            CompletionPayload::Words { outcome, .. } => match outcome {
-                Outcome::Success(words) if words.items.is_empty() => {
-                    ("empty", "no matching source words")
-                }
-                Outcome::Success(_) => ("ready", "current source words"),
-                Outcome::Failed { failure, .. } => ("failed", failure.message.as_str()),
-                Outcome::Cancelled(_) => ("cancelled", "query cancelled"),
-            },
-            CompletionPayload::Language(outcome) => match outcome {
-                Outcome::Success(language) if language.items.items.is_empty() => {
-                    ("empty", "no language completions")
-                }
-                Outcome::Success(_) => ("ready", "language service"),
-                Outcome::Failed { failure, .. } => ("failed", failure.message.as_str()),
-                Outcome::Cancelled(_) => ("cancelled", "query cancelled"),
-            },
-            _ => unreachable!("provider state contains its own typed result"),
-        },
+        ProviderState::Settled(delivery) => delivery.payload.provider_status(),
     };
     CompletionProviderStatus {
         source,

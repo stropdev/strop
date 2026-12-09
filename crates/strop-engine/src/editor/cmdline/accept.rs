@@ -5,7 +5,7 @@ use strop_core::frontend_input::Key;
 use strop_core::Range;
 use strop_grammar::{self as grammar, Command};
 
-use super::{keys::Action, Context, Line, Origin};
+use super::{keys::Action, Context, Line, Origin, Sigil};
 use crate::editor::ex::complete::{self, Step};
 use crate::editor::{input::ParserState, Editor, Mode};
 
@@ -29,7 +29,7 @@ impl Editor {
 
     /// A line opened (`: / ? |`) with the typed entry state that
     /// survived the crossing — counts, register, operator.
-    pub(crate) fn begin_text_line(&mut self, sigil: char, state: ParserState) {
+    pub(crate) fn begin_text_line(&mut self, sigil: Sigil, state: ParserState) {
         self.cancel_cmdline();
         // Vim: `:` ends Visual mode. The selection stays behind as the
         // marks `'<` and `'>` (`feed_visual` recorded it on this key), and the
@@ -38,7 +38,7 @@ impl Editor {
             self.mode,
             Mode::Visual | Mode::VisualLine | Mode::VisualBlock
         );
-        if sigil == ':' && visual {
+        if sigil == Sigil::Ex && visual {
             let selection = self.sels().primary();
             self.mode = Mode::Normal;
             // Vim leaves the cursor at the selection's start.
@@ -52,13 +52,13 @@ impl Editor {
         }
         let origin = self.cmdline_origin();
         let context = match sigil {
-            ':' => Context::Ex(origin),
-            '/' | '?' => Context::Search {
+            Sigil::Ex => Context::Ex(origin),
+            Sigil::Search | Sigil::SearchBackward => Context::Search {
                 origin,
                 state,
-                backward: sigil == '?',
+                backward: sigil == Sigil::SearchBackward,
             },
-            '|' => {
+            Sigil::Pipe => {
                 if self.buf().readonly {
                     self.message = "readonly buffer".into();
                     return;
@@ -81,7 +81,6 @@ impl Editor {
                     visual,
                 }
             }
-            _ => unreachable!("Walker only emits text-line sigils"),
         };
         self.cmdline.open(Line::new(context));
     }

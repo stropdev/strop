@@ -14,6 +14,7 @@ pub(crate) mod surround;
 
 use strop_grammar::{self as grammar, Parse};
 
+use super::cmdline::Sigil;
 use super::normal::edits::{Put, PutKind};
 use super::Editor;
 use strop_core::frontend_input::Key;
@@ -251,10 +252,12 @@ impl Editor {
                     AbsorbKind::MarkLine => self.jump_mark(c, false),
                     AbsorbKind::Find => {} // grammar resolved f<c> in the machine
                     // `q:` `q/` `q?` are Vim's command-line window
-                    AbsorbKind::MacroRecord if matches!(c, ':' | '/' | '?') => {
-                        crate::editor::cmdline::window::open(self, c, "");
-                    }
-                    AbsorbKind::MacroRecord => self.macro_toggle(c),
+                    AbsorbKind::MacroRecord => match Sigil::of(c) {
+                        Some(sigil @ (Sigil::Ex | Sigil::Search | Sigil::SearchBackward)) => {
+                            crate::editor::cmdline::window::open(self, sigil, "");
+                        }
+                        Some(Sigil::Pipe) | None => self.macro_toggle(c),
+                    },
                     AbsorbKind::MacroPlay if c == '@' => self.macro_again(n),
                     AbsorbKind::MacroPlay if c == ':' => self.repeat_command_line(n),
                     AbsorbKind::MacroPlay => self.macro_play(c, n),

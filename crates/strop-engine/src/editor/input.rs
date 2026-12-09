@@ -9,6 +9,7 @@
 //! `/search`, `?search`, `|pipe` are modal text fields (0003 §1); they
 //! were never key sequences.
 
+use crate::editor::cmdline::Sigil;
 use strop_grammar::{Command, Op};
 
 use strop_core::frontend_input::Key;
@@ -96,7 +97,7 @@ pub enum Action {
     /// A free-text line opens (`: / ? |`) — the prompt layer owns
     /// later keys; the typed entry state (count/register/operator)
     /// rides along, so `2d/foo⏎` keeps the 2 and the d (R5/R7).
-    EnterText { sigil: char, state: ParserState },
+    EnterText { sigil: Sigil, state: ParserState },
     /// The grammar rejected a query at parse time — a typed error,
     /// never a silent literal reading of a regex the dialect lacks.
     QueryError(strop_grammar::QueryError),
@@ -284,7 +285,7 @@ impl Walker {
     }
 
     /// Hand the typed entry state to a text prompt and ground the walk.
-    fn enter_text(&mut self, sigil: char) -> Action {
+    fn enter_text(&mut self, sigil: Sigil) -> Action {
         let state = std::mem::take(&mut self.state);
         self.clear();
         Action::EnterText { sigil, state }
@@ -337,7 +338,7 @@ impl Walker {
                     }
                     // `space |`: the completing key is the prompt's sigil
                     Handler::TextLine => {
-                        if let Key::Char(sigil) = key {
+                        if let Some(sigil) = Sigil::of_key(key) {
                             return self.enter_text(sigil);
                         }
                     }
@@ -449,7 +450,8 @@ impl Walker {
             if self.motion.is_empty() {
                 match key {
                     Key::Char('?') if self.state.op == Some(Op::Rot13) => {}
-                    Key::Char(sigil @ ('/' | '?')) => return self.enter_text(sigil),
+                    Key::Char('/') => return self.enter_text(Sigil::Search),
+                    Key::Char('?') => return self.enter_text(Sigil::SearchBackward),
                     _ => {}
                 }
             }
@@ -587,9 +589,9 @@ impl Walker {
                 Handler::TextLine => {
                     // A leader can open a text line too ("space |"): the
                     // completing key is the sigil, not the first token's 's'.
-                    match key {
-                        Key::Char(sigil @ (':' | '/' | '?' | '|')) => self.enter_text(sigil),
-                        _ => {
+                    match Sigil::of_key(key) {
+                        Some(sigil) => self.enter_text(sigil),
+                        None => {
                             self.clear();
                             Action::Invalid(path_str)
                         }

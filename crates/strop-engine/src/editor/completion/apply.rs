@@ -1,4 +1,4 @@
-use super::acceptance::AcceptanceTarget;
+use super::acceptance::{AcceptanceRefusal, AcceptanceTarget};
 use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope};
 use super::session::{Acceptance, ActivePreview, Candidate, Selection};
 use super::worker::{Preparation, PreparationOperation, WorkRefusal};
@@ -134,7 +134,7 @@ impl Editor {
             },
             Candidate::Language { entry, suggestions } => {
                 if let Some(refusal) = super::acceptance::unsupported_item(&entry.item) {
-                    self.message = refusal.to_string();
+                    self.message = AcceptanceRefusal::from(refusal).to_string();
                     return;
                 }
                 let resolved = session.resolved_item(key).cloned();

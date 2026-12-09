@@ -205,9 +205,29 @@ pub enum Phase {
     },
     Failed(String),
 }
+/// How a terminal's process ended: the phases that are not live.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended<'a> {
+    Exited {
+        code: Option<i32>,
+        signal: Option<i32>,
+    },
+    Failed(&'a str),
+}
 impl Phase {
     pub fn live(&self) -> bool {
-        matches!(self, Self::Starting | Self::Running | Self::Closing)
+        self.ended().is_none()
+    }
+    /// The ending, or `None` while the process is live.
+    pub fn ended(&self) -> Option<Ended<'_>> {
+        match self {
+            Self::Starting | Self::Running | Self::Closing => None,
+            Self::Exited { code, signal } => Some(Ended::Exited {
+                code: *code,
+                signal: *signal,
+            }),
+            Self::Failed(message) => Some(Ended::Failed(message)),
+        }
     }
 }
 

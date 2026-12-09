@@ -141,7 +141,24 @@ pub(super) fn word(
     )
 }
 
-pub(super) fn unsupported_item(item: &CompletionItem) -> Option<AcceptanceRefusal> {
+/// The protocol effects an item can carry that completion does not carry out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum UnsupportedItem {
+    Snippet,
+    WhitespaceMode,
+    Command,
+}
+impl From<UnsupportedItem> for AcceptanceRefusal {
+    fn from(item: UnsupportedItem) -> Self {
+        match item {
+            UnsupportedItem::Snippet => Self::Snippet,
+            UnsupportedItem::WhitespaceMode => Self::WhitespaceMode,
+            UnsupportedItem::Command => Self::Command,
+        }
+    }
+}
+
+pub(super) fn unsupported_item(item: &CompletionItem) -> Option<UnsupportedItem> {
     let item = &item.protocol();
     let format = item
         .insert_text_format
@@ -152,11 +169,11 @@ pub(super) fn unsupported_item(item: &CompletionItem) -> Option<AcceptanceRefusa
         format,
         InsertTextFormat::PLAIN_TEXT | InsertTextFormat::SNIPPET
     ) {
-        Some(AcceptanceRefusal::Snippet)
+        Some(UnsupportedItem::Snippet)
     } else if item.insert_text_mode.unwrap_or(InsertTextMode::AS_IS) != InsertTextMode::AS_IS {
-        Some(AcceptanceRefusal::WhitespaceMode)
+        Some(UnsupportedItem::WhitespaceMode)
     } else if item.command.is_some() {
-        Some(AcceptanceRefusal::Command)
+        Some(UnsupportedItem::Command)
     } else {
         None
     }
@@ -175,7 +192,7 @@ pub(super) fn language(
 ) -> Result<CompletionAcceptancePlan, AcceptanceRefusal> {
     let original = &item.protocol();
     if let Some(refusal) = unsupported_item(item) {
-        return Err(refusal);
+        return Err(refusal.into());
     }
     if resolved.is_some_and(|item| item.protocol().command.is_some()) {
         return Err(AcceptanceRefusal::Command);

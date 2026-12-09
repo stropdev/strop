@@ -532,17 +532,17 @@ impl Editor {
             }
         }
         let work = worker::Work {
-            ticket,
+            ticket: ticket.clone(),
             rope,
             cancel,
         };
-        let failed = match &self.analysis.worker {
-            Some(worker) => worker.analyze(work).err(),
-            None => Some(Box::new(work)),
+        let sent = match &self.analysis.worker {
+            Some(worker) => worker.analyze(work).is_ok(),
+            None => false,
         };
-        if let Some(work) = failed {
+        if !sent {
             self.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
-                ticket: work.ticket,
+                ticket,
                 outcome: Outcome::failed(
                     strop_core::worker::FailureKind::Disconnected,
                     "display analysis worker stopped",

@@ -11,6 +11,16 @@ use strop_grammar::MatchCancelled;
 use strop_syntax::languages::LanguageId;
 use strop_syntax::{HighlightError, Highlighter, IndentGuides};
 
+/// The actor has stopped; the work it was sent is gone with the message.
+pub(crate) struct Disconnected;
+
+impl<T> From<mpsc::SendError<T>> for Disconnected {
+    fn from(error: mpsc::SendError<T>) -> Self {
+        let mpsc::SendError(_unsent) = error;
+        Self
+    }
+}
+
 pub(crate) struct Work {
     pub ticket: Ticket<AnalysisKey>,
     pub rope: ropey::Rope,
@@ -194,21 +204,21 @@ impl Worker {
                                         "worker layouts belong to their frozen rope"
                                     );
                                     let guides = if key.guides {
-                                        if !slot.guides.as_ref().is_some_and(
-                                            |(revision, tab, _)| {
+                                        let kept =
+                                            slot.guides.take().filter(|(revision, tab, _)| {
                                                 *revision == key.revision && *tab == key.tab
-                                            },
-                                        ) {
-                                            let index =
+                                            });
+                                        let entry = match kept {
+                                            Some(entry) => entry,
+                                            None => (
+                                                key.revision,
+                                                key.tab,
                                                 IndentGuides::build(&work.rope, key.tab, cancelled)
-                                                    .ok_or(HighlightError::Cancelled)?;
-                                            slot.guides = Some((key.revision, key.tab, index));
-                                        }
-                                        match &slot.guides {
-                                            Some((_, _, index)) => index
-                                                .frame(first_line, last_line, key.left, key.right),
-                                            None => unreachable!("guide index installed above"),
-                                        }
+                                                    .ok_or(HighlightError::Cancelled)?,
+                                            ),
+                                        };
+                                        let (_, _, index) = slot.guides.insert(entry);
+                                        index.frame(first_line, last_line, key.left, key.right)
                                     } else {
                                         strop_syntax::GuideFrame::default()
                                     };
@@ -311,29 +321,20 @@ impl Worker {
             })?;
         Ok(Self { sender })
     }
-    pub fn analyze(&self, work: Work) -> Result<(), Box<Work>> {
+    pub fn analyze(&self, work: Work) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Analyze(work))
-            .map_err(|error| match error.0 {
-                Message::Analyze(work) => Box::new(work),
-                _ => unreachable!("sent an analysis request"),
-            })
+            .map_err(Disconnected::from)
     }
-    pub fn match_work(&self, work: MatchWork) -> Result<(), Box<MatchWork>> {
+    pub fn match_work(&self, work: MatchWork) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Match(work))
-            .map_err(|error| match error.0 {
-                Message::Match(work) => Box::new(work),
-                _ => unreachable!("sent a match request"),
-            })
+            .map_err(Disconnected::from)
     }
-    pub fn syntax(&self, job: SyntaxJob) -> Result<(), SyntaxJob> {
+    pub fn syntax(&self, job: SyntaxJob) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Syntax(job))
-            .map_err(|error| match error.0 {
-                Message::Syntax(job) => job,
-                _ => unreachable!("sent a syntax job"),
-            })
+            .map_err(Disconnected::from)
     }
     pub fn edits(&self, target: AnalysisTarget, edits: Vec<strop_core::Change>) -> bool {
         self.sender.send(Message::Edits(target, edits)).is_ok()

@@ -108,6 +108,31 @@ pub(super) enum CompletionPayload {
     },
 }
 impl CompletionPayload {
+    /// The `(state, explanation)` a settled provider reports. Only the two
+    /// provider payloads settle a provider; the others say what they are.
+    pub fn provider_status(&self) -> (&'static str, &str) {
+        match self {
+            Self::Words { outcome, .. } => match outcome {
+                Outcome::Success(words) if words.items.is_empty() => {
+                    ("empty", "no matching source words")
+                }
+                Outcome::Success(_) => ("ready", "current source words"),
+                Outcome::Failed { failure, .. } => ("failed", failure.message.as_str()),
+                Outcome::Cancelled(_) => ("cancelled", "query cancelled"),
+            },
+            Self::Language(outcome) => match outcome {
+                Outcome::Success(language) if language.items.items.is_empty() => {
+                    ("empty", "no language completions")
+                }
+                Outcome::Success(_) => ("ready", "language service"),
+                Outcome::Failed { failure, .. } => ("failed", failure.message.as_str()),
+                Outcome::Cancelled(_) => ("cancelled", "query cancelled"),
+            },
+            Self::Resolved { .. } => ("ready", "item resolved"),
+            Self::Documentation { .. } => ("ready", "documentation"),
+            Self::Acceptance { .. } => ("ready", "acceptance prepared"),
+        }
+    }
     pub fn slot(&self) -> usize {
         match self {
             Self::Words { .. } => 0,

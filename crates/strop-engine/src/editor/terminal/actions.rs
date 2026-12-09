@@ -3,6 +3,7 @@ use crate::editor::feedback::{
     FeedbackEvent, FeedbackKind, FeedbackOwner, FeedbackSeverity, TerminalFeedbackPhase,
     TypedAction,
 };
+use strop_terminal::model::Ended;
 
 /// Terminal operations carry their resource identity into the picker and are
 /// checked again after the picker closes. None of these values contains child
@@ -178,9 +179,9 @@ impl Editor {
             return;
         };
 
-        if !phase.live() {
-            let (severity, summary, detail) = match &phase {
-                Phase::Exited {
+        if let Some(ended) = phase.ended() {
+            let (severity, summary, detail) = match ended {
+                Ended::Exited {
                     code: Some(0),
                     signal: None,
                 } => (
@@ -188,19 +189,18 @@ impl Editor {
                     format!("terminal #{} exited 0", session.get()),
                     "Output retained; New terminal is always an explicit launch.".into(),
                 ),
-                Phase::Exited { code, signal } => (
+                Ended::Exited { code, signal } => (
                     FeedbackSeverity::Warning,
                     format!("terminal #{} ended", session.get()),
                     format!(
                         "Exit code {code:?}, signal {signal:?}; output retained at {launch}."
                     ),
                 ),
-                Phase::Failed(_) => (
+                Ended::Failed(_) => (
                     FeedbackSeverity::Failure,
                     format!("terminal #{} failed", session.get()),
                     format!("Terminal process failed in {launch}; launch details retained without command or child payloads."),
                 ),
-                _ => unreachable!(),
             };
             record_terminal(
                 self,
