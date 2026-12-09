@@ -20,11 +20,11 @@ pub fn decode_path(text: &str) -> Result<PathBuf, AddressError> {
     while i < bytes.len() {
         let byte = bytes[i];
         if byte == b'%' {
-            let high = bytes.get(i + 1).copied().filter(|b| b.is_ascii_hexdigit());
-            let low = bytes.get(i + 2).copied().filter(|b| b.is_ascii_hexdigit());
+            let high = bytes.get(i + 1).copied().and_then(hex_value);
+            let low = bytes.get(i + 2).copied().and_then(hex_value);
             match (high, low) {
                 (Some(high), Some(low)) => {
-                    out.push((hex_value(high) << 4) | hex_value(low));
+                    out.push((high << 4) | low);
                     i += 3;
                 }
                 _ => return Err(AddressError::MalformedPercentEscape),
@@ -47,17 +47,13 @@ pub fn decode_path(text: &str) -> Result<PathBuf, AddressError> {
 /// Append the canonical URI spelling of native path bytes: only necessary
 /// percent escapes, everything the grammar allows stays raw.
 pub(crate) fn push_escaped(out: &mut String, bytes: &[u8]) {
-    use std::fmt::Write as _;
     for &byte in bytes {
         if is_raw_path_byte(byte) {
             out.push(byte as char);
         } else {
-            let _ = write!(
-                out,
-                "%{}{}",
-                HEX[(byte >> 4) as usize] as char,
-                HEX[(byte & 0x0F) as usize] as char
-            );
+            out.push('%');
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 0x0F) as usize] as char);
         }
     }
 }
@@ -70,13 +66,13 @@ pub fn encode_path(path: &std::path::Path) -> String {
     value
 }
 
-/// Caller checked `is_ascii_hexdigit`.
-pub(super) fn hex_value(byte: u8) -> u8 {
+/// The value of one hex digit, `None` for any other byte.
+pub(super) fn hex_value(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => byte - b'0',
-        b'a'..=b'f' => byte - b'a' + 10,
-        b'A'..=b'F' => byte - b'A' + 10,
-        _ => unreachable!("hex_value called on a non-hex byte"),
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
     }
 }
 
@@ -113,8 +109,9 @@ pub(super) fn is_raw_path_byte(byte: u8) -> bool {
 pub(super) fn strip_leading_slash(path: PathBuf) -> PathBuf {
     let bytes = path_bytes(&path);
     debug_assert_eq!(bytes.first(), Some(&b'/'));
-    let stripped = bytes[1..].to_vec();
-    bytes_to_path(stripped).expect("rebuilding a decoded path cannot fail")
+    let stripped = bytes.get(1..).unwrap_or_default().to_vec();
+    use std::os::unix::ffi::OsStringExt as _;
+    PathBuf::from(std::ffi::OsString::from_vec(stripped))
 }
 
 pub fn bytes_to_path(bytes: Vec<u8>) -> Result<PathBuf, AddressError> {

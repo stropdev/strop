@@ -20,3 +20,5 @@ serde_json = "1"
 [package.metadata.tauten]
 tier = "core"
 layer = "foundation"
+# A new third-party dependency is a reviewed change (TAU-T003, #524).
+allowed-deps = ["serde", "thiserror"]

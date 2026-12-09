@@ -51,7 +51,6 @@ impl RemoteEndpoint {
 
     /// The canonical authority spelling `ssh://[user@]host[:port]`.
     fn authority(&self) -> String {
-        use std::fmt::Write as _;
         let mut out = String::with_capacity("ssh://".len() + self.host.len() + 8);
         out.push_str("ssh://");
         if let Some(user) = &self.user {
@@ -66,7 +65,8 @@ impl RemoteEndpoint {
             out.push_str(&self.host);
         }
         if let Some(port) = self.port {
-            let _ = write!(out, ":{port}");
+            out.push(':');
+            out.push_str(&port.to_string());
         }
         out
     }
@@ -140,9 +140,12 @@ fn split_host(host_port: &str) -> Result<(String, Option<NonZeroU16>), AddressEr
         } else {
             return Err(AddressError::JunkAfterIpv6);
         };
-        let address: std::net::Ipv6Addr = inner.parse().map_err(|_| AddressError::InvalidIpv6 {
-            literal: inner.to_owned(),
-        })?;
+        let address: std::net::Ipv6Addr =
+            inner
+                .parse()
+                .map_err(|_malformed| AddressError::InvalidIpv6 {
+                    literal: inner.to_owned(),
+                })?;
         return Ok((address.to_string(), port));
     }
     if host_port.matches(':').count() > 1 {
@@ -158,9 +161,11 @@ fn split_host(host_port: &str) -> Result<(String, Option<NonZeroU16>), AddressEr
     // Digits-and-dots is IPv4-shaped: admit it only as a real address,
     // so `01.2.3.4` or `999.1.1.1` cannot reach getaddrinfo as an alias.
     if host.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-        let address: std::net::Ipv4Addr = host.parse().map_err(|_| AddressError::InvalidIpv4 {
-            literal: host.to_owned(),
-        })?;
+        let address: std::net::Ipv4Addr =
+            host.parse()
+                .map_err(|_malformed| AddressError::InvalidIpv4 {
+                    literal: host.to_owned(),
+                })?;
         return Ok((address.to_string(), port));
     }
     check_endpoint_token(host)?;
