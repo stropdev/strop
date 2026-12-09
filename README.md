@@ -67,8 +67,8 @@ Choose servers in `.strop/languages.toml`; a declaration never grants
 curl -fsSL https://strop.dev/install.sh | sh     # Linux and WSL, x86_64
 ```
 
-Already installed? `strop update` updates it in place. It downloads and
-checks the new version itself; curl and tar are not needed.
+Already installed? `strop update` updates it in place. It downloads with your system `curl` and
+`tar`, as the installer does, and checks the new version's sha256 itself.
 
 strop runs on Linux and WSL, x86_64. The older crates.io, Homebrew, Linux
 aarch64 and macOS releases can still be downloaded but get no new versions.

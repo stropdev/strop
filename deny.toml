@@ -11,9 +11,6 @@ all-features = true
 ignore = [
     # `paste`: a proc macro used by ratatui at compile time; no runtime code.
     { id = "RUSTSEC-2024-0436", reason = "proc macro inside ratatui, compile time only" },
-    # `number_prefix`: indicatif's byte formatting in the `strop update`
-    # progress bar; formats numbers, parses no input.
-    { id = "RUSTSEC-2025-0119", reason = "indicatif byte formatting for the updater's progress bar" },
 ]
 
 [licenses]

@@ -2,18 +2,19 @@
 //! channel identity from a private installation receipt (never path
 //! substrings), latest-release resolution through the generated release
 //! catalog, mandatory sha256 verification, staged write + atomic rename
-//! over self. Downloads use rustls, checksums use sha2, and extraction is
-//! constrained to the release archive's single-binary layout. Progress
-//! stages ride indicatif.
+//! over self. Downloads and extraction are done by the system `curl` and
+//! `tar` (so strop carries no TLS stack of its own); the checksum is
+//! verified here with sha2, and extraction is constrained to the release
+//! archive's single-binary layout, checked before anything is unpacked.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+const CONNECT_TIMEOUT_SECONDS: &str = "10";
+const REQUEST_TIMEOUT_SECONDS: &str = "120";
 const MAX_CATALOG_BYTES: u64 = 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 128 * 1024 * 1024;
 
@@ -229,23 +230,54 @@ fn target_triple(os: &str, arch: &str) -> Result<&'static str, String> {
     })
 }
 
-fn http_response(url: &str) -> Result<ureq::Response, String> {
-    ureq::AgentBuilder::new()
-        .timeout_connect(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT)
-        .build()
-        .get(url)
-        .call()
-        .map_err(|error| format!("download failed: {url}: {error}"))
+/// Run the system `program` with `arguments`, mapping a missing program or a
+/// failure to a message that names what the updater needs.
+fn run_tool(program: &str, arguments: &[&std::ffi::OsStr]) -> Result<Vec<u8>, String> {
+    let output = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| {
+            format!("strop update needs `{program}` on PATH (install.sh needs it too): {error}")
+        })?;
+    if !output.status.success() {
+        return Err(format!(
+            "{program} failed ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(output.stdout)
+}
+
+/// `curl` arguments for a bounded HTTPS-only fetch of `url`.
+fn curl_arguments<'a>(url: &'a str, limit: &'a str) -> Vec<&'a std::ffi::OsStr> {
+    [
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--location",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--connect-timeout",
+        CONNECT_TIMEOUT_SECONDS,
+        "--max-time",
+        REQUEST_TIMEOUT_SECONDS,
+        "--max-filesize",
+        limit,
+        url,
+    ]
+    .map(std::ffi::OsStr::new)
+    .to_vec()
 }
 
 fn http_get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
-    let mut body = Vec::new();
-    http_response(url)?
-        .into_reader()
-        .take(limit + 1)
-        .read_to_end(&mut body)
-        .map_err(|error| format!("read download: {url}: {error}"))?;
+    let limit_text = limit.to_string();
+    let body = run_tool("curl", &curl_arguments(url, &limit_text))
+        .map_err(|error| format!("download failed: {url}: {error}"))?;
     if body.len() as u64 > limit {
         return Err(format!("download exceeds {limit} bytes: {url}"));
     }
@@ -253,19 +285,17 @@ fn http_get(url: &str, limit: u64) -> Result<Vec<u8>, String> {
 }
 
 fn download_to(url: &str, dest: &Path, limit: u64) -> Result<(), String> {
-    let mut output = std::fs::File::create(dest)
-        .map_err(|error| format!("create download {}: {error}", dest.display()))?;
-    let copied = std::io::copy(
-        &mut http_response(url)?.into_reader().take(limit + 1),
-        &mut output,
-    )
-    .map_err(|error| format!("download failed: {url}: {error}"))?;
-    if copied > limit {
+    let limit_text = limit.to_string();
+    let mut arguments = curl_arguments(url, &limit_text);
+    arguments.splice(0..0, [std::ffi::OsStr::new("--output"), dest.as_os_str()]);
+    run_tool("curl", &arguments).map_err(|error| format!("download failed: {url}: {error}"))?;
+    let size = std::fs::metadata(dest)
+        .map_err(|error| format!("download {}: {error}", dest.display()))?
+        .len();
+    if size > limit {
         return Err(format!("download exceeds {limit} bytes: {url}"));
     }
-    output
-        .sync_all()
-        .map_err(|error| format!("sync download {}: {error}", dest.display()))
+    Ok(())
 }
 
 fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
@@ -288,6 +318,9 @@ fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Unpack the release archive with the system `tar`, but only after its
+/// listing is exactly the package directory and its `strop` regular file:
+/// no other path, no link, no device.
 fn extract_archive(
     archive_path: &Path,
     destination: &Path,
@@ -295,72 +328,58 @@ fn extract_archive(
     triple: &str,
 ) -> Result<PathBuf, String> {
     let package = format!("strop-{version}-{triple}");
-    let package_path = Path::new(&package);
-    let binary_path = package_path.join("strop");
-    let archive_file = std::fs::File::open(archive_path)
-        .map_err(|error| format!("open downloaded archive: {error}"))?;
-    let decoder = flate2::read::GzDecoder::new(archive_file);
-    let mut archive = tar::Archive::new(decoder);
-    let entries = archive
-        .entries()
-        .map_err(|error| format!("read release archive: {error}"))?;
+    let binary_name = format!("{package}/strop");
+    let archive = archive_path.as_os_str();
+    let list = |verbose: bool| -> Result<String, String> {
+        let flags = std::ffi::OsStr::new(if verbose { "-tvzf" } else { "-tzf" });
+        let listing = run_tool("tar", &[flags, archive])
+            .map_err(|error| format!("read release archive: {error}"))?;
+        String::from_utf8(listing)
+            .map_err(|error| format!("release archive has a non-UTF-8 path: {error}"))
+    };
+    let names = list(false)?;
+    // The verbose listing starts every line with the entry's type letter.
+    let kinds = list(true)?;
     let mut found_binary = false;
-
-    for entry in entries {
-        let mut entry = entry.map_err(|error| format!("read release archive: {error}"))?;
-        let path = entry
-            .path()
-            .map_err(|error| format!("release archive path: {error}"))?
-            .into_owned();
-        if path == package_path {
-            if !entry.header().entry_type().is_dir() {
+    for (name, kind) in names.lines().zip(kinds.lines()) {
+        let kind = kind.chars().next();
+        if name.trim_end_matches('/') == package {
+            if kind != Some('d') {
                 return Err("release archive package entry is not a directory".into());
             }
-        } else if path == binary_path {
-            if !entry.header().entry_type().is_file() || found_binary {
+        } else if name == binary_name {
+            if kind != Some('-') || found_binary {
                 return Err("release archive has an invalid or duplicate binary entry".into());
             }
             found_binary = true;
         } else {
-            return Err(format!(
-                "release archive has unexpected path: {}",
-                path.display()
-            ));
-        }
-        if !entry
-            .unpack_in(destination)
-            .map_err(|error| format!("extract {}: {error}", path.display()))?
-        {
-            return Err(format!("refusing archive path: {}", path.display()));
+            return Err(format!("release archive has unexpected path: {name}"));
         }
     }
-
+    if names.lines().count() != kinds.lines().count() {
+        return Err("release archive listing is inconsistent".into());
+    }
     if !found_binary {
-        return Err(format!(
-            "release archive is missing {}",
-            binary_path.display()
-        ));
+        return Err(format!("release archive is missing {binary_name}"));
     }
-    Ok(destination.join(binary_path))
+    run_tool(
+        "tar",
+        &[
+            std::ffi::OsStr::new("-xzf"),
+            archive,
+            std::ffi::OsStr::new("--no-same-owner"),
+            std::ffi::OsStr::new("-C"),
+            destination.as_os_str(),
+        ],
+    )
+    .map_err(|error| format!("extract release archive: {error}"))?;
+    Ok(destination.join(binary_name))
 }
 
-fn stage(label: &str) -> indicatif::ProgressBar {
-    let pb = indicatif::ProgressBar::new_spinner();
-    pb.set_style(
-        indicatif::ProgressStyle::with_template("  {spinner:.cyan} {msg}")
-            .unwrap_or_else(|_| indicatif::ProgressStyle::default_spinner()),
-    );
-    pb.set_message(label.to_string());
-    pb.enable_steady_tick(std::time::Duration::from_millis(80));
-    pb
-}
-
-fn done(pb: &indicatif::ProgressBar, label: &str) {
-    pb.set_style(
-        indicatif::ProgressStyle::with_template("  {msg}")
-            .unwrap_or_else(|_| indicatif::ProgressStyle::default_spinner()),
-    );
-    pb.finish_with_message(format!("✓ {label}"));
+/// One progress line per stage; the work is short and the output is plain
+/// so it reads the same in a script log.
+fn stage(label: &str) {
+    println!("  {label}");
 }
 
 /// `strop update [--check]`.
@@ -391,10 +410,10 @@ pub fn update(check_only: bool) -> Result<(), String> {
     }
 
     let triple = target_triple(std::env::consts::OS, std::env::consts::ARCH)?;
-    let pb = stage("resolving release catalog…");
+    stage("resolving release catalog…");
     let body = http_get(CATALOG_URL, MAX_CATALOG_BYTES)?;
     let catalog = Catalog::parse(&body)?;
-    done(&pb, &format!("latest is {}", catalog.tag));
+    stage(&format!("latest is {}", catalog.tag));
 
     if !is_newer(&catalog.version) {
         println!("strop {current} is current");
@@ -419,19 +438,17 @@ pub fn update(check_only: bool) -> Result<(), String> {
         .map_err(|error| format!("private update staging: {error}"))?;
     let tmp = staging.path();
 
-    let pb = stage(&format!("downloading {archive}…"));
+    stage(&format!("downloading {archive}…"));
     let archive_path = tmp.join(&archive);
     download_to(&artifact.url, &archive_path, MAX_ARCHIVE_BYTES)?;
-    let pb2 = stage("verifying checksum…");
+    stage("verifying checksum…");
     verify_sha256(&archive_path, &artifact.sha256)?;
-    done(&pb, &format!("downloaded {archive}"));
-    done(&pb2, "checksum verified");
+    stage("checksum verified");
 
-    let pb = stage("extracting…");
+    stage("extracting…");
     let new_bin = extract_archive(&archive_path, tmp, &catalog.version, triple)?;
-    done(&pb, "extracted");
 
-    let pb = stage("installing over current binary…");
+    stage("installing over current binary…");
     // staged write + atomic rename over self (rootle 0017)
     let parent = exe.parent().ok_or("executable has no parent directory")?;
     let mut staged =
@@ -464,7 +481,7 @@ pub fn update(check_only: bool) -> Result<(), String> {
     if let Err(error) = refreshed.write(parent) {
         eprintln!("warning: installed, but could not refresh the installation receipt: {error}");
     }
-    done(&pb, &format!("installed to {}", exe.display()));
+    stage(&format!("installed to {}", exe.display()));
 
     println!("strop {current} → {}", catalog.version);
     Ok(())
@@ -633,20 +650,40 @@ fn digest_mismatch_is_rejected() {
 }
 
 #[cfg(test)]
-fn write_test_archive(path: &Path, entry_path: &str, entry_type: tar::EntryType, contents: &[u8]) {
-    let file = std::fs::File::create(path).expect("archive file");
-    let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
-    let mut builder = tar::Builder::new(encoder);
-    let mut header = tar::Header::new_gnu();
-    header.set_entry_type(entry_type);
-    header.set_mode(0o755);
-    header.set_size(contents.len() as u64);
-    header.set_cksum();
-    builder
-        .append_data(&mut header, entry_path, contents)
-        .expect("archive entry");
-    let encoder = builder.into_inner().expect("finish tar");
-    encoder.finish().expect("finish gzip");
+enum Entry {
+    File(&'static [u8]),
+    Symlink,
+}
+
+/// A `.tar.gz` with one package directory holding one `strop` entry, written
+/// by the system `tar` (the same tool the updater runs).
+#[cfg(test)]
+fn write_test_archive(path: &Path, package: &str, entry: Entry) {
+    let staging = tempfile::tempdir().expect("archive staging");
+    let directory = staging.path().join(package);
+    std::fs::create_dir(&directory).expect("package directory");
+    match entry {
+        Entry::File(contents) => {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::write(directory.join("strop"), contents).expect("binary entry");
+            std::fs::set_permissions(
+                directory.join("strop"),
+                std::fs::Permissions::from_mode(0o755),
+            )
+            .expect("binary mode");
+        }
+        Entry::Symlink => std::os::unix::fs::symlink("/etc/passwd", directory.join("strop"))
+            .expect("symlink entry"),
+    }
+    let status = Command::new("tar")
+        .arg("-czf")
+        .arg(path)
+        .arg("-C")
+        .arg(staging.path())
+        .arg(package)
+        .status()
+        .expect("tar runs");
+    assert!(status.success());
 }
 
 #[cfg(test)]
@@ -654,22 +691,12 @@ fn write_test_archive(path: &Path, entry_path: &str, entry_type: tar::EntryType,
 fn archive_layout_and_entry_types_are_enforced() {
     let dir = tempfile::tempdir().expect("tempdir");
     let archive = dir.path().join("release.tar.gz");
-    write_test_archive(
-        &archive,
-        "strop-9.9.9-other-target/strop",
-        tar::EntryType::Regular,
-        b"binary",
-    );
+    write_test_archive(&archive, "strop-9.9.9-other-target", Entry::File(b"binary"));
     let error = extract_archive(&archive, dir.path(), "9.9.9", "test-target")
         .expect_err("wrong package layout");
     assert!(error.contains("unexpected path"), "{error}");
 
-    write_test_archive(
-        &archive,
-        "strop-9.9.9-test-target/strop",
-        tar::EntryType::Symlink,
-        b"",
-    );
+    write_test_archive(&archive, "strop-9.9.9-test-target", Entry::Symlink);
     let error =
         extract_archive(&archive, dir.path(), "9.9.9", "test-target").expect_err("symlink binary");
     assert!(error.contains("invalid or duplicate binary"), "{error}");
@@ -677,16 +704,15 @@ fn archive_layout_and_entry_types_are_enforced() {
 
 #[cfg(test)]
 #[test]
-fn archive_extracts_binary_and_executable_permissions_in_process() {
+fn archive_extracts_binary_and_executable_permissions() {
     let dir = tempfile::tempdir().expect("tempdir");
     let archive = dir.path().join("release.tar.gz");
     let destination = dir.path().join("extracted");
     std::fs::create_dir(&destination).expect("destination");
     write_test_archive(
         &archive,
-        "strop-9.9.9-test-target/strop",
-        tar::EntryType::Regular,
-        b"new strop binary",
+        "strop-9.9.9-test-target",
+        Entry::File(b"new strop binary"),
     );
     let binary =
         extract_archive(&archive, &destination, "9.9.9", "test-target").expect("release extracts");
@@ -704,4 +730,21 @@ fn archive_extracts_binary_and_executable_permissions_in_process() {
             & 0o777,
         0o755
     );
+}
+
+#[cfg(test)]
+#[test]
+fn downloads_are_https_only_bounded_and_fail_on_http_errors() {
+    let arguments = curl_arguments("https://example.test/x", "1024");
+    let text: Vec<_> = arguments.iter().map(|a| a.to_string_lossy()).collect();
+    for required in [
+        "--fail",
+        "--proto",
+        "--proto-redir",
+        "=https",
+        "--max-filesize",
+    ] {
+        assert!(text.iter().any(|a| a == required), "{required}");
+    }
+    assert_eq!(text.last().map(|a| &**a), Some("https://example.test/x"));
 }
