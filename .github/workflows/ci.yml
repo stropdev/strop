@@ -53,11 +53,24 @@ jobs:
       - name: cargo tauten check --structure-only (workspace and strop-gui)
         run: .github/scripts/tauten-structure.sh
 
+  # Supply chain (#473): advisories, yanked crates, licences, bans and
+  # sources, per deny.toml. Fetches the advisory database, so a new advisory
+  # against a locked crate fails here until it is updated or ignored with a
+  # reason.
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+
   # The required status check on `main` (branch protection names `gate`):
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, windows-gui, tauten]
+    needs: [test, ssh-pythonfree, windows-gui, tauten, deny]
     if: always()
     steps:
       - name: Every lane is green
@@ -66,3 +79,4 @@ jobs:
           test "${{ needs.ssh-pythonfree.result }}" = success
           test "${{ needs.windows-gui.result }}" = success
           test "${{ needs.tauten.result }}" = success
+          test "${{ needs.deny.result }}" = success
