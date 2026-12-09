@@ -129,6 +129,8 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   Timing budgets are measurements, not gates: `package` reports a missed
   budget and goes on, and the release ships when it is better overall than
   the previous one at about p90, measured on the same machine at the same load.
+  `package` also records `size-by-crate.txt` and `native-build-times.txt` in the
+  qualified directory (advisory, [#462](https://github.com/stropdev/strop/issues/462)).
 
 ## Release gates
 

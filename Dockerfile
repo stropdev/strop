@@ -97,10 +97,23 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     && cargo build --release --locked -p strop-editor \
     && install -D -m755 /cache/target/release/strop /app/target/release/strop \
     && install -D -m755 /cache/target/release/strop-dev /app/target/release/strop-dev \
+    && install -D -m755 /cache/target/release/strop /app/target/release/strop.unstripped \
     && strip /app/target/release/strop /app/target/release/strop-dev \
     && ! readelf -d /app/target/release/strop | grep -q NEEDED \
     && file /app/target/release/strop | grep -qE "static-pie linked|statically linked" \
     && echo "static: ok"
+
+# Release measurements (#462), never a gate: binary size by crate from the
+# unstripped binary of the release stage, and the cold build time of each
+# native step from a build with no cache mounts and its own target directory.
+# The cold build is a measurement, not the shipped artifact.
+FROM release AS measure
+RUN apk add --no-cache python3
+COPY .github/scripts/binary-report.py /usr/local/bin/binary-report.py
+RUN find crates docs -type f -exec touch {} + \
+    && CARGO_TARGET_DIR=/cold-target cargo build --release --locked -p strop-editor --timings \
+    && cp /cold-target/cargo-timings/cargo-timing.html /app/cargo-timing.html \
+    && rm -rf /cold-target
 
 # Shipping image: just the binary.
 FROM scratch AS ship

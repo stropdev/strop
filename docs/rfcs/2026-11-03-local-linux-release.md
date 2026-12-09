@@ -85,6 +85,20 @@ same scenarios, interleaved, and ships when the new one is better overall at
 about p90. Correctness gates (checksum, static link, version, headless parse,
 `qualify`) still block.
 
+*2026-12-09 ([#462](https://github.com/stropdev/strop/issues/462)):*
+`package` records two measurements next to the tarball, in the qualified
+directory: `size-by-crate.txt` (the bytes of the unstripped binary by owning
+crate from `nm`, with the tree-sitter runtime and grammar tables as their own
+row, then the sections from `size -A`) and `native-build-times.txt` (the cold
+build, with no cache mounts, of `libgit2-sys`, `strop-terminal` and
+`strop-syntax`: compile and run of the build script and compile of the crate,
+from `cargo --timings`, then the slowest build scripts). The unstripped
+`strop.unstripped` they were read from is kept there too. Cold times come from
+a separate cold build, not from the shipped one. They are advisory: neither
+file is in the bundle id, nothing publishes them, and no size or time gate
+fails a release. `.github/scripts/binary-report.py` makes both;
+`tests/binary-report.sh` checks the attribution on fixtures.
+
 ## Publication
 
 `.github/scripts/release-local.sh` implements `qualify`, `package`, `draft`,

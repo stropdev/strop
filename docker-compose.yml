@@ -76,6 +76,25 @@ services:
     volumes:
       - ${STROP_DIST:-./dist}:/dist
 
+  # #462: the measurements `release-local.sh package` records beside the
+  # tarball: size-by-crate.txt, native-build-times.txt and the unstripped
+  # binary. Advisory; nothing here fails a release.
+  measure:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: measure
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        python3 /usr/local/bin/binary-report.py size /app/target/release/strop.unstripped > /dist/size-by-crate.txt
+        python3 /usr/local/bin/binary-report.py times /app/cargo-timing.html > /dist/native-build-times.txt
+        install -m755 /app/target/release/strop.unstripped /dist/strop.unstripped
+    volumes:
+      - ${STROP_DIST:-./dist}:/dist
+
   # plans/0086: the Lean gate over the Charon/Aeneas translation of
   # crates/strop-kernel — regenerate proofs/Extracted and refuse drift,
   # lake build, axiom audit, calibration mutants. Pinned toolchain shared

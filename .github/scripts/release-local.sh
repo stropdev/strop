@@ -90,6 +90,7 @@ qualify() {
         exit 1
     fi
     sh tests/release-catalog.sh
+    sh tests/binary-report.sh
     sh tests/release-candidate.sh
     sh tests/install.sh
     docker compose run --build --rm test
@@ -114,6 +115,11 @@ package)
     STROP_DIST="$DIST" docker compose run --build --rm \
         -e "VERSION=$VERSION" -e "TARGET=$TARGET" release
     (cd "$DIST" && sha256sum -c "$ARCHIVE.sha256")
+    # Advisory measurements kept beside the tarball (#462): size by crate and
+    # cold native build times, plus the unstripped binary they came from.
+    # They are not part of the bundle id and nothing publishes them.
+    STROP_DIST="$DIST" docker compose run --build --rm measure
+    test -s "$DIST/size-by-crate.txt" && test -s "$DIST/native-build-times.txt"
 
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/strop-release-$VERSION.XXXXXX")
     trap 'rm -rf "$WORK"' EXIT HUP INT TERM
