@@ -1,0 +1,134 @@
+# Position holders
+
+## Purpose
+
+A **holder** is anything that remembers a place in a document's text for longer than one command: a selection, a mark, a jump record, an excerpt's span. After every committed change, one registry moves every holder of that document through the change's `EditMap`, each by a rule chosen from a closed list. A holder that the registry does not know cannot exist, so none can be forgotten.
+
+## Code
+
+| Layer | Target | Today |
+|---|---|---|
+| kernel | `strop-kernel::editmap` (points and spans; proved) and `strop-kernel::anchors` (marks, line marks, line sets, fragile spans; #512) | `editmap.rs`; the other rules are engine code |
+| engine | `strop-engine::editor::holders`: the registry, called once from `transact` | `sync_document_positions` (`editor/transact.rs:124-297`), `map_navigation_records` (`editor/jumps.rs:49-88`) and ten sites that map their own holders |
+
+## Interface
+
+```rust
+// strop-kernel::anchors (new in #512; `Point` and the spans are today's editmap functions)
+pub enum Rule {
+    Point,                        // editmap::map_position
+    Span { grow_at_end: bool },   // editmap::map_span
+    ClosedSpan,                   // editmap::map_span_closed
+    FragileSpan,                  // dropped when an edit overlaps it, else two Points
+    Mark,                         // a Point that goes with its line
+    LineMark,                     // (row, column): the row follows lines, the column stays
+    LineSet,                      // whole lines; one is dropped when its first byte goes
+    Dropped,                      // any edit of the document ends the holder
+}
+
+// strop-engine::editor::holders
+impl Editor {
+    /// Move every holder of `doc` through `map`. Called by `transact` and by nothing else.
+    fn remap(&mut self, doc: DocumentId, map: &EditMap);
+}
+```
+
+`remap` destructures the state it walks without `..`. A new field does not compile until `remap` says which rule it follows or that it holds no position. A holder stores its positions next to the `DocumentId` they refer to.
+
+## Rules
+
+Each rule is stated for one applied edit that replaced `start..old_end` with text ending at `new_end`. A map with several entries applies them in order, each in the coordinates it addressed. Over the entries of a validated batch this equals classifying the position once against the base text (`map_through_edits_composition`).
+
+| Rule | In words | Affinity |
+|---|---|---|
+| `Point` | Before the edit: stays. At or after `old_end`: shifts by the edit's length change. Inside the replaced range: goes to `start` | right: text inserted at the point lands before it |
+| `Span { grow_at_end }` | The start is a point with left affinity, so text inserted at the start lands inside. An end inside or at the end of the replaced range takes the whole replacement in. Text inserted exactly at the end is inside only when `grow_at_end` | start left; end by the flag |
+| `ClosedSpan` | The start is a `Point`. The end follows the last byte of the span, so text typed right after it stays outside; an empty span stays empty | start right; end left |
+| `FragileSpan` | If the edit overlaps the span (`start < span_end` and `old_end > span_start`), the span is dropped. Otherwise both ends move as `Point`s | right |
+| `Mark` | A `Point`, except that an edit which deletes the mark's whole line removes the mark | right |
+| `LineMark` | The row moves with lines inserted and deleted above it; a row inside a deleted range goes to the row where the range began. The column never changes and is clamped to the line when read | none: it is not a byte |
+| `LineSet` | Lines after the edit shift. A line whose first byte the edit removed, or which the edit joined to the line above, is dropped. The others measure their end again | per line |
+| `Dropped` | The holder is discarded, and its owner is told | none |
+
+Through a `Change::Snapshot` there are no entries: `Point`, `Mark` and both ends of every span go through the `SnapshotMap`; a `LineMark`'s row goes through it; `FragileSpan`, `LineSet` and `Dropped` holders are dropped.
+
+A selection set is merged after every remap, so cursors that met are one cursor (`strop_kernel::selections::merge`).
+
+## Holders
+
+Every holder on `main` at `51adeb18`. "In sync" means `sync_document_positions`; anything else is one of the sites the registry absorbs.
+
+| Holder | Declared at | Rule | today: moved at |
+|---|---|---|---|
+| Selections of every pane, in the current tab and in parked tabs | `editor/panes/mod.rs:34`, `editor/tabs/mod.rs:30` | `Point` per endpoint, then merge | in sync `:224-234`; also `cursor.rs:216`, `structural_indent.rs:451`, `collections/view_positions.rs:95` |
+| Marks `a` to `z` | `editor/mod.rs:210` | `Mark` | in sync `:195-208` |
+| Last Visual area (`gv`, `'<`, `'>`), last insert position (`gi`, `'^`) | `editor/mod.rs:218,220`; `visual/mod.rs:25`; `cursor.rs:12` | `LineMark` | in sync `:211-223`, only when the edited document is the current one |
+| Jump records: caret, anchor, extra selections, first visible line | `editor/jumps.rs:34` in `panes/mod.rs:43` | `Point` each (the visible line is stored as its start byte) | `jumps.rs:49-88` from sync `:141` |
+| Return points of surface, output, help, remote and folder documents | `editor/document/surfaces.rs`, `document/directory.rs:28` | `Point` each | same |
+| The search origin of the picker and of the retained search | `editor/picker/search.rs:20` | `Point` each | same |
+| Saved folder views | `editor/directory/mod.rs:25` | `Point` each | same |
+| A pane's first visible line | `editor/panes/mod.rs:35` | `LineMark` (row only) | not moved, only clamped at `prepare.rs:268`; moved by hand at `document/snapshot.rs:91-131` |
+| Excerpt source span | `editor/collections/mod.rs:50-51` | `Span { grow_at_end }`: true when the view wrote the edit or the edit does not start a line | in sync `:249-261` |
+| Excerpt hit anchors | `collections/mod.rs:55` | `Point` | in sync `:241-243` |
+| Excerpt match spans | `collections/mod.rs:65` | `FragileSpan` | in sync `:263-272` |
+| Excerpt geometry inside the view document, and the view's row counters | `collections/mod.rs:57-62,99` | `Span { grow_at_end: true }`; counters shift by the edit's row change | `collections/updates.rs:19-57` |
+| `:g` lines still to visit | `editor/ex/global.rs:34` | `LineSet` | `ex/global.rs:83-175` from sync `:283` |
+| Snippet tab stops | `editor/snippet.rs:20` | `Point` per end | `snippet.rs:117` from `cursor.rs:219`, `structural_indent.rs:454`, `snippet.rs:208`; not in sync |
+| Symbol scopes (the breadcrumb index) | `editor/symbols/scope.rs:44-53` | `ClosedSpan`; the index is dropped on a revision gap or past its work bound | `symbols/scope.rs:222-253` |
+| Word-completion journal windows | `editor/completion/words/journal.rs:31` | `Span { grow_at_end: true }`, merged; reset on a gap | `words/journal.rs:72-150` |
+| Interim syntax spans and indent rails | `editor/analysis/presentation.rs:35-47` | spans lose the replaced bytes (`strop_kernel::intervals::project`); rails are a `LineSet` | `analysis/presentation.rs:130,318` from sync `:284` |
+| Folder-draft rows | `editor/filesystem/draft/mod.rs:100` | rows spliced by each edit's row change | `filesystem/draft/geometry.rs:3-70` from sync `:130` |
+| Block insert rows and home cell | `editor/block.rs:10,17` | `LineMark` | not moved |
+| Where this Insert's typing began (`Ctrl-W`, `Ctrl-U` stop there) | `editor/insert/keys.rs:18` | `Point` | not moved, clamped when read |
+| The cursor `Q` planted | `editor/selecting.rs:32` | `Point` | not moved |
+| The prompt's origin pane; an occurrence session; a `:s///c` session; an open undo browser | `editor/cmdline/mod.rs:28`, `occurrence.rs`, `ex/substitute/confirm.rs`, `undo.rs:13` | `Dropped` on an edit they did not make | each checks a revision or is cancelled in `apply` (`transact.rs:53-59`) |
+
+The change list (`g;`, `g,`, `` `. ``) is not a holder: it is read from the history's nodes ([history.md](history.md)). **today:** it returns the recorded offsets unmoved by later steps (`history.rs:371-384`), and `` `. `` reads the oldest entry of a newest-first list (`cursor.rs:338`).
+
+## Derived state
+
+These hold positions computed from one revision of the text. They are keyed by that revision and dropped or rebuilt when it changes; they are not remapped and are not holders: diagnostics (`editor/diagnostics.rs:48,75`), blame gutters, the hunk snapshot, held Git line maps, completion targets, change plans and pending code actions, resolution keys, the analysis cache, the bracket-pair match, the symbol store, language-server request stamps, collection build hits, the retained search's rows. The line-layout cache keeps the lines before an edit and drops the rest (`strop-core/src/buffer/layout_cache.rs:89`). The syntax tree is edited through the same entries (`strop-syntax/src/lib.rs:209-238`) and dropped on a revision gap.
+
+A new cache follows this pattern. Remapping is for places the user chose.
+
+## Invariants
+
+| ID | Statement | Held by |
+|---|---|---|
+| `POS-1` | Every holder is moved by `remap`, and nothing else moves a holder | `type`: `remap` destructures without `..`, planned #495; `test`: the reachability test, planned #495; `gate`: a `grep` for the per-holder mapping calls listed under Holders is empty, planned #495 |
+| `POS-2` | Every holder names the document its positions refer to, and is moved only by that document's edits | `test`: planned #495 (edit document B while A holds each kind; A's holders do not move, B's do) |
+| `POS-3` | A `Point` follows its byte: outside every replaced range it is at the same byte afterwards; inside one it is at the range's start; it never leaves the text, and two points keep their order | `lean`: `map_position_spec`, `mapSpec_monotone`, `mapSpec_in_bounds`, `map_through_edits_monotone`; the byte half planned #510 (`EDIT-7`) |
+| `POS-4` | A `Span` stays ordered and inside the text; an edit inside it changes its length by the edit's length change, and an edit outside it does not; text at its end joins it only when the holder says so | `lean`: `map_span_spec`, `map_span_keeps_order`, `map_span_closed_spec`, `map_span_closed_keeps_order` |
+| `POS-5` | A `Mark` follows its byte, collapses to the start of a replaced range, and is removed with a wholly deleted line and in no other case | `lean`: planned #512; `test`: `editor/tests/keys_tests.rs::a_mark_follows_its_text`, `::a_mark_on_a_deleted_line_is_not_set_any_more`; the Neovim comparison's mark cases |
+| `POS-6` | A `LineMark` is on the same line of text after lines are inserted or deleted above it, including a line inserted at column 0 of its own row | `lean`: planned #512; `test`: `crates/strop/tests/differential/hand.rs` (the #454 witnesses), `editor/tests/keybinds_tests.rs::gv_reselects_and_gi_reinserts` |
+| `POS-7` | A `LineSet` visits exactly the lines that still begin where a marked line began; a line deleted or joined away is not visited | `lean`: planned #512; `test`: the `:g` cases of the Neovim comparison (`differential/ex.rs`) |
+| `POS-8` | A `FragileSpan` that survives covers the same bytes as before | `lean`: planned #512 |
+| `POS-9` | The row counters of a collection view equal the rows of its excerpts after every edit | `lean`: planned #512 (`collections/updates.rs:46,48`); `test`: the collection goldens |
+| `POS-10` | After any change a selection set is sorted, disjoint and in bounds, and its primary is one of its members | `lean`: `merge_sorted`, `merge_apart`, `merge_covers`, `merge_primary`; the remap glue planned #513 |
+| `POS-11` | A holder with the rule `Dropped` is never read after an edit it did not make | `test`: planned #495 (one case per holder in that row) |
+| `POS-12` | The word-completion journal's original positions invert its windows: a position outside every window maps back to the byte it came from | `lean`: planned #512 (`words/journal.rs:156-179`) |
+
+`POS-5` to `POS-9` and `POS-12` are the sentences #512 proves; `POS-10` is #513's.
+
+## Migration
+
+**today:** where the code does not yet follow the table. Each is closed by #495 unless another issue is named. A fix that changes what a user sees lands as its own small pull request with a Neovim comparison case, before the registry absorbs the site, as #454 did.
+
+| Gap | Where | Becomes |
+|---|---|---|
+| The hand-written list in `sync_document_positions`, and `map_navigation_records` | `editor/transact.rs:124-297`, `jumps.rs:49-88` | the body of `remap`, behaviour unchanged (first pull request of #495) |
+| Selections and snippet stops are also moved by the command that edits | `cursor.rs:198-221`, `structural_indent.rs:410-456`, `snippet.rs:203-210` | `remap` moves them; the command places its cursors afterwards (D-009). The indentation site's zero-width `Span` becomes `Point` plus an explicit landing |
+| The collection rebuild moves a view's marks, jumps, selections and first line itself, and skips the others | `collections/view_positions.rs:45-105` | a `Change::Snapshot` through `transact` |
+| A reload publishes one whole-file entry: points use the closure, excerpt spans use the entry and widen to the whole file, matches are dropped | `transact/capability.rs:28-38`, `editor/transact.rs:249-272` | every rule goes through the `SnapshotMap` (#497 step 4) |
+| `gv`, `gi`, snippet stops, block insert state, the Insert origin and the planted cursor carry no document | declarations above | each stores its `DocumentId` (`POS-2`) |
+| A `LineMark` on the row where a whole line is inserted at column 0 stays on that row, so the mark is one line above its text | `cursor.rs:36-43` | fixed to `POS-6`, with a comparison case |
+| A `Mark` is removed by any deletion that starts at column 0 and covers it, not only by a deletion of its whole line (`0dw` removes a mark inside the first word) | `editor/transact.rs:201` | fixed to `POS-5` before #512 states the theorem |
+| `` `. `` goes to the oldest change, and the change list is not moved by later edits | `cursor.rs:338`, `history.rs:371-384` | the newest; positions mapped through later steps |
+| A pane that is not active keeps its first visible line number when lines are added above | `panes/mod.rs:35` | `LineMark` |
+| Block insert rows, the Insert origin, the planted cursor are not moved | `block.rs`, `insert/keys.rs:18`, `selecting.rs:32` | registered with the rules above |
+
+Then #512 moves the rules that are still engine code into `strop-kernel::anchors`, one theorem and one mutant each: `Mark` (`transact.rs:196-208`), `LineMark` (`cursor.rs:36-43`), `LineSet` (`ex/global.rs:83-175`), `FragileSpan` (`transact.rs:263-272`), the view counters (`collections/updates.rs:46,48`) and the journal's inverse (`words/journal.rs:156-179`).
+
+## Out of scope
+
+Who owns language-server and analysis spans (they are listed here so that they are counted, and stay with their service). Changing any rule a user can observe beyond the gaps listed. Positions in the session file (guarded by a content hash; #503). Positions in other processes (a language server's view of the text).

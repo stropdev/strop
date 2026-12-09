@@ -10,6 +10,10 @@ Use [GitHub issues](https://github.com/stropdev/strop/issues) for work and [mile
 4. Only the maintainer accepts or rejects a design. A draft can be merged for discussion. Record the decision and rationale; a milestone assignment or a merged draft is not approval to implement. On replacement, link old and new records both ways. Amending a section does not supersede an entire RFC.
 5. Reference the issue in implementation PRs. Update `implementation` and the as-built note with the actual outcome. Use `Closes #N` only when the agreed work lands, and split remaining work into issues rather than keeping another roadmap here. See [Contributing](../../CONTRIBUTING.md).
 
+## RFC or spec
+
+An RFC records a decision and why it was made, and is not edited to follow the code. What a component must do today (its interface, rules, invariants and the test or theorem that holds each) is a [spec](../specs/README.md), edited in the same pull request as the code. A design choice inside a component is one dated line in the [decision log](../specs/decisions.md), not a new RFC. Write an RFC when the decision is one of those listed in step 1; otherwise change the spec.
+
 | Frontmatter | Meaning |
 |---|---|
 | `rfc`, `title`, `authors`, `created`, `updated` | Stable filename stem, decision title, contributors, drafting and last material revision dates. |
