@@ -13,9 +13,12 @@ on:
 permissions:
   contents: read
 
+# A pull request cancels its superseded runs. Every commit on main runs to
+# completion: merges land minutes apart, and a cancelled main run neither
+# verifies main nor saves the dependency caches pull requests restore.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The Compose `test` gate split into its lanes, one job each, so the
