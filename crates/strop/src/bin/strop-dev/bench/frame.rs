@@ -22,7 +22,7 @@ use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
 use super::{gen_source, Drive, Fixture, Op, SETTLE};
-use crate::editor::events::AppEvent;
+use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
 use crate::editor::{Editor, Surface};
 use crate::terminal::present;
@@ -205,7 +205,7 @@ pub(super) fn run() -> io::Result<()> {
         insert.try_time(|| {
             live.drive
                 .editor
-                .handle_app_event(AppEvent::EditorKey(Key::Char(c)));
+                .handle_app_event(Request::key(Key::Char(c)));
             live.drive.drain()?;
             live.frame()
         })?;

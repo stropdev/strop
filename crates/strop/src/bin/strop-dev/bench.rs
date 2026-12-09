@@ -18,7 +18,7 @@
 //! - Stress scenarios (picker streams, project replace, cancel/reopen,
 //!   stale-worker drops) need the async services, so they generate
 //!   deterministic fixtures in a tempdir and drive the SAME event loop
-//!   the headless driver uses: one `AppEvent` channel, the shared
+//!   the headless driver uses: one `Event` channel, the shared
 //!   handlers, `async_pending` as the settle barrier — no competing
 //!   editor loop, no sleeps for correctness.
 
@@ -42,7 +42,7 @@ use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_core::Buffer;
 
-use crate::editor::events::{AppEvent, EventSender, RecvTimeoutError};
+use crate::editor::events::{Event, EventSender, RecvTimeoutError, Request};
 use crate::editor::frontend::{Delivery, Driver, FrontendEffect, Step};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
@@ -143,7 +143,7 @@ impl Drop for Fixture {
 }
 
 /// The headless driver's loop (0006/0018) as a bench harness: one
-/// `AppEvent` channel via `connect_events`, the shared per-event
+/// `Event` channel via `connect_events`, the shared per-event
 /// handlers, fairness-bounded turns, and `async_pending` as the settle
 /// barrier. Stress scenarios measure the production engine/render
 /// path, not a parallel reimplementation.
@@ -173,14 +173,15 @@ impl Drive {
 
     /// One external event through the shared handler, then a
     /// fairness-bounded turn and a frame — the headless `input` step.
-    fn input(&mut self, event: AppEvent) -> io::Result<()> {
+    fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
+        let event = event.into();
         self.delivery.apply(&mut self.editor, event)?;
         self.drain()?;
         self.draw()
     }
 
     fn key(&mut self, key: Key) -> io::Result<()> {
-        self.input(AppEvent::EditorKey(key))
+        self.input(Request::key(key))
     }
 
     /// One fairness-bounded turn of queued events (EVENTS_PER_TURN /
@@ -453,7 +454,9 @@ fn bench_picker_100k() -> io::Result<()> {
     for _ in 0..3 {
         drive.editor.open_picker(strop_picker::Listing::Search);
         stream.try_time(|| {
-            drive.input(AppEvent::Paste("needle_hit_".into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                "needle_hit_".into(),
+            )))?;
             drive.settle(SETTLE)
         })?;
         picker_settled_ok(&drive)?;
@@ -496,13 +499,17 @@ fn bench_replace_project() -> io::Result<()> {
         )?;
         drive.editor.open_search(true);
         search.try_time(|| {
-            drive.input(AppEvent::Paste("needle_todo".into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                "needle_todo".into(),
+            )))?;
             drive.settle(SETTLE)
         })?;
         picker_settled_ok(&drive)?;
         review.try_time(|| {
             drive.key(Key::Tab)?;
-            drive.input(AppEvent::Paste("fixed_done".into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                "fixed_done".into(),
+            )))?;
             drive.key(Key::Enter)?;
             drive.settle(SETTLE)
         })?;
@@ -599,7 +606,9 @@ fn bench_drop_stale() -> io::Result<()> {
     for _ in 0..3 {
         drive.editor.open_picker(strop_picker::Listing::Search);
         prime.try_time(|| {
-            drive.input(AppEvent::Paste("needle_alpha".into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                "needle_alpha".into(),
+            )))?;
             // Consume until 10k items have landed; the rest of the 50k
             // is still in flight — that tail is what gets dropped.
             drive.wait_until(SETTLE, |e| {
@@ -615,7 +624,9 @@ fn bench_drop_stale() -> io::Result<()> {
             for _ in 0..5 {
                 drive.key(Key::Backspace)?;
             }
-            drive.input(AppEvent::Paste("beta".into()))?;
+            drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
+                "beta".into(),
+            )))?;
             drive.settle(SETTLE)
         })?;
         picker_settled_ok(&drive)?;

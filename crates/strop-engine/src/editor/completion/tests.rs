@@ -29,7 +29,7 @@ fn until(editor: &mut Editor, events: &events::EventReceiver, ready: impl Fn(&Ed
         match events.recv_timeout(wait) {
             Ok(event) => editor.handle_app_event(event),
             Err(events::RecvTimeoutError::Timeout) if editor.completion_retiring() => {
-                editor.handle_app_event(events::AppEvent::Completion)
+                editor.handle_app_event(events::Completion::CompletionWake)
             }
             Err(error) => panic!("completion worker stalled: {error}"),
         }
@@ -282,7 +282,7 @@ fn macro_completion_waits_for_its_query_and_acceptance_without_overtaking_escape
     // Deliver generated i,r,e,Ctrl-N, then attempt Ctrl-Y before any provider
     // publication. This schedule is independent of the native worker's speed.
     for _ in 0..5 {
-        editor.handle_app_event(events::AppEvent::ResumeInput);
+        editor.handle_app_event(events::Completion::ResumeInput);
     }
     until(&mut editor, &events, |editor| {
         !editor.resolution.pending()

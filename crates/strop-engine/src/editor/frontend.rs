@@ -36,7 +36,8 @@ pub enum Delivery {
 }
 
 impl Delivery {
-    pub fn apply(self, editor: &mut Editor, event: AppEvent) -> io::Result<()> {
+    pub fn apply(self, editor: &mut Editor, event: impl Into<Event>) -> io::Result<()> {
+        let event = event.into();
         match self {
             Self::Recorded => {
                 editor.recorded_action(Action::Event(event), editor.tape().sample_tick())
@@ -96,7 +97,7 @@ impl Turn<'_> {
                 Step::Finished
             });
         };
-        if let AppEvent::Resize { columns, rows } = event {
+        if let Event::Request(Request::Resize { columns, rows }) = event {
             self.driver.resize = Some((columns, rows));
         }
         self.delivery.apply(editor, event)?;
@@ -139,12 +140,12 @@ impl Driver {
     pub fn take_resize(&mut self) -> Option<(u16, u16)> {
         self.resize.take()
     }
-    pub fn wait_event(&self, wait: Duration) -> Result<AppEvent, RecvTimeoutError> {
+    pub fn wait_event(&self, wait: Duration) -> Result<Event, RecvTimeoutError> {
         self.app.recv_timeout(wait)
     }
     pub fn completion_wake(&mut self, editor: &mut Editor, delivery: Delivery) -> io::Result<()> {
         if editor.completion_retiring() {
-            delivery.apply(editor, AppEvent::Completion)?;
+            delivery.apply(editor, Completion::CompletionWake)?;
             self.redraw = true;
         }
         Ok(())

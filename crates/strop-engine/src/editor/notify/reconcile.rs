@@ -24,7 +24,7 @@ impl Editor {
         // The wake is not the observation: the bounded queue may hold a
         // settled refusal or coalesced overflow. Replay has no watcher
         // thread to refill it, so consume the same typed drain in both
-        // modes rather than guessing from AppEvent::Notify.
+        // modes rather than guessing from Completion::Notify.
         let (records, queue_rescan) = match self
             .tape
             .observe_owned("notify.drain", &(), || self.notify.queue.drain())

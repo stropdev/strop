@@ -60,7 +60,7 @@ struct QueueState {
 
 /// The bounded landing zone between the watcher thread and the event
 /// loop. Producers record state here, so
-/// the `AppEvent::Notify` wake hint may legally coalesce.
+/// the `Completion::Notify` wake hint may legally coalesce.
 pub(crate) struct NotifyQueue {
     state: Mutex<QueueState>,
 }

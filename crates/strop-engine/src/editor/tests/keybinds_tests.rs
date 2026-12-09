@@ -226,7 +226,7 @@ fn write_to_path_respects_overwrite_policy() {
 #[test]
 fn grep_respawns_reach_the_production_event_source() {
     // 0020 §2: connect_events + query edits — results must arrive
-    // through AppEvent (the 0.9.0 silent-drop regression), and a
+    // through Event (the 0.9.0 silent-drop regression), and a
     // stale generation's messages are ignored
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("hit.txt"), "needle here\n").unwrap();
@@ -260,7 +260,7 @@ fn grep_respawns_reach_the_production_event_source() {
             Err(crate::editor::events::RecvTimeoutError::Disconnected) => break,
         }
     }
-    assert!(saw_hit, "grep results arrived through AppEvent");
+    assert!(saw_hit, "grep results arrived through Event");
     assert!(done, "the stream completed");
     // a superseded request's messages are dropped at the handler
     let before = e.picker.as_ref().unwrap().picker.rows.len();
@@ -271,7 +271,7 @@ fn grep_respawns_reach_the_production_event_source() {
             cwd: e.cwd.clone(),
         },
     };
-    e.handle_app_event(crate::editor::events::AppEvent::Picker(
+    e.handle_app_event(crate::editor::events::Completion::Picker(
         crate::editor::picker::PickerEvent {
             ticket: stale,
             msg: strop_picker::PickerMsg::Items(

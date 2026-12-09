@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn ctrl_l_clears_then_repaints_unchanged_text() {
-        use crate::editor::{events::AppEvent, frontend::Delivery, Editor};
+        use crate::editor::{events::Request, frontend::Delivery, Editor};
         use crate::terminal::{event_output, TerminalEffects};
         use strop_core::{frontend_input::Key, Buffer};
         let writes = Writes::default();
@@ -155,7 +155,7 @@ mod tests {
         effects.paint(&mut editor, &mut terminal).unwrap();
         writes.0.borrow_mut().clear();
         Delivery::Recorded
-            .apply(&mut editor, AppEvent::EditorKey(Key::CtrlL))
+            .apply(&mut editor, Request::key(Key::CtrlL))
             .unwrap();
         event_output(terminal.backend_mut(), &mut editor, &mut effects).unwrap();
         effects.paint(&mut editor, &mut terminal).unwrap();

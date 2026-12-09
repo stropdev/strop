@@ -290,7 +290,7 @@ impl Editor {
     ) -> strop_picker::SourceSink {
         strop_picker::SourceSink::new(move |msg| {
             let blocking = matches!(msg, PickerMsg::Items(_));
-            let event = super::events::AppEvent::Picker(PickerEvent {
+            let event = super::events::Completion::Picker(PickerEvent {
                 ticket: ticket.clone(),
                 msg,
             });
@@ -326,7 +326,7 @@ impl Editor {
         if let Some(glue) = &mut self.picker {
             if let Some((ticket, rx)) = glue.rx.take() {
                 if let Err(error) = drain::forward_picker_stream(rx, ticket.clone(), tx.clone()) {
-                    let _ = tx.send(super::events::AppEvent::Picker(PickerEvent {
+                    let _ = tx.send(super::events::Completion::Picker(PickerEvent {
                         ticket,
                         msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
                             strop_core::worker::FailureKind::ThreadStart,

@@ -1,5 +1,5 @@
 use super::{ClipboardSource, FailureKind, Outcome};
-use crate::editor::{events::AppEvent, Editor};
+use crate::editor::{events::Completion, Editor};
 use std::{thread, time::Duration};
 use strop_core::Buffer;
 
@@ -35,7 +35,7 @@ fn paste(editor: &mut Editor, keys: &str) {
         .unwrap()
         .recv_timeout(Duration::from_secs(5))
         .expect("clipboard worker replies");
-    editor.handle_app_event(AppEvent::Clipboard(result));
+    editor.handle_app_event(Completion::Clipboard(result));
 }
 
 #[test]

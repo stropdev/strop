@@ -521,7 +521,7 @@ fn terminal_below(editor: &mut Editor) {
 fn ctrl_key(editor: &mut Editor, ch: char) {
     use strop_core::frontend_input::{Input, KeyCode, KeyEvent, Modifiers};
     let code = KeyCode::Char(ch);
-    editor.handle_app_event(strop_engine::editor::events::AppEvent::Input(Input::Key(
+    editor.handle_app_event(strop_engine::editor::events::Request::Input(Input::Key(
         KeyEvent {
             code,
             modifiers: Modifiers {

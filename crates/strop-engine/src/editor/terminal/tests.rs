@@ -355,9 +355,12 @@ fn private_terminal_command_paste_is_classified_before_action_capture() {
     editor.feed_text(":termi");
     editor
         .recorded_action(
-            Action::Event(crate::editor::events::AppEvent::Input(Input::Paste(
-                "nal printf PRIVATE-COMMAND".into(),
-            ))),
+            Action::Event(
+                crate::editor::events::Request::Input(Input::Paste(
+                    "nal printf PRIVATE-COMMAND".into(),
+                ))
+                .into(),
+            ),
             tape.now(),
         )
         .unwrap();

@@ -2,7 +2,7 @@
 //! loaded in the background go when the collection does, unless the user
 //! looked at them, edited them, or they were open already.
 use super::*;
-use crate::editor::events::AppEvent;
+use crate::editor::events::Request;
 use crate::editor::trace::drive::Action;
 use std::path::{Path, PathBuf};
 use strop_core::frontend_input::{notation, Input, Key};
@@ -11,13 +11,13 @@ use strop_core::frontend_input::{notation, Input, Key};
 /// (where a loaned file on screen is taken), as the terminal runs them.
 fn keys(e: &mut Editor, text: &str) {
     for key in notation::parse(text) {
-        e.apply_recorded(Action::Event(AppEvent::Input(Input::Key(key))))
+        e.apply_recorded(Action::Event(Request::Input(Input::Key(key)).into()))
             .unwrap();
     }
 }
 
 fn turn(e: &mut Editor, key: Key) {
-    e.apply_recorded(Action::Event(AppEvent::EditorKey(key)))
+    e.apply_recorded(Action::Event(Request::key(key).into()))
         .unwrap();
 }
 

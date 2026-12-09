@@ -14,13 +14,13 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
     let queued = Instant::now();
     drive
         .sender
-        .send(AppEvent::EditorKey(key))
+        .send(Request::key(key))
         .map_err(|_| io::Error::other("benchmark input queue refused its event"))?;
     loop {
         let event = drive.driver.wait_event(SETTLE).map_err(|error| {
             io::Error::other(format!("benchmark input did not arrive: {error}"))
         })?;
-        let input = matches!(event, AppEvent::EditorKey(_));
+        let input = matches!(event, Event::Request(Request::Input(_)));
         let consumed = Instant::now();
         drive.editor.handle_app_event(event);
         let dispatched = Instant::now();

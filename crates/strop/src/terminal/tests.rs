@@ -1,5 +1,5 @@
 use super::*;
-use crate::editor::events::{channel, AppEvent};
+use crate::editor::events::{channel, Request};
 use strop_core::{
     frontend_input::{notation, Input},
     Buffer,
@@ -21,7 +21,7 @@ fn copying_a_permalink_writes_one_osc52_request() {
     let mut out = present::output(Vec::new());
     for key in notation::parse(" gy") {
         Delivery::Recorded
-            .apply(&mut editor, AppEvent::Input(Input::Key(key)))
+            .apply(&mut editor, Request::Input(Input::Key(key)))
             .unwrap();
         event_output(&mut out, &mut editor, &mut effects).unwrap();
     }
@@ -37,7 +37,7 @@ fn a_single_turn_flushes_release_yank_and_capture_in_order() {
     let (_app, rx) = channel();
     let (input, keys) = channel();
     for key in notation::parse(":set mouse=<cr>\"+yy:set mouse=a<cr>") {
-        input.send(AppEvent::Input(Input::Key(key))).unwrap();
+        input.send(Request::Input(Input::Key(key))).unwrap();
     }
     let mut driver = Driver::new(rx, Some(keys));
     let mut captured = TerminalEffects {

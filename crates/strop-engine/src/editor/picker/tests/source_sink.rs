@@ -1,7 +1,7 @@
 #![cfg(strop_loom)]
 
 use super::super::*;
-use crate::editor::events::{AppEvent, TryRecvError, MAX_SEMANTIC_EVENTS};
+use crate::editor::events::{Completion, Event, Request, TryRecvError, MAX_SEMANTIC_EVENTS};
 use strop_core::worker::{Outcome, Ticket, WorkerId};
 use strop_picker::PickerMsg;
 
@@ -20,9 +20,9 @@ fn loom_source_sink_finished_survives_a_full_lane() {
         let (tx, rx) = crate::editor::events::channel();
         let sink = Editor::app_source_sink(tx.clone(), ticket.clone());
         for _ in 0..MAX_SEMANTIC_EVENTS {
-            tx.send(AppEvent::QuitIntent).unwrap();
+            tx.send(Request::Quit).unwrap();
         }
-        assert!(tx.send(AppEvent::QuitIntent).is_err());
+        assert!(tx.send(Request::Quit).is_err());
 
         let producer =
             loom::thread::spawn(move || sink.send(PickerMsg::Finished(Outcome::Success(()))));
@@ -31,8 +31,8 @@ fn loom_source_sink_finished_survives_a_full_lane() {
         let mut finished = None;
         loop {
             match rx.try_recv() {
-                Ok(AppEvent::QuitIntent) => quit_events += 1,
-                Ok(AppEvent::Picker(event)) => finished = Some(event),
+                Ok(Request::Quit) => quit_events += 1,
+                Ok(Completion::Picker(event)) => finished = Some(event),
                 Ok(_) => panic!("unexpected event"),
                 Err(TryRecvError::Empty) => loom::thread::yield_now(),
                 Err(TryRecvError::Disconnected) => break,

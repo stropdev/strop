@@ -1,4 +1,4 @@
-//! Correlated picker ranking: native CPU actors publish through the same AppEvent
+//! Correlated picker ranking: native CPU actors publish through the same Event
 //! and replay boundary as every other service. No scoring occurs on an input key.
 use super::{Editor, PickerId};
 use std::collections::HashSet;

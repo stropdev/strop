@@ -2,7 +2,7 @@
 //! through injected LspEvents like the live wire delivers them.
 
 use super::*;
-use crate::editor::events::AppEvent;
+use crate::editor::events::Completion;
 use crate::editor::Editor;
 use std::path::PathBuf;
 use strop_core::id::LineIndex;
@@ -79,7 +79,7 @@ fn invalid_mutation_coordinates_do_not_clamp_into_valid_text() {
         let (mut editor, document) = file_editor(&directory, "coordinates.txt", "a😀z");
         let mut context = arm(&mut editor, document, 1, RequestKind::Format);
         context.encoding = encoding;
-        editor.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+        editor.handle_app_event(Completion::Lsp(LspEvent::Edits {
             context,
             edits: vec![replacement],
         }));
@@ -101,7 +101,7 @@ fn auto_format_chains_the_save_after_formatting() {
         force: false,
         request: context.stamp,
     });
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+    e.handle_app_event(Completion::Lsp(LspEvent::Edits {
         context,
         edits: vec![edit(0, 0, 0, 13, "hello world")],
     }));
@@ -124,7 +124,7 @@ fn auto_format_chains_the_save_when_already_formatted() {
         force: false,
         request: context.stamp,
     });
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+    e.handle_app_event(Completion::Lsp(LspEvent::Edits {
         context,
         edits: Vec::new(),
     }));
@@ -148,7 +148,7 @@ fn auto_format_chains_the_save_on_formatter_refusal() {
         force: false,
         request: context.stamp,
     });
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Note {
+    e.handle_app_event(Completion::Lsp(LspEvent::Note {
         context,
         text: "format is not supported by this language server".into(),
     }));
@@ -180,7 +180,7 @@ fn format_applies_edits_and_records_a_receipt() {
     let dir = tempfile::tempdir().unwrap();
     let (mut e, document) = file_editor(&dir, "a.txt", "hello   world\n");
     let context = arm(&mut e, document, 1, RequestKind::Format);
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+    e.handle_app_event(Completion::Lsp(LspEvent::Edits {
         context,
         edits: vec![edit(0, 0, 0, 5, "hi")],
     }));
@@ -199,7 +199,7 @@ fn rename_applies_across_open_documents() {
     let _ = arm(&mut e, first, 1, RequestKind::Rename);
     let context = arm(&mut e, second, 2, RequestKind::Rename);
     let path_a = dir.path().join("a.txt");
-    e.handle_app_event(AppEvent::Lsp(LspEvent::WorkspaceEdits {
+    e.handle_app_event(Completion::Lsp(LspEvent::WorkspaceEdits {
         context,
         edits: vec![
             (
@@ -244,7 +244,7 @@ fn unbound_targets_are_named_refusals_never_silent() {
     let dir = tempfile::tempdir().unwrap();
     let (mut e, document) = file_editor(&dir, "a.txt", "alpha here\n");
     let context = arm(&mut e, document, 1, RequestKind::Rename);
-    e.handle_app_event(AppEvent::Lsp(LspEvent::WorkspaceEdits {
+    e.handle_app_event(Completion::Lsp(LspEvent::WorkspaceEdits {
         context,
         edits: vec![
             (
@@ -295,7 +295,7 @@ fn stale_edit_replies_never_touch_the_buffer() {
     let (mut e, document) = file_editor(&dir, "a.txt", "alpha here\n");
     let mut context = arm(&mut e, document, 1, RequestKind::Format);
     context.stamp.revision = BufferRevision::new(99); // not the live revision
-    e.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+    e.handle_app_event(Completion::Lsp(LspEvent::Edits {
         context,
         edits: vec![edit(0, 0, 0, 5, "SNEAKY")],
     }));
@@ -313,7 +313,7 @@ fn review_undo_skips_buffers_edited_since_the_apply() {
     let second = e.current();
     let _ = arm(&mut e, first, 1, RequestKind::Rename);
     let context = arm(&mut e, second, 2, RequestKind::Rename);
-    e.handle_app_event(AppEvent::Lsp(LspEvent::WorkspaceEdits {
+    e.handle_app_event(Completion::Lsp(LspEvent::WorkspaceEdits {
         context,
         edits: vec![
             (
@@ -357,7 +357,7 @@ fn a_stale_formatter_does_not_save_newer_user_input() {
         request: context.stamp,
     });
     editor.feed_text("iNEW <esc>");
-    editor.handle_app_event(AppEvent::Lsp(LspEvent::Edits {
+    editor.handle_app_event(Completion::Lsp(LspEvent::Edits {
         context,
         edits: vec![edit(0, 0, 0, 8, "formatted")],
     }));

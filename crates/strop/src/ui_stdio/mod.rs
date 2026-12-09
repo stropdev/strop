@@ -6,7 +6,7 @@ mod transport;
 use crate::{
     editor::{
         self,
-        events::AppEvent,
+        events::{Notice, Request},
         frontend::{self, Delivery, Driver, FrontendEffect, Step},
         Editor, InputOwner, Mode,
     },
@@ -30,7 +30,7 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let mut driver = Driver::new(app, Some(input));
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
     let mut writer = Writer::start()?;
-    let reader = Reader::start(transport, input_tx, clipboard.clone())?;
+    let reader = Reader::start(transport, input_tx.into_requests(), clipboard.clone())?;
     let mut frames = Frames::default();
     let result = (|| -> io::Result<()> {
         while !editor.should_quit() {
@@ -101,12 +101,9 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
 }
 fn publish_copy(editor: &mut Editor, writer: &mut Writer, text: String) -> io::Result<()> {
     match writer.queue(&Server::SetClipboard { text }) {
-        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Delivery::Recorded.apply(
-            editor,
-            AppEvent::FrontendNotice(
-                "clipboard copy exceeds bridge message limit; register kept".into(),
-            ),
-        ),
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => {
+            Delivery::Recorded.apply(editor, Request::Notice(Notice::ClipboardCopyTooLarge))
+        }
         result => result,
     }
 }

@@ -196,7 +196,7 @@ fn modal_terminal_editor() -> Editor {
 fn ctrl(editor: &mut Editor, ch: char) {
     use strop_core::frontend_input::{Input, KeyCode, KeyEvent, Modifiers};
     let code = KeyCode::Char(ch);
-    editor.handle_app_event(crate::editor::events::AppEvent::Input(Input::Key(
+    editor.handle_app_event(crate::editor::events::Request::Input(Input::Key(
         KeyEvent {
             code,
             modifiers: Modifiers {

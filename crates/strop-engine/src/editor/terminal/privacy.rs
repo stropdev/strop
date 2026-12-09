@@ -1,5 +1,8 @@
 use super::*;
-use crate::editor::{events::AppEvent, trace::drive::Action};
+use crate::editor::{
+    events::{Completion, Event, Request},
+    trace::drive::Action,
+};
 use strop_core::frontend_input::Input;
 
 fn terminal_command(chars: impl Iterator<Item = char>) -> bool {
@@ -37,11 +40,11 @@ impl Editor {
             return true;
         }
         match action {
-            Action::Event(AppEvent::TerminalUpdate(_)) => true,
+            Action::Event(Event::Completion(Completion::TerminalUpdate(_))) => true,
             Action::Frame { .. } => self.private_terminal_view(),
-            Action::Event(
-                AppEvent::Paste(text) | AppEvent::Input(Input::Paste(text) | Input::Text(text)),
-            ) => {
+            Action::Event(Event::Request(Request::Input(
+                Input::Paste(text) | Input::Text(text),
+            ))) => {
                 let current = self.cmdline.text();
                 if !current.starts_with(':') {
                     return false;

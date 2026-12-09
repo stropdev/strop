@@ -1,4 +1,4 @@
-//! Local-channel delivery for tests; live drivers use the shared AppEvent channel.
+//! Local-channel delivery for tests; live drivers use the shared Event channel.
 use super::picker::PickerEvent;
 use super::{trace, Editor};
 use std::sync::mpsc::TryRecvError;
@@ -13,7 +13,7 @@ pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buff
 
 impl Editor {
     /// Apply what the watcher thread queued (headless path; the TUI
-    /// does the same on its `AppEvent::Notify` wake).
+    /// does the same on its `Completion::Notify` wake).
     pub fn drain_notify(&mut self) {
         self.handle_notify();
     }
@@ -211,12 +211,12 @@ impl Editor {
     /// event, then the after-event work — so the breadcrumb follows the
     /// list that lands.
     pub fn wait_symbols(&mut self) {
-        let turn = |editor: &mut Self, event| {
+        let turn = |editor: &mut Self, event: super::events::Event| {
             editor
                 .apply_recorded(trace::drive::Action::Event(event))
                 .expect("a fixture turn applies");
         };
-        turn(self, super::events::AppEvent::Notify);
+        turn(self, super::events::Completion::Notify.into());
         while self.analysis.pending() {
             let event = self
                 .analysis
@@ -225,7 +225,7 @@ impl Editor {
                 .expect("local analysis channel")
                 .recv_timeout(std::time::Duration::from_secs(5))
                 .expect("analysis settles");
-            turn(self, super::events::AppEvent::Analysis(event));
+            turn(self, super::events::Completion::Analysis(event).into());
         }
     }
 
@@ -243,7 +243,7 @@ impl Editor {
     }
 
     /// Collect clipboard reads (headless settle; the TUI forwards each
-    /// result as an AppEvent the moment it lands — 0018). Empty and
+    /// result as an Event the moment it lands — 0018). Empty and
     /// disconnected are distinct; an empty arena never strands the
     /// pending request.
     pub fn drain_clipboard(&mut self) {
@@ -334,7 +334,7 @@ impl Editor {
 
     /// Drain preview worker results (file reads happen off the render
     /// path — 0001 §3). Headless path; the TUI forwards each result as
-    /// an AppEvent (0018).
+    /// an Event (0018).
     fn drain_previews(&mut self) {
         loop {
             let received = self.preview_rx.as_ref().map(|rx| rx.try_recv());
