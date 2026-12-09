@@ -1,0 +1,9 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":3,"cursor":2,"dirty":false,"dirty_buffers":0,"extra_cursors":[10,18],"layout":1,"line":1,"message":"3 occurrences of \"foo\"","mode":"VISUAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":2},{"anchor":8,"head":10},{"anchor":16,"head":18}],"tabs":[1],"terminal":null}
+─── text "qux bar qux baz qux\n"
+─── frame 30×6
+   1  qux bar qux baz qux     
+~                             
+~                             
+~                             
+~                             
+  NORMAL    [scra… ● 3×  1:3  

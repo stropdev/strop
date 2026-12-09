@@ -1,0 +1,22 @@
+─── frame 60×20
+      search needle — 2 hits in 2 files                     
+                                                            
+━━━━━ a.txt ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hit 
+   1  needle                                                
+                                                            
+━━━━━ b.txt ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hit 
+   1  keep                                                  
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+ › :cfdo 1d — ran in 2 files                                
+  NORMAL    collection: search needle ●           57%  4:6  
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":6,"cursor":48,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":4,"message":"collection: wrote 2 file(s)","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"needle\n","registers":{"-":"","0":"","1":"needle\n","2":"keep\n","a":"","b":""},"selections":[{"anchor":48,"head":48}],"tabs":[1],"terminal":null}

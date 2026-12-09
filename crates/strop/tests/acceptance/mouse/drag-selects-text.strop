@@ -1,0 +1,9 @@
+# Press, drag and release select the text between the two cells.
+buffer "alpha beta\ngamma delta\n"
+resize 40 8
+input {"Mouse":{"kind":{"Press":"Left"},"column":5,"row":0,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Drag":"Left"},"column":9,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":9,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+state
+settle
+frame

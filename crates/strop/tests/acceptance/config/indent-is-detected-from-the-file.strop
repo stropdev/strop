@@ -1,0 +1,6 @@
+# With indent_detect on (the default) a file indented by two spaces keeps two.
+# file two.txt "a\n  b\n  c\n"
+# open two.txt
+resize 40 5
+keys jA<cr>x<esc>
+text

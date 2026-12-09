@@ -1,0 +1,16 @@
+─── frame 60×14
+   1  undo tree — [scratch]   (enter: restore · q: close)   
+   2      * #3 ← current                                    
+   3    * #2                                                
+   4  * #1                                                  
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+~                                                           
+  NORMAL    undo tree [RO]                        50%  2:1  
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":55,"dirty":false,"dirty_buffers":1,"extra_cursors":[],"layout":1,"line":2,"message":"","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"o","registers":{"-":"o","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":55,"head":55}],"tabs":[1],"terminal":null}

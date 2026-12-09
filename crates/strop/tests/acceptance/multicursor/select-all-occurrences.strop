@@ -1,0 +1,8 @@
+buffer "foo bar foo baz foo\n"
+resize 30 6
+keys gB
+state
+keys cqux<esc>
+text
+settle
+frame

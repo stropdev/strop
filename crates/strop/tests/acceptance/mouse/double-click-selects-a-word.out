@@ -1,0 +1,10 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":5,"cursor":4,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"","mode":"VISUAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":4}],"tabs":[1],"terminal":null}
+─── frame 40×8
+   1  alpha beta                        
+   2  gamma delta                       
+~                                       
+~                                       
+~                                       
+~                                       
+~                                       
+  VISUAL    [scratch]         50%  1:5  

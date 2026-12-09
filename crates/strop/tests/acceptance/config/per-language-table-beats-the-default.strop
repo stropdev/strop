@@ -1,0 +1,7 @@
+# [language.NAME] overrides the global keys for that language.
+# file ../config/strop/config.toml "tab_size = 4\nindent_detect = false\n\n[language.rust]\ntab_size = 2\n"
+# file a.rs "fn f() {\n"
+# open a.rs
+resize 40 5
+keys A<cr>x<esc>
+text

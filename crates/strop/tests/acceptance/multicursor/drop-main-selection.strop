@@ -1,0 +1,9 @@
+# Space m x drops the main selection and keeps the others.
+buffer "foo foo foo\n"
+resize 30 6
+keys gBgb
+state
+keys <space>mx
+state
+keys x
+text

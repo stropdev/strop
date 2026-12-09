@@ -1,0 +1,17 @@
+# :cfdo runs a command once in every file of the collection.
+# file origin.txt "start here\n"
+# file a.txt "keep\nneedle\n"
+# file b.txt "needle\nkeep\n"
+# open origin.txt
+resize 60 20
+keys <space>/
+paste "needle"
+settle
+keys <c-o>
+settle
+keys :cfdo 1d<cr>
+settle
+frame
+keys :w<cr>
+settle
+state

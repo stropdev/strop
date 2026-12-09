@@ -82,6 +82,28 @@ with a JSON string, so a carriage return or a line break inside the text
 cannot be mistaken for the end of the output. In Rust it is
 `Observation::text`.
 
+## Acceptance scripts
+
+strop's own tests keep one script per user-visible feature under
+`crates/strop/tests/acceptance/<feature>/<case>.strop`, next to the
+`<case>.out` it prints. `cargo test -p strop-editor --test acceptance` runs
+every script against the real binary in a temporary directory (with `HOME`
+and the XDG directories inside it, and a fixed `PATH`) and fails, naming the
+case and the first differing line, if the output changed in any character.
+The temporary directory prints as `<tmp>`, and the `completion` field of
+`state` is left out because its counters follow background timing.
+
+Lines at the top of a script that start with `# ` set the case up:
+
+| Line | Meaning |
+| --- | --- |
+| `# file PATH JSON_STRING` | write a file before the run; `PATH` is relative to the project directory, so `../config/strop/config.toml` is the user's config |
+| `# open PATH` | open that file, as `strop headless SCRIPT PATH` does |
+
+`STROP_UPDATE_GOLDEN=1` rewrites the `.out` files; read the diff before
+committing it. `ACCEPTANCE_ONLY=substring` runs the cases whose name
+contains it.
+
 ## Reporting a bug
 
 ```sh

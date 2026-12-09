@@ -1,0 +1,11 @@
+# :trust allows the project; the answer is remembered under the state directory.
+# file .strop/languages.toml "[language-server.acceptance-ls]\ncommand = \"/nonexistent/acceptance-ls\"\n\n[language.rust]\nlanguage-servers = [\"acceptance-ls\"]\n"
+# file main.rs "fn main() {}\n"
+# open main.rs
+resize 70 10
+settle
+keys :trust<cr>
+settle
+state
+settle
+frame

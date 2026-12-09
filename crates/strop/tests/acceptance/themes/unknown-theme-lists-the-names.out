@@ -1,0 +1,8 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"theme takes hone, kiln, slate, carbide, vellum, paper, paper-dark — not \"nonesuch\"","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── frame 100×6
+   1  text                                                                                          
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+ › theme takes hone, kiln, slate, carbide, vellum, paper, paper-dark — not "nonesuch"               
+  NORMAL    [scratch]                                                                    100%  1:1  

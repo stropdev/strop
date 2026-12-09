@@ -1,0 +1,5 @@
+# A config file that names an unknown theme keeps the default and warns.
+# file ../config/strop/config.toml "theme = \"no-such-theme\"\n"
+buffer "text\n"
+resize 120 6
+state

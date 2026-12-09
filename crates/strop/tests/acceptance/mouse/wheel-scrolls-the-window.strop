@@ -1,0 +1,7 @@
+# The wheel scrolls the view and leaves the text alone.
+buffer "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n"
+resize 30 8
+input {"Mouse":{"kind":{"Wheel":"Down"},"column":5,"row":2,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+settle
+frame
+state

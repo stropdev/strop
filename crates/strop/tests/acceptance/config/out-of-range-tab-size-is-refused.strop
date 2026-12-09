@@ -1,0 +1,5 @@
+# A tab_size outside 1..=16 is refused visibly, never clamped.
+# file ../config/strop/config.toml "tab_size = 99\n"
+buffer "text\n"
+resize 100 6
+state

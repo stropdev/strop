@@ -1,0 +1,2 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":11,"cursor":10,"dirty":false,"dirty_buffers":0,"extra_cursors":[2],"layout":1,"line":1,"message":"2 occurrences of \"foo\"","mode":"VISUAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":8,"head":10},{"anchor":0,"head":2}],"tabs":[1],"terminal":null}
+─── text "qux bar qux baz foo\n"

@@ -1,0 +1,5 @@
+# In Visual, ms wraps the selection.
+buffer "alpha beta gamma\n"
+resize 40 5
+keys wvems*
+text

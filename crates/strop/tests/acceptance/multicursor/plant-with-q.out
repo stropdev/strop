@@ -1,0 +1,9 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":7,"cursor":6,"dirty":false,"dirty_buffers":0,"extra_cursors":[0],"layout":1,"line":1,"message":"","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":6,"head":6},{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":12,"cursor":11,"dirty":false,"dirty_buffers":0,"extra_cursors":[0],"layout":1,"line":1,"message":"planting · 3 cursors","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":11,"head":11},{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── frame 30×6
+   1  alpha beta gamma        
+~                             
+~                             
+~                             
+ › 2 cursors                  
+  NORMAL    [scratc… 2×  1:12 

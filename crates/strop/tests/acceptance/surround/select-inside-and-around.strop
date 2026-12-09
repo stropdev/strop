@@ -1,0 +1,9 @@
+# mi and ma select the inside and the outside of a pair.
+buffer "x = (one (two) three)\n"
+resize 40 5
+keys ftmi(
+state
+keys <esc>ma(
+state
+keys d
+text

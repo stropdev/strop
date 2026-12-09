@@ -1,0 +1,6 @@
+# mouse = false: the engine ignores mouse reports, so a click moves nothing.
+# file ../config/strop/config.toml "mouse = false\n"
+buffer "alpha beta\ngamma delta\n"
+resize 40 6
+input {"Mouse":{"kind":{"Press":"Left"},"column":10,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+state

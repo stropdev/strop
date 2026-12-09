@@ -1,0 +1,12 @@
+─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"lsp: acceptance-ls needs :trust for this project — :explain for details","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
+─── frame 70×10
+   1  strop explain — why things are the way they are                ▮
+   2                                                                  
+   3  [workspaces]                                                    
+   4    local #0  <tmp>/work  (incarnation 0)               
+   5                                                                  
+   6  [connections]                                                   
+   7    none                                                          
+   8                                                                  
+   9  [current document]                                              
+  NORMAL    explain [RO]                            LSP?    1%   1:1  

@@ -1,0 +1,6 @@
+# :theme alone opens the list, with a mark on the theme in use.
+buffer "text\n"
+resize 80 20
+keys :theme<cr>
+settle
+frame

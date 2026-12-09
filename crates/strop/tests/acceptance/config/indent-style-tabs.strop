@@ -1,0 +1,7 @@
+# The config's tab_size and indent_style decide what Tab inserts.
+# file ../config/strop/config.toml "indent_style = \"tabs\"\nindent_detect = false\n"
+# file f.txt "text\n"
+# open f.txt
+resize 40 5
+keys i<tab>x<esc>
+text

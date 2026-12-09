@@ -1,0 +1,15 @@
+─── frame 70×14
+   1  strop recovery — durable draft checkpoints (0056 AR04)          
+   2                                                                  
+   3  policy: memory-only — drafts are NOT durable; nothing is persis 
+   4  durable checkpoint: none completed this session                 
+   5                                                                  
+   6  [records]                                                       
+   7    no durable checkpoint                                         
+   8                                                                  
+   9  live drafts without a durable checkpoint:                       
+  10    - notes.txt r8 (checkpoint pending)                           
+  11                                                                  
+  12  commands: :recover restore N — checked draft, source untouched  
+~                                                                     
+  NORMAL    recovery [RO]                                   8%   1:1  

@@ -1,0 +1,8 @@
+# :theme NAME switches the running editor's palette; the frame's colours are not in
+# the text, so the observation is the message and the status line.
+buffer "let theme = vellum\nlet other = hone\n"
+resize 50 6
+keys :theme vellum<cr>
+state
+settle
+frame

@@ -1,0 +1,7 @@
+# gb selects the next occurrence of the word, gB every occurrence; c changes all.
+buffer "foo bar foo baz foo\n"
+resize 30 6
+keys gbgb
+state
+keys cqux<esc>
+text

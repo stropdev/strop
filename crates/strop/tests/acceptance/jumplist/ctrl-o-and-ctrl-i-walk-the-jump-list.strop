@@ -1,0 +1,11 @@
+# Jumps are recorded; Ctrl-O goes back, Ctrl-I forward.
+buffer "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+resize 30 6
+keys 3G7G
+state
+keys <c-o>
+state
+keys <c-o>
+state
+keys <c-i>
+state
