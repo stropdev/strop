@@ -276,4 +276,256 @@ mod tests {
             Refresh::Unwatched
         ));
     }
+
+    fn live() -> Attachment {
+        Attachment {
+            root: RESOURCE.root,
+            root_incarnation: RESOURCE.root_incarnation,
+            child: 6,
+            language: 7,
+            server: 12,
+            attachment: 13,
+            trusted: true,
+            capable: true,
+        }
+    }
+
+    fn target(surface: Surface, designated: Designation) -> Target {
+        Target {
+            stamp: stamp(),
+            surface,
+            designated,
+        }
+    }
+
+    fn answer(origin: Origin, producer: Producer) -> Answer {
+        Answer {
+            stamp: stamp(),
+            origin,
+            producer,
+        }
+    }
+
+    fn semantic_answer() -> Answer {
+        answer(
+            Origin::Buffer,
+            Producer::Semantic {
+                server: 12,
+                attachment: 13,
+            },
+        )
+    }
+
+    #[test]
+    fn each_resource_field_differing_alone_makes_a_different_resource() {
+        assert!(same_resource(&RESOURCE, &RESOURCE));
+        let variants = [
+            Resource {
+                root: 0,
+                ..RESOURCE
+            },
+            Resource {
+                root_incarnation: 0,
+                ..RESOURCE
+            },
+            Resource {
+                path: 0,
+                ..RESOURCE
+            },
+            Resource {
+                path_incarnation: 0,
+                ..RESOURCE
+            },
+        ];
+        for other in &variants {
+            assert!(!same_resource(&RESOURCE, other));
+            assert!(!same_resource(other, &RESOURCE));
+        }
+    }
+
+    #[test]
+    fn each_stamp_field_differing_alone_rejects_the_answer() {
+        assert!(same_answer(&stamp(), &stamp()));
+        let edits: [fn(&mut AnswerStamp); 11] = [
+            |s| s.resource.root += 1,
+            |s| s.resource.root_incarnation += 1,
+            |s| s.resource.path += 1,
+            |s| s.resource.path_incarnation += 1,
+            |s| s.content += 1,
+            |s| s.child += 1,
+            |s| s.language += 1,
+            |s| s.schema += 1,
+            |s| s.query += 1,
+            |s| s.declaration += 1,
+            |s| s.scan += 1,
+        ];
+        let current = target(
+            Surface::BufferPending,
+            Designation::Semantic(Binding::Live(live())),
+        );
+        for (i, edit) in edits.iter().enumerate() {
+            let mut other = stamp();
+            edit(&mut other);
+            assert!(!same_answer(&stamp(), &other), "field {i}");
+            assert!(!same_answer(&other, &stamp()), "field {i}");
+            let mut stale = semantic_answer();
+            stale.stamp = other;
+            assert!(!admit(Some(&current), &stale), "field {i}");
+        }
+        assert!(admit(Some(&current), &semantic_answer()));
+    }
+
+    #[test]
+    fn origin_is_admitted_only_by_a_surface_that_owns_that_source() {
+        let surfaces = [
+            Surface::Disk,
+            Surface::BufferPending,
+            Surface::BufferEmpty,
+            Surface::BufferRows,
+        ];
+        let expected = [
+            (Origin::Disk, [true, false, false, false]),
+            (Origin::Buffer, [false, true, true, true]),
+        ];
+        for (origin, allowed) in expected {
+            for (surface, allowed) in surfaces.into_iter().zip(allowed) {
+                assert_eq!(admits_origin(surface, origin), allowed);
+            }
+        }
+    }
+
+    #[test]
+    fn text_and_syntax_producers_match_only_their_own_kind_and_id() {
+        let text = target(Surface::Disk, Designation::Text(3));
+        assert!(admit(Some(&text), &answer(Origin::Disk, Producer::Text(3))));
+        assert!(!admit(
+            Some(&text),
+            &answer(Origin::Disk, Producer::Text(4))
+        ));
+        assert!(!admit(
+            Some(&text),
+            &answer(Origin::Disk, Producer::Syntax(3))
+        ));
+        let syntax = target(Surface::Disk, Designation::Syntax(3));
+        assert!(admit(
+            Some(&syntax),
+            &answer(Origin::Disk, Producer::Syntax(3))
+        ));
+        assert!(!admit(
+            Some(&syntax),
+            &answer(Origin::Disk, Producer::Syntax(4))
+        ));
+        assert!(!admit(
+            Some(&syntax),
+            &answer(Origin::Disk, Producer::Text(3))
+        ));
+        let sem = Producer::Semantic {
+            server: 12,
+            attachment: 13,
+        };
+        assert!(!admit(Some(&text), &answer(Origin::Disk, sem)));
+    }
+
+    #[test]
+    fn an_origin_mismatch_rejects_an_otherwise_matching_answer() {
+        let text = target(Surface::BufferRows, Designation::Text(3));
+        assert!(!admit(
+            Some(&text),
+            &answer(Origin::Disk, Producer::Text(3))
+        ));
+        assert!(admit(
+            Some(&text),
+            &answer(Origin::Buffer, Producer::Text(3))
+        ));
+    }
+
+    #[test]
+    fn a_semantic_answer_needs_a_live_trusted_capable_binding_matching_field_by_field() {
+        let accepts = |binding: Binding, answer: &Answer| {
+            let t = target(Surface::BufferRows, Designation::Semantic(binding));
+            admit(Some(&t), answer)
+        };
+        assert!(accepts(Binding::Live(live()), &semantic_answer()));
+        let edits: [fn(&mut Attachment); 8] = [
+            |a| a.root += 1,
+            |a| a.root_incarnation += 1,
+            |a| a.child += 1,
+            |a| a.language += 1,
+            |a| a.server += 1,
+            |a| a.attachment += 1,
+            |a| a.trusted = false,
+            |a| a.capable = false,
+        ];
+        for (i, edit) in edits.iter().enumerate() {
+            let mut binding = live();
+            edit(&mut binding);
+            assert!(
+                !accepts(Binding::Live(binding), &semantic_answer()),
+                "field {i}"
+            );
+        }
+        // Unresolved and hinted bindings never admit, and no syntax shard substitutes.
+        assert!(!accepts(Binding::Unresolved, &semantic_answer()));
+        assert!(!accepts(Binding::LanguageHint(7), &semantic_answer()));
+        let shard = answer(Origin::Buffer, Producer::Syntax(7));
+        assert!(!accepts(Binding::Unresolved, &shard));
+        // The server and attachment the answer used must be the bound ones.
+        let other_server = answer(
+            Origin::Buffer,
+            Producer::Semantic {
+                server: 99,
+                attachment: 13,
+            },
+        );
+        let other_attachment = answer(
+            Origin::Buffer,
+            Producer::Semantic {
+                server: 12,
+                attachment: 99,
+            },
+        );
+        assert!(!accepts(Binding::Live(live()), &other_server));
+        assert!(!accepts(Binding::Live(live()), &other_attachment));
+    }
+
+    #[test]
+    fn settle_requires_success_and_every_captured_epoch_unchanged() {
+        let started = Scan {
+            resource: RESOURCE,
+            declaration: 1,
+            scan: 2,
+            invalidation: 3,
+            watch: 4,
+        };
+        let pending = Refresh::Pending(started);
+        assert!(matches!(settle(pending, &started, true), Refresh::Clean(_)));
+        assert!(matches!(
+            settle(pending, &started, false),
+            Refresh::Pending(_)
+        ));
+        let moved: [fn(&mut Scan); 8] = [
+            |s| s.resource.root += 1,
+            |s| s.resource.root_incarnation += 1,
+            |s| s.resource.path += 1,
+            |s| s.resource.path_incarnation += 1,
+            |s| s.declaration += 1,
+            |s| s.scan += 1,
+            |s| s.invalidation += 1,
+            |s| s.watch += 1,
+        ];
+        for (i, edit) in moved.iter().enumerate() {
+            let mut now = started;
+            edit(&mut now);
+            let after = settle(Refresh::Pending(now), &started, true);
+            assert!(
+                matches!(after, Refresh::Pending(kept) if kept.watch == now.watch),
+                "field {i}"
+            );
+        }
+        // A clean owner stays clean and a successful redundant walk changes nothing.
+        assert!(matches!(
+            settle(Refresh::Clean(started), &started, true),
+            Refresh::Clean(_)
+        ));
+    }
 }
