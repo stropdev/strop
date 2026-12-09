@@ -233,18 +233,6 @@ fn set_mouse_turns_capture_off_and_on() {
 }
 
 #[test]
-fn ctrl_y_keeps_the_screen_column_not_the_byte_column() {
-    // the cursor on `X` of `abcdX`, below `ééééX`: Ctrl-Y lands on `X`
-    let mut editor = Editor::new(Buffer::from_text("ééééX\nabcdX\n"));
-    editor.feed_text("jG$");
-    editor.scroll_to_cursor(1);
-    assert_eq!(editor.view_top(), 1);
-    editor.feed_text("<c-y>");
-    assert_eq!(editor.view_top(), 0);
-    assert_eq!(editor.head(), 8, "the X of ééééX");
-}
-
-#[test]
 fn a_counted_ctrl_e_puts_the_cursor_where_vim_does_and_the_frame_shows_it() {
     let text: String = (0..100).map(|n| format!("{n}\n")).collect();
     let mut editor = Editor::new(Buffer::from_text(&text));

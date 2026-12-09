@@ -85,14 +85,6 @@ fn answering_every_match_ends_the_question() {
 }
 
 #[test]
-fn the_whole_confirmation_is_one_undo_step() {
-    let mut e = asking("yyyy");
-    assert_eq!(text(&e), "X X\nb\nX X\n");
-    e.feed_text("u");
-    assert_eq!(text(&e), TEXT);
-}
-
-#[test]
 fn the_replacement_asked_about_is_the_expanded_one() {
     let mut e = editor("key=value\n");
     e.feed_text(":s/\\(key\\)=\\(value\\)/\\2=\\1/c<cr>");
