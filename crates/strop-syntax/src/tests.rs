@@ -95,15 +95,11 @@ fn python_and_go_and_ts() {
 }
 
 #[test]
-fn fish_lua_and_sql() {
+fn fish_and_lua() {
     // for_path compiles each vendored Helix query against its
     // grammar — node drift upstream surfaces here as a None.
     assert!(!classes_for(std::path::Path::new("x.fish"), "set -l name rust\n").is_empty());
     assert!(classes_for(std::path::Path::new("x.lua"), "local x = 1\n").contains(&Class::Keyword));
-    assert!(
-        classes_for(std::path::Path::new("x.sql"), "SELECT * FROM users;\n")
-            .contains(&Class::Keyword)
-    );
 }
 
 #[test]
@@ -426,24 +422,6 @@ fn additional_grammars_highlight_representative_language_tokens() {
             Class::Keyword,
         ),
         (
-            "Demo.cs",
-            "class Demo { public int Value = 1; }\n",
-            "class",
-            Class::Keyword,
-        ),
-        (
-            "demo.rb",
-            "def demo\n  puts \"ok\"\nend\n",
-            "def",
-            Class::Keyword,
-        ),
-        (
-            "demo.php",
-            "<?php function demo() { return \"ok\"; }\n",
-            "function",
-            Class::Keyword,
-        ),
-        (
             "Cargo.toml",
             "[package]\nname = \"strop\"\n",
             "\"strop\"",
@@ -484,7 +462,4 @@ fn html_embedded_script_and_style_use_the_shared_registry() {
 
 mod layers;
 mod properties;
-mod sovel;
-mod splicery;
 mod symbols;
-mod weft;

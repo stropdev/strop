@@ -21,7 +21,6 @@ tree-sitter-bash = "0.25"
 tree-sitter-c = "0.24"
 tree-sitter-cpp = "0.23"
 tree-sitter-cmake = "0.7.4"
-tree-sitter-c-sharp = "0.23"
 tree-sitter-css = "0.25"
 tree-sitter-fish = "3.6.0"
 tree-sitter-go = "0.25"
@@ -33,19 +32,12 @@ tree-sitter-json = "0.24"
 tree-sitter-lean = { git = "https://github.com/Julian/tree-sitter-lean", rev = "fefc2eff9a83eeb72cda44646709e40e33e09175" }
 tree-sitter-lua = "0.5.0"
 tree-sitter-md = "0.5"
-tree-sitter-php = "0.24"
 tree-sitter-python = "0.25"
-tree-sitter-ruby = "0.23"
-tree-sitter-sequel = "0.3.11"
 tree-sitter-typescript = "0.23"
 tree-sitter-toml-ng = "0.7"
 tree-sitter-yaml = "0.7"
 ropey.workspace = true
 streaming-iterator = "0.1"
-tree-sitter-language = "0.1.8"
-
-[build-dependencies]
-cc = "1.2"
 
 [dev-dependencies]
 streaming-iterator = "0.1"

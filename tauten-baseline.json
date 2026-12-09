@@ -10171,30 +10171,6 @@
     },
     {
       "id": "TAU-U001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/sovel.rs",
-      "source": "unsafe_code",
-      "message": "usage of an `unsafe` block",
-      "count": 1
-    },
-    {
-      "id": "TAU-U001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/splicery.rs",
-      "source": "unsafe_code",
-      "message": "usage of an `unsafe` block",
-      "count": 1
-    },
-    {
-      "id": "TAU-U001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/weft.rs",
-      "source": "unsafe_code",
-      "message": "usage of an `unsafe` block",
-      "count": 1
-    },
-    {
-      "id": "TAU-U001",
       "crate": "strop-terminal",
       "file": "crates/strop-terminal/src/local.rs",
       "source": "unsafe_code",

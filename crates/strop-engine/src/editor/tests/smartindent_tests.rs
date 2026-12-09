@@ -166,7 +166,6 @@ fn label_colons_deepen_their_body_across_label_languages() {
         ("a.cpp", "class F {\n    private:"),
         ("a.c", "int main(void) {\nloop:"),
         ("a.java", "switch (x) {\ncase 1:"),
-        ("a.cs", "switch (x) {\ndefault:"),
         ("a.go", "switch x {\ncase true:"),
         ("a.ts", "loop:"),
     ] {

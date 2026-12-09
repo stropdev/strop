@@ -22,11 +22,8 @@ pub use window::LINE_BUDGET;
 mod indentation;
 pub use indentation::{DelimiterKind, IndentContext, OpeningDelimiter, SyntaxTree, INPUT_BUDGET};
 mod injections;
-mod sovel;
 mod spans;
-mod splicery;
 pub mod symbols;
-mod weft;
 pub use spans::Emphasis;
 use spans::LayeredSpan;
 

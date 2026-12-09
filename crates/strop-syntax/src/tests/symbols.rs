@@ -123,7 +123,7 @@ fn cancelled_parse_is_not_evidence() {
 fn every_symbols_query_compiles() {
     use languages::LanguageId::*;
     for language in [
-        Rust, Python, C, Cpp, Lua, Go, Java, JavaScript, TypeScript, Tsx, CSharp, Php, Ruby,
+        Rust, Python, C, Cpp, Lua, Go, Java, JavaScript, TypeScript, Tsx,
     ] {
         assert!(DeclExtractor::supports(language), "{language:?}");
         assert!(
@@ -261,86 +261,4 @@ function free(): void {}
     ];
     assert_eq!(extract(languages::LanguageId::TypeScript, src), expected);
     assert_eq!(extract(languages::LanguageId::Tsx, src), expected);
-}
-
-#[test]
-fn csharp_declarations() {
-    let src = "namespace Geo {
-    class Box {
-        Box() {}
-        int Area() {
-            return 1;
-        }
-    }
-    interface IShape {}
-    struct Point {}
-    enum Color { Red }
-}
-";
-    assert_eq!(
-        extract(languages::LanguageId::CSharp, src),
-        vec![
-            (SymbolKind::Module, "Geo".into(), 1, 11),
-            (SymbolKind::Class, "Box".into(), 2, 7),
-            (SymbolKind::Method, "Box".into(), 3, 3),
-            (SymbolKind::Method, "Area".into(), 4, 6),
-            (SymbolKind::Interface, "IShape".into(), 8, 8),
-            (SymbolKind::Struct, "Point".into(), 9, 9),
-            (SymbolKind::Enum, "Color".into(), 10, 10),
-        ]
-    );
-}
-
-#[test]
-fn php_declarations() {
-    let src = "<?php
-namespace App;
-class Box {
-    public function area() {
-        return 1;
-    }
-}
-interface Shape {}
-trait Named {}
-function free() {}
-";
-    assert_eq!(
-        extract(languages::LanguageId::Php, src),
-        vec![
-            (SymbolKind::Module, "App".into(), 2, 2),
-            (SymbolKind::Class, "Box".into(), 3, 7),
-            (SymbolKind::Method, "area".into(), 4, 6),
-            (SymbolKind::Interface, "Shape".into(), 8, 8),
-            (SymbolKind::Interface, "Named".into(), 9, 9),
-            (SymbolKind::Function, "free".into(), 10, 10),
-        ]
-    );
-}
-
-#[test]
-fn ruby_declarations() {
-    let src = "module Geo
-  class Box
-    def area
-      1
-    end
-
-    def self.make
-    end
-  end
-end
-
-def free
-end
-";
-    assert_eq!(
-        extract(languages::LanguageId::Ruby, src),
-        vec![
-            (SymbolKind::Module, "Geo".into(), 1, 10),
-            (SymbolKind::Class, "Box".into(), 2, 9),
-            (SymbolKind::Method, "area".into(), 3, 5),
-            (SymbolKind::Method, "make".into(), 7, 8),
-            (SymbolKind::Function, "free".into(), 12, 13),
-        ]
-    );
 }
