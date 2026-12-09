@@ -26,7 +26,7 @@ and `strop config` do not take an editor file or stdin operand.
 | `strop replay LOG` | show a recorded session again (`--script` prints its keys as a script) |
 | `strop export LOG` | strip a recording down to event types, safe to share |
 | `strop config` | show the config file and its current values |
-| `strop update` | update strop itself (`--check` only checks) |
+| `strop update` | update strop itself (`--check` only checks); needs the `.strop-install.json` that `install.sh` writes beside the binary |
 | `strop compat` | print the list of Vim keys strop supports |
 | `strop help` | print help |
 
@@ -45,8 +45,13 @@ Scripts, recordings and replay are described in
 | `--log-terminal-content` | also what you type and see in terminals |
 | `-h`, `--help` / `-V`, `--version` | help and version |
 
-`--log-file PATH` is `--log=PATH` with the path as its own argument. Both
-use the exact filename, including non-UTF-8 bytes.
+`--log-file PATH` is `--log=PATH` with the path as its own argument (both are
+in `strop --help`). Both use the exact filename, including non-UTF-8 bytes.
+
+`strop update` reads `.strop-install.json`, the receipt `install.sh` writes
+next to the binary. Without it (a build from source, a copy of the binary, an
+install older than receipts) the command says so and changes nothing; install
+again with `install.sh` to get one.
 
 ## Remote locations
 

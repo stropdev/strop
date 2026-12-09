@@ -364,7 +364,9 @@ pub fn compat_report() -> String {
     let mut out = String::from(
         "# Vim compatibility\n\nGenerated from the command table (`strop compat`).\n\
          `✓` works today; `(soon)` is planned. What Neovim binds and strop\n\
-         does not is listed at the end, under Missing and Reassigned.\n",
+         does not is listed at the end, under Missing and Reassigned. Where strop\n\
+         differs from Neovim on purpose, the difference is listed under Reassigned,\n\
+         Deliberate differences or Search patterns; any other difference is a bug.\n",
     );
     for section in SECTIONS {
         out.push_str(&format!("\n## {}\n\n", section.title));
@@ -403,6 +405,16 @@ pub fn compat_report() -> String {
             row.keys,
             row.neovim,
             row.strop
+        ));
+    }
+    out.push_str(
+        "\n## Deliberate differences\n\nStrop behaves differently here on purpose, \
+         with the same keys.\n\n",
+    );
+    for row in super::missing::DIFFERENCES {
+        out.push_str(&format!(
+            "- `{}` — Neovim: {}. strop: {}.\n",
+            row.keys, row.neovim, row.strop
         ));
     }
     out.push_str(

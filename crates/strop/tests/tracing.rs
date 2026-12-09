@@ -439,3 +439,53 @@ fn full_recording_grows_linearly_replays_and_still_catches_a_changed_key() {
         String::from_utf8_lossy(&refused.stderr)
     );
 }
+
+/// `strop replay --script LOG | head` closes the pipe before the script is
+/// written. The reader being done is not an error: no "Broken pipe" message,
+/// exit status zero. The read end is closed before the process starts, so
+/// the write fails every time, with no race against the child.
+#[test]
+fn replay_script_exits_quietly_when_the_reader_has_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let file = root.join("note.txt");
+    let script = root.join("keys.txt");
+    let trace = root.join("trace.jsonl");
+    std::fs::write(&file, "needle\n").unwrap();
+    std::fs::write(&script, "keys Ax<esc>\nframe\n").unwrap();
+    successful(run(
+        root,
+        &[
+            "headless".as_ref(),
+            script.as_os_str(),
+            file.as_os_str(),
+            "--log-file".as_ref(),
+            trace.as_os_str(),
+            "--log-content".as_ref(),
+        ],
+    ));
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let output = Command::new(env!("CARGO_BIN_EXE_strop"))
+        .current_dir(root)
+        .env("HOME", root.join("home"))
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .env("XDG_STATE_HOME", root.join("state"))
+        .env_remove("STROP_LOG")
+        .args(["replay".as_ref(), "--script".as_ref(), trace.as_os_str()])
+        .stdout(writer)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output.status);
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+}
+
+/// Every logging option `docs/cli.md` documents is in `--help`.
+#[test]
+fn help_lists_the_log_file_option() {
+    let dir = tempfile::tempdir().unwrap();
+    let help = successful(run(dir.path(), &["--help".as_ref()]));
+    for option in ["--log[=PATH]", "--log-file PATH", "--log-content"] {
+        assert!(help.contains(option), "{option} missing from --help");
+    }
+}
