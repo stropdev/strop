@@ -29,7 +29,7 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
     editor.connect_events(app_tx);
     let mut driver = Driver::new(app, Some(input));
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
-    let mut writer = Writer::start()?;
+    let mut writer = Writer::start(transport.log())?;
     let reader = Reader::start(transport, input_tx.into_requests(), clipboard.clone())?;
     let mut frames = Frames::default();
     let mut host = editor.host_outputs();

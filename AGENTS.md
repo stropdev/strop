@@ -124,6 +124,12 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,
   digest receipts, freezes or re-pin commits.
+- **Models** (`models/`, TLA+ checked by TLC in a pinned image). A model stays
+  only with a mutant configuration per property (a plausible bug TLC must reject,
+  `models/mutants/*.cfg`), validation of real wire logs against it
+  (`models/validate_trace.py`), and a catch or three releases of life; it is
+  deleted when Lean proves its safety half (#514). `models/check.sh` runs the
+  protocol and mutant configurations, `models/trace-check.sh` the trace validation.
 - **Every lane blocks.** A gate that may fail without stopping a release is
   deleted, not tolerated.
   Timing budgets are measurements, not gates: `package` reports a missed

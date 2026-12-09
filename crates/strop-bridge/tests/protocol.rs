@@ -217,3 +217,119 @@ fn send_writes_the_exact_packet_then_flushes() {
     assert_eq!(err.kind(), ErrorKind::FileTooLarge);
     assert!(sink.bytes.is_empty() && sink.flushed_after.is_none());
 }
+
+/// A writer the test can read back while the log owns a handle to it.
+#[derive(Clone, Default)]
+struct Shared(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+impl std::io::Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
+    use strop_bridge::wirelog::WireLog;
+    let sink = Shared::default();
+    let log = WireLog::to_writer(sink.clone());
+    let secret = "SECRET-TEXT-0451";
+    let mut row = grid(&[secret]);
+    row.rows[0][0].1 = secret.into();
+    let mut frames = Frames::default();
+    frames.offer(row, false);
+    let frame = frames.next_frame().unwrap().unwrap();
+    encode_logged(&Server::Frame(frame), &log).unwrap();
+    encode_logged(
+        &Server::SetClipboard {
+            text: secret.into(),
+        },
+        &log,
+    )
+    .unwrap();
+    encode_logged(&Server::ClipboardRead { id: 7 }, &log).unwrap();
+    encode_logged(
+        &Server::Bye {
+            reason: secret.into(),
+        },
+        &log,
+    )
+    .unwrap();
+    let mut wire = Vec::new();
+    for message in [
+        Client::Hello { protocol: PROTOCOL },
+        Client::Input(input::Input::Text(secret.into())),
+        Client::Input(input::Input::Paste(secret.into())),
+        Client::Resize { cols: 80, rows: 24 },
+        Client::FrameAck { seq: 1 },
+        Client::ClipboardReply {
+            id: 7,
+            result: Ok(secret.into()),
+        },
+        Client::Close,
+    ] {
+        wire.extend(encode(&message).unwrap());
+    }
+    let mut input = wire.as_slice();
+    while receive_logged::<Client>(&mut input, &log)
+        .unwrap()
+        .is_some()
+    {}
+    let text = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
+    assert!(!text.contains(secret), "{text}");
+    let lines: Vec<serde_json::Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let allowed = [
+        "n",
+        "dir",
+        "kind",
+        "seq",
+        "size",
+        "rows",
+        "facts",
+        "id",
+        "ok",
+        "bytes",
+        "protocol",
+        "lowest",
+        "capabilities",
+        "bye",
+    ];
+    for (i, line) in lines.iter().enumerate() {
+        assert_eq!(line["n"], i as u64 + 1);
+        for key in line.as_object().unwrap().keys() {
+            assert!(allowed.contains(&key.as_str()), "{key} is not a log field");
+        }
+    }
+    let kinds: Vec<_> = lines.iter().map(|l| l["kind"].as_str().unwrap()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "Frame",
+            "SetClipboard",
+            "ClipboardRead",
+            "Bye",
+            "Hello",
+            "Input",
+            "Input",
+            "Resize",
+            "FrameAck",
+            "ClipboardReply",
+            "Close",
+            "Eof"
+        ]
+    );
+    assert_eq!(lines[0]["seq"], 1);
+    assert_eq!(lines[2]["id"], 7);
+    assert_eq!(lines[6]["bytes"], secret.len());
+    assert_eq!(
+        lines[11].get("dir"),
+        None,
+        "the end of input has no direction"
+    );
+}

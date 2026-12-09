@@ -1,4 +1,5 @@
 //! Self-delimiting JSON. Clean EOF is distinct from a truncated packet.
+use crate::wirelog::{Describe, Dir, WireLog};
 use serde::{de::DeserializeOwned, Serialize};
 use std::io::{self, Read, Write};
 
@@ -48,4 +49,31 @@ pub fn receive<M: DeserializeOwned>(input: &mut impl Read) -> io::Result<Option<
     let mut bytes = vec![0; len];
     input.read_exact(&mut bytes)?;
     Ok(Some(serde_json::from_slice(&bytes)?))
+}
+
+/// `encode`, and the message goes into the wire log (the moment it is queued).
+pub fn encode_logged(message: &(impl Serialize + Describe), log: &WireLog) -> io::Result<Vec<u8>> {
+    let bytes = encode(message)?;
+    log.record(Dir::Send, message)?;
+    Ok(bytes)
+}
+pub fn send_logged(
+    output: &mut impl Write,
+    message: &(impl Serialize + Describe),
+    log: &WireLog,
+) -> io::Result<()> {
+    output.write_all(&encode_logged(message, log)?)?;
+    output.flush()
+}
+/// `receive`, and the message, or the end of input, goes into the wire log.
+pub fn receive_logged<M: DeserializeOwned + Describe>(
+    input: &mut impl Read,
+    log: &WireLog,
+) -> io::Result<Option<M>> {
+    let message = receive::<M>(input)?;
+    match &message {
+        Some(message) => log.record(Dir::Recv, message)?,
+        None => log.record_eof()?,
+    }
+    Ok(message)
 }

@@ -9,37 +9,44 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, Client, Server, PROTOCOL};
+use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
-pub(crate) struct Transport(BufReader<io::Stdin>);
-pub(crate) fn negotiate() -> io::Result<Transport> {
+pub(crate) struct Transport(BufReader<io::Stdin>, WireLog);
+impl Transport {
+    pub(super) fn log(&self) -> WireLog {
+        self.1.clone()
+    }
+}
+pub(crate) fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
-    codec::send(
+    codec::send_logged(
         &mut output,
         &Server::Hello {
             protocol: PROTOCOL,
             strop_version: env!("CARGO_PKG_VERSION").into(),
         },
+        &log,
     )?;
-    let reason = match codec::receive(&mut input)? {
+    let reason = match codec::receive_logged(&mut input, &log)? {
         Some(Client::Hello { protocol }) => strop_bridge::mismatch(protocol),
         Some(Client::Bye { reason }) => return Err(invalid(reason)),
         _ => Some("expected client Hello".into()),
     };
     if let Some(reason) = reason {
-        codec::send(
+        codec::send_logged(
             &mut output,
             &Server::Bye {
                 reason: reason.clone(),
             },
+            &log,
         )?;
         return Err(invalid(reason));
     }
-    Ok(Transport(input))
+    Ok(Transport(input, log))
 }
 
 pub(super) struct Reader {
@@ -48,6 +55,7 @@ pub(super) struct Reader {
 }
 impl Reader {
     pub fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
+        let log = transport.log();
         let owner = thread::current();
         let (errors, error) = mpsc::channel();
         let ack = Arc::new(AtomicU64::new(0));
@@ -55,7 +63,7 @@ impl Reader {
         thread::Builder::new()
             .name("strop-bridge-input".into())
             .spawn(move || {
-                let result = read_loop(transport.0, &input, &clip, |seq| {
+                let result = read_loop(transport.0, &log, &input, &clip, |seq| {
                     published.fetch_max(seq, Ordering::Release);
                     owner.unpark();
                 });
@@ -78,11 +86,12 @@ impl Reader {
 }
 fn read_loop(
     mut stream: impl Read,
+    log: &WireLog,
     input: &RequestSender,
     clip: &Clipboard,
     ack: impl Fn(u64),
 ) -> io::Result<()> {
-    while let Some(msg) = codec::receive(&mut stream)? {
+    while let Some(msg) = codec::receive_logged(&mut stream, log)? {
         let event = match msg {
             Client::Input(input) => Request::Input(input.mirror()),
             Client::Resize { cols, rows } => {
@@ -122,12 +131,13 @@ fn read_loop(
 /// One bounded batch in the channel, plus the current turn; no frame queue.
 type Batch = Vec<Vec<u8>>;
 pub(super) struct Writer {
+    log: WireLog,
     tx: mpsc::SyncSender<Batch>,
     pending: Batch,
     done: mpsc::Receiver<io::Result<()>>,
 }
 impl Writer {
-    pub fn start() -> io::Result<Self> {
+    pub fn start(log: WireLog) -> io::Result<Self> {
         let (tx, rx) = mpsc::sync_channel::<Batch>(1);
         let (result, done) = mpsc::channel();
         let owner = thread::current();
@@ -149,13 +159,14 @@ impl Writer {
                 owner.unpark();
             })?;
         Ok(Self {
+            log,
             tx,
             pending: Vec::new(),
             done,
         })
     }
     pub fn queue(&mut self, message: &Server) -> io::Result<()> {
-        self.pending.push(codec::encode(message)?);
+        self.pending.push(codec::encode_logged(message, &self.log)?);
         Ok(())
     }
     pub fn flush(&mut self) -> io::Result<bool> {

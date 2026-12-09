@@ -29,10 +29,24 @@ impl Drop for Peer {
         let _ = self.child.wait();
     }
 }
+/// With STROP_BRIDGE_LOG_DIR set (models/validate_trace.py), every peer's server
+/// writes its wire log there, named for the test.
+fn bridge_log_arg() -> Option<String> {
+    static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let dir = std::env::var_os("STROP_BRIDGE_LOG_DIR")?;
+    let test = thread::current()
+        .name()
+        .unwrap_or("test")
+        .replace("::", "-");
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = Path::new(&dir).join(format!("{test}-{n}.jsonl"));
+    Some(format!("--bridge-log={}", path.display()))
+}
 impl Peer {
     fn new(dir: &Path, args: &[&str]) -> Self {
         let mut child = strop(dir)
             .arg("--ui-stdio")
+            .args(bridge_log_arg())
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -248,4 +262,56 @@ fn edits_match_headless_cells_and_clipboard_reply_pastes_and_replays() {
         .status()
         .unwrap()
         .success());
+}
+
+/// The session the model is validated against (models/validate_trace.py): paints
+/// and a resize arrive while the first frame is unacknowledged. A server that
+/// sends a second frame before the acknowledgement (`mutant-early-flight`) or
+/// repeats a frame number (`mutant-frame-seq-stuck`) writes a log the model rejects.
+#[test]
+fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
+    let mutant = cfg!(feature = "mutant-early-flight") || cfg!(feature = "mutant-frame-seq-stuck");
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("file"), "one\ntwo\n").unwrap();
+    let mut peer = Peer::new(temp.path(), &["file"]);
+    peer.send(Client::Hello { protocol: PROTOCOL });
+    let Server::Frame(first) = peer.recv() else {
+        panic!("expected the first frame")
+    };
+    assert_eq!(first.seq, 1);
+    // Paints while the first frame is in flight: at most one frame, so none yet.
+    peer.chars("iab");
+    peer.send(Client::Resize {
+        cols: 100,
+        rows: 30,
+    });
+    peer.key(KeyCode::Escape);
+    if !mutant {
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_millis(600))
+                .is_err(),
+            "a frame arrived before the first was acknowledged"
+        );
+    } else {
+        thread::sleep(Duration::from_millis(600));
+    }
+    peer.apply(first);
+    let mut full_after_resize = false;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !full_after_resize && Instant::now() < deadline {
+        match peer.messages.recv_timeout(Duration::from_secs(1)) {
+            Ok(Ok(Server::Frame(frame))) => {
+                full_after_resize = frame.size == (100, 30) && frame.rows.len() == 30;
+                peer.apply(frame);
+            }
+            Ok(Ok(other)) => panic!("unexpected {other:?}"),
+            _ => break,
+        }
+    }
+    assert!(
+        full_after_resize || mutant,
+        "the frame after a resize carries every row"
+    );
+    peer.close();
 }

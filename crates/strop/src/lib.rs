@@ -77,7 +77,12 @@ fn launch() -> Result<(), Box<dyn Error>> {
             "headless":matches!(options.command, cli::Command::Headless { .. }),
         })
     });
-    let result = execute(options.command, options.terminal_capture, options.theme);
+    let result = execute(
+        options.command,
+        options.terminal_capture,
+        options.theme,
+        options.bridge_log.as_deref(),
+    );
     if let Err(error) = &result {
         record_with(
             EventKind::Error,
@@ -98,6 +103,7 @@ fn execute(
     command: cli::Command,
     terminal_capture: bool,
     theme_flag: Option<strop_core::theme::ThemeId>,
+    bridge_log: Option<&std::path::Path>,
 ) -> Result<(), Box<dyn Error>> {
     match command {
         cli::Command::Help => print_help(),
@@ -164,7 +170,15 @@ fn execute(
             stdin,
             ui_stdio,
         } => {
-            let bridge = ui_stdio.then(ui_stdio::negotiate).transpose()?;
+            let wire_log = match bridge_log {
+                Some(path) => {
+                    strop_bridge::wirelog::WireLog::to_writer(std::fs::File::create(path)?)
+                }
+                None => strop_bridge::wirelog::WireLog::off(),
+            };
+            let bridge = ui_stdio
+                .then(|| ui_stdio::negotiate(wire_log))
+                .transpose()?;
             let Initial {
                 mut editor,
                 open,
