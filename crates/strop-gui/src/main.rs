@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod grid;
 mod keys;
+mod mouse;
 mod paint;
 mod platform;
 mod session;
@@ -24,6 +25,7 @@ struct EditorWindow {
     icons: Rc<RefCell<platform::Icons>>,
     grid: Rc<RefCell<Grid>>,
     keys: Keys,
+    pointer: mouse::Pointer,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
     sent_size: Option<(u16, u16)>,
@@ -134,6 +136,7 @@ impl EditorWindow {
         .detach();
         cx.observe_window_activation(w, |v, w, cx| {
             v.keys = Keys::default();
+            v.pointer = mouse::Pointer::default();
             v.send(Client::Focus(w.is_window_active()), cx);
         })
         .detach();
@@ -163,6 +166,7 @@ impl EditorWindow {
             move |bounds, _, w, cx| {
                 w.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let grid = grid.borrow();
+                mouse::listen(view.clone(), g, bounds, grid.size, w);
                 if let Err(e) = paint::draw(&grid, g, bounds, &settings, blink, w, cx) {
                     let view = view.clone();
                     cx.defer(move |cx| {
@@ -298,6 +302,7 @@ fn main() {
                         grid: Rc::default(),
                         focus,
                         keys: Keys::default(),
+                        pointer: mouse::Pointer::default(),
                         tx: (!invalid).then_some(tx),
                         blink: true,
                         sent_size: None,
