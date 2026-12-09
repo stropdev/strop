@@ -22,7 +22,16 @@ impl Editor {
                     self.handle_app_event(event);
                 }
             }
-            Input::Paste(text) => self.handle_app_event(AppEvent::Paste(text)),
+            Input::Paste(text) => {
+                // tmux and xterm-style terminals send CR for a line break
+                let text = if text.contains('\r') {
+                    let newline = self.newline_str();
+                    text.replace("\r\n", "\r").replace('\r', newline)
+                } else {
+                    text
+                };
+                self.handle_app_event(AppEvent::Paste(text));
+            }
             Input::Text(text) => {
                 for ch in text.chars() {
                     self.feed(Key::Char(ch));

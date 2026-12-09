@@ -230,9 +230,10 @@ pub fn run_script(
                 }
             }
             DirectiveKind::Paste => {
-                driver.input(AppEvent::Paste(
+                // what the frontends send, so the script exercises their path
+                driver.input(AppEvent::Input(strop_core::frontend_input::Input::Paste(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
-                ))?;
+                )))?;
                 if driver.editor.resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
