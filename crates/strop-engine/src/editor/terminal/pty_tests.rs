@@ -1,25 +1,8 @@
+use super::tests::drain_until;
 use super::*;
-use std::time::{Duration, Instant};
-
 use crate::editor::Mode;
 use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, Modifiers};
 use strop_core::Buffer;
-
-fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < deadline {
-        editor.drain_terminals();
-        if condition(editor) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(
-        condition(editor),
-        "terminal never reached {what}: {}",
-        editor.message
-    );
-}
 
 fn live_text(editor: &Editor, document: DocumentId) -> String {
     editor
@@ -62,6 +45,16 @@ fn running_sh(editor: &mut Editor) -> DocumentId {
     document
 }
 
+/// A command that holds the child until the test says go: the child's
+/// output is ordered by the test, not by how long the machine takes.
+fn wait_for(gate: &std::path::Path) -> String {
+    format!("until [ -e '{}' ]; do sleep 0.02; done", gate.display())
+}
+
+fn open_gate(gate: &std::path::Path) {
+    std::fs::write(gate, "").unwrap();
+}
+
 /// 0090 §4 on a real PTY: NORMAL is live — delayed output lands in the
 /// buffer without any refresh — and following is the cursor being on
 /// the last line: `G` follows a scrolling stream, `k` stops.
@@ -71,12 +64,15 @@ fn real_pty_normal_view_is_live_and_follows_from_the_last_line() {
     let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
     editor.view_rows = 12;
     let document = running_sh(&mut editor);
-    editor.feed_terminal(Input::Text(
-        "(sleep 0.15; printf 'DELAYED-%s\\n' DONE) &\n".into(),
-    ));
+    let delayed = directory.path().join("delayed");
+    editor.feed_terminal(Input::Text(format!(
+        "({}; printf 'DELAYED-%s\\n' DONE) &\n",
+        wait_for(&delayed)
+    )));
     to_normal(&mut editor);
     editor.feed_text("gg");
     assert_eq!(line(&editor), 0);
+    open_gate(&delayed);
     drain_until(
         &mut editor,
         |editor| editor.buf().text().to_string().contains("DELAYED-DONE"),
@@ -90,16 +86,19 @@ fn real_pty_normal_view_is_live_and_follows_from_the_last_line() {
     let last = editor.buf().last_content_line();
     assert_eq!(line(&editor), last);
     editor.feed(Key::Char('i'));
-    editor.feed_terminal(Input::Text(
-        "for n in $(seq 1 60); do echo $n; sleep 0.01; done; printf 'SEQ-%s\\n' DONE\n".into(),
-    ));
+    let stream = directory.path().join("stream");
+    editor.feed_terminal(Input::Text(format!(
+        "seq 1 40; {}; seq 41 60; printf 'SEQ-%s\\n' DONE\n",
+        wait_for(&stream)
+    )));
     drain_until(
         &mut editor,
-        |editor| live_text(editor, document).contains("\n20 "),
+        |editor| live_text(editor, document).contains("\n40"),
         "the stream reaching the bottom row",
     );
     to_normal(&mut editor);
     assert_eq!(line(&editor), editor.buf().last_content_line());
+    open_gate(&stream);
     drain_until(
         &mut editor,
         |editor| live_text(editor, document).contains("SEQ-DONE"),
@@ -113,13 +112,16 @@ fn real_pty_normal_view_is_live_and_follows_from_the_last_line() {
     // k: stop following; output from a background job grows the buffer
     // below a cursor that keeps its stream position.
     editor.feed(Key::Char('i'));
-    editor.feed_terminal(Input::Text(
-        "(sleep 0.3; seq 61 90; printf 'SEQ2-%s\\n' DONE) &\n".into(),
-    ));
+    let second = directory.path().join("second");
+    editor.feed_terminal(Input::Text(format!(
+        "({}; seq 61 90; printf 'SEQ2-%s\\n' DONE) &\n",
+        wait_for(&second)
+    )));
     to_normal(&mut editor);
     editor.feed_text("k");
     let kept = line(&editor);
     let grown = editor.buf().last_content_line();
+    open_gate(&second);
     drain_until(
         &mut editor,
         |editor| live_text(editor, document).contains("SEQ2-DONE"),
