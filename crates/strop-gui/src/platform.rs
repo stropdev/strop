@@ -12,6 +12,31 @@ use std::{
 };
 use windows_sys::Win32::{System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*};
 
+/// GPUI has already multiplied WM_MOUSE(H)WHEEL / WHEEL_DELTA by the
+/// user's scroll lines/chars setting. Undo that factor, including page mode.
+/// Query the same SPI setting so changes apply without restarting strop.
+pub fn wheel_notches(p: gpui::Point<f32>) -> io::Result<[f64; 2]> {
+    fn axis(delta: f32, setting: u32) -> io::Result<f64> {
+        if delta == 0.0 {
+            return Ok(0.0);
+        }
+        let mut amount = 0u32;
+        // The two SPI_GETWHEELSCROLL* requests write one UINT to pvParam.
+        if unsafe { SystemParametersInfoW(setting, 0, (&raw mut amount).cast(), 0) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(if amount == 0 {
+            0.0
+        } else {
+            f64::from(delta) / f64::from(amount as f32)
+        })
+    }
+    Ok([
+        axis(p.x, SPI_GETWHEELSCROLLCHARS)?,
+        axis(p.y, SPI_GETWHEELSCROLLLINES)?,
+    ])
+}
+
 pub fn settings_file() -> Result<PathBuf, String> {
     env::var_os("APPDATA")
         .map(|p| PathBuf::from(p).join("strop/gui.toml"))
