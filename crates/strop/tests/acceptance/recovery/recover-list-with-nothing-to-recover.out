@@ -1,6 +1,6 @@
 ─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[],"layout":1,"line":1,"message":"","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0}],"tabs":[1],"terminal":null}
 ─── frame 70×5
-   1  strop recovery — durable draft checkpoints (0056 AR04)         ▮
+   1  strop recovery — durable draft checkpoints (0056 AR04)          
    2                                                                  
    3  policy: memory-only — drafts are NOT durable; nothing is persis 
    4  durable checkpoint: none completed this session                 

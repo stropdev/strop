@@ -31,8 +31,8 @@ fn loom_source_sink_finished_survives_a_full_lane() {
         let mut finished = None;
         loop {
             match rx.try_recv() {
-                Ok(Request::Quit) => quit_events += 1,
-                Ok(Completion::Picker(event)) => finished = Some(event),
+                Ok(Event::Request(Request::Quit)) => quit_events += 1,
+                Ok(Event::Completion(Completion::Picker(event))) => finished = Some(event),
                 Ok(_) => panic!("unexpected event"),
                 Err(TryRecvError::Empty) => loom::thread::yield_now(),
                 Err(TryRecvError::Disconnected) => break,

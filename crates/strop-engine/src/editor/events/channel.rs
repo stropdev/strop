@@ -578,8 +578,8 @@ mod loom_tests {
                 let mut wakes = 0usize;
                 loop {
                     match rx.try_recv() {
-                        Ok(Request::Resize { .. }) => resizes += 1,
-                        Ok(Completion::TerminalUpdate(_)) => wakes += 1,
+                        Ok(Event::Request(Request::Resize { .. })) => resizes += 1,
+                        Ok(Event::Completion(Completion::TerminalUpdate(_))) => wakes += 1,
                         Ok(_) => semantic += 1,
                         Err(TryRecvError::Empty) => loom::thread::yield_now(),
                         Err(TryRecvError::Disconnected) => break,
@@ -611,14 +611,19 @@ mod loom_tests {
                 }
                 let blocker = loom::thread::spawn(move || {
                     // The lane is full: this parks until a pop or the close.
-                    tx.send_blocking(Request::Input(Input::Paste("xy".into())))
+                    let result = tx.send_blocking(Request::Input(Input::Paste("xy".into())));
+                    // Hand the sender back: its drop unparks the owner, and
+                    // loom cannot model an unpark aimed at a thread blocked
+                    // in `join` (a real unpark only sets the token).
+                    (result, tx)
                 });
                 drop(rx);
-                let result = blocker.join().unwrap();
+                let (result, tx) = blocker.join().unwrap();
+                drop(tx);
                 assert!(result.is_err(), "the close hands the event back");
                 assert!(matches!(
                     result.err().unwrap().0,
-                    Request::Input(Input::Paste(_))
+                    Event::Request(Request::Input(Input::Paste(_)))
                 ));
             });
         }
@@ -644,7 +649,7 @@ mod loom_tests {
                 let mut paste_seen = false;
                 loop {
                     match rx.try_recv() {
-                        Ok(Request::Input(Input::Paste(_))) => {
+                        Ok(Event::Request(Request::Input(Input::Paste(_)))) => {
                             paste_seen = true;
                             seen += 1;
                         }
