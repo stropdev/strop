@@ -110,13 +110,13 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | A request, call or check differs | the replay stops at that node; every later operation on the tape fails too |
 | An `Opaque` node | the replay stops: private content was left out |
 | The tape fails while recording an event | `io::Error` from `Session::turn`; the driver stops and shuts down |
-| The tape fails while recording or checking a frame | the error is shown on the message line and the editor keeps running (`editor/api.rs:156`) |
+| The tape fails while recording or checking a frame | `io::Error` from `Session::frame`, handled the same way. **today:** shown on the message line, and the session keeps running (`render/frame_capture.rs:96,134`, `editor/api.rs:156`) |
 
 ## Migration
 
 | Today | Where | Becomes | Issue |
 |---|---|---|---|
-| The renderer records the `Frame` action and checks the cells | `render/frame_capture.rs:86-137` | `Session::frame` | #480 |
+| The renderer records the `Frame` action and checks the cells, and turns a tape failure into a message | `render/frame_capture.rs:86-137` | `Session::frame`, which returns the failure | #480 |
 | Replay calls up into the presentation through `FrameDraw` | `editor/mod.rs:156,352`; `editor/trace/drive.rs:108-121`; installed at `crates/strop/src/main.rs:173`, `headless/driver.rs:177`, `replay.rs:178` | a replay driver in `strop-server`; the hook is deleted | #480 |
 | 17 semantic versions and no golden tape | `editor/trace/seed.rs:18-32` | the golden and the corpus | #518 |
 | `Action::Event` carries `AppEvent` | `editor/trace/drive.rs:34` | `Event`; a version bump | #498 |

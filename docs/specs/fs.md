@@ -146,7 +146,7 @@ Writers have no exception: Git discard goes through the store (#456), and the se
 |---|---|---|---|
 | The opener observes by path, then reads by path: two walks, so a file replaced between them gets the other's stamp | `io/open.rs:119-123,185`; `namespace/local.rs:65-91,104-137` | `Fs::read`, one descriptor | #494 |
 | The preview opens the file itself with its own limit | `picker/preview.rs:563-610` | `Fs::read` with a 512 KiB limit | #494 |
-| Replace planning reads through the startup opener; its scope check is separate | `changes/review/prepare.rs:354,421` | `Fs::read` with `Scope::Within` | #494 |
+| Replace planning checks the scope on the path as written, then reads through the startup opener, which follows links: a link under the root that points outside passes | `changes/review/prepare.rs:347-355,421` | `Fs::read` with `Scope::Within`, checked on the resolved path | #494 |
 | The watcher's reload reads with `read_rope` from an ungated spawn | `notify/subscribe.rs:116`, `notify/reconcile.rs:384` | `Job::Fs(Read)` | #494, #499 |
 | The identity path is computed with `std::fs::canonicalize` beside the read and the write | `io/open.rs:170,199`; `io/save.rs:413,497` | `Read.canonical`; the receipt's `after` | #494 |
 | The save's baseline is a modification time | `io/save.rs:429-431`; `Buffer::from_read(.., disk_stamp, ..)` (`strop-core/src/buffer.rs:211`) | `Baseline::Observed`; the buffer keeps the observation | #494 |
