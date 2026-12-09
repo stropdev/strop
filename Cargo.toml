@@ -34,6 +34,52 @@ clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "st
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
 
+# Shapes that are written to a store that outlives one run (TAU-R005, #503).
+# A change to one of these types fails `cargo tauten check` until
+# `cargo tauten persisted --accept` records what becomes of the old bytes.
+# The tape and the bridge's wire types are declared by #518 and #523.
+[[workspace.metadata.tauten.persisted]]
+name = "session"
+items = [
+    "crates/strop-engine/src/session.rs::Session",
+    "crates/strop-engine/src/session.rs::HistoryState",
+    "crates/strop-engine/src/session.rs::JumpListState",
+    "crates/strop-engine/src/session.rs::JumpState",
+    "crates/strop-engine/src/session.rs::BufferState",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "trust"
+items = [
+    "crates/strop-engine/src/session/trust.rs::Stored",
+    "crates/strop-engine/src/files.rs",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "recent-files"
+items = [
+    "crates/strop-engine/src/session/recent.rs::Stored",
+    "crates/strop-engine/src/editor/picker/recent.rs::RecentFiles",
+    "crates/strop-engine/src/editor/picker/recent.rs::Entry",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "remote-destinations"
+items = ["crates/strop-engine/src/session/remotes.rs::Stored"]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "recovery"
+items = [
+    "crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord",
+    "crates/strop-engine/src/editor/recovery/store.rs::Published",
+    "crates/strop-engine/src/editor/recovery/store.rs::StoredCohort",
+]
+codec = ["serde_json"]
+
 [workspace.dependencies]
 # A line break is `\n` (CRLF stays one break, its `\r` is the line's
 # last byte), as in Vim and tree-sitter: no Unicode or lone-CR breaks

@@ -46,6 +46,15 @@ pub enum SessionError {
     Json(#[from] serde_json::Error),
     #[error("invalid session: {0}")]
     Invalid(String),
+    /// A file a newer strop wrote: read nothing from it and change nothing in it.
+    #[error(
+        "{path:?} was written by a newer strop (format {found}; this one reads up to {supported}); it was left untouched"
+    )]
+    Newer {
+        path: PathBuf,
+        found: u32,
+        supported: u32,
+    },
     #[error(transparent)]
     History(#[from] strop_core::history::HistoryError),
     #[error(transparent)]
@@ -64,8 +73,14 @@ fn io(path: &Path, source: std::io::Error) -> SessionError {
     }
 }
 
+/// The version of the session file, written first in it. Version 1 is the
+/// first that carries one; a file without it is version 0, the same shape.
+pub(crate) const FORMAT: u32 = 1;
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Session {
+    #[serde(default)]
+    version: u32,
     buffers: Vec<BufferState>,
     current: usize,
     jumps: JumpListState,
@@ -180,6 +195,7 @@ pub fn capture(editor: &Editor) -> Option<Session> {
         let jumps = capture_jumps(editor, &buffers);
         let history = &editor.cmdline.history;
         Some(Session {
+            version: FORMAT,
             buffers,
             current,
             jumps,
@@ -255,7 +271,7 @@ impl SaveRequest {
         if let Some(mut session) = self.session {
             session.finish_capture();
             session.validate()?;
-            persistence::write(&self.path, &session)?;
+            persistence::write(&self.path, &session, FORMAT)?;
         } else {
             persistence::remove(&self.path)?;
         }
@@ -296,7 +312,9 @@ pub fn load(base_dir: Option<&Path>, cwd: &Path) -> Result<Option<Session>, Sess
         }
         Err(e) => return Err(e),
     };
-    let session: Session = serde_json::from_slice(&bytes)?;
+    persistence::check_version(&path, &bytes, FORMAT)?;
+    let mut session: Session = serde_json::from_slice(&bytes)?;
+    session.version = FORMAT;
     session.validate()?;
     Ok(Some(session))
 }
