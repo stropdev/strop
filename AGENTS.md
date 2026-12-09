@@ -76,12 +76,16 @@ legacy IDs in that registry. These rules govern any agent or human working in th
 - After landing a feature that pushed a file past the ceiling, the
   follow-up split is part of the same change — not someday.
 
-- **Layers are checked.** Every crate declares a tauten tier and layer in
-  `[package.metadata.tauten]`; the workspace `Cargo.toml` lists the layer
-  order (`kernel` first, `presentation` last). A crate may depend on crates
-  in its own or an earlier layer only. The `tauten` CI job
-  (`.github/scripts/tauten-structure.sh`) fails on any `TAU-T` finding. A
-  new crate declares its tier and layer in the same change.
+- **Layers and the tauten baseline are checked.** Every crate declares a tauten
+  tier and layer in `[package.metadata.tauten]`; the workspace `Cargo.toml`
+  lists the layer order (`kernel` first, `presentation` last). A crate may
+  depend on crates in its own or an earlier layer only. `tauten-baseline.json`
+  holds every error-level tauten finding on `main`, and it only shrinks: a new
+  ambient-authority, thread, global, panic or arithmetic site fails the
+  `tauten` CI job (`.github/scripts/tauten-gate.sh`). Fix the site rather than
+  growing the baseline. Removing sites needs no baseline edit in the same
+  pull request; the baseline is tightened on `main`. A new crate declares its tier and
+  layer in the same change.
 
 ## Verification ([verified foundation](docs/rfcs/2026-11-09-verified-foundation.md))
 
