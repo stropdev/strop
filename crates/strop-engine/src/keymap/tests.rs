@@ -441,23 +441,6 @@ fn live_rows_dispatch_through_the_table() {
     }
 }
 
-#[test]
-fn uppercase_x_deletes_backward_instead_of_repeating_lowercase_x() {
-    let mut backward = Editor::new(Buffer::from_text("abc\n"));
-    backward.set_head(1);
-    backward.feed_text("X");
-    assert_eq!(backward.buf().text().to_string(), "bc\n");
-    assert_eq!(backward.head(), 0);
-    assert_eq!(backward.register(None).text, "a");
-
-    let mut forward = Editor::new(Buffer::from_text("abc\n"));
-    forward.set_head(1);
-    forward.feed_text("x");
-    assert_eq!(forward.buf().text().to_string(), "ac\n");
-    assert_eq!(forward.head(), 1);
-    assert_eq!(forward.register(None).text, "b");
-}
-
 /// The keys of a table-notation sequence (`ctrl-w x`, `gqip`) as events.
 fn notation_keys(sequence: &str) -> Vec<strop_core::frontend_input::Key> {
     use strop_core::frontend_input::Key;

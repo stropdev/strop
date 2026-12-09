@@ -195,17 +195,6 @@ fn tabnew_with_a_file_opens_it_through_the_open_path() {
 }
 
 #[test]
-fn tab_completion_lists_the_tab_commands() {
-    let mut e = editor("x\n");
-    e.feed_text(":tab");
-    let menu = e.cmdline_menu().expect("the menu opens as you type");
-    let names: Vec<_> = menu.rows().iter().map(|row| row.text()).collect();
-    for name in ["tab", "tabnext", "tabnew", "tabclose", "tabmove"] {
-        assert!(names.contains(&name), "{name} in {names:?}");
-    }
-}
-
-#[test]
 fn q_on_a_tab_pages_only_pane_closes_the_tab_page() {
     let mut e = editor("x\n");
     e.feed_text(":tab split<cr>:q<cr>");

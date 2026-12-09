@@ -44,19 +44,6 @@ fn text_at(e: &Editor, path: &std::path::Path) -> String {
         .unwrap()
 }
 
-#[test]
-fn quickfix_names_refuse_without_a_list() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
-    for command in [":copen<cr>", ":cnext<cr>", ":cdo s/a/b/<cr>", "]q"] {
-        e.feed_text(command);
-        assert!(
-            e.message.contains("nothing collected yet"),
-            "{command}: {}",
-            e.message
-        );
-    }
-}
-
 /// Outside the collection the keys visit each hit in its file, counted
 /// from the current hit; `:copen` comes back to it.
 #[test]

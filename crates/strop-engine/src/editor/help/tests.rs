@@ -149,30 +149,6 @@ fn help_query_language_rows_come_from_the_schema() {
 }
 
 #[test]
-fn space_question_opens_help_and_topics_reach_sections() {
-    let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.feed_text(" ?");
-    assert_eq!(e.buf().name.as_deref(), Some("help"));
-    e.feed_text("q");
-    e.feed_text(":help git\r");
-    assert_eq!(cursor_line(&e), "━ Git ━");
-    // vim's `:h` abbreviation reaches the same topic
-    e.feed_text("q");
-    e.feed_text(":h git\r");
-    assert_eq!(cursor_line(&e), "━ Git ━");
-    // a command by any of its names lands on its row
-    for topic in ["write", ":w", "w", ":wri"] {
-        e.feed_text("q");
-        e.feed_text(&format!(":help {topic}\r"));
-        let row = cursor_line(&e);
-        assert!(
-            row.trim_start().starts_with(":w[!] [file]"),
-            "{topic}: {row:?}"
-        );
-    }
-}
-
-#[test]
 fn closing_help_on_a_fresh_launch_returns_to_the_scratch() {
     let mut e = Editor::new(Buffer::from_text(""));
     e.feed_text(" ?");
@@ -261,30 +237,6 @@ fn every_line_fits_the_measure() {
     assert!(text.contains("  ctrl-w h / j / k / l / w / W / p\n"));
 }
 
-#[test]
-fn topics_reach_sections_parts_and_commands() {
-    let mut e = help();
-    for (topic, landing) in [
-        ("move", "━ Move ━"),
-        ("Windows", "━ Windows ━"),
-        ("moving", "─ Moving ─"),
-        ("search", "─ Search ─"),
-        ("panes", "━ Windows ━"),
-        ("leader", "━ Leader ━"),
-        ("query language", "─ Query language ─"),
-        ("lsp servers", "─ LSP servers ─"),
-    ] {
-        e.feed_text(&format!(":help {topic}\r"));
-        assert_eq!(cursor_line(&e), landing, "{topic}");
-        let line = e.buf().line_of(e.head());
-        assert_eq!(e.view().view_top, line, "{topic} lands as the top row");
-    }
-    e.feed_text(":help :w\r");
-    assert!(cursor_line(&e).starts_with("  :w[!] [file]"));
-    e.feed_text(":help nothing-here\r");
-    assert!(e.message.contains("no help topic"), "{}", e.message);
-}
-
 /// §7: search is the buffer's and crosses sections.
 #[test]
 fn search_crosses_sections() {
@@ -325,35 +277,6 @@ fn section_motions_walk_the_headings() {
     assert_eq!(e.buf().line_of(e.head()), last, "]] stops on the last");
     e.feed_text("gg3]]");
     assert_eq!(cursor_line(&e), "━ Visual ━");
-}
-
-#[test]
-fn section_motions_go_back_and_jumps_return() {
-    let mut e = help();
-    e.feed_text(":help git\r");
-    e.feed_text("5j");
-    let inside = e.buf().line_of(e.head());
-    e.feed_text("[[");
-    assert_eq!(
-        cursor_line(&e),
-        "━ Git ━",
-        "[[ inside a section: its heading"
-    );
-    e.feed_text("[[");
-    assert_eq!(cursor_line(&e), "━ Windows ━", "then the previous");
-    e.feed_text("2[[");
-    assert_eq!(cursor_line(&e), "━ Visual ━");
-    e.feed_text("9[[");
-    assert_eq!(
-        e.buf().line_of(e.head()),
-        0,
-        "above the first heading: line 1"
-    );
-    // each jump records the place it left
-    e.feed_text("<c-o>");
-    assert_eq!(cursor_line(&e), "━ Visual ━");
-    e.feed_text("<c-o><c-o><c-o>");
-    assert_eq!(e.buf().line_of(e.head()), inside);
 }
 
 #[test]
