@@ -1,4 +1,5 @@
 use super::*;
+use crate::grid::Grid;
 use strop_bridge::{CursorShape, CursorStyle, Focus, Run, input::*};
 fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
     Server::Frame(Frame {
@@ -61,6 +62,21 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
             codec::receive(&mut from_client).unwrap(),
             Some(Client::Hello { protocol: PROTOCOL })
         );
+        codec::send(
+            &mut to_client,
+            &Server::SetClipboard {
+                text: "native copy\n".into(),
+            },
+        )
+        .unwrap();
+        codec::send(&mut to_client, &Server::ClipboardRead { id: 71 }).unwrap();
+        assert_eq!(
+            codec::receive(&mut from_client).unwrap(),
+            Some(Client::ClipboardReply {
+                id: 71,
+                result: Ok("native copy\n".into())
+            })
+        );
         for f in [
             frame(
                 1,
@@ -108,10 +124,26 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         )
         .unwrap();
     });
+    let Update::SetClipboard(text) = updates.recv_blocking().unwrap() else {
+        panic!("expected clipboard write")
+    };
+    let fake_native_clipboard = text.replace('\n', "\r\n");
+    let Update::ClipboardRead(id) = updates.recv_blocking().unwrap() else {
+        panic!("expected clipboard read")
+    };
+    tx.send(
+        crate::clipboard::resolve(crate::clipboard::Request::Read(id), || {
+            Ok(fake_native_clipboard)
+        })
+        .unwrap(),
+    )
+    .unwrap();
     let mut grid = Grid::default();
     for seq in 1..=3 {
-        let msg = updates.recv_blocking().unwrap();
-        let ack = apply(&mut grid, msg).unwrap().unwrap();
+        let Update::Frame(frame) = updates.recv_blocking().unwrap() else {
+            panic!("expected frame")
+        };
+        let ack = grid.apply(frame).unwrap();
         tx.send(ack).unwrap();
         if seq == 1 {
             let mut keys = crate::keys::Keys::default();
