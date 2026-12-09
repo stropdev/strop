@@ -46,27 +46,9 @@ pub(in crate::source) fn inventory(
         ..Default::default()
     };
     let mut delivery = (|| {
-        let declarations = if build.flight.folder.as_path() == build.flight.root.as_path() {
-            std::borrow::Cow::Borrowed(build.declarations.as_ref())
-        } else if !build.declarations.is_empty()
-            && selection::observes_folder(&build.flight.root, root, &stopped)
-        {
-            let relative = root
-                .strip_prefix(build.flight.root.as_path())
-                .unwrap_or(root);
-            std::borrow::Cow::Owned(
-                build
-                    .declarations
-                    .iter()
-                    .filter_map(|d| d.relative_to(relative))
-                    .collect(),
-            )
-        } else {
-            std::borrow::Cow::Borrowed(&[][..])
-        };
         let (paths, catalog, catalog_stats) = if build.flight.policy == selection::DISCOVERY_POLICY
         {
-            let mut observer = ProjectCatalog::observer(root, &declarations);
+            let mut observer = ProjectCatalog::observer(root);
             let mut paths = Vec::new();
             let mut bytes = 0;
             let mut exceeded = false;
@@ -93,10 +75,11 @@ pub(in crate::source) fn inventory(
             let (catalog, scanned) = observer.finish(exhausted);
             (paths, catalog, scanned)
         } else {
-            // Different directory universes: declarations must not acquire
-            // authority in an ignored directory just because a query shows it.
+            // Different directory universes: a project boundary must not
+            // acquire authority in an ignored directory just because a query
+            // shows it.
             let paths = selection::collect(root, plan, policy, &stopped, threads)?;
-            let (catalog, scanned) = ProjectCatalog::scan(root, &stopped, &declarations);
+            let (catalog, scanned) = ProjectCatalog::scan(root, &stopped);
             (paths, catalog, scanned)
         };
         if stopped() {
