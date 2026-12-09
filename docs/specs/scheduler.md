@@ -42,7 +42,7 @@ pub enum Job {                             // closed: one variant per port; the 
     Shell(..), Clipboard(..), Persist(..),                     // the engine's own authority (#500)
 }
 
-pub enum Completion {                      // constructors are visible to strop-server only (#498)
+pub enum Completion {                      // never exported by strop-server (#498, session.md)
     Ended { ticket: TicketId, outcome: Outcome<Reply> },   // a job's one outcome
     Stream(Stream),                        // a message from a long-lived service; ends no ticket
 }
@@ -149,7 +149,7 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 | `SCHED-7` | A replay launches nothing and asks no port | `test`: `crates/strop/tests/tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; a scheduler whose ports panic, planned #499 |
 | `SCHED-8` | Every launch and every call is on the tape in the order made, and a replay that makes a different one fails | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key`; planned #499 for a changed effect |
 | `SCHED-9` | `strop-engine` starts no thread and no process, and reads no file, clock or environment | `gate`: tauten A001, C001, G001 and O001 report nothing for `strop-engine` and its baseline entries are gone, planned #500 |
-| `SCHED-10` | Only `strop-server` can make a `Completion` | `type`: constructor visibility, planned #498 |
+| `SCHED-10` | A presentation can't make a `Completion` | `type`: `RequestSender` sends `Request` only, planned #498; `gate`: a presentation can't name `strop-engine` (`SESS-3` in [session.md](session.md)) |
 | `SCHED-11` | A job never completes inside the step that launched it | `type`: effects leave `apply` in its return value, planned #501 |
 | `SCHED-12` | A completion is never lost by the channel, and a wake hint may be merged with an equal one | `test`: `events/channel.rs::loom_semantic_never_lost_hints_coalesce`, `events/tests.rs::forwarded_semantic_event_survives_a_full_lane` |
 
