@@ -15,6 +15,25 @@ homepage = "https://strop.dev"
 [workspace.metadata.tauten]
 layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
 
+# Gate levels (#521, checked by .github/scripts/gate-levels.py). A crate in
+# `clean` has no tauten baseline entry in a blocking rule family and can't
+# leave the list; crates join in `order` (foundation RFC, "The gate").
+# `presentation` crates may use only the workspace crates in `edge_deps`;
+# strop-editor joins after strop-server exists (#479).
+[workspace.metadata.strop.gate]
+order = [
+    "strop-kernel", "strop-bridge",
+    "strop-grammar", "strop-workspace", "strop-syntax",
+    "strop-view",
+    "strop-core", "strop-trace",
+    "strop-engine",
+    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
+    "strop-server", "strop-editor", "strop-gui",
+]
+clean = ["strop-kernel", "strop-bridge"]
+presentation = ["strop-gui"]
+edge_deps = ["strop-server", "strop-bridge"]
+
 [workspace.dependencies]
 # A line break is `\n` (CRLF stays one break, its `\r` is the line's
 # last byte), as in Vim and tree-sitter: no Unicode or lone-CR breaks

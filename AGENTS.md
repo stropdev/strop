@@ -86,6 +86,13 @@ legacy IDs in that registry. These rules govern any agent or human working in th
   growing the baseline. Removing sites needs no baseline edit in the same
   pull request; the baseline is tightened on `main`. A new crate declares its tier and
   layer in the same change.
+- **Gate levels.** `[workspace.metadata.strop.gate]` in the root `Cargo.toml`
+  lists the crates that are *clean*: no baseline entry in a blocking tauten
+  family (structure, authority, concurrency, globals, output, unsafe, stubs,
+  exceptions, errors, panics, wildcards). A clean crate can't leave the list,
+  and crates join in the listed order. A pull request that touches a clean
+  crate keeps it clean; check with `cargo tauten check --package <crate>
+  --no-baseline`. When a crate gets there, add it to `clean`.
 
 ## Verification ([verified foundation](docs/rfcs/2026-11-09-verified-foundation.md))
 
