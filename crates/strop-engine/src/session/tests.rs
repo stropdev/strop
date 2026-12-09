@@ -10,7 +10,7 @@ fn roundtrip_restores_buffers_and_position() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\nfn b() {}\n").unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("a.rs")).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
     e.cwd = root.to_path_buf();
     e.state_dir = Some(root.join("state"));
     e.feed_text("jl");
@@ -36,7 +36,7 @@ fn command_line_history_roundtrips_per_project() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.txt"), "one\ntwo\nthree\n").unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("a.txt")).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
     e.cwd = root.to_path_buf();
     e.state_dir = Some(root.join("state"));
     e.feed_text(":2<cr>/thr<cr>:1<cr>");
@@ -62,7 +62,7 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     let text = "zero\none\ntwo\nthree\nfour\n";
     std::fs::write(&a_path, text).unwrap();
     std::fs::write(&b_path, text).unwrap();
-    let mut e = Editor::new(Buffer::open(&a_path).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&a_path).unwrap());
     e.cwd = root.to_owned();
     e.state_dir = Some(root.join("state"));
     e.set_head(e.buf().line_start(2) + 1);
@@ -77,7 +77,9 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     e.push_jump();
     let b = e
         .docs
-        .try_insert(Document::new(Buffer::open(&b_path).unwrap()))
+        .try_insert(Document::new(
+            crate::editor::test_support::open_buffer(&b_path).unwrap(),
+        ))
         .unwrap();
     e.switch_to(b);
     e.set_head(e.buf().line_start(1));
@@ -130,7 +132,7 @@ fn changed_files_clamp_restored_jump_records() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.txt");
     std::fs::write(&path, "zero\none\ntwo\nthree\n").unwrap();
-    let mut e = Editor::new(Buffer::open(&path).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
     e.cwd = dir.path().to_owned();
     e.set_head(e.buf().line_start(3));
     e.view_mut().view_top = 3;
@@ -156,7 +158,7 @@ fn quit_all_persists_every_buffer_and_the_complete_jump_history() {
     let b = root.join("b.txt");
     std::fs::write(&a, "a0\na1\n").unwrap();
     std::fs::write(&b, "b0\nb1\n").unwrap();
-    let mut e = Editor::new(Buffer::open(&a).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&a).unwrap());
     e.cwd = root.to_owned();
     e.state_dir = Some(root.join("state"));
     e.open_fixture(&b).unwrap();
@@ -184,7 +186,7 @@ fn empty_or_readonly_never_persist() {
     assert!(!dir.path().join("state").exists());
     let path = dir.path().join("a");
     std::fs::write(&path, "a").unwrap();
-    let mut buf = Buffer::open(path).unwrap();
+    let mut buf = crate::editor::test_support::open_buffer(path).unwrap();
     buf.readonly = true;
     let mut e = Editor::new(buf);
     e.state_dir = Some(dir.path().join("state"));
@@ -197,7 +199,7 @@ fn undo_history_crosses_when_disk_matches() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("a.rs")).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
     e.cwd = root.to_path_buf();
     e.state_dir = Some(root.join("state"));
     e.feed_text("o// note");
@@ -234,7 +236,7 @@ fn failed_restore_leaves_live_state_untouched() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a");
     std::fs::write(&path, "a").unwrap();
-    let e = Editor::new(Buffer::open(&path).unwrap());
+    let e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
     let mut session = capture(&e).unwrap();
     session.buffers.push(BufferState {
         path: dir.path().to_owned(),
@@ -268,7 +270,7 @@ fn native_paths_roundtrip_without_loss() {
     let path = dir.path().join(std::ffi::OsStr::from_bytes(b"\xff.rs"));
     std::fs::write(&path, "native\n").unwrap();
     std::fs::write(dir.path().join("\u{fffd}.rs"), "wrong alias\n").unwrap();
-    let mut e = Editor::new(Buffer::open(&path).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
     e.cwd = dir.path().to_owned();
     e.state_dir = Some(dir.path().join("state"));
     let request = capture_save(&e).unwrap();
@@ -387,7 +389,10 @@ fn cd_saves_the_session_under_the_new_root() {
     std::fs::create_dir(&two).unwrap();
     std::fs::write(one.join("a.rs"), "fn a() {}\n").unwrap();
     let state = dir.path().join("state");
-    let mut e = Editor::new_in(Buffer::open(one.join("a.rs")).unwrap(), one.clone());
+    let mut e = Editor::new_in(
+        crate::editor::test_support::open_buffer(one.join("a.rs")).unwrap(),
+        one.clone(),
+    );
     e.state_dir = Some(state.clone());
     let old = session_path(Some(&state), &one).unwrap();
     let new = session_path(Some(&state), &two).unwrap();
@@ -417,7 +422,7 @@ fn restore_refuses_a_buffer_path_that_became_a_device() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
-    let mut e = Editor::new(Buffer::open(root.join("a.rs")).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
     e.cwd = root.to_path_buf();
     e.state_dir = Some(root.join("state"));
     e.feed_text("x");

@@ -26,6 +26,3 @@ pub use buffer::{
     SystemEdit, UserEdit,
 };
 pub use range::{MotionShape, Range};
-
-#[cfg(test)]
-mod persistence_tests;

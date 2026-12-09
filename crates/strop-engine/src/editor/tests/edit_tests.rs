@@ -393,7 +393,7 @@ fn wq_never_closes_a_failed_save() {
     let dir = tempfile::tempdir().unwrap();
     let f = dir.path().join("wq.txt");
     std::fs::write(&f, "one\n").unwrap();
-    let mut e = Editor::new(Buffer::open(f.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(f.to_str().unwrap()).unwrap());
     e.feed_text("ix");
     e.feed(strop_core::frontend_input::Key::Esc);
     std::fs::write(&f, "external\n").unwrap(); // someone else writes

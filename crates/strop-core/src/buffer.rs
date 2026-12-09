@@ -199,47 +199,6 @@ impl Buffer {
         }
     }
 
-    /// Open a file; a missing file is a new empty buffer with that path
-    /// (vim semantics — `:w` creates it). Real I/O errors still error.
-    /// A file whose permissions report not writable opens readonly with
-    /// that typed reason (0056 AR14) — `:set noro` / `:w!` stay explicit.
-    pub fn open(path: impl AsRef<std::path::Path>) -> std::io::Result<Self> {
-        let path = path.as_ref();
-        let (rope, disk_stamp, writable) = match std::fs::File::open(path) {
-            Ok(file) => {
-                let metadata = file.metadata()?;
-                let stamp = metadata.modified()?;
-                (
-                    Rope::from_reader(file)?,
-                    Some(stamp),
-                    !metadata.permissions().readonly(),
-                )
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Rope::new(), None, true),
-            Err(e) => return Err(e),
-        };
-        let mut buffer = Self {
-            trace_identity: BufferTraceId::next(),
-            rope,
-            path: Some(path.to_path_buf()),
-            dirty: false,
-            saved_at: Some(0),
-            epoch: 0,
-            readonly: false,
-            readonly_reason: None,
-            name: None,
-            history: History::default(),
-            changes: Vec::new(),
-            disk_stamp,
-            file_identity: Some(std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())),
-            line_layouts: layout_cache::LineLayouts::default(),
-        };
-        if !writable {
-            buffer.set_readonly(ReadonlyReason::Filesystem);
-        }
-        Ok(buffer)
-    }
-
     /// Adopt content an admitted reader (0058 WK04: the local worker)
     /// returned for `path`, together with the observation evidence it
     /// reported. Every field here is evidence from that read: the rope is
@@ -247,7 +206,7 @@ impl Buffer {
     /// namespace's identity path and `writable` the observed permission
     /// fact — nothing is probed or guessed in-process. Missing files use
     /// `disk_stamp: None` with an empty rope (vim new-file semantics,
-    /// matching [`Buffer::open`]); their callers pass `writable: true`
+    /// matching the shipping startup read); their callers pass `writable: true`
     /// since the absent file carries no permissions.
     pub fn from_read(
         path: std::path::PathBuf,
@@ -473,51 +432,6 @@ mod safety_tests {
     use super::*;
 
     #[test]
-    fn save_refuses_external_change_unless_forced() {
-        let dir = tempfile::tempdir().unwrap();
-        let f = dir.path().join("f.txt");
-        std::fs::write(&f, "original\n").unwrap();
-        let mut b = Buffer::open(f.to_str().unwrap()).unwrap();
-        b.edit().insert(id::ByteOffset::new(0), "mine ").unwrap();
-        // another process touches the file
-        std::fs::write(&f, "theirs\n").unwrap();
-        std::fs::File::options()
-            .write(true)
-            .open(&f)
-            .unwrap()
-            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(123))
-            .unwrap();
-        let err = b.prepare_save(None, false).unwrap().execute().unwrap_err();
-        assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
-        assert_eq!(std::fs::read_to_string(&f).unwrap(), "theirs\n");
-        let receipt = b.prepare_save(None, true).unwrap().execute().unwrap();
-        assert!(b.accept_save(receipt));
-        assert_eq!(std::fs::read_to_string(&f).unwrap(), "mine original\n");
-        assert!(!b.dirty);
-    }
-
-    #[test]
-    fn save_is_atomic_and_keeps_permissions() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let f = dir.path().join("x.sh");
-        std::fs::write(&f, "#!/bin/sh\n").unwrap();
-        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o750)).unwrap();
-        let mut b = Buffer::open(f.to_str().unwrap()).unwrap();
-        let end = b.len_bytes();
-        b.edit()
-            .insert(id::ByteOffset::new(end), "echo hi\n")
-            .unwrap();
-        let receipt = b.prepare_save(None, false).unwrap().execute().unwrap();
-        assert!(b.accept_save(receipt));
-        assert_eq!(std::fs::read_to_string(&f).unwrap(), "#!/bin/sh\necho hi\n");
-        let mode = std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o750, "permissions survive the swap");
-        // no temp litter
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
-    }
-
-    #[test]
     fn readonly_refuses_mutation_at_the_boundary() {
         // 0014: the guard lives in Buffer, not in every caller's memory
         let mut b = Buffer::from_text("abc\n");
@@ -532,27 +446,6 @@ mod safety_tests {
         b.system_edit().replace_all("gen\n").unwrap();
         assert_eq!(b.rope.to_string(), "gen\n");
     }
-    #[test]
-    fn non_utf8_filename_opens_and_roundtrips() {
-        // 0021 §3: the filesystem is not UTF-8 — a weird name must open,
-        // save, and keep its identity
-        use std::os::unix::ffi::OsStrExt;
-        let dir = tempfile::tempdir().unwrap();
-        let weird = dir
-            .path()
-            .join(std::ffi::OsStr::from_bytes(b"weird-\xff.rs"));
-        std::fs::write(&weird, "fn main() {}\n").unwrap();
-        let mut b = Buffer::open(&weird).unwrap();
-        assert_eq!(b.path.as_deref(), Some(weird.as_path()));
-        b.edit().insert(0, "// x\n").unwrap();
-        let receipt = b.prepare_save(None, false).unwrap().execute().unwrap();
-        assert!(b.accept_save(receipt));
-        assert_eq!(
-            std::fs::read_to_string(&weird).unwrap(),
-            "// x\nfn main() {}\n"
-        );
-    }
-
     /// 0108 D1.9: a line break is `\n`, as in Vim and tree-sitter. CRLF
     /// stays one break whose `\r` the line's end excludes; a lone CR,
     /// a form feed, NEL and the Unicode separators are text.

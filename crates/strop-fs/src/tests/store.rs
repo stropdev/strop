@@ -693,3 +693,43 @@ fn rewrite_keeps_the_mode_and_refuses_a_file_that_changed_meanwhile() {
     assert_eq!(refused.unwrap_err().kind, FsFailureKind::Conflict);
     assert_eq!(std::fs::read(&file).unwrap(), b"theirs\n");
 }
+
+#[test]
+fn predictable_staging_symlink_cannot_redirect_a_store() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("private.txt");
+    let sentinel = root.path().join("unrelated.txt");
+    std::fs::write(&file, "secret\n").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::fs::write(&sentinel, "untouched").unwrap();
+    for name in [
+        format!(".strop-tmp-{}-private.txt", std::process::id()),
+        ".strop-tmp-private.txt".to_owned(),
+    ] {
+        symlink(&sentinel, root.path().join(name)).unwrap();
+    }
+    with_token(|context, token| {
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &store_intent(&file, modified(&file), false, false, b"changed secret\n"),
+            "changed secret\n",
+            &token,
+        );
+        assert!(
+            matches!(receipt.outcome, StepOutcome::Committed { .. }),
+            "{receipt:?}"
+        );
+    });
+    assert_eq!(std::fs::read_to_string(&sentinel).unwrap(), "untouched");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "changed secret\n");
+    assert!(!std::fs::symlink_metadata(&file)
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}

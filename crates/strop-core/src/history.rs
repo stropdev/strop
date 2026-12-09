@@ -48,6 +48,14 @@ struct Revision {
     selections: Option<Box<(SelectionSet, SelectionSet)>>,
 }
 
+/// See [`History::witness`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct HistoryWitness {
+    pub revisions: usize,
+    pub current: usize,
+    pub pending: Option<(usize, usize)>,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct History {
     /// Depth cap (0001 §3: full trees per project bloat fast).
@@ -397,6 +405,20 @@ impl History {
     /// visited child.
     pub fn undone(&self) -> Option<usize> {
         self.revisions.get(self.current)?.last_child
+    }
+
+    /// A constant-size witness of the tree: how many revisions it holds,
+    /// where it stands and how much is pending. Per-action observations
+    /// carry this, never the tree itself.
+    pub fn witness(&self) -> HistoryWitness {
+        HistoryWitness {
+            revisions: self.revisions.len(),
+            current: self.current,
+            pending: self
+                .pending
+                .as_ref()
+                .map(|(undo, redo)| (undo.len(), redo.len())),
+        }
     }
 
     pub fn depth(&self) -> usize {

@@ -29,7 +29,7 @@ use crate::editor::{Document, Editor, Pane};
 // its register and count.
 // Version 16: `m` is the match prefix and marks are set with `gm`; edits,
 // Visual and undo act at every cursor; the mouse; detected indentation.
-const SEMANTIC_VERSION: u32 = 16;
+const SEMANTIC_VERSION: u32 = 17;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

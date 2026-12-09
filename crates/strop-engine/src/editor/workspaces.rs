@@ -366,7 +366,6 @@ mod tests {
     /// still be the project, not the library's directory.
     #[test]
     fn a_file_outside_the_project_never_re_roots_files_search_or_terminals() {
-        use strop_core::Buffer;
         let fixture = tempfile::tempdir().unwrap();
         let project = fixture.path().join("workspace");
         let library = fixture.path().join("rustup/library/core/src");
@@ -375,7 +374,7 @@ mod tests {
         std::fs::write(project.join("src/main.rs"), "fn main() {}\n").unwrap();
         std::fs::write(library.join("option.rs"), "pub enum Option<T> {}\n").unwrap();
         let mut editor = super::super::Editor::new_in(
-            Buffer::open(project.join("src/main.rs")).unwrap(),
+            crate::editor::test_support::open_buffer(project.join("src/main.rs")).unwrap(),
             project.clone(),
         );
         let pinned = ResourceLocation::local(project.clone());
@@ -384,7 +383,7 @@ mod tests {
         let outside = editor
             .docs
             .try_insert(super::super::document::Document::new(
-                Buffer::open(library.join("option.rs")).unwrap(),
+                crate::editor::test_support::open_buffer(library.join("option.rs")).unwrap(),
             ))
             .unwrap();
         editor.switch_to(outside);

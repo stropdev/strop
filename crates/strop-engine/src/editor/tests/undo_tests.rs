@@ -81,7 +81,7 @@ fn the_save_point_moves_with_each_write() {
     let dir = tempfile::tempdir().unwrap();
     let f = dir.path().join("saved.txt");
     std::fs::write(&f, "abc\n").unwrap();
-    let mut e = Editor::new(Buffer::open(f.to_str().unwrap()).unwrap());
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(f.to_str().unwrap()).unwrap());
     e.feed_text("x");
     e.feed_text(":w\r");
     e.wait_io().unwrap();

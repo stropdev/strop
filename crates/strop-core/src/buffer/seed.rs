@@ -53,7 +53,8 @@ impl Buffer {
 }
 
 /// The per-action observation twin of [`BufferSeed`]: every field identical
-/// except the text is witnessed by digest and byte length, so an action's
+/// except the text is witnessed by digest and byte length and the history
+/// by its size and position, so an action's
 /// check proves equality without shipping a terminal snapshot's megabytes.
 /// Keep the field lists in lockstep — observation equality is the contract.
 #[derive(Serialize)]
@@ -61,7 +62,7 @@ pub struct BufferWitness {
     pub text_digest: String,
     pub text_bytes: usize,
     pub revision: BufferRevision,
-    pub history: History,
+    pub history: crate::history::HistoryWitness,
     #[serde(with = "crate::path_serde::option")]
     pub path: Option<std::path::PathBuf>,
     pub name: Option<String>,
@@ -82,7 +83,7 @@ impl Buffer {
             text_digest: self.text_digest(),
             text_bytes: self.len_bytes(),
             revision: self.revision(),
-            history: self.history.clone(),
+            history: self.history.witness(),
             path: self.path.clone(),
             name: self.name.clone(),
             dirty: self.dirty,

@@ -299,7 +299,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("initial.txt");
         std::fs::write(&path, "one\ntwo\n").unwrap();
-        let mut e = Editor::new(Buffer::open(path).unwrap());
+        let mut e = Editor::new(crate::editor::test_support::open_buffer(path).unwrap());
         assert_eq!(e.view().jumps.entries.len(), 1);
         e.feed_text("j");
         e.jump_back();
