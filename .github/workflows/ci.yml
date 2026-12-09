@@ -18,12 +18,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The Compose `test` gate split into its lanes, one job each, so the
+  # four builds run in parallel instead of one after another (#492).
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [lint, unit, differential, loom]
+    name: test (${{ matrix.lane }})
     steps:
       - uses: actions/checkout@v7
-      - name: fmt + clippy -D warnings + cargo test + Loom
+      - name: gate lane ${{ matrix.lane }}
         run: docker compose run --build --rm test
+        env:
+          LANES: ${{ matrix.lane }}
 
   ssh-pythonfree:
     runs-on: ubuntu-latest
