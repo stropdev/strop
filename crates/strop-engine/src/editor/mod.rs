@@ -217,7 +217,7 @@ pub struct Editor {
     /// Last visual range for `gv` (recorded per visual-mode key).
     pub(crate) last_visual: Option<visual::LastVisual>,
     /// Where the last insert session was for `gi`.
-    pub(crate) last_insert_pos: Option<usize>,
+    pub(crate) last_insert_pos: Option<cursor::LinePos>,
     /// g;/g, walk: (index, history depth it was taken at) — a new
     /// commit invalidates the walk.
     pub(crate) change_idx: Option<(usize, usize)>,

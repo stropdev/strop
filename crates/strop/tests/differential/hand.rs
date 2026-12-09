@@ -133,6 +133,13 @@ pub const CASES: &[Case] = &[
     ("the last-inserted-text register", "ab\n", "ixy<esc>\".p"),
     ("the last-search register", "ab cd\n", "/cd<cr>\"/P"),
     ("the last-command register", "a\nb\n", ":2<cr>\":p"),
+    // gv and gi follow the text across edits above, inside and below them
+    ("gv after a line is added above", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "3GVj<esc>ggyyPggjgvd"),
+    ("gv after a line is deleted above", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GVj<esc>ggddgvd"),
+    ("gv after an edit below", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVj<esc>Gddggjgvd"),
+    ("gv after an edit inside", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVjj<esc>3GddggjgvD"),
+    ("gi after a line is added above", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GAZ<esc>ggyyPgggiQ<esc>"),
+    ("gi after an edit below", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GAZ<esc>GddgggiQ<esc>"),
     // two Escapes in a row are two Escapes, never Alt-Esc (B4)
     ("double escape leaves insert and stays in normal", "abc\n", "ix<esc><esc>x"),
 ];

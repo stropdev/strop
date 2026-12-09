@@ -3,6 +3,7 @@
 //! Newlines preserve the buffer's line-ending style (0031 R5): Enter
 //! and replay both insert the document's own break, CRLF or LF.
 
+use super::cursor::LinePos;
 use super::{Editor, Mode};
 use strop_core::frontend_input::Key;
 pub(crate) mod keys;
@@ -128,7 +129,7 @@ impl Editor {
             }
             self.record_insert_key(key);
             self.apply_indentation(&edits);
-            self.last_insert_pos = Some(self.head());
+            self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
             return;
         }
         if matches!(
@@ -148,7 +149,7 @@ impl Editor {
             self.record_insert_key(key);
         }
         // gi remembers the insert caret; Esc leaves the final position behind.
-        self.last_insert_pos = Some(self.head());
+        self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
         if self.insert_keys.origin.is_none() {
             self.insert_keys.origin = Some(self.head());
         }
