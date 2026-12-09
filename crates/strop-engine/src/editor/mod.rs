@@ -381,11 +381,14 @@ pub struct BlockRect {
 }
 
 impl Editor {
+    /// Test fixtures only: an editor rooted at a fixed, nonexistent
+    /// project directory, so a fixture never walks or probes the real
+    /// one. Fixtures that need a real directory call [`Editor::new_in`];
+    /// frontends pass theirs the same way (the engine does not read the
+    /// process environment).
+    #[cfg(any(test, feature = "test-support"))]
     pub fn new(buf: Buffer) -> Self {
-        // cwd is the process directory (project-wide): pickers walk it,
-        // LSP/git resolve against it; a file's own dir is not the project.
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        Self::new_in(buf, cwd)
+        Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.

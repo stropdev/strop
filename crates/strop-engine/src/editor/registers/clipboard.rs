@@ -48,50 +48,14 @@ pub trait ClipboardSource: Send + Sync {
     fn read(&self) -> Outcome<String>;
 }
 
-/// Try the Wayland then X11 helpers; report failures rather than treating
-/// a missing or broken helper as an empty clipboard.
-struct SystemClipboard;
+/// The source an editor starts with: no provider installed, so `+` and
+/// `*` reads report "unavailable". The binary installs the real one
+/// through `Editor::set_clipboard_source`; the engine spawns nothing.
+struct UnavailableClipboard;
 
-impl ClipboardSource for SystemClipboard {
+impl ClipboardSource for UnavailableClipboard {
     fn read(&self) -> Outcome<String> {
-        let providers: [(&str, &[&str]); 3] = [
-            ("wl-paste", &[]),
-            ("xclip", &["-selection", "clipboard", "-o"]),
-            ("xsel", &["--clipboard", "--output"]),
-        ];
-        let mut failed = Vec::new();
-        for (cmd, args) in providers {
-            let output = match std::process::Command::new(cmd)
-                .args(args)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null())
-                .output()
-            {
-                Ok(output) => output,
-                // not installed: the next provider gets its chance
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => {
-                    return Outcome::failed(FailureKind::Spawn, format!("{cmd}: {error}"));
-                }
-            };
-            if !output.status.success() {
-                failed.push(format!("{cmd}: exited {}", output.status));
-                continue;
-            }
-            return match String::from_utf8(output.stdout) {
-                Ok(text) => Outcome::Success(text),
-                Err(error) => Outcome::failed(
-                    FailureKind::Io,
-                    format!("{cmd}: clipboard is not UTF-8: {error}"),
-                ),
-            };
-        }
-        let mut message = String::from("no clipboard provider succeeded");
-        if !failed.is_empty() {
-            message.push_str(&format!(" ({})", failed.join("; ")));
-        }
-        Outcome::failed(FailureKind::Unavailable, message)
+        Outcome::failed(FailureKind::Unavailable, "no clipboard provider installed")
     }
 }
 
@@ -108,7 +72,7 @@ impl Default for ClipboardReads {
     fn default() -> Self {
         let (tx, rx) = mpsc::channel();
         Self {
-            source: Arc::new(SystemClipboard),
+            source: Arc::new(UnavailableClipboard),
             tx,
             rx: Some(rx),
             pending: None,

@@ -5,6 +5,7 @@ mod cli;
 pub mod headless;
 pub mod render;
 mod replay;
+mod system_clipboard;
 pub mod terminal;
 mod ui_stdio;
 mod update;
@@ -251,13 +252,22 @@ fn initial_editor(
     if readonly {
         buffer.set_readonly(strop_core::ReadonlyReason::Command);
     }
-    let editor = editor::Editor::new(buffer);
+    let mut editor = editor_in_process_cwd(buffer);
+    editor.set_clipboard_source(Box::new(system_clipboard::SystemClipboard));
     let open = startup_open(location, readonly, directory.map(|_| editor.cwd()));
     Ok(Initial {
         editor,
         open,
         refusal,
     })
+}
+
+/// An editor rooted at the process directory (project-wide: pickers walk
+/// it, LSP and git resolve against it). The engine does not read the
+/// environment, so the binaries do.
+pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    editor::Editor::new_in(buffer, cwd)
 }
 
 /// What the command line opens before the editor starts.
