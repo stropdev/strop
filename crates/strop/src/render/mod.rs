@@ -32,7 +32,7 @@ mod field;
 pub(crate) mod file_name;
 #[cfg(test)]
 mod frame_alloc_tests;
-pub(crate) mod frame_capture;
+pub mod frame_capture;
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]

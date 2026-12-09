@@ -138,9 +138,13 @@ package)
     # Each exits non-zero past its budget. Timing on a shared workstation is
     # noisy, so a missed budget is reported, not fatal: the releaser compares
     # the numbers with the previous release (2026-11-29 amendment).
+    # The scenarios live in the development binary `strop-dev`, which is not
+    # in the tarball: take it from the same image the tarball was built in.
+    docker compose run --rm --no-deps -v "$WORK:/out" --entrypoint sh bench \
+        -c 'install -m755 /app/target/release/strop-dev /out/strop-dev'
     over=""
     bench() {
-        if ! TMPDIR="$WORK" "$BINARY" bench "$1" 2> "$WORK/bench.err"; then
+        if ! TMPDIR="$WORK" "$WORK/strop-dev" bench "$1" 2> "$WORK/bench.err"; then
             cat "$WORK/bench.err" >&2
             # Only a missed budget is advisory; any other failure stops.
             grep -q "is over its .* budget" "$WORK/bench.err" || exit 1

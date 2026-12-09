@@ -43,9 +43,6 @@ pub enum Command {
     Update {
         check_only: bool,
     },
-    Bench {
-        scenario: String,
-    },
 }
 #[derive(Debug)]
 pub struct Options {
@@ -237,19 +234,6 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                     command = Some(Command::Help);
                     continue;
                 }
-                "bench" if command.is_none() && !headless && replay.is_none() => {
-                    let scenario = args
-                        .peek()
-                        .is_some_and(|value| !value.to_string_lossy().starts_with('-'))
-                        .then(|| {
-                            args.next()
-                                .map(|value| value.to_string_lossy().into_owned())
-                        })
-                        .flatten()
-                        .unwrap_or_else(|| "all".into());
-                    command = Some(Command::Bench { scenario });
-                    continue;
-                }
                 _ => {}
             }
             if text.starts_with('-') {
@@ -396,14 +380,6 @@ mod tests {
             Command::Update { check_only: true }
         ));
         assert!(matches!(
-            parse(&["bench"]).unwrap().command,
-            Command::Bench { scenario } if scenario == "all"
-        ));
-        assert!(matches!(
-            parse(&["bench", "startup"]).unwrap().command,
-            Command::Bench { scenario } if scenario == "startup"
-        ));
-        assert!(matches!(
             parse(&["export", "t.jsonl"]).unwrap().command,
             Command::ExportMetadata { trace } if trace.as_os_str() == "t.jsonl"
         ));
@@ -489,7 +465,6 @@ mod tests {
             &["file.txt", "compat"][..],
             &["compat", "file.txt"],
             &["config", "file.txt"],
-            &["file.txt", "bench", "startup"],
             &["help", "-"],
             &["--version", "--", "file.txt"],
         ] {

@@ -163,7 +163,7 @@ impl Editor {
     }
 
     /// Worker-ticket admissions since startup (AR01 evidence; the
-    /// `strop bench` budgets read it too).
+    /// `strop-dev bench` budgets read it too).
     pub fn admission_probe(&self) -> AdmissionProbe {
         self.admissions
     }

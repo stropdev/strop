@@ -1,4 +1,4 @@
-//! The 1.0 perf gate (0025): `strop --bench [scenario|all]`.
+//! The perf gate (0025): `strop-dev bench [scenario|all]`.
 //!
 //! Deterministic synthetic data, the production `feed` + render path,
 //! `Instant` timing, percentile report. No network, no bench framework.
