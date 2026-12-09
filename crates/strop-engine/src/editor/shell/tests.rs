@@ -11,8 +11,10 @@ use super::jobs::{ProcessOutput, ShellIntent, ShellKey, ShellResult};
 use crate::editor::{Document, Editor};
 use strop_core::frontend_input::Key;
 
+/// Shell commands run in the editor's root, so it must be a real directory
+/// (the `Editor::new` fixture root `/workspace` does not exist).
 fn editor_with(text: &str) -> Editor {
-    Editor::new(strop_core::Buffer::from_text(text))
+    Editor::new_in(strop_core::Buffer::from_text(text), std::env::temp_dir())
 }
 
 fn key(ch: char) -> Key {
