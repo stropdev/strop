@@ -18,16 +18,22 @@ pub fn rewrite<E: From<FsFailure>>(
     path: &Path,
     edit: impl FnOnce(&[u8]) -> Result<Vec<u8>, E>,
 ) -> Result<(), E> {
-    let mut file = std::fs::File::open(path).map_err(crate::io_failure)?;
+    let descriptor = rustix::fs::open(
+        path,
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::empty(),
+    )
+    .map_err(|error| crate::io_failure(error.into()))?;
+    let mut file = std::fs::File::from(descriptor);
     let observed = crate::observation::metadata(&file.metadata().map_err(crate::io_failure)?);
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).map_err(crate::io_failure)?;
     drop(file);
     let rewritten = edit(&bytes)?;
-    let text = String::from_utf8(rewritten).map_err(|_| {
+    let text = String::from_utf8(rewritten).map_err(|error| {
         FsFailure::new(
             FsFailureKind::Unsupported,
-            "the result is not valid UTF-8; the store writes text only",
+            format!("the result is not valid UTF-8 (the store writes text only): {error}"),
         )
     })?;
     store(path, observed.modified, text).map_err(E::from)
