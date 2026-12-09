@@ -123,6 +123,8 @@ jobs:
           fetch-depth: 2
       - name: Gate levels (clean crates stay clean, join order, edge dependencies)
         run: python3 .github/scripts/gate-levels.py --base HEAD^1
+      - name: Engine ratchets (module cycle, long functions, panic sites, Editor shape)
+        run: python3 .github/scripts/engine-ratchets.py --self-test && python3 .github/scripts/engine-ratchets.py
       - name: Rust 1.98.0 with Clippy, and Zig
         run: |
           rustup toolchain install 1.98.0 --profile minimal --component clippy
