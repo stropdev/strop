@@ -11,7 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
-use strop_engine::editor::paint_view::{CompletionView, DocumentationView};
+use strop_paint::{CompletionView, DocumentationView};
 
 const MENU_ROWS: u16 = 6;
 const DOC_WIDTH: u16 = 40;

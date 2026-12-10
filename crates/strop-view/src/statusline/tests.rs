@@ -623,12 +623,11 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
 /// The row paints from a `StatusLine` alone: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_engine::editor::paint_view::{Chip, ChipTone, StatusLine};
-    use strop_engine::editor::Mode;
+    use strop_paint::{Chip, ChipTone, StatusLine};
     let status = StatusLine {
         mode_chip: Chip {
             label: "NORMAL",
-            tone: ChipTone::Mode(Mode::Normal),
+            tone: ChipTone::Accent,
         },
         rec: String::new(),
         git_context: "main".to_owned(),

@@ -1,0 +1,393 @@
+//! The paint model (#502, SESS-10): everything the presentation paints,
+//! as one immutable value of plain data. The engine builds it after view
+//! preparation; `strop-view` paints it and reads nothing else. This crate
+//! sits below both, so a test can build a [`View`] by hand.
+
+use strop_core::theme::ThemeId;
+
+/// Terminal-cell geometry: the explicit viewport input a view epoch owns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewGeometry {
+    pub columns: u16,
+    pub rows: u16,
+}
+
+/// One rectangle in terminal cells (engine domain; frontends convert to
+/// their toolkit's rect type at the boundary).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellRect {
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+}
+
+impl CellRect {
+    pub const fn new(x: u16, y: u16, width: u16, height: u16) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
+impl From<ViewGeometry> for CellRect {
+    fn from(geometry: ViewGeometry) -> Self {
+        CellRect::new(0, 0, geometry.columns, geometry.rows)
+    }
+}
+
+/// What the frontend paints on the offer card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveryOffer {
+    pub path: String,
+    pub revision: u64,
+    pub bytes: u64,
+    pub captured_ms: u64,
+    /// The file changed on disk after the draft was checkpointed.
+    pub source_changed: bool,
+}
+
+/// One card: a title and its rows, in the order they read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    pub title: String,
+    pub rows: Vec<CardRow>,
+}
+
+/// One row: the key (or keys) and what it does. `live: false` is a
+/// planned binding, shown muted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardRow {
+    pub key: String,
+    pub label: String,
+    pub live: bool,
+}
+
+impl CardRow {
+    pub fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            live: true,
+        }
+    }
+}
+
+/// What the menu lists: decides its title and its columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuKind {
+    #[default]
+    Commands,
+    Paths,
+    Buffers,
+    Words,
+    Themes,
+    Topics,
+}
+
+/// Everything painted from a value rather than from the `Editor`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct View {
+    /// The tab line: one entry per tab page, and the current one.
+    pub tab_line: TabLine,
+    /// The modeline; `None` when there is no pane or the command line has
+    /// the row.
+    pub status: Option<StatusLine>,
+    /// The command line, while one is open; it has the bottom row.
+    pub cmdline: Option<CmdlineView>,
+    /// The live message row above the statusline.
+    pub echo: Option<EchoView>,
+    /// The active pane's caret cell, if it is on screen.
+    pub caret: Option<(u16, u16)>,
+    /// The recovery, blame, hover and welcome cards.
+    pub cards: Cards,
+    /// What `render` branches on before it paints a surface.
+    pub focus: Focus,
+    /// The pending-key card.
+    pub which_key: Option<Card>,
+    /// The insert-completion card.
+    pub completion: Option<CompletionView>,
+    /// Whether there is any pane to paint.
+    pub has_panes: bool,
+}
+
+/// The tab pages as the row shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TabLine {
+    pub tabs: Vec<TabEntry>,
+    pub current: usize,
+}
+
+/// One tab page: the number, the last component of what its current pane
+/// shows, how many more panes it holds, and whether one has unsaved changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TabEntry {
+    pub number: usize,
+    pub name: String,
+    pub more: usize,
+    pub unsaved: bool,
+}
+
+/// Everything the status row can show. Text is already sanitized to
+/// printable cells; which part gives way under pressure is the painter's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusLine {
+    /// Which surface owns the keys, as the chip names it.
+    pub mode_chip: Chip,
+    /// `REC` while a terminal captures, `REC @a` while a macro records.
+    pub rec: String,
+    /// Branch or historical commit identity.
+    pub git_context: String,
+    /// Unstaged or untracked changes (`*`).
+    pub worktree_dirty: bool,
+    /// Staged changes (`+`).
+    pub staged_mark: bool,
+    /// Source identity, not optional Git context.
+    pub namespace: String,
+    /// Secondary context, trailing separator kept.
+    pub dir: String,
+    /// The part that must survive truncation.
+    pub name: String,
+    pub dirty: bool,
+    pub readonly: bool,
+    /// `3×`, without its leading pad.
+    pub multicursor: Option<String>,
+    /// The breadcrumb's names, outermost first, and its slot's cells; `None`
+    /// where the buffer has no symbol list.
+    pub scope: Option<(Vec<String>, usize)>,
+    /// The grammar footer (pending operator, live preview spec, walker state).
+    pub spec: String,
+    /// Terminal keycap hints, whole chords only.
+    pub hints: Vec<(String, &'static str)>,
+    /// Terminal attention badges (`exited`, `failed`).
+    pub attention: Vec<&'static str>,
+    pub services: Option<ServiceBadge>,
+    pub errors: usize,
+    pub warnings: usize,
+    pub line: usize,
+    pub col: usize,
+    /// The last line's number: the line field's width.
+    pub lines: usize,
+    pub percent: Option<usize>,
+    /// Current and total matches.
+    pub search: Option<(usize, usize)>,
+    /// `Spaces:2`, only when it differs from the configured default.
+    pub indent: String,
+}
+
+/// The mode chip: its label and which colour family it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chip {
+    pub label: &'static str,
+    pub tone: ChipTone,
+}
+
+/// The colour family of a chip; the painter maps it to a token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChipTone {
+    Accent,
+    Insert,
+    Terminal,
+    Pending,
+    Visual,
+}
+
+/// Why a service shows its badge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServicePhase {
+    Failed,
+    Refused,
+}
+
+/// The language-service badge: a failed or refused service, with its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceBadge {
+    pub text: String,
+    pub phase: ServicePhase,
+}
+
+/// The open command line (`: / ? |`), which owns the bottom row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CmdlineView {
+    pub chip: Chip,
+    /// The line with its sigil first.
+    pub text: String,
+    /// The caret's byte offset into `text`.
+    pub cursor: usize,
+    pub sigil: Option<char>,
+    /// What the right side says, muted, or in error ink when `error`.
+    pub note: String,
+    pub error: bool,
+    pub menu: Option<MenuView>,
+}
+
+/// The completion menu that hangs above the line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MenuView {
+    pub kind: MenuKind,
+    pub title: String,
+    pub note: Option<String>,
+    /// The body offset the rows start at.
+    pub anchor: usize,
+    pub selected: Option<usize>,
+    pub rows: Vec<MenuItem>,
+}
+
+/// One menu row.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MenuItem {
+    pub label: String,
+    pub abbrev: String,
+    pub doc: String,
+    pub key: Option<&'static str>,
+    /// Matched characters of the label, as a bitmask of the first 64.
+    pub matched: u64,
+    pub modified: bool,
+}
+
+impl MenuItem {
+    /// Whether the label's `index`-th character matched what was typed.
+    pub fn is_matched(&self, index: usize) -> bool {
+        u32::try_from(index)
+            .ok()
+            .and_then(|shift| 1u64.checked_shl(shift))
+            .is_some_and(|bit| self.matched & bit != 0)
+    }
+}
+
+/// The one live message above the statusline: what it is, what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EchoView {
+    pub kind: EchoKind,
+    pub text: String,
+    /// For retained feedback: whether it has actions (`space a`) rather
+    /// than an explanation (`:explain`).
+    pub actions: bool,
+}
+
+/// Which source the echo reads, which decides its glyph and ink.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EchoKind {
+    /// A command's response, failed.
+    Failed,
+    /// A command's response.
+    Message,
+    Failure,
+    Warning,
+    Info,
+    /// I/O activity.
+    Io,
+}
+
+/// The recovery, blame, hover and welcome cards.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cards {
+    /// The offer of an unsaved draft; it owns input until answered.
+    pub recovery: Option<RecoveryOffer>,
+    pub blame: Option<BlameView>,
+    /// The server's hover text.
+    pub hover: Option<String>,
+    /// First launch on an empty scratch buffer.
+    pub welcome: bool,
+}
+
+/// The commit card for the cursor line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlameView {
+    pub short_sha: String,
+    pub author: String,
+    pub age: String,
+    pub summary: String,
+    pub line: usize,
+    /// Whether the line is not committed yet: there is no commit to dive into.
+    pub uncommitted: bool,
+}
+
+/// What `render` branches on before it paints any surface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Focus {
+    /// The geometry the view was prepared for.
+    pub geometry: ViewGeometry,
+    pub theme: ThemeId,
+    /// A terminal owns every pane row.
+    pub terminal_input: bool,
+    /// The kind of picker that owns the frame, if one is open.
+    pub picker: Option<strop_picker::Kind>,
+    pub layout: PaneLayout,
+}
+
+/// Where the prepared panes and their dividers are, in cells.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PaneLayout {
+    pub active: usize,
+    pub panes: Vec<CellRect>,
+    pub dividers: Vec<CellRect>,
+}
+
+impl PaneLayout {
+    /// The active pane's rect, if there is one.
+    pub fn active_rect(&self) -> Option<CellRect> {
+        self.panes.get(self.active).copied()
+    }
+}
+
+/// The completion card: the window of candidates the card can show, plus
+/// what its geometry depends on (the count, the widest candidate).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionView {
+    pub len: usize,
+    pub selected: Option<usize>,
+    /// The typed prefix the candidates complete.
+    pub prefix: String,
+    /// Display cells of `prefix`.
+    pub prefix_cells: usize,
+    /// The widest candidate (label plus detail), in cells, over all of them.
+    pub widest: Option<usize>,
+    /// Index of the first candidate in `rows`.
+    pub first: usize,
+    /// Candidates `first..first + rows.len()`, the most any card height
+    /// can show around the selection.
+    pub rows: Vec<CompletionItem>,
+    /// The top-right note: a live action status, else why the list is partial.
+    pub note: Option<&'static str>,
+    /// What each provider is doing, shown while the list is empty.
+    pub providers: Vec<ProviderLine>,
+    pub documentation: Option<DocumentationView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionItem {
+    pub label: String,
+    pub kind: &'static str,
+    pub source: &'static str,
+    pub detail: String,
+    pub unsupported: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderLine {
+    pub source: &'static str,
+    pub state: &'static str,
+    pub explanation: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentationView {
+    pub text: String,
+    pub spans: Vec<strop_syntax::Span>,
+    pub truncated: bool,
+}
+
+impl CompletionView {
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Candidate `index`, when it is inside the window.
+    pub fn row(&self, index: usize) -> Option<&CompletionItem> {
+        self.rows.get(index.checked_sub(self.first)?)
+    }
+}

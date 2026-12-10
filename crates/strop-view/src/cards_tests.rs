@@ -2,8 +2,8 @@
 
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
-use strop_engine::editor::paint_view::BlameView;
-use strop_engine::editor::recovery::RecoveryOffer;
+use strop_paint::BlameView;
+use strop_paint::RecoveryOffer;
 
 use crate::tokens;
 

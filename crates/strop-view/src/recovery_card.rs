@@ -9,7 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_engine::editor::recovery::RecoveryOffer;
+use strop_paint::RecoveryOffer;
 
 use super::card::{card_width, keycap, Card, Hint};
 use super::clip::{clip_start, width};

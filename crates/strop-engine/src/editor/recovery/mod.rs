@@ -20,7 +20,6 @@ mod tests;
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use offer::fixture_inherited;
-pub use offer::RecoveryOffer;
 pub use record::{
     CohortHeader, DraftOrigin, DraftRecord, Snapshot, SourceObservation, WorkspaceBinding,
 };

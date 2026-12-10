@@ -1,6 +1,8 @@
 //! The which-key and completion cards' data.
 
-use super::super::cards::{pending_card, Card};
+use strop_paint::{Card, CompletionItem, CompletionView, DocumentationView, ProviderLine};
+
+use super::super::cards::pending_card;
 use super::super::{scope_cells, Editor};
 
 /// The rows of the completion list the card shows at most.
@@ -12,64 +14,6 @@ pub fn which_key(editor: &Editor) -> Option<Card> {
         return None;
     }
     pending_card(editor)
-}
-
-/// The completion card: the window of candidates the card can show, plus
-/// what its geometry depends on (the count, the widest candidate).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompletionView {
-    pub len: usize,
-    pub selected: Option<usize>,
-    /// The typed prefix the candidates complete.
-    pub prefix: String,
-    /// Display cells of `prefix`.
-    pub prefix_cells: usize,
-    /// The widest candidate (label plus detail), in cells, over all of them.
-    pub widest: Option<usize>,
-    /// Index of the first candidate in `rows`.
-    pub first: usize,
-    /// Candidates `first..first + rows.len()`, the most any card height
-    /// can show around the selection.
-    pub rows: Vec<CompletionItem>,
-    /// The top-right note: a live action status, else why the list is partial.
-    pub note: Option<&'static str>,
-    /// What each provider is doing, shown while the list is empty.
-    pub providers: Vec<ProviderLine>,
-    pub documentation: Option<DocumentationView>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompletionItem {
-    pub label: String,
-    pub kind: &'static str,
-    pub source: &'static str,
-    pub detail: String,
-    pub unsupported: Option<&'static str>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProviderLine {
-    pub source: &'static str,
-    pub state: &'static str,
-    pub explanation: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DocumentationView {
-    pub text: String,
-    pub spans: Vec<strop_syntax::Span>,
-    pub truncated: bool,
-}
-
-impl CompletionView {
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    /// Candidate `index`, when it is inside the window.
-    pub fn row(&self, index: usize) -> Option<&CompletionItem> {
-        self.rows.get(index.checked_sub(self.first)?)
-    }
 }
 
 pub fn completion_view(editor: &Editor) -> Option<CompletionView> {

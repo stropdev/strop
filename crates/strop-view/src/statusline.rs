@@ -30,7 +30,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_engine::editor::paint_view::StatusLine;
+use strop_paint::StatusLine;
 
 use super::card::{hint_spans, Hint};
 use super::clip::{clip_end, clip_start, width};

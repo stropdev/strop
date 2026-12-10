@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_engine::editor::paint_view::CmdlineView;
+use strop_paint::CmdlineView;
 
 use super::clip::{clip_end, width};
 use super::style::Tokens;

@@ -1516,6 +1516,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
  "strop-syntax",
@@ -1549,6 +1550,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
  "strop-syntax",
@@ -1631,6 +1633,15 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
+]
+
+[[package]]
+name = "strop-paint"
+version = "0.81.0"
+dependencies = [
+ "strop-core",
+ "strop-picker",
+ "strop-syntax",
 ]
 
 [[package]]
@@ -1751,6 +1762,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",

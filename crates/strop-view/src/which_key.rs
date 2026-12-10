@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::editor::cards::{Card as PendingCard, CardRow};
+use strop_paint::{Card as PendingCard, CardRow};
 
 use super::card::{card_width, keycap, Card};
 use super::clip::{clip_end, width};
@@ -31,7 +31,7 @@ const COLUMN_GAP: usize = 3;
 
 pub fn render_which_key(
     card: Option<&PendingCard>,
-    echo: Option<&strop_engine::editor::paint_view::EchoView>,
+    echo: Option<&strop_paint::EchoView>,
     t: &Tokens,
     frame: &mut Frame,
 ) {
@@ -222,7 +222,7 @@ mod tests {
     /// The card paints from a hand-built `Card`: no `Editor` is built.
     #[test]
     fn the_card_paints_from_a_value_without_an_editor() {
-        use crate::editor::cards::{Card, CardRow};
+        use strop_paint::{Card, CardRow};
         let row = |key: &str, label: &str| CardRow {
             key: key.to_owned(),
             label: label.to_owned(),

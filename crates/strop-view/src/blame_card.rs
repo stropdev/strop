@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_engine::editor::paint_view::BlameView;
+use strop_paint::BlameView;
 
 use super::card::{card_width, Card, Hint};
 use super::style::Tokens;

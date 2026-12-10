@@ -184,7 +184,7 @@ fn documentation_uses_shared_syntax_styles_and_never_reclaims_the_caret_row() {
 /// The card paints from a hand-built `CompletionView`: no `Editor`.
 #[test]
 fn the_card_paints_from_a_value_without_an_editor() {
-    use strop_engine::editor::paint_view::CompletionItem;
+    use strop_paint::CompletionItem;
     let item = |label: &str| CompletionItem {
         label: label.to_owned(),
         kind: "func",

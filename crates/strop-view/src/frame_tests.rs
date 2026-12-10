@@ -4,7 +4,6 @@
 //! through `strop_engine`'s public surface.
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
-use strop_engine::editor::paint_view::View;
 use strop_engine::editor::Editor;
 
 /// The tab glyph and the caret read the same layout, driven by the
@@ -106,7 +105,12 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     // viewport mutation, no selection/history effect.
     terminal
         .draw(|f| {
-            crate::render(&e, &View::of(&e), &mut Default::default(), f);
+            crate::render(
+                &e,
+                &strop_engine::editor::paint_view::view(&e),
+                &mut Default::default(),
+                f,
+            );
         })
         .unwrap();
     assert_eq!(e.admission_probe(), admitted);
@@ -546,8 +550,8 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
     use ratatui::backend::TestBackend;
     use ratatui::layout::Rect;
     use ratatui::Terminal;
-    use strop_engine::editor::paint_view::{Cards, Focus, PaneLayout, TabLine, View};
-    use strop_engine::editor::prepare::{CellRect, ViewGeometry};
+    use strop_paint::{Cards, Focus, PaneLayout, TabLine, View};
+    use strop_paint::{CellRect, ViewGeometry};
     let cell = |x, y, width, height| CellRect {
         x,
         y,

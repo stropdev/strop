@@ -6,8 +6,7 @@
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
-use strop_engine::editor::paint_view::ServiceBadge;
-use strop_engine::editor::LspPhase;
+use strop_paint::{ServiceBadge, ServicePhase};
 
 use crate::style::Tokens;
 
@@ -17,8 +16,8 @@ pub(super) fn width(badge: &ServiceBadge) -> usize {
 
 pub(super) fn span<'a>(badge: &'a ServiceBadge, t: &Tokens) -> Span<'a> {
     let color = match badge.phase {
-        LspPhase::Failed => t.error,
-        LspPhase::Refused | LspPhase::Starting | LspPhase::Ready => t.warning,
+        ServicePhase::Failed => t.error,
+        ServicePhase::Refused => t.warning,
     };
     Span::styled(
         badge.text.as_str(),

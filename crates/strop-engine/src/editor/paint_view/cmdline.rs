@@ -1,57 +1,10 @@
 //! The command line's data: the typed line, the right-hand note and the
 //! menu, so that `strop-view` only lays them out.
 
-use super::super::{Editor, MenuKind, SubstitutePreviewState};
-use super::{chip, Chip};
+use strop_paint::{CmdlineView, MenuItem, MenuView};
 
-/// The open command line (`: / ? |`), which owns the bottom row.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CmdlineView {
-    pub chip: Chip,
-    /// The line with its sigil first.
-    pub text: String,
-    /// The caret's byte offset into `text`.
-    pub cursor: usize,
-    pub sigil: Option<char>,
-    /// What the right side says, muted, or in error ink when `error`.
-    pub note: String,
-    pub error: bool,
-    pub menu: Option<MenuView>,
-}
-
-/// The completion menu that hangs above the line.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MenuView {
-    pub kind: MenuKind,
-    pub title: String,
-    pub note: Option<String>,
-    /// The body offset the rows start at.
-    pub anchor: usize,
-    pub selected: Option<usize>,
-    pub rows: Vec<MenuItem>,
-}
-
-/// One menu row.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct MenuItem {
-    pub label: String,
-    pub abbrev: String,
-    pub doc: String,
-    pub key: Option<&'static str>,
-    /// Matched characters of the label, as a bitmask of the first 64.
-    pub matched: u64,
-    pub modified: bool,
-}
-
-impl MenuItem {
-    /// Whether the label's `index`-th character matched what was typed.
-    pub fn is_matched(&self, index: usize) -> bool {
-        u32::try_from(index)
-            .ok()
-            .and_then(|shift| 1u64.checked_shl(shift))
-            .is_some_and(|bit| self.matched & bit != 0)
-    }
-}
+use super::super::{Editor, SubstitutePreviewState};
+use super::chip;
 
 /// Whether the command line owns the bottom row and the caret.
 pub(super) fn is_open(editor: &Editor) -> bool {
