@@ -1,11 +1,12 @@
 //! Scripted inputs and native completions use the same channel and recording edge.
 use super::directives::{self, DirectiveKind};
 use crate::editor::{
-    events::{Event, RecvTimeoutError, Request},
-    frontend::{self, Delivery, HostOutputs, Step, Stepped},
+    events::{Event, Request},
+    frontend::HostOutputs,
     trace::{drive::Action, seed::Seed},
     Editor,
 };
+use crate::{Delivery, Session, Step, WaitError};
 use ratatui::{backend::TestBackend, Terminal};
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -45,11 +46,9 @@ impl Seen {
     }
 }
 
-struct Driver<'a> {
-    editor: &'a mut Editor,
+struct Driver {
+    session: Session,
     terminal: Terminal<TestBackend>,
-    painter: strop_view::Painter,
-    frontend: frontend::Driver,
     seen: Seen,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,6 +56,7 @@ enum WaitTarget {
     Delay,
     Jobs,
     Analysis,
+    Picker,
     Input,
 }
 impl WaitTarget {
@@ -65,44 +65,39 @@ impl WaitTarget {
             Self::Delay => true,
             Self::Jobs => editor.async_pending(),
             Self::Analysis => editor.analysis_owed(),
+            Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution().pending(),
         }
     }
 }
-impl Driver<'_> {
+impl Driver {
     fn apply(&mut self, action: Action) -> io::Result<()> {
-        self.editor
-            .recorded_action(action, self.editor.tape().sample_tick())?;
-        let host = self.editor.host_outputs();
-        self.seen.absorb(self.editor, host)
+        let host = self.session.apply(action)?;
+        self.seen.absorb(self.session.editor_mut(), host)
     }
     fn drain(&mut self) -> io::Result<()> {
-        let mut turn = self.frontend.turn(Instant::now(), Delivery::Recorded);
         loop {
-            let Stepped { step, host } = turn.step(self.editor, Instant::now())?;
-            self.seen.absorb(self.editor, host)?;
-            if step != Step::Applied {
+            let turn = self.session.turn(Instant::now())?;
+            self.seen.absorb(self.session.editor_mut(), turn.host)?;
+            if turn.step != Step::Applied {
                 break;
             }
         }
-        if let Some(host) = self
-            .frontend
-            .completion_wake(self.editor, Delivery::Recorded)?
-        {
-            self.seen.absorb(self.editor, host)?;
+        if let Some(host) = self.session.completion_wake()? {
+            self.seen.absorb(self.session.editor_mut(), host)?;
         }
         Ok(())
     }
     fn draw(&mut self) -> io::Result<()> {
-        if !self.seen.quit && self.editor.has_documents() {
+        if !self.seen.quit && self.session.editor().has_documents() {
             if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal.draw(|frame| {
-                crate::frame_capture::draw(self.editor, &mut self.painter, frame, true)
+            crate::frame_capture::paint(&mut self.terminal, |frame| {
+                self.session.draw(frame, true)
             })?;
         }
-        self.editor.tape().healthy()
+        self.session.editor().tape().healthy()
     }
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
         let event = event.into();
@@ -122,7 +117,7 @@ impl Driver<'_> {
             if draw {
                 self.draw()?;
             }
-            if target != WaitTarget::Delay && !target.pending(self.editor) {
+            if target != WaitTarget::Delay && !target.pending(self.session.editor()) {
                 return Ok(());
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -141,14 +136,15 @@ impl Driver<'_> {
             } else {
                 remaining.min(crate::editor::events::QUIESCENCE_POLL)
             };
-            match self.frontend.wait_event(wait_for) {
-                Ok(event) => self.apply(Action::Event(event))?,
-                Err(RecvTimeoutError::Timeout) if target == WaitTarget::Delay => return Ok(()),
+            match self.session.wait(wait_for) {
+                Ok(host) => self.seen.absorb(self.session.editor_mut(), host)?,
+                Err(WaitError::Timeout) if target == WaitTarget::Delay => return Ok(()),
                 // Physical worker completion can be silent after its
                 // final event; inspect the predicate again, not the
                 // whole remaining budget as a single channel wait.
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => {
+                Err(WaitError::Timeout) => {}
+                Err(WaitError::Failed(error)) => return Err(error),
+                Err(WaitError::Disconnected) => {
                     return Err(io::Error::new(
                         io::ErrorKind::BrokenPipe,
                         "editor event channel disconnected",
@@ -162,7 +158,7 @@ impl Driver<'_> {
 /// Executes the complete script. Quitting with any unconsumed directive other
 /// than `settle` is an error, not a successfully completed partial script.
 pub fn run_script(
-    editor: &mut Editor,
+    mut editor: Editor,
     script: &str,
     cols: u16,
     rows: u16,
@@ -179,36 +175,16 @@ pub fn run_script(
         .transpose()?
     {
         let text: String = serde_json::from_str(text).map_err(io::Error::other)?;
-        let configuration = editor.config().clone();
-        let theme = editor.theme();
-        let cwd = editor.cwd().to_owned();
-        let state_dir = editor.state_dir().map(std::path::PathBuf::from);
-        let message = editor.message().to_owned();
-        let terminal_capture = editor.terminal_capture_enabled();
-        let terminal_keyboard = editor.terminal_keyboard_flags();
-        *editor = Editor::new_in(strop_core::Buffer::from_text(&text), cwd);
-        editor.set_config(configuration);
-        editor.set_theme(theme);
-        editor.set_state_dir(state_dir);
-        editor.set_message(message);
-        editor.set_terminal_capture(terminal_capture);
-        editor
-            .set_terminal_keyboard(terminal_keyboard)
-            .map_err(io::Error::other)?;
+        editor = replace_buffer(editor, &text)?;
         steps.next();
     }
-    editor.set_session_policy(crate::session::SessionPolicy::Disabled);
-    editor.set_frame_draw(Some(crate::headless::frame_draw));
+    editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
     if editor.tape().observes() {
-        editor.tape().seed(&Seed::capture(editor)?)?;
+        editor.tape().seed(&Seed::capture(&editor)?)?;
     }
-    let (tx, events) = crate::editor::events::channel();
-    editor.connect_events(tx);
     let mut driver = Driver {
-        editor,
+        session: Session::scripted(editor, Delivery::Recorded),
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
-        painter: strop_view::Painter::new(),
-        frontend: frontend::Driver::new(events, None),
         seen: Seen::default(),
     };
     driver.apply(Action::Start { open })?;
@@ -235,7 +211,7 @@ pub fn run_script(
                         break;
                     }
                 }
-                if driver.editor.resolution().pending() {
+                if driver.session.editor().resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -243,7 +219,7 @@ pub fn run_script(
                 driver.input(Request::Input(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
-                if driver.editor.resolution().pending() {
+                if driver.session.editor().resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -251,7 +227,7 @@ pub fn run_script(
                 driver.input(Request::key(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 ))?;
-                if driver.editor.resolution().pending() {
+                if driver.session.editor().resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -260,7 +236,7 @@ pub fn run_script(
                 driver.input(Request::Input(strop_core::frontend_input::Input::Paste(
                     serde_json::from_str(arguments).map_err(io::Error::other)?,
                 )))?;
-                if driver.editor.resolution().pending() {
+                if driver.session.editor().resolution().pending() {
                     driver.wait(Duration::from_secs(30), WaitTarget::Input, true)?;
                 }
             }
@@ -301,6 +277,8 @@ pub fn run_script(
                 // The analysis worker answers after the first paint in a live session; the
                 // picture is the settled one (#621).
                 driver.wait(jobs_budget(), WaitTarget::Analysis, true)?;
+                // A frame is what a person would see: the picker has ranked what it was given.
+                driver.wait(jobs_budget(), WaitTarget::Picker, true)?;
                 driver.drain()?;
                 driver.draw()?;
                 let buffer = driver.terminal.backend().buffer();
@@ -318,8 +296,8 @@ pub fn run_script(
             }
             DirectiveKind::Text => {
                 // A quit editor has no buffer left to print.
-                let text = if driver.editor.has_documents() {
-                    driver.editor.observation().text
+                let text = if driver.session.editor().has_documents() {
+                    driver.session.editor().observation().text
                 } else {
                     String::new()
                 };
@@ -328,15 +306,32 @@ pub fn run_script(
             DirectiveKind::State => writeln!(
                 out,
                 "─── state {}",
-                strop_engine::editor::state_json(driver.editor)
+                strop_engine::editor::state_json(driver.session.editor())
             )?,
         }
     }
-    driver.editor.begin_shutdown()?;
-    driver.wait(jobs_budget(), WaitTarget::Jobs, false)?;
-    driver.editor.tape().finish()?;
-    if let Some(error) = driver.editor.take_shutdown_error() {
-        return Err(io::Error::other(error));
-    }
-    Ok(())
+    driver.session.shutdown_within(jobs_budget())
+}
+
+/// A fresh editor on `text` that keeps what the frontend set up around the
+/// old one: configuration, theme, directories, message and the embedded
+/// terminal's composition settings.
+pub(super) fn replace_buffer(editor: Editor, text: &str) -> io::Result<Editor> {
+    let configuration = editor.config().clone();
+    let theme = editor.theme();
+    let cwd = editor.cwd().to_owned();
+    let state_dir = editor.state_dir().map(std::path::PathBuf::from);
+    let message = editor.message().to_owned();
+    let terminal_capture = editor.terminal_capture_enabled();
+    let terminal_keyboard = editor.terminal_keyboard_flags();
+    let mut editor = Editor::new_in(strop_core::Buffer::from_text(text), cwd);
+    editor.set_config(configuration);
+    editor.set_theme(theme);
+    editor.set_state_dir(state_dir);
+    editor.set_message(message);
+    editor.set_terminal_capture(terminal_capture);
+    editor
+        .set_terminal_keyboard(terminal_keyboard)
+        .map_err(io::Error::other)?;
+    Ok(editor)
 }

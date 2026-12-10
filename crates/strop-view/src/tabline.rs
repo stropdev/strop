@@ -11,7 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_engine::editor::paint_view::TabLine;
+use strop_paint::TabLine;
 
 use super::clip::{clip_end, width};
 use super::style::Tokens;

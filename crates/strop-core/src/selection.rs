@@ -297,3 +297,161 @@ mod tests {
         assert_eq!(s.count(), 1);
     }
 }
+
+#[cfg(test)]
+mod set_tests {
+    use super::*;
+
+    fn sel(anchor: usize, head: usize) -> Selection {
+        Selection { anchor, head }
+    }
+
+    fn set(primary: Selection, extras: &[Selection]) -> SelectionSet {
+        let mut s = SelectionSet::default();
+        s.stretch_primary(primary.anchor, primary.head);
+        s.extras = extras.to_vec();
+        s
+    }
+
+    #[test]
+    fn a_selection_is_collapsed_when_its_ends_meet_and_moves_by_its_head() {
+        assert!(Selection::cursor(4).collapsed());
+        assert!(!sel(4, 5).collapsed());
+        assert!(!sel(5, 4).collapsed());
+        // a caret drags its anchor along, a stretch keeps it
+        assert_eq!(Selection::cursor(4).with_head(9), Selection::cursor(9));
+        assert_eq!(sel(4, 6).with_head(9), sel(4, 9));
+        assert_eq!(sel(6, 4).range(), (4, 6));
+        assert_eq!(sel(4, 6).range(), (4, 6));
+    }
+
+    #[test]
+    fn the_heads_and_extras_are_read_back_in_order() {
+        let mut s = set(sel(1, 2), &[sel(5, 6), sel(9, 9)]);
+        assert_eq!(s.extra_heads(), &[sel(5, 6), sel(9, 9)]);
+        assert_eq!(s.heads(), vec![2, 6, 9]);
+        assert_eq!(s.count(), 3);
+        s.set_head(7);
+        assert_eq!(s.primary(), sel(1, 7));
+        assert_eq!(s.heads()[0], 7);
+        assert!(SelectionSet::default().extra_heads().is_empty());
+    }
+
+    #[test]
+    fn merging_joins_overlaps_and_starts_but_not_selections_that_only_touch() {
+        // touching ends stay apart, in order of start
+        let mut s = set(sel(10, 12), &[sel(2, 5), sel(5, 8)]);
+        s.merge();
+        assert_eq!(s.primary(), sel(10, 12));
+        assert_eq!(s.extra_heads(), &[sel(2, 5), sel(5, 8)]);
+        // an overlap becomes one range running forward over both
+        let mut s = set(sel(10, 12), &[sel(2, 6), sel(4, 8)]);
+        s.merge();
+        assert_eq!(s.extra_heads(), &[sel(2, 8)]);
+        assert_eq!(s.primary(), sel(10, 12));
+        // the same start: the shorter one joins the longer
+        let mut s = set(sel(10, 12), &[sel(2, 4), sel(2, 9)]);
+        s.merge();
+        assert_eq!(s.extra_heads(), &[sel(2, 9)]);
+        // a selection nested in the primary joins the primary, and the primary keeps its direction
+        let mut s = set(sel(9, 2), &[sel(4, 5)]);
+        s.merge();
+        assert_eq!((s.count(), s.primary()), (1, sel(9, 2)));
+        // a primary that starts after the extras it overlaps is the merged range's primary
+        let mut s = set(sel(5, 9), &[sel(2, 6)]);
+        s.merge();
+        assert_eq!((s.count(), s.primary()), (1, sel(2, 9)));
+        // extras given out of order come out sorted
+        let mut s = set(sel(0, 0), &[sel(20, 21), sel(10, 11), sel(30, 31)]);
+        s.merge();
+        assert_eq!(s.extra_heads(), &[sel(10, 11), sel(20, 21), sel(30, 31)]);
+        // a set with no extras is left alone
+        let mut s = set(sel(3, 1), &[]);
+        s.merge();
+        assert_eq!(s.primary(), sel(3, 1));
+    }
+
+    #[test]
+    fn the_primary_leads_selections_that_share_its_start() {
+        let mut s = set(sel(5, 5), &[sel(5, 9)]);
+        s.merge();
+        assert_eq!((s.count(), s.primary()), (1, sel(5, 9)));
+        let mut s = set(sel(5, 9), &[sel(5, 5)]);
+        s.merge();
+        assert_eq!((s.count(), s.primary()), (1, sel(5, 9)));
+    }
+
+    #[test]
+    fn planting_a_selection_merges_it_with_what_it_meets() {
+        let mut s = SelectionSet::default();
+        s.stretch_primary(0, 3);
+        s.plant_extra_selection(2, 6);
+        assert_eq!((s.count(), s.primary()), (1, sel(0, 6)));
+        s.plant_extra_selection(10, 12);
+        assert_eq!(s.extra_heads(), &[sel(10, 12)]);
+        // a range that equals an extra, or the primary, is not planted again
+        s.plant_extra_selection(12, 10);
+        s.plant_extra_selection(0, 6);
+        assert_eq!(s.count(), 2);
+        // a different range that merely shares an end is planted
+        s.plant_extra_selection(10, 11);
+        assert_eq!(s.count(), 2, "it lies inside the extra and joins it");
+        s.plant_extra_selection(8, 9);
+        assert_eq!(s.count(), 3);
+        assert_eq!(s.heads(), vec![6, 9, 12]);
+    }
+
+    #[test]
+    fn an_extra_becomes_the_primary_and_the_primary_an_extra() {
+        let mut s = set(sel(1, 2), &[sel(5, 6), sel(9, 9)]);
+        assert!(!s.make_primary(sel(7, 8)));
+        assert!(!s.make_primary(sel(1, 2)), "the primary is not an extra");
+        assert_eq!(s.primary(), sel(1, 2));
+        assert!(s.make_primary(sel(9, 9)));
+        assert_eq!(s.primary(), sel(9, 9));
+        assert_eq!(s.extra_heads(), &[sel(1, 2), sel(5, 6)], "kept in order");
+        assert!(s.make_primary(sel(1, 2)));
+        assert_eq!(s.extra_heads(), &[sel(5, 6), sel(9, 9)]);
+    }
+
+    #[test]
+    fn the_selection_before_the_primary_wraps_to_the_last() {
+        let s = set(sel(10, 11), &[sel(2, 3), sel(5, 6), sel(20, 21)]);
+        assert_eq!(s.before_primary(), Some(sel(5, 6)));
+        let s = set(sel(2, 3), &[sel(5, 6), sel(20, 21)]);
+        assert_eq!(s.before_primary(), Some(sel(20, 21)));
+        // the nearest one below, not the first found from the front
+        let s = set(sel(30, 31), &[sel(2, 3), sel(5, 6)]);
+        assert_eq!(s.before_primary(), Some(sel(5, 6)));
+        // one that starts where the primary starts is not before it
+        let s = set(sel(5, 9), &[sel(5, 5)]);
+        assert_eq!(s.before_primary(), Some(sel(5, 5)));
+        assert_eq!(SelectionSet::default().before_primary(), None);
+    }
+
+    #[test]
+    fn removing_an_extra_needs_its_exact_identity() {
+        let mut s = set(sel(1, 2), &[sel(5, 6), sel(9, 9)]);
+        assert_eq!(s.remove_extra(sel(6, 5)), None);
+        assert_eq!(s.remove_extra(sel(1, 2)), None);
+        assert_eq!(s.remove_extra(sel(5, 6)), Some(sel(5, 6)));
+        assert_eq!(s.extra_heads(), &[sel(9, 9)]);
+        assert_eq!(s.remove_extra(sel(9, 9)), Some(sel(9, 9)));
+        assert_eq!(s.count(), 1);
+    }
+
+    #[test]
+    fn mapping_positions_moves_every_end_and_keeps_direction() {
+        let mut s = set(sel(8, 3), &[sel(12, 14), sel(20, 20)]);
+        s.map_positions(|p| p + 1);
+        assert_eq!(s.primary(), sel(9, 4));
+        assert_eq!(s.extra_heads(), &[sel(13, 15), sel(21, 21)]);
+        // positions that now meet merge
+        let mut s = set(sel(0, 2), &[sel(6, 8)]);
+        s.map_positions(|p| p.min(4));
+        assert_eq!(s.count(), 2);
+        let mut s = set(sel(0, 5), &[sel(2, 8)]);
+        s.map_positions(|p| p.min(4));
+        assert_eq!((s.count(), s.primary()), (1, sel(0, 4)));
+    }
+}

@@ -24,18 +24,14 @@
 use std::hash::{Hash, Hasher};
 
 use strop_core::id::{BufferRevision, DisplayColumn, DocumentId};
+use strop_paint::geometry::{picker_rows_per_result, preview_window, text_budget, PreparedPicker};
+use strop_paint::{CellRect, ViewGeometry};
 
 use super::{Editor, Mode, Surface};
 
 pub mod geometry;
 #[cfg(test)]
 mod picker_tests;
-pub use geometry::{
-    number_gutter, picker_card, picker_cleared, picker_field_split, picker_inner,
-    picker_input_height, picker_owns_frame, picker_rows_per_result, picker_split,
-    preview_source_lines, preview_window, text_budget, CellRect, Gutter, PreparedPicker,
-    ViewGeometry, BLAME_GUTTER_WIDTH, LIST_GUTTER, NUMBER_GAP,
-};
 
 /// The identity of one accepted preparation: the generation bumps on
 /// every meaningful state/geometry change, so a frontend holding an old
@@ -542,6 +538,7 @@ impl Editor {
 mod tests {
     use super::*;
     use strop_core::Buffer;
+    use strop_paint::geometry::{picker_card, picker_field_split, picker_inner, picker_split};
 
     fn geometry() -> ViewGeometry {
         ViewGeometry {

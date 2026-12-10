@@ -15,13 +15,13 @@ use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
-pub(crate) struct Transport(BufReader<io::Stdin>, WireLog);
+pub struct Transport(BufReader<io::Stdin>, WireLog);
 impl Transport {
     pub(super) fn log(&self) -> WireLog {
         self.1.clone()
     }
 }
-pub(crate) fn negotiate(log: WireLog) -> io::Result<Transport> {
+pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
     codec::send_logged(
@@ -98,11 +98,11 @@ impl Reader {
             .spawn(move || {
                 let result = read_loop(stream, &log, &input, &clip, |seq| published.publish(seq));
                 if let Err(e) = result.and(clip.close()) {
-                    let _ = errors.send(e);
+                    drop(errors.send(e));
                 }
                 // Ordered behind accepted input, including on EOF. The reader may
                 // backpressure here, never the editor; after quit no join on stdin.
-                let _ = input.send_blocking(Request::Quit);
+                input.send_blocking(Request::Quit).unwrap_or_default();
             })?;
         Ok(Self { ack, error })
     }
@@ -191,7 +191,7 @@ impl Writer {
                     }
                     Ok(())
                 };
-                let _ = result.send(run());
+                drop(result.send(run()));
                 owner.unpark();
             })?;
         Ok(Self {

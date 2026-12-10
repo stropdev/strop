@@ -6,8 +6,8 @@
 use strop_core::layout::RopeGraphemes;
 use strop_kernel::viewport;
 
-use crate::editor::prepare::CellRect;
 use crate::editor::Editor;
+use strop_paint::CellRect;
 
 /// A pointer cell resolved to a place in a pane's document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
