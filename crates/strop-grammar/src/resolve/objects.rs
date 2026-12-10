@@ -240,7 +240,7 @@ fn block(
 
 /// % — matching pair. On a bracket: its mate. Else: first bracket on the
 /// line right of cursor, then its mate (vim semantics).
-pub fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
+pub(crate) fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
     let end = buf.line_end(buf.line_of(pos));
     let from = (pos..end).find(|&at| super::pairs::delimiter_pair(buf.byte(at)).is_some())?;
     super::pairs::matching_delimiter_at(buf, from, || false)

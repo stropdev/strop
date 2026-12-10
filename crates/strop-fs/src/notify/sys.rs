@@ -16,13 +16,13 @@ use std::path::Path;
 
 /// Read buffer per cycle: 64 KiB holds a useful slice of a busy queue
 /// without unbounded retention; the manager bounds total drain work on top.
-pub const READ_BUF_BYTES: usize = 64 * 1024;
+pub(crate) const READ_BUF_BYTES: usize = 64 * 1024;
 
 /// One raw kernel event, bytes already detached from the read buffer.
 /// `name` is empty for events about the watched object itself. `mask` bits
 /// are `libc::IN_*` values; only the manager interprets them.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RawEvent {
+pub(crate) struct RawEvent {
     pub wd: i32,
     pub mask: u32,
     pub cookie: u32,
@@ -34,7 +34,7 @@ pub struct RawEvent {
 /// caller invalidates the baseline (`truncated` marks a torn buffer tail,
 /// which the same invalidation covers).
 #[derive(Debug)]
-pub struct ReadOutcome {
+pub(crate) struct ReadOutcome {
     pub events: Vec<RawEvent>,
     pub truncated: bool,
     pub error: Option<io::Error>,
@@ -45,14 +45,14 @@ pub struct ReadOutcome {
 /// baseline, and teardown is one `close(2)` — cancellation drains promptly
 /// with no per-watch dance.
 #[derive(Debug)]
-pub struct Inotify {
+pub(crate) struct Inotify {
     fd: i32,
     buf: Vec<u8>,
 }
 
 impl Inotify {
     /// A nonblocking, close-on-exec instance with a bounded read buffer.
-    pub fn init() -> io::Result<Self> {
+    pub(crate) fn init() -> io::Result<Self> {
         // SAFETY: no Rust safety invariant at stake; the returned fd is
         // owned by this value and checked for errors before use.
         let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
@@ -65,7 +65,7 @@ impl Inotify {
         })
     }
 
-    pub fn fd(&self) -> i32 {
+    pub(crate) fn fd(&self) -> i32 {
         self.fd
     }
 
@@ -73,7 +73,7 @@ impl Inotify {
     /// Adding a watch on an inode this instance already watches returns the
     /// existing descriptor with the mask replaced — renamed-directory
     /// re-registration relies on this.
-    pub fn add_watch(&mut self, path: &Path, mask: u32) -> io::Result<i32> {
+    pub(crate) fn add_watch(&mut self, path: &Path, mask: u32) -> io::Result<i32> {
         let bytes = path.as_os_str().as_bytes();
         let c_path = CString::new(bytes).map_err(|_source| {
             io::Error::new(io::ErrorKind::InvalidInput, "path contains an interior NUL")
@@ -90,7 +90,7 @@ impl Inotify {
     /// Retire one watch. The kernel queues `IN_IGNORED` for the descriptor
     /// and may reuse it only afterwards; `EINVAL` means it was already
     /// retired (the stale-descriptor race the manager defends against).
-    pub fn remove_watch(&mut self, wd: i32) -> io::Result<()> {
+    pub(crate) fn remove_watch(&mut self, wd: i32) -> io::Result<()> {
         // SAFETY: `fd` is a live inotify instance owned by `self`; a stale
         // `wd` is an ordinary `EINVAL` error, not memory unsafety.
         if unsafe { libc::inotify_rm_watch(self.fd, wd) } == -1 {
@@ -103,7 +103,7 @@ impl Inotify {
     /// call's work against a continuously-written queue; leftover events
     /// stay in the kernel queue for the next drain, and a real overrun is
     /// reported by the kernel as `IN_Q_OVERFLOW`, never silently.
-    pub fn read_events(&mut self, max_cycles: usize) -> ReadOutcome {
+    pub(crate) fn read_events(&mut self, max_cycles: usize) -> ReadOutcome {
         let mut outcome = ReadOutcome {
             events: Vec::new(),
             truncated: false,
@@ -174,7 +174,7 @@ fn parse_events(mut bytes: &[u8], events: &mut Vec<RawEvent>) -> bool {
 /// Block until any of `fds` is readable or `timeout` elapses. Returns
 /// `true` when at least one fd reports `POLLIN`/`POLLERR`/`POLLHUP`.
 /// An empty `fds` answers `false` immediately — there is nothing to wait on.
-pub fn poll(fds: &[i32], timeout: Option<std::time::Duration>) -> io::Result<bool> {
+pub(crate) fn poll(fds: &[i32], timeout: Option<std::time::Duration>) -> io::Result<bool> {
     if fds.is_empty() {
         return Ok(false);
     }

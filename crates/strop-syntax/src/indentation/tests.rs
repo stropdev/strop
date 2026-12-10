@@ -5,7 +5,8 @@ use strop_core::id::{BufferRevision, ByteOffset};
 
 fn parsed(path: &str, text: &str) -> (Rope, SyntaxTree) {
     let rope = Rope::from_str(text);
-    let mut highlighter = Highlighter::for_path(std::path::Path::new(path), &rope).unwrap();
+    let mut highlighter =
+        Highlighter::for_path(std::path::Path::new(path), &rope, &crate::Queries::new()).unwrap();
     highlighter
         .indentation_contexts(&rope, BufferRevision::new(1), &[], || false)
         .unwrap();

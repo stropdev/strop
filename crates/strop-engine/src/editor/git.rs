@@ -663,7 +663,7 @@ impl Editor {
 mod tests;
 
 /// The git sign as the paint model spells it.
-fn paint_sign(sign: strop_git::Sign) -> Sign {
+pub(crate) fn paint_sign(sign: strop_git::Sign) -> Sign {
     match sign {
         strop_git::Sign::Add => Sign::Add,
         strop_git::Sign::Change => Sign::Change,
