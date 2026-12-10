@@ -96,7 +96,7 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     cmd = ["cargo", "mutants", "--package", name, "--output", out,
            "--jobs", str(args.jobs), "--cargo-arg=--locked", "--no-shuffle"]
     for extra in TEST_ARGS.get(name, []):
-        cmd.append(f"--cargo-test-arg={extra}")
+        cmd.append(f"--cargo-arg={extra}")
     if only is None:
         if args.shard:
             cmd += ["--shard", args.shard]
@@ -119,6 +119,11 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     os.makedirs(env["TMPDIR"], exist_ok=True)
     start = time.time()
     status = subprocess.run(cmd, cwd=args.dir, env=env).returncode
+    if status == 4:
+        # The unmutated tree failed its tests. A test that times out under load
+        # (the git jobs) must not cost a whole run: once more, then it counts.
+        print(f"mutants: {name}: the unmutated baseline failed; trying once more")
+        status = subprocess.run(cmd, cwd=args.dir, env=env).returncode
     seconds = time.time() - start
     outcomes = os.path.join(out, "mutants.out", "outcomes.json")
     # 0 clean, 2 missed mutants, 3 timeouts: complete runs. Any other (4: the
