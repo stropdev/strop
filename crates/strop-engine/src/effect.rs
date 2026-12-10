@@ -18,7 +18,7 @@ mod table;
 mod tests;
 mod watchdog;
 
-pub use rank::{Event as RankEvent, Key as RankKey, RankSink};
+pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
 pub use table::{End, TicketTable};
@@ -81,6 +81,8 @@ pub enum Job {
     Fs(FsJob),
     /// A picker source run (`Read`): it streams, and ends on its `Finished`.
     Search(SearchJob),
+    /// One picker ranking pass (`Read`): ends on its `Completed`.
+    Rank(RankJob),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -97,6 +99,7 @@ impl Job {
         match self {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
             Self::Search(search) => search.operation(),
+            Self::Rank(_) => "picker.rank",
         }
     }
 
@@ -105,6 +108,7 @@ impl Job {
         match self {
             Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
             Self::Search(search) => search.request(ticket.id),
+            Self::Rank(rank) => rank.request(ticket.id),
         }
     }
 }
