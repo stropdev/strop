@@ -178,7 +178,7 @@ impl Editor {
                     }
                 }
             }
-            let Some(base) = self.docs.get(id).map(|document| document.buf.revision()) else {
+            let Some(base) = self.docs.get(id).map(|document| document.buf().revision()) else {
                 continue;
             };
             let Some(collection) = self.collections.get_mut(&id) else {

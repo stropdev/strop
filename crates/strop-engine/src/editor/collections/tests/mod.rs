@@ -156,7 +156,7 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     let find = |e: &Editor, path: &std::path::PathBuf| {
         e.docs
             .iter()
-            .find_map(|(id, d)| (d.buf.path.as_ref() == Some(path)).then_some(id))
+            .find_map(|(id, d)| (d.buf().path.as_ref() == Some(path)).then_some(id))
             .unwrap()
     };
     let (a_id, b_id) = (find(&e, &a), find(&e, &b));
@@ -179,7 +179,7 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
     assert_eq!(word_at(&e, e.head()), "pha ");
     // rebuild: text typed after the last line of an excerpt
-    let end = e.doc(b_id).buf.len_bytes();
+    let end = e.doc(b_id).buf().len_bytes();
     e.generate(b_id, strop_core::Range::charwise(end, end), "tail\n")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);

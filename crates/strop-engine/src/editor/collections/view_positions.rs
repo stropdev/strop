@@ -67,9 +67,9 @@ impl Editor {
         };
         // Pane viewports are line numbers. Read each pane's own top against
         // the old rope, including panes whose tab is currently parked.
-        let old_text = doc.buf.snapshot();
-        let old_last = doc.buf.last_content_line();
-        let base = doc.buf.revision();
+        let old_text = doc.buf().snapshot();
+        let old_last = doc.buf().last_content_line();
+        let base = doc.buf().revision();
         let title_end = text.line_to_byte(1.min(text.len_lines().saturating_sub(1)));
         let rule = RebuildMap {
             previous,

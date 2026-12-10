@@ -293,7 +293,7 @@ fn step_spine(
             let base = base.concrete(model.revision);
             let expected = expect_batch(&before, model.revision, base, &edits, false);
             if let Some((editor, document)) = editor.as_mut() {
-                let dirty = editor.doc(*document).buf.is_dirty();
+                let dirty = editor.doc(*document).buf().is_dirty();
                 let got = editor.transact(
                     *document,
                     BufferRevision::new(base),
@@ -308,7 +308,7 @@ fn step_spine(
                 );
                 match (&expected, got) {
                     (Ok(prediction), Ok(_)) => {
-                        let buf = &editor.doc(*document).buf;
+                        let buf = &editor.doc(*document).buf();
                         must!(
                             *buf.text() == prediction.text.as_str(),
                             "generated text differs from the model"
@@ -324,7 +324,7 @@ fn step_spine(
                             buf.is_dirty() == dirty,
                             "a generated batch changed the dirty flag"
                         );
-                        editor.doc_mut(*document).buf.forget_history();
+                        editor.doc_mut(*document).test_buf_mut().forget_history();
                     }
                     (Err(want), Err(ApplyError::Edit(got))) => {
                         must!(&got == want, "refused with {got:?}, expected {want:?}");
@@ -370,7 +370,7 @@ fn step_spine(
                     refused(&Some((&mut **editor, *document)))?;
                 } else {
                     got.map_err(|error| format!("snapshot refused: {error}"))?;
-                    let buf = &editor.doc(*document).buf;
+                    let buf = &editor.doc(*document).buf();
                     must!(*buf.text() == new, "snapshot text differs");
                     must!(
                         buf.revision().get() == model.revision + 1,

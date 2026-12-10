@@ -247,7 +247,7 @@ pub(super) fn remap(
             Some(super::collections::Projection::Splice)
         ) {
             if let Some(document) = docs.get(id) {
-                collection.map_view_changes(document.buf.changes());
+                collection.map_view_changes(document.buf().changes());
             }
         }
     }
