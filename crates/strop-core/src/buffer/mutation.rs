@@ -51,6 +51,22 @@ pub enum EditError {
     RevisionExhausted,
 }
 
+/// Where an old position goes when the whole text is replaced by a snapshot
+/// (`docs/specs/edit.md`): data, so the correspondence can be read, compared
+/// and tested.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SnapshotMap {
+    /// The same row and column, clamped to the row's content and to a
+    /// character boundary.
+    SameLine,
+    /// Listed old rows go to the given new rows (sorted by old row); the
+    /// others behave as `SameLine`.
+    Lines(Vec<(usize, usize)>),
+    /// Bytes were dropped at the front: `p` goes to `p - dropped`, clamped
+    /// to the new length.
+    DroppedPrefix { dropped: u64 },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Replacement {
     pub range: Range,

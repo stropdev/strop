@@ -1,13 +1,15 @@
 //! Owned snapshot publication preserves source-relative views and saved anchors.
 use super::Document;
+use crate::editor::transact::{snapshot, Change, Origin};
 use crate::editor::Editor;
-use ropey::Rope;
 use strop_core::id::DocumentId;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SnapshotError {
     #[error(transparent)]
     Edit(#[from] strop_core::EditError),
+    #[error(transparent)]
+    Transact(#[from] crate::editor::transact::ApplyError),
     #[error("filename draft source identity changed; draft retained; discard explicitly before rebinding")]
     DraftScopeChanged,
 }
@@ -60,34 +62,19 @@ impl Editor {
         let old_directory = self.doc(document).directory_metadata_ref().cloned();
         let new_directory = replacement.directory_metadata_ref().cloned();
         let after = replacement.buf.snapshot();
-        let content_tail = last_position(&after);
-        let position = |offset: usize| {
-            let offset = {
-                let offset = offset.min(before.len_bytes());
-                let line = before.byte_to_line(offset);
-                let column = offset - before.line_to_byte(line);
-                let line = if let (Some(old), Some(new)) = (&old_directory, &new_directory) {
-                    old.restoration_location(strop_core::id::LineIndex::new(line))
-                        .and_then(|location| new.line_for(&location))
-                        .map(|line| line.get())
-                        .unwrap_or(line)
-                } else {
-                    line
-                };
-                let line = line.min(after.len_lines().saturating_sub(1));
-                let start = after.line_to_byte(line);
-                let mut end = if line + 1 < after.len_lines() {
-                    after.line_to_byte(line + 1)
-                } else {
-                    after.len_bytes()
-                };
-                while end > start && matches!(after.byte(end - 1), b'\n' | b'\r') {
-                    end -= 1;
-                }
-                start.saturating_add(column).min(end)
-            };
-            after.char_to_byte(after.byte_to_char(offset.min(content_tail)))
+        let map = match (&old_directory, &new_directory) {
+            (Some(old), Some(new)) => strop_core::SnapshotMap::Lines(
+                (0..before.len_lines())
+                    .filter_map(|line| {
+                        old.restoration_location(strop_core::id::LineIndex::new(line))
+                            .and_then(|location| new.line_for(&location))
+                            .map(|new_line| (line, new_line.get()))
+                    })
+                    .collect(),
+            ),
+            _ => strop_core::SnapshotMap::SameLine,
         };
+        let position = |offset: usize| snapshot::position(&map, &before, &after, offset);
         let views: Vec<_> = self
             .panes
             .iter()
@@ -105,8 +92,16 @@ impl Editor {
                 replacement.set_return_point(point);
             }
         }
-        self.doc_mut(document)
-            .replace_snapshot(after.clone(), position)?;
+        let base = self.doc(document).buf.revision();
+        self.transact(
+            document,
+            base,
+            Change::Snapshot {
+                text: after.clone(),
+                map: map.clone(),
+            },
+            Origin::Reload,
+        )?;
         if let Some(doc) = self.docs.get_mut(document) {
             if matches!(replacement.source, super::DocumentSource::File) {
                 doc.buf.adopt_file_binding(&replacement.buf);
@@ -134,40 +129,5 @@ impl Editor {
             self.clamp_cursor();
         }
         Ok(())
-    }
-}
-fn last_position(rope: &Rope) -> usize {
-    let mut line = rope.len_lines().saturating_sub(1);
-    if line > 0 && rope.line_to_byte(line) == rope.len_bytes() {
-        line -= 1;
-    }
-    let start = rope.line_to_byte(line);
-    let end = if line + 1 < rope.len_lines() {
-        rope.line_to_byte(line + 1)
-    } else {
-        rope.len_bytes()
-    };
-    let mut end = end;
-    while end > start && matches!(rope.byte(end - 1), b'\n' | b'\r') {
-        end -= 1;
-    }
-    if end == start {
-        return start;
-    }
-    let mut cursor = unicode_segmentation::GraphemeCursor::new(end, rope.len_bytes(), true);
-    let (mut chunk, mut chunk_start, _, _) = rope.chunk_at_byte(end - 1);
-    loop {
-        match cursor.prev_boundary(chunk, chunk_start) {
-            Ok(Some(byte)) => return byte.max(start),
-            Ok(None) => return start,
-            Err(unicode_segmentation::GraphemeIncomplete::PrevChunk) => {
-                (chunk, chunk_start, _, _) = rope.chunk_at_byte(chunk_start - 1);
-            }
-            Err(unicode_segmentation::GraphemeIncomplete::PreContext(end)) => {
-                let (context, offset, _, _) = rope.chunk_at_byte(end - 1);
-                cursor.provide_context(&context[..end - offset], offset);
-            }
-            Err(other) => unreachable!("backward grapheme traversal: {other:?}"),
-        }
     }
 }

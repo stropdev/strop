@@ -12,8 +12,8 @@ use crate::history::History;
 use crate::id;
 use crate::range::Range;
 pub use mutation::{
-    Change, ChangeOrigin, EditError, HistoryMove, PreparedReplacements, Replacement, SystemEdit,
-    UserEdit,
+    Change, ChangeOrigin, EditError, HistoryMove, PreparedReplacements, Replacement, SnapshotMap,
+    SystemEdit, UserEdit,
 };
 use ropey::Rope;
 
