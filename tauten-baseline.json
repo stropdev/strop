@@ -1476,14 +1476,6 @@
     {
       "id": "TAU-E003",
       "crate": "strop-editor",
-      "file": "crates/strop/src/ui_stdio/clipboard.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
       "file": "crates/strop/src/ui_stdio/transport.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
