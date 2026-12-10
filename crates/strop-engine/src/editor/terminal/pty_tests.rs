@@ -199,7 +199,7 @@ fn real_pty_sessions_number_from_one_per_editor_in_term_names() {
     let directory = tempfile::tempdir().unwrap();
     let mut editor = super::tests::real_editor(directory.path());
     for _ in 0..26 {
-        editor.worker_ids.allocate().unwrap();
+        editor.scheduler.ids.allocate().unwrap();
     }
     for number in 1..=2 {
         let terminal = running_sh(&mut editor);

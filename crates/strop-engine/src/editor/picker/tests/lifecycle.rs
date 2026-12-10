@@ -35,7 +35,7 @@ fn rank_fixture(e: &mut Editor) {
 fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
     e.open_picker(strop_picker::Listing::Search);
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
-    let request = e.worker_ids.allocate().unwrap();
+    let request = e.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: PickerKey {
@@ -56,7 +56,7 @@ fn register_preview(
 ) -> (Ticket<PreviewKey>, strop_workspace::ResourceLocation) {
     let path = strop_workspace::ResourceLocation::local(e.cwd.join(rel));
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
-    let request = e.worker_ids.allocate().unwrap();
+    let request = e.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: PreviewKey {
@@ -149,7 +149,7 @@ fn superseded_requests_cannot_touch_the_new_owner() {
     // the next query's registration (no rg: emulated by hand)
     let fresh = {
         let picker = e.picker.as_ref().unwrap().id;
-        let request = e.worker_ids.allocate().unwrap();
+        let request = e.scheduler.ids.allocate().unwrap();
         let ticket = Ticket {
             request,
             key: PickerKey {
