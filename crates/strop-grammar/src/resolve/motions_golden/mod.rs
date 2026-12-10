@@ -67,13 +67,15 @@ const TEXTS: &[(&str, &str)] = &[
 const MOTIONS: &[&str] = &[
     "h", "l", "j", "k", "w", "b", "e", "W", "B", "E", "ge", "gE", "0", "^", "$", "g_", "_", "|",
     "-", "+", "{", "}", "(", ")", "%", "[(", "[{", "])", "]}", "gg", "G", "H", "M", "L", "fa",
-    "Fa", "ta", "Ta", "f,", "F,", "t,", "T,", "fé", "gj", "gk", "g0", "g$", "g^",
+    "Fa", "ta", "Ta", "f,", "F,", "t,", "T,", "fé", "gj", "gk", "g0", "g$", "g^", "101%", "100%",
+    "1%",
 ];
 
 const COUNTED: &[&str] = &[
     "2h", "3l", "2j", "2k", "2w", "3w", "2b", "3b", "2e", "3e", "2W", "2B", "2E", "2ge", "2gE",
     "3|", "9|", "2-", "2+", "2{", "2}", "2(", "2)", "2%", "50%", "2[(", "2])", "1G", "2G", "3G",
     "9G", "3gg", "2H", "2L", "2fa", "2Fa", "2ta", "2Ta", "2f,", "3f,", "2t,", "2_", "2$", "3$",
+    "3gj", "3gk", "9gj", "9gk",
 ];
 
 const OPERATED: &[&str] = &[
@@ -81,9 +83,10 @@ const OPERATED: &[&str] = &[
     "dl", "dj", "dk", "d$", "d0", "d^", "dg_", "d_", "d2_", "d|", "d-", "d+", "d{", "d}", "d(",
     "d)", "d2}", "d%", "d[(", "d])", "d[{", "d]}", "dgg", "dG", "d2G", "dH", "dL", "dM", "dfa",
     "dFa", "dta", "dTa", "d2fa", "d;", "d,", "dvw", "dvj", "dvb", "dve", "dVw", "dVe", "dvl",
-    "dvh", "dvk", "dv$", "dv0", "dvfa", "dvta", "dv}", "dv%", "dvG", "yw", "yb", "ye", "yj", "yk",
-    "y$", "y0", "y^", "yG", "ygg", "y}", "y{", "y)", "y(", "yfa", "yta", "cc", "dd", "d2d", "d3d",
-    "yy", "y2y", ">>", "2>>", ">j", "<k", "gUw", "g~e", "gUU", "g?w",
+    "dvh", "dvk", "dv$", "dv0", "dvfa", "dvta", "dv}", "dv%", "dvG", "dgj", "dgk", "d2gj", "d2gk",
+    "d9gj", "d50%", "d101%", "d1%", "y2gj", "cgj", "yw", "yb", "ye", "yj", "yk", "y$", "y0", "y^",
+    "yG", "ygg", "y}", "y{", "y)", "y(", "yfa", "yta", "cc", "dd", "d2d", "d3d", "yy", "y2y", ">>",
+    "2>>", ">j", "<k", "gUw", "g~e", "gUU", "g?w",
 ];
 
 fn table(name: &str, keys: &[&str]) -> String {
@@ -169,3 +172,5 @@ fn dl_takes_the_combining_mark_with_its_base() {
     let buf = Buffer::from_text(text);
     assert_eq!(answer(&buf, 0, "dl"), "0..3");
 }
+
+mod more;
