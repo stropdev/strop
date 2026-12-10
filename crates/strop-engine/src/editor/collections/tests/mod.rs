@@ -196,7 +196,7 @@ fn a_refused_projection_leaves_no_rule_set() {
     let (mut e, ..) = fixture();
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let view = e.current();
-    let stale = strop_core::id::BufferRevision::new(e.doc(view).buf.revision().get() + 5);
+    let stale = strop_core::id::BufferRevision::new(e.doc(view).buf().revision().get() + 5);
     let change = || crate::editor::transact::Change::Snapshot {
         text: ropey::Rope::from_str("x\n"),
         map: strop_core::SnapshotMap::SameLine,

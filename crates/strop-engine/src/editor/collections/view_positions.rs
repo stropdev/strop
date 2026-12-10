@@ -177,7 +177,7 @@ pub(super) fn identity_rule(editor: &Editor, view: DocumentId) -> RebuildMap {
         previous: editor.capture_rebuild_positions(view, None),
         next: positions(collection),
         title_end: 0,
-        text: editor.doc(view).buf.snapshot(),
+        text: editor.doc(view).buf().snapshot(),
     }
 }
 
