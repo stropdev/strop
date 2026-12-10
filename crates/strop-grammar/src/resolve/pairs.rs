@@ -96,6 +96,8 @@ pub fn matching_delimiter_at(
     let scope = probe_quotes
         .iter()
         .find(|range| range.contains(&probe_column))
+        // vim pairs a bracket in a character literal as if it stood outside it
+        .filter(|range| probe_text.byte(range.start) != b'\'')
         .cloned();
     let mut line_number = probe_line;
     let mut depth = 0usize;
@@ -200,6 +202,29 @@ mod tests {
                     "reverse: {text}"
                 );
             }
+        }
+    }
+
+    /// stropdev/strop#751: a bracket in a character literal pairs outside it
+    /// (offsets checked against Neovim's `%`).
+    #[test]
+    fn a_bracket_in_a_character_literal_pairs_outside_it() {
+        for (text, from, expected) in [
+            ("'(' ( ')' )", 7, Some(4)),
+            ("'\\'' ( ')'", 8, Some(5)),
+            ("{ '}' }", 3, Some(0)),
+            ("'(' x )", 1, Some(6)),
+            ("( 'a(b' )", 4, Some(8)),
+            ("( 'a)b' )", 4, Some(0)),
+            ("x 'a(b' y )", 4, Some(10)),
+            ("( '(' x", 3, None),
+        ] {
+            let buffer = Buffer::from_text(text);
+            assert_eq!(
+                matching_delimiter_at(&buffer, from, || false).unwrap(),
+                expected,
+                "{text}"
+            );
         }
     }
 }
