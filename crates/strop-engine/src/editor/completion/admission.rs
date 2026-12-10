@@ -122,7 +122,7 @@ impl Editor {
             self.message = failure.message;
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -137,7 +137,7 @@ impl Editor {
         session.cached_language = cache;
         session.trigger = intent.trigger;
         if let Some(key) = selection {
-            let generation = match self.worker_ids.allocate() {
+            let generation = match self.scheduler.ids.allocate() {
                 Ok(generation) => generation,
                 Err(error) => {
                     self.message = error.message;

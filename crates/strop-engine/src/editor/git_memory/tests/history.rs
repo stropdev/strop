@@ -17,7 +17,7 @@ fn surface(e: &mut Editor) -> (DocumentId, Ticket<crate::editor::git_memory::typ
     let doc = e.current();
     let real = e.log_requests[&doc].ticket.clone();
     let owner = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: real.key.clone(),
     };
     e.log_requests.insert(
@@ -175,7 +175,7 @@ fn stale_pages_are_dropped() {
     let (_, newer) = {
         let real = e.log_requests[&doc].clone();
         let newer = Ticket {
-            request: e.worker_ids.allocate().unwrap(),
+            request: e.scheduler.ids.allocate().unwrap(),
             key: real.ticket.key.clone(),
         };
         e.log_requests.insert(

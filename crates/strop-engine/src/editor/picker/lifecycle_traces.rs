@@ -36,7 +36,7 @@ mod tests {
     /// under replay here is the publication guard).
     fn arm_stream(e: &mut Editor) -> Ticket<PickerKey> {
         let picker = e.picker.as_ref().map(|glue| glue.id).unwrap();
-        let request = e.worker_ids.allocate().unwrap();
+        let request = e.scheduler.ids.allocate().unwrap();
         let ticket = Ticket {
             request,
             key: PickerKey {
