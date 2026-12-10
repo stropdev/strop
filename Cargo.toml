@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-terminal-io", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -27,17 +27,26 @@ order = [
     "strop-paint", "strop-view",
     "strop-core", "strop-trace",
     "strop-engine",
-    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
+    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-terminal-io", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
 clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-paint", "strop-view", "strop-server"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
+# Dependency tiers (#502): a crate may depend only on crates of a lower
+# tier, checked from `cargo metadata` by gate-levels.py. `closed` pins a
+# crate's workspace dependencies to an explicit list, for crates that must
+# stay data-only: strop-paint is the paint model and may not reach a service
+# crate (git, lsp, fs, ...); the engine converts into it. strop-picker is
+# listed until its data moves out from under the picker's service deps
+# (picker exception: #532, the lsp and picker split).
+tiers = { strop-kernel = 0, strop-trace = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-workspace = 2, strop-terminal = 2, strop-fs = 3, strop-lsp = 3, strop-remote = 3, strop-terminal-io = 3, strop-picker = 4, strop-git = 4, strop-paint = 5, strop-engine = 6, strop-view = 7, strop-server = 8, strop-editor = 9 }
+closed = { strop-paint = ["strop-core", "strop-kernel", "strop-workspace", "strop-syntax", "strop-terminal", "strop-picker"] }
 
 # Shapes that are written to a store that outlives one run (TAU-R005, #503).
 # A change to one of these types fails `cargo tauten check` until
 # `cargo tauten persisted --accept` records what becomes of the old bytes.
-# The tape and the bridge's wire types are declared by #518 and #523.
+# The bridge's wire types are declared by #523.
 [[workspace.metadata.tauten.persisted]]
 name = "session"
 items = [
@@ -77,6 +86,40 @@ items = [
     "crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord",
     "crates/strop-engine/src/editor/recovery/store.rs::Published",
     "crates/strop-engine/src/editor/recovery/store.rs::StoredCohort",
+]
+codec = ["serde_json"]
+
+# The tape (docs/specs/tape.md, TAPE-12, #518): what a recording holds, as far as the types
+# that name it. A change to the serialised form of one is a change to what a tape means, so
+# it comes with a raise of SEMANTIC_VERSION and new golden tapes (`crates/strop/tests/tapes`);
+# it is then accepted here as `retired`, since an old tape is refused, never read. Types a
+# payload reaches through these (the seed's configuration, panes and undo history; the
+# requests' payloads) are not listed yet: tauten does not follow a field's type.
+[[workspace.metadata.tauten.persisted]]
+name = "tape"
+items = [
+    "crates/strop-engine/src/editor/events/types.rs::Event",
+    "crates/strop-engine/src/editor/events/types.rs::Request",
+    "crates/strop-engine/src/editor/events/types.rs::Notice",
+    "crates/strop-engine/src/editor/events/types.rs::Completion",
+    "crates/strop-core/src/frontend_input.rs::Key",
+    "crates/strop-core/src/frontend_input.rs::KeyCode",
+    "crates/strop-core/src/frontend_input.rs::MediaKey",
+    "crates/strop-core/src/frontend_input.rs::ModifierKey",
+    "crates/strop-core/src/frontend_input.rs::Modifiers",
+    "crates/strop-core/src/frontend_input.rs::KeyKind",
+    "crates/strop-core/src/frontend_input.rs::KeyState",
+    "crates/strop-core/src/frontend_input.rs::KeyEvent",
+    "crates/strop-core/src/frontend_input.rs::MouseButton",
+    "crates/strop-core/src/frontend_input.rs::Wheel",
+    "crates/strop-core/src/frontend_input.rs::MouseKind",
+    "crates/strop-core/src/frontend_input.rs::MouseEvent",
+    "crates/strop-core/src/frontend_input.rs::Input",
+    "crates/strop-engine/src/editor/trace/drive.rs::Action",
+    "crates/strop-engine/src/editor/trace/drive.rs::StartupOpen",
+    "crates/strop-engine/src/editor/trace/seed.rs::Seed",
+    "crates/strop-engine/src/editor/trace/seed.rs::DocSeed",
+    "crates/strop-bridge/src/lib.rs::Run",
 ]
 codec = ["serde_json"]
 

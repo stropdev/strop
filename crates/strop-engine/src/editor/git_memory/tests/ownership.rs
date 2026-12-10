@@ -41,7 +41,7 @@ fn hunk_key(e: &Editor, view: strop_core::worker::WorkerId) -> HunkKey {
 fn install_running_hunk(e: &mut Editor, view: strop_core::worker::WorkerId) -> Ticket<HunkKey> {
     let key = hunk_key(e, view);
     let ticket = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key,
     };
     e.hunk_load = Load::Running(ticket.clone());
@@ -287,7 +287,7 @@ fn log_results_need_the_registered_request() {
     let doc = e.current();
     let real = e.log_requests[&doc].ticket.clone();
     let owner = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: real.key.clone(),
     };
     e.log_requests.insert(
@@ -439,7 +439,7 @@ fn card_results_follow_their_line_and_dismissal() {
     let (_d, mut e) = editor_with_context();
     e.blame_line(); // cursor on line 1
     let foreign = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: CardKey {
             origin: BlameKey {
                 document: e.current(),
@@ -520,7 +520,7 @@ fn dive_results_need_their_surface() {
     );
     let doc = e.current();
     let foreign = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: DiveKey {
             document: doc,
             repo: strop_git::RepoTarget::Local {

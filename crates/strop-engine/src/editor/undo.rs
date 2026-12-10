@@ -5,6 +5,7 @@
 
 use strop_core::{Buffer, Range};
 
+use super::transact::{Change, Committed, Origin, Travel};
 use super::Editor;
 use strop_core::frontend_input::Key;
 
@@ -76,10 +77,17 @@ impl Editor {
             self.message = "undo origin is closed".into();
             return;
         }
-        let result = self.doc_mut(origin).buf.restore_revision(rev);
-        let moved = match result {
-            Ok(Some(moved)) => moved,
-            Ok(None) => return,
+        let base = self.doc(origin).buf.revision();
+        let moved = match self.transact(
+            origin,
+            base,
+            Change::Travel(Travel::Jump(rev)),
+            Origin::History,
+        ) {
+            Ok(Committed {
+                moved: Some(moved), ..
+            }) => moved,
+            Ok(_) => return,
             Err(error) => {
                 self.message = error.to_string();
                 return;
@@ -127,11 +135,16 @@ impl Editor {
     /// `u`: undo one revision. Readonly buffers never record and refuse
     /// through the normal mutation boundary.
     pub(crate) fn undo(&mut self) {
-        self.collection_history_move(self.current(), Some(true));
-        let result = self.buf_mut().undo();
-        self.collection_history_move(self.current(), None);
-        match result {
-            Ok(Some(moved)) => {
+        let (document, base) = (self.current(), self.buf().revision());
+        match self.transact(
+            document,
+            base,
+            Change::Travel(Travel::Undo),
+            Origin::History,
+        ) {
+            Ok(Committed {
+                moved: Some(moved), ..
+            }) => {
                 // Lines undone off the end leave the cursor on the last
                 // line, never on the phantom past a trailing newline.
                 let last = self.buf().line_start(self.buf().last_content_line());
@@ -147,7 +160,7 @@ impl Editor {
                 self.restore_step_selections(undone, true);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
-            Ok(None) => self.message = "already at oldest change".into(),
+            Ok(_) => self.message = "already at oldest change".into(),
             Err(error) => self.message = error.to_string(),
         }
     }
@@ -198,11 +211,16 @@ impl Editor {
     /// `ctrl-r`: redo along the last-visited branch. Readonly buffers
     /// refuse through the normal mutation boundary.
     pub(crate) fn redo(&mut self) {
-        self.collection_history_move(self.current(), Some(false));
-        let result = self.buf_mut().redo();
-        self.collection_history_move(self.current(), None);
-        match result {
-            Ok(Some(moved)) => {
+        let (document, base) = (self.current(), self.buf().revision());
+        match self.transact(
+            document,
+            base,
+            Change::Travel(Travel::Redo),
+            Origin::History,
+        ) {
+            Ok(Committed {
+                moved: Some(moved), ..
+            }) => {
                 self.set_head(moved.end.get());
                 self.reland_extras();
                 self.clamp_cursor();
@@ -210,7 +228,7 @@ impl Editor {
                 self.restore_step_selections(redone, false);
                 self.flash(Range::charwise(self.head(), self.head()));
             }
-            Ok(None) => self.message = "nothing to redo".into(),
+            Ok(_) => self.message = "nothing to redo".into(),
             Err(error) => self.message = error.to_string(),
         }
     }

@@ -93,7 +93,15 @@ async fn still_serves(
 
 #[test]
 fn the_largest_kept_symbol_list_is_decoded_and_delivered() {
-    run(async {
+    // Decoding the list is CPU work that scales with whatever else the machine
+    // is doing, so the guard against a stalled protocol is the cost of one
+    // local parse of the same bytes, measured now under the same load, times a
+    // generous factor: a lost wakeup still trips it, slowness does not.
+    let started = std::time::Instant::now();
+    let parsed: Value = serde_json::from_slice(&symbols(&Value::from(1), 20_000)).unwrap();
+    let guard = std::time::Duration::from_secs(5) + started.elapsed() * 10;
+    drop(parsed);
+    run_within(guard, async {
         let (client, rx, mut wire) = Wire::new();
         let document = opened(&client, &mut wire).await;
         request(&client, document, RequestKind::DocumentSymbols);

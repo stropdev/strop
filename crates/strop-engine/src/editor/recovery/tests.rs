@@ -478,7 +478,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
         .in_flight
         .expect("the publication was admitted onto the tape");
     assert!(
-        !editor.worker_handles.contains_key(&pending),
+        !editor.scheduler.handles.contains_key(&pending),
         "suppressed: no native worker holds the request"
     );
     assert!(

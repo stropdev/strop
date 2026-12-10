@@ -104,7 +104,7 @@ impl Editor {
             }
             None => {}
         }
-        let ticket = match self.worker_ids.allocate() {
+        let ticket = match self.scheduler.ids.allocate() {
             Ok(ticket) => ticket,
             Err(error) => {
                 self.message = error.message;

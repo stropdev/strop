@@ -137,7 +137,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     let second = editor.picker.as_ref().unwrap().active.clone().unwrap();
     action(
         &mut editor,
-        events::Completion::Picker(PickerEvent {
+        events::Completion::Stream(PickerEvent {
             ticket: first,
             msg: PickerMsg::Finished(Outcome::Success(())),
         }),
@@ -145,7 +145,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     assert!(editor.picker.as_ref().unwrap().picker.streaming);
     action(
         &mut editor,
-        events::Completion::Picker(PickerEvent {
+        events::Completion::Stream(PickerEvent {
             ticket: second.clone(),
             msg: PickerMsg::Items(
                 vec![Item {
@@ -160,7 +160,7 @@ fn stale_picker_terminal_cannot_end_recorded_new_query() {
     );
     action(
         &mut editor,
-        events::Completion::Picker(PickerEvent {
+        events::Completion::Stream(PickerEvent {
             ticket: second,
             msg: PickerMsg::Finished(Outcome::Success(())),
         }),

@@ -1,0 +1,144 @@
+//! The ticket table: which tickets are open, and how each one ends
+//! (scheduler.md, "The life of a ticket"; SCHED-1 to SCHED-3, SCHED-6).
+use super::{Class, Scope, Ticket, TicketId};
+use std::collections::HashMap;
+use strop_core::worker::{Failure, FailureKind, Outcome, WorkerIds};
+
+/// How a ticket ended. A ticket ends exactly once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// The handler gets the outcome.
+    Finished,
+    /// A `Read` result whose scope no longer holds: the handler clears what
+    /// it waited for and nothing else.
+    Rejected,
+    /// The ticket was cancelled, by the reducer or by the job's owner.
+    Cancelled,
+}
+
+struct Entry {
+    ticket: Ticket,
+    /// The reducer cancelled it (`cancel`, or `finish` for a `Read`).
+    cancelled: bool,
+}
+
+/// Reducer state: a replay launches nothing yet must reject and settle
+/// exactly as the recording did (decision D-014).
+#[derive(Default)]
+pub struct TicketTable {
+    open: HashMap<TicketId, Entry>,
+    finishing: bool,
+    unknown: usize,
+}
+
+impl TicketTable {
+    /// Issue a ticket and open it. After [`finish`](Self::finish) only a
+    /// `Write` can be issued.
+    pub fn issue(
+        &mut self,
+        ids: &mut WorkerIds,
+        scope: Scope,
+        class: Class,
+    ) -> Result<Ticket, Failure> {
+        if self.finishing && class == Class::Read {
+            return Err(Failure::new(
+                FailureKind::Unavailable,
+                "shutting down: no new reads",
+            ));
+        }
+        let ticket = Ticket {
+            id: ids.allocate()?,
+            scope,
+            class,
+        };
+        self.open.insert(
+            ticket.id,
+            Entry {
+                ticket,
+                cancelled: false,
+            },
+        );
+        Ok(ticket)
+    }
+
+    /// The reducer cancels a ticket. The cancel is delivered to the job; the
+    /// end is the outcome's. `false` when the ticket is not open.
+    pub fn cancel(&mut self, id: TicketId) -> bool {
+        self.open.get_mut(&id).is_some_and(|entry| {
+            entry.cancelled = true;
+            true
+        })
+    }
+
+    /// Shutdown has begun: every open `Read` is cancelled (the ids to
+    /// deliver [`CancelReason::Shutdown`] to are returned); every `Write`
+    /// keeps running; no `Read` is issued from now on.
+    pub fn finish(&mut self) -> Vec<TicketId> {
+        self.finishing = true;
+        let mut cancelled = Vec::new();
+        for entry in self.open.values_mut() {
+            if entry.ticket.class == Class::Read && !entry.cancelled {
+                entry.cancelled = true;
+                cancelled.push(entry.ticket.id);
+            }
+        }
+        cancelled.sort_by_key(|id| id.get());
+        cancelled
+    }
+
+    /// Apply a job's one outcome and close its ticket. `holds` decides
+    /// whether the scope still holds. `None` for an outcome whose ticket is
+    /// not open: dropped and counted (a bug in a port).
+    pub fn end<T>(
+        &mut self,
+        id: TicketId,
+        outcome: &Outcome<T>,
+        holds: impl FnOnce(&Scope) -> bool,
+    ) -> Option<End> {
+        let Some(entry) = self.open.remove(&id) else {
+            self.unknown = self.unknown.saturating_add(1);
+            return None;
+        };
+        Some(match (entry.ticket.class, outcome) {
+            (_, Outcome::Cancelled(_)) => End::Cancelled,
+            (Class::Write, _) => End::Finished,
+            (Class::Read, _) if entry.cancelled => End::Cancelled,
+            (Class::Read, _) if holds(&entry.ticket.scope) => End::Finished,
+            (Class::Read, _) => End::Rejected,
+        })
+    }
+
+    /// A stream's chunk for `id`. A chunk for a ticket that is not open
+    /// (ended, or never issued) or that the reducer cancelled is dropped and
+    /// counted, like an outcome for a ticket not in the table. The cancelled
+    /// ticket still ends on its `Finished`. `true` when the chunk may be applied.
+    pub fn chunk(&mut self, id: TicketId) -> bool {
+        let live = self.open.get(&id).is_some_and(|entry| !entry.cancelled);
+        if !live {
+            self.unknown = self.unknown.saturating_add(1);
+        }
+        live
+    }
+
+    /// "Is anything pending" is "is the table not empty" (SCHED-6).
+    pub fn pending(&self) -> bool {
+        !self.open.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.open.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.open.is_empty()
+    }
+
+    /// Outcomes that arrived for a ticket not in the table.
+    pub fn unknown_completions(&self) -> usize {
+        self.unknown
+    }
+
+    pub fn is_open(&self, id: TicketId) -> bool {
+        self.open.contains_key(&id)
+    }
+}

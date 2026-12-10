@@ -75,6 +75,62 @@
           "to": "e2be52af54a2e766"
         }
       ]
+    },
+    {
+      "name": "tape",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-bridge/src/lib.rs::Run": "2e7b43a6b0fe9dc7",
+        "item:crates/strop-core/src/frontend_input.rs::Input": "49b948dc356a2a77",
+        "item:crates/strop-core/src/frontend_input.rs::Key": "f71f83950bb5b154",
+        "item:crates/strop-core/src/frontend_input.rs::KeyCode": "b4da2ba523243324",
+        "item:crates/strop-core/src/frontend_input.rs::KeyEvent": "fe8a93eedc948ec4",
+        "item:crates/strop-core/src/frontend_input.rs::KeyKind": "b9381fe37edd2763",
+        "item:crates/strop-core/src/frontend_input.rs::KeyState": "036af0e19e30888e",
+        "item:crates/strop-core/src/frontend_input.rs::MediaKey": "0034b92e2d113244",
+        "item:crates/strop-core/src/frontend_input.rs::ModifierKey": "a399b06637266678",
+        "item:crates/strop-core/src/frontend_input.rs::Modifiers": "f0b71a1301dec9ab",
+        "item:crates/strop-core/src/frontend_input.rs::MouseButton": "96236dd81ed224d3",
+        "item:crates/strop-core/src/frontend_input.rs::MouseEvent": "53ed31268a040046",
+        "item:crates/strop-core/src/frontend_input.rs::MouseKind": "386177cf1ef10530",
+        "item:crates/strop-core/src/frontend_input.rs::Wheel": "488c39e86b2bf1c9",
+        "item:crates/strop-engine/src/editor/events/types.rs::Completion": "51d49d8c84b89e16",
+        "item:crates/strop-engine/src/editor/events/types.rs::Event": "4bf400ff41907f60",
+        "item:crates/strop-engine/src/editor/events/types.rs::Notice": "1e0a1e5c61868e80",
+        "item:crates/strop-engine/src/editor/events/types.rs::Request": "7c64bce946d2dc6c",
+        "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "f935ae1d2a8c9f0b",
+        "item:crates/strop-engine/src/editor/trace/drive.rs::StartupOpen": "249a15d58ea5e7f7",
+        "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "257d343940951d2a",
+        "item:crates/strop-engine/src/editor/trace/seed.rs::Seed": "460fb211f1356d96"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "6d09e17121bbc010"
+        },
+        {
+          "disposition": "rewritten",
+          "to": "e7524d6ddaaeb969",
+          "moved": [
+            "item:crates/strop-engine/src/editor/events/types.rs::Completion"
+          ],
+          "reason": "Completion::Preview is replaced by Completion::Ended; the semantic version is raised to 21 and the golden tapes are re-recorded (#499)",
+          "evidence": [
+            "crates/strop/tests/tapes.rs"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "4ce266dc4aeff638",
+          "moved": [
+            "item:crates/strop-engine/src/editor/events/types.rs::Completion"
+          ],
+          "reason": "Completion::Picker is renamed Completion::Stream (a search source's stream); the semantic version is raised to 23 and the golden tapes are re-recorded (#499)",
+          "evidence": [
+            "crates/strop/tests/tapes.rs"
+          ]
+        }
+      ]
     }
   ]
 }

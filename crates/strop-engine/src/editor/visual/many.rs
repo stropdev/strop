@@ -5,8 +5,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::editor::transact::EditIntent;
 use strop_core::selection::Selection;
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 
 use super::verbs::{lines_of, put_text};
 use crate::editor::registers::RegisterShape;
@@ -72,8 +73,10 @@ pub(super) fn put(editor: &mut Editor, name: Option<char>, count: usize, keep: b
         }
         .repeat(count);
         let (text, land) = put_text(&newline, body, linewise, register_lines);
-        editor.buf_mut().delete(Range::charwise(start, end));
-        editor.buf_mut().insert(start, &text);
+        editor.apply_placed(
+            vec![Replacement::new(Range::charwise(start, end), text)],
+            EditIntent::Plain,
+        );
         super::verbs::land_put(editor, start + land, linewise || register_lines);
     });
     if !keep {
@@ -122,8 +125,7 @@ pub(super) fn replace(editor: &mut Editor, c: char) {
             .map(|old| if matches!(old, '\n' | '\r') { old } else { c })
             .collect();
         if replaced != text {
-            editor.buf_mut().delete(range);
-            editor.buf_mut().insert(start, &replaced);
+            editor.apply_placed(vec![Replacement::new(range, replaced)], EditIntent::Plain);
         }
         editor.set_head(start);
         editor.clamp_cursor();

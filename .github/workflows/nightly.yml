@@ -1,0 +1,109 @@
+name: nightly
+
+# What a pull request no longer runs on every push (#677): the TLC model with
+# all its mutants and the trace validator's mutant rebuilds, supply-chain
+# advisories, and the Windows GUI crate, whatever the diff touched. A red night
+# opens (or updates) one tracking issue, "Nightly CI is red", and a green night
+# closes it, so a failure can't sit unseen.
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: TLC on the model and its mutants
+        run: docker build -f models/Dockerfile --target check --build-arg TLC_WORKERS=4 models
+      - run: docker build -f models/Dockerfile --target tlc -t strop-tlc models
+      - name: Rust 1.98.0 and Zig
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: Wire-log trace validation, with the mutant servers it must reject
+        run: models/trace-check.sh strop-tlc
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+
+  windows-gui:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: crates/strop-gui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
+      - run: cargo fmt --check
+      - run: cargo build --release --locked
+      - run: cargo clippy --release --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked
+
+  # The differential's offset sweep (#681) runs a sample in pull requests;
+  # here it runs every position of every text (about 25k cases).
+  differential-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ci-env
+          load: true
+          tags: strop-ci-env
+          cache-from: type=gha,scope=ci-env
+          cache-to: type=gha,scope=ci-env,mode=max
+      - name: differential, full sweep
+        env:
+          DIFF_SWEEP_FULL: "1"
+        run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/differential" differential
+
+  report:
+    needs: [model, deny, windows-gui, differential-sweep]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MODEL: ${{ needs.model.result }}
+          DENY: ${{ needs.deny.result }}
+          GUI: ${{ needs.windows-gui.result }}
+          SWEEP: ${{ needs.differential-sweep.result }}
+        run: |
+          title="Nightly CI is red"
+          open=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$MODEL" = success ] && [ "$DENY" = success ] && [ "$GUI" = success ] && [ "$SWEEP" = success ]; then
+              if [ -n "$open" ]; then
+                  gh issue close "$open" --repo "$REPO" --comment "Green again: $RUN"
+              fi
+              exit 0
+          fi
+          body="model: $MODEL, deny: $DENY, windows-gui: $GUI, differential-sweep: $SWEEP. Run: $RUN"
+          if [ -n "$open" ]; then
+              gh issue comment "$open" --repo "$REPO" --body "Still red. $body"
+          else
+              gh issue create --repo "$REPO" --title "$title" --body "The nightly lanes (the TLC model with its mutants and the trace validator's mutant rebuilds, cargo-deny, and the Windows GUI crate) failed. $body"
+          fi

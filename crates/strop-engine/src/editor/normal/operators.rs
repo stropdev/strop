@@ -210,6 +210,22 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             let empty = operands.iter().all(|o| o.range.is_empty());
             let provenance = editor.capture_filename_register(shapes(), true, true);
             let step = editor.open_step(editor.current());
+            // Emptying an unterminated last line: Neovim keeps the (now
+            // empty) line, and a buffer's text can only hold an empty last
+            // line if the line before it ends in a break and it ends in one
+            // too (#706). In a collection's view the last line of an
+            // excerpt is the unterminated one when the view added its
+            // terminator.
+            let emptied_last_line = op == Op::Delete
+                && operands.iter().any(|o| {
+                    let buf = editor.buf();
+                    let line = buf.line_of(o.range.start);
+                    !o.range.is_linewise()
+                        && o.range.start > 0
+                        && o.range.start == buf.line_start(line)
+                        && o.range.end == buf.line_end(line)
+                        && editor.line_is_unterminated_last(o.range.end.get())
+                });
             editor.apply_placed(
                 operands
                     .iter()
@@ -219,6 +235,16 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     linewise: operands.iter().all(|o| o.range.is_linewise()),
                 },
             );
+            if emptied_last_line {
+                let end = editor.buf().len_bytes();
+                editor.apply_placed(
+                    vec![Replacement::new(
+                        Range::charwise(end, end),
+                        editor.newline_str(),
+                    )],
+                    EditIntent::Plain,
+                );
+            }
             if !empty {
                 let text = texts.join("\n");
                 let mut register_text = if linewise {
@@ -344,41 +370,37 @@ pub(crate) fn change_lines(
         })
         .collect();
     let step = editor.open_step(editor.current());
-    // apply bottom-up: each entry's range is still valid when it
-    // applies; record (primary?, landing, net byte delta) per entry
-    // and shift higher landings by the nets of the lower ones
+    // one batch over the pre-edit text: per operand its range, the fresh
+    // text, the landing (in pre-edit bytes) and the byte delta
+    let mut edits: Vec<Replacement> = Vec::with_capacity(operands.len());
     let mut entries: Vec<(bool, usize, isize)> = Vec::with_capacity(operands.len());
     for (operand, indent) in operands.iter().zip(indents.iter()).rev() {
         let r = operand.range;
         let first = editor.buf().line_of(r.start);
         let last = editor.buf().line_of(r.end.saturating_sub(1));
         let start = editor.buf().line_start(first);
-        let before = editor.buf().len_bytes() as isize;
-        if first == last {
+        let (end, fresh) = if first == last {
             // one line: clear content, keep the newline
-            let end = editor.buf().line_end(first);
-            editor.buf_mut().delete(Range::charwise(start, end));
-            editor.buf_mut().insert(start, indent);
+            (editor.buf().line_end(first), indent.clone())
         } else {
             // N lines collapse into one fresh line; through a last line
             // without its break, the fresh line has none either
             let end = past_line(editor.buf(), last);
             let unterminated = end == editor.buf().len_bytes()
                 && editor.buf().byte_at(end.saturating_sub(1)) != Some(b'\n');
-            editor.apply_placed(
-                vec![Replacement::new(Range::charwise(start, end), "")],
-                EditIntent::ChangeLines,
-            );
             let fresh = if unterminated {
                 indent.clone()
             } else {
                 format!("{indent}{newline}")
             };
-            editor.buf_mut().insert(start, &fresh);
-        }
-        let net = editor.buf().len_bytes() as isize - before;
+            (end, fresh)
+        };
+        let net = fresh.len() as isize - (end - start) as isize;
+        edits.push(Replacement::new(Range::charwise(start, end), fresh));
         entries.push((operand.cursor == editor.head(), start + indent.len(), net));
     }
+    edits.reverse();
+    editor.apply_placed(edits, EditIntent::ChangeLines);
     let landings: Vec<(bool, usize)> = entries
         .iter()
         .enumerate()

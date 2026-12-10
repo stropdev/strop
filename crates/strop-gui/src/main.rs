@@ -5,6 +5,7 @@ mod paint;
 mod platform;
 mod session;
 mod settings;
+mod shutdown;
 mod text;
 mod timings;
 use gpui::{prelude::*, *};
@@ -86,7 +87,7 @@ impl EditorWindow {
             Err(e) => {
                 self.fatal = Some(e);
                 if let Some(tx) = self.tx.take() {
-                    let _ = tx.send(Client::Close);
+                    shutdown::delivered(tx.send(Client::Close));
                 }
                 cx.notify();
             }

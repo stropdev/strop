@@ -381,3 +381,23 @@ fn selections_kept_for_a_revision_are_found_again() {
     assert!(b.history().selections(0).is_none());
     let _ = BufferRevision::default();
 }
+
+/// `HIST-12`: a history is adopted only if it validates against the text it is attached to; a
+/// refusal changes nothing.
+#[test]
+fn a_history_that_does_not_fit_the_text_is_refused_and_changes_nothing() {
+    let mut recorded = Buffer::from_text("abc\n");
+    step_edit(&mut recorded, 1, "XY");
+    step_edit(&mut recorded, 0, "-");
+    let history = recorded.history().clone();
+
+    let mut other = Buffer::from_text("a different text\n");
+    let (before, depth) = (text(&other), other.history().depth());
+    assert!(other.restore_history(history.clone()).is_err());
+    assert_eq!(text(&other), before);
+    assert_eq!(other.history().depth(), depth);
+
+    let mut same = Buffer::from_text(&text(&recorded));
+    assert!(same.restore_history(history).is_ok());
+    assert_eq!(same.history().depth(), recorded.history().depth());
+}

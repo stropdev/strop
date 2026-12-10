@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
-      # strop-terminal's build.rs needs Zig even for the engine's tests.
+      # strop-terminal-io's build.rs needs Zig even for the engine's tests.
       - name: Install Zig
         run: |
           .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"

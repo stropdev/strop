@@ -5,7 +5,7 @@
 # cache mounts do not persist across hosted runners, so the gate's RUN steps
 # cannot reuse dependency builds there; bind mounts can. Local qualification
 # is unchanged: `docker compose run --build --rm test` runs all lanes.
-#   usage: ci-lane.sh IMAGE CACHE_DIR (absolute, outside the checkout) lint|unit|differential|loom|ssh-pythonfree
+#   usage: ci-lane.sh IMAGE CACHE_DIR (absolute, outside the checkout) lint|unit|differential|unit-differential|loom|ssh-pythonfree
 set -eu
 image=$1 cache=$2 lane=$3
 mkdir -p "$cache/target" "$cache/registry" "$cache/git"
@@ -30,6 +30,7 @@ exec docker run --rm \
     -v "$cache/git:/usr/local/cargo/git" \
     --tmpfs /tmp/strop-differential \
     -e LOOM_TESTS="$loom_tests" \
+    -e DIFF_SWEEP_FULL \
     -e CARGO_TERM_COLOR=never \
     -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \

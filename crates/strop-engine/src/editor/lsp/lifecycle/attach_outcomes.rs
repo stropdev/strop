@@ -10,7 +10,7 @@ use std::sync::mpsc::channel;
 impl Editor {
     pub(crate) fn handle_lsp_attach(&mut self, record: AttachRecord) {
         trace_attach(&record);
-        self.worker_handles.remove(&record.ticket);
+        self.scheduler.handles.remove(&record.ticket);
         let member = self
             .lsp_state
             .attach

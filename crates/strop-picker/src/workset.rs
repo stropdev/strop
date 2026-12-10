@@ -95,13 +95,13 @@ impl Workset {
         self.excluded
     }
 
-    pub fn file_count(&self, payload: &Payload) -> Option<usize> {
+    pub(crate) fn file_count(&self, payload: &Payload) -> Option<usize> {
         self.counts
             .get(source_match(payload)?.path)
             .map(|counts| counts.items)
     }
 
-    pub fn is_excluded(&self, payload: &Payload) -> bool {
+    pub(crate) fn is_excluded(&self, payload: &Payload) -> bool {
         let Some(hit) = source_match(payload) else {
             return false;
         };

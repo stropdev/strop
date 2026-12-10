@@ -12,7 +12,7 @@
 use strop_core::id::DocumentId;
 
 use super::ChangePlan;
-use crate::editor::transact::ChangeSet;
+use crate::editor::transact::{Change, ChangeSet, Committed, Origin, Travel};
 use crate::editor::Editor;
 pub(crate) mod prepare;
 mod present;
@@ -273,10 +273,16 @@ impl Editor {
                 Some((label, true, _)) => Some(format!("{label} (read-only)")),
                 Some((label, _, false)) => Some(format!("{label} (edited since)")),
                 Some((label, false, true)) => {
-                    let undone = self.doc_mut(applied.document).buf.undo();
+                    let base = self.doc(applied.document).buf.revision();
+                    let undone = self.transact(
+                        applied.document,
+                        base,
+                        Change::Travel(Travel::Undo),
+                        Origin::History,
+                    );
                     match undone {
-                        Ok(Some(_)) => None,
-                        Ok(None) => Some(format!("{label} (nothing to undo)")),
+                        Ok(Committed { moved: Some(_), .. }) => None,
+                        Ok(_) => Some(format!("{label} (nothing to undo)")),
                         Err(error) => Some(format!("{label} ({error})")),
                     }
                 }

@@ -86,6 +86,9 @@ pub(crate) struct AnalysisState {
     pub rx: Option<mpsc::Receiver<AnalysisEvent>>,
     worker: Option<worker::Worker>,
     registered: HashSet<AnalysisTarget>,
+    /// Targets the view asked another window of while a request was out: the one request per
+    /// target is not the window the view is on (#672).
+    deferred: HashSet<AnalysisTarget>,
     pending: HashMap<AnalysisTarget, Pending>,
     cache: HashMap<AnalysisTarget, Vec<Cached>>,
     /// Edit-mapped syntax presentations (0066): the interim display a
@@ -113,6 +116,7 @@ impl Default for AnalysisState {
             rx: Some(rx),
             worker: None,
             registered: HashSet::new(),
+            deferred: HashSet::new(),
             pending: HashMap::new(),
             cache: HashMap::new(),
             presentations: HashMap::new(),
@@ -382,6 +386,9 @@ impl Editor {
             {
                 pending.cancel.store(true, Ordering::Release);
             }
+            if pending.ticket.key != key {
+                self.analysis.deferred.insert(key.target.clone());
+            }
             return interim;
         }
         let rope = self.docs.get(document)?.buf.snapshot();
@@ -442,7 +449,10 @@ impl Editor {
         if let Some(cached) = self.exact_entry(&key) {
             return cached.value.clone();
         }
-        if self.analysis.pending.contains_key(&key.target) {
+        if let Some(pending) = self.analysis.pending.get(&key.target) {
+            if pending.ticket.key != key {
+                self.analysis.deferred.insert(key.target.clone());
+            }
             return None;
         }
         let rope = entry.rope.clone();
@@ -495,7 +505,7 @@ impl Editor {
             self.analysis.remember(key, None);
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(id) => id,
             Err(error) => {
                 self.message = error.message;
@@ -581,6 +591,14 @@ impl Editor {
             return;
         }
         self.analysis.pending.remove(&key.target);
+        // The view asked for another window of this target while this one was out and was told
+        // to wait; the view stamp has not changed since, so the next frame would not ask again
+        // and that window would stay without its result (#672: the search count that never
+        // came). Ask for a preparation that admits it. Without a deferral a landing result
+        // leaves the view alone (AR01).
+        if self.analysis.deferred.remove(&key.target) {
+            self.frame_stamp = None;
+        }
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
                 .docs
