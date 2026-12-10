@@ -348,9 +348,11 @@ impl Editor {
         };
         // set_readonly keeps the first owner; the checkpoint surface is a
         // more specific owner than the generic output surface.
-        let buf = &mut self.doc_mut(document).buf;
-        buf.clear_readonly();
-        buf.set_readonly(strop_core::ReadonlyReason::RecoveryCheckpoint);
+        if let Some(doc) = self.docs.get_mut(document) {
+            doc.buf.clear_readonly();
+            doc.buf
+                .set_readonly(strop_core::ReadonlyReason::RecoveryCheckpoint);
+        }
     }
 
     /// Startup: read the drafts an earlier session left. Publications wait
@@ -439,9 +441,9 @@ impl Editor {
             Choice::Recover if live => self.recover_into(offer),
             Choice::ReadOnly if live => {
                 self.recovery.prior[offer.draft].declined = true;
-                self.doc_mut(offer.document)
-                    .buf
-                    .set_readonly(strop_core::ReadonlyReason::Command);
+                if let Some(doc) = self.docs.get_mut(offer.document) {
+                    doc.buf.set_readonly(strop_core::ReadonlyReason::Command);
+                }
                 self.message =
                     "opened read-only — the draft is kept; :recover lists it, :set noro edits"
                         .into();

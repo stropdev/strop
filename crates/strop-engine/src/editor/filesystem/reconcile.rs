@@ -184,8 +184,7 @@ impl Editor {
                 if directory {
                     // A folder that moved lists again at its new path. Its
                     // rows named the old one, so pending edits go with it.
-                    let dropped = {
-                        let mut entry = self.doc_mut(*document);
+                    let dropped = self.docs.get_mut(*document).is_some_and(|entry| {
                         let dropped = entry.buf.is_dirty();
                         if let Some(source) = entry.directory_metadata_mut() {
                             source.location = destination.clone();
@@ -197,7 +196,7 @@ impl Editor {
                             .set_readonly(strop_core::ReadonlyReason::DirectoryOperation);
                         entry.buf.mark_clean();
                         dropped
-                    };
+                    });
                     if dropped {
                         self.message = format!(
                             "{} moved; its pending edits were dropped",

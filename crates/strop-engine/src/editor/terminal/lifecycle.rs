@@ -352,7 +352,9 @@ impl Editor {
             return;
         }
         let cursor = frame.cursor_byte();
-        if let DocumentSource::Terminal(source) = &mut self.doc_mut(document).source {
+        if let Some(DocumentSource::Terminal(source)) =
+            self.docs.get_mut(document).map(|doc| &mut doc.source)
+        {
             source.frame = Some(frame);
         }
         let (last_start, last_end) = {

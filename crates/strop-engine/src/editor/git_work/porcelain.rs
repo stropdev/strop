@@ -337,7 +337,9 @@ impl Editor {
             .map(|(id, _)| id)
             .collect();
         for id in surfaces {
-            if let DocumentSource::Surface(surface) = &mut self.doc_mut(id).source {
+            if let Some(DocumentSource::Surface(surface)) =
+                self.docs.get_mut(id).map(|doc| &mut doc.source)
+            {
                 surface.context = context.clone();
             }
         }
