@@ -31,11 +31,11 @@
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
-~                                              ╭ space g ──────────────────────────────────╮                                                
-~                                              │  h  history of the selected lines         │                                                
-~                                              │  y  permalink to the selected lines: copy │                                                
-~                                              │  o  permalink to the selected lines: open │                                                
-~                                              ╰───────────────────────────────────────────╯                                                
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                  ╭ space g ──────────────────────────╮                                                    
+~                                                  │  h  history of the selected lines │                                                    
+~                                                  ╰───────────────────────────────────╯                                                    
 ~                                                                                                                                           
  PENDING    src/render/statusline.rs                                                                                  space g    10%   2:1  
 
@@ -72,10 +72,10 @@
  30: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
  31: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
  32: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
- 33: 1:#4a5160/#15171c 46:reset/#15171c 1:#858c9a/#1c1f25 9:#e6e1d6/#1c1f25+b 35:#858c9a/#1c1f25 47:reset/#15171c 1:reset/reset
- 34: 1:#4a5160/#15171c 46:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 30:#e6e1d6/#1c1f25 9:reset/#1c1f25 1:#858c9a/#1c1f25 47:reset/#15171c 1:reset/reset
- 35: 1:#4a5160/#15171c 46:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 38:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 47:reset/#15171c 1:reset/reset
- 36: 1:#4a5160/#15171c 46:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 38:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 47:reset/#15171c 1:reset/reset
- 37: 1:#4a5160/#15171c 46:reset/#15171c 45:#858c9a/#1c1f25 47:reset/#15171c 1:reset/reset
+ 33: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
+ 34: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
+ 35: 1:#4a5160/#15171c 50:reset/#15171c 1:#858c9a/#1c1f25 9:#e6e1d6/#1c1f25+b 27:#858c9a/#1c1f25 51:reset/#15171c 1:reset/reset
+ 36: 1:#4a5160/#15171c 50:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 30:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 51:reset/#15171c 1:reset/reset
+ 37: 1:#4a5160/#15171c 50:reset/#15171c 37:#858c9a/#1c1f25 51:reset/#15171c 1:reset/reset
  38: 1:#4a5160/#15171c 138:reset/#15171c 1:reset/reset
  39: 10:#15171c/#e8a848+b 2:reset/#1c1f25 11:#a8adb8/#1c1f25 13:#e6e1d6/#1c1f25 82:reset/#1c1f25 7:#e8a848/#1c1f25 3:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

@@ -7,7 +7,6 @@
 
 pub(crate) mod bases;
 mod file_list;
-pub(crate) mod graph;
 pub(crate) mod gutter;
 mod history;
 pub mod hunk_set;
@@ -15,7 +14,6 @@ mod jobs;
 mod line_maps;
 pub mod log_text;
 mod presentation;
-mod sidebar;
 pub(crate) use bases::GutterBases;
 pub use file_list::{file_row_text, FilesRow, PreparedFiles};
 #[cfg(any(test, feature = "test-support"))]
@@ -23,10 +21,9 @@ pub(crate) use history::publish_rows as publish_log_rows;
 pub(crate) use hunk_set::HunkSet;
 pub(crate) use jobs::{git_failure, repo_host, repo_or_unavailable};
 pub use line_maps::LineMaps;
-pub(crate) use line_maps::{HeadLines, HeadRequest, HeldLines};
+pub(crate) use line_maps::{HeadLines, HeldLines};
 pub(crate) use presentation::line_emphasis;
 pub use presentation::PreparedDiff;
-pub use sidebar::{Sidebar, SidebarRow};
 mod types;
 pub use types::GitJob;
 #[cfg(test)]
@@ -53,19 +50,16 @@ pub(crate) fn open_history_at(editor: &mut Editor, lines: (usize, usize)) {
     history::open(editor, true, None, Some(lines));
 }
 use strop_core::frontend_input::Key;
-/// The commit a Diff surface's file belongs to, with the commit's full
-/// changed-file list — the sidebar's data (typed numstat rows, the same
-/// ones the changed-files surface renders from; 0011 §4). `repo` is
-/// the provenance the whole delta chain replays: `]f` steps and dives
-/// from this surface run against that repository — remote surfaces
-/// never answer from the local cwd (0036 RW8).
+/// The commit file a Diff surface shows. `repo` is the provenance of the
+/// dive: remote surfaces never answer from the local cwd (0036 RW8).
 #[derive(Debug, Clone)]
-pub struct CommitFiles {
+pub struct CommitFile {
     pub repo: RepoTarget,
     pub sha: String,
-    pub files: PreparedFiles,
-    /// Selected file identity; display labels are not reversible native paths.
+    /// The file's identity; display labels are not reversible native paths.
     pub current: PathBuf,
+    /// Git reports the file as binary: its heading says so.
+    pub binary: bool,
 }
 
 /// Where a hunk preview came from: the buffer it undoes/stages in, at
@@ -150,7 +144,7 @@ impl Editor {
         name: &str,
         hunks: PreparedDiff,
         origin: Option<HunkOrigin>,
-        commit: Option<CommitFiles>,
+        commit: Option<CommitFile>,
     ) {
         let text = hunks.text();
         self.push_surface(
@@ -160,7 +154,6 @@ impl Editor {
                 hunks,
                 origin,
                 commit,
-                sidebar_focus: false,
                 return_to: None,
             },
         );
@@ -194,7 +187,7 @@ impl Editor {
         match self.head_lines(rows) {
             HeadLines::Ready(lines) => open_history_at(self, lines),
             HeadLines::Refused(reason) => self.message = reason,
-            HeadLines::Pending => self.hold_lines(HeadRequest::LineHistory, rows),
+            HeadLines::Pending => self.hold_lines(rows),
         }
     }
 
@@ -219,16 +212,6 @@ impl Editor {
         if self.walker.at_prefix(&["space", "w"]) && key == Key::Char('q') {
             self.walker.clear();
             self.close_surface();
-            return;
-        }
-        if key == Key::Char('f') && (self.walker.at_prefix(&["]"]) || self.walker.at_prefix(&["["]))
-        {
-            let forward = self.walker.at_prefix(&["]"]);
-            let n = self.walker.state.count().unwrap_or(1);
-            self.walker.clear();
-            for _ in 0..n {
-                self.commit_file_step(forward);
-            }
             return;
         }
         if key == Key::Char('c')
@@ -256,22 +239,7 @@ impl Editor {
             Key::Char('q') => self.close_surface(),
             Key::CtrlL => self.needs_repaint = true,
             Key::CtrlO => self.jump_back(),
-            Key::Tab | Key::Backtab => {
-                if matches!(
-                    self.surface(),
-                    Some(Surface::Diff {
-                        commit: Some(_),
-                        ..
-                    })
-                ) {
-                    self.toggle_sidebar_focus();
-                } else {
-                    self.jump_forward();
-                }
-            }
-            Key::Char('j') | Key::Down if self.sidebar_focused() => self.commit_file_step(true),
-            Key::Char('k') | Key::Up if self.sidebar_focused() => self.commit_file_step(false),
-            Key::Enter if self.sidebar_focused() => self.toggle_sidebar_focus(),
+            Key::Tab | Key::Backtab => self.jump_forward(),
             Key::Enter if self.surface().is_some() => self.dive(),
             _ => self.feed_command(key),
         }

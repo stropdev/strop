@@ -1,5 +1,5 @@
 //! Lines of the live buffer in HEAD (line-geometry kernel RFC, #290, #291):
-//! a permalink and a line history name HEAD lines, so buffer lines map
+//! a line history names HEAD lines, so buffer lines map
 //! through the two diff edges of the buffer's hunk snapshot — the unstaged
 //! regions (index → buffer), then the staged ones (HEAD → index) — with the
 //! proved `strop_kernel::lines::old_span`. A range that holds an uncommitted
@@ -67,18 +67,10 @@ impl LineMaps {
     }
 }
 
-/// What asked for HEAD lines while the hunk snapshot was still in flight.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum HeadRequest {
-    Permalink(crate::editor::permalink::PermalinkIntent),
-    LineHistory,
-}
-
-/// A request held until the hunk snapshot of exactly this buffer revision
+/// A line history held until the hunk snapshot of exactly this buffer revision
 /// lands; an edit in between drops it with a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct HeldLines {
-    pub(crate) request: HeadRequest,
     pub(crate) document: DocumentId,
     pub(crate) revision: BufferRevision,
     /// 0-based buffer lines.

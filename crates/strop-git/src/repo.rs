@@ -52,8 +52,6 @@ pub struct GitContext {
     pub repo: RepoTarget,
     pub head_sha: Option<String>,
     pub head_branch: Option<String>,
-    /// (name, url) pairs; permalink selection is a pure fold over them.
-    pub remotes: Vec<(String, String)>,
 }
 
 impl GitContext {
@@ -111,7 +109,7 @@ impl Repo {
             .collect()
     }
 
-    /// HEAD's full SHA (permalink base — branch always resolves to SHA).
+    /// HEAD's full SHA (branch always resolves to SHA).
     pub(crate) fn head_sha(&self) -> Option<String> {
         Some(
             self.inner
@@ -142,7 +140,6 @@ impl Repo {
             },
             head_sha: self.head_sha(),
             head_branch: self.head_branch(),
-            remotes: self.remotes(),
         }
     }
 

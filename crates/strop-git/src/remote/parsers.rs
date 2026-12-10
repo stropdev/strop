@@ -37,35 +37,6 @@ pub(super) fn parse_sha(bytes: &[u8], what: &'static str) -> Result<String, Remo
     Ok(sha.to_string())
 }
 
-/// `git config -z --get-regexp '^remote\.[^.]+\.url$'` records:
-/// `remote.<name>.url\n<url>\0`. Names and URLs are config strings;
-/// non-UTF-8 values are refused rather than lossily renamed.
-pub(super) fn parse_remote_config(bytes: &[u8]) -> Result<Vec<(String, String)>, RemoteGitError> {
-    let mut remotes = Vec::new();
-    for record in bytes.split(|&b| b == 0) {
-        if record.is_empty() {
-            continue;
-        }
-        let Some((key, url)) = split_record(record, b'\n') else {
-            return Err(RemoteGitError::Parse("config --get-regexp remote.*.url"));
-        };
-        let key =
-            std::str::from_utf8(key).map_err(|_source| RemoteGitError::Utf8("remote name"))?;
-        let url = std::str::from_utf8(url).map_err(|_source| RemoteGitError::Utf8("remote url"))?;
-        let Some(name) = key
-            .strip_prefix("remote.")
-            .and_then(|rest| rest.strip_suffix(".url"))
-        else {
-            return Err(RemoteGitError::Parse("config --get-regexp remote.*.url"));
-        };
-        if name.is_empty() {
-            return Err(RemoteGitError::Parse("config --get-regexp remote.*.url"));
-        }
-        remotes.push((name.to_string(), url.to_owned()));
-    }
-    Ok(remotes)
-}
-
 /// One `ls-tree -z` record: `mode SP type SP oid TAB path`. `None` for
 /// an empty record set (the path is absent); the oid is validated hex
 /// before anything embeds it in a later argv.
@@ -159,36 +130,6 @@ mod tests {
         assert!(parse_sha(b"main\n", "x").is_err());
         assert!(parse_sha(b"head is at 1234\n", "x").is_err());
         assert!(parse_sha(b"\n", "x").is_err());
-    }
-
-    /// config -z records split key\nvalue on NUL; a remote with no
-    /// remotes is an empty vector, and a non-UTF-8 URL is refused.
-    #[test]
-    fn remote_config_records_parse_native() {
-        let bytes = b"remote.origin.url\nhttps://example.com/acme/demo.git\0remote.up.url\ngit@gh:acme/other.git\0";
-        assert_eq!(
-            parse_remote_config(bytes).unwrap(),
-            vec![
-                (
-                    "origin".to_string(),
-                    "https://example.com/acme/demo.git".to_string()
-                ),
-                ("up".to_string(), "git@gh:acme/other.git".to_string()),
-            ]
-        );
-        assert_eq!(
-            parse_remote_config(b"").unwrap(),
-            Vec::<(String, String)>::new()
-        );
-        assert!(parse_remote_config(b"not-a-pair\0").is_err());
-        assert!(
-            parse_remote_config(b"remote..url\nx\0").is_err(),
-            "empty name"
-        );
-        assert!(
-            parse_remote_config(b"remote.o.url\nhttps://a/\xff\xfe\0").is_err(),
-            "non-UTF-8 url refused"
-        );
     }
 
     /// ls-tree/ls-files -z records keep native path bytes — spaces,

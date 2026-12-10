@@ -35,7 +35,6 @@ impl Editor {
             },
             head_sha: None,
             head_branch: None,
-            remotes: Vec::new(),
         });
     }
 
