@@ -257,3 +257,29 @@ fn a_cluster_is_a_base_character_with_its_combining_marks() {
     let b = Buffer::from_text(&long);
     assert_eq!(b.cluster_end(0), 1 + 2 * 32);
 }
+
+#[test]
+fn a_cluster_starts_at_its_base_character() {
+    let buf = Buffer::from_text("e\u{301}x\nab\n");
+    // e, mark (two bytes), x
+    assert_eq!(buf.cluster_start(0), 0);
+    assert_eq!(buf.cluster_start(1), 0);
+    assert_eq!(buf.cluster_start(3), 3);
+    // the line's start bounds the walk back
+    assert_eq!(buf.cluster_start(5), 5);
+    assert_eq!(buf.cluster_start(6), 6);
+    // past the end: stays
+    assert_eq!(buf.cluster_start(buf.len_bytes()), buf.len_bytes());
+}
+
+#[test]
+fn a_cluster_with_several_marks_starts_at_its_base() {
+    // a, e + two marks (bytes 1..5), x; and a base alone after a line break
+    let buf = Buffer::from_text("ae\u{301}\u{302}x\n\u{301}y\n");
+    assert_eq!(buf.cluster_start(1), 1);
+    assert_eq!(buf.cluster_start(2), 1);
+    assert_eq!(buf.cluster_start(4), 1);
+    assert_eq!(buf.cluster_start(6), 6);
+    // a mark that begins a line has no base to go back to
+    assert_eq!(buf.cluster_start(8), 8);
+}

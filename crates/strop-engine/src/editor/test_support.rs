@@ -1,9 +1,7 @@
 //! Local-channel delivery for tests; live drivers use the shared Event channel.
-use super::picker::PickerEvent;
 use super::{trace, Editor};
 use std::sync::mpsc::TryRecvError;
-use strop_core::worker::{FailureKind, Load, Outcome};
-use strop_picker::PickerMsg;
+use strop_core::worker::Load;
 
 /// A file opened as the startup read opens it (the shipping local read:
 /// a missing file is a new empty buffer carrying that path).
@@ -91,34 +89,32 @@ impl Editor {
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming)
         {
-            let (ticket, receiver) = self
-                .picker
-                .as_ref()
-                .unwrap()
-                .rx
-                .as_ref()
-                .expect("fixture retains the picker channel");
-            let event = PickerEvent {
-                ticket: ticket.clone(),
-                msg: receiver
-                    .recv_timeout(std::time::Duration::from_secs(60))
-                    .unwrap(),
+            let received = self
+                .scheduler
+                .rx()
+                .expect("fixture retains the scheduler channel")
+                .recv_timeout(std::time::Duration::from_secs(60));
+            let Ok(delivery) = received else {
+                self.message = "the picker stream did not settle".into();
+                return;
             };
-            self.handle_picker_event(event);
+            self.handle_delivery(delivery);
         }
         while self
             .picker
             .as_ref()
             .is_some_and(|glue| glue.rank_pending.is_some())
         {
-            let event = self
-                .picker_ranking
-                .rx
-                .as_ref()
-                .expect("local ranking channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .expect("ranking settled");
-            self.handle_picker_ranking(event);
+            let received = self
+                .scheduler
+                .rx()
+                .expect("fixture retains the scheduler channel")
+                .recv_timeout(std::time::Duration::from_secs(60));
+            let Ok(delivery) = received else {
+                self.message = "the picker ranking did not settle".into();
+                return;
+            };
+            self.handle_delivery(delivery);
         }
     }
 
@@ -271,44 +267,6 @@ impl Editor {
 
     /// Drain worker messages (called from the event loop each tick).
     pub fn drain_picker(&mut self) {
-        loop {
-            // the active request's stream, headless-only (the TUI
-            // bridges streams at launch)
-            let next = self.picker.as_ref().and_then(|glue| {
-                glue.rx
-                    .as_ref()
-                    .map(|(ticket, rx)| (ticket.clone(), rx.try_recv()))
-            });
-            let Some((ticket, received)) = next else {
-                break;
-            };
-            match received {
-                Ok(msg) => self.handle_picker_event(PickerEvent { ticket, msg }),
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    // channel died before any terminal event — detach,
-                    // then let the handler reject or settle it
-                    if let Some(glue) = self.picker.as_mut() {
-                        glue.rx = None;
-                    }
-                    self.handle_picker_event(PickerEvent {
-                        ticket,
-                        msg: PickerMsg::Finished(Outcome::failed(
-                            FailureKind::Disconnected,
-                            "picker worker channel closed",
-                        )),
-                    });
-                }
-            }
-        }
-        while let Some(event) = self
-            .picker_ranking
-            .rx
-            .as_ref()
-            .and_then(|rx| rx.try_recv().ok())
-        {
-            self.handle_picker_ranking(event);
-        }
         self.drain_previews();
     }
 
@@ -327,7 +285,7 @@ impl Editor {
                 .expect("fixture retains the scheduler channel")
                 .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("preview read settled");
-            self.handle_ended(result);
+            self.handle_delivery(result);
         }
     }
 
@@ -338,7 +296,7 @@ impl Editor {
         loop {
             let received = self.scheduler.rx().map(|rx| rx.try_recv());
             match received {
-                Some(Ok(result)) => self.handle_ended(result),
+                Some(Ok(result)) => self.handle_delivery(result),
                 Some(Err(TryRecvError::Empty)) | None => return,
                 Some(Err(TryRecvError::Disconnected)) => {
                     // the editor keeps a sender: a disconnect is a

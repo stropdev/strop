@@ -3,7 +3,7 @@ use crate::editor::git_memory::{ContextKey, GitJob};
 use crate::editor::Editor;
 use crate::files::FileTarget;
 use strop_core::worker::{CancelReason, Load, Outcome};
-use strop_git::Repo;
+use strop_git_io::Repo;
 
 impl Editor {
     /// Discover the repository for the current buffer. Native work
@@ -150,10 +150,10 @@ impl Editor {
                         )
                     }
                 };
-                match strop_git::remote::discover(&endpoint, &from_dir, &host, &cancel) {
+                match strop_git_io::remote::discover(&endpoint, &from_dir, &host, &cancel) {
                     Ok(None) => Outcome::Success(None),
                     Ok(Some(workdir)) => {
-                        match strop_git::remote::context(&endpoint, &workdir, &host, &cancel) {
+                        match strop_git_io::remote::context(&endpoint, &workdir, &host, &cancel) {
                             Ok(context) => Outcome::Success(Some(context)),
                             Err(error) => Outcome::Failed {
                                 failure: strop_core::worker::Failure::new(

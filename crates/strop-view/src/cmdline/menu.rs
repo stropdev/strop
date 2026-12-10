@@ -56,15 +56,25 @@ impl Columns {
         }
         columns.name = columns
             .name
-            .min(room.saturating_sub(columns.total() - columns.name));
+            .min(room.saturating_sub(columns.total().saturating_sub(columns.name)));
         columns
     }
 
     /// Cells a row needs: marker and gap, then each present column with
     /// two cells before it, and one cell of margin.
     fn total(&self) -> usize {
-        let gap = |cells: usize| if cells == 0 { 0 } else { cells + 2 };
-        2 + self.name + gap(self.abbrev) + gap(self.doc) + gap(self.key) + 1
+        let gap = |cells: usize| {
+            if cells == 0 {
+                0
+            } else {
+                cells.saturating_add(2)
+            }
+        };
+        self.name
+            .saturating_add(3)
+            .saturating_add(gap(self.abbrev))
+            .saturating_add(gap(self.doc))
+            .saturating_add(gap(self.key))
     }
 }
 
@@ -81,17 +91,22 @@ pub(super) fn render(view: &CmdlineView, t: &Tokens, frame: &mut Frame, area: Re
     if visible == 0 || area.width < 16 {
         return;
     }
-    let height = u16::try_from(visible + 2).unwrap_or(u16::MAX);
+    let height = u16::try_from(visible.saturating_add(2)).unwrap_or(u16::MAX);
     let columns = Columns::plan(menu.kind, rows, usize::from(area.width).saturating_sub(2));
-    let card_w = card_width(columns.total() + 2, area.width).min(area.width);
+    let card_w = card_width(columns.total().saturating_add(2), area.width).min(area.width);
     // the name column starts under the first character being completed
     let body = view.text.as_str();
     let body = body.get(1..).unwrap_or("");
-    let anchor = body_x + width(body.get(..menu.anchor).unwrap_or(body));
+    let anchor = body_x.saturating_add(width(body.get(..menu.anchor).unwrap_or(body)));
     let x = u16::try_from(anchor.saturating_sub(3))
         .unwrap_or(u16::MAX)
-        .min(area.right() - card_w);
-    let card = Rect::new(x, area.bottom() - 1 - height, card_w, height);
+        .min(area.right().saturating_sub(card_w));
+    let card = Rect::new(
+        x,
+        area.bottom().saturating_sub(1).saturating_sub(height),
+        card_w,
+        height,
+    );
     let count = super::super::menu::count(menu.selected, rows.len());
     let note = match menu.note.as_deref() {
         Some(note) => format!("{note} · {count}"),
@@ -129,9 +144,16 @@ pub(super) fn render(view: &CmdlineView, t: &Tokens, frame: &mut Frame, area: Re
     };
     let first = super::super::menu::first_visible(menu.selected, rows.len(), visible);
     for offset in 0..visible {
-        let index = first + offset;
+        let index = first.saturating_add(offset);
         let Some(row) = rows.get(index) else { break };
-        let area = Rect::new(inner.x, inner.y + offset as u16, inner.width, 1);
+        let area = Rect::new(
+            inner.x,
+            inner
+                .y
+                .saturating_add(u16::try_from(offset).unwrap_or(u16::MAX)),
+            inner.width,
+            1,
+        );
         draw_row(
             t,
             menu.kind,
@@ -197,16 +219,24 @@ fn draw_row(
     }
     let doc_room = usize::from(area.width)
         .saturating_sub(spans.iter().map(Span::width).sum::<usize>())
-        .saturating_sub(if columns.key > 0 { columns.key + 3 } else { 1 });
+        .saturating_sub(if columns.key > 0 {
+            columns.key.saturating_add(3)
+        } else {
+            1
+        });
     if columns.doc > 0 && doc_room > 2 {
         spans.push(Span::styled(
-            format!("  {}", clip_end(row.doc.as_str(), doc_room - 2)),
+            format!(
+                "  {}",
+                clip_end(row.doc.as_str(), doc_room.saturating_sub(2))
+            ),
             base.fg(t.secondary),
         ));
     }
     if let Some(key) = row.key.filter(|_| columns.key > 0) {
         let used: usize = spans.iter().map(Span::width).sum();
-        let pad = usize::from(area.width).saturating_sub(used + width(key) + 2);
+        let pad = usize::from(area.width)
+            .saturating_sub(used.saturating_add(width(key)).saturating_add(2));
         spans.push(Span::styled(" ".repeat(pad), base));
         spans.push(Span::styled(key.to_owned(), base.fg(t.muted)));
     }

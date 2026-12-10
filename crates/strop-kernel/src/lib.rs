@@ -7,6 +7,7 @@
 //! committed and drift-checked) and proves the theorems in `proofs/Kernel/`
 //! over that translation. Proofs are about the shipped code: there is no
 //! hand-written Lean copy of these functions.
+#![deny(unreachable_pub)]
 #![no_std]
 #![forbid(unsafe_code)]
 

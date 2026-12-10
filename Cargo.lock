@@ -1548,6 +1548,7 @@ dependencies = [
  "strop-core",
  "strop-fs",
  "strop-git",
+ "strop-git-io",
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
@@ -1587,11 +1588,23 @@ dependencies = [
 name = "strop-git"
 version = "0.81.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "strop-core",
+ "strop-kernel",
+ "strop-workspace",
+]
+
+[[package]]
+name = "strop-git-io"
+version = "0.81.0"
+dependencies = [
  "git2",
  "serde",
  "serde_json",
  "strop-core",
  "strop-fs",
+ "strop-git",
  "strop-kernel",
  "strop-remote",
  "strop-workspace",
@@ -1641,7 +1654,9 @@ name = "strop-paint"
 version = "0.81.0"
 dependencies = [
  "ropey",
+ "serde",
  "strop-core",
+ "strop-git",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",
@@ -1702,6 +1717,7 @@ dependencies = [
  "strop-core",
  "strop-engine",
  "strop-git",
+ "strop-paint",
  "strop-terminal",
  "strop-trace",
  "strop-view",

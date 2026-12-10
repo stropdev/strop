@@ -29,7 +29,7 @@ const MARGIN: u16 = 1;
 /// Cells between two columns.
 const COLUMN_GAP: usize = 3;
 
-pub fn render_which_key(
+pub(crate) fn render_which_key(
     card: Option<&PendingCard>,
     echo: Option<&strop_paint::EchoView>,
     t: &Tokens,

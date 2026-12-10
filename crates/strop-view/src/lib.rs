@@ -6,6 +6,7 @@
 //! command line is open it is the bottom row (`cmdline`).
 //! Overlay precedence (0001 §5.8 subset): search/incsearch < operator
 //! preview < cursor. One accent colour (0001 §4).
+#![deny(unreachable_pub)]
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -201,7 +202,20 @@ pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Op
         rows: area.height,
     });
     let view = strop_engine::editor::paint_view::view(editor);
-    render(editor, &view, &mut painter.scratch, frame)
+    paint_frame(editor, &view, painter, frame)
+}
+
+/// The readonly paint of a `View` built once for this frame, after the
+/// admitted preparation for the frame's geometry. The server's frame step
+/// builds the view and calls this; [`draw`] is the same two steps for
+/// callers without a frame step of their own.
+pub fn paint_frame(
+    editor: &Editor,
+    view: &View<'_>,
+    painter: &mut Painter,
+    frame: &mut Frame,
+) -> Option<(u16, u16)> {
+    render(editor, view, &mut painter.scratch, frame)
 }
 
 /// What the painter keeps between frames, so a steady frame allocates

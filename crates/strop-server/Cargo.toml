@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
+strop-paint = { path = "../strop-paint" }
 strop-view = { path = "../strop-view" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }

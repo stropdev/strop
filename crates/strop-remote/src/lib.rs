@@ -6,6 +6,7 @@
 //! OpenSSH; no editor, CLI, view or rendering state lives here. Identity types
 //! (endpoint, file, location, address errors) live in `strop-workspace` (0042);
 //! this crate is the transport and behavior over them.
+#![deny(unreachable_pub)]
 mod client;
 pub mod exec;
 mod hosts;

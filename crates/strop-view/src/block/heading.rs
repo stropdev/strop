@@ -30,6 +30,46 @@ pub(crate) enum Part {
 
 const PARTS: usize = 7;
 
+impl Part {
+    /// The part's place in the per-part tables. A match, not a cast: a new
+    /// part is a compile error here until it has a place.
+    const fn slot(self) -> usize {
+        match self {
+            Part::Gutter => 0,
+            Part::Name => 1,
+            Part::Marks => 2,
+            Part::Authority => 3,
+            Part::Fact => 4,
+            Part::Leader => 5,
+            Part::Directory => 6,
+        }
+    }
+}
+
+/// What `part` asks for in `sizes`.
+fn size_of(sizes: &Sizes, part: Part) -> Size {
+    sizes.get(part.slot()).copied().unwrap_or_default()
+}
+
+/// Set what `part` asks for.
+fn ask(sizes: &mut Sizes, part: Part, size: Size) {
+    if let Some(slot) = sizes.get_mut(part.slot()) {
+        *slot = size;
+    }
+}
+
+/// The cells already granted to `part`.
+fn granted_to(granted: &[usize; PARTS], part: Part) -> usize {
+    granted.get(part.slot()).copied().unwrap_or(0)
+}
+
+/// Record the cells granted to `part`.
+fn grant(granted: &mut [usize; PARTS], part: Part, cells: usize) {
+    if let Some(slot) = granted.get_mut(part.slot()) {
+        *slot = cells;
+    }
+}
+
 /// One turn of the pass. The name has two: its floor first, the rest it
 /// wants once the marks and the fact are placed.
 #[derive(Clone, Copy)]
@@ -80,7 +120,7 @@ pub(crate) struct Grants {
 
 impl Grants {
     pub(crate) fn get(&self, part: Part) -> usize {
-        self.cells[part as usize]
+        granted_to(&self.cells, part)
     }
 
     pub(crate) fn spare(&self) -> usize {
@@ -107,20 +147,20 @@ pub(crate) fn layout(sizes: &Sizes, cells: usize) -> Grants {
     let mut spare = cells;
     for turn in ORDER {
         let (part, size) = match turn {
-            Turn::Whole(part) => (part, sizes[part as usize]),
+            Turn::Whole(part) => (part, size_of(sizes, part)),
             Turn::NameFloor => {
-                let name = sizes[Part::Name as usize];
+                let name = size_of(sizes, Part::Name);
                 (Part::Name, Size::whole(name.floor))
             }
             Turn::NameRest => {
-                let name = sizes[Part::Name as usize];
-                let have = granted[Part::Name as usize];
+                let name = size_of(sizes, Part::Name);
+                let have = granted_to(&granted, Part::Name);
                 if have == 0 {
                     continue;
                 }
-                let more = (name.want - have).min(spare);
-                granted[Part::Name as usize] += more;
-                spare -= more;
+                let more = name.want.saturating_sub(have).min(spare);
+                grant(&mut granted, Part::Name, have.saturating_add(more));
+                spare = spare.saturating_sub(more);
                 continue;
             }
         };
@@ -129,8 +169,8 @@ pub(crate) fn layout(sizes: &Sizes, cells: usize) -> Grants {
         }
         let served = match part {
             Part::Directory => {
-                let name = sizes[Part::Name as usize];
-                name.want != 0 && granted[Part::Name as usize] == name.want
+                let name = size_of(sizes, Part::Name);
+                name.want != 0 && granted_to(&granted, Part::Name) == name.want
             }
             Part::Gutter
             | Part::Name
@@ -143,8 +183,8 @@ pub(crate) fn layout(sizes: &Sizes, cells: usize) -> Grants {
             continue;
         }
         let take = size.want.min(spare);
-        granted[part as usize] = take;
-        spare -= take;
+        grant(&mut granted, part, take);
+        spare = spare.saturating_sub(take);
     }
     Grants {
         cells: granted,
@@ -221,8 +261,8 @@ pub(crate) fn clip_spans(spans: Vec<Span<'static>>, cells: usize) -> Vec<Span<'s
     if cells == 0 {
         return out;
     }
-    let budget = cells - 1;
-    let mut used = 0;
+    let budget = cells.saturating_sub(1);
+    let mut used = 0usize;
     let mut last = spans.first().map_or_else(Style::default, |span| span.style);
     'spans: for span in spans {
         last = span.style;
@@ -231,23 +271,32 @@ pub(crate) fn clip_spans(spans: Vec<Span<'static>>, cells: usize) -> Vec<Span<'s
             unicode_segmentation::UnicodeSegmentation::graphemes(span.content.as_ref(), true)
         {
             let width = clip::width(grapheme);
-            if used + width > budget {
+            if used.saturating_add(width) > budget {
                 if !kept.is_empty() {
                     out.push(Span::styled(kept, span.style));
                 }
                 break 'spans;
             }
-            used += width;
+            used = used.saturating_add(width);
             kept.push_str(strop_core::layout::printable_grapheme(grapheme));
         }
         out.push(Span::styled(kept, span.style));
     }
     if used < budget {
         // a wide grapheme left a cell the ellipsis cannot use
-        out.push(Span::raw(" ".repeat(budget - used)));
+        out.push(Span::raw(" ".repeat(budget.saturating_sub(used))));
     }
     out.push(Span::styled("…", last));
     out
+}
+
+/// The cells each part of a heading would fill if it were shown whole.
+struct Wants {
+    leaf: usize,
+    marks: usize,
+    authority: usize,
+    fact: usize,
+    directory: usize,
 }
 
 impl Heading<'_> {
@@ -288,6 +337,33 @@ impl Heading<'_> {
         }
     }
 
+    /// What each part asks for, from the widths of what it would show.
+    fn sizes(&self, wants: &Wants) -> Sizes {
+        let mut sizes = Sizes::default();
+        ask(&mut sizes, Part::Gutter, Size::whole(self.gutter));
+        let name = Size {
+            floor: wants.leaf.min(NAME_FLOOR),
+            want: wants.leaf,
+        };
+        ask(&mut sizes, Part::Name, name);
+        ask(&mut sizes, Part::Marks, Size::whole(wants.marks));
+        ask(&mut sizes, Part::Authority, Size::whole(wants.authority));
+        let fact_cells = if wants.fact == 0 {
+            0
+        } else {
+            wants.fact.saturating_add(GAP)
+        };
+        ask(&mut sizes, Part::Fact, Size::whole(fact_cells));
+        let leader = if wants.fact == 0 { LEADER + 1 } else { LEADER };
+        ask(&mut sizes, Part::Leader, Size::whole(leader));
+        let directory = Size {
+            floor: wants.directory.min(DIRECTORY_FLOOR),
+            want: wants.directory,
+        };
+        ask(&mut sizes, Part::Directory, directory);
+        sizes
+    }
+
     /// Lay the heading out across `cells` (gutter included).
     pub(crate) fn draw(&self, t: &Tokens, cells: usize) -> Drawn {
         let rule = Style::default().fg(self.rule_ink(t));
@@ -295,22 +371,18 @@ impl Heading<'_> {
         let leaf_w = spans_width(&leaf);
         let marks_w = spans_width(&self.marks);
         let fact_w = spans_width(&self.fact);
-        let authority_w = authority.as_deref().map_or(0, |a| clip::width(a) + 1);
-        let mut sizes = Sizes::default();
-        sizes[Part::Gutter as usize] = Size::whole(self.gutter);
-        sizes[Part::Name as usize] = Size {
-            floor: leaf_w.min(NAME_FLOOR),
-            want: leaf_w,
-        };
-        sizes[Part::Marks as usize] = Size::whole(marks_w);
-        sizes[Part::Authority as usize] = Size::whole(authority_w);
-        sizes[Part::Fact as usize] = Size::whole(if fact_w == 0 { 0 } else { fact_w + GAP });
-        sizes[Part::Leader as usize] = Size::whole(if fact_w == 0 { LEADER + 1 } else { LEADER });
+        let authority_w = authority
+            .as_deref()
+            .map_or(0, |a| clip::width(a).saturating_add(1));
         let dir_w = clip::width(&dir);
-        sizes[Part::Directory as usize] = Size {
-            floor: dir_w.min(DIRECTORY_FLOOR),
-            want: dir_w,
+        let wants = Wants {
+            leaf: leaf_w,
+            marks: marks_w,
+            authority: authority_w,
+            fact: fact_w,
+            directory: dir_w,
         };
+        let sizes = self.sizes(&wants);
         let grants = layout(&sizes, cells);
 
         let gutter_cells = grants.get(Part::Gutter);
@@ -318,7 +390,10 @@ impl Heading<'_> {
             Vec::new()
         } else if self.rule != Rule::None {
             vec![
-                Span::styled(self.rule.glyph().repeat(gutter_cells - 1), rule),
+                Span::styled(
+                    self.rule.glyph().repeat(gutter_cells.saturating_sub(1)),
+                    rule,
+                ),
                 Span::raw(" "),
             ]
         } else {
@@ -340,7 +415,7 @@ impl Heading<'_> {
             // (0088 "File names"): it is the mark of outside the workspace
             let shown = match dir.strip_prefix('/') {
                 Some(rest) if dir_cells > 2 && dir_cells < dir_w => {
-                    format!("/{}", clip::clip_start(rest, dir_cells - 1))
+                    format!("/{}", clip::clip_start(rest, dir_cells.saturating_sub(1)))
                 }
                 _ => clip::clip_start(&dir, dir_cells).into_owned(),
             };
@@ -354,7 +429,9 @@ impl Heading<'_> {
             text.extend(self.marks.iter().cloned());
         }
         let fact = grants.get(Part::Fact) != 0;
-        let used = gutter_cells + spans_width(&text) + if fact { fact_w } else { 0 };
+        let used = gutter_cells
+            .saturating_add(spans_width(&text))
+            .saturating_add(if fact { fact_w } else { 0 });
         let gap = cells.saturating_sub(used);
         debug_assert!(gap >= grants.spare(), "spare cells belong to the gap");
         if grants.get(Part::Leader) != 0 && gap > LEADER {
@@ -362,7 +439,9 @@ impl Heading<'_> {
             text.push(Span::styled(
                 format!(
                     " {}{}",
-                    self.rule.glyph().repeat(gap - 1 - trailing),
+                    self.rule
+                        .glyph()
+                        .repeat(gap.saturating_sub(1).saturating_sub(trailing)),
                     " ".repeat(trailing)
                 ),
                 rule,

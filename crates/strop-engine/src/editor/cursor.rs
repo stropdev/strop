@@ -1,7 +1,7 @@
 //! Selection-facing helpers (0014 wave 2): head/anchor accessors,
 //! clamps, the multicursor cascade bookkeeping, scroll, flash.
 
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 
 use super::{Editor, Mode, FLASH_FOR};
 
@@ -108,6 +108,13 @@ impl Editor {
         let pos = self
             .buf()
             .clamp_boundary(self.head().clamp(start, max.max(start)));
+        // a composing mark is part of the cell before it (Vim's cursor
+        // never rests on one)
+        let pos = if self.mode == Mode::Insert {
+            pos
+        } else {
+            self.buf().cluster_start(pos)
+        };
         self.set_head(pos);
     }
 
@@ -122,7 +129,12 @@ impl Editor {
         } else {
             end.max(start + 1) - 1
         };
-        self.buf().clamp_boundary(pos.clamp(start, max.max(start)))
+        let pos = self.buf().clamp_boundary(pos.clamp(start, max.max(start)));
+        if self.mode == Mode::Insert {
+            pos
+        } else {
+            self.buf().cluster_start(pos)
+        }
     }
 
     /// The charwise-inclusive `[start, end)` byte span a selection
@@ -149,35 +161,32 @@ impl Editor {
         self.sels_mut().merge();
     }
 
-    /// Insert `text` at each of `positions` (pre-edit, sorted, deduped),
-    /// back to front, then move every cursor endpoint through the inserts
-    /// that applied (0013 §3): a cursor shifts by its own insert and every
-    /// insert below it. A refused insert (a collection view's chrome) moves
-    /// nothing (0108 B5). Each insert's new start comes from one pass
-    /// (kernel `selections::offsets`, proved equal to folding
-    /// `map_through_edits` over the inserts before it), so N cursors cost
-    /// N log N, not N².
+    /// Insert `text` at each of `positions` (pre-edit, sorted, deduped) as
+    /// one batch: all of them or none (a refusal in a collection view's
+    /// chrome leaves every cursor's text as it was, 0108 B5). The commit
+    /// moves every cursor endpoint through the inserts (0013 §3): a cursor
+    /// shifts by its own insert and every insert before it.
     pub(crate) fn mirror_insert(&mut self, positions: &[usize], text: &str) {
-        let mut applied = Vec::with_capacity(positions.len());
-        for &at in positions.iter().rev() {
-            if self.buf_mut().insert(at, text) {
-                applied.push((at, at, text.len()));
-            }
+        let edits: Vec<Replacement> = positions
+            .iter()
+            .map(|&at| Replacement::new(Range::charwise(at, at), text))
+            .collect();
+        if !self.apply_here(edits) {
+            return;
         }
-        applied.reverse();
-        let mut starts = vec![0; applied.len()];
-        strop_kernel::selections::offsets(&applied, &mut starts);
-        // right affinity: an endpoint moves with the last insert at or
-        // before it, to past that insert's text
-        let map = |old: usize| match applied.partition_point(|&(at, _, _)| at <= old) {
-            0 => old,
-            k => starts[k - 1] + text.len() + (old - applied[k - 1].0),
-        };
-        // remap every endpoint: stretched selections (occurrences, 0049
-        // §7.4) keep their anchors and direction through mirrored edits
-        self.sels_mut().map_positions(map);
-        // 0069 D05: snippet tabstops follow the same mirrored edit
+        // 0069 D05: snippet tabstops follow the same mirrored edit. Each
+        // insert's new start comes from one pass (kernel
+        // `selections::offsets`, proved equal to folding `map_through_edits`
+        // over the inserts before it); right affinity.
         if self.snippet.is_some() {
+            let applied: Vec<(usize, usize, usize)> =
+                positions.iter().map(|&at| (at, at, text.len())).collect();
+            let mut starts = vec![0; applied.len()];
+            strop_kernel::selections::offsets(&applied, &mut starts);
+            let map = |old: usize| match applied.partition_point(|&(at, _, _)| at <= old) {
+                0 => old,
+                k => starts[k - 1] + text.len() + (old - applied[k - 1].0),
+            };
             self.snippet_map(map);
         }
     }

@@ -61,7 +61,7 @@ impl Highlighter {
         segments: &[(usize, usize)],
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Vec<LayeredSpan>, HighlightError> {
-        let compiled = self.compiled;
+        let compiled = std::sync::Arc::clone(&self.compiled);
         if self.injection_depth >= MAX_DEPTH
             || (compiled.windowed.is_none() && compiled.combined.is_none())
         {
@@ -72,7 +72,7 @@ impl Highlighter {
         let injections = collect(
             rope,
             tree,
-            compiled,
+            &compiled,
             &self.parser.included_ranges(),
             segments,
             cancelled,
@@ -110,7 +110,7 @@ impl Highlighter {
                 None => InjectedHighlighter {
                     language: injection.language,
                     ranges: Vec::new(),
-                    highlighter: Highlighter::for_language(injection.language)
+                    highlighter: Highlighter::for_language(injection.language, &self.queries)
                         .ok_or(HighlightError::Parse)?,
                 },
             };

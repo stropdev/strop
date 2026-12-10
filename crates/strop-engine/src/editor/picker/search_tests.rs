@@ -1,5 +1,6 @@
 use super::*;
 use strop_core::{frontend_input::Key, Buffer};
+use strop_picker::PickerMsg;
 
 fn fixture() -> (tempfile::TempDir, Editor) {
     let root = tempfile::tempdir().unwrap();

@@ -64,14 +64,13 @@ mod tests {
             .as_ref()
             .is_some_and(|glue| glue.rank_pending.is_some())
         {
-            let event = e
-                .picker_ranking
-                .rx
-                .as_ref()
-                .expect("local ranking channel")
+            let delivery = e
+                .scheduler
+                .rx()
+                .expect("scheduler channel")
                 .recv_timeout(std::time::Duration::from_secs(5))
                 .expect("ranking settled");
-            e.handle_picker_ranking(event);
+            e.handle_delivery(delivery);
         }
     }
 

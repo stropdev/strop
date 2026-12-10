@@ -2,9 +2,10 @@ name: ci
 
 # The blocking gates (plans/0086 §8). Every job here must be green on the
 # commit a release is cut from: `.github/scripts/release-local.sh qualify`
-# refuses a commit whose ci run is not successful. The Lean `proofs` gate
-# needs a ~20 GB toolchain image that does not fit a hosted runner, so it
-# runs in local qualification instead (same compose service, same rule).
+# refuses a commit whose ci run is not successful. The Lean `proofs` job runs
+# only when a change touches the kernel or its proofs (extract, drift, build
+# and axiom audit; tauten's public toolchain image, #507); the mutant
+# calibration runs nightly (nightly.yml) and in local qualification.
 on:
   push:
     branches: [main]
@@ -43,6 +44,7 @@ jobs:
       model: ${{ steps.filter.outputs.model }}
       deny: ${{ steps.filter.outputs.deny }}
       gui: ${{ steps.filter.outputs.gui }}
+      proofs: ${{ steps.filter.outputs.proofs }}
     steps:
       - id: filter
         env:
@@ -52,7 +54,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if [ "$EVENT" != pull_request ]; then
-              printf 'model=true\ndeny=true\ngui=true\n' >> "$GITHUB_OUTPUT"
+              printf 'model=true\ndeny=true\ngui=true\nproofs=true\n' >> "$GITHUB_OUTPUT"
               exit 0
           fi
           gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > files
@@ -61,6 +63,7 @@ jobs:
               flag model '^(models/|crates/strop-bridge/|crates/strop-server/|crates/strop/tests/ui_stdio|\.github/workflows/ci\.yml$)'
               flag deny '(^|/)Cargo\.toml$|^Cargo\.lock$|^deny\.toml$|^\.github/workflows/ci\.yml$'
               flag gui '^(crates/strop-gui/|crates/strop-bridge/|Cargo\.lock$|\.github/workflows/ci\.yml$)'
+              flag proofs '^(crates/strop-kernel/|proofs/|\.github/scripts/proofs-ci\.sh$|\.github/workflows/ci\.yml$)'
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
@@ -184,6 +187,39 @@ jobs:
           python3 .github/scripts/session-gate.py
           cargo clippy --locked --workspace --all-targets -- -D warnings
 
+  # The kernel proofs gate (#507, decision 11): the pinned public toolchain
+  # image of tauten (about 4.4 GB to pull, 20 GB unpacked), then proofs/gate.sh
+  # without the mutants: the translation must equal the committed
+  # proofs/Extracted/, every theorem must build and keep Lean's three standard
+  # axioms, and proofs/claims.toml must name every public kernel function.
+  # Skipped, not failed, for a change that touches neither.
+  proofs:
+    needs: changes
+    if: needs.changes.outputs.proofs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space for the image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune --all --force
+          df -h /
+      - name: Pull the pinned proofs toolchain image
+        run: |
+          start=$(date +%s)
+          docker pull "$(sh .github/scripts/proofs-ci.sh --image)"
+          echo "image pull: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h /
+      - name: Proofs gate without the mutants
+        run: |
+          start=$(date +%s)
+          sh .github/scripts/proofs-ci.sh
+          echo "gate without mutants: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Supply chain (#473): advisories, yanked crates, licences, bans and
   # sources, per deny.toml. Fetches the advisory database, so a new advisory
   # against a locked crate fails here until it is updated or ignored with a
@@ -236,7 +272,7 @@ jobs:
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [changes, test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model]
+    needs: [changes, test, ssh-pythonfree, no-terminal, windows-gui, tauten, proofs, deny, model]
     if: always()
     steps:
       - name: Every lane is green (a path-filtered lane that was skipped counts)
@@ -247,6 +283,6 @@ jobs:
           test "${{ needs.no-terminal.result }}" = success
           test "${{ needs.tauten.result }}" = success
           test "${{ needs.model.result }}" = success
-          for result in "${{ needs.windows-gui.result }}" "${{ needs.deny.result }}"; do
+          for result in "${{ needs.windows-gui.result }}" "${{ needs.deny.result }}" "${{ needs.proofs.result }}"; do
               test "$result" = success -o "$result" = skipped
           done

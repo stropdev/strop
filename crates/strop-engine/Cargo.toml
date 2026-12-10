@@ -20,6 +20,7 @@ strop-terminal = { path = "../strop-terminal" }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }
 strop-git = { path = "../strop-git" }
+strop-git-io = { path = "../strop-git-io" }
 strop-syntax = { path = "../strop-syntax" }
 strop-lsp = { path = "../strop-lsp" }
 strop-workspace = { path = "../strop-workspace" }
