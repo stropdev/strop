@@ -295,7 +295,7 @@ impl Tape {
     }
 
     fn decode<T: DeserializeOwned>(&self, value: Value) -> io::Result<T> {
-        serde_json::from_value(value).map_err(|_| {
+        serde_json::from_value(value).map_err(|_source| {
             if self.fault.get().is_none() {
                 self.fault.set(Some("replay payload does not decode"));
             }

@@ -22,7 +22,7 @@ fn number(call: &ExCall<'_>) -> Result<Option<usize>, String> {
     call.arg
         .parse()
         .map(Some)
-        .map_err(|_| format!("trailing characters: {}", call.arg))
+        .map_err(|_source| format!("trailing characters: {}", call.arg))
 }
 
 /// Tab page `number` (1-based) as an index, if there is one.
@@ -160,7 +160,7 @@ fn move_target(arg: &str, current: usize, count: usize) -> Result<usize, String>
         }
         digits
             .parse()
-            .map_err(|_| format!("trailing characters: {arg}"))
+            .map_err(|_source| format!("trailing characters: {arg}"))
     };
     if arg.is_empty() || arg == "$" {
         return Ok(count - 1);
@@ -180,7 +180,7 @@ fn move_target(arg: &str, current: usize, count: usize) -> Result<usize, String>
     }
     let after: usize = arg
         .parse()
-        .map_err(|_| format!("trailing characters: {arg}"))?;
+        .map_err(|_source| format!("trailing characters: {arg}"))?;
     match after {
         after if after > count => Err(format!("no tab {after}")),
         after if after > current => Ok(after - 1),

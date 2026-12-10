@@ -160,7 +160,7 @@ impl Repo {
         .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
         let rel = directory
             .strip_prefix(&self.workdir)
-            .map_err(|_| GitError::OutsideWorkdir)?;
+            .map_err(|_source| GitError::OutsideWorkdir)?;
         Ok(rel.join(name))
     }
 

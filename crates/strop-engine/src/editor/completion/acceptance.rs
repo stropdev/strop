@@ -239,8 +239,8 @@ pub(super) fn language(
     let expanded;
     let mut snippet_stops: Vec<(u32, usize, usize)> = Vec::new();
     let text = if snippet_format {
-        let parsed =
-            strop_lsp::completion::snippet::parse(text).map_err(|_| AcceptanceRefusal::Snippet)?;
+        let parsed = strop_lsp::completion::snippet::parse(text)
+            .map_err(|_source| AcceptanceRefusal::Snippet)?;
         let mut at = 0usize;
         for segment in &parsed.segments {
             use strop_lsp::completion::snippet::Segment;
@@ -348,7 +348,7 @@ fn server_range(
             },
             encoding,
         )
-        .map_err(|_| AcceptanceRefusal::InvalidRange)
+        .map_err(|_source| AcceptanceRefusal::InvalidRange)
     };
     let start = offset(range.start)?;
     let end = offset(range.end)?;

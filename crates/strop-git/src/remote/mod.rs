@@ -322,12 +322,16 @@ pub fn gutter(
     let head = contents
         .head
         .as_deref()
-        .map(|bytes| std::str::from_utf8(bytes).map_err(|_| RemoteGitError::Utf8("HEAD blob")))
+        .map(|bytes| {
+            std::str::from_utf8(bytes).map_err(|_source| RemoteGitError::Utf8("HEAD blob"))
+        })
         .transpose()?;
     let index = contents
         .index
         .as_deref()
-        .map(|bytes| std::str::from_utf8(bytes).map_err(|_| RemoteGitError::Utf8("index blob")))
+        .map(|bytes| {
+            std::str::from_utf8(bytes).map_err(|_source| RemoteGitError::Utf8("index blob"))
+        })
         .transpose()?;
     gutter_from_contents(head, index, text, rel)
         .map_err(|error| RemoteGitError::Exec(error.to_string()))

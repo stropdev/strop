@@ -49,8 +49,9 @@ pub(super) fn parse_remote_config(bytes: &[u8]) -> Result<Vec<(String, String)>,
         let Some((key, url)) = split_record(record, b'\n') else {
             return Err(RemoteGitError::Parse("config --get-regexp remote.*.url"));
         };
-        let key = std::str::from_utf8(key).map_err(|_| RemoteGitError::Utf8("remote name"))?;
-        let url = std::str::from_utf8(url).map_err(|_| RemoteGitError::Utf8("remote url"))?;
+        let key =
+            std::str::from_utf8(key).map_err(|_source| RemoteGitError::Utf8("remote name"))?;
+        let url = std::str::from_utf8(url).map_err(|_source| RemoteGitError::Utf8("remote url"))?;
         let Some(name) = key
             .strip_prefix("remote.")
             .and_then(|rest| rest.strip_suffix(".url"))

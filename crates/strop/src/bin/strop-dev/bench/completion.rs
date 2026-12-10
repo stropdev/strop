@@ -12,10 +12,9 @@ struct Sample {
 
 fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
     let queued = Instant::now();
-    drive
-        .sender
-        .send(Request::key(key))
-        .map_err(|_| io::Error::other("benchmark input queue refused its event"))?;
+    drive.sender.send(Request::key(key)).map_err(|error| {
+        io::Error::other(format!("benchmark input queue refused its event: {error}"))
+    })?;
     loop {
         let event = drive.driver.wait_event(SETTLE).map_err(|error| {
             io::Error::other(format!("benchmark input did not arrive: {error}"))
