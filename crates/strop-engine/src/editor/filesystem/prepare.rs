@@ -9,7 +9,11 @@ impl Editor {
         if self.filesystem.pending() || self.filesystem.pending.is_some() {
             return Err("finish the current filesystem request or review first".into());
         }
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let ticket = Ticket { request, key };
         self.filesystem.preparing = Some(ticket.clone());
         self.message = "preparing the changes; nothing applied yet".into();
@@ -39,7 +43,7 @@ impl Editor {
             },
             work,
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(())
     }
 }

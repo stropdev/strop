@@ -78,7 +78,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     };
     let revision = doc.buf.revision();
     let rope = doc.buf.snapshot();
-    let request = match editor.worker_ids.allocate() {
+    let request = match editor.scheduler.ids.allocate() {
         Ok(request) => request,
         Err(error) => {
             if open {

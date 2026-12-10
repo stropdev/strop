@@ -66,7 +66,7 @@ fn review_clipboard_reply_preserves_destination() {
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let ticket = strop_core::worker::Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: ClipboardKey { document: first },
     };
     e.clipboard.pending = Some((PUT, ticket.clone()));

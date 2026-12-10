@@ -493,11 +493,21 @@ fn bench_input_frame() -> io::Result<()> {
 
 /// Exactly 1 MiB, one line, no newline: source-shaped words with a
 /// single MARKZ sentinel at ~90% for the worst-case find.
+/// `STROP_BENCH_SMOKE` (tests/bench_smoke.rs) checks that a scenario runs, not
+/// that it scales: fixtures shrink to `small`.
+pub(crate) fn scaled(full: usize, small: usize) -> usize {
+    if std::env::var_os("STROP_BENCH_SMOKE").is_some() {
+        small
+    } else {
+        full
+    }
+}
+
 fn gen_long_line() -> String {
     const MIB: usize = 1_048_576;
     let mut text = String::with_capacity(MIB + 64);
     let mut i = 0;
-    while text.len() < 900_000 {
+    while text.len() < scaled(900_000, 20_000) {
         text.push_str(&format!(
             "let value_{i:07} = compute(input_{:02}); ",
             i % 89
@@ -591,17 +601,17 @@ fn bench_picker_100k() -> io::Result<()> {
 /// Repeated fresh editor instances include cold source loading; on-disk
 /// witnesses prevent reporting a fast refusal/no-op as successful replacement.
 fn bench_replace_project() -> io::Result<()> {
-    const FILES: usize = 300;
+    let files = scaled(300, 10);
     const HITS: usize = 50;
-    const RUNS: usize = 8;
+    let runs = scaled(8, 1);
     let fixture = Fixture::new("replace-project")?;
     let mut search = Op::new("search+settle");
     let mut review = Op::new("review+settle");
     let mut apply = Op::new("apply+frame");
     let mut save = Op::new("save+settle");
     let mut retire = Op::new("retire");
-    for _ in 0..RUNS {
-        for f in 0..FILES {
+    for _ in 0..runs {
+        for f in 0..files {
             let mut text = String::with_capacity(HITS * 64);
             for i in 0..HITS {
                 text.push_str(&format!(
@@ -633,7 +643,7 @@ fn bench_replace_project() -> io::Result<()> {
         })?;
         apply.try_time(|| drive.key(Key::Enter))?;
         save.try_time(|| drive.settle(SETTLE))?;
-        for f in 0..FILES {
+        for f in 0..files {
             let text = std::fs::read_to_string(fixture.dir.join(format!("mod_{f:03}.txt")))?;
             if text.matches("fixed_done").count() != HITS || text.contains("needle_todo") {
                 return Err(io::Error::other(format!(
@@ -643,7 +653,7 @@ fn bench_replace_project() -> io::Result<()> {
         }
         retire.time(|| drop(drive));
     }
-    println!("replace_project ({FILES} files x {HITS} hits; {RUNS} fresh runs)");
+    println!("replace_project ({files} files x {HITS} hits; {runs} fresh runs)");
     search.report();
     review.report();
     apply.report();

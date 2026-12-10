@@ -1,0 +1,169 @@
+//! The scheduler: the ticket numbers, the ticket table, the cancel handles of
+//! running jobs, the port that runs them and the channel their outcomes
+//! return on. A launch records the job on the tape, then starts it; a replay
+//! starts nothing and the recorded [`Ended`] event closes the ticket.
+use super::{
+    watchdog::{self, Watchdog, PREVIEW_STALLED},
+    Class, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
+};
+use std::collections::HashMap;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc::{channel, Receiver, Sender},
+    Arc,
+};
+use strop_core::worker::{
+    self, CancelHandle, CancelReason, Failure, FailureKind, Outcome, WorkerId, WorkerIds,
+};
+
+pub struct Scheduler {
+    /// Issues every worker and ticket number; never reuses one.
+    pub(crate) ids: WorkerIds,
+    /// A running job's way to stop it, by its number.
+    pub(crate) handles: HashMap<WorkerId, CancelHandle>,
+    pub(crate) table: TicketTable,
+    port: Arc<dyn Port>,
+    tx: Sender<Ended>,
+    rx: Option<Receiver<Ended>>,
+    watchdog: Watchdog,
+}
+
+impl Scheduler {
+    pub fn new(port: Arc<dyn Port>) -> Self {
+        let (tx, rx) = channel();
+        Self {
+            ids: WorkerIds::default(),
+            handles: HashMap::new(),
+            table: TicketTable::default(),
+            port,
+            tx,
+            rx: Some(rx),
+            watchdog: Watchdog::default(),
+        }
+    }
+
+    /// The outcomes' receiver, taken once by whoever forwards them to the
+    /// event channel.
+    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Ended>> {
+        self.rx.take()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn rx(&self) -> Option<&Receiver<Ended>> {
+        self.rx.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_port(&mut self, port: Arc<dyn Port>) {
+        self.port = port;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn watchdog(&self) -> &Watchdog {
+        &self.watchdog
+    }
+
+    /// Open a ticket: a number from the one counter and a table entry.
+    pub fn issue(&mut self, scope: Scope, class: Class) -> Result<Ticket, Failure> {
+        self.table.issue(&mut self.ids, scope, class)
+    }
+
+    /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
+    pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) {
+        match effect {
+            Effect::Launch { ticket, job } => self.start(ticket, job, tape),
+            Effect::Cancel { ticket, reason } => self.cancel(ticket, reason),
+        }
+    }
+
+    fn start(&mut self, ticket: Ticket, job: Job, tape: &strop_trace::replay::Tape) {
+        let request = serde_json::json!({"ticket": ticket, "job": job});
+        match tape.request(job.operation(), &request) {
+            Ok(false) => return,
+            Ok(true) => {}
+            Err(error) => {
+                self.end_with(
+                    ticket.id,
+                    Outcome::failed(FailureKind::Protocol, error.to_string()),
+                );
+                return;
+            }
+        }
+        let terminal = Arc::new(AtomicBool::new(false));
+        if self.watchdog.is_stalled() {
+            let stalled = Outcome::failed(FailureKind::Unavailable, PREVIEW_STALLED);
+            watchdog::publish(&terminal, &self.tx, ticket.id, stalled);
+            return;
+        }
+        if let Err(failure) = self
+            .watchdog
+            .watch(ticket.id, self.tx.clone(), terminal.clone())
+        {
+            let outcome = Outcome::Failed {
+                failure,
+                partial: None,
+            };
+            watchdog::publish(&terminal, &self.tx, ticket.id, outcome);
+            return;
+        }
+        if terminal.load(Ordering::Acquire) {
+            return;
+        }
+
+        let emit_tx = self.tx.clone();
+        let emit_terminal = terminal.clone();
+        let id = ticket.id;
+        let prepared = worker::prepare(move |outcome| {
+            watchdog::publish(&emit_terminal, &emit_tx, id, outcome);
+        });
+        let handle = prepared.cancel_handle();
+        let port = self.port.clone();
+        let shared = self.watchdog.shared.clone();
+        let spawn = std::thread::Builder::new()
+            .name("strop-job".into())
+            .spawn(move || {
+                prepared.run(move |token| port.run(job, &token));
+                watchdog::physical_complete(&shared, id.get());
+            });
+        if let Err(error) = spawn {
+            watchdog::physical_complete(&self.watchdog.shared, id.get());
+            let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());
+            watchdog::publish(&terminal, &self.tx, id, outcome);
+        }
+        self.handles.insert(id, handle);
+    }
+
+    /// A launch that could not start ends like any other: through the channel.
+    fn end_with(&self, id: TicketId, outcome: Outcome<Reply>) {
+        strop_core::shutdown::send_or_shutdown(
+            &self.tx,
+            Ended {
+                ticket: id,
+                outcome,
+            },
+        );
+    }
+
+    /// The reducer cancels a ticket: the table remembers it, and the job is
+    /// told. The ticket still ends with the job's outcome.
+    pub fn cancel(&mut self, id: TicketId, reason: CancelReason) {
+        self.table.cancel(id);
+        if let Some(handle) = self.handles.remove(&id) {
+            handle.cancel(reason);
+        }
+    }
+
+    /// Shutdown has begun: cancel every `Read` and leave the writes.
+    pub(crate) fn finish(&mut self) {
+        for id in self.table.finish() {
+            self.cancel(id, CancelReason::Shutdown);
+        }
+    }
+
+    /// Stop every running job: the editor's last act.
+    pub(crate) fn cancel_all(&mut self, reason: CancelReason) {
+        for handle in std::mem::take(&mut self.handles).into_values() {
+            handle.cancel(reason);
+        }
+    }
+}

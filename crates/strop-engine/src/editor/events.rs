@@ -82,8 +82,8 @@ impl Editor {
         if let Some(rx) = self.clipboard.rx.take() {
             forward(rx, tx.clone(), Completion::Clipboard);
         }
-        if let Some(rx) = self.preview_rx.take() {
-            forward(rx, tx.clone(), Completion::Preview);
+        if let Some(rx) = self.scheduler.take_rx() {
+            forward(rx, tx.clone(), Completion::Ended);
         }
         if let Some(rx) = self.picker_ranking.rx.take() {
             forward(rx, tx.clone(), Completion::PickerRanking);
@@ -234,7 +234,7 @@ impl Editor {
             Completion::Analysis(event) => self.handle_analysis(event),
             Completion::Resolution(event) => self.handle_resolution(event),
             Completion::ResumeInput => self.resume_deferred_input(),
-            Completion::Preview(result) => self.handle_preview(result),
+            Completion::Ended(ended) => self.handle_ended(ended),
             Completion::Clipboard(content) => self.handle_clipboard(content),
         }
         self.after_event(completion_handled);
@@ -325,10 +325,7 @@ impl Editor {
             || self.analysis.pending()
             || self.completion.pending()
             || self.resolution.pending()
-            || self
-                .preview_loads
-                .values()
-                .any(|load| matches!(load, Load::Running(_)))
+            || self.scheduler.table.pending()
             || matches!(self.git_discovery, Load::Running(_))
             || matches!(self.hunk_load, Load::Running(_))
             || !self.log_requests.is_empty()
@@ -367,14 +364,16 @@ impl Editor {
         self.git_work.mutations.clear();
         self.request_session_save();
         self.recovery_on_finish();
+        self.scheduler.finish();
         let cancel: Vec<_> = self
-            .worker_handles
+            .scheduler
+            .handles
             .keys()
             .copied()
             .filter(|id| !self.io_write_pending(*id))
             .collect();
         for request in cancel {
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(strop_core::worker::CancelReason::Shutdown);
             }
         }
