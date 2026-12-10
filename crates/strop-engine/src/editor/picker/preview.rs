@@ -535,6 +535,10 @@ impl Port for LocalPort {
                 FailureKind::Unavailable,
                 "a ranking pass is an actor message",
             ),
+            Job::Engine(_) => Outcome::failed(
+                FailureKind::Unavailable,
+                "an engine job starts its own worker",
+            ),
         }
     }
 }

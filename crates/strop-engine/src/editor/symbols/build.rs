@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
+use strop_core::worker::{Completion, Failure, FailureKind, Outcome, Ticket};
 use strop_lsp::{ProtoSymbol, ReplyContext, RequestKind};
 use strop_syntax::languages::LanguageId;
 
@@ -78,8 +78,11 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     };
     let revision = doc.buf.revision();
     let rope = doc.buf.snapshot();
-    let request = match editor.scheduler.ids.allocate() {
-        Ok(request) => request,
+    let issued = match editor
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+    {
+        Ok(issued) => issued,
         Err(error) => {
             if open {
                 editor.message = error.message;
@@ -87,6 +90,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
             return;
         }
     };
+    let request = issued.id;
     let workspace = display_root(editor, document).1;
     let ticket = Ticket {
         request,
@@ -109,21 +113,6 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     editor.analysis.symbols.store.begin(build);
     editor.analysis.symbols.cancel = Some(cancel.clone());
     record_start(&build);
-    let failed = |editor: &mut Editor, ticket, kind, message: String| {
-        outline_done(
-            editor,
-            Completion {
-                ticket,
-                outcome: Outcome::failed(kind, message),
-            },
-        );
-    };
-    match editor.tape.request("symbols.outline", &ticket) {
-        Ok(true) => {}
-        // replay: the build is owned, its recorded result is injected
-        Ok(false) => return,
-        Err(error) => return failed(editor, ticket, FailureKind::Protocol, error.to_string()),
-    }
     let shard = location.local_path().and_then(|path| {
         let port = editor.scheduler.port();
         let root = port.inventory_root(&editor.cwd)?;
@@ -139,19 +128,44 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         cancel,
     };
     let events = editor.analysis.tx.clone();
-    let ticket = work.ticket.clone();
-    let submitted = match editor.analysis.symbols.worker(&events) {
-        Ok(worker) => worker.submit(work).map_err(|()| None),
-        Err(error) => Err(Some(error.to_string())),
+    let worker = editor
+        .analysis
+        .symbols
+        .worker(&events)
+        .map(Clone::clone)
+        .map_err(|error| error.to_string());
+    let key = work.ticket.key.clone();
+    let job = crate::effect::EngineJob::new("symbols.outline", &key, move |failure| {
+        let ticket = work.ticket.clone();
+        let failure = match (failure, worker) {
+            (Some(failure), _) => Some(failure),
+            (None, Ok(worker)) => worker
+                .submit(work)
+                .err()
+                .map(|()| Failure::new(FailureKind::Disconnected, "the outline thread stopped")),
+            (None, Err(message)) => Some(Failure::new(FailureKind::Disconnected, message)),
+        };
+        if let Some(failure) = failure {
+            events.deliver(crate::editor::analysis::AnalysisEvent::Outlined(Box::new(
+                Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                },
+            )));
+        }
+    });
+    let effect = crate::effect::Effect::Launch {
+        ticket: issued,
+        job: crate::effect::Job::Engine(job),
     };
-    if let Err(error) = submitted {
-        let message = error.unwrap_or_else(|| "the outline thread stopped".into());
-        failed(editor, ticket, FailureKind::Disconnected, message);
-    }
+    editor.scheduler.launch(effect, &editor.tape);
 }
 
 /// An outline job ended.
 pub(crate) fn outline_done(editor: &mut Editor, completion: Completion<OutlineKey, SymbolList>) {
+    if !editor.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+        return;
+    }
     let id = BuildId::Outline(completion.ticket.request);
     use strop_kernel::admission as a;
     let key = &completion.ticket.key;
