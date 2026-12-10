@@ -374,6 +374,7 @@ impl Editor {
             touched: false,
             history_move: None,
             cursor: None,
+            projecting: None,
         };
         let text = render(&self.docs, &self.cwd, &mut collection);
         self.collections.insert(id, collection);

@@ -5,7 +5,7 @@
 //! as a holder this function moves or as one that holds no position.
 //!
 //! Holders still moved by their own command (selections in `cursor.rs` and
-//! `structural_indent.rs`, snippet stops, the collection rebuild) are listed
+//! `structural_indent.rs`, snippet stops) are listed
 //! in the spec's Migration table; the reachability test below keeps that
 //! list from growing.
 
@@ -237,6 +237,18 @@ pub(super) fn remap(
     for pane in tabs.panes_mut() {
         if pane.doc == id {
             pane.sels.map_positions(map);
+        }
+    }
+    // A collection view is a holder of its own excerpt geometry: edits the
+    // view's sources produced move its spans and row counters here.
+    if let Some(collection) = collections.get_mut(&id) {
+        if matches!(
+            collection.projecting,
+            Some(super::collections::Projection::Splice)
+        ) {
+            if let Some(document) = docs.get(id) {
+                collection.map_view_changes(document.buf.changes());
+            }
         }
     }
     for collection in collections.values_mut() {

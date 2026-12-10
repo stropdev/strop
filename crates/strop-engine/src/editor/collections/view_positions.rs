@@ -2,9 +2,11 @@
 //! replacement of the presentation buffer. Only cold rebuilds snapshot
 //! excerpt geometry; ordinary edits use the exact projected journal instead.
 use super::Editor;
+use crate::editor::transact::{ApplyError, Change, Origin};
 use strop_core::id::DocumentId;
-use strop_core::Change;
+use strop_core::Change as Journaled;
 
+#[derive(Debug, Clone)]
 struct ExcerptPosition {
     source: DocumentId,
     start: usize,
@@ -13,12 +15,14 @@ struct ExcerptPosition {
     view_end: usize,
 }
 
+#[derive(Debug, Clone)]
 pub(super) struct RebuildPositions {
     edit: Option<SourceEdit>,
     excerpts: Vec<ExcerptPosition>,
     title_end: usize,
 }
 
+#[derive(Debug, Clone)]
 struct SourceEdit {
     source: DocumentId,
     /// `(start, old_end, new_end)` in application order.
@@ -29,19 +33,23 @@ impl Editor {
     pub(super) fn capture_rebuild_positions(
         &self,
         document: DocumentId,
-        edit: Option<(DocumentId, &[Change])>,
+        edit: Option<(DocumentId, &[Journaled])>,
     ) -> RebuildPositions {
         let buffer = &self.doc(document).buf;
         RebuildPositions {
             edit: edit.map(|(source, changes)| SourceEdit {
                 source,
-                journal: changes.iter().map(Change::extent).collect(),
+                journal: changes.iter().map(Journaled::extent).collect(),
             }),
             excerpts: positions(&self.collections[&document]),
             title_end: buffer.line_start(1),
         }
     }
 
+    /// Publish the collection's rendered text as one snapshot. The
+    /// collection is the holder: its excerpt table, the source journal and
+    /// the table of the new render are the rule `transact` moves every
+    /// position of the view by.
     pub(super) fn rebuild_collection_sources(
         &mut self,
         document: DocumentId,
@@ -50,58 +58,93 @@ impl Editor {
         let Some(collection) = self.collections.get_mut(&document) else {
             return;
         };
-        let text = super::projection::render(&self.docs, &self.cwd, collection);
+        let text = ropey::Rope::from_str(&super::projection::render(
+            &self.docs, &self.cwd, collection,
+        ));
         let next = positions(collection);
-        let Some(doc) = self.docs.get_mut(document) else {
+        let Some(doc) = self.docs.get(document) else {
             return;
         };
         // Pane viewports are line numbers. Read each pane's own top against
         // the old rope, including panes whose tab is currently parked.
         let old_text = doc.buf.snapshot();
         let old_last = doc.buf.last_content_line();
-        if let Err(error) = doc.buf.system_edit().replace_all(&text) {
+        let base = doc.buf.revision();
+        let title_end = text.line_to_byte(1.min(text.len_lines().saturating_sub(1)));
+        let rule = RebuildMap {
+            previous,
+            next,
+            title_end,
+            text: text.clone(),
+        };
+        collection.projecting = Some(Projection::Rebuild(rule.clone()));
+        let tops: Vec<usize> = self
+            .panes
+            .iter()
+            .chain(self.tabs.panes())
+            .filter(|pane| pane.doc == document)
+            .map(|pane| old_text.line_to_byte(pane.view_top.min(old_last)))
+            .collect();
+        let landed = self.transact(
+            document,
+            base,
+            Change::Snapshot {
+                text: text.clone(),
+                map: strop_core::SnapshotMap::SameLine,
+            },
+            Origin::Generated,
+        );
+        if let Some(collection) = self.collections.get_mut(&document) {
+            collection.projecting = None;
+        }
+        if let Err(error) = landed {
+            let error = match error {
+                ApplyError::Edit(error) => error,
+                _ => strop_core::EditError::WrongBuffer,
+            };
             self.invalidate_collection_projection(document, error);
             return;
         }
-        self.analysis.edits(document, doc.buf.changes());
-        if let Err(error) = self.completion.edits(
-            &self.tape,
-            document,
-            doc.buf.revision(),
-            doc.buf.text(),
-            doc.buf.changes(),
-        ) {
-            self.message = error;
-        }
-        doc.buf.clear_changes();
-        doc.buf.mark_clean();
-        collection.revision = doc.buf.revision();
-        collection.mapped = collection.revision;
-        let title_end = doc.buf.line_start(1);
-        let text = doc.buf.snapshot();
-        let map = |position| {
-            let byte = previous
-                .map(position, &next, title_end)
-                .min(text.len_bytes());
-            // A changed file heading can put a chrome offset inside a glyph.
-            text.char_to_byte(text.byte_to_char(byte))
-        };
-        self.map_navigation_records(document, map);
-        for (owner, position) in self.marks.values_mut() {
-            if *owner == document {
-                *position = map(*position);
-            }
-        }
+        let mut tops = tops.into_iter();
         for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
             if pane.doc == document {
-                pane.sels.map_positions(map);
-                let top = old_text.line_to_byte(pane.view_top.min(old_last));
-                pane.view_top = text.byte_to_line(map(top));
+                if let Some(top) = tops.next() {
+                    pane.view_top = text.byte_to_line(rule.at(top));
+                }
             }
         }
         if self.current() == document {
             self.clamp_cursor();
         }
+    }
+}
+
+/// What a view's positions are moved by while it is being published.
+#[derive(Debug, Clone)]
+pub(crate) enum Projection {
+    /// Exact edits projected from a source's journal: the excerpt geometry
+    /// follows them (`Collection::map_view_changes`).
+    Splice,
+    /// The whole view rendered again: positions follow their source bytes.
+    Rebuild(RebuildMap),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct RebuildMap {
+    previous: RebuildPositions,
+    next: Vec<ExcerptPosition>,
+    title_end: usize,
+    text: ropey::Rope,
+}
+
+impl RebuildMap {
+    pub(crate) fn at(&self, position: usize) -> usize {
+        let byte = self
+            .previous
+            .map(position, &self.next, self.title_end)
+            .min(self.text.len_bytes());
+        // A changed file heading can put a chrome offset inside a glyph.
+        self.text.char_to_byte(self.text.byte_to_char(byte))
     }
 }
 

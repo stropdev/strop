@@ -17,6 +17,7 @@ mod quickfix;
 mod tests;
 mod updates;
 mod view_positions;
+pub(crate) use view_positions::Projection;
 mod write;
 
 pub use write::ExcerptRefusal;
@@ -97,6 +98,9 @@ pub(crate) struct Collection {
     pub cursor: Option<usize>,
     /// Row roles parallel to the view text (0049 §6), rebuilt at render.
     pub rows: Vec<CollectionRow>,
+    /// Set while `transact` publishes a change the view's own source
+    /// produced: the rule its positions are moved by.
+    pub(crate) projecting: Option<view_positions::Projection>,
 }
 
 /// A source location plus the exact search witness when this came from Search.
