@@ -1642,6 +1642,7 @@ dependencies = [
  "strop-core",
  "strop-picker",
  "strop-syntax",
+ "strop-workspace",
  "unicode-segmentation",
  "unicode-width 0.2.0",
 ]

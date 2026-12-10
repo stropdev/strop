@@ -7239,7 +7239,7 @@
       "file": "crates/strop-view/src/picker/preview.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-N002",
