@@ -368,6 +368,7 @@ impl Editor {
         let key = ReloadKey {
             document,
             revision: document_ref.buf.revision(),
+            baseline: document_ref.buf.disk_stamp(),
             path,
         };
         let request = match self.worker_ids.allocate() {
@@ -438,6 +439,12 @@ impl Editor {
                     self.notify_mark_external(key.document);
                 }
             }
+            return;
+        }
+        if document.buf.disk_stamp() != key.baseline {
+            // A save landed while the file was read (it bumps no revision):
+            // the observation may be the file from before it. Look again.
+            self.request_notify_reload(key.document);
             return;
         }
         match completion.outcome {
