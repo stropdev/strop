@@ -9,6 +9,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
+/// package`, #520); otherwise the cargo-built debug binary.
+pub(crate) fn strop_binary() -> std::path::PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
+}
+
 pub(crate) struct Tui {
     pub(crate) child: Child,
     pub(crate) master: File,
@@ -18,12 +27,7 @@ pub(crate) struct Tui {
 }
 impl Tui {
     pub(crate) fn start(directory: &std::path::Path, trace: &std::path::Path) -> Self {
-        Self::spawn(
-            directory,
-            trace,
-            std::path::Path::new(env!("CARGO_BIN_EXE_strop")),
-            true,
-        )
+        Self::spawn(directory, trace, &strop_binary(), true)
     }
 
     pub(crate) fn spawn(

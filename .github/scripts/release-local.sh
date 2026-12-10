@@ -137,6 +137,11 @@ package)
     printf 'fn main() { let x = 1; }\n' > "$WORK/smoke.rs"
     printf 'frame\n' > "$WORK/smoke.txt"
     "$BINARY" headless "$WORK/smoke.txt" "$WORK/smoke.rs" | grep -q "fn main"
+    # The shipped build (release profile, no debug_assert, no overflow
+    # checks) runs the acceptance corpus, a differential sample, a --ui-stdio
+    # exchange checked against the bridge model and a PTY session (#520).
+    # Failures block; the budgets below stay advisory.
+    sh tests/packaged-binary.sh "$BINARY"
     # The find budgets (plans/0093 §7): finder paint and per-key list,
     # search first hit and completion; the symbols budgets (plans/0099
     # §7); the history budgets (plans/0101 §5.1, needs git); and the
