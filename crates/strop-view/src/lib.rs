@@ -149,7 +149,7 @@ pub(crate) fn render(
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
-        buffer::render_panes(editor, &t, scratch, frame, area, &mut cursor);
+        buffer::render_panes(editor, view, &t, scratch, frame, area, &mut cursor);
         tabline::render(&view.tab_line, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
@@ -221,7 +221,8 @@ impl Painter {
     pub fn paint_panes(&mut self, editor: &Editor, frame: &mut Frame) {
         let area = frame.area();
         let t = Tokens::new(editor.theme());
-        buffer::render_panes(editor, &t, &mut self.scratch, frame, area, &mut None);
+        let view = strop_engine::editor::paint_view::view(editor);
+        buffer::render_panes(editor, &view, &t, &mut self.scratch, frame, area, &mut None);
     }
 }
 

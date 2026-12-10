@@ -62,7 +62,7 @@ pub(super) fn paint_content(
     // the text column's first cell in the row
     let x0 = out.at();
     // a terminal buffer's cells carry their own styles
-    let terminal = editor.terminal_frame(view.doc);
+    let terminal = view.terminal;
     let mut syn_idx = style
         .syn_spans
         .partition_point(|span| span.end <= start + checkpoint.byte.get());

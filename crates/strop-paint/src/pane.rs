@@ -1,0 +1,42 @@
+//! One prepared pane as the paint model sees it: its title rule and, for a
+//! live terminal, its frame. The text surface behind a pane is still read
+//! from the engine until the rows move over.
+
+use std::sync::Arc;
+
+use strop_core::id::DocumentId;
+
+use crate::CellRect;
+
+/// What a pane's title rule shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaneTitle {
+    /// The document's label, workspace-relative where it can be.
+    pub name: String,
+    /// A terminal's `term://` identity: one name, clipped from its end.
+    pub terminal: bool,
+    /// The authority and directory survive clipping (an outside or remote
+    /// resource, or a terminal).
+    pub retain_authority: bool,
+    pub dirty: bool,
+    /// Read-only, except a terminal, which is read-only by nature.
+    pub readonly: bool,
+    /// The tab width the rule's cells are laid out with.
+    pub tab: usize,
+}
+
+/// One pane of the prepared view.
+#[derive(Debug, Clone)]
+pub struct PanePaint<'a> {
+    pub rect: CellRect,
+    pub doc: DocumentId,
+    pub active: bool,
+    /// Its document exists; a pane over a vanished one paints nothing.
+    pub has_document: bool,
+    pub title: Option<PaneTitle>,
+    /// The document's published terminal frame, if it is a terminal: a
+    /// terminal pane paints it whole, a text pane takes cell styles from it.
+    pub terminal: Option<&'a Arc<strop_terminal::model::Frame>>,
+    /// The pane paints the live terminal instead of text.
+    pub terminal_input: bool,
+}

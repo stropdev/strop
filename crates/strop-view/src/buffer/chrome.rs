@@ -8,13 +8,11 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 use ratatui::Frame;
 
-use strop_core::id::DocumentId;
-use strop_engine::editor::prepare::PreparedView;
+use strop_paint::{PaneLayout, PaneTitle};
 
 use std::fmt::Write as _;
 
 use super::paint::{RowPainter, Scratch};
-use crate::editor::Editor;
 use crate::style::Tokens;
 
 /// The pane's identity in its top border: number, workspace-relative
@@ -22,41 +20,26 @@ use crate::style::Tokens;
 /// document-aware projection — local paths workspace-relative, outside
 /// paths absolute, remote resources keeping their authority;
 /// never the active-document modeline projection for an inactive pane.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one title rule takes the editor, the style table, the scratch, the frame and the pane's identity; they are not one thing to group"
-)]
 pub(super) fn render_title_rule(
-    editor: &Editor,
     t: &Tokens,
     scratch: &mut Scratch,
     frame: &mut Frame,
     rect: Rect,
     index: usize,
-    doc: DocumentId,
+    title: &PaneTitle,
     active: bool,
 ) {
-    let document = editor.doc(doc);
-    let root = document
-        .buf
-        .path
-        .as_deref()
-        .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
-        .unwrap_or(editor.cwd());
-    let name = document.label(root);
+    let name = title.name.as_str();
     let w = usize::from(rect.width);
     // A terminal buffer is read-only by nature, not by flag: `[RO]` would
-    // say nothing (0090 §4).
-    let is_terminal = matches!(
-        document.source,
-        strop_engine::editor::DocumentSource::Terminal(_)
-    );
-    let readonly = document.buf.readonly && !is_terminal;
+    // say nothing (0090 §4); the model already left the flag off.
+    let is_terminal = title.terminal;
+    let readonly = title.readonly;
     // `─ N ` + name + flags + ` ──`: the flags and the rule are reserved
     // before the name clips, so focus, dirty and read-only survive narrow.
     const DIRTY: &str = " ●";
     const READONLY: &str = " [RO]";
-    let dirty = document.buf.is_dirty();
+    let dirty = title.dirty;
     let flags = if dirty { cells(DIRTY) } else { 0 } + if readonly { cells(READONLY) } else { 0 };
     let number = index + 1;
     // `N ` in cells: its digits and the space
@@ -65,20 +48,15 @@ pub(super) fn render_title_rule(
         .map_or(1, |digits| digits as usize + 1)
         + 1;
     let fixed = 2 + number_cells + flags;
-    let outside_workspace = document
-        .buf
-        .path
-        .as_deref()
-        .is_some_and(|path| path.is_absolute() && path.strip_prefix(root).is_err());
-    let retain_authority = outside_workspace || document.remote_metadata().is_some() || is_terminal;
+    let retain_authority = title.retain_authority;
     // The title is the pane's heading (0088 §2 "File names"): authority
     // muted, directory secondary, name bold. An inactive pane is all
     // muted, the name still bold; a terminal's `term://` identity is one
     // name, clipped from its end.
     let label = if is_terminal {
-        crate::file_name::Label::local(name.as_ref())
+        crate::file_name::Label::local(name)
     } else {
-        crate::file_name::Label::parse(&name)
+        crate::file_name::Label::parse(name)
     };
     // the trailing ` ──` is reserved only while the whole name fits; a
     // tight pane spends every cell on identity instead
@@ -151,7 +129,7 @@ pub(super) fn render_title_rule(
             }
             scratch.runs.push((scratch.text.len(), border));
         }
-        RowPainter::new(grid, row, 0).fixed(scratch, w, document.indent.tab.max(1));
+        RowPainter::new(grid, row, 0).fixed(scratch, w, title.tab.max(1));
     };
 }
 
@@ -176,13 +154,13 @@ pub(super) fn junction(left: bool, right: bool, up: bool) -> &'static str {
 /// Every divider, `fg.faint` (it belongs to neither pane), with its
 /// junctions; then `┴` where a divider ends on a title rule below it — on a
 /// rule cell only, a name is never overwritten, in the title's own ink.
-pub(super) fn render_dividers(t: &Tokens, frame: &mut Frame, area: Rect, prepared: &PreparedView) {
+pub(super) fn render_dividers(t: &Tokens, frame: &mut Frame, area: Rect, prepared: &PaneLayout) {
     let modeline = area.y + area.height.saturating_sub(1);
     let titled = || {
         prepared
             .panes
             .iter()
-            .map(|pane| pane.rect)
+            .copied()
             .filter(|rect| prepared.panes.len() > 1 && rect.width > 0 && rect.height > 0)
     };
     let in_divider = |x: u16, y: u16| {
@@ -213,5 +191,68 @@ pub(super) fn render_dividers(t: &Tokens, frame: &mut Frame, area: Rect, prepare
                 cell.set_symbol("┴");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod value_tests {
+    //! The chrome painted from hand-built values: no `Editor`.
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::Terminal;
+    use strop_paint::{CellRect, PaneLayout, PaneTitle};
+
+    use super::*;
+    use crate::tokens;
+
+    fn title(name: &str, dirty: bool) -> PaneTitle {
+        PaneTitle {
+            name: name.to_owned(),
+            terminal: false,
+            retain_authority: false,
+            dirty,
+            readonly: false,
+            tab: 4,
+        }
+    }
+
+    fn row(terminal: &Terminal<TestBackend>, y: u16, width: u16) -> String {
+        let grid = terminal.backend().buffer();
+        (0..width).map(|x| grid[(x, y)].symbol()).collect()
+    }
+
+    #[test]
+    fn title_rule_shows_number_name_and_dirty_flag() {
+        let mut terminal = Terminal::new(TestBackend::new(30, 4)).unwrap();
+        let mut scratch = Scratch::default();
+        terminal
+            .draw(|frame| {
+                render_title_rule(
+                    &tokens(),
+                    &mut scratch,
+                    frame,
+                    Rect::new(0, 1, 30, 3),
+                    1,
+                    &title("src/main.rs", true),
+                    true,
+                );
+            })
+            .unwrap();
+        let line = row(&terminal, 0, 30);
+        assert!(line.starts_with("─ 2 src/main.rs ●"), "{line:?}");
+    }
+
+    #[test]
+    fn divider_gets_a_junction_where_a_title_rule_meets_it() {
+        let layout = PaneLayout {
+            active: 0,
+            panes: vec![CellRect::new(0, 1, 9, 3), CellRect::new(10, 1, 9, 3)],
+            dividers: vec![CellRect::new(9, 0, 1, 4)],
+        };
+        let mut terminal = Terminal::new(TestBackend::new(19, 5)).unwrap();
+        terminal
+            .draw(|frame| render_dividers(&tokens(), frame, frame.area(), &layout))
+            .unwrap();
+        assert_eq!(row(&terminal, 1, 19).chars().nth(9), Some('│'));
     }
 }
