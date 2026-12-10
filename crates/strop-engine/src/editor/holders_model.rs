@@ -13,6 +13,10 @@
 //! composition property of `proofs/Kernel/EditMap.lean` observed through the editor. Rows
 //! follow Vim's lines: the reference applies the edits to a plain `String` one by one.
 //!
+//! Collection excerpts are not here: a source edit rebuilds a real collection's view, and a
+//! collection made up for the test is invalidated by that rebuild, so they are checked on real
+//! collections (`collections/tests/convergence.rs`, `quickfix.rs::cdo_runs_normal_keys_and_line_commands_at_every_hit`,
+//! which kills the hit-anchor remap mutant).
 //! The active pane's own selection is not here: the command moves it (D-009).
 //! `STROP_HOLDER_SEEDS=n` runs seeds 1..=n; a failure prints the seed and the operations.
 use super::cursor::LinePos;
