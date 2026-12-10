@@ -260,3 +260,23 @@ fn forward_finds_no_match_on_the_line_after_a_final_line_break() {
         Some(0)
     );
 }
+
+#[test]
+fn forward_at_the_buffer_end() {
+    let at = |text: &str, from: usize, pat: &str| {
+        forward(&Buffer::from_text(text), from, &compile(pat))
+            .unwrap()
+            .map(|m| (m.start.get(), m.end.get()))
+    };
+    // a match ending exactly at the end
+    assert_eq!(at("xab", 1, "ab"), Some((1, 3)));
+    assert_eq!(at("xab", 2, "ab"), None);
+    // a cursor at `len`
+    assert_eq!(at("ab", 2, "b"), None);
+    assert_eq!(at("ab", 2, "$"), Some((2, 2)));
+    // an empty match at the end, and empty matches stepping along
+    assert_eq!(at("abc", 1, "x*"), Some((1, 1)));
+    // on the last line nothing is left after a match that reaches the end
+    assert_eq!(at("ab", 1, "ab\\|$"), None);
+    assert_eq!(at("a\nab", 3, "ab\\|$"), None);
+}

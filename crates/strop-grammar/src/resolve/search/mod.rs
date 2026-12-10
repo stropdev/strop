@@ -156,11 +156,13 @@ pub(crate) fn forward(
     // earlier one is never seen (`cpo` has `c`), and the scan goes no
     // further than the start of the next line.
     let line = buf.line_of(from);
-    let next_line = (line + 1 < buf.len_lines()).then(|| buf.line_start(line + 1));
+    let next_line =
+        (line.saturating_add(1) < buf.len_lines()).then(|| buf.line_start(line.saturating_add(1)));
     // after a final line break there is no line of its own to match on
-    let phantom_end = len > 0 && buf.byte_at(len - 1) == Some(b'\n');
+    let phantom_end = len > 0 && buf.byte_at(len.saturating_sub(1)) == Some(b'\n');
     let mut at = buf.line_start(line);
-    loop {
+    // every round moves `at` on by at least a byte, so this bound is never reached
+    for _ in 0..len.saturating_add(2) {
         let Some((start, end)) = walker.find(at)? else {
             return Ok(None);
         };
@@ -180,6 +182,7 @@ pub(crate) fn forward(
             None => {}
         }
     }
+    Ok(None)
 }
 
 pub(crate) fn backward(
