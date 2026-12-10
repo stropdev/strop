@@ -84,7 +84,7 @@ fn clipboard_stale_ticket_never_pastes_into_newer_request() {
 
 fn clipboard_ticket(e: &mut Editor) -> strop_core::worker::Ticket<crate::editor::ClipboardKey> {
     strop_core::worker::Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: crate::editor::ClipboardKey {
             document: e.current(),
         },

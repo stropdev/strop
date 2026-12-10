@@ -35,7 +35,10 @@ use crate::editor::{Document, Editor, Pane};
 // golden tapes (#518), since the change came without a raise.
 // Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
 // frame step is the server's (#480); found by the golden tapes, which no longer replayed.
-const SEMANTIC_VERSION: u32 = 20;
+// Version 21: the revision shape changed (#686).
+// Version 22: a picker preview read is a scheduler job; its outcome is `Completion::Ended`
+// where it was `Completion::Preview`, and the request is `fs.preview` (#499).
+const SEMANTIC_VERSION: u32 = 22;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -129,7 +132,7 @@ impl Seed {
             git: editor.git.clone(),
             git_view: editor.git_view,
             git_discovery: editor.git_discovery.clone(),
-            worker_ids: editor.worker_ids.clone(),
+            worker_ids: editor.scheduler.ids.clone(),
             focus_epoch: editor.focus_epoch,
             completion_settings_generation,
             generation: editor.generation,
@@ -255,7 +258,7 @@ impl Seed {
         editor.git = self.git;
         editor.git_view = self.git_view;
         editor.git_discovery = self.git_discovery;
-        editor.worker_ids = self.worker_ids;
+        editor.scheduler.ids = self.worker_ids;
         editor.focus_epoch = self.focus_epoch;
         editor.completion = crate::editor::completion::CompletionState::from_seed(
             self.completion_settings_generation,

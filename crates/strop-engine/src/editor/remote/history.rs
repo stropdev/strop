@@ -61,7 +61,7 @@ impl Editor {
             return;
         };
         let directory = self.remote.destination_queue.remove(0);
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -104,7 +104,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(crate) fn destination_write_pending(&self, request: WorkerId) -> bool {
@@ -119,7 +119,7 @@ impl Editor {
             return;
         }
         self.remote.destination_write = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         if let Outcome::Failed { failure, .. } = completion.outcome {
             self.message = format!("remote destination was not remembered: {}", failure.message);
         }

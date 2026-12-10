@@ -7,6 +7,8 @@
 
 mod confirm;
 mod parse;
+#[cfg(test)]
+mod parse_tests;
 mod replace;
 #[cfg(test)]
 mod tests;
