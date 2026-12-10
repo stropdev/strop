@@ -40,7 +40,7 @@ impl Control {
             framed: Condvar::new(),
         }
     }
-    pub fn poll(&self, context: &Context<'_>) -> Disposition {
+    pub(crate) fn poll(&self, context: &Context<'_>) -> Disposition {
         let mut state = self.state.lock();
         if state.disposition != Disposition::Finished
             && state
@@ -52,13 +52,13 @@ impl Control {
         }
         state.disposition
     }
-    pub fn disposition(&self) -> Disposition {
+    pub(crate) fn disposition(&self) -> Disposition {
         self.state.lock().disposition
     }
-    pub fn cancel(&self, reason: CancelReason) {
+    pub(crate) fn cancel(&self, reason: CancelReason) {
         self.transition(Disposition::Cancelled(reason));
     }
-    pub fn expire(&self) {
+    pub(crate) fn expire(&self) {
         self.transition(Disposition::Expired);
     }
     fn transition(&self, next: Disposition) {
@@ -85,7 +85,7 @@ impl Control {
         }
         before
     }
-    pub fn submitted(&self) {
+    pub(crate) fn submitted(&self) {
         self.state.lock().submitted = true;
         self.framed.notify_all();
     }
@@ -186,7 +186,7 @@ impl Registry {
     }
 
     /// The ordered wire grants this only after earlier document frames flush.
-    pub fn start(&self, stamp: RequestStamp) {
+    pub(crate) fn start(&self, stamp: RequestStamp) {
         let target = self
             .0
             .lock()
@@ -201,7 +201,7 @@ impl Registry {
         }
     }
 
-    pub fn cancel(&self, stamp: RequestStamp, reason: CancelReason) {
+    pub(crate) fn cancel(&self, stamp: RequestStamp, reason: CancelReason) {
         let control = self
             .0
             .lock()
@@ -242,7 +242,7 @@ impl Registry {
         }
     }
 
-    pub fn finish(&self, stamp: RequestStamp, outcome: Outcome<CompletionResult>) {
+    pub(crate) fn finish(&self, stamp: RequestStamp, outcome: Outcome<CompletionResult>) {
         let (slot, closed) = {
             let mut state = self.0.lock();
             let slot = state
@@ -274,7 +274,7 @@ impl Registry {
 
     /// Runtime teardown: settle every remaining owner once, then release its
     /// callback/data owners here on the service thread, never the input thread.
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         let slots = {
             let mut state = self.0.lock();
             state.closed = true;
@@ -302,10 +302,10 @@ impl Registry {
         self.wake_available();
     }
 
-    pub fn wake_when_available(&self, wake: &crate::completion::CompletionWake) {
+    pub(crate) fn wake_when_available(&self, wake: &crate::completion::CompletionWake) {
         self.0.lock().waiter = Some(Arc::downgrade(wake));
     }
-    pub fn wake_available(&self) {
+    pub(crate) fn wake_available(&self) {
         let waiter = self.0.lock().waiter.take();
         if let Some(wake) = waiter.and_then(|waiter| waiter.upgrade()) {
             wake();
