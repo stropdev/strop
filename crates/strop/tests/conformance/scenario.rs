@@ -307,8 +307,11 @@ impl Scenario {
         // Indent guides come from a worker that answers after the first paint in a live
         // session; the headless oracle has none. Without them every runner paints the same
         // cells (found as the paste_in_insert flake, #621).
-        fs::create_dir_all(env.join("config/strop")).unwrap();
-        fs::write(env.join("config/strop/config.toml"), "indent_guides = false\n").unwrap();
+        // The terminal harness reads its configuration from the home directory's `config`.
+        for config in [env.join("config"), env.join("home/config")] {
+            fs::create_dir_all(config.join("strop")).unwrap();
+            fs::write(config.join("strop/config.toml"), "indent_guides = false\n").unwrap();
+        }
         for (path, text) in &self.files {
             let at = work.join(path);
             fs::create_dir_all(at.parent().unwrap()).unwrap();
