@@ -63,7 +63,6 @@ fn outlined(branch: &str) -> Editor {
         },
         head_sha: None,
         head_branch: Some(branch.into()),
-        remotes: Vec::new(),
     }));
     e.wait_symbols();
     e

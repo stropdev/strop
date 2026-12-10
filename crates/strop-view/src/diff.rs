@@ -4,7 +4,7 @@
 //! tint and intra-line emphasis. All decoration comes from typed hunk
 //! data — never from sniffing `+`/`-` in the text. Log/file row
 //! decoration lives in `diff/list`, the status buffer's in `diff/status`;
-//! the blame column and commit file sidebar in `diff/margins`
+//! the blame column in `diff/margins`
 //! (0011/0032).
 
 use ratatui::style::Style;
@@ -23,7 +23,7 @@ mod margins;
 mod status;
 
 pub(crate) use list::{painted as list_painted, ListLayout};
-pub(crate) use margins::{blame_cell, sidebar_row_spans};
+pub(crate) use margins::blame_cell;
 pub(crate) use status::painted as status_painted;
 
 /// The diff view's adapter: row `row` of a diff surface as a block row.
@@ -46,12 +46,7 @@ pub(crate) fn painted<'a>(
             // a binary file says so (the commit's list knows it); any
             // other delta without line changes — a mode, a pure rename —
             // says that instead of `+0 -0`
-            let binary = commit.as_ref().is_some_and(|commit| {
-                commit
-                    .files
-                    .file_at_path(&commit.current)
-                    .is_some_and(|file| file.binary)
-            });
+            let binary = commit.as_ref().is_some_and(|commit| commit.binary);
             let quiet = |words: &'static str| {
                 vec![ratatui::text::Span::styled(
                     words,

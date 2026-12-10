@@ -33,9 +33,10 @@ pub(crate) struct SourceWrite {
     /// Whole lines were added below a last line that has no newline: the
     /// source takes the newline before them instead of after (`terminated`).
     terminate: bool,
-    /// The write put a newline where the view had added its own terminator:
-    /// the body may now carry one line more than its source (the empty line
-    /// an insert session is about to fill). Checked when the session ends.
+    /// The body carries a terminator the view added, and this write touched
+    /// it: the source may since have gained a newline of its own (a newline
+    /// typed at the end, or the unterminated last line emptied), so the body
+    /// may carry one line more than its source. Checked when the step ends.
     recheck: bool,
 }
 
@@ -74,7 +75,7 @@ impl Collection {
             start: from,
             end: to,
             terminate: added && offset > shown,
-            recheck: added && offset == shown && from == to && text.ends_with('\n'),
+            recheck: added,
         })
     }
 }

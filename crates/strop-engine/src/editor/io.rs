@@ -436,16 +436,4 @@ impl IoState {
             .iter()
             .map(|(document, attempt)| (*document, attempt))
     }
-    /// In-flight native tickets — tests answer a tape-suppressed
-    /// launch by feeding `handle_io` a crafted completion.
-    #[cfg(test)]
-    pub(crate) fn native_tickets(&self) -> Vec<Ticket<native::NativeKey>> {
-        self.native
-            .iter()
-            .map(|(request, key)| Ticket {
-                request: *request,
-                key: key.clone(),
-            })
-            .collect()
-    }
 }

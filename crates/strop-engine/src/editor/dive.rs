@@ -1,16 +1,12 @@
 //! The dive chain (0010 §3, 0011, R6): commit browser → changed files
-//! → file delta, blame card → browser at that commit, sidebar focus.
-//! Enter dives and `]f`/`[f` fetch on workers with owned tickets; q
-//! unwinds through ReturnPoints (by document id).
-
-use std::path::Path;
+//! → file delta, blame card → browser at that commit. Enter dives and
+//! fetches on workers with owned tickets; q unwinds through ReturnPoints
+//! (by document id).
 
 use strop_core::worker::{CancelReason, Outcome};
 
 use super::document::Surface;
-use super::git_memory::{
-    CommitFiles, DiveData, DiveKey, DiveTarget, GitJob, PreparedDiff, PreparedFiles,
-};
+use super::git_memory::{DiveData, DiveKey, DiveTarget, GitJob, PreparedDiff, PreparedFiles};
 use super::Editor;
 
 impl Editor {
@@ -84,46 +80,6 @@ impl Editor {
             document: doc,
             repo: context.repo.clone(),
             target,
-        });
-    }
-
-    /// `]f` / `[f`: next/previous file of the same commit (0011 §4).
-    /// The delta fetch is a worker request; the surface rewrites in
-    /// place when the data lands, superseding any earlier dive request
-    /// for the same surface. Provenance comes from the delta's own
-    /// [`CommitFiles`] — the repository the commit was listed in, not
-    /// whatever buffer is currently active.
-    pub(crate) fn commit_file_step(&mut self, forward: bool) {
-        let Some(Surface::Diff {
-            commit: Some(cf), ..
-        }) = self.surface().cloned()
-        else {
-            self.message = "]f/[f: file navigation needs a commit diff".into();
-            return;
-        };
-        if cf.files.len() < 2 {
-            self.message = "single-file commit".into();
-            return;
-        }
-        let Some(cur) = cf.files.index_of(&cf.current) else {
-            self.message = "current file not in commit".into();
-            return;
-        };
-        let n = cf.files.len();
-        let next = if forward {
-            (cur + 1) % n
-        } else {
-            (cur + n - 1) % n
-        };
-        let file = cf.files[next].clone();
-        self.message = format!("loading {}…", file.path.display());
-        self.register_dive(DiveKey {
-            document: self.current(),
-            repo: cf.repo.clone(),
-            target: DiveTarget::FileDelta {
-                sha: cf.sha.clone(),
-                path: file.path.clone(),
-            },
         });
     }
 
@@ -265,63 +221,5 @@ impl Editor {
                 }
             },
         );
-    }
-
-    /// Tab on a commit diff: hop focus between the file sidebar and
-    /// the diff content (tuicr's model, 0011 §4).
-    pub(crate) fn toggle_sidebar_focus(&mut self) {
-        let Some(Some(Surface::Diff {
-            commit: Some(_),
-            sidebar_focus,
-            ..
-        })) = self
-            .docs
-            .get_mut(self.current())
-            .map(|d| d.surface_payload_mut())
-        else {
-            self.message = "tab: no file sidebar here".into();
-            return;
-        };
-        *sidebar_focus = !*sidebar_focus;
-    }
-
-    pub(crate) fn sidebar_focused(&self) -> bool {
-        matches!(
-            self.surface(),
-            Some(Surface::Diff {
-                sidebar_focus: true,
-                ..
-            })
-        )
-    }
-
-    /// Swap the current diff surface to another file of the same
-    /// commit: surface data and buffer text in place, cursor to top.
-    pub(crate) fn load_commit_delta(&mut self, cf: &CommitFiles, path: &Path, hunks: PreparedDiff) {
-        let label = hunks.label().to_owned();
-        let idx = self.current();
-        let replaced = self
-            .doc_mut(idx)
-            .buf
-            .system_edit()
-            .replace_rope(hunks.text());
-        if let Err(error) = replaced {
-            super::trace::services::rejected("git", "delta rewrite failed");
-            self.message = format!("delta rewrite failed: {error}");
-            return;
-        }
-        if let Some(Some(Surface::Diff {
-            hunks: hunk_slot,
-            commit: Some(commit),
-            ..
-        })) = self.docs.get_mut(idx).map(|d| d.surface_payload_mut())
-        {
-            *hunk_slot = hunks;
-            commit.current = path.to_path_buf();
-        }
-        self.set_head(0);
-        self.view_mut().view_top = 0;
-        let pos = cf.files.index_of(path).map_or(0, |i| i + 1);
-        self.message = format!("{label} · {pos}/{}", cf.files.len());
     }
 }

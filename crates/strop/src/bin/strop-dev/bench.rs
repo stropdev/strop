@@ -5,7 +5,7 @@
 //! Most scenarios are measurement, not assertion — wall clock varies by
 //! machine; they are the surface any perf claim re-runs and diffs. The
 //! budgeted scenarios fail past their budgets: `find` and `search`
-//! (0093 §7), `symbols` (0099 §7), `history` (0101 §5.1), and from the
+//! (0093 §7), `symbols` (0099 §7), and from the
 //! measured-performance plan (2026-11-28) the in-buffer search of
 //! `nav_100k`, `search_500mb` and `search_pathological` (D4), the open
 //! peak of `open_100mb` (D7), `indent` (D2), `status` (D6), `hunks`
@@ -26,7 +26,7 @@ mod cmdline;
 mod completion;
 mod find;
 mod frame;
-mod history;
+mod git;
 mod hunks;
 mod indent;
 mod open_file;
@@ -726,9 +726,6 @@ pub fn run(which: &str) -> io::Result<()> {
     }
     if all || which == "indent" {
         indent::run()?;
-    }
-    if all || which == "history" {
-        history::run()?;
     }
     if all || which == "status" {
         status::run()?;
