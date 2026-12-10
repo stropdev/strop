@@ -19,9 +19,7 @@ pub use workset::WorksetSnapshot;
 pub use line_edit::LineEdit;
 
 pub use score::fuzzy_score;
-pub use source::catalog::{
-    read_workspace_declarations, DeclaredBoundary, ProjectCatalog, WarmHint, WarmProject,
-};
+pub use source::catalog::{ProjectCatalog, WarmHint, WarmProject};
 pub use source::symbols::DiskShard;
 pub use source::{
     display_path, InventoryGuard, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy,

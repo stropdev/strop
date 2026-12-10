@@ -2,7 +2,7 @@
 //! `Ctrl-X`, the puts `p` `P` `gp` `gP` `]p` `[p`. Each takes its count as
 //! a parameter — `3J` joins three lines, it does not join three times.
 
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 
 use crate::editor::registers::RegisterShape;
 use crate::editor::Editor;
@@ -170,12 +170,11 @@ pub(crate) fn join_lines(editor: &mut Editor, count: Option<usize>, spaces: bool
     }
     let start = editor.buf().line_start(first);
     editor.step(editor.current(), |editor, _step| {
-        for (range, space) in edits.iter().rev() {
-            editor.buf_mut().delete(*range);
-            if *space {
-                editor.buf_mut().insert(range.start, " ");
-            }
-        }
+        let joins = edits
+            .iter()
+            .map(|(range, space)| Replacement::new(*range, if *space { " " } else { "" }))
+            .collect();
+        editor.apply_placed(joins);
     });
     editor.set_head(start + column);
     editor.clamp_cursor();
@@ -239,8 +238,10 @@ pub(crate) fn toggle_case(editor: &mut Editor, count: usize) {
         .collect();
     editor.step(editor.current(), |editor, _step| {
         if toggled != text {
-            editor.buf_mut().delete(Range::charwise(start, end));
-            editor.buf_mut().insert(start, &toggled);
+            editor.apply_placed(vec![Replacement::new(
+                Range::charwise(start, end),
+                toggled.clone(),
+            )]);
         }
     });
     // past the toggled text, not one byte — a multibyte char would
@@ -322,8 +323,7 @@ pub(crate) fn add_to_number(editor: &mut Editor, delta: i64) {
         return;
     };
     editor.step(editor.current(), |editor, _step| {
-        editor.buf_mut().delete(range);
-        editor.buf_mut().insert(range.start, &replacement);
+        editor.apply_placed(vec![Replacement::new(range, replacement.clone())]);
     });
     editor.set_head(range.start.get() + replacement.len() - 1);
     editor.flash(Range::charwise(editor.head(), editor.head()));

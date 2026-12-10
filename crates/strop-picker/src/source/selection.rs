@@ -55,26 +55,6 @@ fn visible_entry(entry: &ignore::DirEntry) -> bool {
     name != ".git" && !strop_fs::is_protocol_path(Path::new(name))
 }
 
-/// Projecting declarations into a deliberately narrower folder still needs
-/// evidence that the pinned-root policy could reach it. Only descend along
-/// its parent chain. In particular, never project across an ignored or linked
-/// ancestor, even if the query itself asked to search there.
-pub(super) fn observes_folder(pinned: &Path, folder: &Path, cancelled: &impl Fn() -> bool) -> bool {
-    for result in ancestors_to(pinned, folder).build() {
-        if cancelled() {
-            break;
-        }
-        let Ok(entry) = result else { return false };
-        if entry.error().is_some() {
-            return false;
-        }
-        if entry.path() == folder {
-            return entry.file_type().is_some_and(|ty| ty.is_dir());
-        }
-    }
-    false
-}
-
 /// The same ignore and protected-path policy as discovery, pruned to the
 /// one ancestor chain which could witness this target. Off the input path.
 pub(super) fn ancestors_to(root: &Path, target: &Path) -> ignore::WalkBuilder {

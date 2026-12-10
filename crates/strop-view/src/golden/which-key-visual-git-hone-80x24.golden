@@ -15,11 +15,11 @@
   15  │   fn gather(path: &Path, line: usize) -> Self {                         
   16  │   │   let chip = format!(" {} ", "NORMAL");                             
   17  │   │   // the filename must survive truncation                           
-  18  │   │   Sel╭ space g ──────────────────────────────────╮                  
-  19  │   }      │  h  history of the selected lines         │                  
-  20  }          │  y  permalink to the selected lines: copy │                  
-~                │  o  permalink to the selected lines: open │                  
-~                ╰───────────────────────────────────────────╯                  
+  18  │   │   Self { chip, dirty: path.exists(), line }                         
+  19  │   }                                                                     
+  20  }              ╭ space g ──────────────────────────╮                      
+~                    │  h  history of the selected lines │                      
+~                    ╰───────────────────────────────────╯                      
 ~                                                                               
  PENDING    src/render/statusline.rs                      space g    10%   2:1  
 
@@ -40,10 +40,10 @@
  14: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 2:#c99ce0/#15171c 7:#e6e1d6/#15171c 1:#9da3af/#15171c 4:#e6e1d6/#15171c 1:#9da3af/#15171c 1:#e6e1d6/#15171c 1:#b4b8c2/#15171c 4:#8ecdb8/#15171c 1:#9da3af/#15171c 5:#e6e1d6/#15171c 1:#9da3af/#15171c 1:#e6e1d6/#15171c 5:#8ecdb8/#15171c 1:#9da3af/#15171c 1:#e6e1d6/#15171c 2:#b4b8c2/#15171c 1:#e6e1d6/#15171c 4:#8ecdb8/#15171c 1:#e6e1d6/#15171c 1:#9da3af/#15171c 24:reset/#15171c 1:reset/reset
  15: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 3:#c99ce0/#15171c 6:#e6e1d6/#15171c 1:#b4b8c2/#15171c 1:#e6e1d6/#15171c 6:#86b7d8/#15171c 1:#b4b8c2/#15171c 1:#9da3af/#15171c 6:#aec37f/#15171c 1:#9da3af/#15171c 1:#e6e1d6/#15171c 8:#aec37f/#15171c 2:#9da3af/#15171c 28:reset/#15171c 1:reset/reset
  16: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 39:#838a97/#15171c+i 26:reset/#15171c 1:reset/reset
- 17: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 3:#8ecdb8/#15171c 1:#858c9a/#1c1f25 9:#e6e1d6/#1c1f25+b 35:#858c9a/#1c1f25 17:reset/#15171c 1:reset/reset
- 18: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#9da3af/#15171c 6:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 30:#e6e1d6/#1c1f25 9:reset/#1c1f25 1:#858c9a/#1c1f25 17:reset/#15171c 1:reset/reset
- 19: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#9da3af/#15171c 10:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 38:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 17:reset/#15171c 1:reset/reset
- 20: 1:#4a5160/#15171c 16:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 38:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 17:reset/#15171c 1:reset/reset
- 21: 1:#4a5160/#15171c 16:reset/#15171c 45:#858c9a/#1c1f25 17:reset/#15171c 1:reset/reset
+ 17: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 4:#8ecdb8/#15171c 1:#e6e1d6/#15171c 1:#9da3af/#15171c 5:#e6e1d6/#15171c 1:#9da3af/#15171c 6:#e6e1d6/#15171c 1:#9da3af/#15171c 5:#e6e1d6/#15171c 1:#9da3af/#15171c 6:#e6e1d6/#15171c 3:#9da3af/#15171c 6:#e6e1d6/#15171c 1:#9da3af/#15171c 24:reset/#15171c 1:reset/reset
+ 18: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#2b2f38/#15171c 3:#e6e1d6/#15171c 1:#9da3af/#15171c 68:reset/#15171c 1:reset/reset
+ 19: 1:#858c9a/#15171c+b 5:#858c9a/#15171c 1:#9da3af/#15171c 14:reset/#15171c 1:#858c9a/#1c1f25 9:#e6e1d6/#1c1f25+b 27:#858c9a/#1c1f25 21:reset/#15171c 1:reset/reset
+ 20: 1:#4a5160/#15171c 20:reset/#15171c 1:#858c9a/#1c1f25 1:reset/#1c1f25 3:#e8a848/#23272f+b 30:#e6e1d6/#1c1f25 1:reset/#1c1f25 1:#858c9a/#1c1f25 21:reset/#15171c 1:reset/reset
+ 21: 1:#4a5160/#15171c 20:reset/#15171c 37:#858c9a/#1c1f25 21:reset/#15171c 1:reset/reset
  22: 1:#4a5160/#15171c 78:reset/#15171c 1:reset/reset
  23: 10:#15171c/#e8a848+b 2:reset/#1c1f25 11:#a8adb8/#1c1f25 13:#e6e1d6/#1c1f25 22:reset/#1c1f25 7:#e8a848/#1c1f25 3:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 6:#a8adb8/#1c1f25

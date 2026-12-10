@@ -379,7 +379,6 @@ fn a_remote_repository_refuses_in_one_sentence() {
         },
         head_sha: None,
         head_branch: None,
-        remotes: Vec::new(),
     });
     let before = e.current();
     for (keys, what) in [(" gg", "status"), (" gc", "commit"), (" gb", "branches")] {
