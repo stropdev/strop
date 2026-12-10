@@ -71,6 +71,22 @@ fn quotes(
     Ok(regions)
 }
 
+/// Where the scan of a line starts: just after the probe going forward, at
+/// the probe going back; elsewhere at the line's own near end.
+fn scan_start(
+    forward: bool,
+    on_probe_line: bool,
+    probe_column: usize,
+    line: ropey::RopeSlice<'_>,
+) -> usize {
+    match (forward, on_probe_line) {
+        (true, true) => probe_column + 1,
+        (true, false) => 0,
+        (false, true) => probe_column,
+        (false, false) => line.len_bytes(),
+    }
+}
+
 /// Match exactly the delimiter at `from`, without `%`'s initial line search.
 /// Cancellation is checked during quote classification as well as scanning.
 pub fn matching_delimiter_at(
@@ -108,17 +124,7 @@ pub fn matching_delimiter_at(
         } else {
             quotes(line, &cancelled)?
         };
-        let mut column = if forward {
-            if line_number == probe_line {
-                probe_column + 1
-            } else {
-                0
-            }
-        } else if line_number == probe_line {
-            probe_column
-        } else {
-            line.len_bytes()
-        };
+        let mut column = scan_start(forward, line_number == probe_line, probe_column, line);
         loop {
             if forward {
                 if column >= line.len_bytes() {
@@ -130,7 +136,7 @@ pub fn matching_delimiter_at(
                 };
                 column = previous;
             }
-            if column % 1024 == 0 && cancelled() {
+            if column.is_multiple_of(1024) && cancelled() {
                 return Err(MatchCancelled);
             }
             let candidate = line.byte(column);
