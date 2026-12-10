@@ -253,8 +253,12 @@ mod rank_tickets {
     use crate::effect::{RankJob, RankKey};
 
     fn editor() -> Editor {
+        editor_of(strop_picker::Listing::Search)
+    }
+
+    fn editor_of(listing: strop_picker::Listing) -> Editor {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        editor.open_picker(strop_picker::Listing::Search);
+        editor.open_picker(listing);
         let items = (0..2000)
             .map(|n| strop_picker::Item {
                 badge: None,
@@ -415,5 +419,86 @@ mod rank_tickets {
                 "seed {seed}: one Completed per request"
             );
         }
+    }
+
+    fn shown(editor: &Editor) -> (Option<String>, Vec<usize>) {
+        let glue = editor.picker.as_ref().unwrap();
+        (
+            glue.ranked_query.clone(),
+            glue.picker.rows.iter().map(|row| row.item).collect(),
+        )
+    }
+
+    /// `Tickets.tla` `NoSupersededInstall`: A is asked for, the reducer moves on to B, and A's
+    /// `Completed` arrives late with a full `Success`. It ends A's ticket and installs nothing;
+    /// the picker shows only B's result.
+    #[test]
+    fn a_late_completed_for_a_superseded_request_installs_nothing() {
+        let mut editor = editor_of(strop_picker::Listing::Buffers);
+        let before = shown(&editor);
+        editor.picker.as_mut().unwrap().picker.push_char('9');
+        editor.request_picker_ranking();
+        let a = editor
+            .picker
+            .as_ref()
+            .unwrap()
+            .rank_pending
+            .clone()
+            .unwrap();
+        // A's result, held back (its pass finishes and posts before anything is handled)
+        let late = loop {
+            let delivery = editor
+                .scheduler
+                .rx()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20))
+                .expect("A's pass completes");
+            match &delivery {
+                Delivery::Rank(event) => match &event.update {
+                    strop_picker::RankingEvent::Completed(done)
+                        if done.ticket.request == a.request =>
+                    {
+                        assert!(
+                            matches!(done.outcome, Outcome::Success(_)),
+                            "A ranked in full"
+                        );
+                        break delivery;
+                    }
+                    _ => editor.handle_delivery(delivery),
+                },
+                _ => editor.handle_delivery(delivery),
+            }
+        };
+        // the reducer moved on: B is what it waits for now
+        editor.picker.as_mut().unwrap().rank_pending = None;
+        editor.picker.as_mut().unwrap().picker.push_char('8');
+        editor.request_picker_ranking();
+        let b = editor
+            .picker
+            .as_ref()
+            .unwrap()
+            .rank_pending
+            .clone()
+            .unwrap();
+        assert_ne!(a.request, b.request);
+        assert_eq!(b.key.query, "98");
+        // typing cleared the rows the old query had; A's late result must not bring any back
+        let cleared = shown(&editor);
+        assert!(cleared.1.is_empty() && cleared.0.as_deref() != Some("9"));
+        editor.handle_delivery(late);
+        assert!(
+            shown(&editor) == cleared,
+            "A's late result installed nothing"
+        );
+        assert_eq!(
+            editor.picker.as_ref().unwrap().rank_pending.as_ref(),
+            Some(&b),
+            "B is still what the picker waits for"
+        );
+        settle(&mut editor);
+        let (query, rows) = shown(&editor);
+        assert_eq!(query.as_deref(), Some("98"), "only B's result is shown");
+        assert!(!rows.is_empty() && rows != before.1, "B's rows are shown");
+        assert_eq!(editor.scheduler.table.unknown_completions(), 0);
     }
 }
