@@ -339,4 +339,81 @@ mod rank_tickets {
             editor.handle_delivery(delivery);
         }
     }
+
+    /// `Tickets.tla` rank lane (`RankSubmit`, `RankCancelPending`, `RankRetire`, `RankTake`,
+    /// `RankDone`, `RankApply`): a seeded walk of submits (which supersede), cancel_pending
+    /// revocations and a retire against the real actor and table, with deliveries handled at
+    /// random points. The model's checks: every ticket ends (the table drains, `EveryTicketEnds`),
+    /// once (a second `Completed` would count as an unknown completion, `ExactlyOnce`), and the
+    /// retired actor stops and leaves nothing behind (`StoppedIsEmpty`). What the picker installs
+    /// (`NoSupersededInstall`) is the glue's, not driven here.
+    #[test]
+    fn a_seeded_walk_of_rank_requests_keeps_the_model_checks() {
+        let seeds: u64 = std::env::var("STROP_RANK_SEEDS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(40);
+        for seed in 1..=seeds {
+            let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            let mut roll = move |bound: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state % bound as u64) as usize
+            };
+            let mut editor = editor();
+            let picker = editor.picker.as_ref().unwrap().id;
+            let mut issued = Vec::new();
+            let mut retired = false;
+            for _ in 0..24 {
+                match roll(6) {
+                    0..=2 if !retired => issued.push(launch(&mut editor)),
+                    3 if !retired => {
+                        editor.scheduler.port().rank_cancel_pending(picker);
+                        if let Some(id) = issued.last() {
+                            editor
+                                .scheduler
+                                .cancel(*id, worker::CancelReason::Superseded);
+                        }
+                    }
+                    4 if !retired && roll(4) == 0 => {
+                        editor.close_picker();
+                        retired = true;
+                    }
+                    _ => {
+                        while roll(2) == 0 {
+                            let Ok(delivery) = editor.scheduler.rx().unwrap().try_recv() else {
+                                break;
+                            };
+                            editor.handle_delivery(delivery);
+                        }
+                    }
+                }
+            }
+            if !retired {
+                editor.close_picker();
+            }
+            settle(&mut editor);
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
+            while !editor.picker_ranking.retiring.is_empty() {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                let delivery = editor
+                    .scheduler
+                    .rx()
+                    .unwrap()
+                    .recv_timeout(left)
+                    .unwrap_or_else(|_| panic!("seed {seed}: the actor stops"));
+                editor.handle_delivery(delivery);
+            }
+            assert!(
+                issued.iter().all(|id| !editor.scheduler.table.is_open(*id)),
+                "seed {seed}: every ticket ended"
+            );
+            assert_eq!(
+                editor.scheduler.table.unknown_completions(),
+                0,
+                "seed {seed}: one Completed per request"
+            );
+        }
+    }
 }
