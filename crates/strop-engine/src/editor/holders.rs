@@ -67,232 +67,230 @@ impl Applied {
     }
 }
 
-impl Editor {
-    /// Move every holder of `id` through `edits`. Called by
-    /// `sync_document_positions` and by nothing else.
-    /// `position_through` maps one offset through a journal slice.
-    pub(super) fn remap(
-        &mut self,
-        id: DocumentId,
-        edits: &[Applied],
-        map_active: bool,
-        position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
-    ) {
-        let journal: Vec<(usize, usize, usize)> = edits.iter().map(Applied::extent).collect();
-        let map = |offset| position_through(offset, &journal);
-        // Return views live in other documents: jump records, return
-        // points, search origins and saved folder views, each `Point`.
-        self.map_navigation_records(id, map);
-        let Editor {
-            // moved here
-            marks,
-            last_visual,
-            last_insert_pos,
-            panes,
-            tabs,
-            collections,
-            docs,
-            cmdline,
-            active_pane,
-            // moved by `map_navigation_records`, above
-            picker: _,
-            retained_search: _,
-            directories: _,
-            // hold no position of a document's text, or are derived state
-            // keyed by revision, or are moved by their own service
-            trace_documents: _,
-            remote: _,
-            filesystem: _,
-            notify: _,
-            io: _,
-            remote_completion: _,
-            completion: _,
-            snippet: _,
-            worker_ids: _,
-            worker_handles: _,
-            focus_epoch: _,
-            finishing: _,
-            tape: _,
-            git_view: _,
-            git_discovery: _,
-            hunk_load: _,
-            hunk_snapshot: _,
-            log_requests: _,
-            card_request: _,
-            dive_requests: _,
-            git_work: _,
-            mode: _,
-            walker: _,
-            undo_browser: _,
-            last_find: _,
-            last_search: _,
-            selecting: _,
-            registers: _,
-            presentation: _,
-            message: _,
-            feedback: _,
-            should_quit: _,
-            change_idx: _,
-            view_rows: _,
-            recording: _,
-            app_tx: _,
-            lsp_state: _,
-            macros: _,
-            last_macro: _,
-            block_insert_state: _,
-            macro_depth: _,
-            picker_source: _,
-            picker_ranking: _,
-            analysis: _,
-            terminals: _,
-            resolution: _,
-            cwd: _,
-            workspaces: _,
-            changes: _,
-            review: _,
-            collection_build: _,
-            mru: _,
-            previews: _,
-            git: _,
-            preview_tx: _,
-            preview_rx: _,
-            preview_loads: _,
-            preview_watchdog: _,
-            preview_cache_order: _,
-            blame_card: _,
-            blame_gutters: _,
-            generation: _,
-            git_tx: _,
-            git_rx: _,
-            clipboard_write: _,
-            clipboard_out: _,
-            needs_repaint: _,
-            frame_stamp: _,
-            view_generation: _,
-            prepared: _,
-            admissions: _,
-            clipboard: _,
-            lsp_servers: _,
-            diags: _,
-            pending_diags: _,
-            hover_card: _,
-            shell_tx: _,
-            shell_rx: _,
-            shell_focus: _,
-            shell_requests: _,
-            config: _,
-            state_dir: _,
-            session_policy: _,
-            recovery: _,
-            dot: _,
-            insert_keys: _,
-            recording_insert: _,
-            insert_replay: _,
-            last_insert_replay: _,
-            insert_count: _,
-            insert_open: _,
-            frame_draw: _,
-        } = self;
-        let active = *active_pane;
-        // Vim: a mark goes with its line. A deletion that starts in
-        // column 1 and ends in column 1 took the mark's line with it. Each
-        // edit is judged in the coordinates it addressed (its own start
-        // point, the mark followed through the edits before it), so a batch
-        // of several edits decides like the same edits made one by one.
-        marks.retain(|_, (owner, position)| {
-            if *owner != id {
-                return true;
-            }
-            let mut at = *position;
-            for edit in edits {
-                if edit.starts_line
-                    && edit.whole_lines
-                    && edit.new_end == edit.start
-                    && edit.start <= at
-                    && at < edit.old_end
-                {
-                    return false;
-                }
-                at = position_through(at, &[edit.extent()]);
-            }
-            *position = at;
-            true
-        });
-        // `gv` and `gi` remember rows of one document; their lines follow
-        // lines inserted and deleted in it as in Vim.
+/// Move every holder of `id` through `edits`. Called by
+/// `sync_document_positions` and by nothing else.
+/// `position_through` maps one offset through a journal slice.
+pub(super) fn remap(
+    editor: &mut Editor,
+    id: DocumentId,
+    edits: &[Applied],
+    map_active: bool,
+    position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
+) {
+    let journal: Vec<(usize, usize, usize)> = edits.iter().map(Applied::extent).collect();
+    let map = |offset| position_through(offset, &journal);
+    // Return views live in other documents: jump records, return
+    // points, search origins and saved folder views, each `Point`.
+    editor.map_navigation_records(id, map);
+    let Editor {
+        // moved here
+        marks,
+        last_visual,
+        last_insert_pos,
+        panes,
+        tabs,
+        collections,
+        docs,
+        cmdline,
+        active_pane,
+        // moved by `map_navigation_records`, above
+        picker: _,
+        retained_search: _,
+        directories: _,
+        // hold no position of a document's text, or are derived state
+        // keyed by revision, or are moved by their own service
+        trace_documents: _,
+        remote: _,
+        filesystem: _,
+        notify: _,
+        io: _,
+        remote_completion: _,
+        completion: _,
+        snippet: _,
+        worker_ids: _,
+        worker_handles: _,
+        focus_epoch: _,
+        finishing: _,
+        tape: _,
+        git_view: _,
+        git_discovery: _,
+        hunk_load: _,
+        hunk_snapshot: _,
+        log_requests: _,
+        card_request: _,
+        dive_requests: _,
+        git_work: _,
+        mode: _,
+        walker: _,
+        undo_browser: _,
+        last_find: _,
+        last_search: _,
+        selecting: _,
+        registers: _,
+        presentation: _,
+        message: _,
+        feedback: _,
+        should_quit: _,
+        change_idx: _,
+        view_rows: _,
+        recording: _,
+        app_tx: _,
+        lsp_state: _,
+        macros: _,
+        last_macro: _,
+        block_insert_state: _,
+        macro_depth: _,
+        picker_source: _,
+        picker_ranking: _,
+        analysis: _,
+        terminals: _,
+        resolution: _,
+        cwd: _,
+        workspaces: _,
+        changes: _,
+        review: _,
+        collection_build: _,
+        mru: _,
+        previews: _,
+        git: _,
+        preview_tx: _,
+        preview_rx: _,
+        preview_loads: _,
+        preview_watchdog: _,
+        preview_cache_order: _,
+        blame_card: _,
+        blame_gutters: _,
+        generation: _,
+        git_tx: _,
+        git_rx: _,
+        clipboard_write: _,
+        clipboard_out: _,
+        needs_repaint: _,
+        frame_stamp: _,
+        view_generation: _,
+        prepared: _,
+        admissions: _,
+        clipboard: _,
+        lsp_servers: _,
+        diags: _,
+        pending_diags: _,
+        hover_card: _,
+        shell_tx: _,
+        shell_rx: _,
+        shell_focus: _,
+        shell_requests: _,
+        config: _,
+        state_dir: _,
+        session_policy: _,
+        recovery: _,
+        dot: _,
+        insert_keys: _,
+        recording_insert: _,
+        insert_replay: _,
+        last_insert_replay: _,
+        insert_count: _,
+        insert_open: _,
+        frame_draw: _,
+    } = editor;
+    let active = *active_pane;
+    // Vim: a mark goes with its line. A deletion that starts in
+    // column 1 and ends in column 1 took the mark's line with it. Each
+    // edit is judged in the coordinates it addressed (its own start
+    // point, the mark followed through the edits before it), so a batch
+    // of several edits decides like the same edits made one by one.
+    marks.retain(|_, (owner, position)| {
+        if *owner != id {
+            return true;
+        }
+        let mut at = *position;
         for edit in edits {
-            for place in last_visual
-                .iter_mut()
-                .filter(|last| last.document == id)
-                .flat_map(|last| [&mut last.anchor, &mut last.head])
-                .chain(
-                    last_insert_pos
-                        .iter_mut()
-                        .filter(|(document, _)| *document == id)
-                        .map(|(_, at)| at),
-                )
+            if edit.starts_line
+                && edit.whole_lines
+                && edit.new_end == edit.start
+                && edit.start <= at
+                && at < edit.old_end
             {
-                place.through_edit(edit.old_row, edit.new_row, edit.opens_lines);
+                return false;
+            }
+            at = position_through(at, &[edit.extent()]);
+        }
+        *position = at;
+        true
+    });
+    // `gv` and `gi` remember rows of one document; their lines follow
+    // lines inserted and deleted in it as in Vim.
+    for edit in edits {
+        for place in last_visual
+            .iter_mut()
+            .filter(|last| last.document == id)
+            .flat_map(|last| [&mut last.anchor, &mut last.head])
+            .chain(
+                last_insert_pos
+                    .iter_mut()
+                    .filter(|(document, _)| *document == id)
+                    .map(|(_, at)| at),
+            )
+        {
+            place.through_edit(edit.old_row, edit.new_row, edit.opens_lines);
+        }
+    }
+    for (index, pane) in panes.iter_mut().enumerate() {
+        if pane.doc == id && (map_active || index != active) {
+            pane.sels.map_positions(map);
+        }
+    }
+    // a parked pane is an inactive one
+    for pane in tabs.panes_mut() {
+        if pane.doc == id {
+            pane.sels.map_positions(map);
+        }
+    }
+    for collection in collections.values_mut() {
+        let writing = collection.writing;
+        for excerpt in &mut collection.excerpts {
+            if excerpt.source != id {
+                continue;
+            }
+            for anchor in &mut excerpt.hit_anchors {
+                *anchor = map(*anchor);
+            }
+            // Spans and matches are decided per edit, in the
+            // coordinates that edit addressed. An excerpt is whole
+            // source lines, so its end is column 1 of the line below:
+            // an edit there belongs to that line (0108 B4) — unless the
+            // view wrote it through this excerpt (a line opened, typed
+            // or restored by undo at the excerpt's end), or the end is
+            // in mid-line (a last line without a newline goes on).
+            for edit in edits {
+                (excerpt.start, excerpt.end) = strop_kernel::editmap::map_span(
+                    excerpt.start,
+                    excerpt.end,
+                    edit.start,
+                    edit.old_end,
+                    edit.new_end,
+                    writing || !edit.starts_line,
+                );
+                let map = |offset| position_through(offset, &[edit.extent()]);
+                excerpt.matches.retain_mut(|(start, length)| {
+                    let finish = start.saturating_add(*length);
+                    if edit.start < finish && edit.old_end > *start {
+                        return false;
+                    }
+                    let mapped = map(*start);
+                    *length = map(finish).saturating_sub(mapped);
+                    *start = mapped;
+                    true
+                });
             }
         }
-        for (index, pane) in panes.iter_mut().enumerate() {
-            if pane.doc == id && (map_active || index != active) {
-                pane.sels.map_positions(map);
-            }
-        }
-        // a parked pane is an inactive one
-        for pane in tabs.panes_mut() {
-            if pane.doc == id {
-                pane.sels.map_positions(map);
-            }
-        }
-        for collection in collections.values_mut() {
-            let writing = collection.writing;
-            for excerpt in &mut collection.excerpts {
-                if excerpt.source != id {
-                    continue;
-                }
-                for anchor in &mut excerpt.hit_anchors {
-                    *anchor = map(*anchor);
-                }
-                // Spans and matches are decided per edit, in the
-                // coordinates that edit addressed. An excerpt is whole
-                // source lines, so its end is column 1 of the line below:
-                // an edit there belongs to that line (0108 B4) — unless the
-                // view wrote it through this excerpt (a line opened, typed
-                // or restored by undo at the excerpt's end), or the end is
-                // in mid-line (a last line without a newline goes on).
-                for edit in edits {
-                    (excerpt.start, excerpt.end) = strop_kernel::editmap::map_span(
-                        excerpt.start,
-                        excerpt.end,
-                        edit.start,
-                        edit.old_end,
-                        edit.new_end,
-                        writing || !edit.starts_line,
-                    );
-                    let map = |offset| position_through(offset, &[edit.extent()]);
-                    excerpt.matches.retain_mut(|(start, length)| {
-                        let finish = start.saturating_add(*length);
-                        if edit.start < finish && edit.old_end > *start {
-                            return false;
-                        }
-                        let mapped = map(*start);
-                        *length = map(finish).saturating_sub(mapped);
-                        *start = mapped;
-                        true
-                    });
-                }
-            }
-        }
-        // `:g` lines still to visit: a `LineSet`.
-        if let Some(document) = docs.get(id) {
-            let marked: Vec<(usize, usize, usize, bool)> = edits
-                .iter()
-                .map(|edit| (edit.start, edit.old_end, edit.new_end, edit.ends_in_break))
-                .collect();
-            cmdline.ex.marked.map_edits(id, &marked, &document.buf);
-        }
+    }
+    // `:g` lines still to visit: a `LineSet`.
+    if let Some(document) = docs.get(id) {
+        let marked: Vec<(usize, usize, usize, bool)> = edits
+            .iter()
+            .map(|edit| (edit.start, edit.old_end, edit.new_end, edit.ends_in_break))
+            .collect();
+        cmdline.ex.marked.map_edits(id, &marked, &document.buf);
     }
 }
 

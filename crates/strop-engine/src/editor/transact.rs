@@ -199,7 +199,7 @@ impl super::Editor {
             return;
         }
         let applied = super::holders::Applied::of(&document.buf, &journal);
-        self.remap(id, &applied, map_active, &position_through);
+        super::holders::remap(self, id, &applied, map_active, &position_through);
         let Some(document) = self.docs.get_mut(id) else {
             return;
         };
