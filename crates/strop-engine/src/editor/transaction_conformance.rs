@@ -50,9 +50,11 @@ macro_rules! must {
 
 mod batch;
 mod service;
+mod spine;
 mod traces;
 use batch::{gen_batch_stream, run_batch_stream, BatchOp};
 use service::{gen_service_stream, run_service_stream, ServiceOp};
+use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
 
 // ---- deterministic randomness ---------------------------------------------
 
@@ -304,6 +306,13 @@ pub fn replay(recipe: &str) {
                 panic!("replay seed {seed}: {message}");
             }
         }
+        "spine" => {
+            let ops: Vec<SpineOp> =
+                serde_json::from_value(value["ops"].clone()).expect("witness spine ops");
+            if let Some(message) = run_spine_stream(seed, &ops) {
+                panic!("replay seed {seed}: {message}");
+            }
+        }
         other => panic!("unknown witness harness: {other}"),
     }
 }
@@ -353,6 +362,43 @@ fn service_oracle_generated_streams_match_the_contract() {
     }
 }
 
+/// `Editor::transact` against a `String`, a revision and two stacks: batches, history moves,
+/// stale bases and mismatched origins (#497). A fixed set of seeds in the unit lane;
+/// `STROP_SPINE_SEEDS=n` runs seeds 1..=n.
+#[test]
+fn spine_oracle_generated_streams_match_the_contract() {
+    let seeds: Vec<u64> = match std::env::var("STROP_SPINE_SEEDS")
+        .ok()
+        .and_then(|count| count.parse::<u64>().ok())
+    {
+        Some(count) => (1..=count).collect(),
+        None => vec![1, 2, 3, 7, 42, 1337, 99991, 2024, 31337, 65537],
+    };
+    for seed in seeds {
+        let ops = gen_spine_stream(seed, 100);
+        if let Some(message) = run_spine_stream(seed, &ops) {
+            let run = |ops: &[SpineOp]| run_spine_stream(seed, ops);
+            let minimal = shrink(&ops, &run);
+            panic!(
+                "spine oracle diverged (seed {seed}): {message}\n\
+                 minimal ops: {minimal:?}\n\
+                 REPLAY: {}",
+                witness("spine", seed, &minimal)
+            );
+        }
+    }
+}
+
+/// `u`, edit, `:undo N` to an ancestor, `Ctrl-R`: the ordinary sequence that leaves redo
+/// following the branch the jump came from.
+#[test]
+fn a_redo_after_a_jump_to_an_ancestor_follows_the_branch_it_left() {
+    let ops = branch_jump_redo_ops();
+    for seed in [1u64, 2, 3] {
+        assert_eq!(run_spine_stream(seed, &ops), None, "seed {seed}");
+    }
+}
+
 #[test]
 fn replay_witnesses_roundtrip() {
     // a printed witness must deserialize and re-execute clean — the
@@ -361,6 +407,8 @@ fn replay_witnesses_roundtrip() {
     replay(&witness("batch", 42, &ops));
     let ops = gen_service_stream(42, 24);
     replay(&witness("service", 42, &ops));
+    let ops = gen_spine_stream(42, 24);
+    replay(&witness("spine", 42, &ops));
 }
 
 #[test]

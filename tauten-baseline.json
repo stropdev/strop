@@ -9212,14 +9212,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/buffer.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/buffer/chrome.rs",
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",

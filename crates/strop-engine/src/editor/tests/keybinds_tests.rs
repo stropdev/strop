@@ -271,7 +271,7 @@ fn grep_respawns_reach_the_production_event_source() {
             cwd: e.cwd.clone(),
         },
     };
-    e.handle_app_event(crate::editor::events::Completion::Picker(
+    e.handle_app_event(crate::editor::events::Completion::Stream(
         crate::editor::picker::PickerEvent {
             ticket: stale,
             msg: strop_picker::PickerMsg::Items(

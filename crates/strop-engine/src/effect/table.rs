@@ -108,6 +108,18 @@ impl TicketTable {
         })
     }
 
+    /// A stream's chunk for `id`. A chunk for a ticket that is not open
+    /// (ended, or never issued) or that the reducer cancelled is dropped and
+    /// counted, like an outcome for a ticket not in the table. The cancelled
+    /// ticket still ends on its `Finished`. `true` when the chunk may be applied.
+    pub fn chunk(&mut self, id: TicketId) -> bool {
+        let live = self.open.get(&id).is_some_and(|entry| !entry.cancelled);
+        if !live {
+            self.unknown = self.unknown.saturating_add(1);
+        }
+        live
+    }
+
     /// "Is anything pending" is "is the table not empty" (SCHED-6).
     pub fn pending(&self) -> bool {
         !self.open.is_empty()

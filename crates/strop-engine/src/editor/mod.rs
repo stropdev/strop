@@ -64,7 +64,7 @@ mod occurrence;
 mod occurrence_tests;
 pub mod paint_view;
 mod panes;
-mod picker;
+pub(crate) mod picker;
 pub mod prepare;
 mod privacy;
 pub mod recovery;
