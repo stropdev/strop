@@ -5,6 +5,7 @@
 #![deny(unreachable_pub)]
 
 pub mod geometry;
+pub mod git;
 pub mod hunks;
 pub mod pane;
 pub mod picker;
