@@ -341,7 +341,7 @@ fn disk_blame_delivery_rejects_a_newly_dirty_buffer() {
     let ticket = e.blame_gutters[&doc].request.clone().unwrap();
     let card = e.card_request.clone().unwrap();
     // Losing the saved reference need not change the text revision.
-    e.test_buf_mut(doc).mark_dirty();
+    e.doc_mut(doc).test_buf_mut().mark_dirty();
     e.handle_git_job(GitJob::Gutter(Completion {
         ticket,
         outcome: Outcome::Success(vec![blame_line("aa"), blame_line("bb")]),

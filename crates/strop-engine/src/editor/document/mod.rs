@@ -379,16 +379,6 @@ impl Editor {
         self.docs.try_insert(document)
     }
 
-    /// Tests: a document's buffer, to set up text the engine would not
-    /// produce by itself.
-    #[cfg(test)]
-    pub(crate) fn test_buf_mut(&mut self, id: strop_core::id::DocumentId) -> &mut Buffer {
-        match self.docs.get_mut(id) {
-            Some(document) => &mut document.buf,
-            None => panic!("test_buf_mut on a closed document"),
-        }
-    }
-
     pub(crate) fn doc_mut(
         &mut self,
         id: strop_core::id::DocumentId,
