@@ -392,3 +392,16 @@ fn incremental_syntax_equals_fresh_parse() {
         );
     }
 }
+
+#[test]
+fn a_mark_inside_a_deleted_word_collapses_to_its_start_and_is_not_removed() {
+    // POS-5: only a wholly deleted line removes a mark; `0dw` takes the start
+    // of a line and leaves the rest of it. (Neovim keeps the column instead,
+    // so this is an engine case, not a comparison case.)
+    let mut e = Editor::new(Buffer::from_text("alpha beta\ngamma\n"));
+    e.feed_text("ll");
+    e.feed_text("gma");
+    e.feed_text("0dw");
+    e.feed_text("gg`ax");
+    assert_eq!(e.buf().text().to_string(), "eta\ngamma\n");
+}
