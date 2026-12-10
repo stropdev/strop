@@ -539,10 +539,10 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
     assert_eq!(editor.picker().unwrap().picker.selected, 20);
 }
 
-/// The frame's focus facts decide the layer bounds and the caret fade from a
+/// The frame's focus facts decide the layer bounds and the caret from a
 /// hand-built `View`: no `Editor` is built.
 #[test]
-fn the_focus_facts_place_the_layers_and_fade_the_caret_without_an_editor() {
+fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
     use ratatui::backend::TestBackend;
     use ratatui::layout::Rect;
     use ratatui::Terminal;
@@ -591,12 +591,11 @@ fn the_focus_facts_place_the_layers_and_fade_the_caret_without_an_editor() {
         },
         has_panes: true,
     };
-    let t = crate::tokens();
     let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
     let mut cursor = None;
     let mut at = None;
     terminal
-        .draw(|frame| at = crate::place_buffer_cursor(&view, &t, frame, &mut cursor))
+        .draw(|frame| at = crate::place_buffer_cursor(&view, frame, &mut cursor))
         .unwrap();
     assert_eq!(at, Some((3, 2)));
     // the native cursor goes where the caret cell is

@@ -10,7 +10,7 @@ use crate::{
         self,
         events::{Notice, Request},
         frontend::{self, Delivery, Driver, HostOutputs, Step, Stepped},
-        Editor, InputOwner, Mode,
+        Editor,
     },
     frame_capture,
 };
