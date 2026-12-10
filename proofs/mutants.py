@@ -261,7 +261,8 @@ MUTANTS = (
            "                    new_len: 0,\n                };\n",
            "                run.old_len = run.old_len.saturating_add(1);\n"
            "                run.new_len = run.new_len.saturating_add(1);\n",
-           ("Strop.Kernel.runs_loop_spec", "Strop.Kernel.runs_spec")),
+           ("Strop.Kernel.runs_loop_spec", "Strop.Kernel.runs_spec", "Strop.Kernel.runs_loop_total",
+            "Strop.Kernel.runs_total")),
     # a region's new start is the counter at the end of its run: a pure
     # deletion lands after the hunk's trailing context (the v0.77 `changed_region`)
     Mutant("lines-runs-deletion-at-hunk-end", "lines.rs",
@@ -689,7 +690,7 @@ PAIRED = (
     Mutant("span-start-right-affine", "editmap.rs",
            "    let mapped_start = if start <= s {",
            "    let mapped_start = if start < s {",
-           ("Strop.Kernel.map_span_spec",)),
+           ("Strop.Kernel.map_span_spec", "Strop.Kernel.map_span_total")),
     # a range starting exactly where the kept one ends does not overlap it
     Mutant("keep-touching-dropped", "editmap.rs",
            "        if range.0 >= reach {",
@@ -743,7 +744,7 @@ PAIRED = (
     Mutant("cover-drops-merged", "intervals.rs",
            "    out.push((low, high));\n",
            "",
-           ("Strop.Kernel.cover_merge_spec", "Strop.Kernel.cover_spec")),
+           ("Strop.Kernel.cover_merge_spec", "Strop.Kernel.cover_spec", "Strop.Kernel.cover_total")),
     # K2: an interval touching the window merges with it
     Mutant("cover-touching-kept-apart", "intervals.rs",
            "        } else if interval.0 <= last {",
@@ -768,7 +769,7 @@ PAIRED = (
     Mutant("clip-unclamped", "intervals.rs",
            "        let high = least(span.1, last);",
            "        let high = span.1;",
-           ("Strop.Kernel.clip_loop_spec", "Strop.Kernel.clip_spec")),
+           ("Strop.Kernel.clip_loop_spec", "Strop.Kernel.clip_spec", "Strop.Kernel.clip_total")),
     # a region's new start taken at the end of its run, with the model updated
     # to match: the regions stop lining up on both sides, so a hunk is no diff
     Mutant("lines-runs-new-start-at-run-end", "lines.rs",
