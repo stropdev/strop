@@ -272,7 +272,7 @@ fn committed_rename_retires_completion_candidates_for_the_old_name() {
     editor.feed_text(":e orig");
     let prompt = editor.cmdline.text().to_string();
     let ticket = Ticket {
-        request: editor.worker_ids.allocate().unwrap(),
+        request: editor.scheduler.ids.allocate().unwrap(),
         key: RemoteCompletionKey {
             focus: editor.focus_epoch,
             document,
