@@ -1,8 +1,7 @@
 //! Real terminal lifecycle and event loop. No alternate-screen writes escape
 //! this boundary; the trace writer owns a different, private file.
 use crate::editor::{
-    self,
-    frontend::{CursorShape, CursorStyle, Delivery, Driver, HostOutputs, Step, Stepped},
+    frontend::{CursorShape, CursorStyle, HostOutputs},
     Editor,
 };
 use crossterm::event::{
@@ -14,6 +13,7 @@ use crossterm::terminal::{
 };
 use std::io::{self, Write};
 use std::time::Instant;
+use strop_server::{Session, Step, Turn};
 mod decode;
 mod mouse;
 pub mod present;
@@ -49,7 +49,7 @@ impl Drop for TerminalLease {
     }
 }
 
-pub fn run(mut editor: Editor) -> io::Result<()> {
+pub fn run(editor: Editor) -> io::Result<()> {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
@@ -79,62 +79,54 @@ pub fn run(mut editor: Editor) -> io::Result<()> {
         )
     );
     let mut effects = TerminalEffects::default();
-    let mut host = editor.host_outputs();
+    let (mut session, requests) = Session::live(editor);
+    let mut host = session.host_outputs();
     capture_mouse(&mut output, host.mouse_capture, &mut effects.captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
-    let (sender, receiver) = editor::events::channel();
-    let (input_sender, input_receiver) = editor::events::channel();
-    editor.connect_events(sender.clone());
-    if let Some(sink) = editor.stdin_sink().filter(|_| editor.stdin_streaming()) {
+    if let Some(sink) = session.stdin_sink() {
         reader::spawn_stdin(sink);
     }
-    reader::spawn(input_sender.into_requests(), editor.interrupt())?;
-    editor.trace_state();
-    let mut driver = Driver::new(receiver, Some(input_receiver));
+    reader::spawn(requests, session.interrupt())?;
     while !host.quit {
-        let Stepped { step, host: last } = run_turn(
-            &mut driver,
-            &mut editor,
+        let Turn { step, host: last } = run_turn(
+            &mut session,
             terminal.backend_mut(),
             &mut effects,
             Instant::now,
         )?;
         host = last;
-        if host.quit {
+        if host.quit || step == Step::InputClosed {
             break;
         }
-        if let Some(frame) = driver.frame_due(&editor, Instant::now()) {
-            effects.paint(&mut editor, &mut terminal, host.cursor_style)?;
-            driver.painted(frame, Instant::now());
+        if let Some(frame) = session.frame_due(Instant::now()) {
+            effects.paint(&mut session, &mut terminal, host.cursor_style)?;
+            session.painted(frame, Instant::now());
         }
         if step == Step::Idle {
-            if let Some(woken) = driver.completion_wake(&mut editor, Delivery::Recorded)? {
+            let idle = session.idle(Instant::now())?;
+            if let Some(woken) = idle.woken {
                 event_output(terminal.backend_mut(), woken, &mut effects)?;
             }
-            // A retained unpark token closes the queue-empty/park race, and
-            // the last request sender's drop unparks too: sleep until the
-            // engine's next deadline, or until woken.
-            match driver.next_wake(&editor, Instant::now()) {
+            match idle.wait {
                 Some(wait) => std::thread::park_timeout(wait),
                 None => std::thread::park(),
             }
         }
     }
-    driver.shutdown(&mut editor)
+    session.shutdown()
 }
 
 #[derive(Default)]
 struct TerminalEffects {
     captured: bool,
     repaint: bool,
-    painter: strop_view::Painter,
     sent_shape: Option<std::mem::Discriminant<crossterm::cursor::SetCursorStyle>>,
 }
 
 impl TerminalEffects {
     fn paint<W: Write>(
         &mut self,
-        editor: &mut Editor,
+        session: &mut Session,
         terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
         cursor: CursorStyle,
     ) -> io::Result<()> {
@@ -143,7 +135,7 @@ impl TerminalEffects {
             cursor_escape(cursor),
             &mut self.sent_shape,
             std::mem::take(&mut self.repaint),
-            |frame| crate::frame_capture::draw(editor, &mut self.painter, frame, true),
+            |frame| session.draw(frame, true),
         )
     }
 }
@@ -161,18 +153,16 @@ fn cursor_escape(style: CursorStyle) -> crossterm::cursor::SetCursorStyle {
 }
 
 fn run_turn(
-    driver: &mut Driver,
-    editor: &mut Editor,
+    session: &mut Session,
     output: &mut impl Write,
     effects: &mut TerminalEffects,
     now: impl Fn() -> Instant,
-) -> io::Result<Stepped> {
-    let mut turn = driver.turn(now(), Delivery::Recorded);
+) -> io::Result<Turn> {
     loop {
-        let stepped = turn.step(editor, now())?;
-        event_output(output, stepped.host.clone(), effects)?;
-        if stepped.step != Step::Applied {
-            return Ok(stepped);
+        let turn = session.turn(now())?;
+        event_output(output, turn.host.clone(), effects)?;
+        if turn.step != Step::Applied {
+            return Ok(turn);
         }
     }
 }

@@ -1502,7 +1502,6 @@ version = "0.81.0"
 dependencies = [
  "crossterm",
  "libc",
- "loom",
  "mimalloc",
  "ratatui",
  "ropey",
@@ -1519,6 +1518,7 @@ dependencies = [
  "strop-paint",
  "strop-picker",
  "strop-remote",
+ "strop-server",
  "strop-syntax",
  "strop-terminal",
  "strop-trace",
@@ -1682,6 +1682,22 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "strop-server"
+version = "0.81.0"
+dependencies = [
+ "loom",
+ "ratatui",
+ "serde_json",
+ "strop-bridge",
+ "strop-core",
+ "strop-engine",
+ "strop-git",
+ "strop-terminal",
+ "strop-trace",
+ "strop-view",
 ]
 
 [[package]]

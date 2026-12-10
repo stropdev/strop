@@ -26,6 +26,7 @@ use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
 use crate::editor::{Editor, Surface};
 use crate::terminal::present;
+use strop_server::Delivery;
 
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
@@ -75,7 +76,7 @@ impl Live {
         editor.set_state_dir(None);
         let mut drive = Drive::new(editor, COLUMNS, ROWS)?;
         drive
-            .editor
+            .editor_mut()
             .request_open(root.join(file), OpenIntent::Switch { readonly: false });
         drive.settle(SETTLE)?;
         drive.wait_until(SETTLE, |editor| editor.git().is_some())?;
@@ -106,13 +107,13 @@ impl Live {
     }
 
     fn frame(&mut self) -> io::Result<()> {
-        let (editor, painter) = (&mut self.drive.editor, &mut self.drive.painter);
+        let session = &mut self.drive.session;
         present::present(
             &mut self.terminal,
             SetCursorStyle::SteadyBlock,
             &mut self.sent,
             false,
-            |frame| crate::frame_capture::draw(editor, painter, frame, false),
+            |frame| session.draw(frame, false),
         )
     }
 
@@ -182,7 +183,7 @@ fn repository(fixture: &Fixture) -> io::Result<()> {
 
 /// A scenario that measured some other screen would report a lie.
 fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result<()> {
-    if shown(&live.drive.editor) {
+    if shown(live.drive.editor()) {
         Ok(())
     } else {
         Err(io::Error::other(format!("the {name} view did not open")))
@@ -203,9 +204,8 @@ pub(super) fn run() -> io::Result<()> {
     for i in 0..FRAMES {
         let c = (b'a' + (i % 26) as u8) as char;
         insert.try_time(|| {
-            live.drive
-                .editor
-                .handle_app_event(Request::key(Key::Char(c)));
+            Delivery::ReducerOnly
+                .apply(live.drive.editor_mut(), Request::key(Key::Char(c)).into())?;
             live.drive.drain()?;
             live.frame()
         })?;
