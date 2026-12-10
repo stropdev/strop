@@ -1502,7 +1502,6 @@ version = "0.81.0"
 dependencies = [
  "crossterm",
  "libc",
- "loom",
  "mimalloc",
  "ratatui",
  "ropey",
@@ -1679,6 +1678,7 @@ dependencies = [
 name = "strop-server"
 version = "0.81.0"
 dependencies = [
+ "loom",
  "ratatui",
  "serde_json",
  "strop-bridge",
