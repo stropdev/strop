@@ -166,23 +166,12 @@ impl Buffer {
 
     /// All replacements refer to one pre-edit snapshot. Validate the whole batch
     /// before opening history or touching text; reversed application preserves coordinates.
-    pub fn prepare_replacements(
+    /// The batch rules every origin shares: no-ops dropped, ranges valid,
+    /// sorted, strictly ascending and non-overlapping.
+    fn admitted_batch(
         &self,
-        base: BufferRevision,
         mut replacements: Vec<Replacement>,
-    ) -> Result<PreparedReplacements, EditError> {
-        // The verified admission decision (0057 VF18, crate::mutguard):
-        // readonly refuses first, then a stale base.
-        match crate::mutguard::classify_edit(self.readonly, base.get(), self.revision().get()) {
-            crate::mutguard::EditAdmission::Admitted => {}
-            crate::mutguard::EditAdmission::Readonly => return Err(EditError::ReadOnly),
-            crate::mutguard::EditAdmission::Stale => {
-                return Err(EditError::StaleRevision {
-                    expected: base,
-                    found: self.revision(),
-                });
-            }
-        }
+    ) -> Result<Vec<Replacement>, EditError> {
         replacements.retain(|edit| !edit.range.is_empty() || !edit.text.is_empty());
         for edit in &replacements {
             self.validate_range(edit.range)?;
@@ -206,6 +195,27 @@ impl Buffer {
             BatchRefusal::OutOfBounds => EditError::InvalidRange,
             BatchRefusal::Unsorted => unsorted_batch(),
         })?;
+        Ok(replacements)
+    }
+
+    pub fn prepare_replacements(
+        &self,
+        base: BufferRevision,
+        replacements: Vec<Replacement>,
+    ) -> Result<PreparedReplacements, EditError> {
+        // The verified admission decision (0057 VF18, crate::mutguard):
+        // readonly refuses first, then a stale base.
+        match crate::mutguard::classify_edit(self.readonly, base.get(), self.revision().get()) {
+            crate::mutguard::EditAdmission::Admitted => {}
+            crate::mutguard::EditAdmission::Readonly => return Err(EditError::ReadOnly),
+            crate::mutguard::EditAdmission::Stale => {
+                return Err(EditError::StaleRevision {
+                    expected: base,
+                    found: self.revision(),
+                });
+            }
+        }
+        let replacements = self.admitted_batch(replacements)?;
         self.epoch
             .checked_add(replacements.len() as u64)
             .ok_or(EditError::RevisionExhausted)?;
@@ -248,6 +258,33 @@ impl Buffer {
         }
         if !undo_open {
             self.history.commit_unless_stepping();
+        }
+        Ok(self.revision())
+    }
+
+    /// A batch of text the editor owns (a generated surface, a view
+    /// splice): readonly documents accept it, nothing is recorded in
+    /// history and the buffer is not dirtied. The base revision is still
+    /// checked. Returns the new revision.
+    pub fn apply_generated(
+        &mut self,
+        base: BufferRevision,
+        replacements: Vec<Replacement>,
+    ) -> Result<BufferRevision, EditError> {
+        if base != self.revision() {
+            return Err(EditError::StaleRevision {
+                expected: base,
+                found: self.revision(),
+            });
+        }
+        let replacements = self.admitted_batch(replacements)?;
+        self.epoch
+            .checked_add(
+                u64::try_from(replacements.len()).map_err(|_| EditError::RevisionExhausted)?,
+            )
+            .ok_or(EditError::RevisionExhausted)?;
+        for replacement in replacements.into_iter().rev() {
+            self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::System);
         }
         Ok(self.revision())
     }
