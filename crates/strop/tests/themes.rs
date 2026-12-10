@@ -43,8 +43,7 @@ fn capture(root: &Path, script: &str, flag: Option<&str>) -> (String, Vec<Value>
     command.args([
         "headless",
         "steps.keys",
-        "--log-file",
-        "trace.jsonl",
+        "--log=trace.jsonl",
         "--log-content",
     ]);
     if let Some(theme) = flag {

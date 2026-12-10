@@ -13,7 +13,7 @@ fn column_and_yank_use_the_documents_tab_stops_even_when_readonly() {
         let mut e = editor("a\tbc\n");
         e.feed_text(":tab-size 6<cr>");
         if readonly {
-            e.feed_text(":set ro<cr>");
+            e.feed_text(":view<cr>");
         }
         e.feed_text("5|");
         assert_eq!(e.head(), 1, "cell five is inside the tab");

@@ -1,7 +1,9 @@
 //! A single attached painted-grid client. All editor changes, including a
 //! failed host-effect notice, cross the same tape boundary as the TUI.
 mod clipboard;
+mod handoff;
 mod input;
+mod seam;
 mod transport;
 use crate::{
     editor::{

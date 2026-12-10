@@ -120,9 +120,9 @@ impl Fixture {
             output.status.success(),
             "{}\nrecorded trace: {}",
             String::from_utf8_lossy(&output.stderr),
-            args.windows(2)
-                .find(|pair| pair[0].as_os_str() == OsStr::new("--log-file"))
-                .and_then(|pair| std::fs::read_to_string(&pair[1]).ok())
+            args.iter()
+                .find_map(|arg| arg.to_str()?.strip_prefix("--log="))
+                .and_then(|path| std::fs::read_to_string(path).ok())
                 .unwrap_or_default()
         );
         String::from_utf8(output.stdout).unwrap()
@@ -179,8 +179,7 @@ fn openssh_reads_native_names_and_replay_needs_no_ssh() {
         "headless".into(),
         steps.into(),
         target.into(),
-        "--log-file".into(),
-        trace.clone().into(),
+        format!("--log={}", trace.display()).into(),
         "--log-content".into(),
     ]);
     let states = states(&output);

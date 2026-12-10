@@ -270,11 +270,10 @@ binds that strop does not (**Missing**) or uses differently (**Reassigned**).
   the last jump left from), `'.` and `'^`. Marks move with the text; a mark
   on a deleted line is gone. `j` and `k` keep the column through shorter
   lines.
-- **The match prefix `m`** (as in Helix): `mm` jumps to the matching
-  bracket (as `%`); `ms` adds a pair around a motion (`msiw(`), around the
-  line's text (`mss"`) or, in Visual, around the selection; `mr("` replaces
-  a pair and `md(` deletes one; `mi` / `ma` select inside / around an object
-  (`mi(` is `vi(`). Pairs are `( ) b`, `[ ] r`, `{ } B`, `< > a` and the
+- **The match prefix `m`** (as in Helix): `ms` adds a pair around a motion
+  (`msiw(`), around the line's text (`mss"`) or, in Visual, around the
+  selection; `mr("` replaces a pair and `md(` deletes one (`%` jumps to the
+  matching bracket, `vi(` selects inside one). Pairs are `( ) b`, `[ ] r`, `{ } B`, `< > a` and the
   three quotes; other punctuation wraps with itself (`msiw*`). The card at
   the bottom lists what each pending key takes.
 - **Text objects**: `iw aw iW aW`, `ip ap`, `i( a(` (also `ib`), `i[ a[`,
@@ -382,8 +381,8 @@ system clipboard as well, so the terminal's own paste (Ctrl-Shift-V, or Ctrl-V
 in Windows Terminal) and other applications get what you yanked. Deletes and
 changes (`dd`, `x`, `cw`) and yanks into a named register do not touch the
 clipboard, so they never overwrite something you copied elsewhere. `"+` (and
-`"*`) is the clipboard by name: `"+y` / `Space y` copy to it, `"+p` /
-`Space p` / `Ctrl-R +` read it. `p` on its own reads the unnamed register, not
+`"*`) is the clipboard by name: `"+y` copies to it, `"+p` /
+`Ctrl-R +` read it. `p` on its own reads the unnamed register, not
 the clipboard. A yank over 1 MB stays in strop and says so; `"+y` sends it
 anyway.
 

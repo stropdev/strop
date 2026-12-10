@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "generated_by": "cargo tauten persisted",
+  "entries": [
+    {
+      "name": "session",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/session.rs::BufferState": "dcdacf55bcd1915e",
+        "item:crates/strop-engine/src/session.rs::HistoryState": "cbdd41cce260876e",
+        "item:crates/strop-engine/src/session.rs::JumpListState": "cb1f31867e2d843c",
+        "item:crates/strop-engine/src/session.rs::JumpState": "f4142c887d7e27a2",
+        "item:crates/strop-engine/src/session.rs::Session": "656315792650897d"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "6040a8f1591b5d15"
+        }
+      ]
+    },
+    {
+      "name": "trust",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/files.rs": "2c2613e1ddf903d3",
+        "item:crates/strop-engine/src/session/trust.rs::Stored": "6db190c6a0758eca"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "cc8c8c7e2af88269"
+        }
+      ]
+    },
+    {
+      "name": "recent-files",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/editor/picker/recent.rs::Entry": "c501cce4cf673d7c",
+        "item:crates/strop-engine/src/editor/picker/recent.rs::RecentFiles": "3959998e65c0a2dd",
+        "item:crates/strop-engine/src/session/recent.rs::Stored": "e3c849d6a9de2a6c"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "76aa4f5ad4a045ac"
+        }
+      ]
+    },
+    {
+      "name": "remote-destinations",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/session/remotes.rs::Stored": "06ea4c625d9c12b8"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "41cca160efdccaa9"
+        }
+      ]
+    },
+    {
+      "name": "recovery",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::Published": "8fa8fcb88b55d2cf",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord": "e6b2da4ac82d3119",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::StoredCohort": "90740dd32b1dfca6"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "e2be52af54a2e766"
+        }
+      ]
+    }
+  ]
+}

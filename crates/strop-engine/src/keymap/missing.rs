@@ -155,12 +155,6 @@ pub const REASSIGNED: &[Reassigned] = &[
     reassigned(Where::Normal, "space", "move right", "the leader"),
     reassigned(
         Where::Normal,
-        "Q",
-        "replay the last recorded register",
-        "plant a cursor that stays while motions move the main one; Esc ends planting (`@@` replays)",
-    ),
-    reassigned(
-        Where::Normal,
         "gd gD",
         "go to the local or global declaration by search",
         "language-server definition and declaration",
@@ -187,7 +181,7 @@ pub const REASSIGNED: &[Reassigned] = &[
         Where::Normal,
         "m",
         "set a mark",
-        "the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` the matching bracket, `mi` `ma` select inside and around); marks are set with `gm`",
+        "the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, the matching bracket is `%`, and objects are `vi` `va`); marks are set with `gm`",
     ),
     reassigned(
         Where::Normal,
@@ -199,7 +193,7 @@ pub const REASSIGNED: &[Reassigned] = &[
         Where::Visual,
         "m",
         "set a mark",
-        "the match prefix (`ms` wraps the selection, `mi` `ma` select an object); marks are set with `gm`",
+        "the match prefix (`ms` wraps the selection); marks are set with `gm`",
     ),
     reassigned(
         Where::Visual,

@@ -7,11 +7,12 @@ fn text(e: &Editor) -> String {
     e.observation().text
 }
 
-/// `Space c` then `msiw"`, `md"` or `mr"(` changed the first cursor only.
+/// A second cursor, then `msiw"`, `md"` or `mr"(` changed the first cursor only.
 #[test]
 fn surround_acts_at_every_cursor() {
     let mut e = Editor::new(Buffer::from_text("one x\ntwo y\n"));
-    e.feed_text(" cmsiw\"");
+    e.fixture_add_cursor_below();
+    e.feed_text("msiw\"");
     assert_eq!(text(&e), "\"one\" x\n\"two\" y\n");
     assert_eq!(e.observation().selections.len(), 2);
     e.feed_text("mr\"(");
@@ -27,10 +28,14 @@ fn surround_acts_at_every_cursor() {
 #[test]
 fn two_cursors_in_one_pair_change_it_once() {
     let mut e = Editor::new(Buffer::from_text("(a\nb)\n"));
-    e.feed_text("l cmd(");
+    e.feed_text("l");
+    e.fixture_add_cursor_below();
+    e.feed_text("md(");
     assert_eq!(text(&e), "a\nb\n");
     let mut e = Editor::new(Buffer::from_text("(a\nb)\n"));
-    e.feed_text("l cmr([");
+    e.feed_text("l");
+    e.fixture_add_cursor_below();
+    e.feed_text("mr([");
     assert_eq!(text(&e), "[a\nb]\n");
 }
 
@@ -110,7 +115,8 @@ fn the_painted_delimiters_are_the_edited_bytes() {
 #[test]
 fn ms_paints_what_it_will_wrap() {
     let mut e = Editor::new(Buffer::from_text("one x\ntwo y\n"));
-    e.feed_text(" cmsiw");
+    e.fixture_add_cursor_below();
+    e.feed_text("msiw");
     let (painted, _) = e.preview().unwrap().expect("the targets are painted");
     let spans: Vec<(usize, usize)> = painted
         .iter()

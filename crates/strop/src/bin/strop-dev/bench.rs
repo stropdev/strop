@@ -362,13 +362,13 @@ fn bench_nav_100k() -> io::Result<()> {
     find::within(&search, NAV_SEARCH)
 }
 
-/// 1k cursors: 999 stacked cursors, then one cascaded insert.
+/// 1k cursors: `gb` takes the next `foo` 999 times, then one cascaded insert.
 fn bench_cursors_1k() {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
     let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&lines));
     let mut add = Op::new("add_cursor");
     for _ in 0..999 {
-        add.time(|| e.feed_text(" c"));
+        add.time(|| e.feed_text("gb"));
     }
     let mut edit = Op::new("cascade_iZ");
     edit.time(|| {

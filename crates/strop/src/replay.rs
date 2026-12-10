@@ -8,11 +8,10 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 use strop_core::frontend_input::Key;
 
-/// Schemas the input extractor understands. Schema 2 adds the forensic
-/// `replay` substream and the terminal `trace_end` marker; schema 3 adds
-/// chunked oversize carriers, which input extraction skips — a chunked
-/// seed still refuses loudly as "no initial document snapshot".
-const EXTRACT_SCHEMAS: [u32; 3] = [1, 2, 3];
+/// The schema the input extractor understands (`strop_trace::SCHEMA_VERSION`).
+/// It has chunked oversize carriers, which input extraction skips — a
+/// chunked seed still refuses loudly as "no initial document snapshot".
+const EXTRACT_SCHEMA: u32 = strop_trace::SCHEMA_VERSION;
 
 pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     let source = io::BufReader::new(std::fs::File::open(path)?);
@@ -32,7 +31,7 @@ pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
         if !event["schema_version"]
             .as_u64()
             .and_then(|version| u32::try_from(version).ok())
-            .is_some_and(|version| EXTRACT_SCHEMAS.contains(&version))
+            .is_some_and(|version| version == EXTRACT_SCHEMA)
             || event["seq"] != expected_sequence
         {
             return Err(io::Error::other(
@@ -129,11 +128,7 @@ pub fn write_script(path: &Path, out: &mut dyn Write) -> io::Result<()> {
         return Err(io::Error::other("trace has no initial document snapshot"));
     }
     if !ended {
-        // Schema-1 traces ended with session_end only.
-        writeln!(
-            out,
-            "# Trace has no terminal marker (schema 1) or was truncated."
-        )?;
+        writeln!(out, "# Trace has no terminal marker: it was truncated.")?;
     }
     if !complete {
         writeln!(

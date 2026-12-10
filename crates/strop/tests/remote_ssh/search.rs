@@ -24,8 +24,7 @@ fn search_here_preserves_ssh_identity_through_preview_open_collection_and_replay
         "headless".into(),
         steps.into(),
         source.clone().into(),
-        "--log-file".into(),
-        trace.clone().into(),
+        format!("--log={}", trace.display()).into(),
         "--log-content".into(),
     ]);
     let observed = states(&output);

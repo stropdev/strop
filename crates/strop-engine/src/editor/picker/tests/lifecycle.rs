@@ -306,11 +306,21 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     let mut e = editor();
     e.app_tx = Some(tx.clone());
     e.open_picker(strop_picker::Listing::Files);
-    for _ in 0..crate::editor::events::MAX_SEMANTIC_EVENTS {
-        tx.send(crate::editor::events::Request::key(
+    // Fill the semantic lane. The source worker may already have queued
+    // events of its own, so fill until a send is refused rather than to an
+    // exact count (#601).
+    let mut queued = 0;
+    while tx
+        .send(crate::editor::events::Request::key(
             strop_core::frontend_input::Key::Char('x'),
         ))
-        .unwrap();
+        .is_ok()
+    {
+        queued += 1;
+        assert!(
+            queued <= crate::editor::events::MAX_SEMANTIC_EVENTS,
+            "the lane is bounded"
+        );
     }
     e.close_picker();
     // The source worker publishes Finished from its own thread after the
@@ -412,7 +422,9 @@ fn read_preview_types_every_miss() {
     // invalid UTF-8
     std::fs::write(dir.path().join("bin.bin"), [0xff, 0xfe, 0xfd]).unwrap();
     let bin = read_preview(&dir.path().join("bin.bin"), &token);
-    assert!(matches!(&bin, Outcome::Failed { failure, .. } if failure.kind == FailureKind::Io));
+    assert!(
+        matches!(&bin, Outcome::Failed { failure, .. } if failure.kind == FailureKind::Unavailable)
+    );
 
     let (cancelled, cancel) = strop_core::worker::CancelToken::standalone();
     cancel.cancel(CancelReason::Superseded);

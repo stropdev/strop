@@ -13,6 +13,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
+use strop_engine::editor::paint_view::View;
 use strop_engine::editor::{self, Editor, Mode};
 use strop_engine::keymap;
 
@@ -113,6 +114,7 @@ pub(crate) fn from_cells(cells: strop_engine::editor::prepare::CellRect) -> Rect
 /// ratatui cell buffer), never engine authority.
 pub(crate) fn render(
     editor: &Editor,
+    view: &View,
     scratch: &mut Scratch,
     frame: &mut Frame,
 ) -> Option<(u16, u16)> {
@@ -146,7 +148,7 @@ pub(crate) fn render(
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
         buffer::render_panes(editor, &t, scratch, frame, area, &mut cursor);
-        tabline::render(editor, &t, frame, area);
+        tabline::render(&view.tab_line, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
         render_welcome(editor, &t, frame);
@@ -196,7 +198,8 @@ pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Op
         columns: area.width,
         rows: area.height,
     });
-    render(editor, &mut painter.scratch, frame)
+    let view = View::of(editor);
+    render(editor, &view, &mut painter.scratch, frame)
 }
 
 /// What the painter keeps between frames, so a steady frame allocates

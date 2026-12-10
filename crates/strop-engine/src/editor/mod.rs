@@ -61,6 +61,7 @@ mod observation;
 mod occurrence;
 #[cfg(test)]
 mod occurrence_tests;
+pub mod paint_view;
 mod panes;
 mod permalink;
 mod picker;
@@ -579,11 +580,8 @@ impl Editor {
         self.run_input_action(|editor| {
             editor.feed_inner(key);
             // the set stays honest after every command (many-selections RFC
-            // §2); planting lives in Normal mode only (#354)
+            // §2)
             if !editor.docs.is_empty() {
-                if editor.mode != Mode::Normal && editor.selecting.planting.is_some() {
-                    selecting::end_planting(editor);
-                }
                 editor.merge_cursors();
             }
             editor.prepare_resolution_preview();

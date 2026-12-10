@@ -102,11 +102,13 @@ pub(crate) fn digest_descriptor(
     Ok(hash.finalize().into())
 }
 
+/// Opened without blocking, so a pipe is observed (and refused as not a
+/// regular file) instead of waiting for a writer.
 pub(crate) fn open_read(path: &Path) -> Result<std::fs::File, FsFailure> {
     use rustix::fs::{Mode, OFlags};
     rustix::fs::open(
         path,
-        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
         Mode::empty(),
     )
     .map(std::fs::File::from)

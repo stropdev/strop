@@ -1,12 +1,13 @@
-use super::{clipboard::Clipboard, input::Mirror};
+use super::{
+    clipboard::Clipboard,
+    handoff::{self, TrySend},
+    input::Mirror,
+    seam::{self, Arc, AtomicU64, Ordering, Thread},
+};
 use crate::editor::events::{Request, RequestSender};
 use std::{
     io::{self, BufReader, Read, Write},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        mpsc, Arc,
-    },
-    thread,
+    sync::mpsc,
     time::{Duration, Instant},
 };
 use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
@@ -49,24 +50,53 @@ pub(crate) fn negotiate(log: WireLog) -> io::Result<Transport> {
     Ok(Transport(input, log))
 }
 
+/// The newest frame acknowledgement the reader has seen, for the editor loop.
+/// The reader publishes with `fetch_max` and wakes the owner; the owner takes
+/// with `swap(0)`. Sequence numbers start at 1, so 0 means "none".
+#[derive(Clone)]
+pub(super) struct AckSlot {
+    seq: Arc<AtomicU64>,
+    owner: Thread,
+}
+impl AckSlot {
+    pub fn new() -> Self {
+        Self {
+            seq: Arc::new(AtomicU64::new(0)),
+            owner: seam::current(),
+        }
+    }
+    pub fn publish(&self, seq: u64) {
+        self.seq.fetch_max(seq, Ordering::Release);
+        self.owner.unpark();
+    }
+    pub fn take(&self) -> Option<u64> {
+        let seq = self.seq.swap(0, Ordering::Acquire);
+        (seq != 0).then_some(seq)
+    }
+}
+
 pub(super) struct Reader {
-    ack: Arc<AtomicU64>,
+    ack: AckSlot,
     error: mpsc::Receiver<io::Error>,
 }
 impl Reader {
     pub fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
         let log = transport.log();
-        let owner = thread::current();
+        Self::spawn(transport.0, log, input, clip)
+    }
+    fn spawn(
+        stream: impl Read + Send + 'static,
+        log: WireLog,
+        input: RequestSender,
+        clip: Clipboard,
+    ) -> io::Result<Self> {
         let (errors, error) = mpsc::channel();
-        let ack = Arc::new(AtomicU64::new(0));
+        let ack = AckSlot::new();
         let published = ack.clone();
-        thread::Builder::new()
+        seam::Builder::new()
             .name("strop-bridge-input".into())
             .spawn(move || {
-                let result = read_loop(transport.0, &log, &input, &clip, |seq| {
-                    published.fetch_max(seq, Ordering::Release);
-                    owner.unpark();
-                });
+                let result = read_loop(stream, &log, &input, &clip, |seq| published.publish(seq));
                 if let Err(e) = result.and(clip.close()) {
                     let _ = errors.send(e);
                 }
@@ -77,8 +107,7 @@ impl Reader {
         Ok(Self { ack, error })
     }
     pub fn take_ack(&self) -> Option<u64> {
-        let seq = self.ack.swap(0, Ordering::Acquire);
-        (seq != 0).then_some(seq)
+        self.ack.take()
     }
     pub fn error(&self) -> Option<io::Error> {
         self.error.try_recv().ok()
@@ -132,21 +161,28 @@ fn read_loop(
 type Batch = Vec<Vec<u8>>;
 pub(super) struct Writer {
     log: WireLog,
-    tx: mpsc::SyncSender<Batch>,
+    tx: handoff::Sender<Batch>,
     pending: Batch,
     done: mpsc::Receiver<io::Result<()>>,
 }
 impl Writer {
     pub fn start(log: WireLog) -> io::Result<Self> {
-        let (tx, rx) = mpsc::sync_channel::<Batch>(1);
+        Self::spawn(log, || io::stdout().lock())
+    }
+    /// The writer thread writes to the sink `open` makes on that thread.
+    fn spawn<W: Write>(
+        log: WireLog,
+        open: impl FnOnce() -> W + Send + 'static,
+    ) -> io::Result<Self> {
+        let (tx, rx) = handoff::slot::<Batch>();
         let (result, done) = mpsc::channel();
-        let owner = thread::current();
-        thread::Builder::new()
+        let owner = seam::current();
+        seam::Builder::new()
             .name("strop-bridge-output".into())
             .spawn(move || {
                 let run = || -> io::Result<()> {
-                    let mut out = io::stdout().lock();
-                    for batch in rx {
+                    let mut out = open();
+                    while let Some(batch) = rx.recv() {
                         owner.unpark();
                         for packet in batch {
                             out.write_all(&packet)?;
@@ -179,11 +215,11 @@ impl Writer {
         }
         match self.tx.try_send(std::mem::take(&mut self.pending)) {
             Ok(()) => Ok(true),
-            Err(mpsc::TrySendError::Full(batch)) => {
+            Err(TrySend::Full(batch)) => {
                 self.pending = batch;
                 Ok(false)
             }
-            Err(mpsc::TrySendError::Disconnected(_)) => Err(io::Error::new(
+            Err(TrySend::Disconnected) => Err(io::Error::new(
                 io::ErrorKind::BrokenPipe,
                 "bridge output disconnected",
             )),
@@ -200,11 +236,163 @@ impl Writer {
                     "bridge output did not drain",
                 ));
             }
-            thread::park_timeout(left);
+            seam::park_timeout(left);
         }
         drop(self.tx);
         self.done
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
             .map_err(io::Error::other)?
+    }
+}
+
+/// Loom campaigns (#516) over the real ack slot, reader loop and writer
+/// hand-off: no lost wake-up (a lost one is a loom deadlock), no lost or
+/// reordered acknowledgement, every queued batch written once, in order.
+#[cfg(all(test, strop_loom))]
+mod loom_tests {
+    use super::*;
+    use crate::editor::events::{channel, Event, TryRecvError};
+    use std::io::Cursor;
+    use strop_bridge::Client;
+
+    fn model(body: impl Fn() + Sync + Send + 'static) {
+        let mut builder = loom::model::Builder::new();
+        builder.preemption_bound = Some(3);
+        builder.check(body);
+    }
+
+    #[test]
+    fn loom_ack_slot_takes_are_increasing_and_the_last_is_never_lost() {
+        model(|| {
+            let slot = AckSlot::new();
+            let publisher = slot.clone();
+            let reader = loom::thread::spawn(move || {
+                for seq in 1..=3 {
+                    publisher.publish(seq);
+                }
+            });
+            let mut last = 0;
+            while last < 3 {
+                match slot.take() {
+                    Some(seq) => {
+                        assert!(
+                            seq > last,
+                            "acknowledgements never go back: {seq} after {last}"
+                        );
+                        last = seq;
+                    }
+                    // The reader's unpark is retained: no lost wake-up.
+                    None => loom::thread::park(),
+                }
+            }
+            reader.join().unwrap();
+            assert_eq!(
+                slot.take(),
+                None,
+                "a taken acknowledgement is not taken twice"
+            );
+        });
+    }
+
+    #[test]
+    fn loom_ack_slot_publish_wakes_the_parked_owner() {
+        model(|| {
+            let slot = AckSlot::new();
+            let publisher = slot.clone();
+            let reader = loom::thread::spawn(move || publisher.publish(7));
+            let seq = loop {
+                if let Some(seq) = slot.take() {
+                    break seq;
+                }
+                loom::thread::park();
+            };
+            assert_eq!(seq, 7);
+            reader.join().unwrap();
+        });
+    }
+
+    #[test]
+    fn loom_reader_publishes_acks_before_the_quit_intent() {
+        model(|| {
+            let mut wire = Vec::new();
+            for message in [
+                Client::FrameAck { seq: 1 },
+                Client::Resize { cols: 80, rows: 24 },
+                Client::FrameAck { seq: 2 },
+                Client::Close,
+            ] {
+                wire.extend(codec::encode(&message).unwrap());
+            }
+            let (input_tx, input) = channel();
+            let reader = Reader::spawn(
+                Cursor::new(wire),
+                WireLog::off(),
+                input_tx.into_requests(),
+                Clipboard::new(),
+            )
+            .unwrap();
+            let (mut last, mut resized) = (0, false);
+            loop {
+                if let Some(seq) = reader.take_ack() {
+                    assert!(seq > last, "acknowledgements never go back");
+                    last = seq;
+                }
+                match input.try_recv() {
+                    Ok(Event::Request(Request::Resize { .. })) => resized = true,
+                    Ok(Event::Request(Request::Quit)) => break,
+                    Ok(_) => panic!("unexpected event"),
+                    Err(TryRecvError::Empty) => loom::thread::yield_now(),
+                    Err(TryRecvError::Disconnected) => panic!("quit intent lost"),
+                }
+            }
+            if let Some(seq) = reader.take_ack() {
+                last = seq;
+            }
+            assert_eq!(
+                last, 2,
+                "the quit intent is ordered behind every acknowledgement"
+            );
+            assert!(resized, "accepted input precedes the quit intent");
+            assert!(reader.error().is_none());
+        });
+    }
+
+    struct Sink(Arc<seam::Mutex<Vec<u8>>>);
+    impl Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            seam::lock(&self.0).extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn loom_writer_wakes_the_owner_and_writes_every_batch_once_in_order() {
+        model(|| {
+            let sink = Arc::new(seam::Mutex::new(Vec::new()));
+            let mut writer = Writer::spawn(WireLog::off(), {
+                let sink = sink.clone();
+                move || Sink(sink)
+            })
+            .unwrap();
+            for byte in 1u8..=3 {
+                writer.pending.push(vec![byte]);
+                while !writer.flush().unwrap() {
+                    loom::thread::park(); // the writer unparks when the slot has room
+                }
+            }
+            let Writer { tx, done, .. } = writer;
+            drop(tx);
+            let stopped = loop {
+                if let Ok(result) = done.try_recv() {
+                    break result;
+                }
+                loom::thread::park();
+            };
+            stopped.unwrap();
+            assert_eq!(*seam::lock(&sink), [1, 2, 3]);
+        });
     }
 }

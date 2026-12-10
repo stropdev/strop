@@ -421,7 +421,7 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
                 },
             )
         } else {
-            match crate::editor::io::open_startup_file(path.clone()) {
+            match crate::editor::io::open_scoped_file(path.clone(), input.scope.root.clone()) {
                 Ok(buffer) => {
                     let canonical = buffer
                         .file_identity()

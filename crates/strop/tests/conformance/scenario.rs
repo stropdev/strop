@@ -374,7 +374,9 @@ impl Scenario {
         if let Some(open) = &self.open {
             command.arg(open);
         }
-        command.arg("--log-file").arg(&log).arg("--log-content");
+        let mut flag = std::ffi::OsString::from("--log=");
+        flag.push(&log);
+        command.arg(flag).arg("--log-content");
         let output = command.output().map_err(|e| e.to_string())?;
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         if !output.status.success() {

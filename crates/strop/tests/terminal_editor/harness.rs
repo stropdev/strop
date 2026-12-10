@@ -117,8 +117,7 @@ impl Tui {
             .stderr(Stdio::from(slave));
         if capture {
             command
-                .args(["--log-file"])
-                .arg(trace)
+                .arg(format!("--log={}", trace.display()))
                 .arg("--log-terminal-content");
         }
         command.args(args);

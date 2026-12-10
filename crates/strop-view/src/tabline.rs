@@ -11,11 +11,10 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_engine::editor::tabs;
+use strop_engine::editor::paint_view::TabLine;
 
 use super::clip::{clip_end, width};
 use super::style::Tokens;
-use crate::editor::Editor;
 use strop_kernel::tabline::{self as kernel, Fit, Label};
 
 /// One tab page as the row shows it.
@@ -111,39 +110,23 @@ pub(super) fn runs(tabs: &[Tab], current: usize, columns: usize) -> Vec<(String,
     runs
 }
 
-/// The last `/` component of a pane title's name; a folder keeps its `/`.
-fn last_component(label: &str) -> &str {
-    let trimmed = label.strip_suffix('/').unwrap_or(label);
-    trimmed
-        .rfind('/')
-        .map_or(label, |slash| &label[slash + 1..])
-}
-
-fn tab(editor: &Editor, index: usize) -> Option<Tab> {
-    let summary = tabs::summary(editor, index)?;
-    let document = editor.document(summary.document)?;
-    let root = document
-        .buf
-        .path
-        .as_deref()
-        .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
-        .unwrap_or(editor.cwd());
-    Some(Tab::new(
-        (index + 1).to_string(),
-        last_component(&document.label(root)).to_owned(),
-        summary.panes - 1,
-        summary.unsaved,
-    ))
-}
-
-pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) {
-    let count = tabs::count(editor);
-    if count < 2 || area.width == 0 || area.height == 0 {
+pub(super) fn render(line: &TabLine, t: &Tokens, frame: &mut Frame, area: Rect) {
+    if line.tabs.len() < 2 || area.width == 0 || area.height == 0 {
         return;
     }
-    let tabs: Vec<Tab> = (0..count).filter_map(|index| tab(editor, index)).collect();
-    let current = tabs::current(editor);
-    let spans: Vec<Span> = runs(&tabs, current, usize::from(area.width))
+    let tabs: Vec<Tab> = line
+        .tabs
+        .iter()
+        .map(|entry| {
+            Tab::new(
+                entry.number.to_string(),
+                entry.name.clone(),
+                entry.more,
+                entry.unsaved,
+            )
+        })
+        .collect();
+    let spans: Vec<Span> = runs(&tabs, line.current, usize::from(area.width))
         .into_iter()
         .map(|(text, part, here)| {
             let bg = if here { t.base } else { t.surface };

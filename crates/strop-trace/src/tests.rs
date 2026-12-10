@@ -297,8 +297,8 @@ fn oversize_record_marks_capture_incomplete() {
 #[test]
 fn reader_rejects_sequence_gaps_duplicates_and_trailing_records() {
     let rows = [
-        r#"{"schema_version":2,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
-        r#"{"schema_version":2,"seq":3,"elapsed_us":1,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":3,"elapsed_us":1,"event":"input","fields":{}}"#,
     ]
     .join("\n");
     let rows = rows + "\n";
@@ -306,17 +306,17 @@ fn reader_rejects_sequence_gaps_duplicates_and_trailing_records() {
     assert!(error.to_string().contains("sequence"));
 
     let rows = [
-        r#"{"schema_version":2,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
-        r#"{"schema_version":2,"seq":1,"elapsed_us":1,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":1,"elapsed_us":1,"event":"input","fields":{}}"#,
     ]
     .join("\n");
     let rows = rows + "\n";
     assert!(export::scan(rows.as_bytes(), |_| Ok(())).is_err());
 
     let rows = [
-        r#"{"schema_version":2,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
-        r#"{"schema_version":2,"seq":2,"elapsed_us":1,"event":"trace_end","fields":{"complete":true,"reason":"complete"}}"#,
-        r#"{"schema_version":2,"seq":3,"elapsed_us":2,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#,
+        r#"{"schema_version":3,"seq":2,"elapsed_us":1,"event":"trace_end","fields":{"complete":true,"reason":"complete"}}"#,
+        r#"{"schema_version":3,"seq":3,"elapsed_us":2,"event":"input","fields":{}}"#,
     ]
     .join("\n");
     let rows = rows + "\n";
@@ -324,14 +324,14 @@ fn reader_rejects_sequence_gaps_duplicates_and_trailing_records() {
 
     // A file with no terminal marker is not a finished trace.
     let rows =
-        [r#"{"schema_version":2,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#].join("\n");
+        [r#"{"schema_version":3,"seq":1,"elapsed_us":0,"event":"input","fields":{}}"#].join("\n");
     let rows = rows + "\n";
     assert!(!export::scan(rows.as_bytes(), |_| Ok(())).unwrap());
 
     // A physically truncated last line (no newline) is refused.
     let rows = concat!(
-        "{\"schema_version\":2,\"seq\":1,\"elapsed_us\":0,\"event\":\"input\",\"fields\":{}}\n",
-        "{\"schema_version\":2,\"seq\":2,\"elapsed_us\":1,\"event\":\"inp"
+        "{\"schema_version\":3,\"seq\":1,\"elapsed_us\":0,\"event\":\"input\",\"fields\":{}}\n",
+        "{\"schema_version\":3,\"seq\":2,\"elapsed_us\":1,\"event\":\"inp"
     );
     assert!(export::scan(rows.as_bytes(), |_| Ok(())).is_err());
 }
@@ -604,12 +604,12 @@ fn metadata_mode_never_writes_chunked_payloads() {
 }
 
 #[test]
-fn schema_two_traces_read_unchanged() {
+fn older_schemas_are_refused() {
     let rows = [
-        r#"{"schema_version":2,"seq":1,"elapsed_us":0,"event":"session_start","fields":{"full_content":true}}"#,
-        r#"{"schema_version":2,"seq":2,"elapsed_us":1,"event":"replay","fields":{"kind":"seed","value":{"documents":0}}}"#,
-        r#"{"schema_version":2,"seq":3,"elapsed_us":2,"event":"replay","fields":{"kind":"end"}}"#,
-        r#"{"schema_version":2,"seq":4,"elapsed_us":3,"event":"trace_end","fields":{"complete":true,"reason":"complete"}}"#,
+        r#"{"schema_version":3,"seq":1,"elapsed_us":0,"event":"session_start","fields":{"full_content":true}}"#,
+        r#"{"schema_version":3,"seq":2,"elapsed_us":1,"event":"replay","fields":{"kind":"seed","value":{"documents":0}}}"#,
+        r#"{"schema_version":3,"seq":3,"elapsed_us":2,"event":"replay","fields":{"kind":"end"}}"#,
+        r#"{"schema_version":3,"seq":4,"elapsed_us":3,"event":"trace_end","fields":{"complete":true,"reason":"complete"}}"#,
     ]
     .join("\n")
         + "\n";
@@ -617,12 +617,15 @@ fn schema_two_traces_read_unchanged() {
     let nodes = export::replay_nodes(rows.as_bytes()).unwrap();
     assert!(matches!(nodes.first(), Some(replay::Node::Seed { .. })));
     assert!(matches!(nodes.last(), Some(replay::Node::End)));
-    // A file mixing schema versions is refused, not guessed at.
+    // A file mixing schema versions is refused, not guessed at, and so is
+    // one written by an older version.
     let mixed = rows.replace(
-        r#""schema_version":2,"seq":4"#,
         r#""schema_version":3,"seq":4"#,
+        r#""schema_version":2,"seq":4"#,
     );
     assert!(export::scan(mixed.as_bytes(), |_| Ok(())).is_err());
+    let old = rows.replace(r#""schema_version":3"#, r#""schema_version":2"#);
+    assert!(export::scan(old.as_bytes(), |_| Ok(())).is_err());
 }
 
 #[test]

@@ -28,36 +28,6 @@ impl Default for LocalFs {
     }
 }
 
-fn io_failure(error: std::io::Error) -> FsFailure {
-    FsFailure::new(FsFailureKind::Io, error.to_string())
-}
-
-/// Bytes read from the file per system call while a rope is built.
-const READ_BUFFER: usize = 1 << 20;
-
-/// A reader that stops at the owner's cancellation: a large file's load
-/// ends at the next read, not after the whole file.
-struct Cancellable<'a, R> {
-    inner: R,
-    token: &'a CancelToken,
-}
-
-impl<R: std::io::Read> std::io::Read for Cancellable<'_, R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.token.is_cancelled() {
-            return Err(std::io::Error::other("cancelled"));
-        }
-        self.inner.read(buf)
-    }
-}
-
-fn cancelled(token: &CancelToken) -> Result<(), FsFailure> {
-    if token.is_cancelled() {
-        return Err(FsFailure::new(FsFailureKind::Cancelled, "cancelled"));
-    }
-    Ok(())
-}
-
 impl LocalFs {
     /// Each location's observation. A valid symlink reports its target's
     /// observation; a broken one reports the link itself, so the opener
@@ -98,42 +68,16 @@ impl LocalFs {
         Ok(strop_fs::list(&self.context, location, token)?.snapshot)
     }
 
-    /// The whole file as text, built straight from the file: no second
-    /// copy of its bytes is held while the rope grows. Bytes that are not
-    /// UTF-8 refuse the read. A directory is listed, never read.
-    pub(crate) fn read_rope(
+    /// The one read of user file content: the whole file as text with the
+    /// observation of the descriptor it came from (`strop_fs::read`).
+    /// `Ok(None)`: nothing is there.
+    pub(crate) fn read(
         &self,
         token: &CancelToken,
         location: &ResourceLocation,
-    ) -> Result<ropey::Rope, FsFailure> {
-        self.context.admit(location)?;
-        cancelled(token)?;
-        if !location.path.is_absolute() {
-            return Err(FsFailure::new(
-                FsFailureKind::InvalidPath,
-                "read scope must be absolute",
-            ));
-        }
-        let file = std::fs::File::open(&location.path).map_err(io_failure)?;
-        if file.metadata().map_err(io_failure)?.is_dir() {
-            return Err(FsFailure::new(
-                FsFailureKind::Unsupported,
-                "a directory is listed, never read",
-            ));
-        }
-        let reader = Cancellable {
-            inner: std::io::BufReader::with_capacity(READ_BUFFER, file),
-            token,
-        };
-        let rope = ropey::Rope::from_reader(reader).map_err(|error| {
-            if token.is_cancelled() {
-                FsFailure::new(FsFailureKind::Cancelled, "cancelled")
-            } else {
-                io_failure(error)
-            }
-        })?;
-        cancelled(token)?;
-        Ok(rope)
+        limits: strop_fs::Limits,
+    ) -> Result<Option<strop_fs::Read>, FsFailure> {
+        strop_fs::read(&self.context, location, limits, token)
     }
 
     /// Prepare one reviewed batch under `environment` (its trash roots).

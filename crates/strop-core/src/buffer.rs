@@ -26,7 +26,7 @@ use ropey::Rope;
 pub enum ReadonlyReason {
     /// The filesystem reports the file not writable.
     Filesystem,
-    /// `:set ro` or `:view`.
+    /// `:view`.
     Command,
     /// A git memory surface — content derived from history.
     GitSurface,
@@ -44,6 +44,15 @@ pub enum ReadonlyReason {
     Stdin,
     /// Navigation landed outside the workspace root.
     OutsideWorkspace,
+}
+
+/// A file as the buffer last saw it: when it was modified and which object
+/// it was (device, inode). A save is refused when the destination no longer
+/// matches (`docs/specs/fs.md`, `Baseline::Observed`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DiskStamp {
+    pub modified: std::time::SystemTime,
+    pub object: Option<(u64, u64)>,
 }
 
 /// A text buffer. Positions are UTF-8 byte offsets, everywhere (0001 §5.1).
@@ -75,8 +84,8 @@ pub struct Buffer {
     /// record (their content is owned by jobs, not the user).
     history: History,
     changes: Vec<Change>,
-    /// Disk mtime at load/last save — overwrite protection for `:w`.
-    disk_stamp: Option<std::time::SystemTime>,
+    /// The file as last read or written — overwrite protection for `:w`.
+    disk_stamp: Option<DiskStamp>,
     file_identity: Option<std::path::PathBuf>,
     line_layouts: layout_cache::LineLayouts,
 }
@@ -160,9 +169,9 @@ impl Buffer {
         self.file_identity.as_deref()
     }
 
-    /// The observed on-disk mtime baseline (0021 §3): reload guards and
-    /// the save-time external-change check compare against it.
-    pub fn disk_stamp(&self) -> Option<std::time::SystemTime> {
+    /// The observed on-disk baseline (0021 §3): reload guards and the
+    /// save-time external-change check compare against it.
+    pub fn disk_stamp(&self) -> Option<DiskStamp> {
         self.disk_stamp
     }
     pub fn restore_history(
@@ -202,7 +211,7 @@ impl Buffer {
     /// Adopt content an admitted reader (0058 WK04: the local worker)
     /// returned for `path`, together with the observation evidence it
     /// reported. Every field here is evidence from that read: the rope is
-    /// the payload, `disk_stamp` the observed mtime, `canonical` the
+    /// the payload, `disk_stamp` the observed file, `canonical` the
     /// namespace's identity path and `writable` the observed permission
     /// fact — nothing is probed or guessed in-process. Missing files use
     /// `disk_stamp: None` with an empty rope (vim new-file semantics,
@@ -211,7 +220,7 @@ impl Buffer {
     pub fn from_read(
         path: std::path::PathBuf,
         rope: Rope,
-        disk_stamp: Option<std::time::SystemTime>,
+        disk_stamp: Option<DiskStamp>,
         canonical: std::path::PathBuf,
         writable: bool,
     ) -> Self {

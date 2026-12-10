@@ -81,12 +81,12 @@ fn visual_permalink_open_requests_the_browser_once() {
     assert!(e.clipboard_write.is_none());
 }
 
-/// Visual `Space y` still yanks the selection to the clipboard
-/// register and leaves Visual.
+/// Visual `"+y` yanks the selection to the clipboard register and
+/// leaves Visual.
 #[test]
 fn visual_clipboard_yank_leaves_visual() {
     let (_dir, mut e) = fixture();
-    e.feed_text("ggVj y");
+    e.feed_text("ggVj\"+y");
     assert_eq!(e.mode, Mode::Normal);
     assert_eq!(e.register(Some('+')).text, "fn a() {}\nfn b() {}\n");
 }

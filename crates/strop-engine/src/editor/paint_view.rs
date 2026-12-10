@@ -1,0 +1,76 @@
+//! The `View`: what painting reads, as one immutable value (#502, SESS-10).
+//! Built after preparation by [`View::of`], one surface at a time as
+//! `strop-view` stops reading the `Editor`; a surface that is here is
+//! painted from this value alone.
+
+use super::{tabs, Editor};
+
+/// Everything painted from a value rather than from the `Editor`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct View {
+    /// The tab line: one entry per tab page, and the current one.
+    pub tab_line: TabLine,
+}
+
+/// The tab pages as the row shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TabLine {
+    pub tabs: Vec<TabEntry>,
+    pub current: usize,
+}
+
+/// One tab page: the number, the last component of what its current pane
+/// shows, how many more panes it holds, and whether one has unsaved changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TabEntry {
+    pub number: usize,
+    pub name: String,
+    pub more: usize,
+    pub unsaved: bool,
+}
+
+impl View {
+    /// The view of `editor` as it stands after preparation.
+    pub fn of(editor: &Editor) -> Self {
+        Self {
+            tab_line: tab_line(editor),
+        }
+    }
+}
+
+/// The last `/` component of a pane title's name; a folder keeps its `/`.
+fn last_component(label: &str) -> &str {
+    let trimmed = label.strip_suffix('/').unwrap_or(label);
+    trimmed
+        .rfind('/')
+        .and_then(|slash| label.get(slash.saturating_add(1)..))
+        .unwrap_or(label)
+}
+
+fn tab_line(editor: &Editor) -> TabLine {
+    let count = tabs::count(editor);
+    let tabs = (0..count)
+        .filter_map(|index| {
+            let summary = tabs::summary(editor, index)?;
+            let document = editor.document(summary.document)?;
+            let root = document
+                .buf
+                .path
+                .as_deref()
+                .and_then(|path| {
+                    editor.workspace_root_path(&strop_workspace::Filesystem::Local, path)
+                })
+                .unwrap_or(editor.cwd());
+            Some(TabEntry {
+                number: index.saturating_add(1),
+                name: last_component(&document.label(root)).to_owned(),
+                more: summary.panes.saturating_sub(1),
+                unsaved: summary.unsaved,
+            })
+        })
+        .collect();
+    TabLine {
+        tabs,
+        current: tabs::current(editor),
+    }
+}

@@ -21,8 +21,7 @@ fn remote_edit_and_save_keep_the_native_path_and_mode() {
         "headless".into(),
         script.into(),
         uri("fixture", &path).into(),
-        "--log-file".into(),
-        trace.clone().into(),
+        format!("--log={}", trace.display()).into(),
         "--log-content".into(),
     ]);
     assert_eq!(std::fs::read(&path).unwrap(), b"AFTER\n");

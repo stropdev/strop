@@ -1,9 +1,0 @@
-# Space C with a count adds that many cursors above.
-buffer "a\nb\nc\nd\n"
-resize 30 7
-keys G2<space>C
-state
-keys x
-text
-settle
-frame
