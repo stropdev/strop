@@ -3079,15 +3079,7 @@
       "file": "crates/strop-engine/src/editor/cursor.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 8
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/cursor.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 2
+      "count": 7
     },
     {
       "id": "TAU-N001",
@@ -5663,7 +5655,7 @@
       "file": "crates/strop-view/src/style.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-N001",
@@ -5671,7 +5663,7 @@
       "file": "crates/strop-view/src/style.rs",
       "source": "clippy::integer_division",
       "message": "integer division",
-      "count": 3
+      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -5983,14 +5975,6 @@
       "file": "crates/strop-engine/src/editor/cursor.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/cursor.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u128` to `u64` may truncate the value",
       "count": 1
     },
     {
@@ -5998,7 +5982,7 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/cursor.rs",
       "source": "clippy::cast_possible_truncation",
-      "message": "casting `u64` to `u8` may truncate the value",
+      "message": "casting `u128` to `u64` may truncate the value",
       "count": 1
     },
     {
@@ -7623,14 +7607,6 @@
       "file": "crates/strop-view/src/style.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/style.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `i32` to `u8` may truncate the value",
       "count": 1
     },
     {
@@ -7639,14 +7615,6 @@
       "file": "crates/strop-view/src/style.rs",
       "source": "clippy::cast_possible_truncation",
       "message": "casting `u16` to `u8` may truncate the value",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/style.rs",
-      "source": "clippy::cast_sign_loss",
-      "message": "casting `i32` to `u8` may lose the sign of the value",
       "count": 1
     },
     {
@@ -9135,7 +9103,7 @@
       "file": "crates/strop-engine/src/editor/structural_indent.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 7
+      "count": 6
     },
     {
       "id": "TAU-P003",
@@ -9183,15 +9151,7 @@
       "file": "crates/strop-engine/src/editor/transact.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 5
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/transact.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-P003",

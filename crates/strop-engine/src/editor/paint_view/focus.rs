@@ -42,7 +42,11 @@ pub fn text_input(editor: &Editor) -> bool {
         InputOwner::Cmdline | InputOwner::Terminal => true,
         InputOwner::Picker => !editor.input_normal(),
         InputOwner::Document => editor.mode() == Mode::Insert,
-        _ => false,
+        InputOwner::SubstituteConfirm
+        | InputOwner::HoverCard
+        | InputOwner::BlameCard
+        | InputOwner::RecoveryOffer
+        | InputOwner::UndoBrowser => false,
     }
 }
 
