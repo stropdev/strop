@@ -31,12 +31,45 @@ jobs:
   # locked dependencies. Same image contents as the Compose `test` stage, so
   # the differential still runs the Neovim the image pins. `docker compose
   # run --build --rm test` remains the local gate and runs every lane.
+  # Which path-filtered lanes a pull request needs (the coordinator's cut of
+  # #677). A push to main, a change to this workflow and the nightly run
+  # (nightly.yml) run everything. `gate` counts a skipped lane as green.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      model: ${{ steps.filter.outputs.model }}
+      deny: ${{ steps.filter.outputs.deny }}
+      gui: ${{ steps.filter.outputs.gui }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+              printf 'model=true\ndeny=true\ngui=true\n' >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > files
+          flag() { if grep -Eq "$2" files; then echo "$1=true"; else echo "$1=false"; fi; }
+          {
+              flag model '^(models/|crates/strop-bridge/|crates/strop-server/|crates/strop/tests/ui_stdio|\.github/workflows/ci\.yml$)'
+              flag deny '(^|/)Cargo\.toml$|^Cargo\.lock$|^deny\.toml$|^\.github/workflows/ci\.yml$'
+              flag gui '^(crates/strop-gui/|crates/strop-bridge/|Cargo\.lock$|\.github/workflows/ci\.yml$)'
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
   test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        lane: [lint, unit, differential, loom]
+        lane: [unit-differential, loom]
     name: test (${{ matrix.lane }})
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +86,9 @@ jobs:
         with:
           path: ~/ci-cache/${{ matrix.lane }}
           key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile', '.github/scripts/ci-lane.sh') }}
-          restore-keys: cargo-${{ matrix.lane }}-
+          restore-keys: |
+            cargo-${{ matrix.lane }}-
+            cargo-${{ matrix.lane == 'unit-differential' && 'unit' || 'none' }}-
       - name: gate lane ${{ matrix.lane }}
         run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/${{ matrix.lane }}" ${{ matrix.lane }}
       - name: Trim the cache (incremental state is not reusable)
@@ -93,6 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
       - name: build and test without the terminal feature, with no ZIG
         run: |
           unset ZIG
@@ -100,6 +136,8 @@ jobs:
           cargo test --locked -p strop-editor --no-default-features
 
   windows-gui:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
     runs-on: windows-latest
     defaults:
       run:
@@ -130,19 +168,29 @@ jobs:
         run: python3 .github/scripts/engine-ratchets.py --self-test && python3 .github/scripts/engine-ratchets.py
       - name: Rust 1.98.0 with Clippy, and Zig
         run: |
-          rustup toolchain install 1.98.0 --profile minimal --component clippy
+          rustup toolchain install 1.98.0 --profile minimal --component clippy --component rustfmt
           rustup default 1.98.0
           sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
           echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - name: cargo tauten check (workspace) and the structure check (strop-gui)
         run: .github/scripts/tauten-gate.sh
+      # The former `lint` lane, here so the dependencies are built once for
+      # both Clippy passes: only the workspace crates are checked again. Both
+      # invocations stay (plain Clippy with -D warnings, and tauten's own).
+      - name: fmt, the session gate, and Clippy -D warnings
+        run: |
+          cargo fmt --check
+          python3 .github/scripts/session-gate.py
+          cargo clippy --locked --workspace --all-targets -- -D warnings
 
   # Supply chain (#473): advisories, yanked crates, licences, bans and
   # sources, per deny.toml. Fetches the advisory database, so a new advisory
   # against a locked crate fails here until it is updated or ignored with a
   # reason.
   deny:
+    needs: changes
+    if: needs.changes.outputs.deny == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -151,26 +199,26 @@ jobs:
           command: check
           arguments: --all-features
 
-  # The bridge model (#515): TLC over models/Bridge.tla in a pinned image (the
-  # base image by digest, tla2tools.jar by release and SHA-256). The protocol
-  # configurations must pass and every mutant configuration must be rejected
-  # for the property it names (models/check.sh); about three minutes.
+  # The bridge model and its trace validation (#515), one job: both build from
+  # models/Dockerfile (the base image by digest, tla2tools.jar by release and
+  # SHA-256), so the second build reuses the first's layers on one runner
+  # instead of two. First the model: the protocol configurations must pass and
+  # every mutant configuration must be rejected for the property it names
+  # (models/check.sh). Then trace validation: the logs of the --ui-stdio
+  # integration tests are behaviours of the model, and the validator rejects
+  # the log of a server with one frame-machine transition broken
+  # (models/trace-check.sh). The TLC run with its mutants only when the model,
+  # the bridge, the server or the --ui-stdio tests change; the trace
+  # validation always, without its mutant rebuilds (nightly.yml has both).
   model:
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - name: TLC on the model and its mutants
+        if: needs.changes.outputs.model == 'true'
         run: docker build -f models/Dockerfile --target check --build-arg TLC_WORKERS=4 models
-
-  # Wire-log trace validation (#515): the logs of the --ui-stdio integration
-  # tests are behaviours of the model, and the validator rejects the log of a
-  # server with one frame-machine transition broken (models/trace-check.sh).
-  model-trace:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
       - run: docker build -f models/Dockerfile --target tlc -t strop-tlc models
       - name: Rust 1.98.0 and Zig
         run: |
@@ -179,22 +227,26 @@ jobs:
           sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
           echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
-      - run: models/trace-check.sh strop-tlc
+      # Every pull request: the guard that ties the implementation to the
+      # model. The mutant rebuilds are in the nightly run.
+      - name: Wire-log trace validation
+        run: models/trace-check.sh strop-tlc base
 
   # The required status check on `main` (branch protection names `gate`):
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model, model-trace]
+    needs: [changes, test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model]
     if: always()
     steps:
-      - name: Every lane is green
+      - name: Every lane is green (a path-filtered lane that was skipped counts)
         run: |
+          test "${{ needs.changes.result }}" = success
           test "${{ needs.test.result }}" = success
           test "${{ needs.ssh-pythonfree.result }}" = success
           test "${{ needs.no-terminal.result }}" = success
-          test "${{ needs.windows-gui.result }}" = success
           test "${{ needs.tauten.result }}" = success
-          test "${{ needs.deny.result }}" = success
           test "${{ needs.model.result }}" = success
-          test "${{ needs.model-trace.result }}" = success
+          for result in "${{ needs.windows-gui.result }}" "${{ needs.deny.result }}"; do
+              test "$result" = success -o "$result" = skipped
+          done
