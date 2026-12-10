@@ -4,7 +4,7 @@
 //! surface bookkeeping reads one place.
 
 use super::JumpRecord;
-use crate::editor::git_memory::{CommitFiles, HunkOrigin};
+use crate::editor::git_memory::{CommitFile, HunkOrigin};
 use strop_git::log::LogRow;
 use strop_git::Hunk;
 
@@ -65,16 +65,13 @@ pub enum Surface {
     /// row and unprefixed content rows — so motions, `/` and yank see
     /// exactly what's on screen. `origin` names the working buffer a
     /// hunk preview belongs to, so `Space g X`/`g s` act on the file;
-    /// `commit` carries the commit's other files when this delta came
-    /// from the dive chain (the sidebar + `]f`/`[f`, 0011 §4).
+    /// `commit` names the commit file when this delta came from the dive
+    /// chain.
     Diff {
         /// Worker-prepared immutable content and its display/source projection.
         hunks: crate::editor::git_memory::PreparedDiff,
         origin: Option<HunkOrigin>,
-        commit: Option<CommitFiles>,
-        /// tuicr-style: Tab moves focus between the file sidebar and
-        /// the diff content (j/k step files when the sidebar has focus).
-        sidebar_focus: bool,
+        commit: Option<CommitFile>,
         return_to: Option<JumpRecord>,
     },
     /// The working tree's changed files (0096): sections of file rows

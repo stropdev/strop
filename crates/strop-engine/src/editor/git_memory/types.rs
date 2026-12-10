@@ -238,30 +238,10 @@ pub struct LogRequest {
     pub published: bool,
 }
 
-/// The end of a history read: the rows after the last page, and how
-/// long git took — a slow read on a local repository asks for a
-/// private commit-graph (0101 §2.1).
+/// The end of a history read: the rows after the last page.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct LogDone {
     pub rows: Vec<LogRow>,
-    pub took: std::time::Duration,
-}
-
-/// A private commit-graph build: the repository and the `HEAD` it was
-/// started for.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GraphKey {
-    pub repo: RepoTarget,
-    pub head: Option<String>,
-}
-
-/// What a build found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum GraphBuilt {
-    /// Both steps installed.
-    Built,
-    /// The repository keeps a commit-graph of its own: git's to refresh.
-    Gits,
 }
 
 /// Frozen document, file and repository identity for a blame request.
@@ -397,7 +377,6 @@ pub enum GitJob {
     /// A page of a history read still running; rows are appended.
     LogPage(strop_core::worker::Ticket<LogKey>, Vec<LogRow>),
     Log(Completion<LogKey, LogDone>),
-    Graph(Completion<GraphKey, GraphBuilt>),
     Gutter(Completion<BlameKey, Vec<BlameLine>>),
     Card(Completion<CardKey, Box<BlameCard>>),
     Dive(Completion<DiveKey, DiveData>),
