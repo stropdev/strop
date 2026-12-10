@@ -244,3 +244,99 @@ fn ranking_records_the_requests_it_recorded_before_the_actors_moved() {
     assert_eq!(reclaimed[0].0, "picker.reclaim");
     assert!(reclaimed[0].1.is_u64(), "{}", reclaimed[0].1);
 }
+
+/// SCHED-1 for ranking: whatever happens to a pass in flight, its ticket ends
+/// exactly once and the table is empty after, so settle never waits on a
+/// ticket nobody will end.
+mod rank_tickets {
+    use super::*;
+    use crate::effect::{RankJob, RankKey};
+
+    fn editor() -> Editor {
+        let mut editor = Editor::new(Buffer::from_text("x\n"));
+        editor.open_picker(strop_picker::Listing::Search);
+        let items = (0..2000)
+            .map(|n| strop_picker::Item {
+                badge: None,
+                text: format!("file_{n:05}.rs"),
+                payload: strop_picker::Payload::File(format!("file_{n:05}.rs").into()),
+                facts: Default::default(),
+            })
+            .collect();
+        editor.picker_items_fixture(items);
+        editor
+    }
+
+    /// Launch one ranking pass the way the editor does.
+    fn launch(editor: &mut Editor) -> crate::effect::TicketId {
+        let issued = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
+        let glue = editor.picker.as_ref().unwrap();
+        let filter = glue.picker.filter_request();
+        let key = RankKey {
+            picker: glue.id,
+            query: filter.query.clone(),
+            items: filter.catalog.len(),
+        };
+        let effect = Effect::Launch {
+            ticket: issued,
+            job: Job::Rank(RankJob::new(key, filter)),
+        };
+        editor.scheduler.launch(effect, &editor.tape);
+        issued.id
+    }
+
+    /// Deliveries are handled until the table is empty (bounded).
+    fn settle(editor: &mut Editor) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        while editor.scheduler.table.pending() {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let delivery = editor
+                .scheduler
+                .rx()
+                .unwrap()
+                .recv_timeout(left)
+                .expect("every ranking ticket ends");
+            editor.handle_delivery(delivery);
+        }
+        assert!(editor.scheduler.table.is_empty());
+    }
+
+    #[test]
+    fn a_superseded_pass_ends_when_it_is_dropped() {
+        let mut editor = editor();
+        let ids: Vec<_> = (0..4).map(|_| launch(&mut editor)).collect();
+        assert!(ids.iter().all(|id| editor.scheduler.table.is_open(*id)));
+        settle(&mut editor);
+    }
+
+    #[test]
+    fn a_cancelled_pass_ends() {
+        let mut editor = editor();
+        let id = launch(&mut editor);
+        let picker = editor.picker.as_ref().unwrap().id;
+        editor.scheduler.port().rank_cancel_pending(picker);
+        editor
+            .scheduler
+            .cancel(id, worker::CancelReason::Superseded);
+        settle(&mut editor);
+    }
+
+    #[test]
+    fn a_pass_in_flight_when_the_picker_retires_ends() {
+        let mut editor = editor();
+        launch(&mut editor);
+        editor.close_picker();
+        settle(&mut editor);
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        while !editor.picker_ranking.retiring.is_empty() {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let delivery = editor
+                .scheduler
+                .rx()
+                .unwrap()
+                .recv_timeout(left)
+                .expect("the actor stops");
+            editor.handle_delivery(delivery);
+        }
+    }
+}
