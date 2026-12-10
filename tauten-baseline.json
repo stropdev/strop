@@ -4796,22 +4796,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/card.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/card.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/diff/files.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -4892,22 +4876,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/picker/rows/file.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/picker/rows/file.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/picker/rows/location.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -4928,22 +4896,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/recovery_card.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 4
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/recovery_card.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -6508,22 +6460,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/card.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/card.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u32` to `u16` may truncate the value",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/lib.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -6568,22 +6504,6 @@
       "source": "clippy::cast_possible_truncation",
       "message": "casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers",
       "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/recovery_card.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/recovery_card.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
-      "count": 1
     },
     {
       "id": "TAU-N002",
