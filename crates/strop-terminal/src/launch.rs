@@ -1,7 +1,7 @@
 //! One captured launch intent: the program, arguments, directory and
 //! environment overlay of a terminal's child. Display names and
 //! remote-looking paths are not execution authority; the engine picks the
-//! [`crate::service::Target`] that decides where the launch runs.
+//! [`crate::port::Target`] that decides where the launch runs.
 use crate::Error;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -18,38 +18,8 @@ pub struct Launch {
 }
 
 impl Launch {
-    pub fn shell(directory: PathBuf, command: Option<OsString>) -> Self {
-        let program = std::env::var_os("SHELL")
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| "/bin/sh".into());
-        let arguments = command.map_or_else(Vec::new, |command| vec!["-c".into(), command]);
-        let mut environment: Vec<_> = std::env::vars_os()
-            .filter(|(name, _)| {
-                name != "TERM"
-                    && name != "TERM_PROGRAM"
-                    && name != "TERM_PROGRAM_VERSION"
-                    && name != "COLORTERM"
-            })
-            .collect();
-        environment.extend([
-            ("TERM".into(), "xterm-256color".into()),
-            ("TERM_PROGRAM".into(), "strop".into()),
-            (
-                "TERM_PROGRAM_VERSION".into(),
-                env!("CARGO_PKG_VERSION").into(),
-            ),
-            ("COLORTERM".into(), "truecolor".into()),
-        ]);
-        Self {
-            program,
-            arguments,
-            directory,
-            environment,
-        }
-    }
-
     /// A shell launch for a remote host, run in `directory` there through
-    /// [`crate::service::Target::Remote`]: never the editor's environment —
+    /// [`crate::port::Target::Remote`]: never the editor's environment —
     /// a local capture forwarded to a remote host would leak it. The remote
     /// gets the terminal identity variables and nothing else; its own
     /// profile supplies the rest. The editor cannot know the remote user's

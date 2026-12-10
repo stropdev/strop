@@ -20,7 +20,7 @@ pub(super) struct Observed<T> {
     decoder: Option<Decoder>,
 }
 impl<T> Observed<T> {
-    pub fn new(inner: T, server: &str, direction: Direction) -> Self {
+    pub(crate) fn new(inner: T, server: &str, direction: Direction) -> Self {
         Self {
             inner,
             decoder: strop_trace::enabled().then(|| Decoder::new(server, direction)),
