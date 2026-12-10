@@ -326,17 +326,19 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
         // pair the cursor is in (a close quote escaped by a backslash does
         // not close).
         let next = |from: usize, escaped: bool| {
-            (from..end)
-                .find(|&i| buf.byte(i) == q && !(escaped && i > start && buf.byte(i - 1) == b'\\'))
+            (from..end).find(|&i| {
+                buf.byte(i) == q
+                    && !(escaped && i > start && buf.byte(i.saturating_sub(1)) == b'\\')
+            })
         };
         let mut from = start;
         loop {
             let open = next(from, false).filter(|&open| open <= pos)?;
-            let close = next(open + 1, true)?;
+            let close = next(open.saturating_add(1), true)?;
             if pos <= close {
                 return Some((open, close));
             }
-            from = close + 1;
+            from = close.saturating_add(1);
         }
     }
     let open = (start..=pos.min(end)).rev().find(|&i| buf.byte(i) == q);
