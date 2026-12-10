@@ -80,7 +80,11 @@ pub(super) struct Reader {
     error: mpsc::Receiver<io::Error>,
 }
 impl Reader {
-    pub(crate) fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
+    pub(crate) fn start(
+        transport: Transport,
+        input: RequestSender,
+        clip: Clipboard,
+    ) -> io::Result<Self> {
         let log = transport.log();
         Self::spawn(transport.0, log, input, clip)
     }

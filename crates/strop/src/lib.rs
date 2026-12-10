@@ -30,8 +30,7 @@ fn launch() -> Result<(), Box<dyn Error>> {
     let options = cli::parse(arguments.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
-            return strop_server::run_full(trace, &mut io::stdout().lock())
-                .map_err(Into::into);
+            return strop_server::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
         }
         cli::Command::ExportMetadata { trace } => {
             let source = io::BufReader::new(std::fs::File::open(trace)?);
@@ -152,14 +151,7 @@ fn execute(
                 &mut editor,
                 path.as_ref().and_then(|location| location.line),
             );
-            strop_server::run_script(
-                editor,
-                &script,
-                100,
-                30,
-                &mut io::stdout().lock(),
-                open,
-            )?;
+            strop_server::run_script(editor, &script, 100, 30, &mut io::stdout().lock(), open)?;
         }
         cli::Command::Edit {
             path,

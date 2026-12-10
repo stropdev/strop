@@ -75,28 +75,28 @@ pub(super) struct CompletionMailbox {
     available: Condvar,
 }
 impl CompletionMailbox {
-    pub fn connect(&self, sender: EventSender) {
+    pub(crate) fn connect(&self, sender: EventSender) {
         self.state.lock().wake = Some(sender);
     }
 
-    pub fn query(&self, request: Option<WorkerId>) {
+    pub(crate) fn query(&self, request: Option<WorkerId>) {
         self.query
             .store(request.map_or(0, WorkerId::get), Ordering::Release);
         self.selection.store(0, Ordering::Release);
         self.preparation.store(0, Ordering::Release);
         self.released();
     }
-    pub fn select(&self, selection: Option<WorkerId>) {
+    pub(crate) fn select(&self, selection: Option<WorkerId>) {
         self.selection
             .store(selection.map_or(0, WorkerId::get), Ordering::Release);
         self.preparation.store(0, Ordering::Release);
         self.released();
     }
-    pub fn prepare(&self, work: WorkerId) {
+    pub(crate) fn prepare(&self, work: WorkerId) {
         self.preparation.store(work.get(), Ordering::Release);
         self.released();
     }
-    pub fn owns(&self, query: WorkerId, scope: DeliveryScope) -> bool {
+    pub(crate) fn owns(&self, query: WorkerId, scope: DeliveryScope) -> bool {
         !self.closed.load(Ordering::Acquire)
             && self.query.load(Ordering::Acquire) == query.get()
             && match scope {
@@ -113,7 +113,7 @@ impl CompletionMailbox {
 
     /// Native producer only. Publication may backpressure here, never in input.
     /// The five slots are newest provider states, not a queue of old suggestions.
-    pub fn publish(&self, delivery: CompletionDelivery) -> bool {
+    pub(crate) fn publish(&self, delivery: CompletionDelivery) -> bool {
         if !self.owns(delivery.query.request, delivery.scope) {
             return false;
         }
@@ -162,7 +162,7 @@ impl CompletionMailbox {
 
     /// A physical LSP slot became available (or its connection closed). This
     /// is a coalescible hint; retry admission rechecks the current real client.
-    pub fn capacity(&self) {
+    pub(crate) fn capacity(&self) {
         let mut state = self.state.lock();
         state.capacity_changed = true;
         let wake = state.wake.clone();
@@ -170,7 +170,7 @@ impl CompletionMailbox {
         wake_owner(wake);
     }
 
-    pub fn take(&self) -> CompletionDrain {
+    pub(crate) fn take(&self) -> CompletionDrain {
         let mut state = self.state.lock();
         let mut deliveries = Vec::new();
         for slot in state.slots.iter_mut().flatten() {
@@ -196,14 +196,14 @@ impl CompletionMailbox {
 
     /// Pair with releasing UI leases. Taking the lock closes the lost-wake race
     /// with a producer checking strong counts before its condvar wait.
-    pub fn released(&self) {
+    pub(crate) fn released(&self) {
         let _state = self.state.lock();
         self.available.notify_all();
     }
 
     /// Native only; detach under the lock, destroy outside it. Once retired, an
     /// Arc cannot acquire a new UI lease: only current slots are drainable.
-    pub fn retire_native(&self) {
+    pub(crate) fn retire_native(&self) {
         loop {
             let mut state = self.state.lock();
             if state
@@ -248,7 +248,7 @@ impl CompletionMailbox {
     /// Called after native work/captured inputs have been dropped. The final
     /// owner remains here until the UI acknowledges the stopped worker and
     /// releases its leases; no large snapshot destructor moves onto input.
-    pub fn finish_native(&self, outcome: Outcome<()>) {
+    pub(crate) fn finish_native(&self, outcome: Outcome<()>) {
         self.closed.store(true, Ordering::Release);
         let mut state = self.state.lock();
         state.stopped = Some(outcome);

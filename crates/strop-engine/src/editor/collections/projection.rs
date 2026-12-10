@@ -265,7 +265,7 @@ impl Editor {
         Some(largest)
     }
 
-    pub fn collection_unsaved(&self, document: DocumentId) -> bool {
+    pub(crate) fn collection_unsaved(&self, document: DocumentId) -> bool {
         self.collections.get(&document).is_some_and(|collection| {
             collection.excerpts.iter().any(|excerpt| {
                 self.docs
@@ -276,7 +276,7 @@ impl Editor {
     }
 
     /// Map a real buffer byte to its authoritative source; chrome has no source byte.
-    pub fn source_position(
+    pub(crate) fn source_position(
         &self,
         document: DocumentId,
         byte: usize,

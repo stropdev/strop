@@ -12,7 +12,7 @@ impl Editor {
                     if self.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
     }
 
-    pub fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
+    pub(crate) fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
         if self.directory().is_some() {
             self.request_save_document(self.current(), target, force, close);
             return;

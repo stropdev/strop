@@ -19,7 +19,7 @@ pub(super) struct OpenRead {
     pub request: strop_core::worker::WorkerId,
 }
 impl OpenRead {
-    pub fn run(self, cancel: &CancelToken) -> Outcome<Opened> {
+    pub(crate) fn run(self, cancel: &CancelToken) -> Outcome<Opened> {
         if cancel.is_cancelled() {
             return Outcome::Cancelled(CancelReason::OwnerClosed);
         }

@@ -133,7 +133,7 @@ pub struct MutationKey {
 /// heading). Kept separate from the key — the key names the view, the
 /// op is the work.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub enum MutationOp {
+pub(crate) enum MutationOp {
     Stage {
         hunk: std::sync::Arc<Hunk>,
     },
@@ -157,7 +157,7 @@ pub enum MutationOp {
 }
 
 impl MutationOp {
-    pub fn kind(&self) -> MutationKind {
+    pub(crate) fn kind(&self) -> MutationKind {
         match self {
             Self::Stage { .. } | Self::StageFiles { .. } => MutationKind::Stage,
             Self::Unstage { .. } | Self::UnstageFiles { .. } => MutationKind::Unstage,
@@ -167,7 +167,11 @@ impl MutationOp {
 
     /// Run the mutation against the repository. Entries apply in
     /// order; the first failure stops the batch and is reported.
-    pub fn apply(&self, repo: &strop_git::Repo, rel: &std::path::Path) -> Result<(), String> {
+    pub(crate) fn apply(
+        &self,
+        repo: &strop_git::Repo,
+        rel: &std::path::Path,
+    ) -> Result<(), String> {
         let each =
             |entries: &[StatusEntry],
              run: &dyn Fn(&StatusEntry) -> Result<(), strop_git::GitError>| {
@@ -190,7 +194,7 @@ impl MutationOp {
 
     /// The echo-row line once the mutation landed: `hunk staged`,
     /// `staged src/lib.rs`, `discarded 3 files`.
-    pub fn done(&self) -> String {
+    pub(crate) fn done(&self) -> String {
         let verb = match self.kind() {
             MutationKind::Stage => "staged",
             MutationKind::Unstage => "unstaged",
@@ -213,7 +217,7 @@ impl MutationOp {
 /// A queued mutation waiting for the running one to settle — index
 /// writes are strictly FIFO, never concurrent.
 #[derive(Debug, Clone)]
-pub struct GitMutation {
+pub(crate) struct GitMutation {
     pub key: MutationKey,
     pub op: MutationOp,
 }
@@ -231,7 +235,7 @@ pub struct LogKey {
 /// at — the one the next page must find it at. Each page the request
 /// publishes moves it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LogRequest {
+pub(crate) struct LogRequest {
     pub ticket: strop_core::worker::Ticket<LogKey>,
     pub expected: BufferRevision,
     /// A page has replaced the `loading log…` text.
@@ -312,7 +316,7 @@ pub struct StatusData {
 /// The `+N -M` of a snapshot's entries, `counts[n]` for `tree.entries[n]`
 /// (0100 §7): none for a conflict or an untracked directory. They follow
 /// the snapshot they count, so the list is never late for them.
-pub type StatusCounts = Vec<Option<LineStat>>;
+pub(crate) type StatusCounts = Vec<Option<LineStat>>;
 
 /// A commit-message template being written for `repo`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

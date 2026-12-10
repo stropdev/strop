@@ -148,7 +148,7 @@ impl Editor {
     /// `]q` / `[q`, `:cnext` / `:cprev`. In the collection: the hit after
     /// or before the cursor. Anywhere else: the hit after or before the
     /// current one, in its file.
-    pub fn quickfix_step(&mut self, forward: bool) {
+    pub(crate) fn quickfix_step(&mut self, forward: bool) {
         let Some(list) = self.hit_list() else {
             return;
         };
