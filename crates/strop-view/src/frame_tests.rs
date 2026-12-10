@@ -564,6 +564,7 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
             layout,
         },
         has_panes: true,
+        picker: None,
     };
     let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
     let mut cursor = None;
