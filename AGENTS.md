@@ -130,7 +130,8 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   (tauten-dev/tauten#126); #522 swaps the runner. `.github/workflows/mutants.yml` runs
   `--changed` (in-diff, changed crates) on pull requests and the full run sharded `--shard k/4`
   nightly. After a test kills survivors, shrink a ratchet crate's list with
-  `mutants.py -p <crate> --record`; `--allow-increase` is for a reviewed local change.
+  `mutants.py -p <crate> --record`; `--allow-increase` is for a reviewed local change. cargo-mutants copies the tree once per
+  job into `TMPDIR` (`~/.cache/mutants-tmp` when unset); never let it fill a small `/tmp`.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,

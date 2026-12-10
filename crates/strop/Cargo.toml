@@ -72,3 +72,16 @@ strop-trace = { path = "../strop-trace", features = ["test-support"] }
 [package.metadata.tauten]
 tier = "edge"
 layer = "presentation"
+# Mutation testing is opt-in for the edge tier: the protocol and codec paths only (#535).
+mutants = "ratchet"
+# The unit tests and the stdio and CLI integration tests see these paths in about a
+# second; the terminal harness suites take minutes per mutant and see them only indirectly.
+mutant-test-args = ["--lib", "--test", "ui_stdio", "--test", "cli_locations"]
+mutant-paths = [
+  "crates/strop/src/ui_stdio/transport.rs",
+  "crates/strop/src/ui_stdio/clipboard.rs",
+  "crates/strop/src/ui_stdio/input.rs",
+  "crates/strop/src/terminal/decode.rs",
+  "crates/strop/src/terminal/decode/**",
+  "crates/strop/src/cli.rs",
+]

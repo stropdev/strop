@@ -41,6 +41,11 @@ def fail(msg):
     sys.exit(2)
 
 
+# `mutant-test-args` in [package.metadata.tauten]: the tests that see a crate's
+# opted-in paths, when the whole suite (a terminal harness) is too slow per mutant.
+TEST_ARGS = {}
+
+
 def packages(root):
     """Opted-in crates: {name: (policy, paths)} from each Cargo.toml."""
     meta = json.loads(
@@ -58,6 +63,7 @@ def packages(root):
         if policy not in POLICIES:
             fail(f"{pkg['name']}: mutants = {policy!r}, expected one of {POLICIES}")
         found[pkg["name"]] = (policy, tauten.get("mutant-paths", []))
+        TEST_ARGS[pkg["name"]] = tauten.get("mutant-test-args", [])
     return found
 
 
@@ -89,6 +95,8 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     os.makedirs(out, exist_ok=True)
     cmd = ["cargo", "mutants", "--package", name, "--output", out,
            "--jobs", str(args.jobs), "--cargo-arg=--locked", "--no-shuffle"]
+    for extra in TEST_ARGS.get(name, []):
+        cmd.append(f"--cargo-test-arg={extra}")
     if only is None:
         if args.shard:
             cmd += ["--shard", args.shard]
@@ -104,6 +112,11 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     # Each parallel job must build in its own copy's target directory: a
     # shared CARGO_TARGET_DIR gave a wrong count (#430).
     env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
+    # cargo-mutants copies the tree once per job into TMPDIR; /tmp is often a
+    # small shared tmpfs, so default to a directory under the cache.
+    if "TMPDIR" not in env:
+        env["TMPDIR"] = os.path.join(os.path.expanduser("~"), ".cache", "mutants-tmp")
+    os.makedirs(env["TMPDIR"], exist_ok=True)
     start = time.time()
     status = subprocess.run(cmd, cwd=args.dir, env=env).returncode
     seconds = time.time() - start
