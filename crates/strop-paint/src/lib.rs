@@ -6,6 +6,7 @@
 pub mod geometry;
 pub mod git;
 pub mod picker;
+pub mod rows;
 
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 

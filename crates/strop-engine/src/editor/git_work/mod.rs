@@ -7,7 +7,9 @@
 mod anchor;
 mod keys;
 mod porcelain;
-pub mod rows;
+pub mod rows {
+    pub use strop_paint::rows::status::{StatusRow, StatusView};
+}
 
 #[cfg(test)]
 mod tests;
