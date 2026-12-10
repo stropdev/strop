@@ -60,6 +60,31 @@ fn same_column(buf: &Buffer, cursor: usize, line: usize) -> usize {
     buf.clamp_boundary((start + buf.col_of(cursor)).min(last))
 }
 
+/// The cell the cursor shows on: a tab's last cell, any other character's
+/// first (Vim's `w_virtcol`).
+fn shown_cell(buf: &Buffer, cursor: usize, tab_width: usize) -> strop_core::id::DisplayColumn {
+    if buf.byte_at(cursor) == Some(b'\t') {
+        buf.cell_col_with_tab(cursor.saturating_add(1), tab_width)
+            .saturating_sub(1)
+    } else {
+        buf.cell_col_with_tab(cursor, tab_width)
+    }
+}
+
+/// The character of `line` at the display column the cursor wants
+/// (`column`, else the one it shows), clamped to the line's text: Vim's
+/// `coladvance` for `j` and `k`.
+fn display_column(
+    buf: &Buffer,
+    cursor: usize,
+    line: usize,
+    column: Option<strop_core::id::DisplayColumn>,
+    layout: &crate::ScreenLayout,
+) -> usize {
+    let wanted = column.unwrap_or_else(|| shown_cell(buf, cursor, layout.tab_width));
+    buf.byte_at_cell(line, wanted, layout.tab_width, layout.allow_eol)
+}
+
 /// `count` lines down or up. `None` when not even one line can be moved
 /// (Vim's `cursor_down` / `cursor_up` FAIL); a larger count clamps.
 fn line_step(buf: &Buffer, cursor: usize, down: bool, count: usize) -> Option<usize> {
@@ -138,11 +163,12 @@ pub(crate) fn moved(
                 exclusive(pos)
             }
         }
-        Motion::Down | Motion::Up => {
-            let Some(target) = line_step(buf, cursor, *motion == Motion::Down, count) else {
+        Motion::Down { column, layout } | Motion::Up { column, layout } => {
+            let down = matches!(motion, Motion::Down { .. });
+            let Some(target) = line_step(buf, cursor, down, count) else {
                 return Ok(None);
             };
-            linewise(same_column(buf, cursor, target))
+            linewise(display_column(buf, cursor, target, *column, layout))
         }
         Motion::ScreenDown { column, layout } | Motion::ScreenUp { column, layout } => {
             let down = matches!(motion, Motion::ScreenDown { .. });
@@ -153,13 +179,7 @@ pub(crate) fn moved(
             if pending && target.abs_diff(line) < count {
                 return Ok(None);
             }
-            let wanted = column.unwrap_or_else(|| {
-                if buf.byte_at(cursor) == Some(b'\t') {
-                    buf.cell_col_with_tab(cursor + 1, layout.tab_width) - 1
-                } else {
-                    buf.cell_col_with_tab(cursor, layout.tab_width)
-                }
-            });
+            let wanted = column.unwrap_or_else(|| shown_cell(buf, cursor, layout.tab_width));
             exclusive(buf.byte_at_cell(target, wanted, layout.tab_width, layout.allow_eol))
         }
         Motion::LineDown | Motion::LineUp => {
@@ -347,8 +367,8 @@ pub(crate) fn name(motion: &Motion, op: Option<Op>) -> String {
     let fixed = match motion {
         Motion::Left => "left",
         Motion::Right => "right",
-        Motion::Down | Motion::ScreenDown { .. } => "down",
-        Motion::Up | Motion::ScreenUp { .. } => "up",
+        Motion::Down { .. } | Motion::ScreenDown { .. } => "down",
+        Motion::Up { .. } | Motion::ScreenUp { .. } => "up",
         Motion::LineDown => "line down",
         Motion::LineUp => "line up",
         Motion::Underscore | Motion::FirstNonBlank => "first non-blank",
