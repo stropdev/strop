@@ -172,7 +172,7 @@ impl Editor {
         } else {
             text.to_string()
         };
-        let base = self.doc(write.source).buf.revision();
+        let base = self.doc(write.source).buf().revision();
         let result = self
             .transact(
                 write.source,
