@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [unit-differential, loom]
+        lane: [unit, differential, loom]
     name: test (${{ matrix.lane }})
     steps:
       - uses: actions/checkout@v7
@@ -88,7 +88,7 @@ jobs:
           key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile', '.github/scripts/ci-lane.sh') }}
           restore-keys: |
             cargo-${{ matrix.lane }}-
-            cargo-${{ matrix.lane == 'unit-differential' && 'unit' || 'none' }}-
+            cargo-${{ matrix.lane == 'differential' && 'unit' || 'none' }}-
       - name: gate lane ${{ matrix.lane }}
         run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/${{ matrix.lane }}" ${{ matrix.lane }}
       - name: Trim the cache (incremental state is not reusable)

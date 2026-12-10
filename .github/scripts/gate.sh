@@ -5,7 +5,7 @@
 #   lint          fmt and clippy -D warnings
 #   unit          every workspace test except the Neovim differential
 #   differential  the Neovim differential (one #[test], about 200 s)
-#   unit-differential  both, in one job and one target directory (CI)
+#   unit-differential  both, in one job and one target directory (local only: CI runs them in parallel jobs)
 #   loom          the Loom campaign over the shipped synchronization seams
 # A Loom name filter matching nothing passes silently, so the lane counts the
 # campaigns it selects and refuses any number but LOOM_TESTS: a renamed or
