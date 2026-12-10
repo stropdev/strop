@@ -324,6 +324,22 @@
     {
       "id": "TAU-A001",
       "crate": "strop-fs",
+      "file": "crates/strop-fs/src/read.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::fs::canonicalize`",
+      "count": 2
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-fs",
+      "file": "crates/strop-fs/src/read.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::fs::symlink_metadata`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-fs",
       "file": "crates/strop-fs/src/stage.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
@@ -1208,14 +1224,6 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 2
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/ui_stdio/clipboard.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
     },
     {
       "id": "TAU-E003",
@@ -3927,7 +3935,7 @@
       "file": "crates/strop-engine/src/editor/selecting.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 6
+      "count": 5
     },
     {
       "id": "TAU-N001",
@@ -10392,22 +10400,6 @@
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/read.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::canonicalize`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/read.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::symlink_metadata`",
-      "count": 1
     },
     {
       "id": "TAU-U001",
