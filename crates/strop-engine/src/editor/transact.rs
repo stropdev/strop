@@ -1,5 +1,6 @@
 //! A mutation lease is the publication boundary, independent of undo grouping.
 mod capability;
+pub(crate) mod snapshot;
 pub use capability::{BufferEdit, DocumentEdit};
 #[cfg(test)]
 mod tests;
@@ -54,6 +55,12 @@ pub(crate) enum Travel {
 #[derive(Debug, Clone)]
 pub(crate) enum Change {
     Batch(ChangeSet, EditIntent),
+    /// A whole new text built off the reducer thread, with the
+    /// correspondence from old positions to new ones as data.
+    Snapshot {
+        text: ropey::Rope,
+        map: strop_core::SnapshotMap,
+    },
     Travel(Travel),
 }
 
@@ -67,6 +74,9 @@ pub(crate) enum Origin {
     /// lands on a readonly document, is not recorded in history and does
     /// not dirty the buffer.
     Generated,
+    /// The file's content was read again: watcher reload, `:e!`. Like
+    /// `Generated` it is not recorded and does not dirty the buffer.
+    Reload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,9 +178,51 @@ impl super::Editor {
                     moved: None,
                 })
             }
+            (Change::Batch(changes, _), Origin::Reload) => {
+                let revision = self
+                    .doc_mut(document)
+                    .buf
+                    .apply_generated(base, changes.edits)?;
+                Ok(Committed {
+                    revision,
+                    moved: None,
+                })
+            }
+            (Change::Snapshot { text, map }, Origin::Generated | Origin::Reload) => {
+                self.commit_snapshot(document, base, text, &map)
+            }
             (Change::Batch(..), Origin::History)
-            | (Change::Travel(_), Origin::User | Origin::Generated) => Err(ApplyError::Origin),
+            | (Change::Snapshot { .. }, Origin::User | Origin::History)
+            | (Change::Travel(_), Origin::User | Origin::Generated | Origin::Reload) => {
+                Err(ApplyError::Origin)
+            }
         }
+    }
+
+    fn commit_snapshot(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        text: ropey::Rope,
+        map: &strop_core::SnapshotMap,
+    ) -> Result<Committed, ApplyError> {
+        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
+        if buffer.revision() != base {
+            return Err(EditError::StaleRevision {
+                expected: buffer.revision(),
+                found: base,
+            }
+            .into());
+        }
+        let before = buffer.snapshot();
+        let after = text.clone();
+        self.doc_mut(document).replace_snapshot(text, |offset| {
+            snapshot::position(map, &before, &after, offset)
+        })?;
+        Ok(Committed {
+            revision: self.doc(document).buf.revision(),
+            moved: None,
+        })
     }
 
     fn travel(
