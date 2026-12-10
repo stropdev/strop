@@ -9,9 +9,7 @@ use std::path::{Path, PathBuf};
 /// so the list only shrinks.
 const EXCEPTIONS: &[(&str, &str)] = &[
     // Git: worktree and object reads
-    ("strop-git/src/revision.rs", "git"),
     ("strop-git/src/status.rs", "git"),
-    ("strop-git/src/graph.rs", "git"),
     // Search: grep and the symbol scan
     ("strop-picker/src/source/symbols.rs", "search"),
     // Language server: context lines and its language settings
