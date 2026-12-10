@@ -97,6 +97,7 @@ impl Live {
         for c in text.chars() {
             let key = match c {
                 '\r' => Key::Enter,
+                '\u{17}' => Key::CtrlW,
                 c => Key::Char(c),
             };
             self.drive.key(key)?;
@@ -212,7 +213,8 @@ pub(super) fn run() -> io::Result<()> {
     }
     ops.push(insert);
     live.drive.key(Key::Esc)?;
-    live.keys("u wv")?;
+    // Ctrl-W v: the Space w menu went with #471, and this scenario was not run since.
+    live.keys("u\u{17}v")?;
     shows(&live, "split", |editor| editor.panes().len() == 2)?;
     ops.push(live.steady("split")?);
 
