@@ -1676,14 +1676,6 @@
     {
       "id": "TAU-M001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_work/rows.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 2
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/help/mod.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
@@ -2392,14 +2384,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/symbol_kind.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -6927,7 +6911,7 @@
       "file": "crates/strop-core/src/symbol_kind.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 3
+      "count": 1
     },
     {
       "id": "TAU-P003",
@@ -7560,14 +7544,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_work/rows.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 2
     },
     {
       "id": "TAU-P003",
