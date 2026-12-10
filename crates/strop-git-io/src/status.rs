@@ -315,7 +315,7 @@ impl Repo {
     /// hunk must come from this file's current index↔worktree delta.
     pub fn discard_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), GitError> {
         let path = self.workdir.join(rel);
-        strop_fs::rewrite(&path, |bytes| Self::without_hunk(bytes, hunk))
+        strop_fs_io::rewrite(&path, |bytes| Self::without_hunk(bytes, hunk))
     }
 
     /// `bytes` with the hunk's new-side region replaced by its old side.

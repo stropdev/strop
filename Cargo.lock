@@ -1547,6 +1547,7 @@ dependencies = [
  "sha2",
  "strop-core",
  "strop-fs",
+ "strop-fs-io",
  "strop-git",
  "strop-git-io",
  "strop-grammar",
@@ -1571,6 +1572,17 @@ dependencies = [
 name = "strop-fs"
 version = "0.81.0"
 dependencies = [
+ "ropey",
+ "serde",
+ "strop-workspace",
+ "thiserror",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "strop-fs-io"
+version = "0.81.0"
+dependencies = [
  "getrandom",
  "libc",
  "ropey",
@@ -1578,10 +1590,9 @@ dependencies = [
  "serde",
  "sha2",
  "strop-core",
+ "strop-fs",
  "strop-workspace",
  "tempfile",
- "thiserror",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -1603,7 +1614,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
- "strop-fs",
+ "strop-fs-io",
  "strop-git",
  "strop-kernel",
  "strop-remote",
