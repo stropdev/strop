@@ -66,6 +66,31 @@ pub(crate) struct Excerpt {
     pub matches: Vec<(usize, usize)>,
 }
 
+/// The steps a view holds open in its sources while its own group is open;
+/// closed with it (`collection_commit_sources`). A copy of a view holds none.
+#[derive(Debug, Default)]
+pub(crate) struct HeldSteps(Vec<crate::editor::transact::Step>);
+
+impl HeldSteps {
+    /// The step held in `document`, if any.
+    pub(crate) fn take(&mut self, document: DocumentId) -> Option<crate::editor::transact::Step> {
+        let at = self.0.iter().position(|step| step.document() == document)?;
+        Some(self.0.swap_remove(at))
+    }
+    pub(crate) fn hold(&mut self, step: crate::editor::transact::Step) {
+        self.0.push(step);
+    }
+    pub(crate) fn drain(&mut self) -> Vec<crate::editor::transact::Step> {
+        std::mem::take(&mut self.0)
+    }
+}
+
+impl Clone for HeldSteps {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Collection {
     pub title: String,
@@ -101,6 +126,8 @@ pub(crate) struct Collection {
     /// Set while `transact` publishes a change the view's own source
     /// produced: the rule its positions are moved by.
     pub(crate) projecting: Option<view_positions::Projection>,
+    /// Open steps in the sources, for as long as the view's group is open.
+    pub(crate) held: HeldSteps,
 }
 
 /// A source location plus the exact search witness when this came from Search.

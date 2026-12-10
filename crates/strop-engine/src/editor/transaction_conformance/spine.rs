@@ -178,17 +178,21 @@ fn step_spine(
                     edits,
                     undo_open: false,
                 };
-                let got = editor.transact(
-                    *document,
-                    BufferRevision::new(base),
-                    Change::Batch(changes, EditIntent::Plain),
-                    // a service's batch is recorded like a user's
-                    if anchors.len() % 2 == 0 {
-                        Origin::User
-                    } else {
-                        Origin::Service
-                    },
-                );
+                let doc = *document;
+                let service = anchors.len() % 2 != 0;
+                let got = editor.step(doc, |editor, step| {
+                    editor.transact(
+                        doc,
+                        BufferRevision::new(base),
+                        Change::Batch(changes, EditIntent::Plain),
+                        // a service's batch is recorded like a user's
+                        if service {
+                            Origin::Service(step)
+                        } else {
+                            Origin::User(step)
+                        },
+                    )
+                });
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
                         let buf = &editor.doc(*document).buf();
@@ -396,15 +400,18 @@ fn step_spine(
         }
         SpineOp::SnapshotAsUser => {
             if let Some((editor, document)) = editor.as_mut() {
-                let got = editor.transact(
-                    *document,
-                    current,
-                    Change::Snapshot {
-                        text: ropey::Rope::from_str("x\n"),
-                        map: strop_core::SnapshotMap::SameLine,
-                    },
-                    Origin::User,
-                );
+                let doc = *document;
+                let got = editor.step(doc, |editor, step| {
+                    editor.transact(
+                        doc,
+                        current,
+                        Change::Snapshot {
+                            text: ropey::Rope::from_str("x\n"),
+                            map: strop_core::SnapshotMap::SameLine,
+                        },
+                        Origin::User(step),
+                    )
+                });
                 must!(
                     matches!(got, Err(ApplyError::Origin)),
                     "a snapshot under User was not refused as Origin: {got:?}"
@@ -414,22 +421,26 @@ fn step_spine(
         }
         SpineOp::BatchAsHistory | SpineOp::TravelAsUser => {
             if let Some((editor, document)) = editor.as_mut() {
-                let (change, origin) = if matches!(op, SpineOp::BatchAsHistory) {
-                    let edits = resolve(&[(0, 0)], &[1]);
-                    (
-                        Change::Batch(
-                            ChangeSet {
-                                edits,
-                                undo_open: false,
-                            },
-                            EditIntent::Plain,
-                        ),
-                        Origin::History,
-                    )
-                } else {
-                    (Change::Travel(Travel::Undo), Origin::User)
-                };
-                let got = editor.transact(*document, current, change, origin);
+                let doc = *document;
+                let as_history = matches!(op, SpineOp::BatchAsHistory);
+                let got = editor.step(doc, |editor, step| {
+                    let (change, origin) = if as_history {
+                        let edits = resolve(&[(0, 0)], &[1]);
+                        (
+                            Change::Batch(
+                                ChangeSet {
+                                    edits,
+                                    undo_open: false,
+                                },
+                                EditIntent::Plain,
+                            ),
+                            Origin::History,
+                        )
+                    } else {
+                        (Change::Travel(Travel::Undo), Origin::User(step))
+                    };
+                    editor.transact(doc, current, change, origin)
+                });
                 must!(
                     matches!(got, Err(ApplyError::Origin)),
                     "a mismatched origin was not refused as Origin: {got:?}"

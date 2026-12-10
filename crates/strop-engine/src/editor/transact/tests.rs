@@ -132,8 +132,7 @@ fn a_holder_is_moved_by_the_time_apply_returns() {
 
 /// `HIST-7`, as the code guarantees it today: an undo step belongs to one document's history,
 /// so an edit of another document made inside it is recorded in that other document's own
-/// history, and closing the step does not touch it. (`Origin::User(&Step)` naming the step is
-/// #497.)
+/// history, and closing the step does not touch it.
 #[test]
 fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there() {
     let mut e = Editor::new(Buffer::from_text("first\n"));
@@ -173,4 +172,38 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
     );
     e.doc_mut(second).test_buf_mut().undo().unwrap();
     assert_eq!(e.doc(second).buf().text().to_string(), "second\n");
+}
+
+/// `HIST-7`, the type half: a batch names the open step of the document it changes
+/// (`Origin::User(&Step)`, `Origin::Service(&Step)`); another document's step is refused as
+/// `ApplyError::Step` and nothing changes.
+#[test]
+fn an_edit_naming_another_documents_step_is_refused() {
+    use crate::editor::transact::{ApplyError, Change, Origin};
+    let mut e = Editor::new(Buffer::from_text("first\n"));
+    let first = e.current();
+    let second = e
+        .docs
+        .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
+        .unwrap();
+    let base = e.doc(first).buf().revision();
+    let change = || {
+        Change::Batch(
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
+                undo_open: false,
+            },
+            crate::editor::transact::EditIntent::Plain,
+        )
+    };
+    e.step(second, |e, step| {
+        for origin in [Origin::User(step), Origin::Service(step)] {
+            assert_eq!(
+                e.transact(first, base, change(), origin),
+                Err(ApplyError::Step)
+            );
+        }
+    });
+    assert_eq!(e.doc(first).buf().text().to_string(), "first\n");
+    assert_eq!(e.doc(first).buf().revision(), base);
 }
