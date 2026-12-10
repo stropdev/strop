@@ -5,7 +5,7 @@
 //! presenter (`terminal/present.rs`) into one persistent terminal over a
 //! sink at 160×50, as the native frontend paints it. Reports the
 //! unchanged frame per view and, for the file, a typed character and its
-//! frame. Three carry budgets on their median (D3): the highlighted
+//! frame. Three carry budgets on their 95th percentile (D3, #519): the highlighted
 //! file's unchanged frame, a typed character with its frame, and the
 //! commit log's unchanged frame.
 
@@ -32,17 +32,18 @@ const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
 const FRAMES: usize = 300;
 
-const FILE: Duration = Duration::from_micros(200);
-const FILE_INSERT: Duration = Duration::from_micros(300);
-const LOG: Duration = Duration::from_micros(350);
+const FILE: Duration = Duration::from_micros(600);
+const FILE_INSERT: Duration = Duration::from_micros(900);
+const LOG: Duration = Duration::from_micros(1_000);
 
-/// Past its budget at the median is an error.
-pub(super) fn median_within(op: &Op, budget: Duration) -> io::Result<()> {
-    let p50 = op.pct(50);
+/// Past its budget at the 95th percentile is an error: the median hides the
+/// frames a user notices (#519).
+pub(super) fn p95_within(op: &Op, budget: Duration) -> io::Result<()> {
+    let p95 = op.pct(95);
     let limit = budget.as_secs_f64() * 1000.0;
-    if p50 > limit {
+    if p95 > limit {
         return Err(io::Error::other(format!(
-            "{} p50 {p50:.3} ms is over its {limit:.3} ms budget",
+            "{} p95 {p95:.3} ms is over its {limit:.3} ms budget",
             op.name
         )));
     }
@@ -269,7 +270,7 @@ pub(super) fn run() -> io::Result<()> {
     }
     for (name, budget) in [("file", FILE), ("file_insert", FILE_INSERT), ("log", LOG)] {
         if let Some(op) = ops.iter().find(|op| op.name == name) {
-            median_within(op, budget)?;
+            p95_within(op, budget)?;
         }
     }
     Ok(())
