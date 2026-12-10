@@ -60,6 +60,67 @@ pub(crate) fn frame_observation(
         .collect()
 }
 
+/// A cell a wide glyph covers, as a window needs it (#437). The terminal's buffer holds the
+/// covered cell with the pane's base style, and a terminal never paints it; a window paints
+/// every cell, so the glyph's right half would show the base background instead of the
+/// selection or the cursor line. The bridge's cells give each covered cell its glyph's colours
+/// and attributes. The symbol stays a blank (protocol 2 marks it, D-036), and the tape's
+/// observation (`frame_observation`) is not touched.
+pub fn extend_covered_cells(rows: &mut [Vec<Run>]) {
+    let wide = |symbol: &str| ratatui::text::Span::raw(symbol).width() >= 2;
+    for row in rows {
+        if !row.iter().any(|run| wide(&run.1)) {
+            continue;
+        }
+        let mut out: Vec<Run> = Vec::with_capacity(row.len() + 2);
+        // The cells still covered, and the glyph's colours and attributes.
+        let mut covered = 0usize;
+        let mut lead = (0, 0, 0, 0);
+        for Run(count, symbol, fg, bg, underline, modifiers, skip) in std::mem::take(row) {
+            let mut count = usize::from(count);
+            if covered > 0 {
+                let take = covered.min(count);
+                covered -= take;
+                count -= take;
+                out.push(Run(
+                    take as u16,
+                    symbol.clone(),
+                    lead.0,
+                    lead.1,
+                    lead.2,
+                    lead.3,
+                    skip,
+                ));
+            }
+            if count == 0 {
+                continue;
+            }
+            if count == 1 && wide(&symbol) {
+                covered = ratatui::text::Span::raw(&symbol).width() - 1;
+                lead = (fg, bg, underline, modifiers);
+            }
+            out.push(Run(
+                count as u16,
+                symbol,
+                fg,
+                bg,
+                underline,
+                modifiers,
+                skip,
+            ));
+        }
+        out.dedup_by(|b, a| {
+            let same =
+                a.1 == b.1 && a.2 == b.2 && a.3 == b.3 && a.4 == b.4 && a.5 == b.5 && a.6 == b.6;
+            if same {
+                a.0 += b.0;
+            }
+            same
+        });
+        *row = out;
+    }
+}
+
 fn color_code(color: ratatui::style::Color) -> u32 {
     use ratatui::style::Color;
     match color {
@@ -197,6 +258,55 @@ mod tests {
             }
         }
         assert!(crate::replay::replay_nodes(changed).is_err());
+    }
+
+    fn run(count: u16, symbol: &str, bg: u32) -> Run {
+        Run(count, symbol.into(), 1, bg, 0, 0, false)
+    }
+
+    /// #437: the cell a wide glyph covers takes the glyph's colours; nothing else moves.
+    #[test]
+    fn a_covered_cell_takes_its_glyphs_colours() {
+        let mut rows = vec![
+            vec![
+                run(1, "\u{4e16}", 7),
+                run(1, " ", 0),
+                run(2, "a", 0),
+                run(1, "\u{1F600}", 7),
+                run(3, " ", 0),
+            ],
+            vec![run(4, "ab", 0)],
+        ];
+        extend_covered_cells(&mut rows);
+        assert_eq!(
+            rows[0],
+            [
+                run(1, "\u{4e16}", 7),
+                run(1, " ", 7),
+                run(2, "a", 0),
+                run(1, "\u{1F600}", 7),
+                run(1, " ", 7),
+                run(2, " ", 0)
+            ]
+        );
+        assert_eq!(
+            rows[1],
+            [run(4, "ab", 0)],
+            "a row without a wide glyph is untouched"
+        );
+    }
+
+    /// A glyph at the end of a row has nothing to cover; a covered cell that already has the
+    /// glyph's colours joins the run it is already part of.
+    #[test]
+    fn covered_cells_at_the_edges_and_runs_that_already_match() {
+        let mut rows = vec![
+            vec![run(3, " ", 7), run(1, "\u{4e16}", 7)],
+            vec![run(1, "\u{4e16}", 7), run(1, " ", 7)],
+        ];
+        extend_covered_cells(&mut rows);
+        assert_eq!(rows[0], [run(3, " ", 7), run(1, "\u{4e16}", 7)]);
+        assert_eq!(rows[1], [run(1, "\u{4e16}", 7), run(1, " ", 7)]);
     }
 
     use ratatui::buffer::Buffer;

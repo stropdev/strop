@@ -24,7 +24,8 @@ mod lifecycle_traces;
 mod modes;
 mod open;
 mod preview;
-pub(crate) use preview::PreviewWatchdog;
+pub(crate) use preview::LocalPort;
+pub use preview::PreparedPreview;
 mod query;
 #[cfg(test)]
 mod query_tests;
@@ -75,9 +76,6 @@ pub struct PreviewKey {
     pub picker: PickerId,
     pub path: strop_workspace::ResourceLocation,
 }
-
-/// The terminal result of a preview request.
-pub type PreviewResult = strop_core::worker::Completion<PreviewKey, preview::PreparedPreview>;
 
 pub(crate) use status::ProjectStatus;
 
@@ -396,9 +394,7 @@ impl Editor {
             _ => true,
         });
         for request in cancelled {
-            if let Some(handle) = self.scheduler.handles.remove(&request) {
-                handle.cancel(CancelReason::OwnerClosed);
-            }
+            self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
         for path in forgotten {
             self.previews.remove(&path);

@@ -305,9 +305,8 @@ impl Editor {
         for path in previews {
             self.previews.remove(&path);
             if let Some(worker::Load::Running(ticket)) = self.preview_loads.remove(&path) {
-                if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
-                    handle.cancel(worker::CancelReason::Superseded);
-                }
+                self.scheduler
+                    .cancel(ticket.request, worker::CancelReason::Superseded);
             }
             self.analysis
                 .forget(super::super::analysis::AnalysisTarget::Preview(path));
