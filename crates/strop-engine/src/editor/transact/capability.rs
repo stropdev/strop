@@ -40,7 +40,7 @@ impl<'a> DocumentEdit<'a> {
         position: impl Fn(usize) -> usize,
     ) -> Result<(), strop_core::EditError> {
         debug_assert!(self.buf.changes().is_empty());
-        self.buf.system_edit().replace_rope(rope)?;
+        self.buf.replace_rope(rope)?;
         self.editor
             .sync_document_positions(self.document, true, &self.intent, |offset, _| {
                 position(offset)
