@@ -3,7 +3,7 @@
 //! selection — neither has a second implementation.
 
 use strop_core::id::DisplayColumn;
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 use strop_grammar::Op;
 
 use crate::editor::{Editor, Register};
@@ -176,9 +176,7 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     let text = editor.buf().slice_string(operand.range);
                     let cased = recase(op, &text);
                     if cased != text {
-                        let start = operand.range.start;
-                        editor.buf_mut().delete(operand.range);
-                        editor.buf_mut().insert(start, &cased);
+                        editor.apply_placed(vec![Replacement::new(operand.range, cased)]);
                     }
                 }
             });

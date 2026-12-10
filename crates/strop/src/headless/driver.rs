@@ -56,6 +56,7 @@ struct Driver<'a> {
 enum WaitTarget {
     Delay,
     Jobs,
+    Analysis,
     Input,
 }
 impl WaitTarget {
@@ -63,6 +64,7 @@ impl WaitTarget {
         match self {
             Self::Delay => true,
             Self::Jobs => editor.async_pending(),
+            Self::Analysis => editor.analysis_owed(),
             Self::Input => editor.resolution().pending(),
         }
     }
@@ -296,6 +298,9 @@ pub fn run_script(
                 )?;
             }
             DirectiveKind::Frame => {
+                // The analysis worker answers after the first paint in a live session; the
+                // picture is the settled one (#621).
+                driver.wait(jobs_budget(), WaitTarget::Analysis, true)?;
                 driver.drain()?;
                 driver.draw()?;
                 let buffer = driver.terminal.backend().buffer();

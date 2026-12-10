@@ -138,9 +138,6 @@ pub struct HistoryRead<'a> {
     pub file: Option<&'a Path>,
     /// A line range of that file (`git log -L`).
     pub range: Option<(usize, usize)>,
-    /// strop's private commit-graph for this repository (0101 §2.1),
-    /// named to git as an alternate object directory.
-    pub graph: Option<&'a Path>,
 }
 
 /// The whole log, a file's history or a line range's, streamed: `sink`
@@ -174,14 +171,9 @@ pub fn read_history(
         (None, None) => argv.push("--graph".into()),
         (None, Some(_)) => return Err("-L needs a file".into()),
     }
-    let env: Vec<(&str, &std::ffi::OsStr)> = read
-        .graph
-        .map(|graph| ("GIT_ALTERNATE_OBJECT_DIRECTORIES", graph.as_os_str()))
-        .into_iter()
-        .collect();
     let mut records = LogRecords::new(ranged);
     read.exec
-        .stream_records("git log", &argv, &env, read.cancel, |bytes| {
+        .stream_records("git log", &argv, read.cancel, |bytes| {
             let rows = records.push(bytes);
             if !rows.is_empty() {
                 sink(rows);

@@ -283,6 +283,13 @@ impl Editor {
     /// start/handshake is, until it reaches its terminal outcome. Once
     /// `finishing` is set, LSP start/readiness stops counting: shutdown
     /// quiesces and closes services rather than waiting on them.
+    /// Whether the analysis worker (syntax, indent guides, search highlights) owes a result for
+    /// what the view shows. A headless `frame` waits for it, so its picture is the one a live
+    /// session reaches once settled (#621).
+    pub fn analysis_owed(&self) -> bool {
+        self.analysis.pending()
+    }
+
     pub fn async_pending(&self) -> bool {
         use strop_core::worker::Load;
         self.io_pending()

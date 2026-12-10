@@ -70,7 +70,6 @@ impl Editor {
                 self.resolution.enabled = true;
                 let startup_message = self.message.clone();
                 self.recovery_read_prior();
-                self.reload_workspace_manifest();
                 if let Some(open) = open {
                     self.lsp_start_services();
                     self.request_target(open.target, open.intent);
@@ -86,12 +85,11 @@ impl Editor {
                 self.handle_app_event(event);
                 if self.view_is_live() {
                     self.lsp_sync_changed();
-                    // Prefetch symbols, follow the breadcrumb, keep a shown
-                    // collection loan, and consider building the commit graph.
+                    // Prefetch symbols, follow the breadcrumb and keep a shown
+                    // collection loan.
                     crate::editor::symbols::warm(self);
                     crate::editor::symbols::follow(self);
                     crate::editor::collections::loans::take_shown(self);
-                    crate::editor::git_memory::graph::consider(self);
                 }
                 if let Some(text) = self.clipboard_write.take() {
                     // The tape key is a recorded format name; old traces must still replay.
