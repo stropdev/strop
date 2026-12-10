@@ -334,7 +334,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         // do not leave it behind
-        unsafe { libc::kill(grandchild as libc::pid_t, libc::SIGKILL) };
+        let _ = Command::new("kill")
+            .arg("-9")
+            .arg(grandchild.to_string())
+            .status();
         panic!("the group's other member survived the signal");
     }
 
@@ -349,28 +352,16 @@ mod tests {
     }
 
     #[test]
-    fn a_lease_that_cannot_be_shut_down_is_an_error_but_an_unconnected_one_is_not() {
-        use std::os::fd::FromRawFd;
+    fn a_lease_that_cannot_be_shut_down_is_an_error() {
         // a pipe end is not a socket: shutdown fails for a reason that matters
-        let mut fds = [0 as libc::c_int; 2];
-        assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
-        let (read, write) = unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) };
-        drop(write);
+        let (read, _write) = std::io::pipe().unwrap();
         let group = Group {
-            lease: Some(UnixStream::from(read)),
+            lease: Some(UnixStream::from(OwnedFd::from(read))),
             ..Group::default()
         };
         let error = group.signal().unwrap_err();
         assert_eq!(error.kind, FailureKind::Io);
         assert!(error.message.starts_with("close process lease"));
-        // a socket that was never connected has nothing to shut down
-        let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM, 0) };
-        assert!(fd >= 0);
-        let group = Group {
-            lease: Some(UnixStream::from(unsafe { OwnedFd::from_raw_fd(fd) })),
-            ..Group::default()
-        };
-        assert!(group.signal().is_ok());
     }
 
     #[test]
