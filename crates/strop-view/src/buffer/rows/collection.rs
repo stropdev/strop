@@ -107,10 +107,6 @@ impl CollectionProjection {
 /// heading with the file's marks and hit count; a gap is a break; a body
 /// row carries the source file's line number. The cursor row is the
 /// cursor line, as in a file.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "paints one collection row from the row's resolved parts; a parameter struct would only rename them"
-)]
 pub(super) fn painted(
     t: &Tokens,
     view: &PaneView,
