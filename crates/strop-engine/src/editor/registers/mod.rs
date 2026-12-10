@@ -89,7 +89,7 @@ impl Register {
 
     /// `width` is the rectangle's width in display cells (the same
     /// streamed layout that measured it at yank).
-    pub fn blockwise(text: impl Into<String>, width: DisplayColumn) -> Self {
+    pub(crate) fn blockwise(text: impl Into<String>, width: DisplayColumn) -> Self {
         Self {
             text: text.into(),
             shape: RegisterShape::Blockwise { width },

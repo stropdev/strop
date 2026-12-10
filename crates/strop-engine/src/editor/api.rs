@@ -47,7 +47,7 @@ impl Editor {
     }
 
     /// This project's frecent files (0093 §3.4).
-    pub fn recent_files(&self) -> &super::RecentFiles {
+    pub(crate) fn recent_files(&self) -> &super::RecentFiles {
         &self.picker_ranking.recent
     }
 
@@ -111,7 +111,7 @@ impl Editor {
     }
 
     /// Whether untracked files exist beside the hunk sets (readonly; AR02).
-    pub fn hunks_untracked(&self) -> bool {
+    pub(crate) fn hunks_untracked(&self) -> bool {
         self.hunk_snapshot
             .as_ref()
             .is_some_and(|data| data.untracked)

@@ -154,7 +154,10 @@ impl Seed {
 
     /// Rebuild the editor: same identities, same revisions, same history,
     /// pure `new_in` construction, the given tape installed.
-    pub fn into_editor(self, tape: std::rc::Rc<strop_trace::replay::Tape>) -> io::Result<Editor> {
+    pub(crate) fn into_editor(
+        self,
+        tape: std::rc::Rc<strop_trace::replay::Tape>,
+    ) -> io::Result<Editor> {
         self.validate_semantics()?;
         let mut slots = Vec::with_capacity(self.documents.slots.len());
         for (generation, value) in self.documents.slots {

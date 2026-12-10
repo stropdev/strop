@@ -659,7 +659,7 @@ impl Editor {
 
     /// One git job result (TUI events land here directly — 0018; the
     /// headless drains call this too).
-    pub fn handle_git_job(&mut self, job: GitJob) {
+    pub(crate) fn handle_git_job(&mut self, job: GitJob) {
         trace::services::git(&job);
         match job {
             GitJob::Context(c) => self.handle_context_completion(c),

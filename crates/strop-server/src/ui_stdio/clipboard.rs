@@ -29,7 +29,7 @@ pub(super) struct Clipboard {
     owner: Thread,
 }
 impl Clipboard {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: Default::default(),
             answered: Arc::new(Condvar::new()),
@@ -41,14 +41,14 @@ impl Clipboard {
             io::Error::other(format!("bridge clipboard state poisoned: {poisoned}"))
         })
     }
-    pub fn take_request(&self) -> io::Result<Option<u64>> {
+    pub(crate) fn take_request(&self) -> io::Result<Option<u64>> {
         Ok(self
             .state()?
             .read
             .as_mut()
             .and_then(|r| std::mem::take(&mut r.announce).then_some(r.id)))
     }
-    pub fn reply(&self, id: u64, result: Reply) -> io::Result<()> {
+    pub(crate) fn reply(&self, id: u64, result: Reply) -> io::Result<()> {
         let mut state = self.state()?;
         if state.read.as_ref().is_some_and(|r| r.id == id) {
             state.read = None;
@@ -57,7 +57,7 @@ impl Clipboard {
         }
         Ok(())
     }
-    pub fn close(&self) -> io::Result<()> {
+    pub(crate) fn close(&self) -> io::Result<()> {
         let mut state = self.state()?;
         state.closed = true;
         state.read = None;

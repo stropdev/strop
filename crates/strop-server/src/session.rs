@@ -24,7 +24,7 @@ use strop_view::Painter;
 
 /// How often an animation repaints, and how long a retiring completion
 /// provider is polled.
-pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+pub(crate) const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 /// How long [`Session::shutdown`] waits for accepted work to settle.
 const SETTLE_LIMIT: Duration = Duration::from_secs(30);
@@ -300,7 +300,7 @@ impl Session {
     }
 
     /// Most recent resize applied by a turn, for an offscreen viewport.
-    pub fn take_resize(&mut self) -> Option<(u16, u16)> {
+    pub(crate) fn take_resize(&mut self) -> Option<(u16, u16)> {
         self.resize.take()
     }
 
@@ -322,7 +322,7 @@ impl Session {
 
     /// How long until the session next needs a turn or a frame: `None`
     /// sleeps until an event arrives.
-    pub fn next_wake(&self, now: Instant) -> Option<Duration> {
+    pub(crate) fn next_wake(&self, now: Instant) -> Option<Duration> {
         self.frame_wait(animated(&self.editor), now)
             .or_else(|| self.editor.completion_retiring().then_some(FRAME_INTERVAL))
     }
@@ -360,7 +360,7 @@ impl Session {
 
     /// [`Session::shutdown`] with its own limit on how long accepted work
     /// may take to settle.
-    pub fn shutdown_within(mut self, limit: Duration) -> io::Result<()> {
+    pub(crate) fn shutdown_within(mut self, limit: Duration) -> io::Result<()> {
         self.editor.begin_shutdown()?;
         let deadline = Instant::now() + limit;
         while self.editor.async_pending() {
