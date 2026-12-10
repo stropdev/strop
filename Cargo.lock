@@ -1657,7 +1657,6 @@ dependencies = [
  "serde",
  "strop-core",
  "strop-git",
- "strop-lsp",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",
