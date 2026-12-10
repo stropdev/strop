@@ -238,6 +238,12 @@ fn run_within(limit: std::time::Duration, future: impl Future<Output = ()>) {
     });
 }
 
+#[test]
+#[should_panic(expected = "in-memory protocol stalled")]
+fn the_guard_trips_on_a_future_that_never_completes() {
+    run_within(std::time::Duration::from_millis(50), std::future::pending());
+}
+
 fn initialize(client: &Client) {
     client.caps.set(lt::ServerCapabilities {
         hover_provider: Some(lt::HoverProviderCapability::Simple(true)),
