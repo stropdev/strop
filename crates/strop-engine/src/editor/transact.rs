@@ -238,7 +238,7 @@ impl super::Editor {
             let mut at = *position;
             for (step, &(start, old_end, new_end)) in journal.iter().enumerate() {
                 if line_starts[step]
-                    && whole_lines[step]
+                    && whole_lines.get(step).copied().unwrap_or(false)
                     && new_end == start
                     && start <= at
                     && at < old_end
@@ -257,7 +257,7 @@ impl super::Editor {
                 let (old_end, new_end) = (change.edit.old_end_point.0, change.edit.new_end_point.0);
                 let opens_lines = change.edit.start_point.1 == 0
                     && change.edit.start_byte == change.edit.old_end_byte
-                    && ends_in_break[index];
+                    && ends_in_break.get(index).copied().unwrap_or(false);
                 for place in self
                     .last_visual
                     .iter_mut()

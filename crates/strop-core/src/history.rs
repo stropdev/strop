@@ -22,8 +22,8 @@ impl Edit {
     /// `(start, old_end, new_end)` as the edit was applied.
     fn extent(&self) -> (usize, usize, usize) {
         match self.kind {
-            EditKind::Insert => (self.at, self.at, self.at + self.text.len()),
-            EditKind::Delete => (self.at, self.at + self.text.len(), self.at),
+            EditKind::Insert => (self.at, self.at, self.at.saturating_add(self.text.len())),
+            EditKind::Delete => (self.at, self.at.saturating_add(self.text.len()), self.at),
         }
     }
 }
@@ -435,8 +435,9 @@ impl History {
             let Some(first) = rev.redo.first() else {
                 continue;
             };
-            let journal: Vec<(usize, usize, usize)> = chain[..index]
+            let journal: Vec<(usize, usize, usize)> = chain
                 .iter()
+                .take(index)
                 .rev()
                 .flat_map(|newer| newer.redo.iter().map(Edit::extent))
                 .collect();
