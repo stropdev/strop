@@ -19,16 +19,7 @@ mod present;
 pub(crate) mod render;
 use render::ReviewBuffer;
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub enum ReviewRow {
-    Heading,
-    File,
-    Hunk,
-    Context,
-    Removed,
-    Added,
-    Warning,
-}
+pub use strop_paint::rows::review::ReviewRow;
 
 /// Unified-diff context lines around each changed span.
 const CONTEXT: usize = 3;

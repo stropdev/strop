@@ -938,6 +938,14 @@
       "count": 2
     },
     {
+      "id": "TAU-E001",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/pty/mod.rs",
+      "source": "clippy::map_err_ignore",
+      "message": "`map_err(|_|...` wildcard pattern discards the original error",
+      "count": 1
+    },
+    {
       "id": "TAU-E003",
       "crate": "strop-core",
       "file": "crates/strop-core/src/buffer/seed.rs",
@@ -1192,6 +1200,30 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/local.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 1
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/pty/supervisor.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 4
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/service/actor.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 2
     },
     {
       "id": "TAU-E003",
@@ -1637,14 +1669,6 @@
       "id": "TAU-M001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/git_work/mod.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 2
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_work/rows.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 2
@@ -2360,14 +2384,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/symbol_kind.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -6895,7 +6911,7 @@
       "file": "crates/strop-core/src/symbol_kind.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 3
+      "count": 1
     },
     {
       "id": "TAU-P003",
@@ -7528,14 +7544,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_work/rows.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 2
     },
     {
       "id": "TAU-P003",
@@ -8872,6 +8880,30 @@
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 4
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "implementation of an `unsafe` method",
+      "count": 3
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "implementation of an `unsafe` trait",
+      "count": 1
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "usage of an `unsafe` block",
+      "count": 3
     },
     {
       "id": "TAU-U001",

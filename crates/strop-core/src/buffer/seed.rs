@@ -162,6 +162,40 @@ mod tests {
     }
 
     #[test]
+    fn a_clean_buffer_keeps_its_save_point_through_a_seed() {
+        let mut buffer = Buffer::from_text("abc\n");
+        let step = buffer.open_step();
+        buffer
+            .edit()
+            .replace(crate::Range::charwise(0, 1), "z")
+            .unwrap();
+        let _ = buffer.close_step(step);
+        buffer.mark_clean();
+        assert_ne!(buffer.saved_at, Some(0));
+        let mut restored = buffer.seed().into_buffer().unwrap();
+        assert_eq!(restored.saved_at, buffer.saved_at);
+        assert!(!restored.is_dirty());
+        restored.undo().unwrap();
+        assert!(restored.is_dirty(), "the save point is the edited state");
+    }
+
+    #[test]
+    fn a_dirty_buffer_with_no_save_point_stays_without_one() {
+        let mut buffer = Buffer::from_text("abc\n");
+        let step = buffer.open_step();
+        buffer
+            .edit()
+            .replace(crate::Range::charwise(0, 1), "z")
+            .unwrap();
+        let _ = buffer.close_step(step);
+        buffer.dirty = true;
+        buffer.saved_at = None;
+        let restored = buffer.seed().into_buffer().unwrap();
+        assert_eq!(restored.saved_at, None);
+        assert!(restored.is_dirty());
+    }
+
+    #[test]
     fn history_that_disagrees_with_text_is_rejected() {
         let mut buffer = Buffer::from_text("abc\n");
         let step = buffer.open_step();
