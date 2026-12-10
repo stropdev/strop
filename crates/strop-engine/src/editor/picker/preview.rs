@@ -5,19 +5,13 @@
 //! the path forever.
 
 use std::path::Path;
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
-};
 
 use strop_core::worker::{self, CancelReason, FailureKind, Load, Outcome, Ticket};
 use strop_picker::Payload;
 
 use super::super::Editor;
-use super::{PreviewKey, PreviewResult, PreviewSource, PreviewTitle};
-
-mod watchdog;
-pub(crate) use watchdog::{physical_complete, publish, PreviewWatchdog, PREVIEW_STALLED};
+use super::{PreviewKey, PreviewSource, PreviewTitle};
+use crate::effect::{Class, Effect, FsJob, Job, Port, Reply, Scope};
 
 /// Live delivery already owns a rope. Replay reconstructs the same pure snapshot
 /// from the recorded text; no parser or filesystem access crosses this boundary.
@@ -386,9 +380,7 @@ impl Editor {
             .collect();
         for (path, request) in stale {
             self.preview_loads.remove(&path);
-            if let Some(handle) = self.scheduler.handles.remove(&request) {
-                handle.cancel(CancelReason::Superseded);
-            }
+            self.scheduler.cancel(request, CancelReason::Superseded);
         }
     }
 
@@ -396,20 +388,6 @@ impl Editor {
     /// request for this picker instance (cancelling any stale one) and
     /// launches the bounded read; the next tick picks the result up.
     fn preview_ready(&mut self, path: &strop_workspace::ResourceLocation) -> bool {
-        self.preview_ready_with(path, read_resource_preview)
-    }
-
-    fn preview_ready_with(
-        &mut self,
-        path: &strop_workspace::ResourceLocation,
-        read: impl FnOnce(
-                &strop_workspace::ResourceLocation,
-                &strop_remote::RemoteClient,
-                &worker::CancelToken,
-            ) -> Outcome<PreparedPreview>
-            + Send
-            + 'static,
-    ) -> bool {
         let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
             return false;
         };
@@ -434,103 +412,61 @@ impl Editor {
         }
         // a stale Running ticket (older instance) must not block
         if let Some(Load::Running(old)) = self.preview_loads.get(path).cloned() {
-            if let Some(handle) = self.scheduler.handles.remove(&old.request) {
-                handle.cancel(CancelReason::Superseded);
-            }
+            self.scheduler.cancel(old.request, CancelReason::Superseded);
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return false;
             }
         };
-        let ticket = Ticket {
-            request,
-            key: key.clone(),
-        };
+        let request = issued.id;
         self.admissions.previews += 1;
-        // registration precedes launch — replay mode stops here and
-        // only injected results populate the cache
-        self.preview_loads
-            .insert(path.clone(), Load::Running(ticket.clone()));
+        // registration precedes launch — replay mode stops at the tape and
+        // only the recorded outcome populates the cache
+        self.preview_loads.insert(
+            path.clone(),
+            Load::Running(Ticket {
+                request,
+                key: key.clone(),
+            }),
+        );
         strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"preview","request":request.get(),
                 "picker":picker.0.get(),"location":path,
             })
         });
-        match self
-            .tape
-            .request("strop-preview", &serde_json::json!({"ticket":ticket}))
-        {
-            Ok(false) => return false,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_preview(PreviewResult {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return false;
+        self.scheduler.launch(
+            Effect::Launch {
+                ticket: issued,
+                job: Job::Fs(FsJob::PreviewRead {
+                    location: path.clone(),
+                }),
+            },
+            &self.tape,
+        );
+        false
+    }
+}
+
+/// Runs the scheduler's jobs in this process.
+pub(crate) struct LocalPort {
+    client: strop_remote::RemoteClient,
+}
+impl LocalPort {
+    pub(crate) fn new(client: strop_remote::RemoteClient) -> Self {
+        Self { client }
+    }
+}
+impl Port for LocalPort {
+    fn run(&self, job: Job, token: &worker::CancelToken) -> Outcome<Reply> {
+        match job {
+            Job::Fs(FsJob::PreviewRead { location }) => {
+                Reply::preview(read_resource_preview(&location, &self.client, token))
             }
         }
-        let tx = self.preview_tx.clone();
-        let terminal = Arc::new(AtomicBool::new(false));
-        if self.preview_watchdog.is_stalled() {
-            publish(
-                &terminal,
-                &tx,
-                ticket,
-                Outcome::failed(FailureKind::Unavailable, PREVIEW_STALLED),
-            );
-            return false;
-        }
-        if let Err(failure) =
-            self.preview_watchdog
-                .watch(ticket.clone(), tx.clone(), terminal.clone())
-        {
-            publish(
-                &terminal,
-                &tx,
-                ticket,
-                Outcome::Failed {
-                    failure,
-                    partial: None,
-                },
-            );
-            return false;
-        }
-        if terminal.load(Ordering::Acquire) {
-            return false;
-        }
-
-        let launch_path = path.clone();
-        let client = self.remote_client();
-        let emit_terminal = terminal.clone();
-        let emit_tx = tx.clone();
-        let emit_ticket = ticket.clone();
-        let prepared = worker::prepare(move |outcome| {
-            publish(&emit_terminal, &emit_tx, emit_ticket, outcome);
-        });
-        let handle = prepared.cancel_handle();
-        let watchdog = self.preview_watchdog.shared.clone();
-        let spawn = std::thread::Builder::new()
-            .name("strop-preview".into())
-            .spawn(move || {
-                prepared.run(move |token| read(&launch_path, &client, &token));
-                physical_complete(&watchdog, request.get());
-            });
-        if let Err(error) = spawn {
-            physical_complete(&self.preview_watchdog.shared, request.get());
-            publish(
-                &terminal,
-                &tx,
-                ticket,
-                Outcome::failed(FailureKind::ThreadStart, error.to_string()),
-            );
-        }
-        self.scheduler.handles.insert(request, handle);
-        false
     }
 }
 
@@ -580,3 +516,6 @@ pub(crate) fn read_preview(path: &Path, token: &worker::CancelToken) -> Outcome<
         Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
     }
 }
+
+#[cfg(test)]
+mod tests;
