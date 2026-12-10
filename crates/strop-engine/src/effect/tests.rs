@@ -259,3 +259,143 @@ fn a_ticket_is_published_once_whoever_gets_there_first() {
     ));
     assert_eq!(rx.try_iter().count(), 1);
 }
+
+/// A stream's ticket ends only on its `Finished`: chunks never end it, and a
+/// chunk for a ticket that is cancelled, ended or never issued is dropped and
+/// counted.
+#[test]
+fn a_stream_ends_only_on_finished_and_late_chunks_are_dropped() {
+    let mut f = Fixture::new();
+    let live = f.issue(Scope::Session, Class::Read);
+    let cancelled = f.issue(Scope::Session, Class::Read);
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.is_open(live.id), "chunks end nothing");
+    assert_eq!(f.table.unknown_completions(), 0);
+
+    f.table.cancel(cancelled.id);
+    assert!(!f.table.chunk(cancelled.id), "not applied after the cancel");
+    assert!(
+        f.table.is_open(cancelled.id),
+        "the cancel alone ends nothing"
+    );
+    assert_eq!(
+        f.table
+            .end(cancelled.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(
+        f.table.end(live.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Finished)
+    );
+    assert!(!f.table.chunk(live.id), "a chunk after Finished is dropped");
+    assert!(!f.table.chunk(cancelled.id));
+    assert_eq!(f.table.unknown_completions(), 3);
+    assert!(!f.table.pending());
+}
+
+/// `Tickets.tla` streams (`IssueStream`, `Emit`, `ApplyChunk`, `Cancel`, `Produce`, `Finish`): a
+/// seeded walk over the same actions against the real table, with the model's checks after every
+/// step. `NoChunkAfterCancel`: a chunk is applied only to an open, uncancelled ticket.
+/// `StreamEndsOnFinished`: only the `Finished` outcome closes a ticket, once. `CancelLeadsToFinished`:
+/// a cancelled stream that is let run to its end leaves the table empty. A dropped chunk is
+/// counted, as a completion for a ticket not in the table.
+#[test]
+fn a_seeded_walk_of_streams_keeps_the_model_checks() {
+    let seeds: u64 = std::env::var("STROP_STREAM_SEEDS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(300);
+    for seed in 1..=seeds {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut roll = move |bound: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % bound as u64) as usize
+        };
+        let mut f = Fixture::new();
+        // the model's per-ticket facts: open, cancelled, chunks in flight
+        let mut open: Vec<(TicketId, bool)> = Vec::new();
+        let mut chunkbox: Vec<TicketId> = Vec::new();
+        let mut dropped = 0usize;
+        let mut ended = Vec::new();
+        for _ in 0..80 {
+            match roll(7) {
+                0 => {
+                    if let Ok(ticket) = f.table.issue(&mut f.ids, Scope::Session, Class::Read) {
+                        open.push((ticket.id, false));
+                    }
+                }
+                1 | 2 => {
+                    if let Some(&(id, _)) = open.get(roll(open.len().max(1))) {
+                        chunkbox.push(id);
+                    }
+                }
+                3 => {
+                    let pick = roll(open.len().max(1));
+                    if let Some(entry) = open.get_mut(pick) {
+                        assert!(f.table.cancel(entry.0));
+                        entry.1 = true;
+                    }
+                }
+                4 | 5 if !chunkbox.is_empty() => {
+                    let id = chunkbox.swap_remove(roll(chunkbox.len()));
+                    let expect = open
+                        .iter()
+                        .any(|&(open_id, cancelled)| open_id == id && !cancelled);
+                    assert_eq!(f.table.chunk(id), expect, "seed {seed}: NoChunkAfterCancel");
+                    dropped += usize::from(!expect);
+                    assert_eq!(
+                        f.table.is_open(id),
+                        open.iter().any(|&(open_id, _)| open_id == id),
+                        "seed {seed}: a chunk ends nothing"
+                    );
+                }
+                4 | 5 => {}
+                _ if roll(4) == 0 => {
+                    for id in f.table.finish() {
+                        open.iter_mut().find(|entry| entry.0 == id).unwrap().1 = true;
+                    }
+                }
+                _ => {
+                    if open.is_empty() {
+                        continue;
+                    }
+                    let (id, cancelled) = open.swap_remove(roll(open.len()));
+                    let end = f.table.end(id, &Outcome::<()>::Success(()), |_| true);
+                    let want = if cancelled {
+                        End::Cancelled
+                    } else {
+                        End::Finished
+                    };
+                    assert_eq!(end, Some(want), "seed {seed}");
+                    assert!(!f.table.is_open(id));
+                    assert!(
+                        !ended.contains(&id),
+                        "seed {seed}: StreamEndsOnFinished, once"
+                    );
+                    ended.push(id);
+                }
+            }
+        }
+        // CancelLeadsToFinished: let every remaining stream finish; the table empties
+        for (id, cancelled) in open.drain(..) {
+            let want = if cancelled {
+                End::Cancelled
+            } else {
+                End::Finished
+            };
+            assert_eq!(
+                f.table.end(id, &Outcome::<()>::Success(()), |_| true),
+                Some(want)
+            );
+        }
+        assert!(!f.table.pending(), "seed {seed}");
+        for id in chunkbox {
+            assert!(!f.table.chunk(id), "seed {seed}: a late chunk is dropped");
+            dropped += 1;
+        }
+        assert_eq!(f.table.unknown_completions(), dropped, "seed {seed}");
+    }
+}
