@@ -2,37 +2,22 @@
 //! and replay boundary as every other service. No scoring occurs on an input key.
 use super::{Editor, PickerId};
 use std::collections::HashSet;
-use std::sync::mpsc::{self, Receiver, Sender};
 use strop_core::worker::{FailureKind, Outcome, Ticket};
-use strop_picker::{RankingEvent, RankingWorker};
+use strop_picker::RankingEvent;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Key {
-    pub picker: PickerId,
-    pub query: String,
-    pub items: usize,
-}
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct Event {
-    pub picker: PickerId,
-    pub update: RankingEvent<Key>,
-}
-/// What outlives any one picker: the ranking channel, and the session's
+pub use crate::effect::{RankEvent as Event, RankKey as Key};
+
+/// What outlives any one picker: the retiring set, and the session's
 /// two pieces of finder memory — how the search field is toggled and
 /// which files this project's user keeps reaching for (0093 §3.4, §3.7).
 pub(crate) struct State {
-    pub tx: Sender<Event>,
-    pub rx: Option<Receiver<Event>>,
     pub retiring: HashSet<PickerId>,
     pub modes: strop_picker::query::SearchModes,
     pub recent: super::RecentFiles,
 }
 impl Default for State {
     fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
         Self {
-            tx,
-            rx: Some(rx),
             retiring: HashSet::new(),
             modes: Default::default(),
             recent: Default::default(),
@@ -60,9 +45,8 @@ impl Editor {
             }
             Ok(true) => {}
         }
-        let tx = self.picker_ranking.tx.clone();
-        match RankingWorker::start(move |update| tx.send(Event { picker: id, update }).is_ok()) {
-            Ok(worker) => glue.rank_worker = Some(worker),
+        match self.scheduler.rank_start(id) {
+            Ok(()) => {}
             Err(error) => {
                 glue.rank_alive = false;
                 glue.picker.error = Some(format!("picker ranking unavailable: {error}"));
@@ -94,9 +78,7 @@ impl Editor {
         }
         if glue.rank_pending.is_some() {
             if !glue.rank_dirty {
-                if let Some(worker) = &glue.rank_worker {
-                    worker.cancel_pending();
-                }
+                self.scheduler.port().rank_cancel_pending(glue.id);
             }
             glue.rank_dirty = true;
             return;
@@ -133,11 +115,10 @@ impl Editor {
                 return;
             }
         }
-        let result = glue
-            .rank_worker
-            .as_ref()
-            .ok_or_else(|| std::io::Error::other("picker ranking worker is absent"))
-            .and_then(|worker| worker.submit(ticket.clone(), filter));
+        let result = self
+            .scheduler
+            .port()
+            .rank_submit(glue.id, ticket.clone(), filter);
         if let Err(error) = result {
             self.handle_picker_ranking(Event {
                 picker: ticket.key.picker,
