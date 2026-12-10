@@ -1,18 +1,11 @@
-use std::process::Command;
-
-use crate::editor::io::native::{NativeResult, Operation};
-use crate::editor::io::IoEvent;
-use crate::editor::permalink::{PermalinkIntent, PermalinkOutcome};
 use crate::editor::test_support::git::{
-    fixture, git_out, multi_file_fixture, pump, pump_hunks, pump_ready, settle,
+    fixture, git_out, multi_file_fixture, pump, pump_ready, settle,
 };
 use crate::editor::{Editor, GitJob, Surface};
 use strop_core::frontend_input::Key;
-use strop_core::worker::{Completion, FailureKind, Outcome};
 use strop_core::Buffer;
 use strop_git::log::LogRow;
 use strop_git::LineOrigin;
-use strop_trace::replay::Tape;
 
 /// A log row naming `sha`, its text ending in `subject`.
 pub(super) fn commit_row(sha: &str, subject: &str) -> LogRow {
@@ -31,10 +24,7 @@ pub(super) fn commit_row(sha: &str, subject: &str) -> LogRow {
 
 /// A finished history read with these rows.
 pub(super) fn log_done(rows: Vec<LogRow>) -> crate::editor::git_memory::types::LogDone {
-    crate::editor::git_memory::types::LogDone {
-        rows,
-        took: std::time::Duration::ZERO,
-    }
+    crate::editor::git_memory::types::LogDone { rows }
 }
 
 #[test]
@@ -139,207 +129,6 @@ fn blame_card_shows_commit() {
     let card = e.blame_card.as_ref().expect("blame card");
     assert_eq!(card.summary, "add b");
     assert_eq!(card.author, "t");
-}
-
-#[test]
-fn permalink_needs_remote() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    // no remote configured → honest refusal
-    assert_eq!(
-        e.build_permalink(PermalinkIntent::Yank).unwrap_err(),
-        "no remote configured"
-    );
-}
-
-/// Configure a remote, then refresh the cached context so the pure
-/// builder sees it.
-pub(super) fn set_remote(e: &mut Editor, root: &std::path::Path, name: &str, url: &str) {
-    Command::new("git")
-        .args([
-            "-C",
-            &root.display().to_string(),
-            "remote",
-            "add",
-            name,
-            url,
-        ])
-        .output()
-        .unwrap();
-    // an explicit discovery refreshes the cached context's remotes
-    e.discover_git();
-    settle(e, |e| {
-        e.git
-            .as_ref()
-            .is_some_and(|c| c.remotes.iter().any(|(n, _)| n == name))
-    });
-    // a new context clears the hunk snapshot the HEAD lines come from
-    pump_hunks(e);
-}
-
-/// A fixture tape suppresses native launches (hermetic: no real ssh,
-/// no real HOME, no network) while recording the request, so tests
-/// answer with a crafted completion through the production handler.
-fn suppress_native(e: &mut Editor) {
-    e.tape = std::rc::Rc::new(Tape::fixture(|_, _| {
-        Err(std::io::Error::other("unexpected native observation"))
-    }));
-}
-
-pub(super) fn ready_url(e: &Editor) -> String {
-    match e.build_permalink(PermalinkIntent::Yank) {
-        Ok(PermalinkOutcome::Url(url)) => url,
-        Ok(PermalinkOutcome::Alias(_)) => panic!("expected a ready URL, got an alias"),
-        Ok(PermalinkOutcome::Held(_)) => panic!("expected a ready URL, the diff is in flight"),
-        Err(message) => panic!("expected a permalink: {message}"),
-    }
-}
-
-/// The reviewer's defect (0033 finding 1): the whole FQDN authority
-/// and the nested repository path must reach the link verbatim.
-#[test]
-fn permalink_preserves_fqdn_authority_and_nested_repo_path() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    let root = e.cwd.clone();
-    set_remote(
-        &mut e,
-        &root,
-        "origin",
-        "https://bbgithub.dev.bloomberg.com/acme/nested/demo.git",
-    );
-    e.feed_text("j"); // line 2
-    let sha = git_out(&root, &["rev-parse", "HEAD"]);
-    let expected =
-        format!("https://bbgithub.dev.bloomberg.com/acme/nested/demo/blob/{sha}/f.rs#L2");
-    assert_eq!(ready_url(&e), expected);
-    e.yank_permalink();
-    assert_eq!(e.register(None).text, expected);
-    assert_eq!(e.clipboard_write.as_deref(), Some(expected.as_str()));
-}
-
-#[test]
-fn permalink_pins_sha_and_yanks() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    let root = e.cwd.clone();
-    set_remote(
-        &mut e,
-        &root,
-        "origin",
-        "https://github.com/stropdev/strop.git",
-    );
-    e.feed_text("j"); // line 2
-    let sha = git_out(&root, &["rev-parse", "HEAD"]);
-    let url = ready_url(&e);
-    assert_eq!(
-        url,
-        format!("https://github.com/stropdev/strop/blob/{sha}/f.rs#L2")
-    );
-    assert!(!url.contains("/main/"), "branch must resolve to SHA: {url}");
-    e.yank_permalink();
-    assert_eq!(e.register(None).text, url);
-    assert!(
-        e.clipboard_write.is_some(),
-        "clipboard write staged for the frontend"
-    );
-}
-
-/// An SSH alias remote resolves through the IO worker: OpenSSH
-/// answers, and only then does the copy happen — exactly once, with
-/// the alias's effective host.
-#[test]
-fn permalink_ssh_alias_resolves_on_io_worker() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    let root = e.cwd.clone();
-    set_remote(&mut e, &root, "origin", "git@bbgithub.alias:acme/demo.git");
-    e.feed_text("j"); // line 2
-
-    suppress_native(&mut e);
-    e.yank_permalink();
-    assert!(
-        e.register(None).text.is_empty(),
-        "nothing is copied before OpenSSH answers"
-    );
-    assert!(
-        e.clipboard_write.is_none(),
-        "no clipboard payload before OpenSSH answers"
-    );
-
-    let tickets = e.io.native_tickets();
-    assert_eq!(tickets.len(), 1, "one ssh -G evaluation in flight");
-    let sha = git_out(&root, &["rev-parse", "HEAD"]);
-    e.handle_io(IoEvent::Native(Box::new(Completion {
-        ticket: tickets.into_iter().next().unwrap(),
-        outcome: Outcome::Success(NativeResult::SshHost("bbgithub.dev.bloomberg.com".into())),
-    })));
-    let expected = format!("https://bbgithub.dev.bloomberg.com/acme/demo/blob/{sha}/f.rs#L2");
-    assert_eq!(e.register(None).text, expected);
-    assert_eq!(e.clipboard_write.as_deref(), Some(expected.as_str()));
-}
-
-/// A failed or unresolved alias publishes nothing — no guessed URL in
-/// the register, no clipboard payload — and the failure says which
-/// alias and why.
-#[test]
-fn permalink_alias_failure_publishes_nothing() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    let root = e.cwd.clone();
-    set_remote(&mut e, &root, "origin", "git@bbgithub:acme/demo.git");
-    e.feed_text("j");
-
-    suppress_native(&mut e);
-    e.yank_permalink();
-    let ticket = e.io.native_tickets().pop().unwrap();
-    e.handle_io(IoEvent::Native(Box::new(Completion {
-        ticket,
-        outcome: Outcome::failed(
-            FailureKind::Exit,
-            "ssh alias \"bbgithub\": cannot run ssh: not found",
-        ),
-    })));
-    assert!(e.message.contains("bbgithub"), "{}", e.message);
-    assert!(e.message.contains("ssh"), "{}", e.message);
-    assert!(e.register(None).text.is_empty(), "no guessed URL is copied");
-    assert!(
-        e.clipboard_write.is_none(),
-        "no clipboard payload on failure"
-    );
-}
-
-/// `space g o` on an alias: the browser is only requested after
-/// OpenSSH answers, and open never touches the register.
-#[test]
-fn permalink_alias_open_waits_for_resolution() {
-    let (_d, mut e) = fixture();
-    settle(&mut e, |e| e.git.is_some());
-    let root = e.cwd.clone();
-    set_remote(&mut e, &root, "origin", "git@bbgithub:acme/demo.git");
-    e.feed_text("j");
-
-    suppress_native(&mut e);
-    e.open_permalink();
-    let ticket = e.io.native_tickets().pop().unwrap();
-    e.handle_io(IoEvent::Native(Box::new(Completion {
-        ticket,
-        outcome: Outcome::Success(NativeResult::SshHost("bbgithub.dev.bloomberg.com".into())),
-    })));
-    assert!(
-        e.io.native_tickets()
-            .iter()
-            .any(|ticket| matches!(ticket.key.operation, Operation::Browser { .. })),
-        "the opener request follows the resolved URL"
-    );
-    assert!(
-        e.register(None).text.is_empty(),
-        "open never touches the register"
-    );
-    assert!(
-        e.clipboard_write.is_none(),
-        "open never stages a clipboard payload"
-    );
 }
 
 /// `Space g B` toggles a per-buffer gutter; Enter dives into the
@@ -523,10 +312,10 @@ fn gutter_result_dropped_after_toggle_off() {
     );
 }
 
-/// Dive to a file delta: the surface carries the commit's files,
-/// and `]f`/`[f` walk them, wrapping (0011 §4).
+/// Enter on a file of a commit dives to its delta, which knows the
+/// commit and file it shows.
 #[test]
-fn commit_file_nav_walks_files() {
+fn a_commit_file_dives_to_its_delta() {
     let (_d, mut e) = multi_file_fixture();
     e.open_log(false);
     pump(&mut e);
@@ -544,80 +333,17 @@ fn commit_file_nav_walks_files() {
             })
         )
     });
-    let (label, files) = match e.surface() {
+    match e.surface() {
         Some(Surface::Diff {
             hunks,
-            commit: Some(cf),
+            commit: Some(commit),
             ..
-        }) => (hunks.label().to_owned(), cf.files.len()),
+        }) => {
+            assert_eq!(hunks.label(), "a.rs");
+            assert_eq!(commit.current, std::path::Path::new("a.rs"));
+        }
         other => panic!("not a commit diff: {other:?}"),
-    };
-    assert_eq!(label, "a.rs");
-    assert_eq!(files, 2, "the sidebar's data rides the surface");
-
-    e.feed_text("]f");
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "b.rs"),
-    );
-    let text = e.buf().text().to_string();
-    assert!(text.starts_with("b.rs\n"), "{text}");
-    assert!(text.contains("dos"), "{text}");
-    assert!(e.message.contains("b.rs · 2/2"), "{}", e.message);
-
-    e.feed_text("[f");
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "a.rs"),
-    );
-    e.feed_text("[f"); // wraparound
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "b.rs"),
-    );
-    assert_eq!(
-        e.docs.len(),
-        4,
-        "]f rewrites the surface in place (no new buffers)"
-    );
-}
-
-/// Tab hops focus between sidebar and diff; focused j/k steps
-/// files (tuicr's model); Enter hops back (0011 §4).
-#[test]
-fn tab_cycles_focus_between_sidebar_and_diff() {
-    let (_d, mut e) = multi_file_fixture();
-    e.open_log(false);
-    pump(&mut e);
-    e.feed(Key::Enter); // changed files
-    settle(&mut e, |e| {
-        matches!(e.surface(), Some(Surface::ChangedFiles { .. }))
-    });
-    e.feed_text("j");
-    e.feed(Key::Enter); // a.rs delta
-    settle(&mut e, |e| {
-        matches!(
-            e.surface(),
-            Some(Surface::Diff {
-                commit: Some(_),
-                ..
-            })
-        )
-    });
-    assert!(!e.sidebar_focused());
-
-    e.feed(strop_core::frontend_input::Key::Tab);
-    assert!(e.sidebar_focused(), "tab focuses the sidebar");
-    e.feed_text("j"); // focused j steps to the next file
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "b.rs"),
-    );
-    assert!(e.sidebar_focused(), "focus survives the file step");
-    e.feed(strop_core::frontend_input::Key::Enter);
-    assert!(!e.sidebar_focused(), "enter hops back to the diff");
-    e.feed(strop_core::frontend_input::Key::Backtab);
-    assert!(e.sidebar_focused(), "shift-tab focuses too");
+    }
 }
 
 /// `q` in a split closes the pane (buffer stays); the last pane's

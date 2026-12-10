@@ -248,9 +248,9 @@ fn commit_files() {
     });
 }
 
-/// A file of a commit, two hunks, beside the commit's file sidebar.
+/// A file of a commit, two hunks.
 #[test]
-fn diff_with_its_sidebar() {
+fn commit_file_diff() {
     each("git-diff", |_, editor| {
         open_file_delta(editor, "G");
         settle_analysis()

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
-use super::history::git;
+use super::git::git;
 use super::{Drive, Fixture, Op, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
