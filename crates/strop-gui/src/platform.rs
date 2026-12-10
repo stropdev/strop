@@ -10,7 +10,9 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
 };
-use windows_sys::Win32::{System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*};
+use windows_sys::Win32::{
+    Foundation::HMODULE, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*,
+};
 
 pub fn settings_file() -> Result<PathBuf, String> {
     env::var_os("APPDATA")
@@ -115,10 +117,7 @@ pub struct Icons {
 impl Drop for Icons {
     fn drop(&mut self) {
         for (_, handle) in self.sizes.drain(..) {
-            // LoadImageW returned a non-shared icon owned by this cache.
-            unsafe {
-                DestroyIcon(handle);
-            }
+            destroy(handle);
         }
     }
 }
@@ -136,25 +135,51 @@ impl Icons {
         };
         // GPUI owns this HWND. Resource 1 is our compiled icon group. Keep both
         // handles live across WM_SETICON; the owner outlives Application::run.
-        unsafe {
-            let module = GetModuleHandleW(std::ptr::null());
-            for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
-                let n = windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(metric, dpi);
-                let icon =
-                    if let Some((_, existing)) = self.sizes.iter().find(|(size, _)| *size == n) {
-                        *existing
-                    } else {
-                        let handle = LoadImageW(module, 1usize as _, IMAGE_ICON, n, n, 0);
-                        if handle.is_null() {
-                            return Err(io::Error::last_os_error().to_string());
-                        }
-                        self.sizes.push((n, handle));
-                        handle
-                    };
-                SendMessageW(h.hwnd.get() as _, WM_SETICON, kind as usize, icon as isize);
-            }
+        let module = module();
+        for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
+            let n = system_metric(metric, dpi);
+            let icon = if let Some((_, existing)) = self.sizes.iter().find(|(size, _)| *size == n) {
+                *existing
+            } else {
+                let handle = load_icon(module, n);
+                if handle.is_null() {
+                    return Err(io::Error::last_os_error().to_string());
+                }
+                self.sizes.push((n, handle));
+                handle
+            };
+            set_icon(h.hwnd.get(), kind as usize, icon);
         }
         self.dpi = Some(dpi);
         Ok(())
+    }
+}
+
+// One unsafe operation each, so each safety argument is checked on its own.
+fn destroy(handle: HICON) {
+    // SAFETY: LoadImageW returned a non-shared icon owned by this cache, and
+    // it is taken out of the cache before this call, so it is destroyed once.
+    unsafe {
+        DestroyIcon(handle);
+    }
+}
+fn module() -> HMODULE {
+    // SAFETY: a null name asks for this process's own module; nothing is read through it.
+    unsafe { GetModuleHandleW(std::ptr::null()) }
+}
+fn system_metric(index: SYSTEM_METRICS_INDEX, dpi: u32) -> i32 {
+    // SAFETY: a plain query of a system metric at a DPI; no pointers.
+    unsafe { windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(index, dpi) }
+}
+fn load_icon(module: HMODULE, size: i32) -> HICON {
+    // SAFETY: `module` is this process's module, resource 1 is the icon group
+    // `build.rs` embeds, and no file name is read (an integer resource id).
+    unsafe { LoadImageW(module, 1usize as _, IMAGE_ICON, size, size, 0) }
+}
+fn set_icon(hwnd: isize, kind: usize, icon: HICON) {
+    // SAFETY: `hwnd` is GPUI's live window and `icon` is a handle this cache
+    // keeps alive until the window has been destroyed.
+    unsafe {
+        SendMessageW(hwnd as _, WM_SETICON, kind, icon as isize);
     }
 }

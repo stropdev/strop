@@ -150,7 +150,11 @@ fn superseded_requests_cannot_touch_the_new_owner() {
     // the next query's registration (no rg: emulated by hand)
     let fresh = {
         let picker = e.picker.as_ref().unwrap().id;
-        let request = e.scheduler.ids.allocate().unwrap();
+        let request = e
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
         let ticket = Ticket {
             request,
             key: PickerKey {
@@ -334,7 +338,7 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     .any(|event| {
         matches!(
             event,
-            crate::editor::events::Event::Completion(crate::editor::events::Completion::Picker(
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Stream(
                 PickerEvent {
                     msg: PickerMsg::Finished(_),
                     ..
