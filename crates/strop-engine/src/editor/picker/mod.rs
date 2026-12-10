@@ -179,7 +179,11 @@ impl PickerGlue {
     /// Revoke the active request without touching the model: cancel its
     /// ticket (a queued terminal event is rejected later — it cannot regain
     /// authority).
-    fn revoke(&mut self, scheduler: &mut crate::effect::Scheduler, reason: CancelReason) {
+    fn revoke(
+        &mut self,
+        scheduler: &mut crate::effect::Scheduler<super::events::EngineEvent>,
+        reason: CancelReason,
+    ) {
         if let Some(ticket) = self.active.take() {
             scheduler.cancel(ticket.request, reason);
         }
