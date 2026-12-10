@@ -372,9 +372,7 @@ impl Editor {
             glue.suggestions = None;
             glue.deferred = None;
             glue.revoke(&mut self.scheduler, CancelReason::Superseded);
-            if let Some(worker) = &glue.rank_worker {
-                worker.cancel_pending();
-            }
+            self.scheduler.port().rank_cancel_pending(glue.id);
             glue.rank_pending = None;
             glue.rank_dirty = false;
             glue.ranked_query = None;

@@ -114,6 +114,7 @@ impl From<crate::effect::Delivery> for Completion {
         match delivery {
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
+            crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),
         }
     }
 }
