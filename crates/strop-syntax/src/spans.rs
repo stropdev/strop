@@ -144,4 +144,159 @@ mod tests {
             .windows(2)
             .all(|spans| spans[0].end <= spans[1].start));
     }
+
+    fn layered(
+        start: usize,
+        end: usize,
+        class: Class,
+        emphasis: Emphasis,
+        injected: bool,
+    ) -> LayeredSpan {
+        LayeredSpan {
+            span: Span {
+                start,
+                end,
+                class,
+                emphasis,
+            },
+            injected,
+        }
+    }
+
+    fn emphasis(flags: &str) -> Emphasis {
+        Emphasis {
+            bold: flags.contains('b'),
+            italic: flags.contains('i'),
+            underline: flags.contains('u'),
+            strikethrough: flags.contains('s'),
+        }
+    }
+
+    fn plain(spans: &[Span]) -> Vec<(usize, usize, Class, Emphasis)> {
+        spans
+            .iter()
+            .map(|s| (s.start, s.end, s.class, s.emphasis))
+            .collect()
+    }
+
+    #[test]
+    fn captures_name_their_emphasis() {
+        for (name, want) in [
+            ("markup.heading", "b"),
+            ("markup.heading.1", "b"),
+            ("markup.bold", "b"),
+            ("comment", "i"),
+            ("comment.documentation", "i"),
+            ("markup.italic", "i"),
+            ("markup.link.url", "u"),
+            ("markup.strikethrough", "s"),
+            ("markup.bold.extra", ""),
+            ("markup.italic.extra", ""),
+            ("markup.strikethrough.extra", ""),
+            ("keyword", ""),
+            ("markup.link", ""),
+            ("", ""),
+        ] {
+            assert_eq!(Emphasis::from_capture(name), emphasis(want), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn overlapping_emphasis_of_every_kind_is_merged() {
+        for flag in ["b", "i", "u", "s"] {
+            let captures = vec![
+                layered(0, 10, Class::Variable, emphasis(flag), false),
+                layered(2, 6, Class::Variable, emphasis(""), false),
+            ];
+            let spans = flatten(captures, 0, 10);
+            assert_eq!(plain(&spans), [(0, 10, Class::Variable, emphasis(flag))]);
+        }
+        // all four at once from four layers
+        let captures = vec![
+            layered(0, 8, Class::Variable, emphasis("b"), false),
+            layered(0, 8, Class::Variable, emphasis("i"), false),
+            layered(0, 8, Class::Variable, emphasis("u"), false),
+            layered(0, 8, Class::Variable, emphasis("s"), false),
+        ];
+        assert_eq!(
+            plain(&flatten(captures, 0, 8)),
+            [(0, 8, Class::Variable, emphasis("bius"))]
+        );
+    }
+
+    #[test]
+    fn the_shorter_capture_wins_and_a_later_one_breaks_a_tie() {
+        let none = Emphasis::default();
+        let captures = vec![
+            layered(0, 10, Class::Variable, none, false),
+            layered(2, 5, Class::Keyword, none, false),
+        ];
+        assert_eq!(
+            plain(&flatten(captures, 0, 10)),
+            [
+                (0, 2, Class::Variable, none),
+                (2, 5, Class::Keyword, none),
+                (5, 10, Class::Variable, none),
+            ]
+        );
+        // the shorter wins even when it sits later in the text
+        let captures = vec![
+            layered(0, 10, Class::Variable, none, false),
+            layered(8, 10, Class::Keyword, none, false),
+        ];
+        assert_eq!(
+            plain(&flatten(captures, 0, 10)),
+            [(0, 8, Class::Variable, none), (8, 10, Class::Keyword, none)]
+        );
+        // same length: the later capture wins
+        let captures = vec![
+            layered(0, 6, Class::Variable, none, false),
+            layered(0, 6, Class::Keyword, none, false),
+        ];
+        assert_eq!(
+            plain(&flatten(captures, 0, 6)),
+            [(0, 6, Class::Keyword, none)]
+        );
+        // an injected capture beats a shorter outer one
+        let captures = vec![
+            layered(0, 10, Class::Variable, none, true),
+            layered(2, 5, Class::Keyword, none, false),
+        ];
+        assert_eq!(
+            plain(&flatten(captures, 0, 10)),
+            [(0, 10, Class::Variable, none)]
+        );
+    }
+
+    #[test]
+    fn adjacent_runs_join_only_when_class_and_emphasis_agree() {
+        let none = Emphasis::default();
+        let join = |a: (Class, Emphasis), b: (Class, Emphasis), gap: usize| {
+            plain(&flatten(
+                vec![
+                    layered(0, 3, a.0, a.1, false),
+                    layered(3 + gap, 6 + gap, b.0, b.1, false),
+                ],
+                0,
+                6 + gap,
+            ))
+        };
+        assert_eq!(
+            join((Class::Keyword, none), (Class::Keyword, none), 0),
+            [(0, 6, Class::Keyword, none)]
+        );
+        assert_eq!(
+            join((Class::Keyword, none), (Class::Variable, none), 0).len(),
+            2
+        );
+        assert_eq!(
+            join((Class::Keyword, none), (Class::Keyword, emphasis("b")), 0).len(),
+            2
+        );
+        // a gap is never joined across
+        assert_eq!(
+            join((Class::Keyword, none), (Class::Keyword, none), 2).len(),
+            2
+        );
+    }
 }
