@@ -74,7 +74,8 @@ pub enum Completion {
     Analysis(crate::editor::analysis::AnalysisEvent),
     Resolution(crate::editor::resolution::ResolutionEvent),
     ResumeInput,
-    Preview(crate::editor::picker::PreviewResult),
+    /// A scheduler job's one outcome.
+    Ended(crate::effect::Ended),
     /// Filesystem notifications landed on the bounded notify queue
     /// (0058 S7): a pure wake hint — the records ARE the state, so
     /// coalescing is legal (AR06).

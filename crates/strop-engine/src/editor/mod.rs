@@ -101,7 +101,7 @@ pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
 pub use observation::Observation;
 pub use panes::{Axis, Layout, Pane, Placement};
 pub use picker::{
-    checked_hit_range, PickerGlue, PreviewKey, PreviewResult, PreviewSource, PreviewTitle,
+    checked_hit_range, PickerGlue, PreparedPreview, PreviewKey, PreviewSource, PreviewTitle,
     Previews, ReplacementHit, SearchScope,
 };
 pub use registers::{ClipboardKey, ClipboardResult, ClipboardSource, Register, RegisterError};
@@ -257,11 +257,8 @@ pub struct Editor {
     pub(crate) git: Option<strop_git::GitContext>,
     /// Preview file reads run on worker threads (0001 §3); results and
     /// the in-flight set are drained in drain_picker.
-    pub(crate) preview_tx: std::sync::mpsc::Sender<PreviewResult>,
-    pub(crate) preview_rx: Option<std::sync::mpsc::Receiver<PreviewResult>>,
     pub(crate) preview_loads:
         HashMap<strop_workspace::ResourceLocation, strop_core::worker::Load<PreviewKey>>,
-    pub(crate) preview_watchdog: picker::PreviewWatchdog,
     /// Insertion order for bounded preview cache eviction.
     pub(crate) preview_cache_order: std::collections::VecDeque<strop_workspace::ResourceLocation>,
     /// The open blame card, if any.
@@ -384,7 +381,10 @@ impl Editor {
 
     /// Pure construction. Native services start explicitly after forensic seeding.
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
-        let (preview_tx, preview_rx) = std::sync::mpsc::channel();
+        let remote_state = remote::RemoteState::default();
+        let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(picker::LocalPort::new(
+            remote_state.client(),
+        )));
         let (shell_tx, shell_rx) = std::sync::mpsc::channel();
         let (git_tx, git_rx) = git_channel();
         let mut docs = strop_core::id::Arena::default();
@@ -417,7 +417,7 @@ impl Editor {
             docs,
             trace_documents: HashMap::new(),
             io: io::IoState::default(),
-            remote: remote::RemoteState::default(),
+            remote: remote_state,
             directories: directory::DirectoryState::default(),
             filesystem: filesystem::FsState::default(),
             remote_completion: ex::complete::paths::RemoteCompletionState::default(),
@@ -428,7 +428,7 @@ impl Editor {
             analysis: analysis::AnalysisState::default(),
             terminals: terminal::State::default(),
             resolution: resolution::ResolutionState::default(),
-            scheduler: crate::effect::Scheduler::default(),
+            scheduler,
             focus_epoch: 0,
             finishing: false,
             tape: std::rc::Rc::new(strop_trace::replay::Tape::new()),
@@ -508,10 +508,7 @@ impl Editor {
             needs_repaint: false,
             clipboard_write: None,
             clipboard_out: None,
-            preview_tx,
-            preview_rx: Some(preview_rx),
             preview_loads: HashMap::new(),
-            preview_watchdog: picker::PreviewWatchdog::default(),
             preview_cache_order: std::collections::VecDeque::new(),
             lsp_servers: Vec::new(),
             clipboard: registers::ClipboardReads::default(),
@@ -658,6 +655,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod holders_model;
 /// Local-channel delivery and fixture helpers for engine-consumer tests;
 /// live drivers use the shared Event channel.
 #[cfg(any(test, feature = "test-support"))]
