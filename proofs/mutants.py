@@ -1042,11 +1042,16 @@ def breaks(mutant: Mutant, claim: str, deps: set[str]) -> bool:
     return claim in reached or any(not is_bridge(theorem) for theorem in reached)
 
 
-def coverage(mutants: list[Mutant]) -> list[str]:
-    """Print which mutants break each claim; return the claims none breaks."""
+def coverage(mutants: list[Mutant], partial: bool = False) -> list[str]:
+    """Print which mutants break each claim; return the claims none breaks.
+
+    A run of some mutants (`partial`) prints only the claims they break and
+    reports no gap: the record needs each mutant's claims either way."""
     missing = []
     for claim, deps in claim_dependencies().items():
         by = [m.name for m in mutants if breaks(m, claim, deps)]
+        if partial and not by:
+            continue
         print(f"claim: {claim} broken by {', '.join(by) if by else 'NOTHING'}", flush=True)
         if not by:
             missing.append(claim)
@@ -1060,7 +1065,7 @@ def main() -> None:
         raise SystemExit(f"unknown mutant(s): {sorted(selected - {m.name for m in mutants})}")
     # Every claim must be breakable before any mutant runs: a gap is a
     # property nothing calibrates, whatever the mutants then report.
-    missing = [] if selected else coverage(mutants)
+    missing = coverage(mutants, partial=bool(selected))
     # Every mutant runs even after a failure, so one gate run reports them all;
     # verdicts are printed in declaration order whatever order they finish in.
     failed: list[str] = []
