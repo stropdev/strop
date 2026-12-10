@@ -377,7 +377,9 @@ impl Editor {
         };
         let text = render(&self.docs, &self.cwd, &mut collection);
         self.collections.insert(id, collection);
-        let _ = self.doc_mut(id).buf.system_edit().replace_all(&text);
+        // A failed publication leaves the view as it was; the revision read
+        // below is whatever the document holds.
+        let _ = self.replace_system(id, &text);
         let Some(revision) = self.docs.get(id).map(|document| document.buf.revision()) else {
             return; // the id was minted above; a miss is impossible
         };
