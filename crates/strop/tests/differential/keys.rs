@@ -238,6 +238,7 @@ pub const CASES: &[Case] = &[
     ("'< and '>", WORDS, "wvj<esc>gg'>"),
     ("a mark moves with the text", WORDS, "jw<mark>aggOnew<esc>`ax"),
     ("a mark on a deleted line is gone", WORDS, "j<mark>addgg'a"),
+    ("a mark inside the first word survives deleting the word", "alpha beta\ngamma\n", "ll<mark>a0dwgg`ax"),
     ("a mark past the first word survives deleting the word", "alpha beta\ngamma\n", "$<mark>a0dwgg`ax"),
     ("a mark on a line survives dd of the line above", "one\ntwo\nthree\n", "jj<mark>aggdd`ax"),
     ("a mark is gone with its line under a counted dd", "one\ntwo\nthree\nfour\n", "jj<mark>agg3dd'ax"),
