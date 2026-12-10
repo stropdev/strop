@@ -1,0 +1,7 @@
+buffer "start\n"
+resize 40 10
+keys i
+paste "alpha\nbeta\n  gamma"
+keys <esc>
+frame
+state

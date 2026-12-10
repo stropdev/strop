@@ -1,0 +1,7 @@
+buffer "line 1 word \nline 2 word word \nline 3 word word word \nline 4 word word word word \nline 5 \nline 6 word \nline 7 word word \nline 8 word word word \nline 9 word word word word \nline 10 \nline 11 word \nline 12 word word \nline 13 word word word \nline 14 word word word word \nline 15 \nline 16 word \nline 17 word word \nline 18 word word word \nline 19 word word word word \nline 20 \nline 21 word \nline 22 word word \nline 23 word word word \nline 24 word word word word \nline 25 \nline 26 word \nline 27 word word \nline 28 word word word \nline 29 word word word word \nline 30 \nline 31 word \nline 32 word word \nline 33 word word word \nline 34 word word word word \nline 35 \nline 36 word \nline 37 word word \nline 38 word word word \nline 39 word word word word \nline 40 \n"
+resize 40 10
+input {"Mouse":{"kind":{"Press":"Left"},"column":6,"row":2,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":2}}
+frame
+input {"Mouse":{"kind":{"Wheel":"Down"},"column":5,"row":5,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+frame
+state

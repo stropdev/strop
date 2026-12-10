@@ -1,0 +1,7 @@
+buffer "one two\nthree\nfour\n"
+resize 40 10
+keys "ayiw
+keys jma
+keys G'a
+keys "ap
+state
