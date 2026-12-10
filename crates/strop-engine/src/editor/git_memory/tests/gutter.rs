@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::editor::test_support::git::{fixture, pump_hunks};
 use strop_core::worker::Load;
-use strop_git::Sign;
+use strop_paint::hunks::Sign;
 
 /// Edits faster than the worker answers: each refresh supersedes the
 /// last, the queued ones end cancelled, and only the newest revision's

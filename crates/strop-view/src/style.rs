@@ -141,8 +141,8 @@ impl Tokens {
 
     /// Git gutter sign → ink; one source for the gutter column and the
     /// scrollbar overview.
-    pub(crate) fn git_sign(&self, sign: strop_git::Sign) -> Color {
-        use strop_git::Sign;
+    pub(crate) fn git_sign(&self, sign: strop_paint::hunks::Sign) -> Color {
+        use strop_paint::hunks::Sign;
         match sign {
             Sign::Add => self.diff_add,
             Sign::Change => self.diff_change,

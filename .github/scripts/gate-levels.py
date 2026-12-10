@@ -12,7 +12,11 @@ It fails when
     (so regenerating the baseline with --allow-increase can't hide a new site),
   - `clean` is not in join order, or names a crate missing from `order`,
   - a crate that is clean on the base commit is no longer listed (--base),
-  - a presentation crate depends on a workspace crate outside `edge_deps`.
+  - a presentation crate depends on a workspace crate outside `edge_deps`,
+  - a workspace crate is missing from `tiers`, or depends (per `cargo
+    metadata`, normal and build dependencies) on a crate of the same or a
+    higher tier,
+  - a crate in `closed` depends on a workspace crate outside its list.
 """
 import argparse
 import json
@@ -42,6 +46,36 @@ def workspace_deps(root: Path, crate_dir: Path) -> set[str]:
             if isinstance(spec, dict) and "path" in spec:
                 names.add(spec.get("package", name))
     return names
+
+
+def tier_errors(root: Path, gate: dict) -> list[str]:
+    tiers, closed = gate.get("tiers", {}), gate.get("closed", {})
+    if not tiers:
+        return []
+    meta = json.loads(subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--offline", "--format-version", "1"],
+        cwd=root, check=True, capture_output=True, text=True,
+    ).stdout)
+    names = {package["name"] for package in meta["packages"]}
+    errors = []
+    for package in meta["packages"]:
+        name = package["name"]
+        deps = sorted({d["name"] for d in package["dependencies"]
+                       if d["name"] in names and d["kind"] in (None, "build")})
+        if name not in tiers:
+            errors.append(f"{name} has no tier in [workspace.metadata.strop.gate] tiers")
+            continue
+        for dep in deps:
+            if dep not in tiers:
+                errors.append(f"{dep} (a dependency of {name}) has no tier")
+            elif tiers[dep] >= tiers[name]:
+                errors.append(
+                    f"upward dependency: {name} (tier {tiers[name]}) -> {dep} (tier {tiers[dep]})")
+        if name in closed:
+            extra = sorted(set(deps) - set(closed[name]))
+            if extra:
+                errors.append(f"{name} may depend only on {sorted(closed[name])}, not {extra}")
+    return errors
 
 
 def main() -> int:
@@ -91,6 +125,8 @@ def main() -> int:
         extra = sorted(workspace_deps(root, members[crate]) - allowed)
         if extra:
             errors.append(f"presentation crate {crate} depends on {extra}; allowed: {sorted(allowed)}")
+
+    errors += tier_errors(root, gate)
 
     for error in errors:
         print(f"error: {error}", file=sys.stderr)

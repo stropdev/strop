@@ -530,6 +530,14 @@ impl Editor {
             context.repo.workdir().hash(&mut stamp);
         }
         self.git_view.get().hash(&mut stamp);
+        // The search the analysis summarises: a request is keyed on it, so a search that changed
+        // with the caret and revision unmoved (the pattern typed, then committed) must admit
+        // its own window (#672: the search count that never came).
+        self.current_search_query()
+            .ok()
+            .flatten()
+            .map(|query| (query.source().to_owned(), query.whole_word()))
+            .hash(&mut stamp);
         stamp.finish()
     }
 }
@@ -569,6 +577,18 @@ mod tests {
             "zero tickets across unchanged preparations"
         );
         assert_eq!((e.view().view_top, e.head()), (top, head));
+    }
+
+    /// #672: the active search is part of what preparation is done for. A pattern that changed
+    /// with the caret and the revision where they were is a new stamp, so its analysis (and the
+    /// count the status row shows) is asked for.
+    #[test]
+    fn a_changed_search_is_a_new_stamp() {
+        let mut e = Editor::new(Buffer::from_text("one needle two needles\n"));
+        e.feed_text("/needl");
+        let before = e.view_stamp(geometry());
+        e.feed_text("es");
+        assert_ne!(e.view_stamp(geometry()), before);
     }
 
     /// AR01/AR03: a geometry change is a new epoch; a stale prepared

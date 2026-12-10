@@ -203,3 +203,30 @@ fn the_interim_frame_never_serves_another_languages_spans() {
 }
 
 mod interleaving;
+
+/// #672: a result lands for a window the view has since left. The view asked for its own window
+/// while that one was out and was told to wait; when the result lands the next preparation must
+/// ask again, or the window stays without its analysis (the search count never showed) until
+/// the next input.
+#[test]
+fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one() {
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    let doc = e.current();
+    let len = e.buf().len_bytes();
+    let target = AnalysisTarget::Document(doc);
+    let _ = e.document_analysis(doc, 0, len, 0, 80);
+    // The view moved to another window of the same revision: no second request while one is out.
+    let admitted = e.admissions.analysis;
+    let _ = e.document_analysis(doc, 0, len, 0, 100);
+    assert_eq!(e.admissions.analysis, admitted);
+    // A preparation that believed it had admitted everything.
+    e.frame_stamp = Some(1);
+    complete_pending(&mut e, &target, Outcome::Success(FrameAnalysis::default()));
+    assert_eq!(
+        e.frame_stamp, None,
+        "the next preparation admits the window the view is on"
+    );
+    let _ = e.document_analysis(doc, 0, len, 0, 100);
+    assert_eq!(e.admissions.analysis, admitted + 1, "and asks for it");
+}
