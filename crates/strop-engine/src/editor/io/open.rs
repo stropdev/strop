@@ -3,7 +3,7 @@
 //! enter a file reader.
 use super::{Document, FileTarget, Opened};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
-use strop_core::Buffer;
+use strop_core::{Buffer, DiskStamp};
 use strop_workspace::operation::FsFailureKind;
 use strop_workspace::ResourceLocation;
 
@@ -43,7 +43,7 @@ impl OpenRead {
                     {
                         Outcome::failed(FailureKind::InvalidInput, "browse requires a directory")
                     }
-                    observation => open_local_file(&self.local, path, observation, cancel),
+                    _ => open_local_file(&self.local, path, strop_fs::Limits::DOCUMENT, cancel),
                 }
             }
             FileTarget::Remote(location) => {
@@ -114,13 +114,32 @@ impl OpenRead {
 /// called before the event loop exists. A refusal is the message `:e`
 /// would show.
 pub fn open_startup_file(path: std::path::PathBuf) -> Result<Buffer, String> {
+    open_file(path, strop_fs::Limits::DOCUMENT)
+}
+
+/// A file the editor itself named (a replace plan's source): read through
+/// the port, which refuses it unless its resolved path is under `root`.
+pub(crate) fn open_scoped_file(
+    path: std::path::PathBuf,
+    root: ResourceLocation,
+) -> Result<Buffer, String> {
+    open_file(
+        path,
+        strop_fs::Limits {
+            max_bytes: u64::MAX,
+            scope: strop_fs::Scope::Within(root),
+        },
+    )
+}
+
+fn open_file(path: std::path::PathBuf, limits: strop_fs::Limits) -> Result<Buffer, String> {
     let local = crate::editor::namespace::LocalFs::default();
     let (cancel, _handle) = CancelToken::standalone();
     let outcome = match observe_local(&local, &path, &cancel) {
         Ok(Some(observation)) if observation.kind == strop_workspace::EntryKind::Directory => {
             file_required()
         }
-        Ok(observation) => open_local_file(&local, &path, observation, &cancel),
+        Ok(_) => open_local_file(&local, &path, limits, &cancel),
         Err(error) => observe_failed(error),
     };
     match outcome {
@@ -159,64 +178,58 @@ fn observe_failed(error: strop_workspace::operation::FsFailure) -> Outcome<Opene
 
 /// A local path that is not a directory: a missing one is a new empty
 /// buffer with that path (vim semantics — `:w` creates it); a regular
-/// file is read whole; anything else is refused.
+/// file is read whole through the port; anything else is refused.
 fn open_local_file(
     local: &crate::editor::namespace::LocalFs,
-    path: &std::path::PathBuf,
-    observation: Option<strop_workspace::Observation>,
+    path: &std::path::Path,
+    limits: strop_fs::Limits,
     cancel: &CancelToken,
 ) -> Outcome<Opened> {
-    let Some(observation) = observation else {
-        let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-        return Outcome::Success(Opened {
-            document: Document::new(Buffer::from_read(
-                path.clone(),
-                ropey::Rope::new(),
-                None,
-                canonical.clone(),
-                true,
-            )),
-            canonical: FileTarget::Local(canonical),
-        });
-    };
-    match observation.kind {
-        strop_workspace::EntryKind::File => {
-            let location = ResourceLocation::local(path.clone());
-            let rope = match local.read_rope(cancel, &location) {
-                Ok(rope) => rope,
-                Err(error) if error.kind == FsFailureKind::Cancelled => {
-                    return Outcome::Cancelled(CancelReason::OwnerClosed)
-                }
-                Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
-            };
-            // Writability is the observation's evidence, never guessed
-            // (readonly = no write bit). The identity path is this
-            // namespace's own canonicalization.
-            let writable = observation
-                .permissions
-                .is_none_or(|permissions| permissions.bits() & 0o222 != 0);
-            let stamp = observation.modified.map(filetime_to_systemtime);
-            let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            Outcome::Success(Opened {
+    let location = ResourceLocation::local(path.to_path_buf());
+    let read = match local.read(cancel, &location, limits) {
+        Ok(Some(read)) => read,
+        Ok(None) => {
+            return Outcome::Success(Opened {
                 document: Document::new(Buffer::from_read(
-                    path.clone(),
-                    rope,
-                    stamp,
-                    canonical.clone(),
-                    writable,
+                    path.to_path_buf(),
+                    ropey::Rope::new(),
+                    None,
+                    path.to_path_buf(),
+                    true,
                 )),
-                canonical: FileTarget::Local(canonical),
+                canonical: FileTarget::Local(path.to_path_buf()),
             })
         }
-        strop_workspace::EntryKind::SymbolicLink => Outcome::failed(
-            FailureKind::InvalidInput,
-            "symlink target is unavailable; no new-file fallback",
-        ),
-        _ => Outcome::failed(
-            FailureKind::InvalidInput,
-            "only regular files and directories can be opened",
-        ),
-    }
+        Err(error) if error.kind == FsFailureKind::Cancelled => {
+            return Outcome::Cancelled(CancelReason::OwnerClosed)
+        }
+        Err(error)
+            if matches!(
+                error.kind,
+                FsFailureKind::Conflict | FsFailureKind::Unsupported
+            ) =>
+        {
+            return Outcome::failed(FailureKind::InvalidInput, error.detail)
+        }
+        Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
+    };
+    // Writability is the observation's evidence, never guessed
+    // (readonly = no write bit). The identity path is the port's own
+    // resolution of the name.
+    let writable = read
+        .observation
+        .permissions
+        .is_none_or(|permissions| permissions.bits() & 0o222 != 0);
+    Outcome::Success(Opened {
+        document: Document::new(Buffer::from_read(
+            path.to_path_buf(),
+            read.rope,
+            disk_stamp(&read.observation),
+            read.canonical.clone(),
+            writable,
+        )),
+        canonical: FileTarget::Local(read.canonical),
+    })
 }
 
 fn file_required() -> Outcome<Opened> {
@@ -269,26 +282,39 @@ fn directory_opened(
     }
 }
 
-/// Exact mtime evidence conversion: the kernel's FileTime and std's
-/// SystemTime must compare equal for the same instant, since the
-/// save-time "changed on disk" check compares against
-/// `fs::metadata().modified()`.
-pub(crate) fn filetime_to_systemtime(stamp: strop_workspace::FileTime) -> std::time::SystemTime {
-    let epoch = std::time::UNIX_EPOCH;
-    if stamp.seconds >= 0 {
-        epoch + std::time::Duration::new(stamp.seconds as u64, stamp.nanos)
+/// The baseline a buffer keeps of a file it read or wrote: the kernel's
+/// observation as the buffer's own type. The modification time must
+/// compare equal for the same instant as std's `SystemTime`.
+pub(crate) fn disk_stamp(observation: &strop_workspace::Observation) -> Option<DiskStamp> {
+    let stamp = observation.modified?;
+    let modified = if stamp.seconds >= 0 {
+        std::time::UNIX_EPOCH + std::time::Duration::new(stamp.seconds as u64, stamp.nanos)
     } else {
-        (epoch - std::time::Duration::new(stamp.seconds.unsigned_abs(), 0))
+        (std::time::UNIX_EPOCH - std::time::Duration::new(stamp.seconds.unsigned_abs(), 0))
             + std::time::Duration::new(0, stamp.nanos)
-    }
+    };
+    Some(DiskStamp {
+        modified,
+        object: observation
+            .identity
+            .map(|identity| (identity.device, identity.inode)),
+    })
 }
 
-/// The exact inverse of [`filetime_to_systemtime`]: the editor's mtime
-/// baseline crosses into the Store intent as kernel evidence.
+/// The exact inverse of [`disk_stamp`]: the buffer's baseline crosses into
+/// the Store intent as kernel evidence (modification time and object).
 /// Nanoseconds stay a positive offset from the seconds floor, matching
 /// the kernel's timespec encoding.
-pub(crate) fn systemtime_to_filetime(stamp: std::time::SystemTime) -> strop_workspace::FileTime {
-    match stamp.duration_since(std::time::UNIX_EPOCH) {
+pub(crate) fn store_baseline(
+    stamp: Option<DiskStamp>,
+) -> (
+    Option<strop_workspace::FileTime>,
+    Option<strop_workspace::ObjectId>,
+) {
+    let Some(stamp) = stamp else {
+        return (None, None);
+    };
+    let modified = match stamp.modified.duration_since(std::time::UNIX_EPOCH) {
         Ok(duration) => strop_workspace::FileTime {
             seconds: duration.as_secs() as i64,
             nanos: duration.subsec_nanos(),
@@ -305,5 +331,9 @@ pub(crate) fn systemtime_to_filetime(stamp: std::time::SystemTime) -> strop_work
             };
             strop_workspace::FileTime { seconds, nanos }
         }
-    }
+    };
+    let object = stamp
+        .object
+        .map(|(device, inode)| strop_workspace::ObjectId { device, inode });
+    (Some(modified), object)
 }

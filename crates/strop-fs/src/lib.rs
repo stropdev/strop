@@ -9,6 +9,7 @@ mod context;
 mod environment;
 mod listing;
 mod observation;
+mod read;
 pub use context::{ExecutionContext, NamespaceView};
 pub use environment::Environment;
 #[cfg(test)]
@@ -27,6 +28,7 @@ pub mod workspace_manifest;
 pub use guard::reserved as is_protocol_path;
 pub use listing::{assemble, list, parent, ListedDirectory, ObservedEntry};
 pub use observation::observe;
+pub use read::{read, Limits, Read, Scope};
 pub use rewrite::rewrite;
 use strop_workspace::operation::{FsFailure, FsFailureKind};
 

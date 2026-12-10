@@ -100,14 +100,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/io/open.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::canonicalize`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/io/save.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
@@ -134,14 +126,6 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/namespace/local.rs",
       "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::File::open`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/namespace/local.rs",
-      "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
       "count": 1
     },
@@ -151,22 +135,6 @@
       "file": "crates/strop-engine/src/editor/notify/subscribe.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::File::open`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::metadata`",
       "count": 1
     },
     {
@@ -2328,14 +2296,6 @@
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 4
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/io/open.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 1
     },
     {
       "id": "TAU-M001",
@@ -6636,22 +6596,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u64` to `usize` may truncate the value on targets with 32-bit wide pointers",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/prepare.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -9372,14 +9316,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/picker/query.rs",
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
@@ -10720,6 +10656,22 @@
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 2
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-fs",
+      "file": "crates/strop-fs/src/read.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::fs::canonicalize`",
+      "count": 2
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-fs",
+      "file": "crates/strop-fs/src/read.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::fs::symlink_metadata`",
+      "count": 1
     },
     {
       "id": "TAU-U001",
