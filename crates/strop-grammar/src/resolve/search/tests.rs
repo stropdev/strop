@@ -214,3 +214,49 @@ fn a_cancelled_search_is_an_error_never_a_partial_answer() {
     }
     assert_eq!(forward(&buf, 0, &query), Ok(want));
 }
+
+fn compile(pat: &str) -> CompiledQuery {
+    CompiledQuery::compile(pat, false).unwrap()
+}
+
+#[test]
+fn forward_skips_a_match_that_overlaps_an_earlier_one() {
+    // vim scans the line from its start a match at a time (`cpo` has `c`)
+    let buf = Buffer::from_text("abab");
+    assert_eq!(forward(&buf, 1, &compile("\\w\\+")).unwrap(), None);
+    let buf = Buffer::from_text("aaa\n");
+    assert_eq!(forward(&buf, 1, &compile("aa")).unwrap(), None);
+    // the next match after the one holding the cursor is still found
+    let buf = Buffer::from_text("aaaa aa\n");
+    let hit = forward(&buf, 1, &compile("aa")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 4));
+    // a match running past the line end does not carry the scan along
+    let buf = Buffer::from_text("a\nb\nab\n");
+    let hit = forward(&buf, 1, &compile("b\\|a\\nb")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 3));
+}
+
+#[test]
+fn forward_finds_no_match_on_the_line_after_a_final_line_break() {
+    let buf = Buffer::from_text("ab\n\nab\n");
+    let query = compile("^$");
+    assert_eq!(forward(&buf, 4, &query).unwrap(), None);
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (3, 3));
+    // a buffer with no final line break ends its last line at the end
+    let buf = Buffer::from_text("ab");
+    let query = compile("\\>");
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 2));
+    assert_eq!(
+        forward(&buf, 1, &query).unwrap().map(|m| m.start.get()),
+        Some(2)
+    );
+    let empty = Buffer::from_text("");
+    assert_eq!(
+        forward(&empty, 0, &compile("^"))
+            .unwrap()
+            .map(|m| m.start.get()),
+        Some(0)
+    );
+}

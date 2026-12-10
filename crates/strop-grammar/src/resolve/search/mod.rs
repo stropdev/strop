@@ -149,8 +149,37 @@ pub(crate) fn forward(
     query: &CompiledQuery,
 ) -> Result<Option<SearchMatch>, QueryError> {
     let from = buf.ceil_boundary(from.min(buf.len_bytes()));
+    let len = buf.len_bytes();
     let mut walker = Walker::new(buf, query, false);
-    Ok(walker.find(from)?.map(|(start, end)| hit(start, end)))
+    // Vim scans the line from its start, a match at a time, and takes the
+    // first that starts at or after the cursor: a match overlapping an
+    // earlier one is never seen (`cpo` has `c`), and the scan goes no
+    // further than the start of the next line.
+    let line = buf.line_of(from);
+    let next_line = (line + 1 < buf.len_lines()).then(|| buf.line_start(line + 1));
+    // after a final line break there is no line of its own to match on
+    let phantom_end = len > 0 && buf.byte_at(len - 1) == Some(b'\n');
+    let mut at = buf.line_start(line);
+    loop {
+        let Some((start, end)) = walker.find(at)? else {
+            return Ok(None);
+        };
+        if start >= from {
+            let on_the_phantom_line = start == len && end == len && phantom_end;
+            return Ok((!on_the_phantom_line).then(|| hit(start, end)));
+        }
+        at = if end > start {
+            end
+        } else {
+            walker.next_boundary(start)
+        };
+        match next_line {
+            Some(limit) => at = at.min(limit),
+            // on the last line only its end is left, and no match begins there
+            None if at >= len => return Ok(None),
+            None => {}
+        }
+    }
 }
 
 pub(crate) fn backward(
