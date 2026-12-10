@@ -23,8 +23,6 @@ ALLOWED = {
     # the lease `Editor::transact` and `Editor::apply` take
     "crates/strop-engine/src/editor/transact/capability.rs",
     "crates/strop-engine/src/editor/transact.rs",
-    # one insert per cursor, each refused or placed alone (0108 B5)
-    "crates/strop-engine/src/editor/cursor.rs",
     # the picker's own line editor (no document)
     "crates/strop-picker/src/line_edit.rs",
 }
