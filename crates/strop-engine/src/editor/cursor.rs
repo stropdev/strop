@@ -291,14 +291,14 @@ impl Editor {
                 .clamp_boundary(offset.min(self.buf().len_bytes()))
         };
         match name {
-            '<' => self.last_visual.map(|last| {
+            '<' => self.last_visual_here().map(|last| {
                 clamp(
                     last.anchor
                         .offset(self.buf())
                         .min(last.head.offset(self.buf())),
                 )
             }),
-            '>' => self.last_visual.map(|last| {
+            '>' => self.last_visual_here().map(|last| {
                 clamp(
                     last.anchor
                         .offset(self.buf())
@@ -313,7 +313,9 @@ impl Editor {
                 .filter(|record| record.document == self.current())
                 .map(|record| clamp(record.offset)),
             '.' => self.buf().history().change_positions().first().copied(),
-            '^' => self.last_insert_pos.map(|at| clamp(at.offset(self.buf()))),
+            '^' => self
+                .last_insert_here()
+                .map(|at| clamp(at.offset(self.buf()))),
             name => self
                 .marks
                 .get(&name)
