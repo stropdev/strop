@@ -12,14 +12,18 @@ use std::time::{Duration, Instant};
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
-use super::history::git;
+use super::git::git;
 use super::{Drive, Fixture, Op, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 
-const DIRS: usize = 1_000;
+fn dirs() -> usize {
+    super::scaled(1_000, 20)
+}
 const PER_DIR: usize = 100;
-pub(super) const FILES: usize = DIRS * PER_DIR;
+pub(super) fn files() -> usize {
+    dirs() * PER_DIR
+}
 const CHANGED: usize = 10;
 const SAMPLES: usize = 10;
 
@@ -40,7 +44,7 @@ fn tree() -> Vec<u8> {
         message.len()
     )
     .into_bytes();
-    for n in 0..FILES {
+    for n in 0..files() {
         let body = format!("file {n}\nsecond line\nthird line\n");
         out.extend_from_slice(
             format!("M 100644 inline {}\ndata {}\n{body}\n", path(n), body.len()).as_bytes(),
@@ -51,9 +55,9 @@ fn tree() -> Vec<u8> {
 
 /// Whether the open status buffer holds a snapshot with its counts.
 fn counted(editor: &Editor) -> bool {
-    editor.status_view().is_some_and(|view| {
-        view.loaded && view.stats.len() == view.tree.entries.len() && !editor.async_pending()
-    })
+    editor
+        .status_view()
+        .is_some_and(|view| view.loaded && view.stats.len() == view.tree.entries.len())
 }
 
 /// One `Space g g` to the counted list, then the buffer is closed.
@@ -64,13 +68,14 @@ fn press(drive: &mut Drive) -> io::Result<(Duration, usize)> {
         drive.key(key)?;
     }
     drive.wait_until(SETTLE, counted)?;
+    drive.settle(SETTLE)?;
     let took = started.elapsed();
     let rows = drive
-        .editor
+        .editor_mut()
         .status_view()
         .map_or(0, |view| view.tree.entries.len());
     drive.key(Key::Char('q'))?;
-    if drive.editor.status_view().is_some() {
+    if drive.editor_mut().status_view().is_some() {
         return Err(io::Error::other("the status buffer did not close"));
     }
     Ok((took, rows))
@@ -92,7 +97,7 @@ fn measure(drive: &mut Drive, name: &'static str, rows: usize) -> io::Result<Op>
     Ok(op)
 }
 
-/// A repository of [`FILES`] committed files, checked out, its index
+/// A repository of [`files`] committed files, checked out, its index
 /// settled; returns its root and how long it took to write.
 pub(super) fn repository(fixture: &Fixture) -> io::Result<(PathBuf, Duration)> {
     let repo = fixture.dir.join("repo");
@@ -112,7 +117,7 @@ pub(super) fn open(repo: &Path) -> io::Result<Drive> {
     editor.set_state_dir(None);
     let mut drive = Drive::new(editor, 120, 40)?;
     drive
-        .editor
+        .editor_mut()
         .request_open(repo.join(path(0)), OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
     drive.wait_until(SETTLE, |editor| editor.git().is_some())?;
@@ -125,7 +130,7 @@ pub(super) fn run() -> io::Result<()> {
     let mut drive = open(&repo)?;
     let clean = measure(&mut drive, "clean", 0)?;
     for n in 0..CHANGED {
-        let file = repo.join(path(n * FILES / CHANGED));
+        let file = repo.join(path(n * files() / CHANGED));
         let mut text = std::fs::read_to_string(&file)?;
         text.push_str("one more line\n");
         std::fs::write(&file, text)?;
@@ -133,7 +138,8 @@ pub(super) fn run() -> io::Result<()> {
     let changed = measure(&mut drive, "ten_changed", CHANGED)?;
 
     println!(
-        "status ({FILES} files, generated in {:.1} s)",
+        "status ({} files, generated in {:.1} s)",
+        files(),
         generated.as_secs_f64()
     );
     clean.report();

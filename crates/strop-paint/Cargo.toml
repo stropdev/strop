@@ -1,0 +1,21 @@
+[package]
+name = "strop-paint"
+description = "strop's paint model: the immutable View the presentation paints, as plain data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+strop-core = { path = "../strop-core" }
+strop-picker = { path = "../strop-picker" }
+strop-syntax = { path = "../strop-syntax" }
+strop-workspace = { path = "../strop-workspace" }
+ropey.workspace = true
+unicode-segmentation = "1"
+unicode-width = "0.2"
+
+# Tier and layer checked by `cargo tauten check`.
+[package.metadata.tauten]
+tier = "core"
+layer = "search"

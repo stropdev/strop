@@ -22,6 +22,7 @@ use super::find::within;
 use super::{gen_source, Op};
 use crate::editor::events::Request;
 use crate::editor::Editor;
+use strop_server::Delivery;
 
 const LAST_LINE: Duration = Duration::from_secs(1);
 const PATHOLOGICAL: Duration = Duration::from_millis(50);
@@ -33,9 +34,13 @@ const LINES: usize = 7_800_000;
 fn search(e: &mut Editor, op: &mut Op, pattern: &str, want: usize) -> io::Result<()> {
     e.feed_text("gg/");
     op.time(|| {
-        e.handle_app_event(Request::Input(strop_core::frontend_input::Input::Paste(
-            pattern.into(),
-        )));
+        Delivery::ReducerOnly
+            .apply(
+                e,
+                Request::Input(strop_core::frontend_input::Input::Paste(pattern.into())).into(),
+            )
+            .map(drop)
+            .unwrap_or_default();
         e.feed(Key::Enter);
     });
     if e.buf().line_of(e.head()) != want {
@@ -83,9 +88,16 @@ pub(super) fn pathological() -> io::Result<()> {
     for _ in 0..5 {
         e.feed_text("gg/");
         op.time(|| {
-            e.handle_app_event(Request::Input(strop_core::frontend_input::Input::Paste(
-                "\\(a*\\)*b".into(),
-            )));
+            Delivery::ReducerOnly
+                .apply(
+                    &mut e,
+                    Request::Input(strop_core::frontend_input::Input::Paste(
+                        "\\(a*\\)*b".into(),
+                    ))
+                    .into(),
+                )
+                .map(drop)
+                .unwrap_or_default();
             e.feed(Key::Enter);
         });
         // no match is the whole answer: anything else is a refusal

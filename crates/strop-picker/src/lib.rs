@@ -1,6 +1,7 @@
 //! strop-picker: the one picker component (0001 pillar 1, 0003 §2).
 //! Model + scoring + streaming sources. Rendering lives in the binary;
 //! this crate never draws.
+#![deny(unreachable_pub)]
 
 mod catalog;
 pub use catalog::Catalog;
@@ -19,9 +20,7 @@ pub use workset::WorksetSnapshot;
 pub use line_edit::LineEdit;
 
 pub use score::fuzzy_score;
-pub use source::catalog::{
-    read_workspace_declarations, DeclaredBoundary, ProjectCatalog, WarmHint, WarmProject,
-};
+pub use source::catalog::{ProjectCatalog, WarmHint, WarmProject};
 pub use source::symbols::DiskShard;
 pub use source::{
     display_path, InventoryGuard, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy,

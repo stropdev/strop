@@ -10,24 +10,19 @@ use std::time::{Duration, Instant};
 
 use strop_core::frontend_input::Key;
 
-use super::status::{open, repository, FILES};
+use super::status::{files, open, repository};
 use super::{Drive, Fixture, Op, SETTLE};
-use crate::editor::Editor;
 
 const EDITS: usize = 40;
 
 const REFRESH: Duration = Duration::from_millis(5);
 
-/// The current buffer's signs are of its current text.
-fn refreshed(editor: &Editor) -> bool {
-    !editor.async_pending()
-}
-
 /// One key and the refresh it starts.
 fn press(drive: &mut Drive, key: Key) -> io::Result<Duration> {
     let started = Instant::now();
     drive.key(key)?;
-    drive.wait_until(SETTLE, refreshed)?;
+    // the current buffer's signs are of its current text
+    drive.settle(SETTLE)?;
     Ok(started.elapsed())
 }
 
@@ -43,12 +38,13 @@ pub(super) fn run() -> io::Result<()> {
     for _ in 0..EDITS {
         edit.samples.push(press(&mut drive, Key::Char('x'))?);
     }
-    if drive.editor.sign_at(1).is_none() {
+    if drive.editor_mut().sign_at(1).is_none() {
         return Err(io::Error::other("the typed line has no gutter sign"));
     }
 
     println!(
-        "hunks ({FILES} index entries, generated in {:.1} s)",
+        "hunks ({} index entries, generated in {:.1} s)",
+        files(),
         generated.as_secs_f64()
     );
     edit.report();

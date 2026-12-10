@@ -1,0 +1,8 @@
+# A left press and release on a cell moves the cursor there.
+#! file file "alpha beta\ngamma delta\n"
+#! open file
+#! expect "gamma delta"
+resize 120 30
+input {"Mouse":{"kind":{"Press":"Left"},"column":10,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":10,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+frame

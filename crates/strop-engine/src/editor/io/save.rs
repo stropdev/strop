@@ -12,7 +12,7 @@ impl Editor {
                     if self.docs.get(*document).is_some_and(|doc| matches!(doc.source, crate::editor::document::DocumentSource::File)))
     }
 
-    pub fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
+    pub(crate) fn request_save(&mut self, target: Option<PathBuf>, force: bool, close: bool) {
         if self.directory().is_some() {
             self.request_save_document(self.current(), target, force, close);
             return;
@@ -153,7 +153,7 @@ impl Editor {
                 return Err(detail);
             }
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.note_save_failure(
@@ -208,7 +208,7 @@ impl Editor {
             },
             move |token| store_document(plan, &local, close, focus, &token),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(Some(request))
     }
 
@@ -225,7 +225,11 @@ impl Editor {
             .get(&document)
             .cloned()
             .ok_or("no unconfirmed write to verify")?;
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let ticket = Ticket {
             request,
             key: SaveKey {
@@ -261,7 +265,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(request)
     }
 
@@ -342,8 +346,8 @@ impl Editor {
                 // observed baseline exactly as a direct commit's receipt.
                 let stamp = change
                     .destination_after
-                    .and_then(|after| after.modified)
-                    .map(super::open::filetime_to_systemtime);
+                    .as_ref()
+                    .and_then(super::open::disk_stamp);
                 let receipt = SaveReceipt::from_store(
                     attempt.origin.clone(),
                     attempt.target.clone(),
@@ -417,6 +421,10 @@ fn store_document(
         bytes.extend_from_slice(chunk.as_bytes());
     }
     let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+    let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
+    // the object is the buffer's own file: a save to another name has no
+    // claim on whatever is already there
+    let baseline_object = baseline_object.filter(|_| !plan.new_name);
     let intent = OperationIntent {
         kind: OperationKind::Store,
         source: None,
@@ -426,8 +434,8 @@ fn store_document(
         copy_version: strop_workspace::operation::CopyVersion::Stored,
         expected_content: Some(digest),
         store: Some(StorePolicy {
-            baseline: plan.baseline.map(super::open::systemtime_to_filetime),
-            baseline_object: None,
+            baseline,
+            baseline_object,
             baseline_attributes: None,
             force: plan.force,
             expect_absent: plan.new_name,
@@ -469,10 +477,7 @@ fn store_document(
                     attempt: attempt(receipt),
                 });
             }
-            let stamp = destination_after
-                .as_ref()
-                .and_then(|after| after.modified)
-                .map(super::open::filetime_to_systemtime);
+            let stamp = destination_after.as_ref().and_then(super::open::disk_stamp);
             Outcome::Success(SaveOutcome::Written(SaveReceipt::from_store(
                 plan.origin.clone(),
                 plan.target.clone(),

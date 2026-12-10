@@ -41,7 +41,7 @@ impl<'de> Deserialize<'de> for FileTarget {
     }
 }
 impl FileTarget {
-    pub fn resource_location(&self) -> Option<strop_workspace::ResourceLocation> {
+    pub(crate) fn resource_location(&self) -> Option<strop_workspace::ResourceLocation> {
         use strop_workspace::ResourceLocation;
         match self {
             Self::Local(path) if path.is_absolute() => Some(ResourceLocation::local(path.clone())),
@@ -67,7 +67,7 @@ impl FileTarget {
         })
     }
 
-    pub fn matches_location(&self, location: &strop_workspace::ResourceLocation) -> bool {
+    pub(crate) fn matches_location(&self, location: &strop_workspace::ResourceLocation) -> bool {
         use strop_workspace::Filesystem;
         match (self, &location.filesystem) {
             (Self::Local(path), Filesystem::Local) => path == &location.path,

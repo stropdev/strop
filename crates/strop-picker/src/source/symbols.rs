@@ -103,7 +103,7 @@ impl Extractors {
 /// Scan accounting for one build/refresh (0058 S7 evidence): how many
 /// eligible files were re-parsed versus reused unchanged.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct ScanStats {
+pub(crate) struct ScanStats {
     pub parsed: usize,
     pub reused: usize,
 }
@@ -128,7 +128,7 @@ impl SymbolIndex {
     /// Refresh only the current selection. A hint retires a path even if
     /// recreated identically. Without a hint, reuse requires byte equality
     /// and the exact linked syntax format; a missing path is never copied.
-    pub fn refresh(
+    pub(crate) fn refresh(
         prior: Option<&SymbolIndex>,
         cwd: &Path,
         paths: &[std::path::PathBuf],
@@ -288,7 +288,7 @@ impl SymbolIndex {
     /// Decide whether `line` (1-based) lies inside a declaration of one
     /// of `kinds`. `None` is Unknown: no entry, incomplete extraction,
     /// or a surface without line numbers.
-    pub fn kind_decides(
+    pub(crate) fn kind_decides(
         &self,
         relative: impl AsRef<Path>,
         line: Option<usize>,
@@ -305,7 +305,7 @@ impl SymbolIndex {
     /// Honest coverage (0063 §2): some eligible file contributed no
     /// evidence — bounds, unreadable, or a failed parse. True means
     /// the list is knowingly incomplete, never silently empty.
-    pub fn coverage_gap(&self) -> bool {
+    pub(crate) fn coverage_gap(&self) -> bool {
         self.interrupted || self.files.len() < self.eligible
     }
 

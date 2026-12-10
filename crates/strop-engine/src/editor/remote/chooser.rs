@@ -30,7 +30,7 @@ impl Editor {
         let Some(picker) = self.picker.as_ref().map(|glue| glue.id) else {
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 if let Some(glue) = self.picker.as_mut() {
@@ -135,7 +135,7 @@ impl Editor {
                 })
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(super) fn remote_choices_done(&mut self, completion: Completion<PickerId, RemoteChoices>) {
@@ -143,7 +143,7 @@ impl Editor {
             return;
         }
         self.remote.choices = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let Some(glue) = self
             .picker
             .as_mut()
@@ -176,7 +176,7 @@ impl Editor {
             return;
         }
         if let Some(ticket) = self.remote.choices.take() {
-            if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
         }

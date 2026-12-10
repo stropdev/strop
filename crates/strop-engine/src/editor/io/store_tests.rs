@@ -16,7 +16,7 @@ fn store_intent(editor: &Editor, path: &std::path::Path) -> OperationIntent {
         bytes.extend_from_slice(chunk.as_bytes());
     }
     let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
-    let baseline = buffer.disk_stamp().map(super::open::systemtime_to_filetime);
+    let (baseline, baseline_object) = super::open::store_baseline(buffer.disk_stamp());
     OperationIntent {
         kind: OperationKind::Store,
         source: None,
@@ -25,7 +25,7 @@ fn store_intent(editor: &Editor, path: &std::path::Path) -> OperationIntent {
         expected_content: Some(digest),
         store: Some(strop_workspace::operation::StorePolicy {
             baseline,
-            baseline_object: None,
+            baseline_object,
             baseline_attributes: None,
             force: false,
             expect_absent: false,

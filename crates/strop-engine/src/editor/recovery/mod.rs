@@ -20,7 +20,6 @@ mod tests;
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use offer::fixture_inherited;
-pub use offer::RecoveryOffer;
 pub use record::{
     CohortHeader, DraftOrigin, DraftRecord, Snapshot, SourceObservation, WorkspaceBinding,
 };
@@ -81,7 +80,7 @@ pub(crate) enum SurfaceIntent {
 /// Recovery bookkeeping: clocks, queue, consent and the last known
 /// durable store contents. The durable checkpoint file itself is the
 /// source of truth; these maps are this session's view of it.
-pub struct RecoveryState {
+pub(crate) struct RecoveryState {
     pub policy: Policy,
     /// Session-scoped explicit consent to persist remote/sensitive drafts
     /// (0056 AR04 §5). Runtime-only by construction: no config layer can
@@ -143,17 +142,17 @@ impl Default for RecoveryState {
 }
 
 impl RecoveryState {
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         self.in_flight.is_some() || self.loading.is_some()
     }
-    pub fn write_pending(&self, request: WorkerId) -> bool {
+    pub(crate) fn write_pending(&self, request: WorkerId) -> bool {
         self.in_flight == Some(request)
     }
 }
 
 /// The status/explain view (0056 AR04 §5): policy, the durable watermark,
 /// queue state, consent and failures — never a bare "enabled" flag.
-pub struct RecoveryStatus {
+pub(crate) struct RecoveryStatus {
     pub memory_only: bool,
     pub durable_cohort: Option<(u64, u64)>,
     pub durable_records: usize,
@@ -173,7 +172,7 @@ impl Editor {
             && self.state_dir.is_some()
     }
 
-    pub fn recovery_memory_only(&self) -> bool {
+    pub(crate) fn recovery_memory_only(&self) -> bool {
         !self.recovery_persistent()
     }
 
@@ -419,7 +418,7 @@ impl Editor {
         let Some(base) = self.state_dir.clone() else {
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -461,7 +460,7 @@ impl Editor {
                 }
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// Recovery store reads: explicit surface/restore/discard requests.
@@ -480,7 +479,7 @@ impl Editor {
             self.finish_recovery_load(None);
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -509,7 +508,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// The io-channel completion (0056 AR04 §5): durable watermarks move
@@ -521,7 +520,7 @@ impl Editor {
         }
         if self.recovery.loading == Some(request) {
             self.recovery.loading = None;
-            self.worker_handles.remove(&request);
+            self.scheduler.handles.remove(&request);
             match outcome {
                 Outcome::Success(RecoveryReport::Loaded(stored)) => {
                     self.finish_recovery_load(stored.map(|stored| *stored))
@@ -545,7 +544,7 @@ impl Editor {
 
     fn finish_publication(&mut self, request: WorkerId, outcome: Outcome<RecoveryReport>) {
         self.recovery.in_flight = None;
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         match outcome {
             Outcome::Success(RecoveryReport::Checkpoint(published)) => {
                 self.recovery.durable = published
@@ -618,7 +617,7 @@ impl Editor {
         self.recovery_after_event();
     }
 
-    pub fn recovery_status(&self) -> RecoveryStatus {
+    pub(crate) fn recovery_status(&self) -> RecoveryStatus {
         RecoveryStatus {
             memory_only: self.recovery_memory_only(),
             durable_cohort: self.recovery.durable_cohort,

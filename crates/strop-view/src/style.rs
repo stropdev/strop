@@ -6,8 +6,6 @@
 use ratatui::style::{Color, Modifier, Style};
 use strop_core::theme::{Rgb, Theme, ThemeId};
 
-use crate::editor::Mode;
-
 pub(crate) const fn color(value: Rgb) -> Color {
     Color::Rgb(value.r, value.g, value.b)
 }
@@ -129,16 +127,6 @@ impl Tokens {
         }
     }
 
-    /// Mode chip colours (0001 §4): the mode is a colour change, not a
-    /// bar. Normal is the accent itself.
-    pub(crate) fn mode(&self, mode: Mode) -> Color {
-        match mode {
-            Mode::Normal => self.accent,
-            Mode::Insert => self.mode_insert,
-            Mode::Visual | Mode::VisualLine | Mode::VisualBlock => self.mode_visual,
-        }
-    }
-
     /// Diagnostic severity → ink; one source for the gutter sign, the
     /// EOL note, the statusline counts and the diagnostics picker.
     pub(crate) fn severity(&self, severity: strop_lsp::Severity) -> Color {
@@ -243,15 +231,4 @@ impl Tokens {
         let m = |a: u8, b: u8| (u16::from(a) * 45 / 100 + u16::from(b) * 55 / 100) as u8;
         Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
     }
-}
-
-/// Linear RGB ramp for the cursor fade (0064 §2). Every token is RGB, so
-/// the interpolation is total.
-pub(crate) fn fade_mix(from: Color, to: Color, pct: u8) -> Color {
-    let (Color::Rgb(fr, fg, fb), Color::Rgb(tr, tg, tb)) = (from, to) else {
-        return to;
-    };
-    let mix =
-        |a: u8, b: u8| (i32::from(a) + (i32::from(b) - i32::from(a)) * i32::from(pct) / 100) as u8;
-    Color::Rgb(mix(fr, tr), mix(fg, tg), mix(fb, tb))
 }

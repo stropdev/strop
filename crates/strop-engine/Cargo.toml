@@ -9,17 +9,14 @@ repository.workspace = true
 homepage.workspace = true
 
 [features]
-# The embedded terminal. Off, `Space t`, `:terminal` and `:terminal-local`
-# answer "built without terminal support" and no Zig is needed to build.
-default = ["terminal"]
-terminal = ["strop-terminal/emulator"]
 # test-support forwards the trace and syntax test helpers to dependents' tests.
 test-support = ["strop-trace/test-support", "strop-syntax/test-support"]
 [dependencies]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
-strop-terminal = { path = "../strop-terminal", default-features = false }
+strop-paint = { path = "../strop-paint" }
+strop-terminal = { path = "../strop-terminal" }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }
 strop-git = { path = "../strop-git" }
@@ -44,6 +41,8 @@ parking_lot = "0.12"
 rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
+# The real PTY host for the terminal tests; production code never names it (#532).
+strop-terminal-io = { path = "../strop-terminal-io" }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
 strop-syntax = { path = "../strop-syntax", features = ["test-support"] }
 ratatui = "0.29"
@@ -63,3 +62,14 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 [package.metadata.tauten]
 tier = "core"
 layer = "engine"
+# The engine has 12783 mutants (#530): only the edit path is opted in, with the unit
+# tests (1313, about 7 s) that see it; the integration suites are minutes per mutant.
+mutants = "ratchet"
+mutant-test-args = ["--lib"]
+mutant-paths = [
+  "crates/strop-engine/src/editor/transact.rs",
+  "crates/strop-engine/src/editor/undo.rs",
+  "crates/strop-engine/src/editor/registers/put.rs",
+  "crates/strop-engine/src/editor/cursor.rs",
+  "crates/strop-engine/src/editor/ex/substitute/**",
+]

@@ -21,7 +21,7 @@ impl Editor {
 
     /// `]f` / `[f` in a collection: next / previous file (0049 §5's
     /// excerpt navigation through the command registry).
-    pub fn collection_file_step_pub(&mut self, forward: bool) {
+    pub(crate) fn collection_file_step_pub(&mut self, forward: bool) {
         self.collection_file_step(forward);
     }
 

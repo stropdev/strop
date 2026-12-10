@@ -63,8 +63,10 @@ impl WireLog {
             };
             fields.insert("dir".into(), json!(dir));
         }
-        serde_json::to_writer(&mut sink.out, &fields)?;
-        sink.out.write_all(b"\n")?;
+        // One write per line: a server that is killed mid-record leaves whole lines only.
+        let mut line = serde_json::to_vec(&fields)?;
+        line.push(b'\n');
+        sink.out.write_all(&line)?;
         sink.out.flush()
     }
 }
@@ -82,10 +84,23 @@ fn with(name: &str, extra: Value) -> Map<String, Value> {
     fields
 }
 
+/// The ranges and the capability names; the version string is not logged.
+fn hello_fields(hello: &crate::Hello) -> Map<String, Value> {
+    with(
+        "Hello",
+        json!({ "protocol": hello.protocol, "lowest": hello.lowest,
+                "capabilities": hello.capabilities }),
+    )
+}
+/// The kind of a `Bye`; its detail is shown, never logged.
+fn bye_fields(bye: &crate::Bye) -> Map<String, Value> {
+    with("Bye", json!({ "bye": format!("{:?}", bye.kind) }))
+}
+
 impl Describe for Server {
     fn describe(&self) -> Map<String, Value> {
         match self {
-            Server::Hello { protocol, .. } => with("Hello", json!({ "protocol": protocol })),
+            Server::Hello(hello) => hello_fields(hello),
             Server::Frame(frame) => with(
                 "Frame",
                 json!({ "seq": frame.seq, "size": [frame.size.0, frame.size.1],
@@ -93,8 +108,7 @@ impl Describe for Server {
             ),
             Server::SetClipboard { text } => with("SetClipboard", json!({ "bytes": text.len() })),
             Server::ClipboardRead { id } => with("ClipboardRead", json!({ "id": id })),
-            // Protocol 1's Bye carries only a reason, which a log never holds. #523 types it.
-            Server::Bye { .. } => kind("Bye"),
+            Server::Bye(bye) => bye_fields(bye),
         }
     }
 }
@@ -102,8 +116,8 @@ impl Describe for Server {
 impl Describe for Client {
     fn describe(&self) -> Map<String, Value> {
         match self {
-            Client::Hello { protocol } => with("Hello", json!({ "protocol": protocol })),
-            Client::Bye { .. } => kind("Bye"),
+            Client::Hello(hello) => hello_fields(hello),
+            Client::Bye(bye) => bye_fields(bye),
             Client::Input(Input::Paste(text)) => with("Input", json!({ "bytes": text.len() })),
             Client::Input(_) => kind("Input"),
             Client::Resize { cols, rows } => with("Resize", json!({ "size": [cols, rows] })),

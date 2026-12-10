@@ -7,7 +7,6 @@ in its output with the usual keys.
 | Keys | Effect |
 | --- | --- |
 | `Space t` | new shell in a split below, in TERMINAL mode |
-| `Space T` | new shell in the current pane (= `:terminal`) |
 | `:terminal [CMD]`, `:term` | new shell, or run `CMD` and keep its output |
 | `Ctrl-\ Ctrl-N` | TERMINAL → NORMAL (the only way out) |
 | `i` `I` `a` `A` | NORMAL → TERMINAL, at the program's cursor |

@@ -137,9 +137,14 @@ package)
     printf 'fn main() { let x = 1; }\n' > "$WORK/smoke.rs"
     printf 'frame\n' > "$WORK/smoke.txt"
     "$BINARY" headless "$WORK/smoke.txt" "$WORK/smoke.rs" | grep -q "fn main"
+    # The shipped build (release profile, no debug_assert, no overflow
+    # checks) runs the acceptance corpus, a differential sample, a --ui-stdio
+    # exchange checked against the bridge model and a PTY session (#520).
+    # Failures block; the budgets below stay advisory.
+    sh tests/packaged-binary.sh "$BINARY"
     # The find budgets (plans/0093 §7): finder paint and per-key list,
     # search first hit and completion; the symbols budgets (plans/0099
-    # §7); the history budgets (plans/0101 §5.1, needs git); and the
+    # §7); and the
     # in-buffer search and large-file open budgets (2026-11-28 D4, D7), and the
     # structural-indent budget (2026-11-28 D2), the status and gutter
     # budgets (2026-11-28 D6, #315, need git), and the frame budgets (D3).
@@ -150,9 +155,17 @@ package)
     # in the tarball: take it from the same image the tarball was built in.
     docker compose run --rm --no-deps -v "$WORK:/out" --entrypoint sh bench \
         -c 'install -m755 /app/target/release/strop-dev /out/strop-dev'
+    # The scenarios that run the shipped program over --ui-stdio (bridge,
+    # paste, cold_start; #519) measure the extracted binary. Every number is
+    # recorded beside the tarball and, when an earlier release on this host
+    # left its record, each p95 is also held to 1.5x the earlier one. The
+    # record is not part of the bundle id and nothing publishes it.
+    previous=$(ls -d "$ROOT"/dist/v*/*/bench-results.json 2>/dev/null | grep -v "^$CANDIDATE/" | sort -V | tail -n 1 || true)
     over=""
     bench() {
-        if ! TMPDIR="$WORK" "$WORK/strop-dev" bench "$1" 2> "$WORK/bench.err"; then
+        if ! STROP_BENCH_BINARY="$BINARY" STROP_BENCH_RECORD="$DIST/bench-results.json" \
+            STROP_BENCH_PREVIOUS="$previous" TMPDIR="$WORK" \
+            "$WORK/strop-dev" bench "$1" 2> "$WORK/bench.err"; then
             cat "$WORK/bench.err" >&2
             # Only a missed budget is advisory; any other failure stops.
             grep -q "is over its .* budget" "$WORK/bench.err" || exit 1
@@ -162,7 +175,6 @@ package)
     bench find
     bench search
     bench symbols
-    bench history
     bench status
     bench hunks
     bench nav_100k
@@ -172,6 +184,10 @@ package)
     bench indent
     bench frame
     bench input_frame
+    # 0.81.0 fails the first two until #436 and #435 land: reported below.
+    bench bridge
+    bench paste
+    bench cold_start
     if [ -n "$over" ]; then
         echo "over budget (compare with the previous release):$over" >&2
     fi

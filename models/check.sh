@@ -40,7 +40,7 @@ summary() {
 if [ "$#" -gt 0 ]; then
     configs=$*
 else
-    configs=$(cd "$work" && ls Bridge*.cfg mutants/*.cfg)
+    configs=$(cd "$work" && ls *.cfg mutants/*.cfg)
 fi
 for name in $configs; do
     start=$(date +%s)

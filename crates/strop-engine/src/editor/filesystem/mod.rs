@@ -1,5 +1,5 @@
 //! Filesystem proposal and mutation lifetime is independent of its originating view.
-pub mod draft;
+pub(crate) mod draft;
 mod lsp_rename;
 #[cfg(test)]
 mod lsp_rename_tests;
@@ -176,7 +176,7 @@ impl Editor {
             .is_some_and(|ticket| ticket.key.origin == document)
         {
             if let Some(ticket) = self.filesystem.preparing.take() {
-                if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+                if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::OwnerClosed);
                 }
             }
@@ -383,7 +383,7 @@ impl Editor {
                 ))
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(crate) fn cancel_filesystem_review(&mut self) -> bool {
@@ -397,7 +397,7 @@ impl Editor {
                 attempt.ticket.request == *request && attempt.report == self.current()
             })
         }) {
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(worker::CancelReason::Dismissed);
             }
             self.message = "stopping; changes already made are kept".into();
@@ -431,7 +431,7 @@ impl Editor {
                     return;
                 }
                 self.filesystem.preparing = None;
-                self.worker_handles.remove(&ticket.request);
+                self.scheduler.handles.remove(&ticket.request);
                 match outcome {
                     Outcome::Success(PreparedFilesystem {
                         batch,
@@ -499,7 +499,7 @@ impl Editor {
                 if self.filesystem.running != Some(ticket.request) {
                     return;
                 }
-                self.worker_handles.remove(&ticket.request);
+                self.scheduler.handles.remove(&ticket.request);
                 let Some(index) = self
                     .filesystem
                     .history

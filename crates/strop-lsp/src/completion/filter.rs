@@ -28,10 +28,10 @@ impl<'a> CompletionFilter<'a> {
         let start = prefix_start.get();
         let caret_character = text
             .try_byte_to_char(caret)
-            .map_err(|_| CompletionDecodeError::FilterPosition)?;
+            .map_err(|_source| CompletionDecodeError::FilterPosition)?;
         let start_character = text
             .try_byte_to_char(start)
-            .map_err(|_| CompletionDecodeError::FilterPosition)?;
+            .map_err(|_source| CompletionDecodeError::FilterPosition)?;
         if start > caret
             || caret - start > MAX_FILTER_BYTES
             || text.char_to_byte(caret_character) != caret
@@ -80,7 +80,7 @@ impl<'a> CompletionFilter<'a> {
             let character = self
                 .text
                 .try_byte_to_char(start)
-                .map_err(|_| CompletionDecodeError::FilterPosition)?;
+                .map_err(|_source| CompletionDecodeError::FilterPosition)?;
             return if units <= MAX_FILTER_BYTES && self.text.char_to_byte(character) == start {
                 Ok(start)
             } else {

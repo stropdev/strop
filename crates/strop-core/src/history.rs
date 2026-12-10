@@ -18,6 +18,16 @@ pub struct Edit {
     pub kind: EditKind,
 }
 
+impl Edit {
+    /// `(start, old_end, new_end)` as the edit was applied.
+    fn extent(&self) -> (usize, usize, usize) {
+        match self.kind {
+            EditKind::Insert => (self.at, self.at, self.at.saturating_add(self.text.len())),
+            EditKind::Delete => (self.at, self.at.saturating_add(self.text.len()), self.at),
+        }
+    }
+}
+
 /// A borrowed payload location in this buffer's immutable history tree (or its
 /// current pending node). It carries no mutation authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -353,7 +363,7 @@ impl History {
     }
 
     /// Record one buffer mutation's inverse+forward pair.
-    pub fn record(&mut self, undo: Edit, redo: Edit) -> EditRef {
+    pub(crate) fn record(&mut self, undo: Edit, redo: Edit) -> EditRef {
         let revision = self.revisions.len();
         let (undo_edits, redo_edits) = self.pending.get_or_insert_with(Default::default);
         let index = redo_edits.len();
@@ -377,7 +387,7 @@ impl History {
     }
 
     #[cfg(test)]
-    pub fn can_redo(&self) -> bool {
+    pub(crate) fn can_redo(&self) -> bool {
         self.revisions
             .get(self.current)
             .and_then(|r| r.last_child)
@@ -407,18 +417,31 @@ impl History {
 
     /// The change list (vim g;/g,): positions of the ancestor chain's
     /// committed revisions, NEWEST first. Each revision contributes its
-    /// earliest edit position — where that change began.
+    /// earliest edit position — where that change began — followed
+    /// through the edits of the newer revisions, so it names the same text
+    /// now.
     pub fn change_positions(&self) -> Vec<usize> {
-        let mut out = Vec::new();
+        let mut chain = Vec::new();
         let mut i = self.current;
         while i != 0 {
             let rev = &self.revisions[i];
+            chain.push(rev);
+            i = rev.parent;
+        }
+        let mut out = Vec::with_capacity(chain.len());
+        for (index, rev) in chain.iter().enumerate() {
             // redo ops are in apply order; the first one's position is
             // where the change starts
-            if let Some(first) = rev.redo.first() {
-                out.push(first.at);
-            }
-            i = rev.parent;
+            let Some(first) = rev.redo.first() else {
+                continue;
+            };
+            let journal: Vec<(usize, usize, usize)> = chain
+                .iter()
+                .take(index)
+                .rev()
+                .flat_map(|newer| newer.redo.iter().map(Edit::extent))
+                .collect();
+            out.push(strop_kernel::editmap::map_through_edits(first.at, &journal));
         }
         out
     }
@@ -434,6 +457,12 @@ impl History {
     /// The selections revision `revision` began from and left, when kept.
     pub fn selections(&self, revision: usize) -> Option<&(SelectionSet, SelectionSet)> {
         self.revisions.get(revision)?.selections.as_deref()
+    }
+
+    /// A step holds the open group: nothing commits it until the outermost
+    /// step closes.
+    pub fn stepping(&self) -> bool {
+        self.steps > 0
     }
 
     /// A step is open: begun or recorded into, and not yet committed.
@@ -698,3 +727,6 @@ mod tests {
         assert!(h.navigate(HistoryAction::Jump(9)).is_none());
     }
 }
+
+#[cfg(test)]
+mod steps_tests;

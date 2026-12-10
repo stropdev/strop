@@ -51,7 +51,7 @@ impl LanguageId {
     /// The registry entry this identity names.
     /// `None` only for an identity the registry does not list, which the
     /// registry test rules out.
-    pub fn spec(self) -> Option<LanguageSpec> {
+    pub(crate) fn spec(self) -> Option<LanguageSpec> {
         entry(self).map(Entry::spec)
     }
 
@@ -387,7 +387,7 @@ fn entry_for_extension(extension: &str) -> Option<&'static Entry> {
     })
 }
 
-pub fn for_name(name: &str) -> Option<LanguageSpec> {
+pub(crate) fn for_name(name: &str) -> Option<LanguageSpec> {
     let name = name.trim();
     let name = name
         .strip_prefix("source.")
@@ -404,7 +404,7 @@ pub fn for_name(name: &str) -> Option<LanguageSpec> {
         .map(Entry::spec)
 }
 
-pub fn interpreter_of(first_line: &str) -> Option<&str> {
+pub(crate) fn interpreter_of(first_line: &str) -> Option<&str> {
     let mut tokens = first_line.strip_prefix("#!")?.split_whitespace();
     let program = tokens.next()?;
     let program = if basename(program) == Some("env") {
@@ -420,7 +420,7 @@ fn basename(program: &str) -> Option<&str> {
         .and_then(|name| name.to_str())
         .filter(|name| !name.is_empty())
 }
-pub fn for_shebang(first_line: &str) -> Option<LanguageSpec> {
+pub(crate) fn for_shebang(first_line: &str) -> Option<LanguageSpec> {
     entry_for_shebang(first_line).map(Entry::spec)
 }
 
@@ -519,7 +519,7 @@ pub(crate) fn index(id: LanguageId) -> usize {
 
 /// The registry name of a language (`rust`, `markdown`): what
 /// `[language.<name>]` in `config.toml` uses.
-pub fn name(id: LanguageId) -> Option<&'static str> {
+pub(crate) fn name(id: LanguageId) -> Option<&'static str> {
     entry(id).map(|entry| entry.name)
 }
 

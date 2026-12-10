@@ -13,7 +13,6 @@ buffer: motions, `/`, yank and counts work, `q` closes it.
 | `Space g B` | blame: who last changed each line, in the gutter; again to hide it |
 | `Space g s` `Space g u` `Space g X` | stage, unstage, discard the hunk under the cursor |
 | `Space g p` | preview the hunk under the cursor |
-| `Space g y` `Space g o` | copy / open a permalink to the line or selection |
 | `]c` `[c` | next / previous hunk |
 
 The same letters mean the same thing everywhere: `s` stages, `u` unstages,
@@ -158,8 +157,7 @@ symlink in the final filename as its own entry.
   files under a rule that counts them and their lines. Each file row has
   git's status letter, `R old → new` for a rename, and `+N -M` — or
   `binary` — beside its name. The view opens on the first file; `enter`
-  on a file shows its diff, with the commit's other files in a sidebar
-  (`tab` moves focus, `]f` / `[f` step through files).
+  on a file shows its diff; `q` goes back to the list.
 
   ```text
   ─ commit 19b4e9aec5 ──────────────────── Ada Example · 3 days ago
@@ -189,23 +187,11 @@ symlink in the final filename as its own entry.
 
 ### Large repositories
 
-Without a commit-graph file, `git log --graph` reads every commit before it
-shows the first: about half a second on 150,000 commits, and twice that
-for one file's history. The first time the log or a file's history takes
-longer than a tenth of a second, strop writes a commit-graph for that
-repository in the background, and every later log is fast — about 10 ms,
-with a file's history showing its first rows within tens of milliseconds
-and the rest as git finds them.
-
-The file goes in strop's own state directory,
-`$XDG_STATE_HOME/strop/graphs/` (`~/.local/state/strop/graphs/` when that
-is not set). Your repository is not modified: nothing is written into
-`.git`, no lock is taken. It is used only for the log and file history;
-git checks it against the repository, so an out-of-date one never changes
-what the log shows. strop keeps graphs for the 16 repositories used most
-recently. A repository with a commit-graph of its own (`git gc` writes
-one) gets none from strop. Setting `GIT_ALTERNATE_OBJECT_DIRECTORIES`
-yourself turns this off.
+On a very large repository (150,000 commits) git's `log --graph` reads every
+commit before it shows the first row. strop does not keep a cache of its
+own for this; run `git commit-graph write --reachable --changed-paths` in
+the repository, or `git gc`, and git speeds up the log and a file's
+history by itself.
 
 ## SSH projects
 

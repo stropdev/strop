@@ -1,0 +1,36 @@
+[package]
+name = "strop-server"
+description = "strop's session: the one loop every driver runs, the bridge server and the scripted drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+strop-bridge = { path = "../strop-bridge" }
+strop-engine = { path = "../strop-engine", default-features = false }
+strop-view = { path = "../strop-view" }
+strop-trace = { path = "../strop-trace" }
+strop-core = { path = "../strop-core" }
+strop-git = { path = "../strop-git" }
+ratatui = "0.29"
+serde_json = "1"
+
+# Loom campaigns over the `--ui-stdio` reader, writer and clipboard ticket
+# (ui_stdio/seam.rs, #516): `RUSTFLAGS="--cfg strop_loom" cargo test -p
+# strop-server loom`. The dependency exists only under cfg(strop_loom).
+[target.'cfg(strop_loom)'.dependencies]
+loom = "0.7"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
+
+[dev-dependencies]
+strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
+strop-trace = { path = "../strop-trace", features = ["test-support"] }
+strop-terminal = { path = "../strop-terminal" }
+
+# Tier and layer checked by `cargo tauten check`.
+[package.metadata.tauten]
+tier = "edge"
+layer = "server"

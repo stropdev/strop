@@ -23,14 +23,12 @@ strop needs a true-colour terminal; see [your-terminal.md](your-terminal.md).
 
 | Command | What it does |
 | --- | --- |
-| `strop remote URL` | open an `ssh://` file or directory for editing |
 | `strop headless SCRIPT [FILE]` | run a script of keys against a file, with no screen |
 | `strop replay LOG` | show a recorded session again (`--script` prints its keys as a script) |
 | `strop export LOG` | strip a recording down to event types, safe to share |
-| `strop config` | show the config file and its current values |
+| `strop config` | show the six config settings and their current values |
 | `strop update` | update strop itself (`--check` only checks); needs the `.strop-install.json` that `install.sh` writes beside the binary |
 | `strop compat` | print the list of Vim keys strop supports |
-| `strop help` | print help |
 
 Scripts, recordings and replay are described in
 [scripting.md](scripting.md).
@@ -47,8 +45,7 @@ Scripts, recordings and replay are described in
 | `--log-terminal-content` | also what you type and see in terminals |
 | `-h`, `--help` / `-V`, `--version` | help and version |
 
-`--log-file PATH` is `--log=PATH` with the path as its own argument (both are
-in `strop --help`). Both use the exact filename, including non-UTF-8 bytes.
+`--log=PATH` uses the exact filename, including non-UTF-8 bytes.
 
 `strop update` reads `.strop-install.json`, the receipt `install.sh` writes
 next to the binary. Without it (a build from source, a copy of the binary, an
@@ -61,8 +58,8 @@ again with `install.sh` to get one.
 ssh://[user@]host[:port]/absolute/path[:LINE]
 ```
 
-`strop remote ssh://user@devbox:2222/etc/app.conf:120` opens that file
-at line 120; a plain `strop ssh://…` operand does the same. Once connected you can edit and save; `-R` opens read-only. To
+`strop ssh://user@devbox:2222/etc/app.conf:120` opens that file
+at line 120. Once connected you can edit and save; `-R` opens read-only. To
 read a growing log, pipe it in: `ssh devbox tail -f /var/log/app.log | strop -`.
 Details are in [remote.md](remote.md).
 

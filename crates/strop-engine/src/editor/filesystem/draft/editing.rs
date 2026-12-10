@@ -1,14 +1,14 @@
 use super::*;
 use crate::editor::directory::DirectoryTask;
 impl Editor {
-    pub fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
+    pub(crate) fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
         self.docs
             .get(document)?
             .directory_metadata_ref()?
             .draft
             .as_ref()
     }
-    pub(crate) fn sync_filename_draft(&mut self, document: DocumentId) {
+    pub(crate) fn sync_filename_draft(&mut self, document: DocumentId, intent: &EditIntent) {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
@@ -18,7 +18,7 @@ impl Editor {
         let Some(draft) = source.draft.as_mut() else {
             return;
         };
-        draft.sync(&doc.buf);
+        draft.sync(&doc.buf, intent);
     }
     pub(crate) fn discard_filename_draft(&mut self) -> Result<(), String> {
         let document = self.current();
@@ -44,7 +44,7 @@ impl Editor {
             .is_some_and(|ticket| ticket.key.origin == document && ticket.key.draft.is_some())
         {
             if let Some(ticket) = self.filesystem.preparing.take() {
-                if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+                if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::Dismissed);
                 }
             }

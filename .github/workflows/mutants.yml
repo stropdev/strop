@@ -1,0 +1,110 @@
+name: mutants
+
+# Mutation testing per tier (RFC 2026-12-09 V2), the interim shape of
+# `cargo tauten mutants` (tauten-dev/tauten#126; strop#522 swaps the runner).
+# The runner and its policy are `.github/scripts/mutants.py` and
+# `tauten-mutants.json`; a crate opts in with `mutants = "strict" | "ratchet"`
+# in `[package.metadata.tauten]`.
+#
+# Pull requests run the changed crates' mutants on the changed lines only
+# (`--changed`), which costs minutes. A run that selects no mutant says
+# `not run` and is not a pass for that crate; a pull request that only
+# weakens a test is not seen by it (the nightly and the release run are).
+# Nightly runs every opted-in crate in full, in shards. Release qualification
+# runs the same lane on tauten's dev image (`docker compose run mutants`).
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "tauten-mutants.json"
+      - "Cargo.lock"
+      - ".github/scripts/mutants.py"
+      - ".github/workflows/mutants.yml"
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The version tauten's dev image pins (tauten/docker/Dockerfile).
+  CARGO_MUTANTS_VERSION: "27.1.0"
+
+jobs:
+  changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Rust 1.98.0 and Zig
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo-mutants (the version tauten's image pins)
+        run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
+      - name: Mutants on the changed lines of the changed crates
+        run: python3 .github/scripts/mutants.py --changed "origin/${{ github.base_ref }}" --jobs 4
+
+  nightly:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    name: nightly (shard ${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust 1.98.0 and Zig
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo-mutants (the version tauten's image pins)
+        run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
+      - name: Every opted-in crate, this shard
+        run: python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4
+
+  # strop-gui is its own workspace and builds only where gpui does, so its
+  # ratchet (`session`, `grid`, `keys`) runs on the Windows runner. Nightly
+  # only. The baseline is not committed yet: until the first run's
+  # `--print-entries` output is reviewed and added to tauten-mutants.json,
+  # the job does not fail the workflow (continue-on-error).
+  gui-windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 240
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
+      - name: cargo-mutants (the version tauten's image pins)
+        run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
+      - name: Mutants in strop-gui (session, grid, keys)
+        run: python .github/scripts/mutants.py --dir crates/strop-gui --jobs 2 --print-entries --out "$RUNNER_TEMP/mutants-gui" | tee "$RUNNER_TEMP/gui-mutants.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-mutants
+          path: |
+            ${{ runner.temp }}/gui-mutants.txt
+            ${{ runner.temp }}/mutants-gui

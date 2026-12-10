@@ -67,9 +67,6 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
             "{} cursor line",
             id.name()
         );
-        assert_eq!(t.mode(crate::editor::Mode::Insert), t.mode_insert);
-        assert_eq!(t.mode(crate::editor::Mode::Visual), t.mode_visual);
-        assert_eq!(t.mode(crate::editor::Mode::Normal), t.accent);
         assert_eq!(t.severity(strop_lsp::Severity::Warning), t.warning);
 
         editor.feed_text("v");

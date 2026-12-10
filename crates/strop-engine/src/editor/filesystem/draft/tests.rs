@@ -208,3 +208,86 @@ fn external_text_creates_a_name_not_a_copied_source() {
         "must not be copied\n"
     );
 }
+
+#[test]
+fn changing_several_whole_entries_refuses_then_undo_recovers_provenance() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    std::fs::write(root.path().join("b.txt"), "B\n").unwrap();
+    let document = open_draft(&mut editor);
+    editor.feed_text("2ccmerged.txt<esc>");
+    assert!(editor.filename_draft(document).unwrap().error().is_some());
+    command(&mut editor, ":w<cr>");
+    assert!(editor.filesystem.pending.is_none());
+    editor.feed_text("u");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+}
+
+#[test]
+fn changing_one_whole_entry_keeps_its_identity() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    let document = open_draft(&mut editor);
+    editor.feed_text("ccrenamed.txt<esc>");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    let proposal = editor.filesystem.pending.as_ref().unwrap();
+    assert_eq!(proposal.batch.steps[0].intent.kind, OperationKind::Rename);
+}
+
+#[test]
+fn ex_delete_and_a_counted_delete_keep_identity_through_a_put() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    std::fs::write(root.path().join("b.txt"), "B\n").unwrap();
+    std::fs::write(root.path().join("c.txt"), "C\n").unwrap();
+    let document = open_draft(&mut editor);
+    // moving rows within the draft is no filesystem change
+    editor.feed_text("2ddGp");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":1d<cr>");
+    editor.feed_text("P");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    assert!(
+        editor
+            .filesystem
+            .pending
+            .as_ref()
+            .is_none_or(|proposal| proposal.batch.steps.iter().all(|step| {
+                step.intent.kind != OperationKind::Trash && step.intent.kind != OperationKind::Copy
+            })),
+        "{}",
+        editor.message
+    );
+}
+
+#[test]
+fn multi_cursor_put_of_file_rows_keeps_copy_provenance_per_cursor() {
+    let (root, mut editor) = fixture();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(root.path().join(name), "data\n").unwrap();
+    }
+    let document = open_draft(&mut editor);
+    editor.feed_text("yyj");
+    editor.fixture_add_cursor_below();
+    editor.feed_text("p");
+    assert!(
+        editor.filename_draft(document).unwrap().error().is_none(),
+        "{:?}",
+        editor.filename_draft(document)
+    );
+    // the pasted rows are rows 3 and 5; naming them makes two copies of a.txt
+    command(&mut editor, ":3s/a.txt/x.txt/<cr>");
+    command(&mut editor, ":5s/a.txt/y.txt/<cr>");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    let proposal = editor.filesystem.pending.as_ref().expect("a plan");
+    let copies = proposal
+        .batch
+        .steps
+        .iter()
+        .filter(|step| step.intent.kind == OperationKind::Copy)
+        .count();
+    assert_eq!(copies, 2, "{}", editor.message);
+}

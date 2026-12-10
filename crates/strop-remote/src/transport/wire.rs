@@ -137,8 +137,8 @@ impl<W: AsyncWrite + Unpin, R: AsyncRead + Unpin> Sftp<W, R> {
         Ok(self.sequence)
     }
     fn string(&mut self, bytes: &[u8], stage: RemoteStage) -> Result<(), Fault> {
-        let length =
-            u32::try_from(bytes.len()).map_err(|_| protocol(stage, "SFTP string is too long"))?;
+        let length = u32::try_from(bytes.len())
+            .map_err(|_source| protocol(stage, "SFTP string is too long"))?;
         self.request.extend_from_slice(&length.to_be_bytes());
         self.request.extend_from_slice(bytes);
         Ok(())

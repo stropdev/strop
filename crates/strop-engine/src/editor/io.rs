@@ -7,6 +7,7 @@ mod local_tests;
 pub(super) mod native;
 mod navigation;
 pub(crate) mod open;
+pub(crate) use open::open_scoped_file;
 pub use open::open_startup_file;
 #[cfg(test)]
 mod remote_tests;
@@ -153,10 +154,6 @@ pub enum SaveOutcome {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum IoEvent {
-    WorkspaceDeclarations {
-        request: WorkerId,
-        outcome: Outcome<std::sync::Arc<[strop_picker::DeclaredBoundary]>>,
-    },
     Open(Box<Completion<OpenKey, Opened>>),
     Save(Box<Completion<SaveKey, SaveOutcome>>),
     Native(Box<Completion<native::NativeKey, native::NativeResult>>),
@@ -186,7 +183,7 @@ pub enum IoEvent {
     },
 }
 
-pub struct IoState {
+pub(crate) struct IoState {
     pub tx: Sender<IoEvent>,
     pub rx: Option<Receiver<IoEvent>>,
     pub open: HashMap<WorkerId, OpenKey>,
@@ -225,7 +222,7 @@ impl Default for IoState {
 }
 
 impl Editor {
-    pub fn handle_io(&mut self, event: IoEvent) {
+    pub(crate) fn handle_io(&mut self, event: IoEvent) {
         let write = matches!(event, IoEvent::Save(_) | IoEvent::Remote(_));
         self.dispatch_io(event);
         if write {
@@ -236,9 +233,6 @@ impl Editor {
     fn dispatch_io(&mut self, event: IoEvent) {
         super::trace::services::io(&event);
         match event {
-            IoEvent::WorkspaceDeclarations { request, outcome } => {
-                self.workspace_manifest_done(request, outcome)
-            }
             IoEvent::Native(completion) => self.handle_native(*completion),
             IoEvent::Remote(event) => self.handle_remote_event(event),
             IoEvent::Review(completion) => self.handle_review_prepared(*completion),
@@ -253,7 +247,7 @@ impl Editor {
                 }
                 let key = completion.ticket.key;
                 self.io.saves.remove(&key.document);
-                self.worker_handles.remove(&request);
+                self.scheduler.handles.remove(&request);
                 let result = match completion.outcome {
                     Outcome::Success(SaveOutcome::Written(receipt)) => {
                         self.accept_store_receipt(&key, receipt);
@@ -311,7 +305,7 @@ impl Editor {
         }
     }
 
-    pub fn io_pending(&self) -> bool {
+    pub(crate) fn io_pending(&self) -> bool {
         !self.io.open.is_empty()
             || self.review.preparing.is_some()
             || !self.directories.filters.is_empty()
@@ -400,7 +394,7 @@ impl Editor {
                 .get(&request)
                 .is_some_and(|key| matches!(key.operation, native::Operation::Trust { .. }))
     }
-    pub fn io_status(&self) -> Option<&'static str> {
+    pub(crate) fn io_status(&self) -> Option<&'static str> {
         if let Some(status) = self.remote_write_status() {
             return Some(status);
         }
@@ -434,17 +428,5 @@ impl IoState {
         self.store_attempts
             .iter()
             .map(|(document, attempt)| (*document, attempt))
-    }
-    /// In-flight native tickets — tests answer a tape-suppressed
-    /// launch by feeding `handle_io` a crafted completion.
-    #[cfg(test)]
-    pub(crate) fn native_tickets(&self) -> Vec<Ticket<native::NativeKey>> {
-        self.native
-            .iter()
-            .map(|(request, key)| Ticket {
-                request: *request,
-                key: key.clone(),
-            })
-            .collect()
     }
 }

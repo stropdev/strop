@@ -1,9 +1,0 @@
-# Space c plants a cursor on the next line too; an insert types at both.
-buffer "one\ntwo\nthree\n"
-resize 30 6
-keys <space>c
-state
-keys A!<esc>
-text
-settle
-frame

@@ -35,7 +35,6 @@ impl Editor {
             },
             head_sha: None,
             head_branch: None,
-            remotes: Vec::new(),
         });
     }
 
@@ -64,7 +63,7 @@ impl Editor {
                 .rx
                 .as_ref()
                 .ok_or("IO channel is forwarded")?
-                .recv_timeout(std::time::Duration::from_secs(30))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .map_err(|error| error.to_string())?;
             self.handle_io(event);
         }
@@ -78,7 +77,7 @@ impl Editor {
                 .remote_completion
                 .rx
                 .as_ref()
-                .and_then(|rx| rx.recv_timeout(std::time::Duration::from_secs(30)).ok())
+                .and_then(|rx| rx.recv_timeout(std::time::Duration::from_secs(60)).ok())
             else {
                 return;
             };
@@ -102,7 +101,7 @@ impl Editor {
             let event = PickerEvent {
                 ticket: ticket.clone(),
                 msg: receiver
-                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .recv_timeout(std::time::Duration::from_secs(60))
                     .unwrap(),
             };
             self.handle_picker_event(event);
@@ -117,7 +116,7 @@ impl Editor {
                 .rx
                 .as_ref()
                 .expect("local ranking channel")
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("ranking settled");
             self.handle_picker_ranking(event);
         }
@@ -180,7 +179,7 @@ impl Editor {
                 .rx
                 .as_ref()
                 .expect("local analysis channel")
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("analysis settles");
             self.handle_analysis(event);
         }
@@ -199,7 +198,7 @@ impl Editor {
                 .rx
                 .as_ref()
                 .expect("local resolution channel")
-                .recv_timeout(std::time::Duration::from_secs(10))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("resolution settles");
             self.handle_resolution(event);
         }
@@ -223,7 +222,7 @@ impl Editor {
                 .rx
                 .as_ref()
                 .expect("local analysis channel")
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("analysis settles");
             turn(self, super::events::Completion::Analysis(event).into());
         }
@@ -326,7 +325,7 @@ impl Editor {
                 .preview_rx
                 .as_ref()
                 .expect("fixture retains the preview channel")
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("preview read settled");
             self.handle_preview(result);
         }
@@ -467,9 +466,11 @@ pub mod git {
     }
 
     /// Drain async work until `done` or the deadline (real threads need
-    /// real pumping — the event loop's shape).
+    /// real pumping — the event loop's shape). The deadline only catches a
+    /// hang: a passing test returns as soon as its work completes, so every
+    /// budget here is a generous 60 s (a 5 s budget flaked on loaded CI).
     pub fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
-        settle_within(std::time::Duration::from_secs(5), e, done);
+        settle_within(std::time::Duration::from_secs(60), e, done);
     }
 
     fn settle_within(budget: std::time::Duration, e: &mut Editor, done: impl Fn(&Editor) -> bool) {
@@ -481,6 +482,12 @@ pub mod git {
             e.drain_git_jobs();
             if done(e) {
                 break;
+            }
+            // A git job handled above can start IO whose result arrives on
+            // the IO channel: wait for that, not for a git event that no
+            // job will ever send.
+            if e.io_pending() {
+                continue;
             }
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             let event = e

@@ -8,9 +8,7 @@ const fn c(names: &'static [Name], usage: &'static str, doc: &'static str, run: 
 }
 
 const SET_WORDS: &[(&str, &str)] = &[
-    ("readonly", "refuse edits to this buffer"),
     ("noreadonly", "allow edits again"),
-    ("ro", "refuse edits to this buffer"),
     ("noro", "allow edits again"),
     ("mouse=a", "click, drag and the wheel go to the editor"),
     ("mouse=", "leave the mouse to the terminal"),
@@ -195,14 +193,4 @@ pub(super) const ROWS: &[ExCommand] = &[
             Ok(())
         },
     ),
-    c(
-        &[name("jumps", 2)],
-        ":ju[mps]",
-        "the jumplist picker",
-        |e, _| {
-            e.open_jumps_picker();
-            Ok(())
-        },
-    )
-    .key("space j"),
 ];

@@ -92,7 +92,7 @@ impl LspFailure {
 impl Editor {
     /// Lifecycle state for presentation, derived from the same tables used
     /// for routing. No message text participates in this projection.
-    pub fn lsp_statuses(&self) -> impl Iterator<Item = LspStatus<'_>> {
+    pub(crate) fn lsp_statuses(&self) -> impl Iterator<Item = LspStatus<'_>> {
         let pending = self.lsp_state.attach.pending.keys().map(|key| LspStatus {
             phase: LspPhase::Starting,
             server: None,

@@ -372,7 +372,7 @@ pub(super) enum Source {
 
 impl Source {
     /// The part's `─ Title ─`.
-    pub fn title(&self) -> &'static str {
+    pub(crate) fn title(&self) -> &'static str {
         match self {
             Source::Section(id) => {
                 crate::keymap::Section::find(id).map_or(id, |section| section.title)

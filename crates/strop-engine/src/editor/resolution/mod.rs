@@ -158,7 +158,7 @@ impl ResolutionState {
             pending.cancel.store(true, Ordering::Release);
         }
     }
-    pub fn cancel_preview(&mut self) {
+    pub(crate) fn cancel_preview(&mut self) {
         if self
             .pending
             .as_ref()
@@ -415,7 +415,7 @@ impl Editor {
             }
             self.resolution.started = true;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;

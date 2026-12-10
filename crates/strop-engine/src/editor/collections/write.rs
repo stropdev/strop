@@ -33,9 +33,10 @@ pub(crate) struct SourceWrite {
     /// Whole lines were added below a last line that has no newline: the
     /// source takes the newline before them instead of after (`terminated`).
     terminate: bool,
-    /// The write put a newline where the view had added its own terminator:
-    /// the body may now carry one line more than its source (the empty line
-    /// an insert session is about to fill). Checked when the session ends.
+    /// The body carries a terminator the view added, and this write touched
+    /// it: the source may since have gained a newline of its own (a newline
+    /// typed at the end, or the unterminated last line emptied), so the body
+    /// may carry one line more than its source. Checked when the step ends.
     recheck: bool,
 }
 
@@ -74,7 +75,7 @@ impl Collection {
             start: from,
             end: to,
             terminate: added && offset > shown,
-            recheck: added && offset == shown && from == to && text.ends_with('\n'),
+            recheck: added,
         })
     }
 }
@@ -294,9 +295,12 @@ impl Editor {
                 self.collection_write_failed(document, "a source was closed");
                 return;
             };
+            // While the view's group is open the source's stays open with
+            // it, and closes with it (`collection_commit_sources`): one `u`
+            // in the view is one `u` in the source.
             let changes = crate::editor::transact::ChangeSet {
                 edits,
-                undo_open: false,
+                undo_open: self.doc(document).buf.history().stepping(),
             };
             self.collection_writing(document, true);
             let applied = self.apply(source, base, changes);
@@ -306,7 +310,12 @@ impl Editor {
                 return;
             }
         }
-        // No insert session follows a batch or a history move.
+        // Inside a step (an Insert session, a command) the check waits for
+        // the step to close: the empty line a session is about to fill is
+        // not yet a disagreement. Outside one nothing follows the batch.
+        if self.doc(document).buf.history().stepping() {
+            return;
+        }
         if !self.collection_terminators_agree(document) {
             if let Some(collection) = self.collections.get_mut(&document) {
                 collection.rerender = true;

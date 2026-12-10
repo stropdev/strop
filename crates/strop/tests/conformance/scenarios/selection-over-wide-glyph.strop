@@ -1,0 +1,10 @@
+# #437: a visual selection across wide glyphs. Every cell a wide glyph covers must
+# carry the glyph's background, or a window that paints every cell shows holes in the
+# selection (a terminal never paints the covered cell).
+#! file file "世界ab😀c wide glyphs on the cursor line\n"
+#! open file
+#! expect "世界ab😀c"
+#! wide-cells-share-background
+resize 120 30
+keys v$
+frame

@@ -24,15 +24,15 @@ use crate::query::FileSelectionPlan;
 /// Session/workspace visibility defaults (query qualifiers override).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectionPolicy {
-    /// Show unignored dotfiles/dotfolders (config `search_show_hidden`).
+    /// Show unignored dotfiles/dotfolders.
     pub hidden: bool,
-    /// Respect .gitignore/.ignore/.rgignore (`search_respect_ignore`).
+    /// Respect .gitignore/.ignore/.rgignore.
     pub respect_ignore: bool,
 }
 
 impl SelectionPolicy {
     /// The effective policy for one query: its explicit qualifiers win.
-    pub fn effective(&self, plan: &FileSelectionPlan) -> SelectionPolicy {
+    pub(crate) fn effective(&self, plan: &FileSelectionPlan) -> SelectionPolicy {
         SelectionPolicy {
             hidden: plan.hidden.unwrap_or(self.hidden),
             // `ignored:include` INCLUDES ignored entries = do not respect
@@ -53,26 +53,6 @@ pub(super) const DISCOVERY_POLICY: SelectionPolicy = SelectionPolicy {
 fn visible_entry(entry: &ignore::DirEntry) -> bool {
     let name = entry.file_name();
     name != ".git" && !strop_fs::is_protocol_path(Path::new(name))
-}
-
-/// Projecting declarations into a deliberately narrower folder still needs
-/// evidence that the pinned-root policy could reach it. Only descend along
-/// its parent chain. In particular, never project across an ignored or linked
-/// ancestor, even if the query itself asked to search there.
-pub(super) fn observes_folder(pinned: &Path, folder: &Path, cancelled: &impl Fn() -> bool) -> bool {
-    for result in ancestors_to(pinned, folder).build() {
-        if cancelled() {
-            break;
-        }
-        let Ok(entry) = result else { return false };
-        if entry.error().is_some() {
-            return false;
-        }
-        if entry.path() == folder {
-            return entry.file_type().is_some_and(|ty| ty.is_dir());
-        }
-    }
-    false
 }
 
 /// The same ignore and protected-path policy as discovery, pruned to the
@@ -137,7 +117,7 @@ fn eligible<'a>(
 /// Stream eligible workspace-relative paths in tree order: sorting each
 /// directory by name makes the file finder list the same tree the same
 /// way everywhere.
-pub fn walk(
+pub(crate) fn walk(
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -183,14 +163,14 @@ pub(super) fn walk_observing(
 
 /// Why a gathered selection has no path list.
 #[derive(Debug)]
-pub enum CollectError {
+pub(crate) enum CollectError {
     /// More than `PATH_LIMIT` paths or `PATH_BYTES` of them.
     Limit,
     Walk(String),
 }
 
 /// Gather only for consumers whose evidence requires the complete path set.
-pub fn collect(
+pub(crate) fn collect(
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -328,7 +308,7 @@ where
 /// The protected-path exclusion as rg argv fragments (`--glob !.git`…).
 /// Shared by every rg invocation so no surface searches repository
 /// internals by accident.
-pub const RG_PROTECTED_ARGS: &[&str] = &["--glob", "!.git", "--glob", "!.git/**"];
+pub(crate) const RG_PROTECTED_ARGS: &[&str] = &["--glob", "!.git", "--glob", "!.git/**"];
 
 #[cfg(test)]
 mod tests {

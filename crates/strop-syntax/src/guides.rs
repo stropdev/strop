@@ -172,4 +172,129 @@ mod tests {
         assert_eq!(frame.columns(4), &[DisplayColumn::new(0)]);
         assert!(frame.columns(6).is_empty());
     }
+
+    fn columns(rows: &[Vec<DisplayColumn>]) -> Vec<Vec<usize>> {
+        rows.iter()
+            .map(|row| row.iter().map(|column| column.get()).collect())
+            .collect()
+    }
+
+    #[test]
+    fn a_tab_advances_to_the_next_stop_from_any_column() {
+        // " \t" and "  \t" both reach column 4: the rail of what follows is 4
+        for lead in [" \t", "  \t", "   \t"] {
+            let rope = Rope::from_str(&format!("x\n{lead}y\n{lead}\tz\n"));
+            let frame = IndentGuides::build(&rope, 4, || false)
+                .unwrap()
+                .frame(0, 3, 0, 20);
+            assert_eq!(
+                columns(&frame.rows),
+                [vec![], vec![0], vec![0, 4]],
+                "{lead:?}"
+            );
+        }
+        let rope = Rope::from_str("x\n  \ty\n");
+        let frame = IndentGuides::build(&rope, 8, || false)
+            .unwrap()
+            .frame(0, 2, 0, 20);
+        assert_eq!(columns(&frame.rows), [vec![], vec![0]]);
+        let rope = Rope::from_str("x\n    y\n \tz\n");
+        let frame = IndentGuides::build(&rope, 4, || false)
+            .unwrap()
+            .frame(0, 3, 0, 20);
+        assert_eq!(columns(&frame.rows), [vec![], vec![0], vec![0]]);
+    }
+
+    #[test]
+    fn lines_of_one_scope_are_one_run_to_the_last_of_them() {
+        let rope = Rope::from_str("root\n    a\n    b\n    c\nend\n");
+        let frame = IndentGuides::build(&rope, 4, || false)
+            .unwrap()
+            .frame(0, 5, 0, 20);
+        assert_eq!(
+            columns(&frame.rows),
+            [vec![], vec![0], vec![0], vec![0], vec![]]
+        );
+    }
+
+    #[test]
+    fn the_frame_shows_only_the_columns_in_its_window() {
+        let rope = Rope::from_str("a\n  b\n    c\n      d\n");
+        let index = IndentGuides::build(&rope, 2, || false).unwrap();
+        let frame = index.frame(0, 4, 2, 4);
+        assert_eq!(columns(&frame.rows), [vec![], vec![], vec![2], vec![2]]);
+        let frame = index.frame(2, 4, 0, 4);
+        assert_eq!(frame.first_line, 2);
+        assert_eq!(columns(&frame.rows), [vec![0, 2], vec![0, 2]]);
+        assert_eq!(frame.columns(3).len(), 2);
+        assert!(frame.columns(1).is_empty());
+        assert!(frame.columns(9).is_empty());
+    }
+
+    #[test]
+    fn a_build_asks_whether_to_stop_at_a_steady_rate() {
+        use std::cell::Cell;
+        let calls = |text: &str| {
+            let count = Cell::new(0);
+            let rope = Rope::from_str(text);
+            let built = IndentGuides::build(&rope, 4, || {
+                count.set(count.get() + 1);
+                false
+            });
+            assert!(built.is_some());
+            count.get()
+        };
+        // a check per 128 rows, one at the first byte of every line, one at the end
+        assert_eq!(calls(&"x\n".repeat(300)), 3 + 300 + 1);
+        assert_eq!(calls(&"\n".repeat(300)), 3 + 300 + 1);
+        assert_eq!(calls(""), 1 + 1);
+        // and one per 2048 bytes of indent within a line
+        assert_eq!(calls(&format!("{}x\n", " ".repeat(5000))), 1 + 3 + 1);
+        // stopping at any of them gives no index
+        for stop_after in 0..8 {
+            let count = Cell::new(0);
+            let rope = Rope::from_str(&"x\n".repeat(300));
+            assert!(IndentGuides::build(&rope, 4, || {
+                count.set(count.get() + 1);
+                count.get() > stop_after
+            })
+            .is_none());
+        }
+    }
+
+    fn edit(
+        start: (usize, usize),
+        old_end: (usize, usize),
+        new_end: (usize, usize),
+    ) -> strop_core::InputEdit {
+        strop_core::InputEdit {
+            start_byte: 0,
+            old_end_byte: 0,
+            new_end_byte: 0,
+            start_point: start,
+            old_end_point: old_end,
+            new_end_point: new_end,
+        }
+    }
+
+    #[test]
+    fn typing_after_a_lines_first_content_byte_keeps_the_index() {
+        let rope = Rope::from_str("    let x = 1;\n    \n\tfoo\n");
+        let index = IndentGuides::build(&rope, 4, || false).unwrap();
+        // strictly after the 4 bytes of indent, on one line
+        assert!(index.unaffected_by(&edit((0, 5), (0, 5), (0, 6))));
+        assert!(index.unaffected_by(&edit((0, 9), (0, 12), (0, 10))));
+        // at the first content byte or inside the indent, nesting may change
+        assert!(!index.unaffected_by(&edit((0, 4), (0, 4), (0, 5))));
+        assert!(!index.unaffected_by(&edit((0, 2), (0, 2), (0, 3))));
+        // an edit that joins or splits lines
+        assert!(!index.unaffected_by(&edit((0, 5), (0, 5), (1, 0))));
+        assert!(!index.unaffected_by(&edit((0, 5), (1, 2), (0, 6))));
+        assert!(!index.unaffected_by(&edit((0, 5), (0, 7), (1, 1))));
+        // a line the index does not have
+        assert!(!index.unaffected_by(&edit((9, 5), (9, 5), (9, 6))));
+        // the tab line: indent 1 byte
+        assert!(index.unaffected_by(&edit((2, 2), (2, 2), (2, 3))));
+        assert!(!index.unaffected_by(&edit((2, 1), (2, 1), (2, 2))));
+    }
 }

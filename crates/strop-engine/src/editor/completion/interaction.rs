@@ -169,10 +169,6 @@ impl Editor {
 
     fn completion_request(&mut self, invocation: Invocation, direction: Option<Direction>) {
         self.completion_close(CancelReason::Superseded);
-        if !self.config.completion.enabled {
-            self.message = "code completion is disabled".into();
-            return;
-        }
         self.completion.intent = Some(RequestIntent {
             invocation,
             direction,
@@ -209,9 +205,6 @@ impl Editor {
 
     fn completion_typing(&mut self, key: Key) {
         self.completion.prefix_growth = None;
-        if !self.config.completion.enabled {
-            return;
-        }
         if self.completion.session.as_ref().is_some_and(|session| {
             !session
                 .query
@@ -422,7 +415,7 @@ impl Editor {
             return;
         };
         let key = candidate.key();
-        let generation = match self.worker_ids.allocate() {
+        let generation = match self.scheduler.ids.allocate() {
             Ok(generation) => generation,
             Err(error) => {
                 self.message = error.message;

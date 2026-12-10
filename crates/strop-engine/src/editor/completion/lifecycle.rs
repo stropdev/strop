@@ -170,7 +170,7 @@ impl Editor {
             .as_ref()
             .map(|session| session.query.context.invocation)
             .filter(|invocation| invocation.manual());
-        match self.worker_ids.allocate() {
+        match self.scheduler.ids.allocate() {
             Ok(generation) => self.completion.settings_generation = generation.get(),
             Err(error) => {
                 self.stop_completion();
@@ -178,19 +178,15 @@ impl Editor {
                 return;
             }
         }
-        if !self.config.completion.enabled {
-            self.stop_completion();
-        } else {
-            self.completion_close(CancelReason::Superseded);
-            if let Some(invocation) = manual {
-                self.completion.intent = Some(RequestIntent {
-                    invocation,
-                    direction: None,
-                    trigger: strop_lsp::completion::CompletionTrigger::Invoked,
-                    cached_language: None,
-                    selection: None,
-                });
-            }
+        self.completion_close(CancelReason::Superseded);
+        if let Some(invocation) = manual {
+            self.completion.intent = Some(RequestIntent {
+                invocation,
+                direction: None,
+                trigger: strop_lsp::completion::CompletionTrigger::Invoked,
+                cached_language: None,
+                selection: None,
+            });
         }
     }
 
@@ -207,7 +203,7 @@ impl Editor {
             .as_ref()
             .is_none_or(|source| source.binding != *binding)
         {
-            let generation = self.worker_ids.allocate().map_err(|error| {
+            let generation = self.scheduler.ids.allocate().map_err(|error| {
                 self.message = error.message;
                 WorkRefusal::Closed
             })?;

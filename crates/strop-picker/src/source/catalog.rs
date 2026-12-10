@@ -37,10 +37,6 @@ pub enum GitBoundary {
     Worktree,
 }
 
-mod declarations;
-pub(super) use declarations::declarations_fit;
-pub use declarations::{read_workspace_declarations, DeclaredBoundary};
-
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum WarmHint {
     Language(String),
@@ -62,9 +58,6 @@ pub struct Project {
     pub root: PathBuf,
     pub git: Option<GitBoundary>,
     markers: u8,
-    pub declared: bool,
-    /// None preserves inference; Some([]) disables speculative attach only.
-    languages: Option<Vec<String>>,
 }
 
 impl Project {
@@ -75,34 +68,22 @@ impl Project {
     }
 
     fn hints(&self) -> impl Iterator<Item = WarmHint> + '_ {
-        self.languages
+        FAMILIES
             .iter()
-            .flatten()
-            .cloned()
-            .map(WarmHint::Language)
-            .chain(
-                FAMILIES
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| {
-                        self.languages.is_none() && self.markers & (1 << index) != 0
-                    })
-                    .map(|(_, (_, language))| {
-                        language.map_or(WarmHint::AmbiguousPackage, |id| {
-                            WarmHint::Language(id.into())
-                        })
-                    }),
-            )
+            .enumerate()
+            .filter(|(index, _)| self.markers & (1 << index) != 0)
+            .map(|(_, (_, language))| {
+                language.map_or(WarmHint::AmbiguousPackage, |id| {
+                    WarmHint::Language(id.into())
+                })
+            })
     }
 
     pub fn proposes_language(&self, language: &str) -> bool {
-        match &self.languages {
-            Some(ids) => ids.iter().any(|id| id == language),
-            None => FAMILIES
-                .iter()
-                .enumerate()
-                .any(|(i, (_, hint))| self.markers & (1 << i) != 0 && *hint == Some(language)),
-        }
+        FAMILIES
+            .iter()
+            .enumerate()
+            .any(|(i, (_, hint))| self.markers & (1 << i) != 0 && *hint == Some(language))
     }
 }
 
@@ -118,7 +99,7 @@ pub struct ProjectCatalog {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct CatalogStats {
+pub(crate) struct CatalogStats {
     pub visited: usize,
 }
 
@@ -132,11 +113,11 @@ impl ProjectCatalog {
                 .any(|(names, _)| names.iter().any(|marker| name == *marker))
     }
 
-    pub fn projects(&self) -> impl Iterator<Item = &Project> {
+    pub(crate) fn projects(&self) -> impl Iterator<Item = &Project> {
         self.projects.iter()
     }
 
-    pub fn retained_bytes(&self) -> usize {
+    pub(crate) fn retained_bytes(&self) -> usize {
         self.payload_bytes
             + self.scope.capacity()
             + self.projects.capacity() * size_of::<Project>()
@@ -145,7 +126,7 @@ impl ProjectCatalog {
     }
 
     pub fn discover(scope: &Path, cancelled: &impl Fn() -> bool) -> Self {
-        Self::scan(scope, cancelled, &[]).0
+        Self::scan(scope, cancelled).0
     }
 
     /// Re-observe a single actual regular file or directory with the same
@@ -154,7 +135,6 @@ impl ProjectCatalog {
     pub fn observe_target(
         scope: &Path,
         target: &Path,
-        declarations: &[DeclaredBoundary],
         cancelled: &impl Fn() -> bool,
     ) -> Option<Project> {
         let relative = target.strip_prefix(scope).ok()?;
@@ -164,7 +144,7 @@ impl ProjectCatalog {
         {
             return None;
         }
-        let mut observer = Self::observer(scope, declarations);
+        let mut observer = Self::observer(scope);
         for result in selection::ancestors_to(scope, target).build() {
             if cancelled() {
                 return None;
@@ -196,14 +176,9 @@ impl ProjectCatalog {
     }
 
     /// Always observe directories afresh: a parent's mtime says nothing
-    /// about its grandchildren. Declaration binding uses precisely this walk;
-    /// it cannot add paths to file or text selection.
-    pub fn scan(
-        scope: &Path,
-        cancelled: &impl Fn() -> bool,
-        declarations: &[DeclaredBoundary],
-    ) -> (Self, CatalogStats) {
-        let mut observer = Self::observer(scope, declarations);
+    /// about its grandchildren. It cannot add paths to file or text selection.
+    pub(crate) fn scan(scope: &Path, cancelled: &impl Fn() -> bool) -> (Self, CatalogStats) {
+        let mut observer = Self::observer(scope);
         let mut exhausted = true;
         let mut builder = selection::builder(
             scope,
@@ -243,13 +218,9 @@ impl ProjectCatalog {
 
     /// Feed the same directories from an already running compatible selection
     /// walk. Not public: a caller cannot turn arbitrary paths into evidence.
-    pub(super) fn observer<'a>(
-        scope: &'a Path,
-        declarations: &'a [DeclaredBoundary],
-    ) -> CatalogObserver<'a> {
+    pub(super) fn observer(scope: &Path) -> CatalogObserver {
         CatalogObserver {
             probe: PathBuf::new(),
-            declarations,
             branch: Branch::default(),
             catalog: Self {
                 scope: scope.to_owned(),
@@ -260,7 +231,7 @@ impl ProjectCatalog {
 
     /// Only paths in observed directories have a known project. A partial
     /// scan may have missed closer boundaries, so it cannot decide a filter.
-    pub fn project_for(&self, path: &Path) -> Option<&Project> {
+    pub(crate) fn project_for(&self, path: &Path) -> Option<&Project> {
         if self.truncated
             || path
                 .components()
@@ -277,7 +248,7 @@ impl ProjectCatalog {
         self.projects.get(self.directories[index].1)
     }
 
-    pub fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
+    pub(crate) fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
         let project = self.project_for(path)?;
         let name_at_root = project
             .root
@@ -289,7 +260,7 @@ impl ProjectCatalog {
 
     /// Bound the independent delivery/attach queue, not file eligibility.
     /// The caller reports omitted warm coverage, never an empty result.
-    pub fn warm_projects(&self) -> (Vec<WarmProject>, bool) {
+    pub(crate) fn warm_projects(&self) -> (Vec<WarmProject>, bool) {
         let mut warm = Vec::new();
         // Include spare vector slots without charging payload twice. Both
         // Vec and the receiving VecDeque reuse this bounded allocation.
@@ -312,20 +283,13 @@ impl ProjectCatalog {
     }
 }
 
-fn language_bytes(list: Option<&Vec<String>>) -> usize {
-    list.map_or(0, |ids| {
-        ids.capacity() * size_of::<String>() + ids.iter().map(String::capacity).sum::<usize>()
-    })
-}
-
-pub(super) struct CatalogObserver<'a> {
+pub(super) struct CatalogObserver {
     probe: PathBuf,
-    declarations: &'a [DeclaredBoundary],
     branch: Branch,
     catalog: ProjectCatalog,
 }
 
-impl CatalogObserver<'_> {
+impl CatalogObserver {
     /// A native relative directory from the selection walk, including the
     /// empty root. Visits are parent-before-child in depth-first order.
     pub(super) fn visit(&mut self, dir: &Path) {
@@ -344,20 +308,15 @@ impl CatalogObserver<'_> {
         self.probe.clear();
         self.probe.push(&catalog.scope);
         self.probe.push(relative);
-        let declared = self
-            .declarations
-            .iter()
-            .find(|d| d.path() == relative && d.observed(&self.probe));
         self.probe.push(".git");
-        let Ok(project) = inspect(&mut self.probe, relative, declared) else {
+        let Ok(project) = inspect(&mut self.probe, relative) else {
             catalog.truncated = true;
             return;
         };
         let previous_bytes = catalog.payload_bytes;
         let project_index = project.map(|project| {
             let index = catalog.projects.len();
-            catalog.payload_bytes +=
-                project.root.capacity() + language_bytes(project.languages.as_ref());
+            catalog.payload_bytes += project.root.capacity();
             catalog.projects.push(project);
             index
         });
@@ -443,11 +402,7 @@ fn file_type(path: &Path) -> std::io::Result<Option<std::fs::FileType>> {
     }
 }
 
-fn inspect(
-    probe: &mut PathBuf,
-    relative: &Path,
-    declared: Option<&DeclaredBoundary>,
-) -> std::io::Result<Option<Project>> {
+fn inspect(probe: &mut PathBuf, relative: &Path) -> std::io::Result<Option<Project>> {
     let git = file_type(probe)?.and_then(|ty| {
         if ty.is_dir() {
             Some(GitBoundary::Repository)
@@ -468,14 +423,11 @@ fn inspect(
         }
     }
     Ok(
-        (relative.as_os_str().is_empty() || git.is_some() || markers != 0 || declared.is_some())
-            .then(|| Project {
-                root: relative.to_owned(),
-                git,
-                markers,
-                declared: declared.is_some(),
-                languages: declared.and_then(|d| d.languages().map(<[_]>::to_vec)),
-            }),
+        (relative.as_os_str().is_empty() || git.is_some() || markers != 0).then(|| Project {
+            root: relative.to_owned(),
+            git,
+            markers,
+        }),
     )
 }
 
@@ -486,14 +438,6 @@ mod tests {
 
     fn owner<'a>(catalog: &'a ProjectCatalog, file: &str) -> &'a Path {
         &catalog.project_for(Path::new(file)).unwrap().root
-    }
-
-    fn declaration(root: &str, ids: Option<&[&str]>) -> DeclaredBoundary {
-        DeclaredBoundary::new(
-            root.into(),
-            ids.map(|ids| ids.iter().map(|&s| s.into()).collect()),
-        )
-        .unwrap()
     }
 
     #[test]
@@ -575,79 +519,6 @@ mod tests {
     }
 
     #[test]
-    fn declared_and_discovered_boundaries_share_ownership_not_walk_authority() {
-        let temp = tempfile::tempdir().unwrap();
-        let scope = temp.path();
-        let outside = tempfile::tempdir().unwrap();
-        for dir in [
-            ".git",
-            "mixed/child",
-            "markerless",
-            "cold",
-            "ignored",
-            "loose",
-        ] {
-            fs::create_dir_all(scope.join(dir)).unwrap();
-        }
-        for file in [
-            "mixed/go.mod",
-            "mixed/child/Cargo.toml",
-            "cold/CMakeLists.txt",
-        ] {
-            fs::write(scope.join(file), "").unwrap();
-        }
-        fs::write(scope.join(".gitignore"), "ignored/\n").unwrap();
-        std::os::unix::fs::symlink(outside.path(), scope.join("link")).unwrap();
-        let declarations = [
-            declaration("mixed", Some(&["go", "rust", "unknown", "go"])),
-            declaration("mixed/child", None),
-            declaration("markerless", None),
-            declaration("cold", Some(&[])),
-            declaration("ignored", Some(&["go"])),
-            declaration(".git", None),
-            declaration("link", Some(&["rust"])),
-        ];
-        for invalid in [
-            "",
-            ".",
-            "./mixed",
-            "mixed/./child",
-            "mixed/../child",
-            "/outside",
-        ] {
-            assert!(DeclaredBoundary::new(invalid.into(), None).is_none());
-        }
-        let catalog = ProjectCatalog::scan(scope, &|| false, &declarations).0;
-        assert_eq!(
-            owner(&catalog, "mixed/child/main.rs"),
-            Path::new("mixed/child")
-        );
-        assert_eq!(owner(&catalog, "markerless/n"), Path::new("markerless"));
-        assert_eq!(owner(&catalog, "loose/n"), Path::new(""));
-        let mixed = catalog.project_for(Path::new("mixed/a.go")).unwrap();
-        assert!(mixed.declared);
-        assert_eq!(
-            mixed.hints().collect::<Vec<_>>(),
-            ["go", "rust", "unknown"].map(|s| WarmHint::Language(s.into()))
-        );
-        assert_eq!(
-            catalog
-                .projects()
-                .filter(|p| p.root == Path::new("mixed"))
-                .count(),
-            1
-        );
-        assert_eq!(catalog.warm_projects().0.len(), 4);
-        for path in [".git/x", "ignored/x", "link/x", "absent/x"] {
-            assert_eq!(catalog.repo_matches(Path::new(path), "mixed"), None);
-        }
-        fs::remove_dir(scope.join("markerless")).unwrap();
-        std::os::unix::fs::symlink(outside.path(), scope.join("markerless")).unwrap();
-        let rebound = ProjectCatalog::scan(scope, &|| false, &declarations).0;
-        assert!(rebound.project_for(Path::new("markerless/n")).is_none());
-    }
-
-    #[test]
     fn native_control_names_and_lossy_collisions_are_not_identity() {
         let temp = tempfile::tempdir().unwrap();
         let scope = temp.path();
@@ -692,22 +563,5 @@ mod tests {
             cancelled.repo_matches(Path::new("two/src/deep/f"), "deep"),
             None
         );
-    }
-
-    #[test]
-    fn bounded_warm_delivery_does_not_narrow_membership() {
-        let temp = tempfile::tempdir().unwrap();
-        let scope = temp.path();
-        fs::create_dir(scope.join("many")).unwrap();
-        fs::create_dir(scope.join("loose")).unwrap();
-        let hints = (0..=WARM_LIMIT).map(|n| format!("language-{n}")).collect();
-        let declared = DeclaredBoundary::new("many".into(), Some(hints)).unwrap();
-        let (catalog, _) = ProjectCatalog::scan(scope, &|| false, &[declared]);
-        let (warm, limited) = catalog.warm_projects();
-        assert!(limited);
-        assert_eq!(warm.len(), WARM_LIMIT);
-        assert!(!catalog.truncated);
-        assert_eq!(owner(&catalog, "loose/note"), Path::new(""));
-        assert_eq!(owner(&catalog, "many/note"), Path::new("many"));
     }
 }

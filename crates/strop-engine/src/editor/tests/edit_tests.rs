@@ -11,20 +11,16 @@ fn text(e: &Editor) -> String {
 }
 
 #[test]
-fn space_y_yanks_motion_to_system_register() {
+fn plus_register_yank_stages_a_clipboard_write() {
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
-    e.feed_text(" yw");
+    e.feed_text("\"+yw");
     assert_eq!(e.register(Some('+')).text, "hello ");
     assert!(
         e.clipboard_write.is_some(),
         "clipboard write staged for the frontend"
     );
-}
-
-#[test]
-fn visual_space_y_yanks_selection_to_system_register() {
     let mut e = Editor::new(Buffer::from_text("hello world\n"));
-    e.feed_text("vl y");
+    e.feed_text("vl\"+y");
     assert_eq!(e.register(Some('+')).text, "he");
     assert!(e.clipboard_write.is_some());
 }
@@ -88,7 +84,7 @@ fn clipboard_stale_ticket_never_pastes_into_newer_request() {
 
 fn clipboard_ticket(e: &mut Editor) -> strop_core::worker::Ticket<crate::editor::ClipboardKey> {
     strop_core::worker::Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: crate::editor::ClipboardKey {
             document: e.current(),
         },

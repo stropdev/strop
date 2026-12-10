@@ -16,8 +16,9 @@ mod worker;
 pub use worker::{SearchHost, SourceWorker};
 
 mod flow;
+pub(crate) use flow::ItemBatch;
 use flow::StreamSender;
-pub use flow::{InventoryGuard, ItemBatch, SourceSink};
+pub use flow::{InventoryGuard, SourceSink};
 pub use snapshots::SourceSnapshot;
 
 use std::path::PathBuf;
@@ -44,11 +45,12 @@ pub enum PickerMsg {
     Finished(Outcome<()>),
 }
 
-pub mod catalog;
-pub mod selection;
-pub mod symbols;
+pub(crate) mod catalog;
+pub(crate) mod selection;
+pub(crate) mod symbols;
 
-pub use selection::{display_path, SelectionPolicy, RG_PROTECTED_ARGS};
+pub(crate) use selection::RG_PROTECTED_ARGS;
+pub use selection::{display_path, SelectionPolicy};
 
 /// Walk the working directory through the shared selection authority
 /// (0051 §3): one FileSelectionPlan filters candidates for every

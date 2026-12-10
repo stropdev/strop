@@ -23,7 +23,61 @@ pub(crate) fn read(path: &Path) -> Result<Vec<u8>, SessionError> {
     Ok(bytes)
 }
 
-pub(crate) fn write(path: &Path, value: &impl Serialize) -> Result<(), SessionError> {
+/// How many bytes at the front of a file the version is looked for in.
+const VERSION_WINDOW: usize = 64;
+
+/// The version a stored file declares, from its first bytes. Every file
+/// strop persists is a JSON object whose first key is `"version"`, so a
+/// newer strop can be recognised without parsing what it wrote. A file
+/// without one was written before versions existed: version 0.
+fn declared_version(front: &[u8]) -> u32 {
+    let Some(rest) = front.strip_prefix(b"{\"version\":") else {
+        return 0;
+    };
+    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    rest.get(..digits)
+        .and_then(|digits| std::str::from_utf8(digits).ok())
+        .and_then(|digits| digits.parse().ok())
+        .unwrap_or(0)
+}
+
+/// Refuse a file that a newer strop wrote; return the version found
+/// (0: before versions existed). The file is left as it is.
+pub(crate) fn check_version(
+    path: &Path,
+    bytes: &[u8],
+    supported: u32,
+) -> Result<u32, SessionError> {
+    let found = declared_version(bytes.get(..VERSION_WINDOW).unwrap_or(bytes));
+    if found > supported {
+        return Err(SessionError::Newer {
+            path: path.to_owned(),
+            found,
+            supported,
+        });
+    }
+    Ok(found)
+}
+
+/// Refuse to replace a file that a newer strop wrote with this one's shape.
+fn refuse_newer(path: &Path, supported: u32) -> Result<(), SessionError> {
+    let front = match read(path) {
+        Ok(bytes) => bytes,
+        Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(())
+        }
+        Err(error) => return Err(error),
+    };
+    check_version(path, &front, supported).map(drop)
+}
+
+/// Publish `value`, a format whose current version is `supported`.
+pub(crate) fn write(
+    path: &Path,
+    value: &impl Serialize,
+    supported: u32,
+) -> Result<(), SessionError> {
+    refuse_newer(path, supported)?;
     let bytes = serde_json::to_vec(value)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(SessionError::Invalid(

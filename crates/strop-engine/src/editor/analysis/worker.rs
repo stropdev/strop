@@ -33,7 +33,7 @@ pub(crate) struct MatchWork {
     pub rope: ropey::Rope,
     pub cancel: Arc<AtomicBool>,
 }
-pub struct Slot {
+pub(crate) struct Slot {
     highlighter: Option<Highlighter>,
     language: Option<LanguageId>,
     /// Structure for indentation when it reads another grammar than the
@@ -121,7 +121,7 @@ pub(crate) struct Worker {
     sender: mpsc::Sender<Message>,
 }
 impl Worker {
-    pub fn start(events: mpsc::Sender<AnalysisEvent>) -> std::io::Result<Self> {
+    pub(crate) fn start(events: mpsc::Sender<AnalysisEvent>) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel();
         std::thread::Builder::new()
             .name("display-analysis".into())
@@ -321,25 +321,25 @@ impl Worker {
             })?;
         Ok(Self { sender })
     }
-    pub fn analyze(&self, work: Work) -> Result<(), Disconnected> {
+    pub(crate) fn analyze(&self, work: Work) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Analyze(work))
             .map_err(Disconnected::from)
     }
-    pub fn match_work(&self, work: MatchWork) -> Result<(), Disconnected> {
+    pub(crate) fn match_work(&self, work: MatchWork) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Match(work))
             .map_err(Disconnected::from)
     }
-    pub fn syntax(&self, job: SyntaxJob) -> Result<(), Disconnected> {
+    pub(crate) fn syntax(&self, job: SyntaxJob) -> Result<(), Disconnected> {
         self.sender
             .send(Message::Syntax(job))
             .map_err(Disconnected::from)
     }
-    pub fn edits(&self, target: AnalysisTarget, edits: Vec<strop_core::Change>) -> bool {
+    pub(crate) fn edits(&self, target: AnalysisTarget, edits: Vec<strop_core::Change>) -> bool {
         self.sender.send(Message::Edits(target, edits)).is_ok()
     }
-    pub fn forget(&self, target: AnalysisTarget) -> bool {
+    pub(crate) fn forget(&self, target: AnalysisTarget) -> bool {
         self.sender.send(Message::Forget(target)).is_ok()
     }
 }

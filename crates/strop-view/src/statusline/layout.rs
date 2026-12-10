@@ -10,7 +10,7 @@
 
 use crate::clip::width;
 
-use super::{chip, Modeline};
+use super::{chip, services, Modeline};
 
 /// Groups are two cells apart; so are the two halves at their closest.
 pub(super) const SEP: usize = 2;
@@ -50,6 +50,44 @@ pub(super) enum Part {
 }
 
 const PARTS: usize = 17;
+
+impl Part {
+    /// The part's place in the per-part tables. A match, not a cast: a new
+    /// part is a compile error here until it has a place.
+    const fn slot(self) -> usize {
+        match self {
+            Part::Chip => 0,
+            Part::Rec => 1,
+            Part::Git => 2,
+            Part::Namespace => 3,
+            Part::Dir => 4,
+            Part::Name => 5,
+            Part::Scope => 6,
+            Part::Spec => 7,
+            Part::SlotPad => 8,
+            Part::Attention => 9,
+            Part::Hints => 10,
+            Part::Services => 11,
+            Part::Diag => 12,
+            Part::Indent => 13,
+            Part::Search => 14,
+            Part::Percent => 15,
+            Part::Position => 16,
+        }
+    }
+}
+
+/// `cells * share / of` without overflow, and 0 for an empty share.
+fn portion(cells: usize, share: usize, of: usize) -> usize {
+    cells.saturating_mul(share).checked_div(of).unwrap_or(0)
+}
+
+/// Put `size` at `part`'s place.
+fn put(sizes: &mut Sizes, part: Part, size: Size) {
+    if let Some(place) = sizes.get_mut(part.slot()) {
+        *place = size;
+    }
+}
 
 /// Who is served first, with the share of the free cells a part may
 /// take on its turn. The first is the last to leave; the last shrinks
@@ -148,7 +186,7 @@ pub(super) struct Grants {
 
 impl Grants {
     pub(super) fn get(&self, part: Part) -> Option<usize> {
-        self.cells[part as usize]
+        self.cells.get(part.slot()).copied().flatten()
     }
 
     /// The cells no part took: the flexible gap between the halves.
@@ -169,20 +207,29 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
     let mut served = [false; PARTS];
     let mut spare = cells;
     for &(part, share, of) in order {
-        let size = sizes[part as usize];
-        if std::mem::replace(&mut served[part as usize], true) {
+        let slot = part.slot();
+        let size = sizes.get(slot).copied().unwrap_or_default();
+        let again = served
+            .get_mut(slot)
+            .is_some_and(|served| std::mem::replace(served, true));
+        if again {
             // a second turn: top up what the first one left short
-            if let Some(have) = granted[part as usize] {
-                let more = (size.natural - have).min(spare * share / of);
-                granted[part as usize] = Some(have + more);
-                spare -= more;
+            if let Some(have) = granted.get(slot).copied().flatten() {
+                let more = size
+                    .natural
+                    .saturating_sub(have)
+                    .min(portion(spare, share, of));
+                if let Some(place) = granted.get_mut(slot) {
+                    *place = Some(have.saturating_add(more));
+                }
+                spare = spare.saturating_sub(more);
             }
             continue;
         }
         if size.natural == 0 {
             continue;
         }
-        if owner(part).is_some_and(|owner| granted[owner as usize].is_none()) {
+        if owner(part).is_some_and(|owner| granted.get(owner.slot()).copied().flatten().is_none()) {
             continue;
         }
         let Some(room) = spare
@@ -194,9 +241,11 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
             }
             continue;
         };
-        let take = size.natural.min(room * share / of).max(size.floor);
-        granted[part as usize] = Some(take);
-        spare -= size.lead + take;
+        let take = size.natural.min(portion(room, share, of)).max(size.floor);
+        if let Some(place) = granted.get_mut(slot) {
+            *place = Some(take);
+        }
+        spare = spare.saturating_sub(size.lead.saturating_add(take));
     }
     Some(Grants {
         cells: granted,
@@ -204,7 +253,7 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
     })
 }
 
-impl Modeline {
+impl Modeline<'_> {
     /// The cells each part gets at this width; `None` when the row is
     /// too narrow for anything but [`Modeline::bare`].
     pub(super) fn fit(&self, cells: usize) -> Option<Grants> {
@@ -219,7 +268,7 @@ impl Modeline {
         if whole == given {
             return Some(grants);
         }
-        sizes[Part::Hints as usize] = Size::fixed(SEP, whole);
+        put(&mut sizes, Part::Hints, Size::fixed(SEP, whole));
         allot(&sizes, cells)
     }
 
@@ -241,22 +290,30 @@ impl Modeline {
         } else {
             format!("{safety} {}", self.chip.trim())
         };
-        let position = digits(self.line) + 1 + digits(self.col);
-        let chip_cells = cells.saturating_sub(position.min((cells / 2).max(MIN_GROUP)));
+        let position = digits(self.line)
+            .saturating_add(1)
+            .saturating_add(digits(self.col));
+        let half = cells.checked_div(2).unwrap_or(0);
+        let chip_cells = cells.saturating_sub(position.min(half.max(MIN_GROUP)));
         (chip, chip_cells)
     }
 
     fn sizes(&self) -> Sizes {
         let mut sizes = [Size::default(); PARTS];
-        let mut set = |part: Part, size: Size| sizes[part as usize] = size;
+        let mut set = |part: Part, size: Size| put(&mut sizes, part, size);
         set(Part::Chip, Size::fixed(0, chip::WIDTH));
         set(Part::Rec, Size::fixed(SEP, width(&self.rec)));
         let branch = width(&self.git_context);
         if branch > 0 {
-            let marks = usize::from(self.worktree_dirty) + usize::from(self.staged_mark);
+            let marks =
+                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
             set(
                 Part::Git,
-                Size::elastic(SEP, branch.min(MIN_BRANCH) + marks, branch + marks),
+                Size::elastic(
+                    SEP,
+                    branch.min(MIN_BRANCH).saturating_add(marks),
+                    branch.saturating_add(marks),
+                ),
             );
         }
         if self.has_file() {
@@ -264,14 +321,22 @@ impl Modeline {
             let marks = self.file_marks();
             set(
                 Part::Name,
-                Size::elastic(SEP, name.min(MIN_GROUP) + marks, name + marks),
+                Size::elastic(
+                    SEP,
+                    name.min(MIN_GROUP).saturating_add(marks),
+                    name.saturating_add(marks),
+                ),
             );
             let namespace = width(&self.namespace);
             if namespace > 0 {
                 // the namespace carries the cell that parts it from the path
                 set(
                     Part::Namespace,
-                    Size::elastic(0, namespace.min(MIN_GROUP) + 1, namespace + 1),
+                    Size::elastic(
+                        0,
+                        namespace.min(MIN_GROUP).saturating_add(1),
+                        namespace.saturating_add(1),
+                    ),
                 );
             }
             set(Part::Dir, Size::elastic(0, MIN_GROUP, width(&self.dir)));
@@ -288,10 +353,14 @@ impl Modeline {
             );
         }
         if !self.attention.is_empty() {
-            let badges: usize = self.attention.iter().map(|badge| width(badge)).sum();
+            let badges = self
+                .attention
+                .iter()
+                .fold(0usize, |all, badge| all.saturating_add(width(badge)));
+            let gaps = SEP.saturating_mul(self.attention.len().saturating_sub(1));
             set(
                 Part::Attention,
-                Size::fixed(SEP, badges + SEP * (self.attention.len() - 1)),
+                Size::fixed(SEP, badges.saturating_add(gaps)),
             );
         }
         set(
@@ -299,46 +368,57 @@ impl Modeline {
             Size::elastic(SEP, self.hints_cells(1), self.hints_cells(self.hints.len())),
         );
         if let Some(badge) = &self.services {
-            set(Part::Services, Size::fixed(SEP, badge.width()));
+            set(Part::Services, Size::fixed(SEP, services::width(badge)));
         }
         if self.show_diag() {
             let errors = if self.errors > 0 {
-                1 + digits(self.errors)
+                digits(self.errors).saturating_add(1)
             } else {
                 0
             };
             let warnings = if self.warnings > 0 {
-                1 + digits(self.warnings)
+                digits(self.warnings).saturating_add(1)
             } else {
                 0
             };
+            let both = usize::from(self.errors > 0 && self.warnings > 0);
             set(
                 Part::Diag,
-                Size::fixed(
-                    SEP,
-                    errors + warnings + usize::from(self.errors > 0 && self.warnings > 0),
-                ),
+                Size::fixed(SEP, errors.saturating_add(warnings).saturating_add(both)),
             );
         }
         set(Part::Indent, Size::fixed(SEP, width(&self.indent)));
         if let Some((_, total)) = self.search {
-            set(Part::Search, Size::fixed(SEP, 2 * digits(total) + 1));
+            set(
+                Part::Search,
+                Size::fixed(SEP, digits(total).saturating_mul(2).saturating_add(1)),
+            );
         }
         if self.percent.is_some() {
             set(Part::Percent, Size::fixed(SEP, PERCENT));
         }
         set(
             Part::Position,
-            Size::fixed(SEP, self.line_cells() + 1 + self.col_cells()),
+            Size::fixed(
+                SEP,
+                self.line_cells()
+                    .saturating_add(1)
+                    .saturating_add(self.col_cells()),
+            ),
         );
         sizes
     }
 
     /// `●`, `[RO]` and the cursor count behind the filename.
     fn file_marks(&self) -> usize {
-        2 * usize::from(self.dirty)
-            + 5 * usize::from(self.readonly)
-            + self.multicursor.as_ref().map_or(0, |mark| 1 + width(mark))
+        let cursors = self
+            .multicursor
+            .as_ref()
+            .map_or(0, |mark| width(mark).saturating_add(1));
+        usize::from(self.dirty)
+            .saturating_mul(2)
+            .saturating_add(usize::from(self.readonly).saturating_mul(5))
+            .saturating_add(cursors)
     }
 
     /// The cells the filename itself gets out of the file group's grant.
@@ -355,7 +435,7 @@ impl Modeline {
     /// The column's field: at least two cells, then one cell of edge
     /// padding. Its slack falls at the screen edge.
     pub(super) fn col_cells(&self) -> usize {
-        (digits(self.col) + 1).max(3)
+        digits(self.col).saturating_add(1).max(3)
     }
 
     /// How many whole hints fit in `granted` cells (rule 10).
@@ -369,19 +449,19 @@ impl Modeline {
     /// The cells the first `shown` hints take, separators included.
     fn hints_cells(&self, shown: usize) -> usize {
         let hints: usize = self.hints.iter().take(shown).map(hint_width).sum();
-        hints + SEP * shown.saturating_sub(1)
+        hints.saturating_add(SEP.saturating_mul(shown.saturating_sub(1)))
     }
 }
 
 /// A keycap (` key `), one cell, the description.
 fn hint_width((key, desc): &(String, &'static str)) -> usize {
-    width(key) + 2 + 1 + width(desc)
+    width(key).saturating_add(3).saturating_add(width(desc))
 }
 
 pub(super) fn digits(value: usize) -> usize {
-    value
-        .checked_ilog10()
-        .map_or(1, |digits| digits as usize + 1)
+    value.checked_ilog10().map_or(1, |digits| {
+        usize::try_from(digits).map_or(usize::MAX, |d| d.saturating_add(1))
+    })
 }
 
 #[cfg(test)]

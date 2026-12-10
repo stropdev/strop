@@ -16,7 +16,7 @@ use strop_core::worker::{self, CancelReason, Outcome, Ticket};
 use super::trace;
 use super::{Document, Editor};
 #[cfg(test)]
-pub use jobs::ProcessOutput;
+pub(crate) use jobs::ProcessOutput;
 pub use jobs::{ShellIntent, ShellKey, ShellResult};
 
 impl Editor {
@@ -34,7 +34,7 @@ impl Editor {
             self.message = ":! needs a command".into();
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -102,7 +102,7 @@ impl Editor {
         let e = buf.clamp_boundary(raw_end);
         let original = buf.text().byte_slice(s..e).to_string();
         let revision = buf.revision();
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -168,7 +168,7 @@ impl Editor {
         let buf = self.buf();
         let at = buf.line_end(buf.line_of(self.head()));
         let revision = buf.revision();
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -248,7 +248,7 @@ impl Editor {
                 process::run_shell(&command, &cwd, input, &token)
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// Any subsequent user input revokes a pending display switch —
@@ -286,7 +286,7 @@ impl Editor {
             .collect();
         for request in stale {
             self.shell_requests.remove(&request);
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
         }
@@ -310,7 +310,7 @@ impl Editor {
         let Some(intent) = self.shell_requests.remove(&request) else {
             return;
         };
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         if self.docs.is_empty() {
             return;
         }

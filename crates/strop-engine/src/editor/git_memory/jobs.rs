@@ -5,7 +5,7 @@
 //! before touching any editor state, so a stale reply can never clear
 //! a newer owner's loading state or publish over it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::editor::document::DocumentSource;
 use crate::files::FileTarget;
@@ -14,9 +14,9 @@ use strop_core::worker::{
     self, CancelReason, Completion, Failure, FailureKind, Load, Outcome, Ticket, WorkerId,
 };
 
+use super::history;
 use super::types::*;
-use super::{graph, history};
-use super::{CommitFiles, Surface};
+use super::{CommitFile, Surface};
 use crate::editor::{trace, Editor};
 use strop_git::memory::{BlameCard, BlameLine};
 use strop_git::{GitContext, GitError, RepoTarget};
@@ -30,10 +30,6 @@ enum DiveLanding {
     Files {
         sha: String,
         files: super::PreparedFiles,
-    },
-    Delta {
-        cf: CommitFiles,
-        path: PathBuf,
     },
     Mismatch,
 }
@@ -83,7 +79,7 @@ impl Editor {
     /// Allocate a request ticket for a git job. Identity exhaustion is
     /// reported, never unwrapped.
     pub(crate) fn git_ticket<K>(&mut self, key: K) -> Option<Ticket<K>> {
-        match self.worker_ids.allocate() {
+        match self.scheduler.ids.allocate() {
             Ok(request) => Some(Ticket { request, key }),
             Err(failure) => {
                 self.message = format!("git: {}", failure.message);
@@ -97,7 +93,7 @@ impl Editor {
     /// `Cancelled` may still arrive — handlers reject it once the
     /// owner is gone.
     pub(crate) fn cancel_git_worker(&mut self, request: WorkerId, reason: CancelReason) {
-        if let Some(handle) = self.worker_handles.remove(&request) {
+        if let Some(handle) = self.scheduler.handles.remove(&request) {
             handle.cancel(reason);
         }
     }
@@ -151,7 +147,7 @@ impl Editor {
             },
             work,
         );
-        self.worker_handles.insert(ticket.request, handle);
+        self.scheduler.handles.insert(ticket.request, handle);
     }
 
     /// The native half of a registered hunk request, queued on the
@@ -198,7 +194,7 @@ impl Editor {
             .gutter
             .as_ref()
             .map(|gutter| gutter.send(prepared, work));
-        self.worker_handles.insert(ticket.request, handle);
+        self.scheduler.handles.insert(ticket.request, handle);
         if let Some(Err(job)) = queued {
             // the worker's thread is gone: the request ends cancelled and
             // the next refresh starts a new worker
@@ -241,7 +237,7 @@ impl Editor {
         }
         self.hunk_load = Load::Idle;
         self.hunk_snapshot = None;
-        if let Ok(view) = self.worker_ids.allocate() {
+        if let Ok(view) = self.scheduler.ids.allocate() {
             self.git_view = view;
         }
     }
@@ -269,7 +265,7 @@ impl Editor {
             trace::services::rejected("git", "discovery superseded");
             return;
         }
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(context) => {
@@ -298,7 +294,7 @@ impl Editor {
             trace::services::rejected("git", "hunk request no longer owns the view");
             return;
         }
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         self.hunk_load = Load::Idle;
         let key = completion.ticket.key;
         // the snapshot applies only to the document that asked, at
@@ -425,7 +421,7 @@ impl Editor {
             trace::services::rejected("git", "mutation superseded");
             return;
         };
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the write already happened (or failed): it is reported while
         // the user is still on the buffer that asked. Its revision and the
@@ -496,7 +492,7 @@ impl Editor {
         self.blame_gutters
             .get_mut(&path)
             .and_then(|g| g.request.take());
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let valid = self.blame_matches_document(&key);
         match completion.outcome {
@@ -546,7 +542,7 @@ impl Editor {
             return;
         }
         self.card_request = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the card describes the cursor line of the document that
         // asked, at the revision it asked at
@@ -575,7 +571,7 @@ impl Editor {
         }
         let key = completion.ticket.key;
         self.dive_requests.remove(&doc);
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation
@@ -608,17 +604,6 @@ impl Editor {
                         sha: sha.clone(),
                         files: files.clone(),
                     },
-                    (
-                        DiveTarget::FileDelta { sha, path },
-                        Some(Surface::Diff {
-                            commit: Some(cf), ..
-                        }),
-                    ) if cf.sha == *sha && cf.files.index_of(path).is_some() => {
-                        DiveLanding::Delta {
-                            cf: cf.clone(),
-                            path: path.clone(),
-                        }
-                    }
                     _ => DiveLanding::Mismatch,
                 }
             });
@@ -650,17 +635,15 @@ impl Editor {
                     DiveTarget::FileDelta { path, .. } => path.clone(),
                     _ => return,
                 };
-                let commit = CommitFiles {
+                let binary = files.file_at_path(&path).is_some_and(|file| file.binary);
+                let commit = CommitFile {
                     repo: key.repo.clone(),
                     sha,
-                    files,
                     current: path.clone(),
+                    binary,
                 };
                 self.message.clear();
                 self.open_delta("git diff", diff, None, Some(commit));
-            }
-            (DiveLanding::Delta { cf, path }, Outcome::Success(DiveData::Delta(diff))) => {
-                self.load_commit_delta(&cf, &path, diff);
             }
             // a payload that does not match its target cannot come
             // from our producers; reject rather than mis-publish
@@ -676,7 +659,7 @@ impl Editor {
 
     /// One git job result (TUI events land here directly — 0018; the
     /// headless drains call this too).
-    pub fn handle_git_job(&mut self, job: GitJob) {
+    pub(crate) fn handle_git_job(&mut self, job: GitJob) {
         trace::services::git(&job);
         match job {
             GitJob::Context(c) => self.handle_context_completion(c),
@@ -684,7 +667,6 @@ impl Editor {
             GitJob::Mutation(c) => self.handle_mutation_completion(c),
             GitJob::LogPage(ticket, rows) => history::handle_page(self, ticket, rows),
             GitJob::Log(c) => history::handle_completion(self, c),
-            GitJob::Graph(c) => graph::handle_completion(self, c),
             GitJob::Gutter(c) => self.handle_gutter_completion(c),
             GitJob::Card(c) => self.handle_card_completion(c),
             GitJob::Dive(c) => self.handle_dive_completion(c),

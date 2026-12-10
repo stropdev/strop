@@ -5,6 +5,7 @@
 #   lint          fmt and clippy -D warnings
 #   unit          every workspace test except the Neovim differential
 #   differential  the Neovim differential (one #[test], about 200 s)
+#   unit-differential  both, in one job and one target directory (CI)
 #   loom          the Loom campaign over the shipped synchronization seams
 # A Loom name filter matching nothing passes silently, so the lane counts the
 # campaigns it selects and refuses any number but LOOM_TESTS: a renamed or
@@ -20,6 +21,7 @@ for lane in "$@"; do
     case "$lane" in
         lint)
             cargo fmt --check
+            python3 .github/scripts/session-gate.py
             cargo clippy --locked --workspace --all-targets -- -D warnings
             ;;
         unit)
@@ -28,15 +30,22 @@ for lane in "$@"; do
         differential)
             test_env cargo test --locked -p strop-editor --test differential
             ;;
+        # Both in one job (CI): the second command reuses the first's build of
+        # the differential test binary, which a separate job compiled again
+        # from its own cache.
+        unit-differential)
+            test_env cargo test --locked --workspace -- --skip differential_vs_nvim
+            test_env cargo test --locked -p strop-editor --test differential
+            ;;
         loom)
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"
-            found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp --features strop-engine/test-support loom -- --list \
+            found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-server --features strop-engine/test-support loom -- --list \
                 | grep -c ': test$' || true)
             if [ "$found" -ne "$LOOM_TESTS" ]; then
                 echo "Loom lane matched $found tests, expected $LOOM_TESTS" >&2
                 exit 1
             fi
-            cargo test --locked -p strop-core -p strop-engine -p strop-lsp --features strop-engine/test-support loom
+            cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-server --features strop-engine/test-support loom
             ;;
         *)
             echo "unknown gate lane: $lane" >&2

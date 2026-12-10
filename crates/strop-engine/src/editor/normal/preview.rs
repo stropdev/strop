@@ -86,7 +86,7 @@ impl Editor {
         Ok(spec.map(|spec| (ranges, spec)))
     }
 
-    pub fn preview_is_resolving(&self) -> bool {
+    pub(crate) fn preview_is_resolving(&self) -> bool {
         let Ok(Some((command, cursors))) = self.preview_command() else {
             return false;
         };

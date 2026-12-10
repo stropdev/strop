@@ -1,10 +1,21 @@
 //! Private metadata only: successful endpoint/directory choices, never contents,
 //! credentials or permission to reconnect. All functions run on an I/O worker.
 use super::{persistence, SessionError};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use strop_workspace::RemoteFile;
 
 pub(crate) const RETAINED: usize = 32;
+
+/// The version of the destinations file, written first in it. Version 1 is
+/// the first that carries one; version 0 is the bare list it replaced.
+const FORMAT: u32 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    version: u32,
+    destinations: Vec<RemoteFile>,
+}
 
 pub(crate) fn load(base: &Path) -> Result<Vec<RemoteFile>, SessionError> {
     let path = base.join("strop/remote-destinations.json");
@@ -15,7 +26,11 @@ pub(crate) fn load(base: &Path) -> Result<Vec<RemoteFile>, SessionError> {
         }
         Err(error) => return Err(error),
     };
-    let entries: Vec<RemoteFile> = serde_json::from_slice(&bytes)?;
+    let entries: Vec<RemoteFile> = if persistence::check_version(&path, &bytes, FORMAT)? == 0 {
+        serde_json::from_slice(&bytes)?
+    } else {
+        serde_json::from_slice::<Stored>(&bytes)?.destinations
+    };
     if entries.len() > RETAINED {
         return Err(SessionError::Invalid(
             "remote destination history exceeds its retention bound".into(),
@@ -29,5 +44,13 @@ pub(crate) fn remember(base: &Path, directory: RemoteFile) -> Result<(), Session
     entries.retain(|entry| entry.endpoint() != directory.endpoint());
     entries.insert(0, directory);
     entries.truncate(RETAINED);
-    persistence::write(&base.join("strop/remote-destinations.json"), &entries)
+    let stored = Stored {
+        version: FORMAT,
+        destinations: entries,
+    };
+    persistence::write(
+        &base.join("strop/remote-destinations.json"),
+        &stored,
+        FORMAT,
+    )
 }

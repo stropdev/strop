@@ -13,7 +13,7 @@ impl Editor {
     /// servers are reused by the merge tier; servers serving active
     /// documents are never touched (attachments dedup by root).
     pub(crate) fn lsp_warm_scope_projects(&mut self, projects: Vec<WarmProject>) {
-        if !self.lsp_state.attach.enabled || self.manifest_loading() {
+        if !self.lsp_state.attach.enabled {
             return;
         }
         if self
@@ -54,7 +54,7 @@ impl Editor {
         }
     }
 
-    /// Discovery and declarations only suggest registry IDs. Unknown hints
+    /// Discovery only suggests registry IDs. Unknown hints
     /// cannot launch a process or prevent a supported sibling from warming.
     fn lsp_warm_attach(&mut self, WarmProject { root, hint }: WarmProject) {
         let WarmHint::Language(id) = hint else {
@@ -82,13 +82,6 @@ impl Editor {
             attachment.language == language
                 && attachment.root == root
                 && attachment.target == target
-                && (self.lsp_declared_member(&target, &root).is_none()
-                    || self
-                        .lsp_state
-                        .attach
-                        .members
-                        .servers
-                        .contains_key(&attachment.server))
         }) || self.lsp_state.attach.pending.contains_key(&key)
         {
             // Served or in flight: healthy — clears any stale row.
@@ -111,7 +104,7 @@ impl Editor {
             }
             None => {}
         }
-        let ticket = match self.worker_ids.allocate() {
+        let ticket = match self.scheduler.ids.allocate() {
             Ok(ticket) => ticket,
             Err(error) => {
                 self.message = error.message;

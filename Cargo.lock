@@ -1515,10 +1515,13 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
+ "strop-server",
  "strop-syntax",
  "strop-terminal",
+ "strop-terminal-io",
  "strop-trace",
  "strop-view",
  "strop-workspace",
@@ -1548,10 +1551,12 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
  "strop-syntax",
  "strop-terminal",
+ "strop-terminal-io",
  "strop-trace",
  "strop-workspace",
  "tempfile",
@@ -1575,7 +1580,6 @@ dependencies = [
  "strop-workspace",
  "tempfile",
  "thiserror",
- "toml",
  "unicode-normalization",
 ]
 
@@ -1633,6 +1637,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "strop-paint"
+version = "0.81.0"
+dependencies = [
+ "ropey",
+ "strop-core",
+ "strop-picker",
+ "strop-syntax",
+ "strop-workspace",
+ "unicode-segmentation",
+ "unicode-width 0.2.0",
+]
+
+[[package]]
 name = "strop-picker"
 version = "0.81.0"
 dependencies = [
@@ -1674,6 +1691,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "strop-server"
+version = "0.81.0"
+dependencies = [
+ "loom",
+ "ratatui",
+ "serde_json",
+ "strop-bridge",
+ "strop-core",
+ "strop-engine",
+ "strop-git",
+ "strop-terminal",
+ "strop-trace",
+ "strop-view",
+]
+
+[[package]]
 name = "strop-syntax"
 version = "0.81.0"
 dependencies = [
@@ -1708,6 +1741,19 @@ dependencies = [
 name = "strop-terminal"
 version = "0.81.0"
 dependencies = [
+ "imbl",
+ "ropey",
+ "serde",
+ "serde_json",
+ "strop-core",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "strop-terminal-io"
+version = "0.81.0"
+dependencies = [
  "cc",
  "flate2",
  "imbl",
@@ -1719,7 +1765,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
- "strop-remote",
+ "strop-terminal",
  "tar",
  "tempfile",
  "thiserror",
@@ -1750,6 +1796,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",

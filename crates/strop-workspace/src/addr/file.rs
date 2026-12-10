@@ -326,4 +326,15 @@ mod tests {
         let shaped = serde_json::json!({"host": "h", "path": "/x"});
         assert!(serde_json::from_value::<RemoteFile>(shaped).is_err());
     }
+
+    #[test]
+    fn equal_files_hash_alike_and_other_files_do_not() {
+        use std::hash::{BuildHasher, RandomState};
+        let state = RandomState::new();
+        let hash = |file: &RemoteFile| state.hash_one(file);
+        let file = ok("ssh://h/a/b");
+        assert_eq!(hash(&file), hash(&ok("ssh://h/a/b")));
+        assert_ne!(hash(&file), hash(&ok("ssh://h/a/c")));
+        assert_ne!(hash(&file), hash(&ok("ssh://other/a/b")));
+    }
 }

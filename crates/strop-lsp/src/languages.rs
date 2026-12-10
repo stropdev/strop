@@ -16,7 +16,7 @@ use serde::Deserialize;
 /// flatten pasted headers to `[language.NAME]` maps.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct LanguagesToml {
+pub(crate) struct LanguagesToml {
     /// `[language-server.NAME]`: command / args / config.
     #[serde(rename = "language-server")]
     pub language_server: BTreeMap<String, ServerDef>,

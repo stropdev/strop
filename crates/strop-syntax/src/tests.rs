@@ -463,3 +463,41 @@ fn html_embedded_script_and_style_use_the_shared_registry() {
 mod layers;
 mod properties;
 mod symbols;
+
+#[test]
+fn captures_map_to_their_class() {
+    let class = Class::from_capture;
+    assert_eq!(class("constant.numeric.integer"), Class::Number);
+    assert_eq!(class("markup.heading.1"), Class::Heading);
+    assert_eq!(class("markup.link.url"), Class::Link);
+    assert_eq!(class("markup.raw.block"), Class::Code);
+    assert_eq!(class("markup.quote"), Class::Quote);
+    assert_eq!(class("markup.list.numbered"), Class::List);
+    assert_eq!(class("markup.bold"), Class::Variable);
+    assert_eq!(class("keyword.control"), Class::Keyword);
+    assert_eq!(class("constructor"), Class::Function);
+    assert_eq!(class("namespace"), Class::Type);
+    assert_eq!(class("character.special"), Class::String);
+    assert_eq!(class("comment.line"), Class::Comment);
+    assert_eq!(class("number"), Class::Number);
+    assert_eq!(class("float"), Class::Number);
+    assert_eq!(class("operator"), Class::Operator);
+    assert_eq!(class("punctuation.bracket"), Class::Punctuation);
+    assert_eq!(class("boolean"), Class::Constant);
+    assert_eq!(class("attribute"), Class::Attribute);
+    assert_eq!(class("property"), Class::Attribute);
+    assert_eq!(class("tag.builtin"), Class::Tag);
+    assert_eq!(class("nothing.known"), Class::Variable);
+}
+
+#[test]
+fn a_failed_highlight_says_why() {
+    assert_eq!(
+        HighlightError::Parse.to_string(),
+        "tree-sitter produced no parse tree"
+    );
+    assert_eq!(
+        HighlightError::Cancelled.to_string(),
+        "syntax analysis superseded"
+    );
+}

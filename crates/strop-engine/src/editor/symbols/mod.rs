@@ -1,4 +1,4 @@
-//! Document symbols (`Space s`, `:symbols`), kept per document, source and
+//! Document symbols (`Space s`), kept per document, source and
 //! buffer revision and fetched ahead of the key (0099 §4.1).
 //!
 //! Two sources, never mixed in one list: the language server that serves
@@ -351,7 +351,7 @@ pub(crate) fn follow(editor: &mut Editor) {
     }
 }
 
-/// `Space s` / `:symbols`. A kept list opens now. Otherwise the press
+/// `Space s`. A kept list opens now. Otherwise the press
 /// adopts the build already running for this exact state, or starts one —
 /// ahead of any background build — and the picker opens when it lands.
 pub(crate) fn open(editor: &mut Editor) {

@@ -1,0 +1,77 @@
+//! The `View`: what painting reads, as one immutable value (#502, SESS-10).
+//! Built after preparation by [`view`], one surface at a time as
+//! `strop-view` stops reading the `Editor`; a surface that is here is
+//! painted from this value alone.
+
+use strop_paint::{TabEntry, TabLine, View};
+
+use super::{tabs, Editor};
+
+mod cards;
+mod cmdline;
+mod echo;
+mod focus;
+mod keycards;
+mod picker;
+mod status;
+
+pub use cards::cards;
+pub use cmdline::cmdline_view;
+pub use echo::{active_caret, caret_cell, echo_view};
+pub use focus::text_input;
+pub use keycards::{completion_view, which_key};
+pub use status::{chip, status_line};
+
+/// The view of `editor` as it stands after preparation.
+pub fn view(editor: &Editor) -> View<'_> {
+    View {
+        tab_line: tab_line(editor),
+        status: status_line(editor),
+        cmdline: cmdline_view(editor),
+        echo: echo_view(editor),
+        caret: active_caret(editor),
+        cards: cards(editor),
+        focus: focus::focus(editor),
+        which_key: which_key(editor),
+        completion: completion_view(editor),
+        has_panes: !editor.panes().is_empty(),
+        picker: picker::picker_view(editor),
+    }
+}
+
+/// The last `/` component of a pane title's name; a folder keeps its `/`.
+fn last_component(label: &str) -> &str {
+    let trimmed = label.strip_suffix('/').unwrap_or(label);
+    trimmed
+        .rfind('/')
+        .and_then(|slash| label.get(slash.saturating_add(1)..))
+        .unwrap_or(label)
+}
+
+fn tab_line(editor: &Editor) -> TabLine {
+    let count = tabs::count(editor);
+    let tabs = (0..count)
+        .filter_map(|index| {
+            let summary = tabs::summary(editor, index)?;
+            let document = editor.document(summary.document)?;
+            let root = document
+                .buf
+                .path
+                .as_deref()
+                .and_then(|path| {
+                    editor.workspace_root_path(&strop_workspace::Filesystem::Local, path)
+                })
+                .unwrap_or(editor.cwd());
+            Some(TabEntry {
+                number: index.saturating_add(1),
+                name: last_component(&document.label(root)).to_owned(),
+                more: summary.panes.saturating_sub(1),
+                unsaved: summary.unsaved,
+            })
+        })
+        .collect();
+    TabLine {
+        tabs,
+        current: tabs::current(editor),
+    }
+}

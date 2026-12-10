@@ -1,5 +1,6 @@
 //! Editor-owned mutation leases publish the core journal even on early return.
 use super::super::{Document, Editor};
+use super::EditIntent;
 use std::ops::{Deref, DerefMut};
 use strop_core::id::{ByteOffset, DocumentId};
 use strop_core::{Buffer, Range};
@@ -8,6 +9,8 @@ pub struct DocumentEdit<'a> {
     editor: &'a mut Editor,
     document: DocumentId,
     map_active: bool,
+    /// What the batch this lease lands means to the filename draft.
+    intent: EditIntent,
 }
 impl<'a> DocumentEdit<'a> {
     pub(crate) fn new(editor: &'a mut Editor, document: DocumentId) -> Self {
@@ -19,7 +22,13 @@ impl<'a> DocumentEdit<'a> {
             editor,
             document,
             map_active: true,
+            intent: EditIntent::Plain,
         }
+    }
+
+    pub(super) fn meaning(mut self, intent: EditIntent) -> Self {
+        self.intent = intent;
+        self
     }
 
     /// A replacement snapshot has its own position correspondence, not the
@@ -33,7 +42,9 @@ impl<'a> DocumentEdit<'a> {
         debug_assert!(self.buf.changes().is_empty());
         self.buf.system_edit().replace_rope(rope)?;
         self.editor
-            .sync_document_positions(self.document, true, |offset, _| position(offset));
+            .sync_document_positions(self.document, true, &self.intent, |offset, _| {
+                position(offset)
+            });
         Ok(())
     }
 }
@@ -56,7 +67,8 @@ impl DerefMut for DocumentEdit<'_> {
 }
 impl Drop for DocumentEdit<'_> {
     fn drop(&mut self) {
-        self.editor.sync_document(self.document, self.map_active);
+        self.editor
+            .sync_document(self.document, self.map_active, &self.intent);
     }
 }
 

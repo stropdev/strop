@@ -1,0 +1,8 @@
+# The terminal sends a paste inside bracketed-paste markers and the bridge as one
+# message; the editor sees one paste either way, in normal mode too.
+#! file file "start\n"
+#! open file
+#! expect "pasted line"
+resize 120 30
+paste "pasted line one\npasted line two\n"
+frame

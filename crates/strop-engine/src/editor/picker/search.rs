@@ -93,7 +93,7 @@ impl Editor {
         })
     }
 
-    pub fn picker_path(&self, path: &std::path::Path) -> PathBuf {
+    pub(crate) fn picker_path(&self, path: &std::path::Path) -> PathBuf {
         self.captured_picker_root()
             .map_or(&self.cwd, |root| &root.path)
             .join(path)
@@ -179,7 +179,11 @@ impl Editor {
         &mut self,
         scope: SearchScope,
     ) -> Result<SearchContext, String> {
-        let session = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let session = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         Ok(SearchContext {
             scope,
             stamp: SearchStamp {
@@ -190,10 +194,10 @@ impl Editor {
             origin: self.jump_record(),
             refreshing: false,
             refresh_requested: false,
-            policy: (
-                self.config.search_show_hidden,
-                self.config.search_respect_ignore,
-            ),
+            policy: {
+                let policy = modes::policy(Default::default());
+                (policy.hidden, policy.respect_ignore)
+            },
             restore: None,
         })
     }
@@ -210,7 +214,7 @@ impl Editor {
         self.open_search_in(scope, replacement);
     }
 
-    pub fn open_search_in(&mut self, scope: SearchScope, replacement: bool) {
+    pub(crate) fn open_search_in(&mut self, scope: SearchScope, replacement: bool) {
         if !scope.root.path.is_absolute() {
             self.message = "Search requires an absolute workspace root".into();
             return;
@@ -306,7 +310,7 @@ impl Editor {
     }
 
     fn retire_picker_model(&mut self, picker: Picker) {
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;

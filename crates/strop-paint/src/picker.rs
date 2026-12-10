@@ -1,0 +1,111 @@
+//! The open picker as the paint model sees it: the picker's own state,
+//! borrowed, plus the few facts the engine derives around it. Everything
+//! here lives below the engine, so the presentation reads no `Editor`.
+
+use std::fmt;
+use std::path::Path;
+
+use strop_core::theme::ThemeId;
+use strop_picker::query::suggest::Suggestion;
+use strop_picker::query::HighlightSpan;
+use strop_picker::{Picker, Replacer};
+use strop_workspace::ResourceLocation;
+
+use crate::geometry::PreparedPicker;
+
+/// The tab width of a location, answered by whoever holds the documents.
+#[derive(Clone)]
+pub struct TabWidths<'a>(std::rc::Rc<dyn Fn(&ResourceLocation) -> usize + 'a>);
+
+impl<'a> TabWidths<'a> {
+    /// Answer widths with `lookup`.
+    pub fn new(lookup: impl Fn(&ResourceLocation) -> usize + 'a) -> Self {
+        Self(std::rc::Rc::new(lookup))
+    }
+
+    /// The tab width to expand `location`'s text with.
+    pub fn of(&self, location: &ResourceLocation) -> usize {
+        (self.0)(location)
+    }
+}
+
+impl fmt::Debug for TabWidths<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TabWidths(..)")
+    }
+}
+
+/// The manual query-suggestion list.
+#[derive(Debug, Clone, Copy)]
+pub struct SuggestionsView<'a> {
+    pub items: &'a [Suggestion],
+    pub selected: usize,
+}
+
+/// One open picker, as painted.
+#[derive(Clone)]
+pub struct PickerView<'a> {
+    pub picker: &'a Picker,
+    /// Results are still arriving or being ranked.
+    pub streaming: bool,
+    pub query_highlights: &'a [HighlightSpan],
+    /// The query parsed with a located error.
+    pub query_diagnosed: bool,
+    /// What this search does differently from the default, in words.
+    pub status_row: &'a str,
+    pub suggestions: Option<SuggestionsView<'a>>,
+    /// The layout preparation committed for this picker.
+    pub prepared: Option<PreparedPicker>,
+    /// The search scope cannot be replaced in (a remote root).
+    pub read_only_search: bool,
+    pub replacer: Option<Replacer>,
+    pub cwd: &'a Path,
+    pub tab_widths: TabWidths<'a>,
+    /// The theme currently applied, for the theme chooser's detail.
+    pub applied_theme: ThemeId,
+    /// The source preview beside the results; `None` paints the blank pane.
+    pub preview: Option<PreviewView>,
+}
+
+/// The preview pane, resolved for the pane's size.
+#[derive(Debug, Clone)]
+pub struct PreviewView {
+    /// The authority (`ssh:host`), kept whole when the path clips.
+    pub authority: Option<String>,
+    /// The path, workspace-relative when it is under the root.
+    pub path: String,
+    /// The focused one-based source line.
+    pub focus_line: Option<usize>,
+    pub body: PreviewBody,
+}
+
+/// What fills the preview pane under its header.
+#[derive(Debug, Clone)]
+pub enum PreviewBody {
+    /// The source vanished mid-stream: nothing is painted, not even the header.
+    Absent,
+    Loading,
+    /// One plain line: a failure, a cancellation or a bad range.
+    Message(String),
+    /// A window of source lines.
+    Source {
+        rope: ropey::Rope,
+        /// The tab width hard tabs expand to.
+        tab: usize,
+        /// The lines to paint.
+        window: std::ops::Range<usize>,
+        /// The syntax spans, ordered by start, covering the window.
+        spans: Vec<strop_syntax::Span>,
+        /// The hit to emphasise.
+        matched: Option<strop_core::Range>,
+    },
+}
+
+impl fmt::Debug for PickerView<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PickerView")
+            .field("kind", &self.picker.kind)
+            .field("streaming", &self.streaming)
+            .finish_non_exhaustive()
+    }
+}

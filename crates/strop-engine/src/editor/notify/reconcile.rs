@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{self, Completion, Outcome};
-use strop_fs::notify::{NotifyHint, NotifyKind};
+use strop_fs::notify::NotifyHint;
 use strop_workspace::Filesystem;
 
 use super::super::directory::DirectoryTask;
@@ -133,14 +133,12 @@ impl Editor {
         if let Some(source) = self.picker_source.as_ref() {
             source.set_watching(&self.cwd, self.notify.push_coverage());
         }
-        if self.notify.push_coverage() || self.notify.manifest.awaiting_registration() {
-            self.reload_workspace_manifest();
-        }
     }
 
-    /// Hints against open state: dirty documents gain external-change
-    /// state (never clobbered), clean documents reload through the
-    /// guarded job, Directory buffers reobserve, Git signs refresh
+    /// Hints against open state: every named document is observed by the
+    /// guarded job. A clean one reloads; a dirty one gains external-change
+    /// state only if the observation differs from its baseline (never
+    /// clobbered, and the echo of its own `:w` is no change, #571); Directory buffers reobserve, Git signs refresh
     /// lazily and the search baseline invalidates the hinted subtrees.
     ///
     /// No filesystem call runs here (plan 0108 H7): a drain can carry
@@ -150,19 +148,6 @@ impl Editor {
     /// index of the open documents.
     fn apply_notify_hints(&mut self, hints: Vec<NotifyHint>) {
         use std::os::unix::ffi::OsStrExt;
-        let declaration_changed = hints.iter().any(|hint| {
-            let path = Path::new(std::ffi::OsStr::from_bytes(&hint.path));
-            path == Path::new(".strop/workspace.toml")
-                || path == Path::new(".strop")
-                || self.manifest_binding_hint(path, hint.kind != NotifyKind::Modified)
-                || self
-                    .workspace_declarations()
-                    .iter()
-                    .any(|entry| entry.path().starts_with(path))
-        });
-        if declaration_changed {
-            self.reload_workspace_manifest();
-        }
         let current = self.current();
         // Every name an open local document or directory answers to.
         let mut files: HashMap<&Path, Vec<DocumentId>> = HashMap::new();
@@ -237,8 +222,11 @@ impl Editor {
             picker_paths.push(relative);
         }
         let directories = listings;
+        // A dirty buffer is observed like a clean one: the hint may be the
+        // echo of this editor's own `:w` (#571), which only the fresh
+        // observation can tell from an outside change.
         for id in dirty {
-            self.notify_mark_external(id);
+            self.request_notify_reload(id);
         }
         for id in reload {
             self.request_notify_reload(id);
@@ -288,7 +276,6 @@ impl Editor {
         if let Some(source) = self.picker_source.as_ref() {
             source.invalidate(&self.cwd, &[], true);
         }
-        self.reload_workspace_manifest();
         self.cancel_hunk_owner();
         self.refresh_status_buffers();
         let documents: Vec<DocumentId> = self.docs.iter().map(|(id, _)| id).collect();
@@ -313,9 +300,10 @@ impl Editor {
             }
             if matches!(self.doc(id).source, DocumentSource::Directory(_)) {
                 let _ = self.start_directory_task(id, DirectoryTask::Reload, None);
-            } else if self.doc(id).buf.is_dirty() {
-                self.notify_mark_external(id);
             } else {
+                // A dirty buffer is observed too: the hint may be the
+                // echo of this editor's own `:w` (#571), which only the
+                // fresh observation can tell from an outside change.
                 self.request_notify_reload(id);
             }
         }
@@ -349,7 +337,7 @@ impl Editor {
         let Some(document_ref) = self.docs.get(document) else {
             return;
         };
-        if document_ref.buf.is_dirty() || !matches!(document_ref.source, DocumentSource::File) {
+        if !matches!(document_ref.source, DocumentSource::File) {
             return;
         }
         let Some(path) = document_ref.buf.path.clone().or_else(|| {
@@ -363,9 +351,10 @@ impl Editor {
         let key = ReloadKey {
             document,
             revision: document_ref.buf.revision(),
+            baseline: document_ref.buf.disk_stamp(),
             path,
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -391,7 +380,7 @@ impl Editor {
             },
             move |cancel| reload_run(&local, &path, &cancel),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// Guarded publication (PUBLICATION): only a reload whose document,
@@ -405,7 +394,7 @@ impl Editor {
             return;
         }
         self.notify.reloads.remove(&request);
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         self.notify.reloading.remove(&key.document);
         let reobserve = self.notify.reload_again.remove(&key.document);
@@ -419,12 +408,26 @@ impl Editor {
             return; // the binding moved on (save-as, operation receipt)
         }
         if document.buf.revision() != key.revision || document.buf.is_dirty() {
-            // Edits landed while the job was in flight: the snapshot is
-            // stale and never publishes. A dirty buffer takes
-            // external-change state instead.
+            // Edits landed (or were already there): the snapshot never
+            // publishes. A dirty buffer takes external-change state
+            // unless the observation is the baseline itself, which is the
+            // echo of this editor's own write (#571).
             if document.buf.is_dirty() {
-                self.notify_mark_external(key.document);
+                let own_write = matches!(
+                    &completion.outcome,
+                    Outcome::Success(Some(opened))
+                        if opened.document.buf.disk_stamp() == document.buf.disk_stamp()
+                );
+                if !own_write {
+                    self.notify_mark_external(key.document);
+                }
             }
+            return;
+        }
+        if document.buf.disk_stamp() != key.baseline {
+            // A save landed while the file was read (it bumps no revision):
+            // the observation may be the file from before it. Look again.
+            self.request_notify_reload(key.document);
             return;
         }
         match completion.outcome {

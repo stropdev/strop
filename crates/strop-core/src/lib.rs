@@ -1,5 +1,6 @@
 //! strop-core: the buffer. A rope, byte-offset positions, edit ops.
 //! No UI, no modes, no grammar — the thing everything else edits.
+#![deny(unreachable_pub)]
 
 mod buffer;
 pub mod cohortguard;
@@ -22,7 +23,7 @@ pub mod viewguard;
 pub mod worker;
 
 pub use buffer::{
-    Buffer, BufferSeed, Change, ChangeOrigin, EditError, HistoryMove, InputEdit,
+    Buffer, BufferSeed, Change, ChangeOrigin, DiskStamp, EditError, HistoryMove, InputEdit,
     PreparedReplacements, ReadonlyReason, Replacement, SavePlan, SaveReceipt, SaveRequest,
     SystemEdit, UserEdit,
 };

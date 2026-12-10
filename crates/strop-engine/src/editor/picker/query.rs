@@ -22,7 +22,7 @@ impl Editor {
     }
 
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
-        modes::policy(&self.config, self.picker_ranking.modes)
+        modes::policy(self.picker_ranking.modes)
     }
 
     /// Parse the field for its surface (0109): one parse per revision,
@@ -68,7 +68,6 @@ impl Editor {
             elsewhere: root.filter(|root| {
                 root.filesystem != strop_workspace::Filesystem::Local || root.path != self.cwd
             }),
-            config: &self.config,
             modes: session,
             query: &query,
         });
@@ -140,7 +139,7 @@ impl Editor {
             }
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -211,7 +210,7 @@ impl Editor {
         else {
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -399,54 +398,6 @@ impl Editor {
         self.request_picker_ranking();
     }
 
-    pub(crate) fn invalidate_manifest_picker(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
-            return;
-        };
-        if glue.picker.kind != Kind::WorkspaceSymbols
-            || !glue.file_root.as_ref().is_some_and(|root| {
-                root.filesystem == strop_workspace::Filesystem::Local && root.path == self.cwd
-            })
-        {
-            return;
-        }
-        glue.revoke(CancelReason::Superseded);
-        glue.query = None;
-        glue.deferred = None;
-        glue.rank_pending = None;
-        glue.ranked_query = None;
-        glue.project_statuses.clear();
-        glue.picker.clear_items();
-        glue.picker.streaming = true;
-        // Retire already-issued semantic replies as well as syntax batches.
-        glue.wsources.clear();
-    }
-
-    pub(crate) fn refresh_manifest_picker(&mut self) {
-        let Some(glue) = self.picker.as_mut() else {
-            return;
-        };
-        match glue.picker.kind {
-            Kind::WorkspaceSymbols
-                if glue.file_root.as_ref().is_some_and(|root| {
-                    root.filesystem == strop_workspace::Filesystem::Local && root.path == self.cwd
-                }) =>
-            {
-                glue.query = None;
-                glue.project_statuses.clear();
-                self.workspace_symbols_query_changed();
-            }
-            Kind::Search
-                if glue.search.as_ref().is_some_and(|s| {
-                    s.scope.root.filesystem == strop_workspace::Filesystem::Local
-                }) =>
-            {
-                self.restart_search_query()
-            }
-            _ => {}
-        }
-    }
-
     pub(crate) fn filesystem_picker_changed(&mut self) {
         match self.picker.as_ref().map(|glue| glue.picker.kind) {
             Some(Kind::Files) => {
@@ -480,7 +431,7 @@ impl Editor {
                 glue.picker.error = Some("Search has no captured workspace scope".into());
                 return;
             };
-            let session = modes::policy(&self.config, self.picker_ranking.modes);
+            let session = modes::policy(self.picker_ranking.modes);
             let query = glue.query.as_deref();
             let policy = (
                 query
@@ -530,7 +481,7 @@ impl Editor {
             }
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 // no identity: settle as not streaming; the next

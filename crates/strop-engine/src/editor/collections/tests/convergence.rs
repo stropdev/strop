@@ -214,7 +214,9 @@ impl Twin {
 
 #[test]
 fn edits_through_a_collection_and_edits_to_its_sources_converge() {
-    for seed in 1..=6u64 {
+    // 124 once left an emptied unterminated last line one blank line long
+    // in the view (#636); the range was swept to 200 when it was fixed.
+    for seed in (1..=40u64).chain([124]) {
         let mut twin = twin(seed);
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         twin.check(0, seed);

@@ -283,6 +283,26 @@ impl Editor {
     /// start/handshake is, until it reaches its terminal outcome. Once
     /// `finishing` is set, LSP start/readiness stops counting: shutdown
     /// quiesces and closes services rather than waiting on them.
+    /// Whether the analysis worker (syntax, indent guides, search highlights) owes a result for
+    /// what the view shows. A headless `frame` waits for it, so its picture is the one a live
+    /// session reaches once settled (#621).
+    pub fn analysis_owed(&self) -> bool {
+        self.analysis.pending()
+    }
+
+    /// The picker is still ranking or streaming rows: a frame drawn now shows a count such as
+    /// `0 of 7…` that the next one will not. A script that wants the frame a person would
+    /// see settles on this first (the conformance suite's oracle, #621's sibling).
+    pub fn picker_settling(&self) -> bool {
+        self.picker
+            .as_ref()
+            .is_some_and(|glue| glue.picker.streaming || glue.rank_pending.is_some())
+            || !self.picker_ranking.retiring.is_empty()
+            || self
+                .picker_source
+                .as_ref()
+                .is_some_and(strop_picker::SourceWorker::busy)
+    }
     pub fn async_pending(&self) -> bool {
         use strop_core::worker::Load;
         self.io_pending()
@@ -348,13 +368,14 @@ impl Editor {
         self.request_session_save();
         self.recovery_on_finish();
         let cancel: Vec<_> = self
-            .worker_handles
+            .scheduler
+            .handles
             .keys()
             .copied()
             .filter(|id| !self.io_write_pending(*id))
             .collect();
         for request in cancel {
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(strop_core::worker::CancelReason::Shutdown);
             }
         }

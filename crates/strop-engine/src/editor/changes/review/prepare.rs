@@ -148,7 +148,7 @@ impl Editor {
             .iter()
             .map(|snapshot| (snapshot.document, snapshot.revision))
             .collect();
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -202,12 +202,12 @@ impl Editor {
             },
             move |cancel| prepare(input, &cancel),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(crate) fn cancel_review_preparation(&mut self) {
         if let Some(pending) = self.review.preparing.take() {
-            if let Some(handle) = self.worker_handles.remove(&pending.ticket.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&pending.ticket.request) {
                 handle.cancel(CancelReason::Superseded);
             }
         }
@@ -229,7 +229,7 @@ impl Editor {
         let focus = self.review.preparing.take().is_some_and(|pending| {
             pending.focus_ready && pending.focus_epoch == self.focus_epoch && !self.picker_open()
         });
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.search_stamp(key.stamp.session) != Some(key.stamp)
             || self.review.seq != key.proposal_epoch
@@ -421,7 +421,7 @@ fn prepare(input: Input, cancel: &worker::CancelToken) -> Outcome<PreparedReview
                 },
             )
         } else {
-            match crate::editor::io::open_startup_file(path.clone()) {
+            match crate::editor::io::open_scoped_file(path.clone(), input.scope.root.clone()) {
                 Ok(buffer) => {
                     let canonical = buffer
                         .file_identity()

@@ -4,10 +4,21 @@ use strop_core::Buffer;
 use strop_terminal::{
     launch::Launch,
     model::{Effect, Ended, Palette, Update, MAX_COLUMNS, MAX_ROWS, MAX_SESSIONS},
-    service::Target,
+    port::{RemoteShell, Start, Target},
 };
 
 impl Editor {
+    /// The installed host, for a replacement editor to carry over.
+    pub fn terminal_host(&self) -> std::sync::Arc<dyn strop_terminal::port::Host> {
+        self.terminals.host.clone()
+    }
+
+    /// Install the host sessions start on: the presentation passes the I/O
+    /// crate's. Without one, every terminal refuses to start.
+    pub fn set_terminal_host(&mut self, host: std::sync::Arc<dyn strop_terminal::port::Host>) {
+        self.terminals.host = host;
+    }
+
     /// Let each existing service update its native defaults to `theme` and
     /// publish through the ordinary replay-owned mailbox.
     pub(crate) fn set_terminal_themes(
@@ -94,7 +105,7 @@ impl Editor {
         };
         let directory = location.path.clone();
         let launch = match &location.filesystem {
-            strop_workspace::Filesystem::Local => Launch::shell(
+            strop_workspace::Filesystem::Local => self.terminals.host.shell(
                 directory.clone(),
                 (!command.is_empty()).then(|| command.into()),
             ),
@@ -152,22 +163,23 @@ impl Editor {
         self.mode = Mode::Normal;
         self.view_mut().terminal_input = true;
         let sender = self.terminals.tx.clone();
+        let host = self.terminals.host.clone();
         let tape = self.tape.clone();
         let result: Result<(), String> = match tape.call(
             "terminal.start",
             &(session, &location, command, geometry, keyboard),
             || {
-                Service::start(
+                host.start(Start {
                     session,
                     target,
                     launch,
                     geometry,
                     keyboard,
-                    Some(Palette::for_theme(self.presentation.theme)),
-                    move |session| {
+                    palette: Some(Palette::for_theme(self.presentation.theme)),
+                    notify: std::sync::Arc::new(move |session| {
                         strop_core::shutdown::send_or_shutdown(&sender, session);
-                    },
-                )
+                    }),
+                })
                 .map(|service| {
                     if let Some(entry) = self.terminals.entries.get_mut(&session) {
                         entry.service = Some(service);
@@ -191,7 +203,7 @@ impl Editor {
         }
     }
 
-    pub fn handle_terminal_update(&mut self, session: SessionId) {
+    pub(crate) fn handle_terminal_update(&mut self, session: SessionId) {
         if !self.terminals.entries.contains_key(&session) {
             return;
         }
@@ -201,7 +213,7 @@ impl Editor {
                 .entries
                 .get(&session)
                 .and_then(|entry| entry.service.as_ref())
-                .and_then(Service::take_update)
+                .and_then(|service| service.take_update())
         });
         match result {
             Ok(Some(update)) => {
@@ -369,7 +381,12 @@ impl Editor {
         }
     }
 
-    pub fn prepare_terminal_geometry(&mut self, document: DocumentId, columns: u16, rows: u16) {
+    pub(crate) fn prepare_terminal_geometry(
+        &mut self,
+        document: DocumentId,
+        columns: u16,
+        rows: u16,
+    ) {
         if self.current() != document || !self.terminal_input_active() || columns == 0 || rows == 0
         {
             return;
@@ -559,12 +576,31 @@ fn terminal_target(
         strop_workspace::Filesystem::Remote(endpoint) => editor
             .remote_client()
             .connected_host(endpoint)
-            .map(Target::Remote)
+            .map(|host| Target::Remote(std::sync::Arc::new(SshShell(host))))
             .ok_or_else(|| {
                 format!(
                     "not connected to {endpoint}: open a file there or :remote connect {endpoint}; \
                      :terminal-local starts a local shell"
                 )
             }),
+    }
+}
+
+/// An SSH endpoint as the terminal port's remote shell: `ssh -tt` on the
+/// endpoint's multiplexed connection, running the argv there.
+#[derive(Debug)]
+struct SshShell(strop_remote::exec::ExecHost);
+
+impl RemoteShell for SshShell {
+    fn command(
+        &self,
+        argv: &[&std::ffi::OsStr],
+        directory: &std::path::Path,
+    ) -> (std::ffi::OsString, Vec<std::ffi::OsString>) {
+        let ssh = self.0.terminal(argv, Some(directory));
+        (
+            ssh.get_program().to_os_string(),
+            ssh.get_args().map(std::ffi::OsStr::to_os_string).collect(),
+        )
     }
 }

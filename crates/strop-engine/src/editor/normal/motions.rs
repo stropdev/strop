@@ -137,7 +137,7 @@ impl Editor {
 
     /// vim Enter: [count] lines down, first non-blank. With the blame
     /// gutter on, Enter dives into the line's commit instead (0011 §3).
-    pub fn enter_pub(&mut self) {
+    pub(crate) fn enter_pub(&mut self) {
         if self.dive_from_blame() {
             return;
         }

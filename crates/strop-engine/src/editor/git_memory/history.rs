@@ -16,7 +16,7 @@ use strop_git::log::{self, HistoryRead, LogRow};
 
 use super::log_text::{self, LogColumns};
 use super::types::{GitJob, LogDone, LogKey, LogRequest};
-use super::{graph, jobs, Surface};
+use super::{jobs, Surface};
 use crate::editor::{trace, Editor};
 
 /// The most commits a history surface lists.
@@ -129,7 +129,6 @@ pub(super) fn open(
         range,
     );
     let client = editor.remote_client();
-    let graphs = editor.state_dir().map(strop_git::graph::graphs_root);
     let tx = editor.git_tx.clone();
     let pager_ticket = ticket.clone();
     editor.launch_git_job(
@@ -149,13 +148,6 @@ pub(super) fn open(
                 Ok(exec) => exec,
                 Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
             };
-            // strop's private commit-graph, on a local repository only
-            let side = match (&repo, &graphs) {
-                (strop_git::RepoTarget::Local { workdir }, Some(graphs)) => {
-                    strop_git::graph::for_history(graphs, workdir)
-                }
-                _ => None,
-            };
             let started = Instant::now();
             let mut pager = Pager {
                 tx,
@@ -170,13 +162,9 @@ pub(super) fn open(
                 max: HISTORY_ROWS,
                 file: file.as_deref(),
                 range,
-                graph: side.as_deref(),
             };
             match log::read_history(&read, |rows| pager.take(rows)) {
-                Ok(()) => Outcome::Success(LogDone {
-                    rows: pager.rows,
-                    took: started.elapsed(),
-                }),
+                Ok(()) => Outcome::Success(LogDone { rows: pager.rows }),
                 Err(message) => Outcome::failed(FailureKind::Exit, message),
             }
         },
@@ -332,7 +320,7 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
         .is_some_and(|request| request.ticket == completion.ticket)
     {
         editor.log_requests.remove(&doc);
-        editor.worker_handles.remove(&completion.ticket.request);
+        editor.scheduler.handles.remove(&completion.ticket.request);
     }
     let Some(request) = live else {
         trace::services::rejected("git", "log request superseded, surface changed or closed");
@@ -343,7 +331,6 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
             if !request.published || !done.rows.is_empty() {
                 publish_rows(editor, doc, done.rows, request.published);
             }
-            graph::history_read(editor, &completion.ticket.key.repo, done.took);
         }
         Outcome::Failed { failure, .. } => {
             publish_status(

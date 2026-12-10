@@ -148,7 +148,13 @@ fn a_live_rename_reports_the_renamed_state() {
 
     let renamed = fixture.cwd.join("renamed.txt");
     std::fs::rename(&file, &renamed).unwrap();
-    let stamp = std::fs::metadata(&renamed).and_then(|m| m.modified()).ok();
+    let stamp = std::fs::metadata(&renamed)
+        .and_then(|m| m.modified())
+        .ok()
+        .map(|modified| strop_core::DiskStamp {
+            modified,
+            object: None,
+        });
     let canonical = std::fs::canonicalize(&renamed).unwrap();
     editor
         .doc_mut(document)
@@ -472,7 +478,7 @@ fn a_suppressed_tape_never_launches_recovery_natively() {
         .in_flight
         .expect("the publication was admitted onto the tape");
     assert!(
-        !editor.worker_handles.contains_key(&pending),
+        !editor.scheduler.handles.contains_key(&pending),
         "suppressed: no native worker holds the request"
     );
     assert!(

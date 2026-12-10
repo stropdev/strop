@@ -177,7 +177,7 @@ impl Drop for OwnedProcess {
 
 /// Worker-only observation that retains an owned child's PID reservation.
 /// Call before `Child::wait`/`try_wait`; reaping ends that reservation.
-pub fn child_has_exited(child: &Child) -> Result<bool, Failure> {
+pub(crate) fn child_has_exited(child: &Child) -> Result<bool, Failure> {
     // SAFETY: zero initializes siginfo_t; waitid writes it on success.
     let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
     loop {
