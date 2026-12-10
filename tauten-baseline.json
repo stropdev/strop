@@ -812,14 +812,6 @@
     {
       "id": "TAU-C001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/drain.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/resolution/worker.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::Builder::spawn`",
@@ -1069,22 +1061,6 @@
       "id": "TAU-E003",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/notify/subscribe.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/drain.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/mod.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
@@ -3975,7 +3951,7 @@
       "file": "crates/strop-grammar/src/resolve/motion.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 9
+      "count": 7
     },
     {
       "id": "TAU-N001",
@@ -6935,7 +6911,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::unwrap_used",
       "message": "used `unwrap()` on a `Result` value",
-      "count": 23
+      "count": 22
     },
     {
       "id": "TAU-P001",
@@ -6943,7 +6919,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::unwrap_used",
       "message": "used `unwrap()` on an `Option` value",
-      "count": 7
+      "count": 6
     },
     {
       "id": "TAU-P001",

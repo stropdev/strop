@@ -103,7 +103,7 @@ pub(crate) fn render_panes(
                 scrollbar::terminal(pane.terminal, t, frame, rect);
             } else {
                 render_pane(editor, t, scratch, frame, text_rect, &pane_view);
-                scrollbar::render(editor, t, frame, rect, &pane_view);
+                scrollbar::render(t, frame, rect, pane, &pane_view);
                 if active {
                     render_extra_cursors(editor, t, frame, text_rect, &pane_view);
                 } else {
