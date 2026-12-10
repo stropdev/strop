@@ -9,7 +9,9 @@ mod cards;
 mod cmdline;
 pub use cards::{cards, BlameView, Cards};
 mod echo;
+mod focus;
 pub use echo::{active_caret, caret_cell, echo_view, EchoKind, EchoView};
+pub use focus::{text_input, Focus, PaneLayout};
 mod status;
 pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
 pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
@@ -30,6 +32,10 @@ pub struct View {
     pub caret: Option<(u16, u16)>,
     /// The recovery, blame, hover and welcome cards.
     pub cards: Cards,
+    /// What `render` branches on before it paints a surface.
+    pub focus: Focus,
+    /// Whether there is any pane to paint.
+    pub has_panes: bool,
 }
 
 /// The tab pages as the row shows them.
@@ -59,6 +65,8 @@ impl View {
             echo: echo_view(editor),
             caret: active_caret(editor),
             cards: cards(editor),
+            focus: focus::focus(editor),
+            has_panes: !editor.panes().is_empty(),
         }
     }
 }

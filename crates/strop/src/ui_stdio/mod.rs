@@ -143,12 +143,7 @@ fn paint(
         },
         blinking: style.blinking,
     };
-    let text_input = match editor.input_owner() {
-        InputOwner::Cmdline | InputOwner::Terminal => true,
-        InputOwner::Picker => !editor.input_normal(),
-        InputOwner::Document => editor.mode() == Mode::Insert,
-        _ => false,
-    };
+    let text_input = strop_engine::editor::paint_view::text_input(editor);
     Ok(Grid {
         size: (drawn.area.width, drawn.area.height),
         rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
