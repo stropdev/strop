@@ -1,12 +1,12 @@
 //! The LSP connection handle, spawn/initialize, synchronized document
 //! lifecycle, ordered wire queue and wire helpers.
-use crate::caps::ServerCaps;
-use crate::protocol::{LspEvent, ServerId};
-use crate::target::Workspace;
 use async_lsp::lsp_types::Url;
 use async_lsp::ServerSocket;
 use std::path::Path;
 use std::sync::mpsc::Sender;
+use strop_lsp::protocol::{LspEvent, ServerId};
+use strop_lsp::target::Workspace;
+use strop_lsp::ServerCaps;
 
 mod api;
 mod completion;

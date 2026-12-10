@@ -1,5 +1,4 @@
 use super::*;
-use crate::protocol::*;
 use async_lsp::{lsp_types as lt, router::Router};
 use ropey::Rope;
 use serde_json::{json, Value};
@@ -10,6 +9,7 @@ use std::sync::{
     Arc,
 };
 use strop_core::id::{Arena, BufferRevision, ByteColumn, DocumentKind, LineIndex};
+use strop_lsp::protocol::*;
 use tokio::io::{
     AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf,
 };
@@ -40,7 +40,7 @@ impl Wire {
                 id,
                 caps,
                 sync,
-                crate::target::Workspace::Local {
+                strop_lsp::target::Workspace::Local {
                     root: PathBuf::from("/workspace"),
                 },
                 "prod".into(),
@@ -94,7 +94,7 @@ impl Wire {
             handle: tokio::runtime::Handle::current(),
             tx: tx.clone(),
             caps: caps.clone(),
-            workspace: crate::target::Workspace::Local {
+            workspace: strop_lsp::target::Workspace::Local {
                 root: PathBuf::from("/workspace"),
             },
             sync: sync.clone(),
@@ -112,7 +112,7 @@ impl Wire {
                 handle: tokio::runtime::Handle::current(),
                 caps: caps.clone(),
                 sync: sync.clone(),
-                workspace: crate::target::Workspace::Local {
+                workspace: strop_lsp::target::Workspace::Local {
                     root: PathBuf::from("/workspace"),
                 },
                 outbound,
@@ -126,7 +126,7 @@ impl Wire {
             socket: socket.clone(),
             handle: tokio::runtime::Handle::current(),
             tx: tx.clone(),
-            workspace: crate::target::Workspace::Local {
+            workspace: strop_lsp::target::Workspace::Local {
                 root: PathBuf::from("/workspace"),
             },
             caps: caps.clone(),

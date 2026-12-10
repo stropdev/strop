@@ -5,7 +5,7 @@
 //! that cannot run, exits or is asked to quit is reported.
 
 use super::*;
-use crate::registry;
+use strop_lsp::registry;
 
 /// A minimal fake server: records initialize params, answers with empty
 /// capabilities, pulls workspace/configuration for section "python",
@@ -136,7 +136,7 @@ fn spawn_local(
     command.env("FAKE_LSP_OUT", out);
     Client::spawn(
         spec,
-        crate::target::Workspace::Local {
+        strop_lsp::target::Workspace::Local {
             root: root.to_path_buf(),
         },
         tx,
@@ -181,8 +181,8 @@ fn spec_for<'a>(command: &'a str, args: &'a [String]) -> registry::ServerSpec<'a
     }
 }
 
-fn remote(root: &std::path::Path) -> crate::target::Workspace {
-    crate::target::Workspace::Remote {
+fn remote(root: &std::path::Path) -> strop_lsp::target::Workspace {
+    strop_lsp::target::Workspace::Remote {
         endpoint: strop_workspace::RemoteEndpoint::parse("ssh://box.example").unwrap(),
         root: root.to_path_buf(),
     }
@@ -196,7 +196,7 @@ fn missing_local_program_fails_with_a_hint_naming_the_command() {
     let dir = tempfile::tempdir().unwrap();
     let spec = spec_for("strop-no-such-server-binary", &[]);
     let (tx, rx) = channel();
-    let workspace = crate::target::Workspace::Local {
+    let workspace = strop_lsp::target::Workspace::Local {
         root: dir.path().to_path_buf(),
     };
     let client = Client::spawn(&spec, workspace, tx, spec.local_command(dir.path()))

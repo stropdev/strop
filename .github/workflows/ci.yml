@@ -185,6 +185,7 @@ jobs:
         run: |
           cargo fmt --check
           python3 .github/scripts/session-gate.py
+          python3 .github/scripts/edit-gate.py
           cargo clippy --locked --workspace --all-targets -- -D warnings
 
   # The kernel proofs gate (#507, decision 11): the pinned public toolchain

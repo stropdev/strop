@@ -67,7 +67,7 @@ fn an_inserted_payload_is_borrowed_from_history_and_only_while_it_matches() {
     b.edit().replace(range(0, 2), "QRS").unwrap();
     assert_eq!(b.change_inserted(2), Some("QRS"));
     // system text has no history to borrow from
-    b.system_edit().replace(range(0, 0), "sys").unwrap();
+    generated(&mut b, range(0, 0), "sys").unwrap();
     assert_eq!(b.change_inserted(3), None);
     // adopting a fresh history drops every reference
     b.forget_history();
@@ -273,22 +273,22 @@ fn user_edits_refuse_a_readonly_buffer_and_a_bad_range_and_ignore_a_no_op() {
 fn system_edits_are_never_undoable_and_never_dirty_the_buffer() {
     let mut b = Buffer::from_text("abc");
     b.readonly = true;
-    b.system_edit().replace(range(1, 2), "XY").unwrap();
+    generated(&mut b, range(1, 2), "XY").unwrap();
     assert_eq!(text(&b), "aXYc");
     assert!(!b.is_dirty());
     assert!(!b.history().can_undo());
     assert_eq!(b.changes()[0].origin, ChangeOrigin::System);
     // an empty range with text inserts; an empty edit is nothing
-    b.system_edit().replace(range(0, 0), ">").unwrap();
+    generated(&mut b, range(0, 0), ">").unwrap();
     assert_eq!(text(&b), ">aXYc");
     let rev = b.revision();
-    b.system_edit().replace(range(0, 0), "").unwrap();
+    generated(&mut b, range(0, 0), "").unwrap();
     assert_eq!(b.revision(), rev);
     // a range with no text deletes
-    b.system_edit().replace(range(0, 1), "").unwrap();
+    generated(&mut b, range(0, 1), "").unwrap();
     assert_eq!(text(&b), "aXYc");
     assert_eq!(
-        b.system_edit().replace(range(9, 9), "x"),
+        generated(&mut b, range(9, 9), "x"),
         Err(EditError::InvalidRange)
     );
 }
@@ -308,7 +308,7 @@ fn replacing_everything_or_the_rope_publishes_one_system_change_and_resets_histo
     let mut b = Buffer::from_text("ab\ncd");
     step_edit(&mut b, 0, "u");
     let rev = b.revision();
-    b.system_edit().replace_all("xyz\nw").unwrap();
+    b.replace_all("xyz\nw").unwrap();
     assert_eq!(text(&b), "xyz\nw");
     assert_eq!(b.revision().get(), rev.get() + 1);
     assert!(!b.history().can_undo());
@@ -317,8 +317,7 @@ fn replacing_everything_or_the_rope_publishes_one_system_change_and_resets_histo
 
     let rev = b.revision();
     let old_len = b.len_bytes();
-    b.system_edit()
-        .replace_rope(ropey::Rope::from_str("l1\nl2\nlast"))
+    b.replace_rope(ropey::Rope::from_str("l1\nl2\nlast"))
         .unwrap();
     assert_eq!(text(&b), "l1\nl2\nlast");
     assert_eq!(b.revision().get(), rev.get() + 1);
@@ -334,9 +333,7 @@ fn replacing_everything_or_the_rope_publishes_one_system_change_and_resets_histo
     assert_eq!(e.start_point, (0, 0));
     assert!(!b.history().can_undo());
     // a rope with no trailing text ends at its last line
-    b.system_edit()
-        .replace_rope(ropey::Rope::from_str("a\n"))
-        .unwrap();
+    b.replace_rope(ropey::Rope::from_str("a\n")).unwrap();
     assert_eq!(b.changes().last().unwrap().edit.new_end_point, (1, 0));
 }
 
@@ -443,4 +440,11 @@ fn a_history_that_does_not_fit_the_text_is_refused_and_changes_nothing() {
     let mut same = Buffer::from_text(&text(&recorded));
     assert!(same.restore_history(history).is_ok());
     assert_eq!(same.history().depth(), recorded.history().depth());
+}
+
+/// A generated batch of one replacement.
+fn generated(b: &mut Buffer, range: Range, text: &str) -> Result<(), EditError> {
+    let base = b.revision();
+    b.apply_generated(base, vec![crate::Replacement::new(range, text)])
+        .map(|_| ())
 }

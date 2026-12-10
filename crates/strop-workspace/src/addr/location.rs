@@ -85,14 +85,19 @@ impl RemoteLocation {
             LocationInner::File(file) => file.to_string(),
             LocationInner::Home { endpoint, relative } => {
                 let bytes = path_bytes(relative);
-                let mut out = String::with_capacity(endpoint.to_string().len() + bytes.len() * 3);
+                let mut out = String::with_capacity(
+                    endpoint
+                        .to_string()
+                        .len()
+                        .saturating_add(bytes.len().saturating_mul(3)),
+                );
                 out.push_str(&endpoint.to_string());
                 // The raw `~` is what marks a home query; later `~` bytes
                 // inside the path are ordinary data.
                 out.push('/');
                 if bytes.first() == Some(&b'~') {
                     out.push('~');
-                    uri::push_escaped(&mut out, &bytes[1..]);
+                    uri::push_escaped(&mut out, bytes.get(1..).unwrap_or_default());
                 } else {
                     uri::push_escaped(&mut out, bytes);
                 }

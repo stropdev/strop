@@ -1,10 +1,10 @@
 use super::*;
-use crate::completion::{
+use strop_core::id::DocumentId;
+use strop_core::worker::{CancelReason, FailureKind, Outcome};
+use strop_lsp::completion::{
     CompletionCall, CompletionReply, CompletionResult, CompletionSink, CompletionTransportEvent,
     CompletionTrigger, PendingCompletion,
 };
-use strop_core::id::DocumentId;
-use strop_core::worker::{CancelReason, FailureKind, Outcome};
 
 fn ready(client: &Client, document: DocumentId, text: &str) {
     client.caps.set(lt::ServerCapabilities {
@@ -404,7 +404,7 @@ fn a_new_owner_waiting_on_old_requests_gets_capacity_without_reviving_a_dropped_
         drop(old_rx);
         let wakes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let observed = wakes.clone();
-        let wake: crate::completion::CompletionWake = Arc::new(move || {
+        let wake: strop_lsp::completion::CompletionWake = Arc::new(move || {
             observed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
         let (new_sink, new_rx) = observer();

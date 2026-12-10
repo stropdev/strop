@@ -453,14 +453,14 @@ fn workspace_symbols_refuse_unready_and_uncapable_servers() {
         // Not initialized: NotReady, nothing on the wire.
         assert!(matches!(
             cold.workspace_symbols(1, "x"),
-            Err(crate::protocol::RequestRefusal::NotReady)
+            Err(strop_lsp::protocol::RequestRefusal::NotReady)
         ));
         let (capless, _rx, wire) = Wire::new();
         capless.finish_initialize().unwrap();
         // No provider advertised: Unsupported.
         assert!(matches!(
             capless.workspace_symbols(1, "x"),
-            Err(crate::protocol::RequestRefusal::Unsupported)
+            Err(strop_lsp::protocol::RequestRefusal::Unsupported)
         ));
         wire.stop().await;
     });

@@ -4,7 +4,6 @@ mod prefix;
 #[cfg(test)]
 mod tests;
 
-use crate::RequestStamp;
 use async_lsp::RequestId as RpcId;
 use parking_lot::{Condvar, Mutex};
 use std::collections::VecDeque;
@@ -12,6 +11,7 @@ use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
+use strop_lsp::RequestStamp;
 use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
 

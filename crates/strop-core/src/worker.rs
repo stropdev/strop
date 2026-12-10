@@ -490,4 +490,97 @@ mod tests {
         exited_rx.recv().unwrap();
         scope_owner.join().unwrap();
     }
+
+    #[test]
+    fn worker_ids_read_back_what_they_hold() {
+        assert_eq!(WorkerId::new(7).get(), 7);
+        assert_eq!(WorkerId::new(0).get(), 0);
+        let mut ids = WorkerIds::default();
+        assert_eq!(ids.allocate().unwrap().get(), 1);
+        assert_eq!(ids.allocate().unwrap().get(), 2);
+    }
+
+    #[test]
+    fn a_load_knows_what_it_owns_and_covers() {
+        let ticket = |request, key| Ticket {
+            request: WorkerId::new(request),
+            key,
+        };
+        let running = Load::Running(ticket(1, "a"));
+        assert!(running.owns(&ticket(1, "a")));
+        assert!(!running.owns(&ticket(2, "a")));
+        assert!(!running.owns(&ticket(1, "b")));
+        for other in [
+            Load::Idle,
+            Load::Ready("a"),
+            Load::Failed {
+                key: "a",
+                failure: Failure::new(FailureKind::Io, "x"),
+            },
+            Load::Cancelled {
+                key: "a",
+                reason: CancelReason::Dismissed,
+            },
+        ] {
+            assert!(!other.owns(&ticket(1, "a")));
+        }
+        let failed = || Load::Failed {
+            key: "a",
+            failure: Failure::new(FailureKind::Io, "x"),
+        };
+        let cancelled = || Load::Cancelled {
+            key: "a",
+            reason: CancelReason::Dismissed,
+        };
+        for load in [running.clone(), Load::Ready("a"), failed(), cancelled()] {
+            assert!(load.covers(&"a"));
+            assert!(!load.covers(&"b"));
+        }
+        assert!(!Load::Idle.covers(&"a"));
+        // only a failure or a cancellation is retried
+        for (mut load, retried) in [
+            (failed(), true),
+            (cancelled(), true),
+            (Load::Ready("a"), false),
+            (running.clone(), false),
+            (Load::Idle, true),
+        ] {
+            let before = load.clone();
+            load.retry_failed();
+            assert!(matches!(load, Load::Idle) == (retried || matches!(before, Load::Idle)));
+            if !retried {
+                assert!(load.covers(&"a"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_cleared_cancel_resource_is_not_called_and_a_dropped_handle_cancels() {
+        let (token, handle) = CancelToken::standalone();
+        let called = Arc::new(AtomicBool::new(false));
+        let seen = called.clone();
+        token
+            .register_cancel_resource(move || {
+                seen.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+            .unwrap();
+        token.clear_cancel_resource();
+        handle.cancel(CancelReason::Dismissed);
+        assert!(token.is_cancelled());
+        assert!(!called.load(Ordering::SeqCst));
+        // an owner that goes away without cancelling cancels
+        let (token, handle) = CancelToken::standalone();
+        let seen = called.clone();
+        token
+            .register_cancel_resource(move || {
+                seen.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+            .unwrap();
+        assert!(!token.is_cancelled());
+        drop(handle);
+        assert!(token.is_cancelled());
+        assert!(called.load(Ordering::SeqCst));
+    }
 }
