@@ -46,7 +46,8 @@ pub(super) fn render(
         ..area
     };
     let cells = usize::from(row.width);
-    let (chip, chip_color) = super::statusline::chip::chip(editor, t);
+    let (chip, chip_color) =
+        super::statusline::chip::chip(&strop_engine::editor::paint_view::chip(editor), t);
     let chip_cells = width(&chip).min(cells);
     let mut spans = vec![Span::styled(
         clip_end(&chip, chip_cells).into_owned(),
