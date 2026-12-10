@@ -101,7 +101,7 @@ mod tests {
     fn same_line_keeps_row_and_column_clamped_to_the_last_character() {
         assert_eq!(
             at(&SnapshotMap::SameLine, "abc\nlonger\n", "xy\nzz\n", 7),
-            5
+            4
         );
         assert_eq!(
             at(&SnapshotMap::SameLine, "abc\nlonger\n", "xy\nzz\n", 2),
