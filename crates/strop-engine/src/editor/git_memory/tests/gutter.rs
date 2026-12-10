@@ -21,7 +21,7 @@ fn a_superseded_refresh_never_publishes() {
         e.refresh_hunks();
     }
     pump_hunks(&mut e);
-    let revision = e.doc(e.first_doc()).buf.revision();
+    let revision = e.doc(e.first_doc()).buf().revision();
     match &e.hunk_load {
         Load::Ready(key) => assert_eq!(key.revision, revision),
         other => panic!("not settled on the newest revision: {other:?}"),

@@ -82,12 +82,12 @@ impl Editor {
                 let Some(doc_buffer) = self
                     .docs
                     .get(context.document)
-                    .filter(|d| valid && d.buf.revision() == context.revision)
+                    .filter(|d| valid && d.buf().revision() == context.revision)
                 else {
                     trace::services::rejected("lsp", "diagnostic owner/revision changed");
                     return;
                 };
-                let buffer = &doc_buffer.buf;
+                let buffer = &doc_buffer.buf();
                 let resolved: Vec<ResolvedDiag> = diags
                     .into_iter()
                     .map(|d| d.resolve(context.encoding, buffer))
@@ -165,7 +165,7 @@ impl Editor {
                     || plan.documents.iter().any(|target| {
                         self.docs
                             .get(target.document)
-                            .is_none_or(|document| document.buf.readonly)
+                            .is_none_or(|document| document.buf().readonly)
                     });
                 self.apply_change_plan(plan);
                 self.continue_after_format(&context, refused.then(|| self.message.clone()));
@@ -466,7 +466,7 @@ impl Editor {
             .docs
             .iter()
             .filter_map(|(_, doc)| {
-                doc.buf
+                doc.buf()
                     .is_dirty()
                     .then(|| doc.file_target(&self.cwd)?.resource_location())
                     .flatten()

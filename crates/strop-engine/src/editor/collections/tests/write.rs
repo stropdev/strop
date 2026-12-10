@@ -8,12 +8,12 @@ use strop_core::id::DocumentId;
 fn source(e: &Editor, path: &std::path::Path) -> DocumentId {
     e.docs
         .iter()
-        .find_map(|(id, doc)| (doc.buf.path.as_deref() == Some(path)).then_some(id))
+        .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(path)).then_some(id))
         .unwrap()
 }
 
 fn text(e: &Editor, document: DocumentId) -> String {
-    e.doc(document).buf.text().to_string()
+    e.doc(document).buf().text().to_string()
 }
 
 fn at(e: &mut Editor, needle: &str) {
@@ -51,7 +51,10 @@ fn an_edit_inside_an_excerpt_changes_its_source() {
     at(&mut e, "alpha one");
     type_keys(&mut e, "cwomega<esc>");
     assert_eq!(text(&e, a), "omega one\nalpha two\n");
-    assert!(e.doc(a).buf.is_dirty(), "the source owns the unsaved edit");
+    assert!(
+        e.doc(a).buf().is_dirty(),
+        "the source owns the unsaved edit"
+    );
     assert!(!e.buf().is_dirty(), "the view's dirty bit is not the story");
     assert!(current_text(&e).contains("omega one"));
     at(&mut e, "beta two");
@@ -136,8 +139,8 @@ fn w_writes_every_changed_file_the_collection_shows() {
         std::fs::read_to_string(&b_path).unwrap(),
         "beta one\ngamma two\n"
     );
-    assert!(!e.doc(a).buf.is_dirty());
-    assert!(!e.doc(b).buf.is_dirty());
+    assert!(!e.doc(a).buf().is_dirty());
+    assert!(!e.doc(b).buf().is_dirty());
     assert_eq!(e.message, "collection: wrote 2 file(s)");
     type_keys(&mut e, ":w<cr>");
     assert_eq!(e.message, "collection: no changed files to write");

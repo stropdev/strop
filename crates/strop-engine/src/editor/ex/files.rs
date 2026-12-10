@@ -44,11 +44,11 @@ pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResul
     let mut named: Vec<DocumentId> = Vec::new();
     let mut unnamed = 0;
     for (id, document) in editor.docs.iter() {
-        if !document.buf.is_dirty() || editor.collections.contains_key(&id) {
+        if !document.buf().is_dirty() || editor.collections.contains_key(&id) {
             continue;
         }
         match document.source {
-            DocumentSource::File | DocumentSource::Remote(_) if document.buf.path.is_some() => {
+            DocumentSource::File | DocumentSource::Remote(_) if document.buf().path.is_some() => {
                 named.push(id)
             }
             DocumentSource::File | DocumentSource::Scratch => unnamed += 1,

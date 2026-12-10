@@ -187,7 +187,7 @@ fn live_request(editor: &Editor, ticket: &Ticket<LogKey>) -> Option<LogRequest> 
         .docs
         .get(doc)
         .is_some_and(|d| {
-            d.buf.revision() == request.expected
+            d.buf().revision() == request.expected
                 && matches!(d.surface_payload(), Some(Surface::CommitLog { .. }))
         })
         .then(|| request.clone())
@@ -202,7 +202,7 @@ pub(super) fn handle_page(editor: &mut Editor, ticket: Ticket<LogKey>, rows: Vec
     if !publish_rows(editor, doc, rows, request.published) {
         return;
     }
-    let expected = editor.doc(doc).buf.revision();
+    let expected = editor.doc(doc).buf().revision();
     if let Some(request) = editor.log_requests.get_mut(&doc) {
         request.expected = expected;
         request.published = true;
@@ -242,7 +242,7 @@ pub(crate) fn publish_rows(
         landed
     } else if append {
         let text = log_text::text(&rows, columns);
-        let end = editor.doc(doc).buf.len_bytes();
+        let end = editor.doc(doc).buf().len_bytes();
         editor.generate(doc, strop_core::Range::charwise(end, end), &text)
     } else {
         let mut text = log_text::text(&rows, columns);
@@ -283,7 +283,7 @@ pub(crate) fn publish_rows(
         // the blame dive asked for this commit: land on it (only
         // when the browser is still what's being driven)
         if editor.current() == doc {
-            let at = editor.doc(doc).buf.line_start(row);
+            let at = editor.doc(doc).buf().line_start(row);
             editor.set_head(at);
             editor.view_mut().view_top = row;
         }

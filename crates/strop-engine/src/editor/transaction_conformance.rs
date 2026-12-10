@@ -564,7 +564,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     assert_eq!(committed.revision, e.buf().revision());
     assert_eq!(e.buf().text().to_string(), "hi hello\n");
     // the mutation lease consumed the journal
-    assert!(e.doc(doc).buf.changes().is_empty());
+    assert!(e.doc(doc).buf().changes().is_empty());
     // stale: exact typed payload, nothing changed
     let snapshot = (e.buf().text().to_string(), e.buf().revision());
     let got = e.apply(doc, BufferRevision::new(0), cs("x"));
@@ -586,7 +586,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
     let focus = (e.current(), e.active_pane);
-    e.apply(other, e.doc(other).buf.revision(), cs("Z"))
+    e.apply(other, e.doc(other).buf().revision(), cs("Z"))
         .expect("applies to a background doc");
     assert_eq!((e.current(), e.active_pane), focus, "apply moved the focus");
     assert_eq!(
@@ -594,7 +594,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
         snapshot.0,
         "apply touched the focused document"
     );
-    assert_eq!(e.doc(other).buf.text().to_string(), "Zother\n");
+    assert_eq!(e.doc(other).buf().text().to_string(), "Zother\n");
     // dead id: NoDocument — and still NoDocument when the arena reuses
     // the slot index at a new generation (the 0023 cross-document probe)
     let dead = other;
@@ -615,12 +615,12 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
             "slot reuse must bump the generation"
         );
         // the old id still refuses — it must NOT resolve to the new tenant
-        let got = e.apply(dead, e.doc(fresh).buf.revision(), cs("x"));
+        let got = e.apply(dead, e.doc(fresh).buf().revision(), cs("x"));
         assert!(
             matches!(got, Err(ApplyError::NoDocument)),
             "a reincarnated slot must not accept the old incarnation's id, got {got:?}"
         );
-        assert_eq!(e.doc(fresh).buf.text().to_string(), "again\n");
+        assert_eq!(e.doc(fresh).buf().text().to_string(), "again\n");
     }
 }
 

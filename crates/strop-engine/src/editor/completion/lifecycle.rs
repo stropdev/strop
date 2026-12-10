@@ -232,8 +232,8 @@ impl Editor {
         let args = (
             source.generation,
             source.binding.document,
-            document.buf.revision(),
-            document.buf.len_bytes(),
+            document.buf().revision(),
+            document.buf().len_bytes(),
             words,
         );
         let admitted = self
@@ -246,8 +246,8 @@ impl Editor {
                     .source(
                         source.generation,
                         source.binding.document,
-                        document.buf.revision(),
-                        document.buf.text(),
+                        document.buf().revision(),
+                        document.buf().text(),
                         words,
                     )
             })
@@ -255,7 +255,7 @@ impl Editor {
                 self.message = format!("completion source admission diverged: {error}");
                 WorkRefusal::Closed
             })?;
-        source.revision = document.buf.revision();
+        source.revision = document.buf().revision();
         source.snapshot_waiting = admitted == Err(WorkRefusal::Busy);
         admitted
     }

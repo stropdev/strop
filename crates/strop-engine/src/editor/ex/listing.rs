@@ -59,7 +59,7 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
         let state = match editor.terminal_phase(id) {
             Some(phase) if phase.live() => 'R',
             Some(_) => 'F',
-            None if document.buf.readonly => '=',
+            None if document.buf().readonly => '=',
             None => ' ',
         };
         let row = format!(
@@ -75,11 +75,13 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
             },
             if pane.is_some() { 'a' } else { 'h' },
             state,
-            if document.buf.is_dirty() { '+' } else { ' ' },
+            if document.buf().is_dirty() { '+' } else { ' ' },
             document.label(&editor.cwd),
         );
         // A buffer no window shows has no cursor: Vim says line 0.
-        let line = pane.map_or(0, |pane| document.buf.line_of(pane.sels.primary().head) + 1);
+        let line = pane.map_or(0, |pane| {
+            document.buf().line_of(pane.sels.primary().head) + 1
+        });
         let width = row.chars().count();
         text.push_str(&row);
         text.push_str(&" ".repeat(40usize.saturating_sub(width).max(1)));
@@ -144,17 +146,17 @@ pub(crate) fn mark_listing(editor: &Editor) -> String {
         let Some(owner) = editor.docs.get(document) else {
             return;
         };
-        let offset = offset.min(owner.buf.len_bytes());
-        let line = owner.buf.line_of(offset);
+        let offset = offset.min(owner.buf().len_bytes());
+        let line = owner.buf().line_of(offset);
         let what = if document == current {
-            owner.buf.line_text(line).trim_start().to_owned()
+            owner.buf().line_text(line).trim_start().to_owned()
         } else {
             owner.label(&editor.cwd).into_owned()
         };
         text.push_str(&format!(
             " {name} {:>6} {:>4} {what}\n",
             line + 1,
-            owner.buf.col_of(offset)
+            owner.buf().col_of(offset)
         ));
     };
     for name in names {

@@ -44,7 +44,7 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
             // streams and buffers close.
             None => PreviewBody::Absent,
             Some(doc) => {
-                let rope = doc.buf.snapshot();
+                let rope = doc.buf().snapshot();
                 match matched {
                     Err(message) => PreviewBody::Message(message.to_owned()),
                     Ok(matched) => {

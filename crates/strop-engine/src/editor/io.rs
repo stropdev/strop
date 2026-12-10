@@ -324,8 +324,8 @@ impl Editor {
     pub fn adopt_stdin(&mut self) {
         let document = self.current();
         if let Some(doc) = self.docs.get_mut(document) {
-            doc.buf.name = Some("stdin".into());
-            doc.buf.set_readonly(strop_core::ReadonlyReason::Stdin);
+            doc.meta().set_name(Some("stdin".into()));
+            doc.meta().set_readonly(strop_core::ReadonlyReason::Stdin);
         }
         self.io.stdin = Some(document);
     }
@@ -347,17 +347,17 @@ impl Editor {
         let Some(text) = chunk else {
             self.io.stdin = None;
             let lines = self.docs.get_mut(document).map_or(1, |doc| {
-                if doc.buf.readonly_reason == Some(strop_core::ReadonlyReason::Stdin) {
-                    doc.buf.clear_readonly();
+                if doc.buf().readonly_reason == Some(strop_core::ReadonlyReason::Stdin) {
+                    doc.meta().clear_readonly();
                 }
-                doc.buf.last_content_line() + 1
+                doc.buf().last_content_line() + 1
             });
             self.message = format!("stdin closed — {lines} lines, editable now");
             return;
         };
         let following = self.current() == document
             && self.buf().line_of(self.head()) >= self.buf().last_content_line();
-        let end = self.doc(document).buf.len_bytes();
+        let end = self.doc(document).buf().len_bytes();
         let appended = self.generate(document, strop_core::Range::charwise(end, end), &text);
         if let Err(error) = appended {
             self.message = format!("stdin: {error}");

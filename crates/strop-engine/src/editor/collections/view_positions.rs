@@ -31,7 +31,7 @@ impl Editor {
         document: DocumentId,
         edit: Option<(DocumentId, &[Change])>,
     ) -> RebuildPositions {
-        let buffer = &self.doc(document).buf;
+        let buffer = &self.doc(document).buf();
         RebuildPositions {
             edit: edit.map(|(source, changes)| SourceEdit {
                 source,

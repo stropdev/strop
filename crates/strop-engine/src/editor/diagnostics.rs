@@ -47,7 +47,7 @@ impl Editor {
         if self
             .docs
             .get(current)
-            .is_some_and(|doc| doc.buf.revision() == set.revision)
+            .is_some_and(|doc| doc.buf().revision() == set.revision)
         {
             self.diags.insert(current, set);
         }
@@ -73,7 +73,7 @@ impl Editor {
     /// not a pathname shared by several full/range/tail views.
     pub(super) fn diags_for(&self, idx: strop_core::id::DocumentId) -> Option<&[ResolvedDiag]> {
         let cached = self.diags.get(&idx)?;
-        (self.docs.get(idx)?.buf.revision() == cached.revision).then_some(cached.items.as_slice())
+        (self.docs.get(idx)?.buf().revision() == cached.revision).then_some(cached.items.as_slice())
     }
 
     /// The worst diagnostic's (severity, message) on a 1-based line —

@@ -81,7 +81,7 @@ fn dirty_source_search_and_cancelled_replace_preserve_working_context() {
     editor.feed(Key::Enter);
     assert!(!editor.picker_open());
     assert_eq!(
-        editor.docs.get(source).unwrap().buf.text().to_string(),
+        editor.docs.get(source).unwrap().buf().text().to_string(),
         "unsaved disk old\n"
     );
     editor.feed(Key::Esc);
@@ -103,7 +103,10 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     editor.wait_picker();
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
-    assert_eq!(editor.doc(source).buf.text().to_string(), "unsaved disk\n");
+    assert_eq!(
+        editor.doc(source).buf().text().to_string(),
+        "unsaved disk\n"
+    );
 }
 
 #[test]

@@ -139,9 +139,9 @@ impl Twin {
         };
         let index = self.index_of(source);
         self.last += &format!("\n{keys:?} through the view at source {index} byte {offset}");
-        let before = self.through.doc(source).buf.revision();
+        let before = self.through.doc(source).buf().revision();
         type_keys(&mut self.through, keys);
-        if self.through.doc(source).buf.revision() != before {
+        if self.through.doc(source).buf().revision() != before {
             self.undo.push(index);
         }
         self.direct.switch_to(self.sources[index].1);
@@ -156,7 +156,7 @@ impl Twin {
         let keys = EDITS[rng.below(EDITS.len())];
         let index = rng.below(self.sources.len());
         let (through, direct) = self.sources[index];
-        let offset = rng.below(self.through.doc(through).buf.len_bytes().max(1));
+        let offset = rng.below(self.through.doc(through).buf().len_bytes().max(1));
         self.last += &format!("\n{keys:?} in source {index} at byte {offset}");
         for (editor, document) in [(&mut self.through, through), (&mut self.direct, direct)] {
             editor.switch_to(document);
@@ -190,8 +190,8 @@ impl Twin {
 
     fn check(&self, step: usize, seed: u64) {
         for (index, (through, direct)) in self.sources.iter().enumerate() {
-            let through = self.through.doc(*through).buf.text().to_string();
-            let direct = self.direct.doc(*direct).buf.text().to_string();
+            let through = self.through.doc(*through).buf().text().to_string();
+            let direct = self.direct.doc(*direct).buf().text().to_string();
             if through == direct {
                 continue;
             }

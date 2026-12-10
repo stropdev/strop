@@ -74,7 +74,7 @@ impl Editor {
         }) {
             return Vec::new();
         }
-        let buffer = &self.doc(source).buf;
+        let buffer = &self.doc(source).buf();
         let edits = super::journal::replacements(buffer, buffer.changes());
         let line_change = buffer
             .changes()
@@ -169,7 +169,7 @@ impl Editor {
             for edit in &mut update.edits {
                 if let Some(index) = edit.terminal_excerpt {
                     let excerpt = &self.collections[&id].excerpts[index];
-                    let source = &self.doc(excerpt.source).buf;
+                    let source = &self.doc(excerpt.source).buf();
                     if excerpt.start != excerpt.end && source.text().byte(excerpt.end - 1) != b'\n'
                     {
                         edit.replacement.text.push('\n');
@@ -212,9 +212,11 @@ impl Editor {
         // A stale representation must never keep source write authority.
         if let Some(document) = self.docs.get_mut(id) {
             document
-                .buf
+                .meta()
                 .set_readonly(strop_core::ReadonlyReason::CollectionProjection);
-            document.buf.name = Some("stale collection — projection failed".into());
+            document
+                .meta()
+                .set_name(Some("stale collection — projection failed".into()));
         }
         self.collections.remove(&id);
         self.message = format!("collection projection failed: {error}; source edits are retained");

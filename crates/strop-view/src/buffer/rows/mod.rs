@@ -29,7 +29,7 @@ pub(super) fn render_pane(
 ) {
     let rows = usize::from(area.height);
     let (cur_line, first, last) = {
-        let buf = &editor.doc(view.doc).buf;
+        let buf = &editor.doc(view.doc).buf();
         let (first_line, end_line) =
             strop_kernel::viewport::rows(view.view_top, rows, buf.len_lines());
         (
@@ -82,7 +82,7 @@ pub(super) fn render_pane(
     } else {
         [None, None]
     };
-    let buf = &editor.doc(view.doc).buf;
+    let buf = &editor.doc(view.doc).buf();
     let surface = editor.doc(view.doc).surface_payload();
     let directory = editor.doc(view.doc).directory_metadata_ref();
     let mut style = overlays::pane_style(editor, view, syn_spans, search_hits, pair);

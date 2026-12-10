@@ -66,7 +66,7 @@ fn tab_line(editor: &Editor) -> TabLine {
             let summary = tabs::summary(editor, index)?;
             let document = editor.document(summary.document)?;
             let root = document
-                .buf
+                .buf()
                 .path
                 .as_deref()
                 .and_then(|path| {

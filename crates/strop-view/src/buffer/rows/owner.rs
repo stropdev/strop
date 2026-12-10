@@ -149,7 +149,7 @@ impl<'a> Owner<'a> {
             }
             Owner::Help(page) => {
                 // the section the pane's cursor is in wears the chip
-                let buf = &editor.doc(view.doc).buf;
+                let buf = &editor.doc(view.doc).buf();
                 let column = view.cursor.saturating_sub(buf.line_start(row.cursor_line));
                 Painted {
                     gutter: gutter::list(t, gutter::Sign::Blank),
@@ -285,7 +285,7 @@ fn mark(editor: &Editor, t: &Tokens, view: &PaneView, line_idx: usize) -> (&'sta
                 return ("!", t.diff_del);
             }
         }
-        if view.overlays && editor.doc(view.doc).buf.line_of(view.cursor) == line_idx {
+        if view.overlays && editor.doc(view.doc).buf().line_of(view.cursor) == line_idx {
             return ("▌", t.accent);
         }
     }

@@ -284,7 +284,7 @@ pub(super) fn remap(
             .iter()
             .map(|edit| (edit.start, edit.old_end, edit.new_end, edit.ends_in_break))
             .collect();
-        cmdline.ex.marked.map_edits(id, &marked, &document.buf);
+        cmdline.ex.marked.map_edits(id, &marked, document.buf());
     }
 }
 

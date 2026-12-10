@@ -109,14 +109,17 @@ impl Editor {
             return;
         };
         let line = document
-            .buf
-            .line_of(record.offset.min(document.buf.len_bytes()));
+            .buf()
+            .line_of(record.offset.min(document.buf().len_bytes()));
         let docs = &self.docs;
         let jumps = &mut self.panes[self.active_pane].jumps;
         jumps.entries.retain(|old| {
             old.document != record.document
                 || docs.get(old.document).is_none_or(|old_doc| {
-                    old_doc.buf.line_of(old.offset.min(old_doc.buf.len_bytes())) != line
+                    old_doc
+                        .buf()
+                        .line_of(old.offset.min(old_doc.buf().len_bytes()))
+                        != line
                 })
         });
         jumps.entries.push(record);

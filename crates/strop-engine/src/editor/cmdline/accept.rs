@@ -97,7 +97,7 @@ impl Editor {
             && self
                 .docs
                 .get(origin.pane.doc)
-                .is_some_and(|d| d.buf.revision() == origin.revision)
+                .is_some_and(|d| d.buf().revision() == origin.revision)
     }
 
     fn restore_cmdline_origin(&mut self, origin: &Origin) -> bool {
@@ -262,7 +262,7 @@ impl Editor {
         let Some(document) = self.docs.get(origin.pane.doc) else {
             return;
         };
-        let buf = &document.buf;
+        let buf = &document.buf();
         let head = origin.pane.sels.primary().head;
         let line = buf.line_of(head);
         let text = buf.line_text(line);

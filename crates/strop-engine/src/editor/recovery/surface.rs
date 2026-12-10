@@ -113,14 +113,14 @@ impl Editor {
             .iter()
             .any(|draft| draft.same_draft(record));
         if let Some(live) = self.docs.get(record.document).filter(|_| !inherited) {
-            if live.buf.revision() > record.revision {
+            if live.buf().revision() > record.revision {
                 notes.push(format!(
                     "newer unsaved edits (r{}) since the checkpoint",
-                    live.buf.revision()
+                    live.buf().revision()
                 ));
             }
             if let (DraftOrigin::LocalFile { path, .. }, Some(current)) =
-                (&record.origin, live.buf.path.as_ref())
+                (&record.origin, live.buf().path.as_ref())
             {
                 if current != path {
                     return (
@@ -321,13 +321,13 @@ impl Editor {
             .iter()
             .filter(|(id, doc)| {
                 self.recovery_doc_eligible(doc)
-                    && self.recovery.durable.get(id) != Some(&doc.buf.revision())
+                    && self.recovery.durable.get(id) != Some(&doc.buf().revision())
             })
             .map(|(_, doc)| {
                 format!(
                     "  - {} r{} (checkpoint pending)\n",
                     doc.label(&self.cwd),
-                    doc.buf.revision()
+                    doc.buf().revision()
                 )
             })
             .collect();
@@ -349,8 +349,8 @@ impl Editor {
         // set_readonly keeps the first owner; the checkpoint surface is a
         // more specific owner than the generic output surface.
         if let Some(doc) = self.docs.get_mut(document) {
-            doc.buf.clear_readonly();
-            doc.buf
+            doc.meta().clear_readonly();
+            doc.meta()
                 .set_readonly(strop_core::ReadonlyReason::RecoveryCheckpoint);
         }
     }
@@ -372,13 +372,13 @@ impl Editor {
             return;
         }
         let doc = self.doc(document);
-        if !matches!(doc.source, crate::editor::DocumentSource::File) || doc.buf.is_dirty() {
+        if !matches!(doc.source, crate::editor::DocumentSource::File) || doc.buf().is_dirty() {
             return;
         }
-        let Some(path) = doc.buf.path.as_deref() else {
+        let Some(path) = doc.buf().path.as_deref() else {
             return;
         };
-        let canonical = doc.buf.file_identity();
+        let canonical = doc.buf().file_identity();
         let Some(draft) = self.recovery.prior.iter().position(|draft| {
             !draft.declined && draft.text.is_some() && draft.is_for(path, canonical)
         }) else {
@@ -388,9 +388,9 @@ impl Editor {
         // just read — no extra stat on the input path.
         let observed = self.recovery.prior[draft].record.source;
         let source_changed = observed.is_none_or(|observed| {
-            observed.len != doc.buf.len_bytes() as u64
+            observed.len != doc.buf().len_bytes() as u64
                 || doc
-                    .buf
+                    .buf()
                     .disk_stamp()
                     .map(|stamp| super::record::millis(stamp.modified))
                     != Some(observed.modified_ms)
@@ -442,7 +442,7 @@ impl Editor {
             Choice::ReadOnly if live => {
                 self.recovery.prior[offer.draft].declined = true;
                 if let Some(doc) = self.docs.get_mut(offer.document) {
-                    doc.buf.set_readonly(strop_core::ReadonlyReason::Command);
+                    doc.meta().set_readonly(strop_core::ReadonlyReason::Command);
                 }
                 self.message =
                     "opened read-only — the draft is kept; :recover lists it, :set noro edits"

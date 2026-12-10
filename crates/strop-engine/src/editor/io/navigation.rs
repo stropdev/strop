@@ -54,7 +54,9 @@ impl Editor {
             return;
         }
         if matches!(replacement.source, super::super::DocumentSource::File) {
-            replacement.buf.readonly = self.doc(document).buf.readonly;
+            replacement
+                .meta()
+                .set_readonly_flag(self.doc(document).buf().readonly);
         }
         let label = if replacement.directory_metadata_ref().is_some() {
             "folder"
@@ -66,7 +68,7 @@ impl Editor {
         match self.publish_source_snapshot(document, replacement) {
             Ok(()) => {
                 self.message = if self.filename_draft(document).is_some()
-                    && self.doc(document).buf.is_dirty()
+                    && self.doc(document).buf().is_dirty()
                 {
                     "reloaded; your pending changes are kept".into()
                 } else {

@@ -57,7 +57,7 @@ fn an_early_return_inside_a_step_still_closes_it() {
     let document = e.current();
     let outcome: Result<(), &str> = e.step(document, |e, step| {
         let _ = step;
-        let base = e.doc(document).buf.revision();
+        let base = e.doc(document).buf().revision();
         e.apply(
             document,
             base,
@@ -67,7 +67,7 @@ fn an_early_return_inside_a_step_still_closes_it() {
             },
         )
         .unwrap();
-        let base = e.doc(document).buf.revision();
+        let base = e.doc(document).buf().revision();
         e.apply(
             document,
             base,
@@ -80,11 +80,14 @@ fn an_early_return_inside_a_step_still_closes_it() {
         Err("stop here")
     });
     assert!(outcome.is_err());
-    assert!(!e.doc(document).buf.history().open(), "the group is closed");
-    assert_eq!(e.doc(document).buf.text().to_string(), "xyabc\n");
+    assert!(
+        !e.doc(document).buf().history().open(),
+        "the group is closed"
+    );
+    assert_eq!(e.doc(document).buf().text().to_string(), "xyabc\n");
     e.doc_mut(document).test_buf_mut().undo().unwrap();
     assert_eq!(
-        e.doc(document).buf.text().to_string(),
+        e.doc(document).buf().text().to_string(),
         "abc\n",
         "both edits undo as one unit"
     );
@@ -141,13 +144,13 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
         .unwrap();
     let depths = |e: &Editor| {
         (
-            e.doc(first).buf.history().depth(),
-            e.doc(second).buf.history().depth(),
+            e.doc(first).buf().history().depth(),
+            e.doc(second).buf().history().depth(),
         )
     };
     let (first_before, second_before) = depths(&e);
     e.step(first, |e, _step| {
-        let base = e.doc(second).buf.revision();
+        let base = e.doc(second).buf().revision();
         e.apply(
             second,
             base,
@@ -169,5 +172,5 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
         "the edit is in its own history"
     );
     e.doc_mut(second).test_buf_mut().undo().unwrap();
-    assert_eq!(e.doc(second).buf.text().to_string(), "second\n");
+    assert_eq!(e.doc(second).buf().text().to_string(), "second\n");
 }

@@ -46,7 +46,7 @@ impl CollectionProjection {
             .collect();
         // Translate into view coordinates ONCE per frame (borrowed by the
         // row loop, which must not re-admit jobs).
-        let view_buf = &editor.doc(view.doc).buf;
+        let view_buf = &editor.doc(view.doc).buf();
         let spans: Vec<Option<Vec<strop_syntax::Span>>> = rows
             .iter()
             .enumerate()
@@ -118,7 +118,7 @@ pub(super) fn painted(
 ) -> crate::block::Painted<'static> {
     use crate::block::{self, gutter, heading, Painted};
     use crate::editor::CollectionRow;
-    let cursor = view.overlays && editor.doc(view.doc).buf.line_of(view.cursor) == line;
+    let cursor = view.overlays && editor.doc(view.doc).buf().line_of(view.cursor) == line;
     let mut painted = match info.kind {
         CollectionRow::Title => {
             let text = text.to_string();
