@@ -30,7 +30,7 @@ impl Catalog {
         self.items.iter().map(Arc::as_ref)
     }
     /// The items in `range`, in order; each step is O(1) amortised.
-    pub fn range(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = &Item> {
+    pub(crate) fn range(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = &Item> {
         self.items
             .focus()
             .narrow(range)
@@ -43,13 +43,13 @@ impl Catalog {
     }
     /// Drop trailing items (0063 §2): the pinned tail re-seats by
     /// truncating itself off before source rows append behind it.
-    pub fn truncate(&mut self, len: usize) {
+    pub(crate) fn truncate(&mut self, len: usize) {
         self.items.truncate(len);
         self.revision = self.revision.saturating_add(1);
     }
 
     /// Split at `index`, returning the tail; this catalog keeps the head.
-    pub fn split_off(&mut self, index: usize) -> Self {
+    pub(crate) fn split_off(&mut self, index: usize) -> Self {
         self.revision = self.revision.saturating_add(1);
         Self {
             items: self.items.split_off(index),

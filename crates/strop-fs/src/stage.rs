@@ -16,7 +16,7 @@ pub(crate) struct Stage<'a> {
     file_identity: ObjectId,
 }
 impl<'a> Stage<'a> {
-    pub fn create(parent: &'a Parent) -> Result<Self, FsFailure> {
+    pub(crate) fn create(parent: &'a Parent) -> Result<Self, FsFailure> {
         use rustix::fs::{mkdirat, openat, AtFlags, Mode, OFlags};
         parent.revalidate()?;
         let name = format!(".strop-fs-{}", nonce()?);
@@ -95,7 +95,7 @@ impl<'a> Stage<'a> {
         })
     }
 
-    pub fn cleanup(self) -> Result<(), FsFailure> {
+    pub(crate) fn cleanup(self) -> Result<(), FsFailure> {
         use rustix::fs::AtFlags;
         let Self {
             parent,

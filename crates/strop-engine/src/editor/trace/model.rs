@@ -188,7 +188,10 @@ impl Model {
                 };
                 let expected_revision = base
                     .get()
-                    .checked_add(u64::try_from(count).map_err(|_| "edit count overflow")?)
+                    .checked_add(
+                        u64::try_from(count)
+                            .map_err(|error| format!("edit count overflow: {error}"))?,
+                    )
                     .ok_or("revision overflow")?;
                 if next.get() != expected_revision {
                     return Err("publication revision disagrees with journal".into());

@@ -32,7 +32,7 @@ pub struct SelectionPolicy {
 
 impl SelectionPolicy {
     /// The effective policy for one query: its explicit qualifiers win.
-    pub fn effective(&self, plan: &FileSelectionPlan) -> SelectionPolicy {
+    pub(crate) fn effective(&self, plan: &FileSelectionPlan) -> SelectionPolicy {
         SelectionPolicy {
             hidden: plan.hidden.unwrap_or(self.hidden),
             // `ignored:include` INCLUDES ignored entries = do not respect
@@ -137,7 +137,7 @@ fn eligible<'a>(
 /// Stream eligible workspace-relative paths in tree order: sorting each
 /// directory by name makes the file finder list the same tree the same
 /// way everywhere.
-pub fn walk(
+pub(crate) fn walk(
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,
@@ -183,14 +183,14 @@ pub(super) fn walk_observing(
 
 /// Why a gathered selection has no path list.
 #[derive(Debug)]
-pub enum CollectError {
+pub(crate) enum CollectError {
     /// More than `PATH_LIMIT` paths or `PATH_BYTES` of them.
     Limit,
     Walk(String),
 }
 
 /// Gather only for consumers whose evidence requires the complete path set.
-pub fn collect(
+pub(crate) fn collect(
     cwd: &Path,
     plan: &FileSelectionPlan,
     policy: SelectionPolicy,

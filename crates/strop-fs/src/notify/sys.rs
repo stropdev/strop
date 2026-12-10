@@ -75,7 +75,7 @@ impl Inotify {
     /// re-registration relies on this.
     pub fn add_watch(&mut self, path: &Path, mask: u32) -> io::Result<i32> {
         let bytes = path.as_os_str().as_bytes();
-        let c_path = CString::new(bytes).map_err(|_| {
+        let c_path = CString::new(bytes).map_err(|_source| {
             io::Error::new(io::ErrorKind::InvalidInput, "path contains an interior NUL")
         })?;
         // SAFETY: `c_path` is a valid NUL-terminated string that outlives

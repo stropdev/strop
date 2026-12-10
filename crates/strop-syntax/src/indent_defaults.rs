@@ -70,7 +70,7 @@ pub fn indent_row(path: Option<&Path>, language: Option<LanguageId>) -> Option<I
 
 /// A registered language's default. The match is exhaustive, so a new
 /// language cannot ship without the decision.
-pub fn language_default(language: LanguageId) -> IndentDefault {
+pub(crate) fn language_default(language: LanguageId) -> IndentDefault {
     use LanguageId as L;
     let spaces = |width| IndentDefault::Row {
         style: RowStyle::Spaces,

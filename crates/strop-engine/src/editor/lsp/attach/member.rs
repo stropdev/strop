@@ -131,7 +131,7 @@ impl Request {
         let relative = self
             .target
             .strip_prefix(&member_path)
-            .map_err(|_| denied("outside declared project"))?;
+            .map_err(|_source| denied("outside declared project"))?;
         let target = open_below(&member, relative, OFlags::PATH)?;
         let ty = target.metadata()?.file_type();
         if (self.warm && !ty.is_dir()) || (!self.warm && !ty.is_file()) {

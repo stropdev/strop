@@ -100,7 +100,7 @@ pub struct PreparedBatch {
     pub refused: Vec<OperationRefusal>,
 }
 
-pub fn prepare_one(
+pub(crate) fn prepare_one(
     kernel: &dyn StepKernel,
     intent: &OperationIntent,
     allow_occupied: bool,

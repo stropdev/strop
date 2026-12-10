@@ -21,11 +21,11 @@ use strop_core::worker::CancelToken;
 
 /// The variable a history read sets; a user who set it means something
 /// by it, and strop then leaves it alone.
-pub const VARIABLE: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+pub(crate) const VARIABLE: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 /// How many repositories' graphs are kept (about 70 bytes per commit).
 pub const KEEP: usize = 16;
 /// The longest one build step may take.
-pub const STEP_DEADLINE: Duration = Duration::from_secs(120);
+pub(crate) const STEP_DEADLINE: Duration = Duration::from_secs(120);
 /// Scratch older than this belongs to no live build.
 const ABANDONED: Duration = Duration::from_secs(600);
 

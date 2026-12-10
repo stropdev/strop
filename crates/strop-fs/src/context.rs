@@ -27,7 +27,7 @@ pub enum NamespaceView {
 
 impl NamespaceView {
     /// The workspace identity this view admits.
-    pub fn filesystem(&self) -> Filesystem {
+    pub(crate) fn filesystem(&self) -> Filesystem {
         match self {
             Self::Native => Filesystem::Local,
             Self::Remote(endpoint) => Filesystem::Remote(endpoint.clone()),
@@ -75,7 +75,7 @@ impl ExecutionContext {
     pub fn native() -> Self {
         Self::capture(NamespaceView::Native)
     }
-    pub fn namespace(&self) -> &NamespaceView {
+    pub(crate) fn namespace(&self) -> &NamespaceView {
         &self.namespace
     }
 

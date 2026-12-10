@@ -155,7 +155,7 @@ impl FileSelectionPlan {
     #[cfg(test)]
     /// No file predicates at all (the walk passes everything eligible
     /// by policy).
-    pub fn is_unfiltered(&self) -> bool {
+    pub(crate) fn is_unfiltered(&self) -> bool {
         self.extensions.is_empty()
             && self.paths.is_empty()
             && self.fuzzy_paths.is_empty()

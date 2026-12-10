@@ -70,7 +70,7 @@ pub(super) fn parse_json_match_with(
         .filter(|line| *line > 0)
         .ok_or("invalid rg line number")?;
     let line_bytes = bytes(&data["lines"])?;
-    let text = std::str::from_utf8(&line_bytes).map_err(|_| {
+    let text = std::str::from_utf8(&line_bytes).map_err(|_source| {
         format!(
             "{}: non-UTF-8 source text cannot be represented",
             location.label()
@@ -83,7 +83,7 @@ pub(super) fn parse_json_match_with(
     let relative = location
         .path
         .strip_prefix(&root.path)
-        .map_err(|_| "rg path escaped scope")?;
+        .map_err(|error| format!("rg path escaped scope: {error}"))?;
     let relative_path = relative.to_string_lossy();
     let row = RowFacts {
         path: Some(&relative_path),
