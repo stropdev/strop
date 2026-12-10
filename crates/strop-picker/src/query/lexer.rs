@@ -6,14 +6,14 @@
 
 /// A lexed token with its byte range in the input.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Token {
+pub(crate) struct Token {
     pub kind: TokenKind,
     /// Byte range in the raw query string.
     pub range: std::ops::Range<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TokenKind {
+pub(crate) enum TokenKind {
     /// `language:rust` / `-language:rust`: a recognized qualifier with
     /// key and value. The key range excludes the leading `-`.
     Qualifier {
@@ -36,14 +36,14 @@ pub enum TokenKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Operator {
+pub(crate) enum Operator {
     And,
     Or,
     Not,
 }
 
 impl Operator {
-    pub fn from_word(word: &str) -> Option<Self> {
+    pub(crate) fn from_word(word: &str) -> Option<Self> {
         match word {
             "AND" => Some(Self::And),
             "OR" => Some(Self::Or),
@@ -51,7 +51,7 @@ impl Operator {
             _ => None,
         }
     }
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::And => "AND",
             Self::Or => "OR",
@@ -64,7 +64,7 @@ impl Operator {
 /// an exception. A query containing a Boolean operator re-lexes once in
 /// grouping mode, where parentheses delimit tokens; operator-free input
 /// keeps today's literal parens (`func(x)`, `foo(1).txt`) unchanged.
-pub fn lex(input: &str) -> Vec<Token> {
+pub(crate) fn lex(input: &str) -> Vec<Token> {
     let simple = lex_inner(input, false);
     if simple
         .iter()

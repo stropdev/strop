@@ -44,7 +44,7 @@ impl Ranking {
     pub fn columns(&self, row: &Row) -> &[u32] {
         &self.columns[row.matches.clone()]
     }
-    pub fn item_count(&self) -> usize {
+    pub(crate) fn item_count(&self) -> usize {
         self.item_count
     }
 }
