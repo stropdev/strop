@@ -218,11 +218,10 @@ impl Painter {
 
     /// Paint the buffer panes alone, as [`draw`] does inside a frame (what
     /// the allocation ceiling of a steady frame measures separately).
-    pub fn paint_panes(&mut self, editor: &Editor, frame: &mut Frame) {
+    pub fn paint_panes(&mut self, editor: &Editor, view: &View<'_>, frame: &mut Frame) {
         let area = frame.area();
         let t = Tokens::new(editor.theme());
-        let view = strop_engine::editor::paint_view::view(editor);
-        buffer::render_panes(editor, &view, &t, &mut self.scratch, frame, area, &mut None);
+        buffer::render_panes(editor, view, &t, &mut self.scratch, frame, area, &mut None);
     }
 }
 

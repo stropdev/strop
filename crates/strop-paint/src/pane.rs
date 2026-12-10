@@ -10,9 +10,9 @@ use crate::CellRect;
 
 /// What a pane's title rule shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PaneTitle {
+pub struct PaneTitle<'a> {
     /// The document's label, workspace-relative where it can be.
-    pub name: String,
+    pub name: std::borrow::Cow<'a, str>,
     /// A terminal's `term://` identity: one name, clipped from its end.
     pub terminal: bool,
     /// The authority and directory survive clipping (an outside or remote
@@ -33,7 +33,7 @@ pub struct PanePaint<'a> {
     pub active: bool,
     /// Its document exists; a pane over a vanished one paints nothing.
     pub has_document: bool,
-    pub title: Option<PaneTitle>,
+    pub title: Option<PaneTitle<'a>>,
     /// The document's published terminal frame, if it is a terminal: a
     /// terminal pane paints it whole, a text pane takes cell styles from it.
     pub terminal: Option<&'a Arc<strop_terminal::model::Frame>>,

@@ -26,10 +26,10 @@ pub(super) fn render_title_rule(
     frame: &mut Frame,
     rect: Rect,
     index: usize,
-    title: &PaneTitle,
+    title: &PaneTitle<'_>,
     active: bool,
 ) {
-    let name = title.name.as_str();
+    let name = title.name.as_ref();
     let w = usize::from(rect.width);
     // A terminal buffer is read-only by nature, not by flag: `[RO]` would
     // say nothing (0090 §4); the model already left the flag off.
@@ -205,9 +205,9 @@ mod value_tests {
     use super::*;
     use crate::tokens;
 
-    fn title(name: &str, dirty: bool) -> PaneTitle {
+    fn title(name: &str, dirty: bool) -> PaneTitle<'_> {
         PaneTitle {
-            name: name.to_owned(),
+            name: name.into(),
             terminal: false,
             retain_authority: false,
             dirty,

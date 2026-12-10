@@ -32,7 +32,7 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
         .collect()
 }
 
-fn title(editor: &Editor, document: &crate::editor::Document) -> PaneTitle {
+fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneTitle<'a> {
     let root = document
         .buf
         .path
@@ -46,7 +46,7 @@ fn title(editor: &Editor, document: &crate::editor::Document) -> PaneTitle {
         .as_deref()
         .is_some_and(|path| path.is_absolute() && path.strip_prefix(root).is_err());
     PaneTitle {
-        name: document.label(root).into_owned(),
+        name: document.label(root),
         terminal,
         retain_authority: outside_workspace || document.remote_metadata().is_some() || terminal,
         dirty: document.buf.is_dirty(),
