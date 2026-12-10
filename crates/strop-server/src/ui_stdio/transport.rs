@@ -10,7 +10,7 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
+use strop_bridge::{codec, wirelog::WireLog, Bye, ByeKind, Client, Hello, Server};
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -24,28 +24,18 @@ impl Transport {
 pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
-    codec::send_logged(
-        &mut output,
-        &Server::Hello {
-            protocol: PROTOCOL,
-            strop_version: env!("CARGO_PKG_VERSION").into(),
-        },
-        &log,
-    )?;
-    let reason = match codec::receive_logged(&mut input, &log)? {
-        Some(Client::Hello { protocol }) => strop_bridge::mismatch(protocol),
-        Some(Client::Bye { reason }) => return Err(invalid(reason)),
-        _ => Some("expected client Hello".into()),
+    // Each side sends its Hello first, without waiting; no capability is spoken yet (#533).
+    let local = Hello::local(&[]);
+    codec::send_logged(&mut output, &Server::Hello(local.clone()), &log)?;
+    let refusal = match codec::receive_logged(&mut input, &log)? {
+        Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer).err(),
+        Some(Client::Bye(bye)) => return Err(invalid(bye.detail)),
+        _ => Some(Bye::new(ByeKind::Failed, "expected client Hello")),
     };
-    if let Some(reason) = reason {
-        codec::send_logged(
-            &mut output,
-            &Server::Bye {
-                reason: reason.clone(),
-            },
-            &log,
-        )?;
-        return Err(invalid(reason));
+    // A side that refuses sends one Bye and stops; it does not wait for the peer's.
+    if let Some(bye) = refusal {
+        codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
+        return Err(invalid(bye.detail));
     }
     Ok(Transport(input, log))
 }
@@ -145,9 +135,9 @@ fn read_loop(
                 continue;
             }
             Client::Close => break,
-            Client::Hello { .. } | Client::Bye { .. } => {
-                return Err(invalid("unexpected handshake message during session"))
-            }
+            // The client's last message: as for the end of its output.
+            Client::Bye(_) => break,
+            Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
         };
         if input.send_blocking(event).is_err() {
             break;
@@ -225,8 +215,8 @@ impl Writer {
             )),
         }
     }
-    pub fn finish(mut self, reason: String) -> io::Result<()> {
-        self.queue(&Server::Bye { reason })?;
+    pub fn finish(mut self, bye: Bye) -> io::Result<()> {
+        self.queue(&Server::Bye(bye))?;
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
             let left = deadline.saturating_duration_since(Instant::now());
