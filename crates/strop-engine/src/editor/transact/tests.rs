@@ -174,3 +174,104 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
     e.doc_mut(second).test_buf_mut().undo().unwrap();
     assert_eq!(e.doc(second).buf().text().to_string(), "second\n");
 }
+
+/// Whether any revision of `document` kept the selections it began from.
+fn kept_selections(e: &Editor, document: strop_core::id::DocumentId) -> bool {
+    let history = e.doc(document).buf().history();
+    (1..=history.depth() + 1).any(|revision| history.selections(revision).is_some())
+}
+
+/// One edit as one step, the cursors planted or merged by `prepare` before
+/// it opens and by `during` after the edit.
+fn stepped_edit(e: &mut Editor, prepare: impl Fn(&mut Editor), during: impl Fn(&mut Editor)) {
+    prepare(e);
+    let document = e.current();
+    e.step(document, |e, _| {
+        batch(e, &[(0, 0, "x")]);
+        during(e);
+    });
+}
+
+#[test]
+fn a_step_keeps_its_selections_only_when_it_began_or_ended_with_several() {
+    let none = |_: &mut Editor| {};
+    let plant = |e: &mut Editor| e.sels_mut().plant_extra(2);
+    let merge = |e: &mut Editor| e.sels_mut().set_extras([]);
+    let cases: [(&str, &dyn Fn(&mut Editor), &dyn Fn(&mut Editor), bool); 4] = [
+        ("one before, one after", &none, &none, false),
+        ("one before, two after", &none, &plant, true),
+        ("two before, one after", &plant, &merge, true),
+        ("two before, two after", &plant, &none, true),
+    ];
+    for (name, prepare, during, kept) in cases {
+        let mut e = Editor::new(Buffer::from_text("aaaa\n"));
+        let document = e.current();
+        stepped_edit(&mut e, prepare, during);
+        assert_eq!(kept_selections(&e, document), kept, "{name}");
+    }
+}
+
+#[test]
+fn a_joined_step_leaves_the_selections_to_the_outermost() {
+    let mut e = Editor::new(Buffer::from_text("aaaa\n"));
+    let document = e.current();
+    e.step(document, |e, _| {
+        e.step(document, |e, _| {
+            batch(e, &[(0, 0, "x")]);
+            e.sels_mut().plant_extra(3);
+        });
+        assert!(
+            !kept_selections(e, document),
+            "the inner close committed nothing"
+        );
+    });
+    assert!(
+        kept_selections(&e, document),
+        "the outermost close keeps them"
+    );
+}
+
+#[test]
+fn a_step_of_another_document_keeps_no_selections_of_this_one() {
+    let mut e = Editor::new(Buffer::from_text("first\n"));
+    let second = e
+        .docs
+        .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
+        .unwrap();
+    e.sels_mut().plant_extra(2);
+    e.step(second, |e, _| {
+        let base = e.doc(second).buf().revision();
+        e.apply(
+            second,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(0, 0), "y")],
+                undo_open: false,
+            },
+        )
+        .unwrap();
+    });
+    assert!(!kept_selections(&e, second));
+}
+
+#[test]
+fn the_mark_listing_shows_each_mark_line_and_text_name_sorted() {
+    let mut e = Editor::new(Buffer::from_text("  alpha  \nbeta\ngamma\n"));
+    let document = e.current();
+    e.marks.insert('b', (document, 10));
+    e.marks.insert('a', (document, 3));
+    let long = "z".repeat(60);
+    e.marks.insert('c', (document, 0));
+    assert_eq!(
+        e.mark_rows(),
+        vec![
+            ('a', 1, "alpha".to_string()),
+            ('b', 2, "beta".to_string()),
+            ('c', 1, "alpha".to_string()),
+        ]
+    );
+    e.sels_mut().set_head(0);
+    batch(&mut e, &[(0, 9, long.as_str())]);
+    let rows = e.mark_rows();
+    assert_eq!(rows[0].2.chars().count(), 48, "the text is cut at 48");
+}

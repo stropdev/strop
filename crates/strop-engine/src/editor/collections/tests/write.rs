@@ -355,3 +355,24 @@ fn batches_in_one_step_write_one_source_group_and_defer_the_terminator_check() {
     assert_eq!(text(&e, a), "one\nlast", "one `u` undoes the whole group");
     assert_view_is_its_sources(&e, view);
 }
+
+#[test]
+fn a_sync_that_changed_nothing_leaves_a_clean_views_history_alone() {
+    let (mut e, a, _) = fixture();
+    e.feed(Key::CtrlO);
+    let view = e.current();
+    let a = source(&e, &a);
+    at(&mut e, "alpha one");
+    type_keys(&mut e, "cwomega<esc>");
+    assert!(
+        e.doc(view).buf().history().can_undo(),
+        "the view has history"
+    );
+    assert_eq!(e.doc(view).buf().revision(), e.collections[&view].revision);
+    // nothing was journaled for the source: no view may lose its history
+    e.sync_document(a, true, &crate::editor::transact::EditIntent::Plain);
+    assert!(
+        e.doc(view).buf().history().can_undo(),
+        "an empty sync forgot the view's history"
+    );
+}
