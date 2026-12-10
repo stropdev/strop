@@ -367,7 +367,9 @@ impl super::Editor {
     ) -> Result<(), EditError> {
         let end = self.docs.get(document).map_or(0, |doc| doc.buf.len_bytes());
         self.generate(document, strop_core::Range::charwise(0, end), text)?;
-        self.doc_mut(document).buf.forget_history();
+        if let Some(doc) = self.docs.get_mut(document) {
+            doc.buf.forget_history();
+        }
         Ok(())
     }
 
@@ -391,7 +393,10 @@ impl super::Editor {
         let outermost = !self.doc(document).buf.history().open();
         // a step already open keeps the selections it began from
         let began = outermost.then(|| self.sels().clone());
-        let core = self.doc_mut(document).buf.open_step();
+        let core = match self.docs.get_mut(document) {
+            Some(doc) => doc.buf.open_step(),
+            None => unreachable!("a step opens on a live document"),
+        };
         Step {
             document,
             core,
@@ -409,7 +414,7 @@ impl super::Editor {
             return Closed::Empty;
         };
         let depth = doc.buf.history().depth();
-        let closed = self.doc_mut(document).buf.close_step(core);
+        let closed = doc.buf.close_step(core);
         // A step that began or ended with several selections keeps both, so
         // `u` and `Ctrl-R` return to them (many-selections RFC §2).
         if let (Closed::Committed(_), Some(before)) = (closed, began) {

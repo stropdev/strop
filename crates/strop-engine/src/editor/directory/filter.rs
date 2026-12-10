@@ -123,7 +123,11 @@ impl Editor {
                 }
             }
             Outcome::Failed { failure, .. } => {
-                if let Some(source) = self.doc_mut(key.document).directory_metadata_mut() {
+                if let Some(source) = self
+                    .docs
+                    .get_mut(key.document)
+                    .and_then(|doc| doc.directory_metadata_mut())
+                {
                     source.stale = Some(failure.message.clone());
                 }
                 if focused {

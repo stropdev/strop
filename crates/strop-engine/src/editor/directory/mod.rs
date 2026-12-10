@@ -400,7 +400,11 @@ impl Editor {
             return;
         }
         let document = self.current();
-        if let Some(source) = self.doc_mut(document).directory_metadata_mut() {
+        if let Some(source) = self
+            .docs
+            .get_mut(document)
+            .and_then(|doc| doc.directory_metadata_mut())
+        {
             source.show_hidden = !source.show_hidden;
         }
         if let Err(error) = self.start_directory_task(document, DirectoryTask::Filter, None) {
