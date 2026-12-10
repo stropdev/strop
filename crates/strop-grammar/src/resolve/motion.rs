@@ -277,7 +277,9 @@ pub(crate) fn moved(
                 return Ok(None);
             };
             let (start, end) = (buf.line_start(target), buf.line_end(target));
-            let mut to = buf.clamp_boundary(end.saturating_sub(1)).max(start);
+            let mut to = buf
+                .cluster_start(buf.clamp_boundary(end.saturating_sub(1)))
+                .max(start);
             if *motion == Motion::LastNonBlank {
                 while to > start && matches!(buf.byte(to), b' ' | b'\t') {
                     to = buf.clamp_boundary(to - 1);

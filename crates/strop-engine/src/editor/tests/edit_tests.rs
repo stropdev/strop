@@ -187,3 +187,19 @@ fn emptying_an_unterminated_last_line_keeps_it() {
     e.feed_text("d$");
     assert_eq!(text(&e), "");
 }
+
+/// #684: a base character with its combining mark is one cell; the cursor
+/// never rests on the mark.
+#[test]
+fn the_cursor_rests_on_the_base_of_a_combined_character() {
+    let mut e = editor_with("e\u{301}x y\n");
+    e.feed_text("$d0");
+    assert_eq!(text(&e), "y\n");
+    let mut e = editor_with("e\u{301}x y\n");
+    e.feed_text("2|d$");
+    assert_eq!(text(&e), "e\u{301}\n");
+    assert_eq!(e.head(), 0);
+    let mut e = editor_with("e\u{301}x y\n");
+    e.feed_text("dl");
+    assert_eq!(text(&e), "x y\n");
+}

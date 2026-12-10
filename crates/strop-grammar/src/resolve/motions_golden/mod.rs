@@ -101,8 +101,7 @@ fn table(name: &str, keys: &[&str]) -> String {
 
 /// Known divergences from Vim that the tables freeze: written as `#` lines at
 /// the top of each file, and ignored by the comparison.
-const NOTES: &str = "# Known divergences from Vim frozen below (fix them, then regenerate):\n\
-# - stropdev/strop#684: dl/dvl split a base character from its combining mark\n";
+const NOTES: &str = "";
 
 fn check(file: &str, golden: &str, got: &str) {
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
@@ -163,9 +162,8 @@ fn j_from_a_tab_keeps_the_display_column() {
     assert_eq!(answer(&buf, 5, "dvj"), "5..11");
 }
 
-/// Vim 9.1: `dl` on `e` + U+0301 deletes both. Fails today (stropdev/strop#684).
+/// Vim 9.1: `dl` on `e` + U+0301 deletes both. (stropdev/strop#684).
 #[test]
-#[ignore = "stropdev/strop#684: dl splits a base character from its combining mark"]
 fn dl_takes_the_combining_mark_with_its_base() {
     let text = "e\u{301}x y\n";
     let buf = Buffer::from_text(text);

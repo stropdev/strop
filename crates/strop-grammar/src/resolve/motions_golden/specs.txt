@@ -1,5 +1,3 @@
-# Known divergences from Vim frozen below (fix them, then regenerate):
-# - stropdev/strop#684: dl/dvl split a base character from its combining mark
 h@1|left · exclusive
 h@12|left · exclusive
 l@1|right · exclusive
