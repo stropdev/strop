@@ -170,7 +170,15 @@ pub(crate) fn observe_frame(
         };
         editor.tape().action(editor.tape().sample_tick(), &action)?;
     }
-    let cursor = strop_view::draw(editor, painter, frame);
+    // The frame's one `View`: prepared for this geometry, built once, painted.
+    editor.prepare_view(strop_paint::ViewGeometry {
+        columns: area.width,
+        rows: area.height,
+    });
+    let cursor = {
+        let view = strop_engine::editor::paint_view::view(editor);
+        strop_view::paint_frame(editor, &view, painter, frame)
+    };
     let grid = frame.buffer_mut();
     if let Some(started) = started {
         let cell_hash =

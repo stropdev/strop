@@ -99,12 +99,17 @@ fn highlight_lines_owned(
     // the full gutter is the buffer's (0105 §8.3): a preview row is the
     // row the buffer draws after `Enter`
     let full = number_gutter(preview_source_lines(rope));
-    let full_digits = full - 1 - NUMBER_GAP;
-    let digits = preview_source_lines(rope).ilog10() as usize + 1;
+    let full_digits = full.saturating_sub(1 + NUMBER_GAP);
+    let digits = preview_source_lines(rope)
+        .checked_ilog10()
+        .and_then(|log| usize::try_from(log).ok())
+        .unwrap_or(0)
+        .saturating_add(1);
+    let numbered = digits.saturating_add(2);
     let gutter = if width > full {
         full
-    } else if width > digits + 2 {
-        digits + 2
+    } else if width > numbered {
+        numbered
     } else {
         usize::from(width > 1)
     };
@@ -113,12 +118,12 @@ fn highlight_lines_owned(
         let start = rope.line_to_byte(line);
         let text = rope.line(line);
         let mut end = text.len_bytes();
-        while end > 0 && matches!(text.byte(end - 1), b'\r' | b'\n') {
-            end -= 1;
+        while end > 0 && matches!(text.byte(end.saturating_sub(1)), b'\r' | b'\n') {
+            end = end.saturating_sub(1);
         }
         let text = text.byte_slice(..end);
         let first_span = spans.partition_point(|span| span.end <= start);
-        let focused = focus_line == Some(line + 1);
+        let focused = focus_line == Some(line.saturating_add(1));
         let row_bg = if focused { t.raised } else { t.surface };
         let mut spans_out = Vec::new();
         let number_style = Style::default().fg(if focused { t.text } else { t.muted });
@@ -133,12 +138,12 @@ fn highlight_lines_owned(
         }
         if gutter == full {
             spans_out.push(Span::styled(
-                format!("{:>full_digits$}{:NUMBER_GAP$}", line + 1, ""),
+                format!("{:>full_digits$}{:NUMBER_GAP$}", line.saturating_add(1), ""),
                 number_style,
             ));
-        } else if gutter == digits + 2 {
+        } else if gutter == numbered {
             spans_out.push(Span::styled(
-                format!("{:>digits$} ", line + 1),
+                format!("{:>digits$} ", line.saturating_add(1)),
                 number_style,
             ));
         }
@@ -154,13 +159,15 @@ fn highlight_lines_owned(
             else {
                 continue;
             };
-            let pos = start + placement.byte;
+            let pos = start.saturating_add(placement.byte);
             let mut style = Style::default().fg(t.text).bg(row_bg);
-            if let Some(span) = spans[first_span..]
+            if let Some(span) = spans
+                .get(first_span..)
+                .unwrap_or_default()
                 .iter()
                 .take_while(|span| span.start <= pos)
                 .filter(|span| pos < span.end)
-                .min_by_key(|span| span.end - span.start)
+                .min_by_key(|span| span.end.saturating_sub(span.start))
             {
                 style = style.patch(t.syntax(span));
             }

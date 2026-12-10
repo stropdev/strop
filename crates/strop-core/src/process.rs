@@ -251,4 +251,44 @@ mod tests {
         assert!(successful);
         assert_eq!(output, b"CLEANED");
     }
+
+    /// The group keeps the lease it was spawned with for as long as the process
+    /// is owned: the helper sees no EOF until the owner revokes it. A spawn that
+    /// dropped the lease would end the helper's lease at once. The owner runs on
+    /// its own thread and the test only waits for its answers, so a mutated
+    /// signalling or wait path fails in seconds instead of hanging the run.
+    #[test]
+    fn the_spawned_group_holds_its_lease_until_it_is_revoked() {
+        let (answers, answered) = mpsc::channel();
+        std::thread::spawn(move || {
+            let (token, _handle) = CancelToken::standalone();
+            let (lease, helper_side) = UnixStream::pair().unwrap();
+            let mut command = Command::new("/bin/sh");
+            command
+                .args(["-c", "exit 0"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            let mut process = OwnedProcess::spawn_leased(&mut command, &token, lease).unwrap();
+            let mut byte = [0u8; 1];
+            helper_side.set_nonblocking(true).unwrap();
+            let held = (&helper_side).read(&mut byte).map_err(|error| error.kind());
+            helper_side.set_nonblocking(false).unwrap();
+            helper_side
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            process.terminate().unwrap();
+            let revoked = (&helper_side).read(&mut byte).map_err(|error| error.kind());
+            answers.send((held, revoked)).unwrap();
+            let _ = process.wait();
+        });
+        let (held, revoked) = answered
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the owner answered");
+        assert_eq!(
+            held,
+            Err(io::ErrorKind::WouldBlock),
+            "the owned process still holds the lease"
+        );
+        assert_eq!(revoked, Ok(0), "revoking ends the lease");
+    }
 }
