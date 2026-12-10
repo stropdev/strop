@@ -35,7 +35,7 @@ struct Pending {
     mark: u64,
 }
 
-pub struct Client {
+pub(crate) struct Client {
     pty: LocalPty,
     token: CancelToken,
     vt: Vt,
@@ -95,7 +95,7 @@ impl Client {
         })
     }
 
-    pub fn phase(&self) -> &Phase {
+    pub(crate) fn phase(&self) -> &Phase {
         &self.phase
     }
 
@@ -218,7 +218,7 @@ impl Client {
 
     /// Consume a bounded turn: retained input, output chunks and input
     /// acknowledgments, then settlement.
-    pub fn poll(&mut self) -> Result<Option<Update>, Error> {
+    pub(crate) fn poll(&mut self) -> Result<Option<Update>, Error> {
         if !self.phase.live() {
             return Ok(None);
         }

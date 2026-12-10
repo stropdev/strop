@@ -1,0 +1,9 @@
+# Insert, leave insert mode, undo: the cells, the cursor and the message agree.
+#! file file "original\n"
+#! open file
+#! expect "original"
+resize 120 30
+keys iZ<Esc>
+frame
+keys u
+frame

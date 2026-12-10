@@ -32,6 +32,15 @@ struct Case {
     script: PathBuf,
 }
 
+/// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
+/// package`, #520); otherwise the cargo-built debug binary.
+fn strop_bin() -> std::path::PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
+}
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/acceptance")
 }
@@ -116,7 +125,7 @@ fn run(case: &Case) -> Result<String, String> {
     }
     let steps = base.join("steps.strop");
     std::fs::write(&steps, &script).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_strop"));
+    let mut command = Command::new(strop_bin());
     command
         .current_dir(&work)
         .env_clear()

@@ -146,8 +146,8 @@ impl Assembler {
         seq: u64,
         fields: Value,
     ) -> io::Result<Option<(u64, EventKind, Value)>> {
-        let chunk: ChunkBody =
-            serde_json::from_value(fields).map_err(|_| io::Error::other("invalid chunk record"))?;
+        let chunk: ChunkBody = serde_json::from_value(fields)
+            .map_err(|error| io::Error::other(format!("invalid chunk record: {error}")))?;
         if chunk.chunks == 0 || chunk.total > MAX_VALUE_BYTES {
             return Err(io::Error::other("chunk declares impossible bounds"));
         }
@@ -202,8 +202,9 @@ impl Assembler {
         if digest != open.digest {
             return Err(io::Error::other("chunk digest mismatch"));
         }
-        let value = serde_json::from_str(&open.data)
-            .map_err(|_| io::Error::other("assembled value does not decode"))?;
+        let value = serde_json::from_str(&open.data).map_err(|error| {
+            io::Error::other(format!("assembled value does not decode: {error}"))
+        })?;
         let assembled = (open.seq, open.event, value);
         self.seen.insert(chunk.capture);
         self.open = None;
@@ -443,15 +444,6 @@ mod tests {
         // Claiming complete over an open run is corruption, not a cap.
         let error = visited(&trace(lines, true)).0.unwrap_err();
         assert!(error.to_string().contains("abandon"));
-    }
-
-    #[test]
-    fn chunk_records_require_schema_three() {
-        // A homogeneous schema-2 file containing a chunk record: schema 2
-        // predates chunking, so this is corruption, not compatibility.
-        let text = valid(true).replace("\"schema_version\":3", "\"schema_version\":2");
-        let error = visited(&text).0.unwrap_err();
-        assert!(error.to_string().contains("schema"));
     }
 
     #[test]

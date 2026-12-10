@@ -52,8 +52,6 @@ pub struct GitContext {
     pub repo: RepoTarget,
     pub head_sha: Option<String>,
     pub head_branch: Option<String>,
-    /// (name, url) pairs; permalink selection is a pure fold over them.
-    pub remotes: Vec<(String, String)>,
 }
 
 impl GitContext {
@@ -94,7 +92,7 @@ impl Repo {
     }
 
     /// Remotes as (name, url) pairs — libgit2 config, no spawn.
-    pub fn remotes(&self) -> Vec<(String, String)> {
+    pub(crate) fn remotes(&self) -> Vec<(String, String)> {
         let Ok(remotes) = self.inner.remotes() else {
             return vec![];
         };
@@ -111,8 +109,8 @@ impl Repo {
             .collect()
     }
 
-    /// HEAD's full SHA (permalink base — branch always resolves to SHA).
-    pub fn head_sha(&self) -> Option<String> {
+    /// HEAD's full SHA (branch always resolves to SHA).
+    pub(crate) fn head_sha(&self) -> Option<String> {
         Some(
             self.inner
                 .head()
@@ -125,7 +123,7 @@ impl Repo {
     }
 
     /// Current branch (short name; detached HEAD gives the sha prefix).
-    pub fn head_branch(&self) -> Option<String> {
+    pub(crate) fn head_branch(&self) -> Option<String> {
         self.inner
             .head()
             .ok()
@@ -142,7 +140,6 @@ impl Repo {
             },
             head_sha: self.head_sha(),
             head_branch: self.head_branch(),
-            remotes: self.remotes(),
         }
     }
 
@@ -160,13 +157,13 @@ impl Repo {
         .map_err(|error| GitError::Native(format!("resolve directory {parent:?}: {error}")))?;
         let rel = directory
             .strip_prefix(&self.workdir)
-            .map_err(|_| GitError::OutsideWorkdir)?;
+            .map_err(|_source| GitError::OutsideWorkdir)?;
         Ok(rel.join(name))
     }
 
     /// HEAD's content for `path`, if tracked.
     /// HEAD's blob bytes for a repo-relative path (typed, not lossy).
-    pub fn head_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
+    pub(crate) fn head_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
         let commit = self.inner.head().ok()?.peel_to_commit().ok()?;
         let tree = commit.tree().ok()?;
         let entry = tree.get_path(rel).ok()?;
@@ -203,7 +200,7 @@ impl Repo {
     }
 
     #[cfg(test)]
-    pub fn head_content(&self, path: &Path) -> Option<String> {
+    pub(crate) fn head_content(&self, path: &Path) -> Option<String> {
         self.head_content_res(&self.rel_path(path).ok()?)
             .ok()
             .flatten()

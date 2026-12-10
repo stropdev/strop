@@ -2,8 +2,7 @@
 //! changed files (the log is `log.rs`). Reads run through [`GitExec`] — local `git` or bounded remote
 //! `git` over the shared execution boundary (0036 RW8) — with one argv
 //! builder and one structured parser per query, so both backends admit
-//! exactly the same machine formats. Permalinks and remote
-//! normalization live in `permalink`/`ssh` (0033 finding 1).
+//! exactly the same machine formats.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -284,7 +283,7 @@ fn parse_summary(bytes: &[u8]) -> Result<CommitSummary, String> {
     let author = next()?.to_string();
     let time = next()?
         .parse()
-        .map_err(|_| "git show: malformed author date".to_string())?;
+        .map_err(|_source| "git show: malformed author date".to_string())?;
     let subject = next()?.to_string();
     let body = next()?.trim_end().to_string();
     Ok(CommitSummary {

@@ -119,7 +119,6 @@ impl Editor {
             })
         });
         json!({
-            "enabled": self.config.completion.enabled,
             "auto_popup": self.config.completion.auto_popup,
             "settings_generation": self.completion.settings_generation,
             "worker": match self.completion.worker {
@@ -139,7 +138,7 @@ impl Editor {
 }
 
 impl<'a> CompletionMenu<'a> {
-    pub fn anchor_byte(&self) -> usize {
+    pub(crate) fn anchor_byte(&self) -> usize {
         self.session
             .query
             .context
@@ -210,7 +209,7 @@ impl<'a> CompletionMenu<'a> {
                 words.truncated || words.coverage == super::words::IndexCoverage::Limited
             })
     }
-    pub fn action_status(&self) -> Option<&'static str> {
+    pub(crate) fn action_status(&self) -> Option<&'static str> {
         match &self.session.acceptance {
             Acceptance::Resolving { .. } => return Some("resolving required edits"),
             Acceptance::Preparing { preview: true, .. } => {

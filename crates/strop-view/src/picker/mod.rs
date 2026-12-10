@@ -13,13 +13,13 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::Frame;
 
-use crate::editor::Editor;
-
 #[cfg(test)]
 mod covered_tests;
 mod hints;
 mod preview;
 mod rows;
+#[cfg(test)]
+mod value_tests;
 mod window;
 #[cfg(test)]
 mod workspace_tests;
@@ -101,21 +101,20 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
 
 /// The rows a picker of `kind` clears over `area` before its card.
 pub(super) fn cleared(area: Rect, kind: strop_picker::Kind) -> Option<Rect> {
-    strop_engine::editor::prepare::picker_cleared(super::to_cells(area), kind)
-        .map(super::from_cells)
+    strop_paint::geometry::picker_cleared(super::to_cells(area), kind).map(super::from_cells)
 }
 
 pub(crate) fn render_picker(
-    editor: &Editor,
+    view: &strop_paint::View<'_>,
     t: &Tokens,
     frame: &mut Frame,
     placed: &mut Option<(u16, u16)>,
 ) {
-    let Some(glue) = editor.picker() else {
+    let Some(glue) = view.picker.as_ref() else {
         return;
     };
     let area = frame.area();
-    let p = &glue.picker;
+    let p = glue.picker;
     let kind = p.kind;
     dim_backdrop(t, frame, area);
     if let Some(above) = cleared(area, kind) {
@@ -125,19 +124,19 @@ pub(crate) fn render_picker(
         frame.render_widget(Clear, above);
         frame.render_widget(Block::default().style(Style::default().bg(t.base)), above);
     }
-    let streaming = p.streaming || glue.rank_pending.is_some();
+    let streaming = glue.streaming;
     let search_mode = kind == strop_picker::Kind::Search;
     let replace_mode = search_mode && p.replacement_visible;
 
     // Search, files and symbols own one stable near-full-frame workspace;
     // the smaller floating card remains for transient pickers.
-    let card = super::from_cells(strop_engine::editor::prepare::picker_card(
+    let card = super::from_cells(strop_paint::geometry::picker_card(
         super::to_cells(area),
         kind,
     ));
     let note = count_note(p, streaming);
     let note = strop_core::layout::printable_text(&note);
-    let hints = hints::for_picker(editor, glue, card.width);
+    let hints = hints::for_picker(glue, card.width);
     let title = kind.title().trim();
     Card::new(title)
         .note(Some(&note))
@@ -146,12 +145,10 @@ pub(crate) fn render_picker(
     // The engine's inner geometry — 1-cell border + 1-cell padding (0001
     // §4: floating panes breathe) — is the card primitive's too; paint
     // reads the engine's so it agrees with preparation to the cell.
-    let inner = super::from_cells(strop_engine::editor::prepare::picker_inner(
-        super::to_cells(card),
-    ));
+    let inner = super::from_cells(strop_paint::geometry::picker_inner(super::to_cells(card)));
 
     // input row(s) + content split; replace mode adds a second field
-    let input_h = strop_engine::editor::prepare::picker_input_height(kind, p.replacement_visible);
+    let input_h = strop_paint::geometry::picker_input_height(kind, p.replacement_visible);
     // A tiny terminal spends its last row on the active editor, not results.
     // Do not rewrite the retained viewport while it cannot be displayed.
     if inner.height < input_h + 1 {
@@ -182,7 +179,7 @@ pub(crate) fn render_picker(
     }
     let (field_area, content_area) = {
         let (fields, content) =
-            strop_engine::editor::prepare::picker_field_split(super::to_cells(inner), input_h);
+            strop_paint::geometry::picker_field_split(super::to_cells(inner), input_h);
         (super::from_cells(fields), super::from_cells(content))
     };
     let glyph = if p.input_normal() { "▮" } else { "❯" };
@@ -206,7 +203,7 @@ pub(crate) fn render_picker(
         search_active,
         field_area.width,
         if query_roles {
-            glue.query_highlights.as_slice()
+            glue.query_highlights
         } else {
             &[]
         },
@@ -239,7 +236,7 @@ pub(crate) fn render_picker(
         height: 1,
         ..field_area
     };
-    let diagnosed = glue.query_diagnosed();
+    let diagnosed = glue.query_diagnosed;
     if status_y >= content_area.y {
         // no room under the field
     } else if let (true, Some((column, width)), Some(message)) =
@@ -252,7 +249,7 @@ pub(crate) fn render_picker(
             status_area,
         );
     } else if summary_roles && !glue.status_row.is_empty() {
-        let status = strop_core::layout::printable_text(&glue.status_row);
+        let status = strop_core::layout::printable_text(glue.status_row);
         frame.render_widget(
             Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
             status_area,
@@ -268,7 +265,7 @@ pub(crate) fn render_picker(
     // 0050 §8: preparation commits one content-aware split for the list,
     // reveal clamp, preview admission and this paint. Narrow and tiny
     // fallbacks are already expressed by that snapshot.
-    let prepared = editor.prepared_view().picker;
+    let prepared = glue.prepared;
     debug_assert!(prepared.is_some(), "open picker has prepared geometry");
     let Some(prepared) = prepared else { return };
     let (results, preview_area) = match (prepared.results, prepared.preview) {
@@ -334,15 +331,14 @@ pub(crate) fn render_picker(
             width: results.width.saturating_sub(1),
             ..results
         };
-        let replacer = editor.search_replacer();
         render_results(
             frame,
             t,
             text_area,
             p,
-            replacer.as_ref(),
-            editor.cwd(),
-            &|path| editor.tab_width_for_location(path),
+            glue.replacer.as_ref(),
+            glue.cwd,
+            &|path| glue.tab_widths.of(path),
         );
     }
     // thumb-only results scrollbar (rule 4): nothing when the list fits
@@ -356,7 +352,7 @@ pub(crate) fn render_picker(
         cell.set_fg(t.muted);
     }
     if let Some((area, id)) = theme_detail {
-        let applied = id == editor.theme();
+        let applied = id == glue.applied_theme;
         let mut heading = vec![Span::styled(
             id.name(),
             Style::default().fg(t.text).add_modifier(Modifier::BOLD),
@@ -378,7 +374,7 @@ pub(crate) fn render_picker(
         );
     }
     if let Some(preview_area) = preview_area {
-        preview::render_preview(editor, t, frame, preview_area);
+        preview::render_preview(glue.preview.as_ref(), t, frame, preview_area);
     }
     // Manual suggestions own focus without resizing the underlying card.
     if let Some(list) = &glue.suggestions {

@@ -9,6 +9,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
+/// package`, #520); otherwise the cargo-built debug binary.
+pub(crate) fn strop_binary() -> std::path::PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
+}
+
 pub(crate) struct Tui {
     pub(crate) child: Child,
     pub(crate) master: File,
@@ -18,12 +27,7 @@ pub(crate) struct Tui {
 }
 impl Tui {
     pub(crate) fn start(directory: &std::path::Path, trace: &std::path::Path) -> Self {
-        Self::spawn(
-            directory,
-            trace,
-            std::path::Path::new(env!("CARGO_BIN_EXE_strop")),
-            true,
-        )
+        Self::spawn(directory, trace, &strop_binary(), true)
     }
 
     pub(crate) fn spawn(
@@ -49,6 +53,19 @@ impl Tui {
         capture: bool,
         home: &std::path::Path,
         path: &std::ffi::OsStr,
+    ) -> Self {
+        Self::spawn_with_args(directory, trace, binary, capture, home, path, &[])
+    }
+
+    /// `spawn_with_env` that also passes `args` to the editor (a file to open).
+    pub(crate) fn spawn_with_args(
+        directory: &std::path::Path,
+        trace: &std::path::Path,
+        binary: &std::path::Path,
+        capture: bool,
+        home: &std::path::Path,
+        path: &std::ffi::OsStr,
+        args: &[&str],
     ) -> Self {
         let (mut master, mut slave) = (-1, -1);
         let mut size = std::mem::MaybeUninit::new(libc::winsize {
@@ -104,10 +121,10 @@ impl Tui {
             .stderr(Stdio::from(slave));
         if capture {
             command
-                .args(["--log-file"])
-                .arg(trace)
+                .arg(format!("--log={}", trace.display()))
                 .arg("--log-terminal-content");
         }
+        command.args(args);
         // SAFETY: pre_exec performs only async-signal-safe session/tty syscalls;
         // stdin is the child-owned duplicate of this test's PTY slave.
         unsafe {

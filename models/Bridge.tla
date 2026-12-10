@@ -255,6 +255,17 @@ SrvRead ==
                    prevSent, lastPainted, ssize, paints, outbox, sbyes, safter, clientV,
                    c2sOpen, s2c, s2cOpen, srvGone, cliGone>>
 
+\* The reader is not joined: while the loop closes it still sees the client end its input,
+\* which the log shows after the server's Bye (the client closes its pipe once it has read it).
+SrvReadEofLate ==
+    /\ sph \in {"closing", "draining", "exit"} /\ rst = "read"
+    /\ c2s = <<>> /\ ~c2sOpen
+    /\ last' = Ev("recv", "Eof", 0)
+    /\ rst' = "stopped"
+    /\ UNCHANGED <<sh, sph, sagr, rkind, rerr, inq, ackSlot, quit, acked, flight, pending, full,
+                   sseq, aseq, lastSent, prevSent, lastPainted, ssize, paints, clip, deliv, outbox,
+                   sbyes, safter, clientV, pipeV, c2s, c2sOpen, s2c, s2cOpen, srvGone, cliGone>>
+
 \* After the end of the client's input the reader tells the loop to quit, behind accepted input.
 SrvReadPushQuit ==
     /\ sph = "run" /\ rst = "push" /\ Len(inq) < InCap
@@ -318,6 +329,9 @@ SrvPop ==
     /\ LET e == Head(inq) IN
        \/ /\ e.e = "Input"
           /\ UNCHANGED <<quit, sph, ssize, full, pending, lastPainted>>
+       \/ /\ e.e = "Input"                 \* a typed command quits the editor (:q!)
+          /\ quit' = TRUE /\ sph' = "closing"
+          /\ UNCHANGED <<ssize, full, pending, lastPainted>>
        \/ /\ e.e = "Resize"
           /\ ssize' = e.size /\ full' = (Mut # "ResizeNotFull")
           /\ \E g \in GridsOf(e.size, FVals) : pending' = g /\ lastPainted' = Painted(g)
@@ -330,6 +344,16 @@ SrvPop ==
     /\ last' = NoEv
     /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, ackSlot, acked, flight, sseq, aseq, lastSent,
                    prevSent, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV>>
+
+\* Trace validation only: the log does not show what an Input did, so the editor may quit on
+\* its own after one (the Input branch of SrvPop does this when the model reads inputs).
+SrvEditorQuit ==
+    /\ Tracing /\ LoopGo
+    /\ quit' = TRUE /\ sph' = "closing"
+    /\ last' = NoEv
+    /\ UNCHANGED <<sh, sagr, rkind, rst, rerr, inq, ackSlot, acked, flight, sseq, aseq, lastSent,
+                   prevSent, paints, clip, deliv, outbox, sbyes, safter, clientV, pipeV, ssize,
+                   full, pending, lastPainted>>
 
 \* Frames::next_frame: at most one in flight; the base is the ACKNOWLEDGED grid.
 FrameFrom(g, base, caps) ==
@@ -582,8 +606,8 @@ Quiet == /\ \/ /\ c2s = <<>> /\ s2c = <<>> /\ outbox = <<>> /\ cout = <<>> /\ in
 
 Next ==
     \/ SrvHello \/ SrvHandshake \/ SrvRefuse \/ SrvRefuseBroken \/ SrvExit
-    \/ SrvRead \/ SrvReadPushQuit
-    \/ SrvAck \/ SrvAnnounce \/ SrvPaint \/ SrvPop \/ SrvSendFrame
+    \/ SrvRead \/ SrvReadPushQuit \/ SrvReadEofLate
+    \/ SrvAck \/ SrvAnnounce \/ SrvPaint \/ SrvPop \/ SrvEditorQuit \/ SrvSendFrame
     \/ ClipRequest \/ ClipTimeout
     \/ SrvFinish \/ SrvFinishAgain \/ SrvWrite \/ SrvWriteBroken \/ SrvDrained \/ SrvDrainTimeout
     \/ CliHello \/ CliWrite \/ CliRecv \/ CliAnswer \/ CliInput \/ CliResize \/ CliClose

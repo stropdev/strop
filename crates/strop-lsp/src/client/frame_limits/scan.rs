@@ -74,11 +74,11 @@ impl Default for Scan {
 impl Scan {
     /// `{ [ , :` outside strings: each one is a node or a separator the
     /// decoder allocates for.
-    pub fn tokens(&self) -> usize {
+    pub(crate) fn tokens(&self) -> usize {
         self.tokens
     }
 
-    pub fn push(&mut self, bytes: &[u8]) {
+    pub(crate) fn push(&mut self, bytes: &[u8]) {
         for &byte in bytes {
             self.byte(byte);
         }
@@ -179,7 +179,7 @@ impl Scan {
     }
 
     /// The frame's shape, once its last byte has been scanned.
-    pub fn shape(&self) -> Shape {
+    pub(crate) fn shape(&self) -> Shape {
         match (self.object, self.has_id, self.has_method) {
             (true, false, true) => Shape::Notification,
             (true, true, false) if self.id.len() <= MAX_ID_BYTES => {

@@ -6,10 +6,10 @@ your machine. Nothing is installed on the host.
 ```sh
 strop ssh://devbox/etc/
 strop +120 ssh://user@devbox/var/log/app.log
-strop remote "ssh://user@devbox:2222/~/project/src/lib.rs"
+strop "ssh://user@devbox:2222/~/project/src/lib.rs"
 ```
 
-`strop remote URL` is described in [cli.md](cli.md). `-R` opens
+Remote locations are described in [cli.md](cli.md). `-R` opens
 read-only, as for a local file.
 
 ## Connecting

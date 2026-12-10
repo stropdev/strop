@@ -161,15 +161,11 @@ fn ex_completion_updates_the_same_caret_used_by_later_typing() {
 }
 
 #[test]
-fn clipboard_yank_uses_counted_operator_state_and_backspace_cancels_it() {
+fn plus_register_yank_takes_a_count() {
     let mut e = Editor::new(Buffer::from_text("hello world again\n"));
-    e.feed_text("2 yw");
+    e.feed_text("\"+2yw");
     assert_eq!(e.register(Some('+')).text, "hello world ");
     assert!(e.clipboard_write.is_some());
-    let mut e = Editor::new(Buffer::from_text("hello world\n"));
-    e.feed_text(" y<bs>x");
-    assert_eq!(e.buf().text().to_string(), "ello world\n");
-    assert!(e.register(Some('+')).text.is_empty());
 }
 
 #[test]

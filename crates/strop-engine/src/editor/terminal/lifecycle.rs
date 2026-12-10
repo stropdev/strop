@@ -191,7 +191,7 @@ impl Editor {
         }
     }
 
-    pub fn handle_terminal_update(&mut self, session: SessionId) {
+    pub(crate) fn handle_terminal_update(&mut self, session: SessionId) {
         if !self.terminals.entries.contains_key(&session) {
             return;
         }
@@ -369,7 +369,12 @@ impl Editor {
         }
     }
 
-    pub fn prepare_terminal_geometry(&mut self, document: DocumentId, columns: u16, rows: u16) {
+    pub(crate) fn prepare_terminal_geometry(
+        &mut self,
+        document: DocumentId,
+        columns: u16,
+        rows: u16,
+    ) {
         if self.current() != document || !self.terminal_input_active() || columns == 0 || rows == 0
         {
             return;

@@ -87,7 +87,6 @@ fn reads_never_run_the_repository_configured_programs() {
                 max: 10,
                 file,
                 range,
-                graph: None,
             };
             read_history(&read, |_| {}).unwrap();
         }

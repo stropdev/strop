@@ -30,7 +30,7 @@ fn review_tab_glyph_and_caret_use_same_layout() {
 #[test]
 fn extra_cursors_render_without_panicking() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
-    e.feed_text(" c");
+    e.fixture_add_cursor_below();
     let frame = crate::frame_string(&mut e, 40, 10).unwrap();
     assert!(frame.contains("one") && frame.contains("two"));
 }
@@ -105,7 +105,12 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     // viewport mutation, no selection/history effect.
     terminal
         .draw(|f| {
-            crate::render(&e, &mut Default::default(), f);
+            crate::render(
+                &e,
+                &strop_engine::editor::paint_view::view(&e),
+                &mut Default::default(),
+                f,
+            );
         })
         .unwrap();
     assert_eq!(e.admission_probe(), admitted);
@@ -196,14 +201,10 @@ fn blame_gutter_refuses_unsaved_shifted_lines() {
     assert!(!frame.contains(&sha), "{frame}");
 }
 
-/// Golden shape: the blame column renders per line; the commit
-/// sidebar renders beside the delta with the current file marked.
+/// Golden shape: the blame column renders per line.
 #[test]
-fn gutters_and_sidebar_render() {
-    use strop_engine::editor::test_support::git::{
-        fixture, git_out, multi_file_fixture, pump, pump_ready, settle,
-    };
-    use strop_engine::editor::Surface;
+fn blame_gutter_renders() {
+    use strop_engine::editor::test_support::git::{fixture, git_out, pump_ready, settle};
 
     let (dir, mut e) = fixture();
     let root = dir.path().to_path_buf();
@@ -220,34 +221,6 @@ fn gutters_and_sidebar_render() {
         frame.contains("fn a() {}"),
         "content still renders right of the gutter: {frame}"
     );
-
-    let (_d, mut e) = multi_file_fixture();
-    e.open_log(false);
-    pump(&mut e);
-    e.feed(Key::Enter);
-    settle(&mut e, |e| {
-        matches!(e.surface(), Some(Surface::ChangedFiles { .. }))
-    });
-    e.feed(Key::Enter); // the view opens on a.rs → its delta
-    settle(&mut e, |e| {
-        matches!(
-            e.surface(),
-            Some(Surface::Diff {
-                commit: Some(_),
-                ..
-            })
-        )
-    });
-    let frame = crate::frame_string(&mut e, 100, 12).unwrap();
-    assert!(frame.contains("▌a.rs"), "current file marked: {frame}");
-    assert!(frame.contains(" b.rs"), "sibling files listed: {frame}");
-    e.feed_text("]f");
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "b.rs"),
-    );
-    let frame = crate::frame_string(&mut e, 100, 12).unwrap();
-    assert!(frame.contains("▌b.rs"), "marker follows ]f: {frame}");
 }
 
 /// A remote file's search, yank, edit and readonly commands use the real
@@ -264,7 +237,7 @@ fn remote_search_yank_edit_and_readonly_commands_use_the_real_buffer() {
     assert_eq!(editor.register(None).text, "needle detail\n");
     editor.feed_text("dd");
     assert_eq!(editor.buf().text(), "first\nlast\n");
-    editor.feed_text(":set ro<cr>");
+    editor.feed_text(":view<cr>");
     assert!(editor.buf().readonly);
     editor.feed_text("u");
     assert_eq!(
@@ -536,4 +509,70 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
     let restored = crate::frame_string(&mut editor, 140, 40).unwrap();
     assert!(restored.contains("replacement"), "{restored}");
     assert_eq!(editor.picker().unwrap().picker.selected, 20);
+}
+
+/// The frame's focus facts decide the layer bounds and the caret from a
+/// hand-built `View`: no `Editor` is built.
+#[test]
+fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::Terminal;
+    use strop_paint::{Cards, Focus, PaneLayout, TabLine, View};
+    use strop_paint::{CellRect, ViewGeometry};
+    let cell = |x, y, width, height| CellRect {
+        x,
+        y,
+        width,
+        height,
+    };
+    let layout = PaneLayout {
+        active: 1,
+        panes: vec![cell(0, 1, 10, 8), cell(11, 1, 9, 8)],
+        dividers: vec![cell(10, 1, 1, 8)],
+    };
+    let area = Rect::new(0, 0, 20, 10);
+    assert_eq!(
+        crate::buffer::active_area(&layout, area),
+        Rect::new(11, 1, 9, 8)
+    );
+    assert_eq!(
+        crate::buffer::layer_bounds(&layout, area),
+        Rect::new(0, 0, 20, 9)
+    );
+    assert_eq!(
+        crate::buffer::active_area(&PaneLayout::default(), area),
+        Rect::new(0, 0, 0, 0)
+    );
+    let view = View {
+        tab_line: TabLine::default(),
+        status: None,
+        cmdline: None,
+        echo: None,
+        caret: Some((3, 2)),
+        cards: Cards::default(),
+        which_key: None,
+        completion: None,
+        focus: Focus {
+            geometry: ViewGeometry {
+                columns: 20,
+                rows: 10,
+            },
+            theme: strop_core::theme::ThemeId::Hone,
+            terminal_input: false,
+            picker: None,
+            layout,
+        },
+        has_panes: true,
+        picker: None,
+    };
+    let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
+    let mut cursor = None;
+    let mut at = None;
+    terminal
+        .draw(|frame| at = crate::place_buffer_cursor(&view, frame, &mut cursor))
+        .unwrap();
+    assert_eq!(at, Some((3, 2)));
+    // the native cursor goes where the caret cell is
+    assert_eq!(cursor, Some((3, 2)));
 }

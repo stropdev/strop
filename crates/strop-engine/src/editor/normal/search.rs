@@ -199,7 +199,7 @@ impl Editor {
 
     /// The active query's identity. Painting consumes its revision-matched
     /// worker summary; only grammatical test oracles enumerate all matches.
-    pub fn current_search_query(
+    pub(crate) fn current_search_query(
         &self,
     ) -> Result<Option<grammar::CompiledQuery>, grammar::QueryError> {
         if self.search_pattern().is_some() {

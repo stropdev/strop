@@ -1,9 +1,0 @@
-─── state {"active_pane":0,"active_tab":0,"cmdline":"","col":1,"cursor":0,"dirty":false,"dirty_buffers":0,"extra_cursors":[4],"layout":1,"line":1,"message":"2 cursors","mode":"NORMAL","panes":1,"picker":false,"picker_input":null,"picker_items":null,"picker_streaming":null,"register":"","registers":{"-":"","0":"","1":"","2":"","a":"","b":""},"selections":[{"anchor":0,"head":0},{"anchor":4,"head":4}],"tabs":[1],"terminal":null}
-─── text "one!\ntwo!\nthree\n"
-─── frame 30×6
-   1  one!                    
-   2  two!                    
-   3  three                   
-~                             
-~                             
-  NORMAL    [scra… ● 2×  1:4  

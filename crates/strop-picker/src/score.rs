@@ -28,7 +28,7 @@ thread_local! {
 
 /// Score with a caller-held matcher (the picker reuses one per refilter
 /// pass — a fresh Matcher per row would dominate the cost).
-pub fn fuzzy_with(
+pub(crate) fn fuzzy_with(
     matcher: &mut nucleo_matcher::Matcher,
     query: &str,
     text: &str,

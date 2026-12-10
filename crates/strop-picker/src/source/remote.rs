@@ -94,7 +94,7 @@ fn search(
             let relative = location
                 .path
                 .strip_prefix(&root.path)
-                .map_err(|_| "rg listed a file outside the scope")?;
+                .map_err(|error| format!("rg listed a file outside the scope: {error}"))?;
             if !selection.allows(&super::display_path(relative)) {
                 return Ok(());
             }

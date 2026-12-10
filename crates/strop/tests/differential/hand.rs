@@ -140,6 +140,12 @@ pub const CASES: &[Case] = &[
     ("gv after an edit inside", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVjj<esc>3GddggjgvD"),
     ("gi after a line is added above", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GAZ<esc>ggyyPgggiQ<esc>"),
     ("gi after an edit below", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GAZ<esc>GddgggiQ<esc>"),
+    // a line inserted at the row of the remembered place pushes that line down
+    ("gv after a line is put at its first row", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVj<esc>2GyyPgvd"),
+    ("gv after a line is put at its last row", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "2GVj<esc>3GyyPgvd"),
+    ("gv after a line is opened above its first row", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "3GVj<esc>3GOnew<esc>gvd"),
+    ("gi after a line is put at its row", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GAZ<esc>4GyyPgggiQ<esc>"),
+    ("gi after a line is opened above its row", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\n", "4GAZ<esc>4GOnew<esc>gggiQ<esc>"),
     // Ctrl-O from Insert: the caret may rest past the last character
     ("insert ctrl-o dollar", "hello\n", "i<c-o>$X<esc>"),
     ("insert ctrl-o dollar on a longer line", "hello world\nnext\n", "wi<c-o>$X<esc>"),

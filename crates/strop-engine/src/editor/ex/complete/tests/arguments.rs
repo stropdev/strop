@@ -10,10 +10,7 @@ fn words_open_on_tab_and_refilter_as_you_type() {
     e.feed_text(":set ");
     assert!(e.cmdline_menu().is_none(), "arguments wait for Tab");
     e.feed_text("<c-d>");
-    assert_eq!(
-        menu(&e),
-        ["readonly", "noreadonly", "ro", "noro", "mouse=a", "mouse="]
-    );
+    assert_eq!(menu(&e), ["noreadonly", "noro", "mouse=a", "mouse="]);
     e.feed_text("n");
     assert_eq!(menu(&e)[..2], ["noreadonly", "noro"]);
     e.feed_text("<tab>");

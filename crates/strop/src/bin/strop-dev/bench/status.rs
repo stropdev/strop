@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
-use super::history::git;
+use super::git::git;
 use super::{Drive, Fixture, Op, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
@@ -51,9 +51,9 @@ fn tree() -> Vec<u8> {
 
 /// Whether the open status buffer holds a snapshot with its counts.
 fn counted(editor: &Editor) -> bool {
-    editor.status_view().is_some_and(|view| {
-        view.loaded && view.stats.len() == view.tree.entries.len() && !editor.async_pending()
-    })
+    editor
+        .status_view()
+        .is_some_and(|view| view.loaded && view.stats.len() == view.tree.entries.len())
 }
 
 /// One `Space g g` to the counted list, then the buffer is closed.
@@ -64,13 +64,14 @@ fn press(drive: &mut Drive) -> io::Result<(Duration, usize)> {
         drive.key(key)?;
     }
     drive.wait_until(SETTLE, counted)?;
+    drive.settle(SETTLE)?;
     let took = started.elapsed();
     let rows = drive
-        .editor
+        .editor_mut()
         .status_view()
         .map_or(0, |view| view.tree.entries.len());
     drive.key(Key::Char('q'))?;
-    if drive.editor.status_view().is_some() {
+    if drive.editor_mut().status_view().is_some() {
         return Err(io::Error::other("the status buffer did not close"));
     }
     Ok((took, rows))
@@ -112,7 +113,7 @@ pub(super) fn open(repo: &Path) -> io::Result<Drive> {
     editor.set_state_dir(None);
     let mut drive = Drive::new(editor, 120, 40)?;
     drive
-        .editor
+        .editor_mut()
         .request_open(repo.join(path(0)), OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
     drive.wait_until(SETTLE, |editor| editor.git().is_some())?;

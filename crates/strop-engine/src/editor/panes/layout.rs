@@ -10,7 +10,7 @@
 
 use strop_kernel::layout::{self as kernel, Span};
 
-use crate::editor::prepare::CellRect;
+use strop_paint::CellRect;
 
 /// The direction a split lays its children out in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -75,7 +75,7 @@ impl Layout {
     }
 
     /// Every split has two or more children, none with its parent's axis.
-    pub fn well_formed(&self) -> bool {
+    pub(crate) fn well_formed(&self) -> bool {
         fn node(layout: &Layout, parent: Option<Axis>) -> bool {
             match layout {
                 Layout::Leaf => true,
@@ -288,7 +288,7 @@ fn child_frame(frame: CellRect, axis: Axis, span: Span) -> CellRect {
 }
 
 /// The fewest cells the tree needs: `(columns, rows above the modeline)`.
-pub fn minimum(layout: &Layout) -> (usize, usize) {
+pub(crate) fn minimum(layout: &Layout) -> (usize, usize) {
     (
         kernel::minimum(layout.tracks(Axis::Row), 1, 1),
         kernel::minimum(layout.tracks(Axis::Column), STACKED_UNIT, 0),

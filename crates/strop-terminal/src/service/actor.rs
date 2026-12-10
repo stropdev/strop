@@ -37,7 +37,7 @@ pub(super) struct Start {
     pub budget: Arc<Budget>,
 }
 impl Start {
-    pub fn run(self, token: CancelToken) -> Update {
+    pub(crate) fn run(self, token: CancelToken) -> Update {
         if token.is_cancelled() {
             return empty_update(
                 self.session,

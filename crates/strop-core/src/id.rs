@@ -420,4 +420,76 @@ mod tests {
         assert_eq!(after.index(), 2, "retirement is part of the seed");
         assert_eq!(rebuilt.get(live).map(String::as_str), Some("live"));
     }
+
+    #[test]
+    fn capacity_counts_reusable_slots_and_the_index_space_left() {
+        let mut a: Arena<DocumentKind, u8> = Arena::default();
+        assert_eq!(a.insert_capacity(), u64::from(u32::MAX));
+        let one = a.try_insert(1).unwrap();
+        a.try_insert(2).unwrap();
+        assert_eq!(a.insert_capacity(), u64::from(u32::MAX) - 2);
+        a.remove(one);
+        // the freed slot is reusable again
+        assert_eq!(a.insert_capacity(), u64::from(u32::MAX) - 2 + 1);
+        // a slot already at the last generation is retired, not reusable
+        a.slots[one.index as usize].generation = u32::MAX;
+        assert_eq!(a.insert_capacity(), u64::from(u32::MAX) - 2);
+        a.slots[one.index as usize].generation = u32::MAX - 1;
+        assert_eq!(a.insert_capacity(), u64::from(u32::MAX) - 2 + 1);
+    }
+
+    #[test]
+    fn values_are_reached_mutably_by_id_and_in_bulk() {
+        let mut a: Arena<DocumentKind, u32> = Arena::default();
+        assert!(a.is_empty());
+        let one = a.try_insert(10).unwrap();
+        let two = a.try_insert(20).unwrap();
+        assert!(!a.is_empty());
+        *a.get_mut(one).unwrap() += 1;
+        assert_eq!(a.get(one), Some(&11));
+        a.remove(two);
+        assert!(a.get_mut(two).is_none());
+        let stale = Id::<DocumentKind> {
+            generation: one.generation + 1,
+            ..one
+        };
+        assert!(a.get_mut(stale).is_none());
+        let three = a.try_insert(30).unwrap();
+        assert!(
+            a.get_mut(two).is_none(),
+            "the reused slot is another generation"
+        );
+        for value in a.values_mut() {
+            *value *= 2;
+        }
+        let listed: Vec<_> = a.iter().map(|(id, v)| (id, *v)).collect();
+        assert_eq!(listed, vec![(one, 22), (three, 60)]);
+        assert_eq!(a.iter().count(), 2);
+    }
+
+    #[test]
+    fn clearing_drops_every_value_and_old_ids_stay_dead() {
+        let mut a: Arena<DocumentKind, u32> = Arena::default();
+        let one = a.try_insert(1).unwrap();
+        let two = a.try_insert(2).unwrap();
+        a.clear();
+        assert!(a.is_empty());
+        assert_eq!(a.len(), 0);
+        assert!(a.get(one).is_none() && a.get(two).is_none());
+        assert_eq!(a.iter().count(), 0);
+        let reused = a.try_insert(3).unwrap();
+        assert!(a.get(one).is_none() && a.get(two).is_none());
+        assert_eq!(a.get(reused), Some(&3));
+        assert_eq!(a.len(), 1);
+    }
+
+    #[test]
+    fn a_buffer_revision_converts_prints_and_reads_back() {
+        let revision = BufferRevision::from(7);
+        assert_eq!(revision.get(), 7);
+        assert_eq!(revision, BufferRevision::new(7));
+        assert_ne!(revision, BufferRevision::default());
+        assert_eq!(revision.to_string(), "7");
+        assert_eq!(BufferRevision::new(0).get(), 0);
+    }
 }

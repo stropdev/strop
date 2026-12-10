@@ -76,7 +76,7 @@ impl Default for Limits {
 
 impl Limits {
     /// Hard bounds only — there is no CLI knob that lifts them.
-    pub fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         self.bytes >= TERMINAL_RESERVE * 2
             && self.bytes <= MAX_CAPTURE_BYTES
             && self.events > 0

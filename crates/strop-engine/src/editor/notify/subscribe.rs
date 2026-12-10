@@ -22,7 +22,6 @@ const WATCH_TICK: Duration = Duration::from_millis(25);
 /// The editor's notification state: subscription identity, the watcher
 /// thread's stop latch and the in-flight guarded reloads.
 pub(crate) struct NotifyState {
-    pub(super) manifest: super::manifest::Manifest,
     pub(crate) queue: Arc<super::NotifyQueue>,
     /// The live subscription identity; events stamped otherwise are dead.
     pub(crate) subscription: Option<Subscription>,
@@ -41,7 +40,6 @@ pub(crate) struct NotifyState {
 impl Default for NotifyState {
     fn default() -> Self {
         Self {
-            manifest: Default::default(),
             queue: Arc::new(super::NotifyQueue::new()),
             subscription: None,
             root: None,
@@ -65,7 +63,7 @@ impl NotifyState {
     /// settles onto the notify queue, not the io channel, so it never
     /// parks an io drain.
     pub(crate) fn pending(&self) -> bool {
-        !self.reloads.is_empty() || self.manifest.pending()
+        !self.reloads.is_empty()
     }
 
     /// Whether native watching covers the scope (search baselines may
@@ -107,35 +105,30 @@ pub(super) fn reload_run(
         }
         Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
     };
-    let Some(observation) = observed else {
-        return Outcome::Success(None);
-    };
-    if observation.kind != strop_workspace::EntryKind::File {
+    if observed.is_none_or(|observation| observation.kind != strop_workspace::EntryKind::File) {
         return Outcome::Success(None);
     }
-    let rope = match local.read_rope(cancel, &location) {
-        Ok(rope) => rope,
+    let read = match local.read(cancel, &location, strop_fs::Limits::DOCUMENT) {
+        Ok(Some(read)) => read,
+        Ok(None) => return Outcome::Success(None),
         Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
             return Outcome::Cancelled(CancelReason::OwnerClosed)
         }
         Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
     };
-    let writable = observation
+    let writable = read
+        .observation
         .permissions
         .is_none_or(|permissions| permissions.bits() & 0o222 != 0);
-    let stamp = observation
-        .modified
-        .map(super::super::io::open::filetime_to_systemtime);
-    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     Outcome::Success(Some(Opened {
         document: Document::new(strop_core::Buffer::from_read(
             path.to_path_buf(),
-            rope,
-            stamp,
-            canonical.clone(),
+            read.rope,
+            super::super::io::open::disk_stamp(&read.observation),
+            read.canonical.clone(),
             writable,
         )),
-        canonical: crate::files::FileTarget::Local(canonical),
+        canonical: crate::files::FileTarget::Local(read.canonical),
     }))
 }
 

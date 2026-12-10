@@ -1,0 +1,9 @@
+# A forward search moves the cursor to the match and highlights it.
+#! file file "alpha\nbeta needle\ngamma\nneedle again\n"
+#! open file
+#! expect "needle"
+resize 120 30
+keys /needle<CR>
+frame
+keys n
+frame

@@ -1,0 +1,11 @@
+# #436: a grid of combining-mark-heavy text paints a frame over the 8 MiB message limit.
+# The bridge keeps the base character and the first marks of each cell instead of ending the
+# session. Headless and the terminal have no such limit, so only the bridge runs it, against
+# the text and the size.
+#! generate zalgo.txt zalgo 512 256 32
+#! open zalgo.txt
+#! bridge-only
+#! size 512 256
+#! expect "z"
+resize 512 256
+frame

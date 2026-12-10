@@ -61,7 +61,7 @@ fn run(
     let status = child.wait().map_err(|e| e.to_string())?;
     let tail = tail
         .join()
-        .map_err(|_| "WSL stderr reader stopped")?
+        .map_err(|_panic| "WSL stderr reader stopped")?
         .map_err(|e| e.to_string())?;
     if result.is_err() || !status.success() {
         return Err(format!(

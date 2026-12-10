@@ -146,4 +146,45 @@ mod tests {
         push_escaped(&mut out, b"/var log/a#b%c?d");
         assert_eq!(out, "/var%20log/a%23b%25c%3Fd");
     }
+
+    #[test]
+    fn hex_digits_decode_in_either_case() {
+        for (text, byte) in [
+            ("%00a", None),
+            ("/%61", Some(b'a')),
+            ("/%2f", Some(b'/')),
+            ("/%2F", Some(b'/')),
+            ("/%aF", Some(0xAF)),
+            ("/%Af", Some(0xAF)),
+            ("/%ff", Some(0xFF)),
+            ("/%0a", Some(0x0A)),
+            ("/%A0", Some(0xA0)),
+            ("/%f0", Some(0xF0)),
+            ("/%19", Some(0x19)),
+            ("/%90", Some(0x90)),
+        ] {
+            let decoded = decode_path(text)
+                .ok()
+                .map(|path| path_bytes(&path).to_vec());
+            assert_eq!(decoded, byte.map(|b: u8| vec![b'/', b]), "{text}");
+        }
+        for digit in 0..=255u8 {
+            let text = format!("/%{digit:02x}");
+            if digit == 0 {
+                assert!(decode_path(&text).is_err());
+            } else {
+                assert_eq!(path_bytes(&decode_path(&text).unwrap()), [b'/', digit]);
+            }
+            let upper = format!("/%{digit:02X}");
+            assert_eq!(decode_path(&upper).ok(), decode_path(&text).ok());
+        }
+    }
+
+    #[test]
+    fn a_path_is_encoded_with_only_the_necessary_escapes() {
+        assert_eq!(encode_path(Path::new("/tmp/a b")), "/tmp/a%20b");
+        assert_eq!(encode_path(Path::new("/")), "/");
+        assert_eq!(encode_path(Path::new("")), "");
+        assert_eq!(encode_path(Path::new("/~user/x%y")), "/~user/x%25y");
+    }
 }

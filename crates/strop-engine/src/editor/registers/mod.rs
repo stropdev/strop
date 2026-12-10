@@ -89,7 +89,7 @@ impl Register {
 
     /// `width` is the rectangle's width in display cells (the same
     /// streamed layout that measured it at yank).
-    pub fn blockwise(text: impl Into<String>, width: DisplayColumn) -> Self {
+    pub(crate) fn blockwise(text: impl Into<String>, width: DisplayColumn) -> Self {
         Self {
             text: text.into(),
             shape: RegisterShape::Blockwise { width },
@@ -391,19 +391,6 @@ impl Editor {
         }
     }
 
-    /// Table shims (0008 stage 2): `Space y` arms the `+` register for
-    /// the next yank; `Space p/P` paste from the system clipboard.
-    pub(crate) fn clipboard_yank_pub(&mut self) {
-        self.walker
-            .begin_operator(strop_grammar::Op::Yank, Some('+'), None);
-    }
-    pub(crate) fn clipboard_paste_pub(&mut self, before: bool) {
-        if self.buf().readonly {
-            self.message = "readonly buffer".into();
-            return;
-        }
-        self.clipboard_read(PasteDestination::Put { before, count: 1 });
-    }
     /// Bracketed paste (0017): one undo unit, no key interpretation —
     /// the payload is text, not keystrokes. A live prompt consumes it
     /// through the pending reducer; an open picker pastes into its

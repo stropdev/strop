@@ -45,12 +45,19 @@ impl Toggle {
     }
 }
 
-/// The session's visibility policy: the configuration, flipped where a
+/// What a search shows before a toggle or a query qualifier says otherwise:
+/// unignored dotfiles are shown, and ignore files are respected.
+const DEFAULT_POLICY: SelectionPolicy = SelectionPolicy {
+    hidden: true,
+    respect_ignore: true,
+};
+
+/// The session's visibility policy: the default, flipped where a
 /// toggle says so.
-pub(crate) fn policy(config: &crate::config::Config, modes: SearchModes) -> SelectionPolicy {
+pub(crate) fn policy(modes: SearchModes) -> SelectionPolicy {
     SelectionPolicy {
-        hidden: config.search_show_hidden != modes.flip_hidden,
-        respect_ignore: config.search_respect_ignore != modes.flip_ignored,
+        hidden: DEFAULT_POLICY.hidden != modes.flip_hidden,
+        respect_ignore: DEFAULT_POLICY.respect_ignore != modes.flip_ignored,
     }
 }
 
@@ -59,7 +66,6 @@ pub(crate) struct Scope<'a> {
     pub kind: Kind,
     /// The captured root, when it is not the working directory.
     pub elsewhere: Option<&'a ResourceLocation>,
-    pub config: &'a crate::config::Config,
     pub modes: SearchModes,
     pub query: &'a SearchQuery,
 }
@@ -76,15 +82,15 @@ pub(crate) fn status_row(scope: &Scope<'_>) -> String {
     if scope.kind == Kind::Search {
         parts.extend(scope.modes.expression_labels().map(str::to_owned));
     }
-    let session = policy(scope.config, scope.modes);
+    let session = policy(scope.modes);
     let hidden = scope.query.hidden.unwrap_or(session.hidden);
-    if hidden != scope.config.search_show_hidden {
+    if hidden != DEFAULT_POLICY.hidden {
         parts.push(visibility("hidden", hidden));
     }
     let ignored = scope.query.ignored.unwrap_or(!session.respect_ignore);
-    if ignored == scope.config.search_respect_ignore {
-        // i.e. it differs from the configured default, which is the
-        // negation of `search_respect_ignore`
+    if ignored == DEFAULT_POLICY.respect_ignore {
+        // i.e. it differs from the default, which is the negation of
+        // `respect_ignore`
         parts.push(visibility("ignored", ignored));
     }
     parts.join(" · ")
@@ -102,7 +108,6 @@ mod tests {
         status_row(&Scope {
             kind,
             elsewhere: None,
-            config: &crate::config::Config::default(),
             modes,
             query: &SearchQuery::parse(query, kind.schema(), Default::default()),
         })
@@ -169,7 +174,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(row(Kind::Files, flipped, "hidden:include"), "");
-        assert!(policy(&crate::config::Config::default(), flipped).respect_ignore);
-        assert!(!policy(&crate::config::Config::default(), flipped).hidden);
+        assert!(policy(flipped).respect_ignore);
+        assert!(!policy(flipped).hidden);
     }
 }

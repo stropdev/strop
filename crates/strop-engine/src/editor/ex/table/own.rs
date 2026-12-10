@@ -130,15 +130,6 @@ pub(super) const ROWS: &[ExCommand] = &[
     )
     .arg(Arg::Text),
     c(
-        &[name("symbols", 7)],
-        ":symbols",
-        "the document symbols picker",
-        |e, _| {
-            e.lsp_document_symbols_pub();
-            Ok(())
-        },
-    ),
-    c(
         &[name("copen", 4), name("cwindow", 2)],
         ":cope[n]",
         "show the collection, on its current hit (the quickfix list)",
@@ -197,26 +188,6 @@ pub(super) const ROWS: &[ExCommand] = &[
         },
     )
     .arg(Arg::Command),
-    c(
-        &[name("select-next", 11)],
-        ":select-next",
-        "select the next occurrence of the word or selection",
-        |e, _| {
-            e.occurrence_next_pub();
-            Ok(())
-        },
-    )
-    .key("gb"),
-    c(
-        &[name("select-all", 10)],
-        ":select-all",
-        "select every occurrence in the buffer",
-        |e, _| {
-            e.occurrence_all_pub();
-            Ok(())
-        },
-    )
-    .key("gB"),
     c(
         &[name("tab-size", 8)],
         ":tab-size [N|auto]",

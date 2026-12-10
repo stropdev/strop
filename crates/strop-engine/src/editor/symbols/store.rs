@@ -143,7 +143,7 @@ impl Default for SymbolStore {
 
 impl SymbolStore {
     /// The kept list for this document, producer and revision.
-    pub fn lookup(
+    pub(crate) fn lookup(
         &mut self,
         document: DocumentId,
         producer: Producer,
@@ -153,27 +153,32 @@ impl SymbolStore {
     }
 
     #[cfg(test)]
-    pub fn has(&self, document: DocumentId, producer: Producer, revision: BufferRevision) -> bool {
+    pub(crate) fn has(
+        &self,
+        document: DocumentId,
+        producer: Producer,
+        revision: BufferRevision,
+    ) -> bool {
         self.cache.contains(key(document, producer, revision))
     }
 
-    pub fn building(&self) -> Option<&Build> {
+    pub(crate) fn building(&self) -> Option<&Build> {
         self.build.as_ref()
     }
 
-    pub fn building_mut(&mut self) -> Option<&mut Build> {
+    pub(crate) fn building_mut(&mut self) -> Option<&mut Build> {
         self.build.as_mut()
     }
 
     /// Own a new build. At most one is in flight (0099 §5.3): the caller
     /// has abandoned the previous one.
-    pub fn begin(&mut self, build: Build) {
+    pub(crate) fn begin(&mut self, build: Build) {
         debug_assert!(self.build.is_none(), "one symbols build at a time");
         self.build = Some(build);
     }
 
     /// Stop waiting for the build in flight; its result will be `Unowned`.
-    pub fn abandon(&mut self) -> Option<Build> {
+    pub(crate) fn abandon(&mut self) -> Option<Build> {
         self.build.take()
     }
 
@@ -181,7 +186,7 @@ impl SymbolStore {
     /// the build being waited for, its document still exists at the revision
     /// the build read, and — for a server — that server still serves the
     /// document. It is stored under the revision it was computed for.
-    pub fn deliver(
+    pub(crate) fn deliver(
         &mut self,
         id: BuildId,
         current: Option<Current>,
@@ -216,7 +221,7 @@ impl SymbolStore {
     }
 
     /// The document closed: its lists are gone and its build is unowned.
-    pub fn close(&mut self, document: DocumentId) {
+    pub(crate) fn close(&mut self, document: DocumentId) {
         self.cache.retire_subject(subject(document));
         if self.build.is_some_and(|build| build.document == document) {
             self.build = None;
@@ -225,7 +230,7 @@ impl SymbolStore {
 
     /// The server failed or was retired: its lists are gone and its build
     /// is unowned.
-    pub fn retire_server(&mut self, server: ServerId) {
+    pub(crate) fn retire_server(&mut self, server: ServerId) {
         let producer = Producer::Server(server);
         self.cache.retire_producer(producer.id());
         if self.build.is_some_and(|build| build.producer == producer) {

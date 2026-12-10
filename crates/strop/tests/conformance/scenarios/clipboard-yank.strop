@@ -1,0 +1,9 @@
+# `"+yy` asks the host to copy the line: an OSC 52 write on the terminal, a
+# SetClipboard message on the bridge. Headless has no host clipboard.
+#! file file "copy this line\nother\n"
+#! open file
+#! clipboard "copy this line\n"
+#! expect "other"
+resize 120 30
+keys "+yy
+frame

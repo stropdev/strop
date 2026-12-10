@@ -29,7 +29,7 @@ pub struct BufferSeed {
     /// written before reasons existed.
     #[serde(default)]
     pub readonly_reason: Option<super::ReadonlyReason>,
-    pub disk_stamp: Option<std::time::SystemTime>,
+    pub disk_stamp: Option<super::DiskStamp>,
     #[serde(with = "crate::path_serde::option")]
     pub file_identity: Option<std::path::PathBuf>,
 }
@@ -70,7 +70,7 @@ pub struct BufferWitness {
     pub saved_at: Option<usize>,
     pub readonly: bool,
     pub readonly_reason: Option<super::ReadonlyReason>,
-    pub disk_stamp: Option<std::time::SystemTime>,
+    pub disk_stamp: Option<super::DiskStamp>,
     #[serde(with = "crate::path_serde::option")]
     pub file_identity: Option<std::path::PathBuf>,
 }
@@ -147,7 +147,10 @@ mod tests {
             .replace(crate::Range::charwise(5, 8), "XY")
             .unwrap();
         let _ = buffer.close_step(step);
-        buffer.disk_stamp = Some(std::time::UNIX_EPOCH);
+        buffer.disk_stamp = Some(crate::DiskStamp {
+            modified: std::time::UNIX_EPOCH,
+            object: None,
+        });
         let seed = buffer.seed();
         let mut restored = seed.into_buffer().unwrap();
         assert_eq!(restored.text().to_string(), "line\nXYe two\n");

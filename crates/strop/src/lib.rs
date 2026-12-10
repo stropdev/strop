@@ -2,12 +2,8 @@
 //! The `strop` binary only calls [`run`]; the development binary `strop-dev`
 //! (speed scenarios) drives the same headless and render paths.
 mod cli;
-pub mod frame_capture;
-pub mod headless;
-mod replay;
 mod system_clipboard;
 pub mod terminal;
-mod ui_stdio;
 mod update;
 
 use strop_engine::{config, editor, files, keymap, session};
@@ -34,7 +30,7 @@ fn launch() -> Result<(), Box<dyn Error>> {
     let options = cli::parse(arguments.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
-            return replay::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
+            return strop_server::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
         }
         cli::Command::ExportMetadata { trace } => {
             let source = io::BufReader::new(std::fs::File::open(trace)?);
@@ -121,7 +117,7 @@ fn execute(
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
             // that is the reader being done, not an error.
-            match replay::write_script(&trace, &mut io::stdout().lock()) {
+            match strop_server::write_script(&trace, &mut io::stdout().lock()) {
                 Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
                 other => other?,
             }
@@ -155,14 +151,7 @@ fn execute(
                 &mut editor,
                 path.as_ref().and_then(|location| location.line),
             );
-            headless::run_script(
-                &mut editor,
-                &script,
-                100,
-                30,
-                &mut io::stdout().lock(),
-                open,
-            )?;
+            strop_server::run_script(editor, &script, 100, 30, &mut io::stdout().lock(), open)?;
         }
         cli::Command::Edit {
             path,
@@ -177,7 +166,7 @@ fn execute(
                 None => strop_bridge::wirelog::WireLog::off(),
             };
             let bridge = ui_stdio
-                .then(|| ui_stdio::negotiate(wire_log))
+                .then(|| strop_server::negotiate(wire_log))
                 .transpose()?;
             let Initial {
                 mut editor,
@@ -185,7 +174,6 @@ fn execute(
                 refusal,
             } = initial_editor(&path, readonly, false)?;
             editor.set_terminal_capture(terminal_capture);
-            editor.set_frame_draw(Some(headless::frame_draw));
             if bridge.is_some() {
                 editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
             }
@@ -206,19 +194,9 @@ fn execute(
                 &mut editor,
                 path.as_ref().and_then(|location| location.line),
             );
-            editor.trace_state();
-            if let Some(message) = refusal.or(error) {
-                editor.set_message(message);
-            }
-            if editor.tape().observes() {
-                editor
-                    .tape()
-                    .seed(&editor::trace::seed::Seed::capture(&editor)?)?;
-            }
-            let tick = editor.tape().sample_tick();
-            editor.recorded_action(editor::trace::drive::Action::Start { open }, tick)?;
+            strop_server::start(&mut editor, refusal.or(error), open)?;
             match bridge {
-                Some(transport) => ui_stdio::run(editor, transport)?,
+                Some(transport) => strop_server::serve(editor, transport)?,
                 None => terminal::run(editor)?,
             }
         }
@@ -383,7 +361,6 @@ fn print_help() {
     rows(
         &mut out,
         &[
-            ("remote", "open an ssh:// file or directory for editing"),
             (
                 "headless",
                 "run a script of keys against a file, with no screen",
@@ -402,7 +379,6 @@ fn print_help() {
                 "self-update an install.sh install (--check only checks)",
             ),
             ("compat", "print the list of Vim keys strop supports"),
-            ("help", "print this help"),
         ],
     );
     section(&mut out, &paint("1", "Options:"));
@@ -422,10 +398,6 @@ fn print_help() {
             (
                 "    --log[=PATH]",
                 "record this session for a bug report (or STROP_LOG)",
-            ),
-            (
-                "    --log-file PATH",
-                "the same, with the path as its own argument",
             ),
             (
                 "    --log-content",

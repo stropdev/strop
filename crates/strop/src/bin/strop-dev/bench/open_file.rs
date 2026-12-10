@@ -42,7 +42,7 @@ pub(super) fn run() -> io::Result<()> {
     let mut open = Op::new("open");
     let started = Instant::now();
     drive
-        .editor
+        .editor_mut()
         .request_open(path, OpenIntent::Switch { readonly: false });
     drive.wait_until(SETTLE, |editor| editor.buf().len_bytes() == size)?;
     open.samples.push(started.elapsed());

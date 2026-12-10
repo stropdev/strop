@@ -3,10 +3,10 @@
 
 use super::super::layout::{minimum, Axis, Layout};
 use super::outline;
-use crate::editor::prepare::{CellRect, ViewGeometry};
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
+use strop_paint::{CellRect, ViewGeometry};
 
 fn editor() -> Editor {
     Editor::new(Buffer::from_text("alpha\nbeta\ngamma\n"))

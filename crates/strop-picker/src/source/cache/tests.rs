@@ -88,7 +88,6 @@ fn held_scan_cannot_restore_an_evicted_or_recreated_root() {
     fs::write(root.join("old.rs"), "fn old() {}\n").unwrap();
     let owner = Mutex::new(Caches::default());
     owner.lock().set_watching(&root, true);
-    let old_load = owner.lock().root_ticket(&root).unwrap();
     let evicted = held(&root, &owner, || {
         for n in 0..SCOPE_LIMIT {
             let folder = temp.path().join(format!("other{n}"));
@@ -106,7 +105,6 @@ fn held_scan_cannot_restore_an_evicted_or_recreated_root() {
         // No notification: the held native descriptor still rejects same-name replacement.
     });
     assert!(matches!(replaced, Err(InventoryError::Cancelled)));
-    assert!(!owner.lock().set_declarations(&old_load, Arc::from([])));
     assert_eq!(
         current(&owner, &root).paths.as_slice(),
         &[PathBuf::from("new.rs")]
@@ -224,22 +222,15 @@ fn narrower_and_include_ignored_requests_never_borrow_default_membership() {
 }
 
 #[test]
-fn moved_child_and_declaration_reload_cannot_republish_old_project() {
+fn moved_child_project_cannot_be_republished_from_an_old_scan() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::create_dir_all(root.join("a/service/pkg")).unwrap();
     fs::create_dir_all(root.join("b/service")).unwrap();
+    fs::write(root.join("a/service/pkg/go.mod"), "").unwrap();
     fs::write(root.join("a/service/pkg/loose.txt"), "needle").unwrap();
     let owner = Mutex::new(Caches::default());
     owner.lock().set_watching(root, true);
-    let install = |path: &str| {
-        let ticket = owner.lock().root_ticket(root).unwrap();
-        let record =
-            DeclaredBoundary::new(path.into(), Some(vec!["rust".into(), "unknown".into()]))
-                .unwrap();
-        assert!(owner.lock().set_declarations(&ticket, Arc::from([record])));
-    };
-    install("a/service/pkg");
     assert!(current(&owner, root)
         .catalog
         .projects()
@@ -251,13 +242,15 @@ fn moved_child_and_declaration_reload_cannot_republish_old_project() {
             &["a/service/pkg".into(), "b/service/pkg".into()],
             false,
         );
-        install("b/service/pkg");
     });
     assert!(matches!(old, Err(InventoryError::Cancelled)));
     let answer = current(&owner, root);
     assert_eq!(
         &answer.paths[..],
-        &[PathBuf::from("b/service/pkg/loose.txt")]
+        &[
+            PathBuf::from("b/service/pkg/go.mod"),
+            PathBuf::from("b/service/pkg/loose.txt")
+        ]
     );
     assert!(answer
         .catalog
