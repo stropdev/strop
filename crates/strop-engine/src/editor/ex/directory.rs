@@ -53,10 +53,9 @@ fn directory_busy(editor: &Editor) -> Option<&'static str> {
 pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
     if directory == editor.cwd {
         editor.retire_warm_discovery();
-        if let Some(source) = &editor.picker_source {
-            source.retire_root(&directory);
-            source.set_watching(&directory, editor.notify.push_coverage());
-        }
+        let port = editor.scheduler.port();
+        port.retire_root(&directory);
+        port.watching(&directory, editor.notify.push_coverage());
         editor.message = editor.cwd.display().to_string();
         return;
     }
@@ -93,9 +92,7 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
     }
     // The watcher covered the old root; hints from it would be read
     // against the new one.
-    if let Some(source) = &editor.picker_source {
-        source.retire_root(&old);
-    }
+    editor.scheduler.port().retire_root(&old);
     let watching = editor.notify.push_coverage();
     editor.notify.stop();
     editor.close_picker();
@@ -104,9 +101,7 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
         .retire_root(ResourceLocation::local(old.clone()));
     editor.cwd = directory;
     editor.cmdline.ex.previous_directory = Some(old);
-    if let Some(source) = &editor.picker_source {
-        source.set_watching(&editor.cwd, false);
-    }
+    editor.scheduler.port().watching(&editor.cwd, false);
     editor.request_session_save();
     editor.recovery_enter_project();
     if watching {

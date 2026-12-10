@@ -37,7 +37,7 @@ fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
         .unwrap()
         .id;
     let glue = editor.picker.as_mut().unwrap();
-    glue.revoke(CancelReason::Superseded);
+    glue.revoke(&mut editor.scheduler, CancelReason::Superseded);
     glue.picker.clear_items();
     let ticket = Ticket {
         request,

@@ -2,10 +2,12 @@
 //! running jobs, the port that runs them and the channel their outcomes
 //! return on. A launch records the job on the tape, then starts it; a replay
 //! starts nothing and the recorded [`Ended`] event closes the ticket.
+use super::SearchJob;
 use super::{
     watchdog::{self, Watchdog, PREVIEW_STALLED},
-    Class, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
+    Class, Delivery, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
 };
+use crate::editor::picker::PickerEvent;
 use std::collections::HashMap;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -15,6 +17,15 @@ use std::sync::{
 use strop_core::worker::{
     self, CancelHandle, CancelReason, Failure, FailureKind, Outcome, WorkerId, WorkerIds,
 };
+use strop_picker::PickerMsg;
+
+/// What a launch hands back besides starting the job.
+#[derive(Default)]
+pub struct Launched {
+    /// The inventory a stream reads from, so its rows can be checked again
+    /// at the action.
+    pub inventory: Option<strop_picker::InventoryGuard>,
+}
 
 pub struct Scheduler {
     /// Issues every worker and ticket number; never reuses one.
@@ -23,8 +34,8 @@ pub struct Scheduler {
     pub(crate) handles: HashMap<WorkerId, CancelHandle>,
     pub(crate) table: TicketTable,
     port: Arc<dyn Port>,
-    tx: Sender<Ended>,
-    rx: Option<Receiver<Ended>>,
+    tx: Sender<Delivery>,
+    rx: Option<Receiver<Delivery>>,
     watchdog: Watchdog,
 }
 
@@ -44,12 +55,12 @@ impl Scheduler {
 
     /// The outcomes' receiver, taken once by whoever forwards them to the
     /// event channel.
-    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Ended>> {
+    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Delivery>> {
         self.rx.take()
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn rx(&self) -> Option<&Receiver<Ended>> {
+    pub(crate) fn rx(&self) -> Option<&Receiver<Delivery>> {
         self.rx.as_ref()
     }
 
@@ -69,26 +80,90 @@ impl Scheduler {
     }
 
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
-    pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) {
+    pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
         match effect {
             Effect::Launch { ticket, job } => self.start(ticket, job, tape),
-            Effect::Cancel { ticket, reason } => self.cancel(ticket, reason),
+            Effect::Cancel { ticket, reason } => {
+                self.cancel(ticket, reason);
+                Launched::default()
+            }
         }
     }
 
-    fn start(&mut self, ticket: Ticket, job: Job, tape: &strop_trace::replay::Tape) {
-        let request = serde_json::json!({"ticket": ticket, "job": job});
+    fn start(&mut self, ticket: Ticket, job: Job, tape: &strop_trace::replay::Tape) -> Launched {
+        let request = job.request(&ticket);
         match tape.request(job.operation(), &request) {
-            Ok(false) => return,
+            Ok(false) => return Launched::default(),
             Ok(true) => {}
             Err(error) => {
-                self.end_with(
-                    ticket.id,
-                    Outcome::failed(FailureKind::Protocol, error.to_string()),
-                );
-                return;
+                let message = error.to_string();
+                match &job {
+                    Job::Search(search) => self.end_stream(
+                        ticket.id,
+                        search,
+                        Outcome::failed(FailureKind::Protocol, message),
+                    ),
+                    Job::Fs(_) => {
+                        self.end_with(ticket.id, Outcome::failed(FailureKind::Protocol, message))
+                    }
+                }
+                return Launched::default();
             }
         }
+        match job {
+            Job::Search(search) => self.stream(ticket, search),
+            job => {
+                self.run(ticket, job);
+                Launched::default()
+            }
+        }
+    }
+
+    /// Start a stream: the port posts its messages on the scheduler's
+    /// channel under this ticket, and the ticket ends on its `Finished`.
+    fn stream(&mut self, ticket: Ticket, search: SearchJob) -> Launched {
+        let tx = self.tx.clone();
+        let (id, key) = (ticket.id, search.key.clone());
+        let sink = strop_picker::SourceSink::new(move |msg| {
+            let event = PickerEvent {
+                ticket: strop_core::worker::Ticket {
+                    request: id,
+                    key: key.clone(),
+                },
+                msg,
+            };
+            tx.send(Delivery::Stream(event)).is_ok()
+        });
+        let inventory = Some(sink.inventory_guard());
+        match self.port.stream(Job::Search(search.clone()), sink) {
+            Ok(handle) => {
+                self.handles.insert(id, handle);
+            }
+            Err(failure) => {
+                let failed = Outcome::Failed {
+                    failure,
+                    partial: None,
+                };
+                self.end_stream(id, &search, failed);
+            }
+        }
+        Launched { inventory }
+    }
+
+    /// A stream that could not start ends like one that did: with its
+    /// `Finished`, through the channel.
+    fn end_stream(&self, id: TicketId, search: &SearchJob, outcome: Outcome<()>) {
+        let event = PickerEvent {
+            ticket: strop_core::worker::Ticket {
+                request: id,
+                key: search.key.clone(),
+            },
+            msg: PickerMsg::Finished(outcome),
+        };
+        strop_core::shutdown::send_or_shutdown(&self.tx, Delivery::Stream(event));
+    }
+
+    fn run(&mut self, ticket: Ticket, job: Job) {
         let terminal = Arc::new(AtomicBool::new(false));
         if self.watchdog.is_stalled() {
             let stalled = Outcome::failed(FailureKind::Unavailable, PREVIEW_STALLED);
@@ -137,10 +212,10 @@ impl Scheduler {
     fn end_with(&self, id: TicketId, outcome: Outcome<Reply>) {
         strop_core::shutdown::send_or_shutdown(
             &self.tx,
-            Ended {
+            Delivery::Ended(Ended {
                 ticket: id,
                 outcome,
-            },
+            }),
         );
     }
 
@@ -165,5 +240,13 @@ impl Scheduler {
         for handle in std::mem::take(&mut self.handles).into_values() {
             handle.cancel(reason);
         }
+    }
+}
+
+/// The source side of the port, for the editor's inventory and coverage
+/// calls.
+impl Scheduler {
+    pub(crate) fn port(&self) -> &Arc<dyn Port> {
+        &self.port
     }
 }

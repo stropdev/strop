@@ -234,7 +234,6 @@ pub struct Editor {
     pub(crate) macro_depth: usize,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
-    pub(crate) picker_source: Option<strop_picker::SourceWorker>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) terminals: terminal::State,
@@ -477,7 +476,6 @@ impl Editor {
             insert_open: None,
             picker: None,
             retained_search: None,
-            picker_source: None,
             workspaces: {
                 let mut registry = workspaces::WorkspaceRegistry::default();
                 let Ok(_) =

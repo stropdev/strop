@@ -1,27 +1,10 @@
 //! Shared query evaluation, scoped source requests and manual query suggestions.
 use super::*;
-use crate::effect::{Class, Scope};
+use crate::effect::{Attachments, Class, Effect, Job, Scope, SearchJob, SearchKind};
 use std::sync::Arc;
 use strop_picker::query::SearchQuery;
 
 impl Editor {
-    pub(crate) fn source_worker(
-        &mut self,
-    ) -> Result<&mut strop_picker::SourceWorker, strop_core::worker::Failure> {
-        let watching = self.notify.push_coverage();
-        let cwd = self.cwd.clone();
-        match &mut self.picker_source {
-            Some(worker) => Ok(worker),
-            slot @ None => {
-                let worker = slot.insert(strop_picker::SourceWorker::new()?);
-                // 0058 S7: a worker created after the subscription still
-                // inherits the current push-coverage state.
-                worker.set_watching(&cwd, watching);
-                Ok(worker)
-            }
-        }
-    }
-
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
         modes::policy(self.picker_ranking.modes)
     }
@@ -140,13 +123,14 @@ impl Editor {
             }
             return;
         }
-        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
-            Ok(issued) => issued.id,
+        let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let ticket = Ticket {
             request,
             key: PickerKey {
@@ -166,38 +150,15 @@ impl Editor {
                 "scope":root.label(),
             })
         });
-        match self.tape.request(
-            "picker-files",
-            &serde_json::json!({"ticket":ticket,"scope":root}),
-        ) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_picker_event(PickerEvent {
-                    ticket,
-                    msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    )),
-                });
-                return;
-            }
-        }
-        let policy = self.query_policy();
-        let tx = self.picker_source_sink(ticket.clone());
-        let worker = match self.source_worker() {
-            Ok(source) => source.files(root.path, parsed, policy, tx),
-            Err(failure) => {
-                let _ = tx.send(PickerMsg::Finished(strop_core::worker::Outcome::Failed {
-                    failure,
-                    partial: None,
-                }));
-                return;
-            }
+        let job = SearchJob {
+            kind: SearchKind::Files,
+            key: ticket.key,
+            root,
+            query: parsed,
+            policy: self.query_policy(),
+            attachments: Attachments::default(),
         };
-        if let Some(glue) = self.picker.as_mut() {
-            glue.worker = Some(worker);
-        }
+        self.launch_search(issued, job);
     }
 
     /// `space S` (0063 §2): one bounded source run per walk scope —
@@ -211,13 +172,14 @@ impl Editor {
         else {
             return;
         };
-        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
-            Ok(issued) => issued.id,
+        let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let ticket = Ticket {
             request,
             key: PickerKey {
@@ -275,39 +237,15 @@ impl Editor {
                 return;
             }
         }
-        match self.tape.request(
-            "picker-workspace-symbols",
-            &serde_json::json!({"ticket":ticket}),
-        ) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_picker_event(PickerEvent {
-                    ticket,
-                    msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    )),
-                });
-                return;
-            }
-        }
-        let policy = self.query_policy();
-        let tx = self.picker_source_sink(ticket.clone());
-        let root = scope.path;
-        let worker = match self.source_worker() {
-            Ok(source) => source.workspace_symbols(root, parsed, policy, snapshots, tx),
-            Err(failure) => {
-                let _ = tx.send(PickerMsg::Finished(strop_core::worker::Outcome::Failed {
-                    failure,
-                    partial: None,
-                }));
-                return;
-            }
+        let job = SearchJob {
+            kind: SearchKind::WorkspaceSymbols,
+            key: ticket.key,
+            root: scope,
+            query: parsed,
+            policy: self.query_policy(),
+            attachments: Attachments::new(snapshots, None),
         };
-        if let Some(glue) = self.picker.as_mut() {
-            glue.worker = Some(worker);
-        }
+        self.launch_search(issued, job);
     }
 
     pub(super) fn picker_input_changed(&mut self) {
@@ -348,7 +286,7 @@ impl Editor {
     fn files_query_changed(&mut self) {
         let Some(plans) = self.picker_query_eval(Kind::Files) else {
             if let Some(glue) = self.picker.as_mut() {
-                glue.revoke(CancelReason::Superseded);
+                glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.streaming = false;
                 glue.rank_pending = None;
                 glue.file_scope = None;
@@ -364,7 +302,7 @@ impl Editor {
             self.request_picker_ranking();
         } else {
             if let Some(glue) = self.picker.as_mut() {
-                glue.revoke(CancelReason::Superseded);
+                glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
                 glue.file_scope = Some(plans.clone());
                 glue.rank_pending = None;
@@ -392,7 +330,7 @@ impl Editor {
         let relaunch = previous.is_none_or(|previous| !previous.same_scope(&parsed));
         if relaunch {
             if let Some(glue) = self.picker.as_mut() {
-                glue.revoke(CancelReason::Superseded);
+                glue.revoke(&mut self.scheduler, CancelReason::Superseded);
                 glue.picker.clear_items();
                 glue.rank_pending = None;
                 glue.ranked_query = None;
@@ -426,7 +364,7 @@ impl Editor {
             };
             glue.suggestions = None;
             glue.deferred = None;
-            glue.revoke(CancelReason::Superseded);
+            glue.revoke(&mut self.scheduler, CancelReason::Superseded);
             if let Some(worker) = &glue.rank_worker {
                 worker.cancel_pending();
             }
@@ -488,8 +426,8 @@ impl Editor {
             }
             return;
         }
-        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
-            Ok(issued) => issued.id,
+        let issued = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued,
             Err(error) => {
                 // no identity: settle as not streaming; the next
                 // keystroke retries with a fresh allocation
@@ -500,6 +438,7 @@ impl Editor {
                 return;
             }
         };
+        let request = issued.id;
         let ticket = Ticket {
             request,
             key: PickerKey {
@@ -519,25 +458,7 @@ impl Editor {
                 "request":request.get(),"query":query,"streaming":true,
             })
         });
-        match self.tape.request(
-            "picker-grep",
-            &serde_json::json!({"ticket":ticket,"query":query,"scope":root}),
-        ) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_picker_event(PickerEvent {
-                    ticket,
-                    msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    )),
-                });
-                return;
-            }
-        }
         let policy = self.query_policy();
-        let tx = self.picker_source_sink(ticket.clone());
         let snapshots = self
             .docs
             .iter()
@@ -571,18 +492,27 @@ impl Editor {
             }
             _ => None,
         };
-        let worker = match self.source_worker() {
-            Ok(source) => source.search(plans, policy, root, snapshots, host, tx),
-            Err(failure) => {
-                let _ = tx.send(PickerMsg::Finished(strop_core::worker::Outcome::Failed {
-                    failure,
-                    partial: None,
-                }));
-                return;
-            }
+        let job = SearchJob {
+            kind: SearchKind::Grep,
+            key: ticket.key,
+            root,
+            query: plans,
+            policy,
+            attachments: Attachments::new(snapshots, host),
         };
-        if let Some(glue) = self.picker.as_mut() {
-            glue.worker = Some(worker);
+        self.launch_search(issued, job);
+    }
+
+    /// Hand a source run to the scheduler: it records the request on the
+    /// tape (a replay starts nothing) and the port runs it.
+    fn launch_search(&mut self, ticket: crate::effect::Ticket, job: SearchJob) {
+        let effect = Effect::Launch {
+            ticket,
+            job: Job::Search(job),
+        };
+        let launched = self.scheduler.launch(effect, &self.tape);
+        if let (Some(glue), Some(inventory)) = (self.picker.as_mut(), launched.inventory) {
+            glue.inventory = inventory;
         }
     }
 }

@@ -125,7 +125,7 @@ fn reopening_a_picker_revalidates_successful_disk_previews() {
             .unwrap()
             .recv_timeout(std::time::Duration::from_secs(5))
             .unwrap();
-        editor.handle_ended(result);
+        editor.handle_delivery(result);
         let (_, _, preview) = editor.picker_preview().unwrap();
         let PreviewSource::Cached(path) = preview else {
             panic!("disk preview ready")

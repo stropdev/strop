@@ -3,7 +3,7 @@
 //! another path cancels the previous read before the next launches.
 use super::*;
 use crate::editor::Editor;
-use crate::effect::Ended;
+use crate::effect::{Delivery, Ended};
 use std::sync::{
     mpsc::{channel, Receiver, TryRecvError},
     Arc, Mutex,
@@ -19,7 +19,9 @@ type Read = Box<dyn Fn(&ResourceLocation) -> Outcome<PreparedPreview> + Send + S
 struct Fake(Read);
 impl Port for Fake {
     fn run(&self, job: Job, _: &worker::CancelToken) -> Outcome<Reply> {
-        let Job::Fs(FsJob::PreviewRead { location }) = job;
+        let Job::Fs(FsJob::PreviewRead { location }) = job else {
+            unreachable!("the fake port runs previews only")
+        };
         Reply::preview((self.0)(&location))
     }
 }
@@ -38,16 +40,22 @@ fn location(editor: &Editor, name: &str) -> ResourceLocation {
     ResourceLocation::local(editor.cwd.join(name))
 }
 
+/// The next preview outcome; the picker's own stream is settled by then.
 fn next(editor: &Editor) -> Ended {
-    editor
-        .scheduler
-        .rx()
-        .unwrap()
-        .recv_timeout(Duration::from_secs(5))
-        .unwrap()
+    loop {
+        let delivery = editor
+            .scheduler
+            .rx()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap();
+        if let Delivery::Ended(ended) = delivery {
+            return ended;
+        }
+    }
 }
 
-fn none_waiting(rx: &Receiver<Ended>) -> bool {
+fn none_waiting(rx: &Receiver<Delivery>) -> bool {
     matches!(rx.try_recv(), Err(TryRecvError::Empty))
 }
 
