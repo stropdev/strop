@@ -31,11 +31,7 @@ impl Editor {
             );
         }
         let end = self.doc(buffer).buf.len_bytes();
-        let appended = self
-            .doc_mut(buffer)
-            .buf
-            .system_edit()
-            .replace(strop_core::Range::charwise(end, end), &view.text);
+        let appended = self.generate(buffer, strop_core::Range::charwise(end, end), &view.text);
         if let Err(error) = appended {
             self.message = format!("review update failed: {error}");
             return;
@@ -62,11 +58,7 @@ impl Editor {
             .buf
             .line_start(HEADING_ROWS.min(doc.buf.last_content_line() + 1));
         let text = format!("{heading}\n{next}\n");
-        let published = self
-            .doc_mut(buffer)
-            .buf
-            .system_edit()
-            .replace(strop_core::Range::charwise(0, end), &text);
+        let published = self.generate(buffer, strop_core::Range::charwise(0, end), &text);
         if let Err(error) = published {
             self.message = format!("review heading update failed: {error}");
             return;
