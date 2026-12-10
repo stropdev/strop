@@ -6,7 +6,6 @@
 use super::JumpRecord;
 use crate::editor::git_memory::{CommitFile, HunkOrigin};
 use strop_git::log::LogRow;
-use strop_git::Hunk;
 
 /// What backs a document. Derived facts (readonly, save refusal) come
 /// from this, not from fields callers must keep in sync.
@@ -83,13 +82,7 @@ pub enum Surface {
     },
 }
 
-/// One canonical row projection shared by rendering and source navigation.
-pub enum DiffRow<'a> {
-    /// Row 0: the file's heading.
-    Heading,
-    HunkHeader(&'a Hunk),
-    Line(&'a strop_git::DiffLine),
-}
+pub use strop_paint::git::diff::DiffRow;
 
 impl Surface {
     pub fn diff_row(&self, row: usize) -> Option<DiffRow<'_>> {

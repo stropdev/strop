@@ -1654,7 +1654,9 @@ name = "strop-paint"
 version = "0.81.0"
 dependencies = [
  "ropey",
+ "serde",
  "strop-core",
+ "strop-git",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",
