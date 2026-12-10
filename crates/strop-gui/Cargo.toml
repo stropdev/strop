@@ -38,3 +38,7 @@ serde_json = "1"
 [package.metadata.tauten]
 tier = "edge"
 layer = "presentation"
+# Mutation testing (tauten-mutants.json): the logic modules that do not need
+# a window. Run on the Windows runner (`mutants.yml`, nightly).
+mutants = "ratchet"
+mutant-paths = ["src/session.rs", "src/grid.rs", "src/keys.rs"]

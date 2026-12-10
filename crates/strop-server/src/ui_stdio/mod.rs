@@ -95,11 +95,11 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let close = clipboard.close();
     let settle = session.shutdown();
     let result = result.and(close).and(settle);
-    let reason = result
-        .as_ref()
-        .err()
-        .map_or_else(|| "editor quit".into(), ToString::to_string);
-    result.and(writer.finish(reason))
+    let bye = match &result {
+        Ok(()) => strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "editor quit"),
+        Err(error) => strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, error.to_string()),
+    };
+    result.and(writer.finish(bye))
 }
 /// A frame too large for one message keeps fewer scalar values of each cell symbol instead of
 /// ending the session (#436). The last cap provably fits (`Frame::cap_symbols`).
