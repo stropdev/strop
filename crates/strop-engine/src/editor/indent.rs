@@ -52,9 +52,13 @@ impl Editor {
         let mut replacement = "\t".repeat(lead.tabs as usize);
         replacement.push_str(&" ".repeat(lead.spaces as usize));
         if replacement.as_bytes() != blanks.as_slice() {
-            self.buf_mut()
-                .delete(strop_core::Range::charwise(start, start + blanks.len()));
-            self.buf_mut().insert(start, &replacement);
+            self.apply_placed(
+                vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(start, start + blanks.len()),
+                    replacement,
+                )],
+                crate::editor::transact::EditIntent::Plain,
+            );
         }
     }
 

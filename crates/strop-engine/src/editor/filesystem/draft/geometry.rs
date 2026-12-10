@@ -4,16 +4,6 @@ impl Draft {
         if self.revision == buffer.revision() {
             return;
         }
-        // a put's provenance is per insertion: it binds only a journal that
-        // holds exactly that insertion
-        let fresh = buffer
-            .changes()
-            .iter()
-            .filter(|change| {
-                change.revision > self.revision
-                    && matches!(change.origin, strop_core::ChangeOrigin::User)
-            })
-            .count();
         let mut history_move = false;
         for (index, change) in buffer.changes().iter().enumerate() {
             if change.revision <= self.revision {
@@ -37,9 +27,7 @@ impl Draft {
                         let result = buffer
                             .change_inserted(index)
                             .ok_or_else(|| "filename edit lost its history payload".to_string())
-                            .and_then(|inserted| {
-                                self.apply_geometry(change, inserted, intent, fresh)
-                            });
+                            .and_then(|inserted| self.apply_geometry(change, inserted, intent));
                         if let Err(error) = result {
                             self.geometry.error = Some(format!(
                                 "draft line {} at revision {}: {error}; undo the ambiguous edit or discard the draft",
@@ -82,7 +70,6 @@ impl Draft {
         change: &strop_core::Change,
         inserted: &str,
         intent: &EditIntent,
-        fresh: usize,
     ) -> Result<(), String> {
         let edit = &change.edit;
         let (start, column) = edit.start_point;
@@ -216,14 +203,14 @@ impl Draft {
         }
         match intent {
             EditIntent::Paste {
-                prefix,
+                spots,
                 register,
                 count,
-            } if fresh == 1 => self.apply_paste(start + prefix, register, *count),
-            EditIntent::Plain
-            | EditIntent::Delete { .. }
-            | EditIntent::ChangeLines
-            | EditIntent::Paste { .. } => Ok(()),
+            } => match spots.iter().find(|(at, _)| *at == edit.start_byte) {
+                Some((_, prefix)) => self.apply_paste(start + prefix, register, *count),
+                None => Ok(()),
+            },
+            EditIntent::Plain | EditIntent::Delete { .. } | EditIntent::ChangeLines => Ok(()),
         }
     }
 

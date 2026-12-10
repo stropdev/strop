@@ -402,7 +402,7 @@ pub(super) struct WireControl {
     shared: SharedArc,
 }
 impl WireControl {
-    pub fn cancel_completion(&self, stamp: crate::RequestStamp) {
+    pub(crate) fn cancel_completion(&self, stamp: crate::RequestStamp) {
         let mut state = lock_state(&self.shared);
         if let Some(index) = state
             .jobs

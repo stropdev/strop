@@ -308,7 +308,7 @@ where
 /// The protected-path exclusion as rg argv fragments (`--glob !.git`…).
 /// Shared by every rg invocation so no surface searches repository
 /// internals by accident.
-pub const RG_PROTECTED_ARGS: &[&str] = &["--glob", "!.git", "--glob", "!.git/**"];
+pub(crate) const RG_PROTECTED_ARGS: &[&str] = &["--glob", "!.git", "--glob", "!.git/**"];
 
 #[cfg(test)]
 mod tests {

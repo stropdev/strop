@@ -22,7 +22,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use strop_bridge::{codec, input::Input, Client, Server, PROTOCOL};
+use strop_bridge::{codec, input::Input, Client, Hello, Server};
 
 use super::{Fixture, Op};
 
@@ -97,7 +97,7 @@ impl Peer {
     /// The next message, or why there is none.
     fn recv(&self, wait: Duration) -> Result<Server, String> {
         match self.messages.recv_timeout(wait) {
-            Ok(Ok(Some(Server::Bye { reason, .. }))) => Err(format!("the session ended: {reason}")),
+            Ok(Ok(Some(Server::Bye(bye)))) => Err(format!("the session ended: {}", bye.detail)),
             Ok(Ok(Some(message))) => Ok(message),
             Ok(Ok(None)) => Err("the session ended (EOF)".into()),
             Ok(Err(error)) => Err(format!("the session's output did not decode: {error}")),
@@ -108,10 +108,10 @@ impl Peer {
     /// Hello both ways, then the first frame.
     fn handshake(&mut self) -> Result<(), String> {
         match self.recv(FRAME_WAIT)? {
-            Server::Hello { .. } => {}
+            Server::Hello(_) => {}
             other => return Err(format!("expected Hello, got {other:?}")),
         }
-        self.send(&Client::Hello { protocol: PROTOCOL })
+        self.send(&Client::Hello(Hello::local(&[])))
             .map_err(|e| e.to_string())
     }
 
