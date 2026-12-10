@@ -1,18 +1,18 @@
-use super::*;
 use super::batch::Base;
+use super::*;
 use crate::editor::transact::{Change, EditIntent, Origin, Travel};
 
 // ---- the spine stream: `Editor::transact` against a String and two stacks ------
 //
 // The reference model is a plain `String`, a revision counter the real editor
 // is read back into after every landed change (a history move publishes one
-// entry per undone edit, so its delta is the editor's to say), an undo stack
-// of the texts before each batch, and a redo stack. Every batch is its own undo
-// unit (`undo_open: false`); grouping is the batch oracle's.
+// entry per undone edit, so its delta is the editor's to say), and the undo
+// tree: a node per landed batch holding the text it left, its parent, and the
+// child a redo goes to; one node is current. Every batch is its own undo unit
+// (`undo_open: false`); grouping is the batch oracle's.
 //
 // TODO(#497): `Origin::Generated` and a generated `Change` arm, when the
 // edit-spine agent's branch (the step after `spine/497-travel`) lands.
-// `Travel::Jump` waits for a model of the undo tree.
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) enum SpineOp {
@@ -27,18 +27,99 @@ pub(super) enum SpineOp {
     Redo {
         base: Base,
     },
+    /// Restore the node with this index in the undo tree (`to` may name none).
+    Jump {
+        base: Base,
+        to: usize,
+    },
     /// A batch asked for under `Origin::History`.
     BatchAsHistory,
     /// A history move asked for under `Origin::User`.
     TravelAsUser,
 }
 
-#[derive(Default)]
+struct Node {
+    parent: usize,
+    text: String,
+    last_child: Option<usize>,
+}
+
 struct SpineModel {
     text: String,
     revision: u64,
-    undo: Vec<String>,
-    redo: Vec<String>,
+    nodes: Vec<Node>,
+    current: usize,
+}
+
+impl SpineModel {
+    fn new(text: &str) -> Self {
+        Self {
+            text: text.to_string(),
+            revision: 0,
+            nodes: vec![Node {
+                parent: 0,
+                text: text.to_string(),
+                last_child: None,
+            }],
+            current: 0,
+        }
+    }
+    fn land(&mut self, text: String) {
+        self.nodes.push(Node {
+            parent: self.current,
+            text,
+            last_child: None,
+        });
+        let at = self.nodes.len() - 1;
+        self.nodes[self.current].last_child = Some(at);
+        self.current = at;
+    }
+    fn ancestors(&self, mut at: usize) -> Vec<usize> {
+        let mut path = vec![at];
+        while at != 0 {
+            at = self.nodes[at].parent;
+            path.push(at);
+        }
+        path
+    }
+    /// The move to `to`, as the tree does it: the node moved to, or `None` when it names none.
+    /// `last_child` points along both legs of the walk through the fork.
+    fn go(&mut self, to: usize) -> Option<usize> {
+        if to >= self.nodes.len() {
+            return None;
+        }
+        let from = self.ancestors(self.current);
+        let mut up = Vec::new();
+        let mut at = to;
+        while !from.contains(&at) {
+            up.push(at);
+            at = self.nodes[at].parent;
+        }
+        let fork = at;
+        let mut at = self.current;
+        while at != fork {
+            let parent = self.nodes[at].parent;
+            self.nodes[parent].last_child = Some(at);
+            at = parent;
+        }
+        let mut parent = fork;
+        for &node in up.iter().rev() {
+            self.nodes[parent].last_child = Some(node);
+            parent = node;
+        }
+        self.current = to;
+        self.text = self.nodes[to].text.clone();
+        Some(to)
+    }
+    /// The node a history move lands on, if it moves.
+    fn target(&self, op: &SpineOp) -> Option<usize> {
+        match op {
+            SpineOp::Undo { .. } => (self.current != 0).then(|| self.nodes[self.current].parent),
+            SpineOp::Redo { .. } => self.nodes[self.current].last_child,
+            SpineOp::Jump { to, .. } => (*to < self.nodes.len()).then_some(*to),
+            _ => None,
+        }
+    }
 }
 
 fn step_spine(
@@ -116,8 +197,7 @@ fn step_spine(
             }
             if let Ok(prediction) = expected {
                 if prediction.delta > 0 {
-                    model.undo.push(before);
-                    model.redo.clear();
+                    model.land(prediction.text.clone());
                 }
                 model.text = prediction.text;
                 model.revision += prediction.delta;
@@ -127,11 +207,16 @@ fn step_spine(
                 model.revision = seen.1;
             }
         }
-        SpineOp::Undo { base } | SpineOp::Redo { base } => {
-            let undo = matches!(op, SpineOp::Undo { .. });
+        SpineOp::Undo { base } | SpineOp::Redo { base } | SpineOp::Jump { base, .. } => {
             let base = base.concrete(model.revision);
+            let target = model.target(op);
             if let Some((editor, document)) = editor.as_mut() {
-                let travel = if undo { Travel::Undo } else { Travel::Redo };
+                let travel = match op {
+                    SpineOp::Undo { .. } => Travel::Undo,
+                    SpineOp::Redo { .. } => Travel::Redo,
+                    SpineOp::Jump { to, .. } => Travel::Jump(*to),
+                    _ => unreachable!("matched above"),
+                };
                 let got = editor.transact(
                     *document,
                     BufferRevision::new(base),
@@ -146,69 +231,40 @@ fn step_spine(
                     refused(&Some((&mut **editor, *document)))?;
                 } else {
                     let committed = got.map_err(|error| format!("travel refused: {error}"))?;
-                    let stack = if undo {
-                        &mut model.undo
-                    } else {
-                        &mut model.redo
-                    };
-                    let other_text = stack.pop();
                     let buf = &editor.doc(*document).buf;
-                    match &other_text {
-                        Some(want) => {
-                            must!(
-                                buf.text().to_string() == *want,
-                                "{} did not restore the model's text",
-                                if undo { "undo" } else { "redo" }
-                            );
+                    let moves = target.is_some_and(|node| node != model.current);
+                    let want = target.map_or(&model.text, |node| &model.nodes[node].text);
+                    must!(
+                        buf.text().to_string() == *want,
+                        "{op:?} did not leave the model's text"
+                    );
+                    if moves {
+                        must!(
+                            buf.revision().get() > model.revision,
+                            "a history move did not advance the revision"
+                        );
+                        if !matches!(op, SpineOp::Jump { .. }) {
                             must!(
                                 committed.moved.is_some(),
                                 "a move that changed text said nothing"
                             );
-                            must!(
-                                buf.revision().get() > model.revision,
-                                "a history move did not advance the revision"
-                            );
                         }
-                        None => {
-                            must!(
-                                buf.text().to_string() == before,
-                                "a move at the end of history changed the text"
-                            );
-                            must!(
-                                committed.moved.is_none(),
-                                "a move at the end of history moved"
-                            );
-                            must!(
-                                buf.revision().get() == model.revision,
-                                "a move at the end of history published"
-                            );
-                        }
-                    }
-                    if let Some(want) = other_text {
-                        let to = if undo {
-                            &mut model.redo
-                        } else {
-                            &mut model.undo
-                        };
-                        to.push(before);
-                        model.text = want;
-                    }
-                    model.revision = buf.revision().get();
-                }
-            } else if base == model.revision {
-                let stack = if undo {
-                    &mut model.undo
-                } else {
-                    &mut model.redo
-                };
-                if let Some(want) = stack.pop() {
-                    let to = if undo {
-                        &mut model.redo
                     } else {
-                        &mut model.undo
-                    };
-                    to.push(before);
-                    model.text = want;
+                        must!(
+                            buf.revision().get() == model.revision,
+                            "a move that stays published"
+                        );
+                    }
+                }
+            }
+            if base == model.revision {
+                let was = model.current;
+                if let Some(node) = target {
+                    model.go(node);
+                }
+                if let Some(seen) = observe(&editor) {
+                    model.revision = seen.1;
+                } else if model.current != was {
                     model.revision += 1;
                 }
             }
@@ -246,10 +302,7 @@ fn step_spine(
 pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
     let mut rng = Rng(seed);
     let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
-    let mut model = SpineModel {
-        text: text.to_string(),
-        ..SpineModel::default()
-    };
+    let mut model = SpineModel::new(text);
     let mut ops = Vec::new();
     while ops.len() < steps {
         let roll = rng.below(100);
@@ -275,10 +328,15 @@ pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
                 anchors,
                 snippets,
             }
-        } else if roll < 70 {
+        } else if roll < 62 {
             SpineOp::Undo { base }
-        } else if roll < 88 {
+        } else if roll < 74 {
             SpineOp::Redo { base }
+        } else if roll < 88 {
+            SpineOp::Jump {
+                base,
+                to: rng.below(model.nodes.len() + 1),
+            }
         } else if roll < 94 {
             SpineOp::BatchAsHistory
         } else {
@@ -294,10 +352,7 @@ pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
     let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
     let mut editor = Editor::new(Buffer::from_text(text));
     let document = editor.current();
-    let mut model = SpineModel {
-        text: text.to_string(),
-        ..SpineModel::default()
-    };
+    let mut model = SpineModel::new(text);
     for (index, op) in ops.iter().enumerate() {
         if let Err(message) = step_spine(op, &mut model, Some((&mut editor, document))) {
             return Some(format!("op {index} {op:?}: {message}"));
