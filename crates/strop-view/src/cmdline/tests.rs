@@ -239,3 +239,61 @@ fn an_invalid_substitute_says_so_in_error_ink() {
     let t = crate::style::Tokens::new(ThemeId::Hone);
     assert_eq!(grid[(x, 39)].fg, t.error);
 }
+
+/// The row and its menu paint from a `CmdlineView` alone: no `Editor`.
+#[test]
+fn the_line_and_menu_paint_from_a_value_without_an_editor() {
+    use strop_paint::MenuKind;
+    use strop_paint::{Chip, ChipTone, CmdlineView, MenuItem, MenuView};
+    let item = |label: &str, doc: &str| MenuItem {
+        label: label.to_owned(),
+        abbrev: label.chars().take(1).collect(),
+        doc: doc.to_owned(),
+        ..MenuItem::default()
+    };
+    let view = CmdlineView {
+        chip: Chip {
+            label: "COMMAND",
+            tone: ChipTone::Insert,
+        },
+        text: ":w".to_owned(),
+        cursor: 2,
+        sigil: Some(':'),
+        note: "usage".to_owned(),
+        error: false,
+        menu: Some(MenuView {
+            kind: MenuKind::Commands,
+            title: "commands".to_owned(),
+            note: None,
+            anchor: 0,
+            selected: Some(0),
+            rows: vec![item("write", "save the file"), item("wq", "save and quit")],
+        }),
+    };
+    let mut terminal = Terminal::new(TestBackend::new(48, 8)).unwrap();
+    let mut cursor = None;
+    terminal
+        .draw(|frame| {
+            super::render(
+                Some(&view),
+                &crate::tokens(),
+                frame,
+                frame.area(),
+                &mut cursor,
+            )
+        })
+        .unwrap();
+    let text = crate::grid_text(terminal.backend().buffer(), 8);
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines[7].starts_with(" COMMAND  "), "{:?}", lines[7]);
+    assert!(
+        lines[7].contains(":w") && lines[7].contains("usage"),
+        "{:?}",
+        lines[7]
+    );
+    assert!(
+        text.contains("write") && text.contains("save and quit"),
+        "{text}"
+    );
+    assert!(cursor.is_some());
+}

@@ -147,7 +147,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
     let prepared = editor.prepared_view().picker.unwrap();
     let list = prepared.results.unwrap();
     let preview = prepared.preview.unwrap();
-    let historical = strop_engine::editor::prepare::picker_split(
+    let historical = strop_paint::geometry::picker_split(
         crate::to_cells(ratatui::layout::Rect::new(0, 0, 100, 30)),
         strop_picker::Kind::Files,
         false,
@@ -169,7 +169,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
 /// The results-list track column for the open kind, read from the same
 /// layout the paint uses so both agree on the reserved column.
 fn track_column(editor: &mut Editor, width: u16, height: u16) -> (u16, std::ops::Range<u16>) {
-    editor.prepare_view(strop_engine::editor::prepare::ViewGeometry {
+    editor.prepare_view(strop_paint::ViewGeometry {
         columns: width,
         rows: height,
     });
@@ -475,9 +475,7 @@ fn unopened_file_preview_loads_and_highlights_through_preparation() {
 #[test]
 fn unmeasured_picker_geometry_matches_the_toolkit_solver() {
     use ratatui::layout::{Constraint, Direction, Layout, Rect};
-    use strop_engine::editor::prepare::{
-        picker_card, picker_field_split, picker_inner, picker_split,
-    };
+    use strop_paint::geometry::{picker_card, picker_field_split, picker_inner, picker_split};
     use strop_picker::Kind;
 
     let kinds = [

@@ -71,7 +71,7 @@ pub(super) fn finder() -> io::Result<()> {
             40,
         )?;
         first_paint.try_time(|| {
-            drive.editor.open_picker(strop_picker::Listing::Files);
+            drive.editor_mut().open_picker(strop_picker::Listing::Files);
             drive.draw()
         })?;
         catalog.try_time(|| drive.settle(SETTLE))?;
@@ -92,7 +92,7 @@ pub(super) fn finder() -> io::Result<()> {
             with_preview.samples.push(started.elapsed());
         }
         let top = drive
-            .editor
+            .editor_mut()
             .picker()
             .and_then(|glue| glue.picker.current())
             .map(|item| item.text.clone());
@@ -101,7 +101,7 @@ pub(super) fn finder() -> io::Result<()> {
                 "finder scenario expected pkg07/unit00/part_42.rs on the top row, found {top:?}"
             )));
         }
-        drive.editor.close_picker();
+        drive.editor_mut().close_picker();
     }
     println!("find (100,000 paths)");
     for op in [&first_paint, &catalog, &key, &with_preview] {
@@ -166,7 +166,7 @@ pub(super) fn search() -> io::Result<()> {
         ("common_allocation", 800, true),
     ] {
         for _ in 0..if measured { 5 } else { 1 } {
-            drive.editor.open_search(false);
+            drive.editor_mut().open_search(false);
             drive.key(Key::CtrlU)?;
             let started = std::time::Instant::now();
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
@@ -182,7 +182,7 @@ pub(super) fn search() -> io::Result<()> {
             let total = started.elapsed();
             picker_settled_ok(&drive)?;
             let found = drive
-                .editor
+                .editor_mut()
                 .picker()
                 .map_or(0, |glue| glue.picker.rows.len());
             if found != hits {
@@ -194,7 +194,7 @@ pub(super) fn search() -> io::Result<()> {
                 first_hit.samples.push(first);
                 complete.samples.push(total);
             }
-            drive.editor.close_picker();
+            drive.editor_mut().close_picker();
         }
     }
     println!("search (8,000 files, ~48 MB)");

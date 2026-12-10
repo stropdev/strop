@@ -16,12 +16,12 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
         io::Error::other(format!("benchmark input queue refused its event: {error}"))
     })?;
     loop {
-        let event = drive.driver.wait_event(SETTLE).map_err(|error| {
-            io::Error::other(format!("benchmark input did not arrive: {error}"))
+        let event = drive.session.recv(SETTLE).map_err(|error| {
+            io::Error::other(format!("benchmark input did not arrive: {error:?}"))
         })?;
         let input = matches!(event, Event::Request(Request::Input(_)));
         let consumed = Instant::now();
-        drive.editor.handle_app_event(event);
+        drive.session.apply_event(event)?;
         let dispatched = Instant::now();
         if input {
             drive.drain()?;
@@ -86,26 +86,25 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
     let latest = Instant::now();
     drive.wait_until(SETTLE, words_ready)?;
     let latest_ready = latest.elapsed().as_secs_f64() * 1000.0;
-    if !drive.editor.completion_menu().is_some_and(|menu| {
+    if !drive.editor_mut().completion_menu().is_some_and(|menu| {
         (0..menu.len()).any(|index| menu.row(index).is_some_and(|row| row.label == "response"))
     }) {
         return Err(io::Error::other(
             "latest completion did not match the restored prefix",
         ));
     }
-    let observed: Value = serde_json::from_str(&strop_engine::editor::state_json(&drive.editor))
+    let observed: Value = serde_json::from_str(&strop_engine::editor::state_json(drive.editor()))
         .map_err(io::Error::other)?;
     let cancellation = key_sample(&mut drive, Key::CtrlE)?;
-    if drive.editor.completion_menu().is_some() {
+    if drive.editor_mut().completion_menu().is_some() {
         return Err(io::Error::other("dismissal retained completion authority"));
     }
     let stopped = Instant::now();
-    let tick = drive.editor.tape().sample_tick();
     drive
-        .editor
-        .recorded_action(crate::editor::trace::drive::Action::Finish, tick)?;
+        .session
+        .apply(crate::editor::trace::drive::Action::Finish)?;
     drive.settle(SETTLE)?;
-    let retired: Value = serde_json::from_str(&strop_engine::editor::state_json(&drive.editor))
+    let retired: Value = serde_json::from_str(&strop_engine::editor::state_json(drive.editor()))
         .map_err(io::Error::other)?;
     if retired["completion"]["worker"] != "idle"
         || retired["completion"]["publication"]["charged_bytes"] != 0

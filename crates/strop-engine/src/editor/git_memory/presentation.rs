@@ -52,7 +52,7 @@ impl PreparedDiff {
             emphasis,
             added,
             deleted,
-            gutter_width: 1 + digits + 1 + digits + crate::editor::prepare::NUMBER_GAP,
+            gutter_width: 1 + digits + 1 + digits + strop_paint::geometry::NUMBER_GAP,
         }))
     }
 

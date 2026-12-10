@@ -10,37 +10,6 @@ pub(crate) mod directives;
 mod driver;
 pub use driver::run_script;
 
-use ratatui::backend::TestBackend;
-use ratatui::Terminal;
-
-use crate::editor::Editor;
-
-pub fn render_frame(
-    editor: &mut Editor,
-    cols: u16,
-    rows: u16,
-    record_action: bool,
-) -> std::io::Result<Terminal<TestBackend>> {
-    let mut terminal = Terminal::new(TestBackend::new(cols, rows))?;
-    let mut painter = strop_view::Painter::new();
-    terminal
-        .draw(|frame| crate::frame_capture::draw(editor, &mut painter, frame, record_action))?;
-    editor.tape().healthy()?;
-    Ok(terminal)
-}
-
-/// The injected frame renderer (0046): cell-grid production is the
-/// binary's; the engine's replay consumes recorded frames through this.
-pub fn frame_draw(
-    editor: &mut Editor,
-    cols: u16,
-    rows: u16,
-    record_action: bool,
-) -> std::io::Result<()> {
-    render_frame(editor, cols, rows, record_action)?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod diff_surface_tests {
     use strop_git::{DiffLine, Hunk, LineOrigin};
@@ -162,29 +131,23 @@ mod diff_surface_tests {
 mod script_tests {
     #[test]
     fn quit_with_unconsumed_frame_and_state_is_an_error() {
-        let mut e =
+        let e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
         let mut out = Vec::new();
-        crate::headless::run_script(
-            &mut e,
-            "keys :q!<cr>\nframe\nstate\n",
-            60,
-            10,
-            &mut out,
-            None,
-        )
-        .unwrap_err();
-        assert!(e.host_outputs().quit);
+        let error =
+            crate::headless::run_script(e, "keys :q!<cr>\nframe\nstate\n", 60, 10, &mut out, None)
+                .unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("editor quit with unconsumed directive"));
     }
 
     #[test]
     fn post_quit_settle_still_drains_cleanup() {
-        let mut e =
+        let e =
             crate::editor::Editor::new_in(strop_core::Buffer::from_text("x\n"), "/recorded".into());
         let mut out = Vec::new();
-        crate::headless::run_script(&mut e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None)
-            .unwrap();
-        assert!(e.host_outputs().quit);
+        crate::headless::run_script(e, "keys :q!<cr>\nsettle\n", 60, 10, &mut out, None).unwrap();
     }
 
     #[test]
@@ -194,16 +157,7 @@ mod script_tests {
         e.set_terminal_capture(true);
         e.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)
             .unwrap();
-        let mut out = Vec::new();
-        crate::headless::run_script(
-            &mut e,
-            "buffer \"replacement\\n\"\n",
-            60,
-            10,
-            &mut out,
-            None,
-        )
-        .unwrap();
+        let e = super::driver::replace_buffer(e, "replacement\n").unwrap();
         assert!(e.terminal_capture_enabled());
         assert_eq!(
             e.terminal_keyboard_flags(),

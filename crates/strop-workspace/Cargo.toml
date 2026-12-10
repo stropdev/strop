@@ -18,6 +18,7 @@ serde_json = "1"
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
+mutants = "ratchet"
 tier = "core"
 layer = "foundation"
 # A new third-party dependency is a reviewed change (TAU-T003, #524).

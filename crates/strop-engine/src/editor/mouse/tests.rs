@@ -5,8 +5,8 @@ use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, Mous
 use strop_core::layout::{clip, RopeGraphemes};
 use strop_core::Buffer;
 
-use crate::editor::prepare::ViewGeometry;
 use crate::editor::{Editor, Mode};
+use strop_paint::ViewGeometry;
 
 const GEOMETRY: ViewGeometry = ViewGeometry {
     columns: 60,

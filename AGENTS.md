@@ -127,7 +127,10 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   `strict` (kernel) crate lists a survivor only with a reason; a `ratchet` crate's list
   only shrinks. A survivor becomes a test at the lowest layer that sees it; the list is
   for mutants no test can tell apart. This is the interim shape of `cargo tauten mutants`
-  (tauten-dev/tauten#126); #522 swaps the runner.
+  (tauten-dev/tauten#126); #522 swaps the runner. `.github/workflows/mutants.yml` runs
+  `--changed` (in-diff, changed crates) on pull requests and the full run sharded `--shard k/4`
+  nightly. After a test kills survivors, shrink a ratchet crate's list with
+  `mutants.py -p <crate> --record`; `--allow-increase` is for a reviewed local change.
 - **The survival rule:** an artefact stays only if it is a machine-checked
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,
@@ -187,6 +190,9 @@ The release is done when all four checks pass, and not one moment before.
 - `cargo fmt --check` + `cargo clippy --locked --workspace --all-targets -- -D warnings`
   + `cargo test --locked` are the gate (docker `test` stage, 0002 §4). All three green,
   always, before a change is done.
+- The release profile has `overflow-checks = true` (#474): arithmetic that overflows traps in the
+  shipped binary as it does in tests. Use `checked_`/`saturating_` where wrapping or clamping is meant.
+  `crates/strop-core/tests/overflow.rs` fails under `cargo test --release` if the setting is lost.
 - No `unwrap`/`expect` outside tests and `main`'s top edge; libraries return typed
   errors (`thiserror`), the binary aggregates them as `Box<dyn Error>` at the edge.
 - No `unsafe` without a comment naming the invariant it relies on and why safe Rust

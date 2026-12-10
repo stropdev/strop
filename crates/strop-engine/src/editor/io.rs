@@ -154,10 +154,6 @@ pub enum SaveOutcome {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum IoEvent {
-    WorkspaceDeclarations {
-        request: WorkerId,
-        outcome: Outcome<std::sync::Arc<[strop_picker::DeclaredBoundary]>>,
-    },
     Open(Box<Completion<OpenKey, Opened>>),
     Save(Box<Completion<SaveKey, SaveOutcome>>),
     Native(Box<Completion<native::NativeKey, native::NativeResult>>),
@@ -237,9 +233,6 @@ impl Editor {
     fn dispatch_io(&mut self, event: IoEvent) {
         super::trace::services::io(&event);
         match event {
-            IoEvent::WorkspaceDeclarations { request, outcome } => {
-                self.workspace_manifest_done(request, outcome)
-            }
             IoEvent::Native(completion) => self.handle_native(*completion),
             IoEvent::Remote(event) => self.handle_remote_event(event),
             IoEvent::Review(completion) => self.handle_review_prepared(*completion),

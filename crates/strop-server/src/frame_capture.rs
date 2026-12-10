@@ -1,20 +1,32 @@
-//! The tape's side of the frame boundary: record the draw, paint it with
-//! `strop-view`, and compare canonical cells during replay. Moves into the
-//! server's frame step with #480.
+//! The server's frame step (SESS "A frame", TAPE-11): record the `Frame`
+//! action, paint with `strop-view`, check the canonical cells against the
+//! tape. One function does it for the terminal, `--ui-stdio`, headless and
+//! replay, so presentation code never sits between the record and the check.
 use crate::editor::Editor;
-use ratatui::Frame;
+use ratatui::backend::Backend;
+use ratatui::CompletedFrame;
+use ratatui::{Frame, Terminal};
 use serde_json::json;
 use std::hash::{Hash, Hasher};
+use std::io;
 use std::time::Instant;
 use strop_bridge::Run;
 use strop_trace::{enabled, record, EventKind};
 
-thread_local! {
-    static CURSOR: std::cell::Cell<Option<(u16, u16)>> = const { std::cell::Cell::new(None) };
-}
-
-pub fn cursor_position() -> Option<(u16, u16)> {
-    CURSOR.with(std::cell::Cell::get)
+/// Paint one frame onto `terminal` with `draw` and hand back the cells and
+/// whatever `draw` returned. An error of the frame step is an error of
+/// the call.
+pub fn paint<B: Backend, T>(
+    terminal: &mut Terminal<B>,
+    draw: impl FnOnce(&mut Frame) -> io::Result<T>,
+) -> io::Result<(CompletedFrame<'_>, T)> {
+    let mut outcome = None;
+    let completed = terminal.draw(|frame| outcome = Some(draw(frame)))?;
+    match outcome {
+        Some(Ok(value)) => Ok((completed, value)),
+        Some(Err(error)) => Err(error),
+        None => Err(io::Error::other("the terminal did not run the frame step")),
+    }
 }
 
 /// Row runs retain every cell property without repeating the blank viewport.
@@ -75,31 +87,29 @@ fn color_code(color: ratatui::style::Color) -> u32 {
     }
 }
 
-/// The binary's frame boundary (AR01): record the frame action, run the
-/// admitted engine preparation for this frame's exact geometry, then
-/// paint through the readonly query. Recording order is load-bearing for
-/// native-free replay: the Frame action precedes the work requests
-/// preparation admits, matching replay's consumption order.
-pub fn draw(
+/// The frame step (AR01): record the frame action when `live` asks and the
+/// tape is live, paint through the readonly query, and check the cells
+/// against the tape. Recording order is load-bearing for native-free
+/// replay: the Frame action precedes the work requests preparation admits,
+/// matching replay's consumption order. Returns where the caret goes; a
+/// tape failure is an error of the step.
+pub fn observe_frame(
     editor: &mut Editor,
     painter: &mut strop_view::Painter,
     frame: &mut Frame,
-    record_action: bool,
-) {
+    live: bool,
+) -> io::Result<Option<(u16, u16)>> {
     let started = enabled().then(Instant::now);
     let area = frame.area();
-    if record_action && !editor.tape().is_replay() {
+    if live && !editor.tape().is_replay() {
         // Preparation can admit hunk/preview work: its action comes first.
         let action = crate::editor::trace::drive::Action::Frame {
             columns: area.width,
             rows: area.height,
         };
-        if let Err(error) = editor.tape().action(editor.tape().sample_tick(), &action) {
-            editor.note_tape_divergence(error);
-        }
+        editor.tape().action(editor.tape().sample_tick(), &action)?;
     }
     let cursor = strop_view::draw(editor, painter, frame);
-    CURSOR.with(|slot| slot.set(cursor));
     let grid = frame.buffer_mut();
     if let Some(started) = started {
         let cell_hash =
@@ -125,17 +135,70 @@ pub fn draw(
     }
     if editor.tape().observes() {
         let cells = frame_observation(grid, area);
-        if let Err(error) = editor.tape().check(&json!({
+        editor.tape().check(&json!({
             "columns":area.width,"rows":area.height,"cursor":cursor,"cells":cells,
-        })) {
-            editor.note_tape_divergence(error);
-        }
+        }))?;
     }
+    Ok(cursor)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::test_support::remote::io_editor;
+    use crate::editor::trace::seed::Seed;
+    use ratatui::backend::TestBackend;
+    use strop_trace::replay::Node;
+
+    fn recorded_frame() -> Vec<Node> {
+        let mut editor = io_editor("hello\n");
+        editor
+            .tape()
+            .seed(&Seed::capture(&editor).unwrap())
+            .unwrap();
+        let mut painter = strop_view::Painter::new();
+        let mut terminal = Terminal::new(TestBackend::new(20, 4)).unwrap();
+        paint(&mut terminal, |frame| {
+            observe_frame(&mut editor, &mut painter, frame, true)
+        })
+        .unwrap();
+        editor.tape().finish().unwrap();
+        editor.tape().fixture_nodes()
+    }
+
+    /// TAPE-11: the frame step is the only way to paint for a recording, and
+    /// it puts the action before the paint and the cells after it.
+    #[test]
+    fn a_painted_frame_is_recorded_before_and_checked_after() {
+        let nodes = recorded_frame();
+        let action = nodes
+            .iter()
+            .position(
+                |node| matches!(node, Node::Action { value, .. } if value.get("Frame").is_some()),
+            )
+            .expect("the frame action is recorded");
+        let check = nodes
+            .iter()
+            .position(|node| matches!(node, Node::Check { value } if value.get("cells").is_some()))
+            .expect("the cells are checked");
+        assert!(action < check, "action {action}, check {check}");
+    }
+
+    #[test]
+    fn a_recorded_frame_replays_and_changed_cells_do_not() {
+        let nodes = recorded_frame();
+        crate::replay::replay_nodes(nodes.clone()).unwrap();
+        let mut changed = nodes;
+        for node in &mut changed {
+            if let Node::Check { value } = node {
+                if let Some(cells) = value.get_mut("cells") {
+                    *cells = serde_json::json!([]);
+                }
+            }
+        }
+        assert!(crate::replay::replay_nodes(changed).is_err());
+    }
+
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;
     use ratatui::style::{Color, Modifier, Style};
