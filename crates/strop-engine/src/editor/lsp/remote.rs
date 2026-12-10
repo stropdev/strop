@@ -129,7 +129,7 @@ fn workspace_root(
     host: &ExecHost,
     token: &CancelToken,
 ) -> Result<PathBuf, String> {
-    strop_git::remote::discover(endpoint, parent, host, token)
+    strop_git_io::remote::discover(endpoint, parent, host, token)
         .map(|found| found.unwrap_or_else(|| parent.to_path_buf()))
         .map_err(|error| error.to_string())
 }

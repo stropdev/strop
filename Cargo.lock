@@ -1548,6 +1548,7 @@ dependencies = [
  "strop-core",
  "strop-fs",
  "strop-git",
+ "strop-git-io",
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
@@ -1587,11 +1588,23 @@ dependencies = [
 name = "strop-git"
 version = "0.81.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "strop-core",
+ "strop-kernel",
+ "strop-workspace",
+]
+
+[[package]]
+name = "strop-git-io"
+version = "0.81.0"
+dependencies = [
  "git2",
  "serde",
  "serde_json",
  "strop-core",
  "strop-fs",
+ "strop-git",
  "strop-kernel",
  "strop-remote",
  "strop-workspace",
