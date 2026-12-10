@@ -96,7 +96,7 @@ impl TicketTable {
         holds: impl FnOnce(&Scope) -> bool,
     ) -> Option<End> {
         let Some(entry) = self.open.remove(&id) else {
-            self.unknown += 1;
+            self.unknown = self.unknown.saturating_add(1);
             return None;
         };
         Some(match (entry.ticket.class, outcome) {
