@@ -36,7 +36,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
         "strop/src/bin/strop-dev/bench/open_file.rs",
         "developer tool",
     ),
-    ("strop/src/render/golden.rs", "test oracle"),
+    ("strop-view/src/golden.rs", "test oracle"),
 ];
 
 const READS: &[&str] = &[
