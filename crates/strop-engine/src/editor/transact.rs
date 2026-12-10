@@ -388,7 +388,9 @@ impl super::Editor {
         if let (Closed::Committed(_), Some(before)) = (closed, began) {
             let after = self.sels().clone();
             if document == self.current() && (before.count() > 1 || after.count() > 1) {
-                self.buf_mut().keep_selections(depth, before, after);
+                if let Some(doc) = self.docs.get_mut(document) {
+                    doc.buf.keep_selections(depth, before, after);
+                }
             }
         }
         self.collection_commit_sources(document);

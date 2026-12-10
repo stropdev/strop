@@ -370,8 +370,7 @@ impl Editor {
                     OpenIntent::Switch { readonly: true }
                         | OpenIntent::AtLine { readonly: true, .. }
                 ) {
-                    self.buf_mut()
-                        .set_readonly(strop_core::ReadonlyReason::Command);
+                    self.set_readonly(strop_core::ReadonlyReason::Command);
                 }
                 match intent {
                     OpenIntent::DirectoryParent { child } => {
