@@ -98,7 +98,8 @@ impl Parser<'_> {
                 let mut code = 0u32;
                 let mut digits = 0usize;
                 while digits < most {
-                    let Some(d) = self.pat.get(at).and_then(|&b| (b as char).to_digit(radix)) else {
+                    let Some(d) = self.pat.get(at).and_then(|&b| (b as char).to_digit(radix))
+                    else {
                         break;
                     };
                     // octal stops once the value no longer fits a byte
@@ -277,7 +278,6 @@ fn posix_mask(name: &[u8]) -> Option<u128> {
             }
             s
         }
-        b"word" => set_word(),
         _ => return None,
     };
     Some(s.ascii)

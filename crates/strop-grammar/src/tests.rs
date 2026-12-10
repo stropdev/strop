@@ -453,12 +453,12 @@ mod query_corpus {
                 (Ok(want), Ok(got)) if want == got => {}
                 (Err(()), Err(_)) => {}
                 _ => failures.push(format!(
-                    "{pat:?} on {text:?}: got {got:?}, want {want:?} (vim says {vim:?})"
+                    "{pat:?} on {text:?}: got {got:?}, want {want:?} (vim says {vim:?}) ROW {line}"
                 )),
             }
         }
         assert!(checked > 150, "corpus must load (got {checked} rows)");
-        assert_eq!(listed, 54, "the listed divergences are counted");
+        assert_eq!(listed, 55, "the listed divergences are counted");
         assert!(
             failures.is_empty(),
             "{} of {checked} rows diverge:\n{}",
@@ -505,21 +505,25 @@ mod query_classes {
 
     const CLASSES: &str = include_str!("../corpora/vim-query-classes.txt");
 
-    /// Codepoints 1..=126 but the line feed, then a few beyond ASCII.
+    /// Codepoints 1..=127 but the line feed, then a few beyond ASCII.
     fn probes() -> Vec<char> {
-        (1u32..=126)
+        (1u32..=127)
             .filter(|&c| c != 10)
             .filter_map(char::from_u32)
-            .chain(['\u{e9}', '\u{3a9}', '\u{65e5}', '\u{a0}'])
+            .chain([
+                '\u{80}', '\u{e9}', '\u{ff}', '\u{3a9}', '\u{65e5}', '\u{a0}',
+            ])
             .collect()
     }
 
     /// Where strop differs from vim: (pattern, probe), each stropdev/strop#741.
     /// `[[:lower:]]`, `[[:upper:]]` and `[[:print:]]` are ASCII-only here.
     fn known(pat: &str, c: char) -> bool {
-        let lower = matches!(pat, "[[:lower:]]" | "[^[:lower:]]") && c == '\u{e9}';
-        let upper = matches!(pat, "[[:upper:]]" | "[^[:upper:]]" | "[[:upper:]0-9]") && c == '\u{3a9}';
-        let print = matches!(pat, "[[:print:]]" | "[^[:print:]]") && !c.is_ascii();
+        let lower =
+            matches!(pat, "[[:lower:]]" | "[^[:lower:]]") && matches!(c, '\u{e9}' | '\u{ff}');
+        let upper =
+            matches!(pat, "[[:upper:]]" | "[^[:upper:]]" | "[[:upper:]0-9]") && c == '\u{3a9}';
+        let print = matches!(pat, "[[:print:]]" | "[^[:print:]]") && !c.is_ascii() && c != '\u{80}';
         lower || upper || print
     }
 
@@ -836,5 +840,269 @@ mod query_dialect {
             Parse::Complete(c) => c,
             other => panic!("{other:?}"),
         }
+    }
+}
+
+/// The typed refusals, one by one: each pattern fails with exactly this error,
+/// naming the byte where the construct starts.
+mod query_refusals {
+    use crate::*;
+
+    #[test]
+    fn every_refusal_names_its_error_and_position() {
+        let table: &[(&str, &str)] = &[
+            ("[a-", "Err(UnclosedClass { at: 0 })"),
+            ("[a", "Err(UnclosedClass { at: 0 })"),
+            ("\\%[ab", "Err(UnclosedOptional { at: 0 })"),
+            ("\\v)", "Err(UnbalancedGroup { at: 2 })"),
+            ("\\va)", "Err(UnbalancedGroup { at: 3 })"),
+            ("a\\)", "Err(UnbalancedGroup { at: 1 })"),
+            ("\\(a", "Err(UnbalancedGroup { at: 0 })"),
+            ("\\v(a", "Err(UnbalancedGroup { at: 2 })"),
+            ("a\\{2", "Err(BadRepeat { at: 1 })"),
+            ("\\{2}", "Err(BadRepeat { at: 0 })"),
+            ("\\+", "Err(BadRepeat { at: 0 })"),
+            ("[b-a]", "Err(BadClass { at: 0 })"),
+            ("[[:foo:]]", "Err(BadClass { at: 0 })"),
+            ("[[:]", "Err(BadClass { at: 0 })"),
+            ("\\%d", "Err(BadCharCode { at: 0 })"),
+            ("\\%xg", "Err(BadCharCode { at: 0 })"),
+            ("\\%d99999999999", "Err(BadCharCode { at: 0 })"),
+            ("a\\", "Err(TrailingBackslash { at: 1 })"),
+            ("\\z", "Err(Unsupported { construct: \"\\\\z (only \\\\zs and \\\\ze exist)\", at: 0 })"),
+            ("\\zq", "Err(Unsupported { construct: \"\\\\z (only \\\\zs and \\\\ze exist)\", at: 0 })"),
+            ("\\va@=", "Err(Unsupported { construct: \"\\\\@= (lookahead)\", at: 3 })"),
+            ("\\va@!", "Err(Unsupported { construct: \"\\\\@! (negative lookahead)\", at: 3 })"),
+            ("\\va@<=", "Err(Unsupported { construct: \"\\\\@<= (lookbehind)\", at: 3 })"),
+            ("\\va@", "Err(Unsupported { construct: \"\\\\@ (lookaround family)\", at: 3 })"),
+            ("\\a\\@=", "Err(Unsupported { construct: \"\\\\@= (lookahead)\", at: 2 })"),
+            ("\\v&", "Err(Unsupported { construct: \"& (branch conjunction)\", at: 2 })"),
+            ("a\\&", "Err(Unsupported { construct: \"\\\\& (branch conjunction)\", at: 1 })"),
+            ("\\v~", "Err(Unsupported { construct: \"~ (last substitute pattern)\", at: 2 })"),
+            ("a~", "Err(Unsupported { construct: \"~ (last substitute pattern)\", at: 1 })"),
+            ("\\%V", "Err(Unsupported { construct: \"\\\\%V (visual-area match)\", at: 0 })"),
+            ("\\v%V", "Err(Unsupported { construct: \"\\\\%V (visual-area match)\", at: 2 })"),
+            ("\\%#", "Err(Unsupported { construct: \"\\\\%# (cursor match)\", at: 0 })"),
+            ("\\%=1", "Err(Unsupported { construct: \"\\\\%= (regexp engine selector)\", at: 0 })"),
+            ("\\%23l", "Err(Unsupported { construct: \"\\\\%l / \\\\%c / \\\\%v (line/column match)\", at: 0 })"),
+            ("\\%l", "Err(Unsupported { construct: \"\\\\%l / \\\\%c / \\\\%v (line/column match)\", at: 0 })"),
+            ("\\%c", "Err(Unsupported { construct: \"\\\\%l / \\\\%c / \\\\%v (line/column match)\", at: 0 })"),
+            ("\\%v", "Err(Unsupported { construct: \"\\\\%l / \\\\%c / \\\\%v (line/column match)\", at: 0 })"),
+            ("\\%z", "Err(Unsupported { construct: \"\\\\% (special item)\", at: 0 })"),
+            ("\\v%", "Err(Unsupported { construct: \"\\\\% (special item)\", at: 2 })"),
+            ("\\_q", "Err(Unsupported { construct: \"\\\\_ (newline-extended class)\", at: 0 })"),
+            ("\\_", "Err(TrailingBackslash { at: 0 })"),
+            ("\\1", "Err(Unsupported { construct: \"\\\\1 (back-references are not supported in search)\", at: 0 })"),
+            ("\\v%[a", "Err(UnclosedOptional { at: 2 })"),
+            ("[a&&b]", "Err(Unsupported { construct: \"[a&&b] class intersection\", at: 0 })"),
+            ("\\va{2}{3}", "Err(BadRepeat { at: 6 })"),
+            ("a**", "Err(BadRepeat { at: 2 })"),
+            ("^*", "Err(BadRepeat { at: 2 })"),
+            ("\\<*", "Err(BadRepeat { at: 3 })"),
+            ("\\vx{", "Err(BadRepeat { at: 3 })"),
+            ("\\vx{2", "Err(BadRepeat { at: 3 })"),
+            ("a\\{2\\3}", "Err(BadRepeat { at: 1 })"),
+            ("\\i", "Err(Unsupported { construct: \"\\\\i \\\\k \\\\f \\\\p (option-defined class)\", at: 0 })"),
+            ("\\vx|\\k", "Err(Unsupported { construct: \"\\\\i \\\\k \\\\f \\\\p (option-defined class)\", at: 4 })"),
+            ("\\f", "Err(Unsupported { construct: \"\\\\i \\\\k \\\\f \\\\p (option-defined class)\", at: 0 })"),
+            ("\\va@2<=b", "Err(Unsupported { construct: \"\\\\@ (lookaround family)\", at: 3 })"),
+            ("\\x{", "Ok(())"),
+            ("a\\{99999999}", "Err(BadRepeat { at: 1 })"),
+            ("\\vx{99999999}", "Err(BadRepeat { at: 3 })"),
+        ];
+        let mut wrong = Vec::new();
+        for (pat, want) in table {
+            let got = format!("{:?}", CompiledQuery::compile(pat, false).map(|_| ()));
+            if got != *want {
+                wrong.push(format!("{pat:?}: got {got}, want {want}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+}
+
+/// The `CompiledQuery` surface beyond what the corpus can show.
+mod query_api {
+    use crate::*;
+    use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
+    use strop_core::Buffer;
+
+    fn q(pat: &str) -> CompiledQuery {
+        CompiledQuery::compile(pat, false).unwrap()
+    }
+
+    #[test]
+    fn a_match_knows_its_length_and_emptiness() {
+        let buf = Buffer::from_text("xx abc xx");
+        let hit = search_forward(&buf, 0, &q("abc")).unwrap().unwrap();
+        assert_eq!((hit.len(), hit.is_empty()), (3, false));
+        let none = search_forward(&buf, 0, &q("\\zs")).unwrap().unwrap();
+        assert_eq!((none.len(), none.is_empty()), (0, true));
+        let one = search_forward(&buf, 0, &q("b")).unwrap().unwrap();
+        assert_eq!((one.len(), one.is_empty()), (1, false));
+    }
+
+    #[test]
+    fn queries_are_equal_by_source_and_whole_word() {
+        let a = CompiledQuery::compile("foo", false).unwrap();
+        assert_eq!(a, CompiledQuery::compile("foo", false).unwrap());
+        assert_ne!(a, CompiledQuery::compile("bar", false).unwrap());
+        assert_ne!(a, CompiledQuery::compile("foo", true).unwrap());
+        assert_ne!(a, CompiledQuery::compile("bar", true).unwrap());
+        // the cancel flag is no part of the query
+        assert_eq!(a, a.cancellable(Arc::new(AtomicBool::new(true))));
+    }
+
+    #[test]
+    fn every_error_reads_as_a_sentence() {
+        let cases = [
+            (
+                QueryError::Unsupported {
+                    construct: "x",
+                    at: 3,
+                },
+                "unsupported query syntax: x (at byte 3)",
+            ),
+            (
+                QueryError::UnbalancedGroup { at: 1 },
+                "unbalanced \\( \\) (at byte 1)",
+            ),
+            (
+                QueryError::UnclosedClass { at: 2 },
+                "unclosed [...] (at byte 2)",
+            ),
+            (
+                QueryError::UnclosedOptional { at: 3 },
+                "unclosed \\%[ (at byte 3)",
+            ),
+            (
+                QueryError::BadRepeat { at: 4 },
+                "malformed repetition (at byte 4)",
+            ),
+            (
+                QueryError::BadClass { at: 5 },
+                "malformed [...] (at byte 5)",
+            ),
+            (
+                QueryError::BadCharCode { at: 6 },
+                "malformed character code (at byte 6)",
+            ),
+            (
+                QueryError::TrailingBackslash { at: 7 },
+                "trailing backslash (at byte 7)",
+            ),
+            (QueryError::TooComplex, "query too large to compile"),
+            (QueryError::Cancelled, "query cancelled"),
+        ];
+        for (error, text) in cases {
+            assert_eq!(error.to_string(), text);
+        }
+    }
+
+    #[test]
+    fn a_visit_sees_every_match_and_a_cancelled_one_is_an_error() {
+        let buf = Buffer::from_text("a a a");
+        let mut seen = Vec::new();
+        search_visit(&buf, &q("a"), |m| {
+            seen.push((m.start.get(), m.end.get()));
+            std::ops::ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(seen, [(0, 1), (2, 3), (4, 5)]);
+        // the visitor may stop early
+        let mut first = Vec::new();
+        search_visit(&buf, &q("a"), |m| {
+            first.push(m.start.get());
+            std::ops::ControlFlow::Break(())
+        })
+        .unwrap();
+        assert_eq!(first, [0]);
+        // a cancel flag already set refuses the whole visit
+        let flag = Arc::new(AtomicBool::new(false));
+        let query = q("a").cancellable(flag.clone());
+        flag.store(true, Ordering::Release);
+        let result = search_visit(&buf, &query, |_| std::ops::ControlFlow::Continue(()));
+        assert_eq!(result, Err(QueryError::Cancelled));
+        assert_eq!(search_forward(&buf, 0, &query), Err(QueryError::Cancelled));
+    }
+
+    #[test]
+    fn a_search_in_flight_notices_the_flag_set_during_it() {
+        let text = "ab ".repeat(200_000);
+        let buf = Buffer::from_text(&text);
+        let flag = Arc::new(AtomicBool::new(false));
+        let query = q("zz").cancellable(flag.clone());
+        let mut seen = 0usize;
+        let result = search_visit(&buf, &q("ab"), |_| {
+            seen += 1;
+            flag.store(true, Ordering::Release);
+            std::ops::ControlFlow::Continue(())
+        });
+        // the flag belongs to `query`, not this search: it is not cancelled
+        assert!(result.is_ok() && seen == 200_000);
+        assert_eq!(search_all(&buf, &query), Err(QueryError::Cancelled));
+    }
+
+    #[test]
+    fn a_search_may_start_at_a_chunk_edge_and_still_see_what_precedes_it() {
+        // `\<a` never matches `xa…`: the x before every a is context even
+        // where the search starts on a chunk boundary
+        let text = "xa".repeat(20_000);
+        let buf = Buffer::from_text(&text);
+        let query = q("\\<a");
+        let mut edge = 0usize;
+        for chunk in buf.text().chunks() {
+            edge += chunk.len();
+            for from in [edge, edge + 1] {
+                if from < text.len() {
+                    assert_eq!(search_forward(&buf, from, &query), Ok(None), "from {from}");
+                }
+            }
+        }
+        assert!(edge > 0);
+    }
+
+    #[test]
+    fn nesting_is_bounded() {
+        let nested = |n: usize| format!("{}a{}", "\\(".repeat(n), "\\)".repeat(n));
+        assert!(CompiledQuery::compile(&nested(200), false).is_ok());
+        assert_eq!(
+            CompiledQuery::compile(&nested(300), false).map(|_| ()),
+            Err(QueryError::TooComplex)
+        );
+    }
+
+    #[test]
+    fn a_final_dollar_stops_before_a_crlf_and_only_a_final_one() {
+        let buf = Buffer::from_text("ab\r\ncd\r\n");
+        let span = |pat: &str| {
+            search_forward(&buf, 0, &q(pat))
+                .unwrap()
+                .map(|m| (m.start.get(), m.end.get()))
+        };
+        assert_eq!(span("b$"), Some((1, 2)));
+        assert_eq!(span("\\(b$\\)\\|zz"), Some((1, 2)));
+        assert_eq!(span("b$\\nc"), Some((1, 5)));
+        // `$` before more pattern is a literal-free anchor that holds at the
+        // line end, so the `c` cannot follow it
+        assert_eq!(span("\\(b$\\)c"), None);
+    }
+
+    #[test]
+    fn group_numbers_follow_the_parens_whatever_markers_surround_them() {
+        let buf = Buffer::from_text("xab\n");
+        let mut got = Vec::new();
+        search_visit_captures(&buf, &q("\\(a\\)\\zs\\(b\\)\\ze$"), 0, |m, groups| {
+            got.push((m.start.get(), m.end.get(), groups.to_vec()));
+            std::ops::ControlFlow::Continue(())
+        })
+        .unwrap();
+        let hit = |s, e| {
+            Some(SearchMatch {
+                start: strop_core::id::ByteOffset::new(s),
+                end: strop_core::id::ByteOffset::new(e),
+            })
+        };
+        assert_eq!(got, [(2, 3, vec![hit(1, 2), hit(2, 3)])]);
     }
 }

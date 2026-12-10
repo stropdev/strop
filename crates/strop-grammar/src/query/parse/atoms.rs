@@ -296,16 +296,7 @@ impl Parser<'_> {
         let literal_escape = match self.mode {
             Magic::Magic => matches!(
                 c,
-                b'.' | b'*'
-                    | b'['
-                    | b']'
-                    | b'^'
-                    | b'$'
-                    | b'~'
-                    | b'\\'
-                    | b'/'
-                    | b'#'
-                    | b'"'
+                b'.' | b'*' | b'[' | b']' | b'^' | b'$' | b'~' | b'\\' | b'/' | b'#' | b'"'
             ),
             Magic::VeryMagic => matches!(
                 c,
