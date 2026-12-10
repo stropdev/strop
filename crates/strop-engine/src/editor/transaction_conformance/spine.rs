@@ -173,7 +173,7 @@ fn step_spine(
                     (Ok(prediction), Ok(committed)) => {
                         let buf = &editor.doc(*document).buf;
                         must!(
-                            buf.text().to_string() == prediction.text,
+                            *buf.text() == prediction.text.as_str(),
                             "batch text differs from the model"
                         );
                         must!(
@@ -235,7 +235,7 @@ fn step_spine(
                     let moves = target.is_some_and(|node| node != model.current);
                     let want = target.map_or(&model.text, |node| &model.nodes[node].text);
                     must!(
-                        buf.text().to_string() == *want,
+                        *buf.text() == want.as_str(),
                         "{op:?} did not leave the model's text"
                     );
                     if moves {
