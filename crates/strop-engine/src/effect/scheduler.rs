@@ -73,7 +73,7 @@ impl<X: Send + 'static> Scheduler<X> {
         self.rx.as_ref()
     }
 
-    /// Fixture receive: the next delivery `wanted` accepts, within `timeout`.
+    /// Fixture receive: the next delivery `wanted` accepts; `timeout` bounds each wait.
     /// The others are parked, in order, for the fixtures that want them, so a
     /// barrier on one family never consumes another's events.
     #[cfg(any(test, feature = "test-support"))]
@@ -85,10 +85,8 @@ impl<X: Send + 'static> Scheduler<X> {
         if let Some(at) = self.parked.iter().position(&wanted) {
             return self.parked.remove(at);
         }
-        let deadline = std::time::Instant::now() + timeout;
         loop {
-            let left = deadline.saturating_duration_since(std::time::Instant::now());
-            let delivery = self.rx.as_ref()?.recv_timeout(left).ok()?;
+            let delivery = self.rx.as_ref()?.recv_timeout(timeout).ok()?;
             if wanted(&delivery) {
                 return Some(delivery);
             }
