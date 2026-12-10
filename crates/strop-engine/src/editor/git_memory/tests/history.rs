@@ -137,7 +137,11 @@ fn an_empty_history_replaces_the_loading_text() {
 fn the_focus_row_is_found_in_a_later_page() {
     let (_d, mut e) = fixture();
     let (doc, ticket) = surface(&mut e);
-    if let Some(Surface::CommitLog { focus, .. }) = e.doc_mut(doc).surface_payload_mut() {
+    if let Some(Surface::CommitLog { focus, .. }) = e
+        .docs
+        .get_mut(doc)
+        .and_then(|document| document.surface_payload_mut())
+    {
         *focus = Some("cccc".into());
     }
     page(

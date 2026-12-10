@@ -97,7 +97,7 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     std::fs::write(dir.path().join("a.txt"), "disk\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     let source = editor.open_fixture(&dir.path().join("a.txt")).unwrap();
-    editor.doc_mut(source).buf.path = Some("a.txt".into());
+    editor.test_buf_mut(source).path = Some("a.txt".into());
     editor.feed_text("iunsaved <esc>");
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();

@@ -383,7 +383,7 @@ fn dirty_source_identity_survives_cwd_and_relative_display_spelling() {
     let (root, mut editor) = fixture();
     let source = editor.open_fixture(&root.path().join("a.txt")).unwrap();
     editor.feed_text("Iunsaved <esc>");
-    editor.doc_mut(source).buf.path = Some("a.txt".into());
+    editor.test_buf_mut(source).path = Some("a.txt".into());
     editor.open_search(false);
     editor.paste_bracketed("unsaved");
     editor.wait_picker();

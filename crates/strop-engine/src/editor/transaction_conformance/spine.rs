@@ -329,7 +329,7 @@ fn step_spine(
                             buf.is_dirty() == dirty,
                             "a generated batch changed the dirty flag"
                         );
-                        editor.doc_mut(*document).buf.forget_history();
+                        editor.test_buf_mut(*document).forget_history();
                     }
                     (Err(want), Err(ApplyError::Edit(got))) => {
                         must!(&got == want, "refused with {got:?}, expected {want:?}");

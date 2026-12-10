@@ -158,7 +158,7 @@ impl super::Editor {
         let revision = self
             .doc_mut(document)
             .meaning(intent)
-            .buf
+            .text_mut()
             .apply_prepared(prepared, changes.undo_open)?;
         Ok(Committed {
             revision,
@@ -185,7 +185,7 @@ impl super::Editor {
             (Change::Batch(changes, _), Origin::Generated) => {
                 let revision = self
                     .doc_mut(document)
-                    .buf
+                    .text_mut()
                     .apply_generated(base, changes.edits)?;
                 Ok(Committed {
                     revision,
@@ -195,7 +195,7 @@ impl super::Editor {
             (Change::Batch(changes, _), Origin::Reload) => {
                 let revision = self
                     .doc_mut(document)
-                    .buf
+                    .text_mut()
                     .apply_generated(base, changes.edits)?;
                 Ok(Committed {
                     revision,
@@ -282,9 +282,9 @@ impl super::Editor {
         let moved = {
             let mut lease = self.doc_mut(document);
             match travel {
-                Travel::Undo => lease.buf.undo(),
-                Travel::Redo => lease.buf.redo(),
-                Travel::Jump(revision) => lease.buf.restore_revision(revision),
+                Travel::Undo => lease.text_mut().undo(),
+                Travel::Redo => lease.text_mut().redo(),
+                Travel::Jump(revision) => lease.text_mut().restore_revision(revision),
             }
         };
         if direction.is_some() {

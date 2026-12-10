@@ -311,7 +311,11 @@ fn log_results_need_the_registered_request() {
         "superseded log result refused"
     );
     // the owner's rows land, focus positions the cursor
-    if let Some(Surface::CommitLog { focus, .. }) = e.doc_mut(doc).surface_payload_mut() {
+    if let Some(Surface::CommitLog { focus, .. }) = e
+        .docs
+        .get_mut(doc)
+        .and_then(|document| document.surface_payload_mut())
+    {
         *focus = Some("f1d0".into());
     } else {
         panic!("fixture must retain its log surface");
@@ -337,7 +341,7 @@ fn disk_blame_delivery_rejects_a_newly_dirty_buffer() {
     let ticket = e.blame_gutters[&doc].request.clone().unwrap();
     let card = e.card_request.clone().unwrap();
     // Losing the saved reference need not change the text revision.
-    e.doc_mut(doc).buf.mark_dirty();
+    e.test_buf_mut(doc).mark_dirty();
     e.handle_git_job(GitJob::Gutter(Completion {
         ticket,
         outcome: Outcome::Success(vec![blame_line("aa"), blame_line("bb")]),

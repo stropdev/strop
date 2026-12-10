@@ -618,8 +618,7 @@ mod tests {
         editor.open_help();
         assert!(editor.sels().extra_heads().is_empty());
         editor
-            .doc_mut(source)
-            .buf
+            .test_buf_mut(source)
             .edit()
             .insert(0, "new line\n")
             .unwrap();

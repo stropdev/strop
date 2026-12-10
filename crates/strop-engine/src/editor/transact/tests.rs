@@ -82,7 +82,7 @@ fn an_early_return_inside_a_step_still_closes_it() {
     assert!(outcome.is_err());
     assert!(!e.doc(document).buf.history().open(), "the group is closed");
     assert_eq!(e.doc(document).buf.text().to_string(), "xyabc\n");
-    e.doc_mut(document).buf.undo().unwrap();
+    e.test_buf_mut(document).undo().unwrap();
     assert_eq!(
         e.doc(document).buf.text().to_string(),
         "abc\n",
@@ -168,6 +168,6 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
         second_before + 1,
         "the edit is in its own history"
     );
-    e.doc_mut(second).buf.undo().unwrap();
+    e.test_buf_mut(second).undo().unwrap();
     assert_eq!(e.doc(second).buf.text().to_string(), "second\n");
 }
