@@ -142,8 +142,17 @@ impl Default for ScreenLayout {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Motion {
     Left,
-    Down,
-    Up,
+    /// `j` / `k`: linewise, but the column matters when `v` makes it
+    /// characterwise. `column` is the display column the cursor wants,
+    /// bound by the engine before resolution (`None`: the cursor's own).
+    Down {
+        column: Option<strop_core::id::DisplayColumn>,
+        layout: ScreenLayout,
+    },
+    Up {
+        column: Option<strop_core::id::DisplayColumn>,
+        layout: ScreenLayout,
+    },
     Right,
     WordForward,
     WordBackward,

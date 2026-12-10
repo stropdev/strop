@@ -361,6 +361,25 @@ impl Buffer {
         offset
     }
 
+    /// The start of the grapheme cluster holding `offset` (a composing mark
+    /// belongs to the base before it), within its line.
+    pub fn cluster_start(&self, offset: impl Into<id::ByteOffset>) -> usize {
+        let offset = self.ceil_boundary(offset);
+        let line_start = self.line_start(self.line_of(offset));
+        let mut at = offset;
+        // each step goes back at least one byte, so a wrong comparison
+        // cannot keep the walk going
+        for _ in line_start..offset {
+            let before = self.clamp_boundary(at.saturating_sub(1)).max(line_start);
+            if before < at && self.cluster_end(before) > offset {
+                at = before;
+            } else {
+                break;
+            }
+        }
+        at
+    }
+
     /// One past the character at `offset` as Vim counts characters: a
     /// base character with the combining marks that follow it (one
     /// grapheme cluster). Reads at most a short window of the line, never

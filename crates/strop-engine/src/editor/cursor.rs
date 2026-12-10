@@ -108,6 +108,13 @@ impl Editor {
         let pos = self
             .buf()
             .clamp_boundary(self.head().clamp(start, max.max(start)));
+        // a composing mark is part of the cell before it (Vim's cursor
+        // never rests on one)
+        let pos = if self.mode == Mode::Insert {
+            pos
+        } else {
+            self.buf().cluster_start(pos)
+        };
         self.set_head(pos);
     }
 
@@ -122,7 +129,12 @@ impl Editor {
         } else {
             end.max(start + 1) - 1
         };
-        self.buf().clamp_boundary(pos.clamp(start, max.max(start)))
+        let pos = self.buf().clamp_boundary(pos.clamp(start, max.max(start)));
+        if self.mode == Mode::Insert {
+            pos
+        } else {
+            self.buf().cluster_start(pos)
+        }
     }
 
     /// The charwise-inclusive `[start, end)` byte span a selection
