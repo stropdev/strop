@@ -76,10 +76,14 @@ fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
     let text = strop_core::layout::printable_text(echo.text.replace('\n', " · "));
     let hint = echo
         .hint
-        .map(|hint| hint_spans(&[hint], cells / 2, t))
+        .map(|hint| hint_spans(&[hint], cells.checked_div(2).unwrap_or(0), t))
         .unwrap_or_default();
     let hint_w: usize = hint.iter().map(|span| width(&span.content)).sum();
-    let rows = wrap(&text, cells.saturating_sub(3 + hint_w), MAX_ROWS);
+    let rows = wrap(
+        &text,
+        cells.saturating_sub(hint_w.saturating_add(3)),
+        MAX_ROWS,
+    );
     Some(Layout {
         echo,
         rows,
@@ -91,7 +95,9 @@ fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
 /// How many rows the echo paints this frame (0 when no message is live):
 /// cards above the statusline make room for them.
 pub(super) fn rows(view: Option<&EchoView>, t: &Tokens, columns: u16) -> u16 {
-    layout(view, t, usize::from(columns)).map_or(0, |layout| layout.rows.len().max(1) as u16)
+    layout(view, t, usize::from(columns)).map_or(0, |layout| {
+        u16::try_from(layout.rows.len().max(1)).unwrap_or(u16::MAX)
+    })
 }
 
 /// Paint the rows above the statusline. They overlay the last pane rows,
@@ -113,15 +119,17 @@ pub(super) fn render(
     };
     // never taller than the pane rows above the statusline, minus one
     // row for the cursor line to stay visible
-    let fits = usize::from(area.height - 2);
-    let count = layout.rows.len().clamp(1, fits) as u16;
-    let mut bottom = area.bottom() - 2;
+    let fits = usize::from(area.height.saturating_sub(2));
+    let count = u16::try_from(layout.rows.len().clamp(1, fits)).unwrap_or(u16::MAX);
+    let mut bottom = area.bottom().saturating_sub(2);
     if let Some((_, row)) = caret {
-        if row <= bottom && row + count > bottom {
-            bottom = row.saturating_sub(1).max(area.y + count - 1);
+        if row <= bottom && row.saturating_add(count) > bottom {
+            bottom = row
+                .saturating_sub(1)
+                .max(area.y.saturating_add(count).saturating_sub(1));
         }
     }
-    let top = bottom + 1 - count;
+    let top = bottom.saturating_add(1).saturating_sub(count);
     let style = Style::default().fg(layout.echo.color);
     for index in 0..count {
         let body = layout
@@ -129,13 +137,17 @@ pub(super) fn render(
             .get(usize::from(index))
             .cloned()
             .unwrap_or_default();
-        let last = index + 1 == count;
+        let last = index.saturating_add(1) == count;
         let lead = if index == 0 {
             format!(" {} ", layout.echo.glyph)
         } else {
             "   ".into()
         };
-        let pad = cells.saturating_sub(3 + width(&body) + if last { layout.hint_w } else { 0 });
+        let pad = cells.saturating_sub(width(&body).saturating_add(3).saturating_add(if last {
+            layout.hint_w
+        } else {
+            0
+        }));
         let mut spans = vec![
             Span::styled(lead, style.add_modifier(Modifier::BOLD)),
             Span::styled(body, style),
@@ -145,7 +157,7 @@ pub(super) fn render(
             spans.extend(layout.hint.iter().cloned());
         }
         let rect = Rect {
-            y: top + index,
+            y: top.saturating_add(index),
             height: 1,
             ..area
         };
