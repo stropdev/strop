@@ -105,14 +105,12 @@ pub fn cases() -> Vec<Run> {
         }
     }
     // #683: `j` from a tab keeps the display column in Neovim.
-    for (name, keys) in [("dvj", "1G02ldvj")] {
-        runs.push(Run {
-            name: format!("sweep/tab-column/{name}"),
-            text: "ab\tz\n0123456789\nab\tz\n".to_owned(),
-            keys: keys.to_owned(),
-            vim: super::OPTIONS,
-        });
-    }
+    runs.push(Run {
+        name: "sweep/tab-column/dvj".to_owned(),
+        text: "ab\tz\n0123456789\nab\tz\n".to_owned(),
+        keys: "1G02ldvj".to_owned(),
+        vim: super::OPTIONS,
+    });
     runs
 }
 
