@@ -20,7 +20,6 @@ use owner::{Cells, Pane, Row};
 /// Render one pane's rows: margins, gutter, syntax/decoration, overlays,
 /// guides.
 pub(super) fn render_pane(
-    editor: &Editor,
     t: &Tokens,
     scratch: &mut Scratch,
     frame: &mut Frame,
@@ -28,8 +27,9 @@ pub(super) fn render_pane(
     view: &PaneView,
 ) {
     let rows = usize::from(area.height);
+    let body = view.body;
     let (cur_line, first, last) = {
-        let buf = &editor.doc(view.doc).buf();
+        let buf = body.buffer;
         let (first_line, end_line) =
             strop_kernel::viewport::rows(view.view_top, rows, buf.len_lines());
         (
@@ -38,7 +38,7 @@ pub(super) fn render_pane(
             buf.line_end(end_line.saturating_sub(1)),
         )
     };
-    let analysis = editor.document_analysis_cached(
+    let analysis = body.analysis.analysis(
         view.doc,
         first,
         last,
@@ -61,20 +61,20 @@ pub(super) fn render_pane(
     } else {
         &[]
     };
-    let (gutter_kind, number_width) = editor.gutter(view.doc);
+    let (gutter_kind, number_width) = (body.gutter, body.number_width);
     // only a collection's rows have sources to project
     let collection = if gutter_kind == strop_paint::geometry::Gutter::Source {
-        CollectionProjection::gather(editor, view, rows, area.width as usize)
+        CollectionProjection::gather(view, rows, area.width as usize)
     } else {
         CollectionProjection::default()
     };
-    let buf = &editor.doc(view.doc).buf();
-    let surface = editor.doc(view.doc).surface_payload();
-    let directory = editor.doc(view.doc).directory_metadata_ref();
+    let buf = body.buffer;
+    let surface = body.surface;
+    let directory = body.directory;
     let mut style = overlays::pane_style(view, syn_spans, search_hits);
     // 0011 left-margin column: the blame gutter (file buffers) prepends to
     // every row; content width shrinks by what it takes.
-    let blame = editor.blame_gutter_for(view.doc);
+    let blame = body.blame;
     let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
     let cells = Cells {
@@ -88,12 +88,12 @@ pub(super) fn render_pane(
         gutter: gutter_kind,
         surface,
         directory,
-        help: editor.help_page(view.doc),
-        commit_message: editor.is_commit_message(view.doc),
+        help: body.help,
+        commit_message: body.commit_message,
     };
     // 0051 R08: the fixed margins measure with the viewed document's
     // resolved width too — one setting, no render-side config shortcut.
-    let margin_tab = editor.doc(view.doc).indent.tab.max(1);
+    let margin_tab = body.tab.max(1);
     let fixed_view = PaneView {
         hscroll: DisplayColumn::new(0),
         ..*view
@@ -144,9 +144,8 @@ pub(super) fn render_pane(
                 }
             }
             let cursor = view.overlays && line_idx == cur_line;
-            let owner = pane.owner(editor, view.doc, line_idx, info);
+            let owner = pane.owner(view, line_idx, info);
             let painted = owner.paint(
-                editor,
                 t,
                 view,
                 &Row {
@@ -196,7 +195,6 @@ pub(super) fn render_pane(
             paint_content(
                 &mut out,
                 scratch,
-                editor,
                 t,
                 if painted.fixed { &fixed_view } else { view },
                 At {
@@ -239,22 +237,21 @@ pub(super) fn render_pane(
 /// (or blank past the buffer's lines), fitted to its width so wide or
 /// control text cannot move the inset.
 struct Margins<'a> {
-    blame: Option<&'a strop_engine::editor::BlameGutter>,
+    blame: Option<&'a [strop_git::memory::BlameLine]>,
     now: i64,
     tab: usize,
 }
 
 impl Margins<'_> {
     fn paint(&self, out: &mut RowPainter<'_>, scratch: &mut Scratch, t: &Tokens, line: usize) {
-        if let Some(gutter) = self.blame {
+        if let Some(lines) = self.blame {
             let width = strop_paint::geometry::BLAME_GUTTER_WIDTH;
             scratch.clear();
-            if let Some(blamed) = gutter.lines.get(line) {
+            if let Some(blamed) = lines.get(line) {
                 // rootle rule: a commit's cell prints only on the first
                 // line of its run — the gutter breathes, the run reads
                 let repeats_prev = line > 0
-                    && gutter
-                        .lines
+                    && lines
                         .get(line - 1)
                         .is_some_and(|p| p.sha == blamed.sha && p.author == blamed.author);
                 if !repeats_prev {

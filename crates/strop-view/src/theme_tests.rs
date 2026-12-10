@@ -4,7 +4,7 @@
 use ratatui::{backend::TestBackend, buffer::Buffer as Grid, Terminal};
 use strop_core::{frontend_input::Key, theme::ThemeId, Buffer};
 
-use super::{paint, Tokens};
+use super::{paint_editor as paint, Tokens};
 use crate::editor::Editor;
 
 fn draw(editor: &mut Editor) -> Grid {

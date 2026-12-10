@@ -44,7 +44,7 @@ fn selected_word_cells_keep_prefix_hierarchy_and_real_unicode_anchor() {
     let mut editor = fixture("界界response 界界result\n\t界界re\n", "G$a<c-n>");
     let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 24)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let caret = terminal.backend_mut().get_cursor_position().unwrap();
     let grid = terminal.backend().buffer();
@@ -104,7 +104,7 @@ fn narrow_split_and_bottom_edge_keep_card_inside_owning_pane_off_caret() {
         let mut editor = fixture(text, keys);
         let mut terminal = ratatui::Terminal::new(TestBackend::new(columns, rows)).unwrap();
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let caret = terminal.backend_mut().get_cursor_position().unwrap();
         let pane = editor.prepared_view().panes[editor.active_pane()].rect;

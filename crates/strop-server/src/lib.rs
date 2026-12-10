@@ -5,12 +5,14 @@
 #![deny(unreachable_pub)]
 
 mod frame_capture;
+mod frames;
 mod headless;
 mod replay;
 mod session;
 mod ui_stdio;
 
 pub use frame_capture::{extend_covered_cells, paint};
+pub use frames::{draw, frame_string};
 pub use headless::run_script;
 pub use replay::{run_full, write_script};
 pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};

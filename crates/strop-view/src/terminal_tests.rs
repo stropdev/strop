@@ -19,7 +19,7 @@ impl Screen {
     }
     fn draw(&mut self, editor: &mut Editor) {
         self.terminal
-            .draw(|frame| crate::paint(editor, frame))
+            .draw(|frame| crate::paint_editor(editor, frame))
             .unwrap();
         let next = self.terminal.backend().buffer();
         let mut output = Vec::new();
@@ -83,17 +83,17 @@ fn search_and_hover_survive_tiny_resize_and_restore() {
     editor.feed_text("/needle");
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     terminal.backend_mut().resize(7, 3);
     editor.fixture_set_hover_card(Some("long hover".into()));
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     editor.fixture_set_hover_card(None);
     terminal.backend_mut().resize(80, 24);
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     assert_eq!(
         editor.head(),
@@ -265,7 +265,7 @@ fn terminal_pane_titles_show_immutable_launch_identity() {
         for (columns, rows) in [(100, 30), (80, 24), (48, 16)] {
             let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
             terminal
-                .draw(|frame| crate::paint(&mut editor, frame))
+                .draw(|frame| crate::paint_editor(&mut editor, frame))
                 .unwrap();
             let titles = row_text(terminal.backend().buffer(), 0);
             assert!(titles.contains(&terminal_name), "{titles}");
@@ -298,13 +298,13 @@ fn terminal_and_normal_present_distinct_states() {
     assert!(editor.terminal_input_active());
     assert_eq!(editor.message(), "");
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     // The service-less fixture reports its first synthetic resize; clear
     // that transient after preparation to inspect the steady-state hint.
     editor.set_message("");
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let buffer = terminal.backend().buffer().clone();
     let row = row_text(&buffer, statusline_y);
@@ -316,7 +316,7 @@ fn terminal_and_normal_present_distinct_states() {
     // A pending escape names its completion instead of looking stuck.
     ctrl(&mut editor, '\\');
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let row = row_text(terminal.backend().buffer(), statusline_y);
     assert!(row.contains("sends to child"), "{row}");
@@ -324,7 +324,7 @@ fn terminal_and_normal_present_distinct_states() {
     assert!(!editor.terminal_input_active());
     assert_eq!(editor.message(), "", "no echo row over the prompt (T12)");
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let buffer = terminal.backend().buffer().clone();
     let row = row_text(&buffer, statusline_y);
@@ -346,7 +346,9 @@ fn terminal_content_uses_the_strop_palette_on_both_views() {
     let mut editor = modal_terminal_editor();
     let mut terminal = Terminal::new(TestBackend::new(70, 12)).unwrap();
     let assert_palette = |editor: &mut Editor, terminal: &mut Terminal<TestBackend>| {
-        terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+        terminal
+            .draw(|frame| crate::paint_editor(editor, frame))
+            .unwrap();
         let buffer = terminal.backend().buffer().clone();
         let idx = find_cell(&buffer, "idx").expect("indexed row");
         let palette = editor.theme().palette();

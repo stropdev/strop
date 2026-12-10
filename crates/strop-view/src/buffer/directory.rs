@@ -4,21 +4,20 @@
 //! words come from the engine's `Draft::row_change`, the same function the
 //! batch is compiled with, so the row never says something `:w` won't do.
 use crate::block::Painted;
-use crate::editor::{Directory, RowChange};
 use crate::style::Tokens;
 use ratatui::{
     style::{Modifier, Style},
     text::Span,
 };
-use strop_core::id::LineIndex;
-use strop_workspace::{EntryKind, ListingState, Observation};
+use strop_paint::rows::directory::{DirectoryRow, DirectoryRows, Placeholder};
+use strop_workspace::{EntryKind, Observation};
 
 #[cfg(test)]
 mod tests;
 
 pub(super) fn row(
     t: &Tokens,
-    directory: &Directory,
+    directory: &dyn DirectoryRows,
     now: i64,
     line: usize,
     text: ropey::RopeSlice<'_>,
@@ -33,7 +32,7 @@ pub(super) fn row(
             Some(bg) => quiet.bg(bg),
             None => quiet,
         };
-        let note = (line == 0 && directory.visible.is_empty())
+        let note = (line == 0 && directory.nothing_visible())
             .then(|| (placeholder(directory).to_string(), quiet));
         return Some(Painted {
             row_bg,
@@ -41,46 +40,29 @@ pub(super) fn row(
             ..Default::default()
         });
     }
-    let (kind, note) = match &directory.draft {
-        Some(draft) => match draft.row_change(line, &name) {
-            RowChange::Unchanged(source) => (
-                source.observation.kind,
-                metadata(&source.observation, now).map(|text| (text, quiet)),
-            ),
-            RowChange::Renamed(source) => (
-                source.observation.kind,
-                Some((format!("was {}", source.text), pending)),
-            ),
-            RowChange::Copy(source) => (
-                source.observation.kind,
-                Some((
-                    format!(
-                        "copy of {}",
-                        Directory::relative_label(&directory.location, &source.location)
-                    ),
-                    pending,
-                )),
-            ),
-            RowChange::New | RowChange::Blank => (
-                if name.ends_with('/') {
-                    EntryKind::Directory
-                } else {
-                    EntryKind::File
-                },
-                Some(("new".to_string(), pending)),
-            ),
-        },
-        None => {
-            let entry = directory.entry(LineIndex::new(line))?;
-            (
-                entry.observation.kind,
-                metadata(&entry.observation, now).map(|text| (text, quiet)),
-            )
+    let (kind, note) = match directory.row(line, &name)? {
+        DirectoryRow::Entry(observation) => (
+            observation.kind,
+            metadata(observation, now).map(|text| (text, quiet)),
+        ),
+        DirectoryRow::Renamed { observation, was } => {
+            (observation.kind, Some((format!("was {was}"), pending)))
         }
+        DirectoryRow::Copy { observation, of } => {
+            (observation.kind, Some((format!("copy of {of}"), pending)))
+        }
+        DirectoryRow::New => (
+            if name.ends_with('/') {
+                EntryKind::Directory
+            } else {
+                EntryKind::File
+            },
+            Some(("new".to_string(), pending)),
+        ),
     };
     let width = crate::clip::width(&name);
     let note = note.and_then(|(text, style)| {
-        let pad = directory.name_width.checked_sub(width)?;
+        let pad = directory.name_width().checked_sub(width)?;
         let style = match row_bg {
             Some(bg) => style.bg(bg),
             None => style,
@@ -111,17 +93,13 @@ pub(super) fn row(
 }
 
 /// What an empty folder, or a filter that matches nothing, says on row 1.
-fn placeholder(directory: &Directory) -> &'static str {
-    match directory.state {
-        ListingState::Complete if directory.entries.is_empty() => {
-            "empty folder  ·  o adds a name, :w creates it"
-        }
-        ListingState::Complete if !directory.filter.is_empty() => {
-            "nothing matches  ·  :filter clears"
-        }
-        ListingState::Complete => "only dotfiles here  ·  g. shows them",
-        ListingState::Limited { .. } => "nothing matches in this cut-short listing",
-        ListingState::Failed { .. } => "listing incomplete  ·  :e lists it again",
+fn placeholder(directory: &dyn DirectoryRows) -> &'static str {
+    match directory.placeholder() {
+        Placeholder::EmptyFolder => "empty folder  ·  o adds a name, :w creates it",
+        Placeholder::NothingMatches => "nothing matches  ·  :filter clears",
+        Placeholder::OnlyDotfiles => "only dotfiles here  ·  g. shows them",
+        Placeholder::CutShort => "nothing matches in this cut-short listing",
+        Placeholder::Incomplete => "listing incomplete  ·  :e lists it again",
     }
 }
 

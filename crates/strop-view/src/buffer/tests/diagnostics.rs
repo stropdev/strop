@@ -43,7 +43,7 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
         },
     );
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 10)).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let buffer = terminal.backend().buffer();
 
     let error = crate::tokens().severity(strop_paint::rows::diagnostics::DiagnosticSeverity::Error);
@@ -98,7 +98,7 @@ fn a_snippet_placeholder_paints_as_the_selection() {
     ]);
     assert!(e.snippet_active());
     let mut terminal = viewport_terminal(30, 6);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let buffer = terminal.backend().buffer();
     let select = crate::tokens().selection;
     let painted: Vec<u16> = (0..30).filter(|x| buffer[(*x, 0)].bg == select).collect();
@@ -115,7 +115,7 @@ fn last_text_row_and_four_digit_gutter_keep_caret_alignment() {
     let mut e = Editor::new(Buffer::from_text(&"x\n".repeat(1001)));
     e.set_head(e.buf().line_start(1000));
     let mut terminal = viewport_terminal(12, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         row_symbols(terminal.backend().buffer(), 0, 2, 8),
         [" ", "1", "0", "0", "1", " ", " ", "x"]
@@ -150,7 +150,7 @@ fn typed_diff_rows_keep_fixed_numbers_and_scrolled_content() {
     );
     e.set_head(e.buf().line_start(2) + 10);
     let mut terminal = viewport_terminal(14, 6); // 10 fixed diff cells + 3 content + track
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(e.view().hscroll.get(), 6);
     assert_eq!(
         row_symbols(terminal.backend().buffer(), 0, 2, 14),
