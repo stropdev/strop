@@ -4,6 +4,7 @@
 //! sits below both, so a test can build a [`View`] by hand.
 
 pub mod geometry;
+pub mod hunks;
 pub mod pane;
 pub mod picker;
 
