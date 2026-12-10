@@ -280,7 +280,7 @@ impl Editor {
             return;
         }
         self.analysis.pair.cancel_target(&key.target);
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(id) => id,
             Err(error) => {
                 self.message = error.message;
