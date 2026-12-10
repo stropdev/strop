@@ -347,7 +347,12 @@ fn operated(
     let mut end_adjusted = false;
     let start_walk = Walk::new(buf, start);
     let multiline = end_line > start_line;
-    if op.is_some() && !object && kind == Kind::Exclusive && multiline && end == buf.line_start(end_line) {
+    if op.is_some()
+        && !object
+        && kind == Kind::Exclusive
+        && multiline
+        && end == buf.line_start(end_line)
+    {
         // The motion stopped in column 1: the line break stays, and if
         // the start had only blanks before it whole lines are meant.
         let previous = end_line - 1;

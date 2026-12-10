@@ -78,3 +78,29 @@ fn inner_keeps_line_breaks_and_the_indent_is_skipped() {
     assert_eq!(covers_at("yit", 4), (9, 10));
     assert_eq!(covers_at("yat", 4), (6, 14));
 }
+
+/// The indent is skipped up to its end and no further, and a line of nothing
+/// but indent has nothing after it to select.
+#[test]
+fn the_indent_is_skipped_exactly_to_its_end() {
+    let text = "<x>\n  <y>z</y>\n \t\n</x>\n";
+    let at = |keys: &str, offset: usize| {
+        let buf = Buffer::from_text(text);
+        let Parse::Complete(command) = parse(keys) else {
+            panic!("{keys}")
+        };
+        resolve(&buf, offset, &command)
+            .unwrap()
+            .map(|r| (r.range.start.get(), r.range.end.get()))
+    };
+    // offsets 4 and 5 are the two spaces, 6 the `<` of `<y>`
+    assert_eq!(at("yat", 4), Some((6, 14)));
+    assert_eq!(at("yat", 5), Some((6, 14)));
+    assert_eq!(at("yat", 6), Some((6, 14)));
+    // one before the indent (the line break of line 1) is the outer element
+    assert_eq!(at("yat", 3), Some((0, 22)));
+    // an indent-only line (offsets 15..17) belongs to the outer element
+    assert_eq!(at("yit", 15), Some((3, 18)));
+    assert_eq!(at("yit", 16), Some((3, 18)));
+    assert_eq!(at("yit", 17), Some((3, 18)));
+}
