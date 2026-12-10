@@ -115,7 +115,7 @@ impl Buffer {
             return (rope.to_string(), false);
         }
         let mut end = strop_trace::MAX_EXCERPT_BYTES;
-        while end > 0 && (rope.byte(end - 1) & 0xC0) == 0x80 {
+        while end > 0 && (rope.byte(end) & 0xC0) == 0x80 {
             end -= 1;
         }
         (
@@ -494,5 +494,38 @@ mod history_move_tests {
         assert_eq!(span(b.undo().unwrap()), (1, 7));
         assert_eq!(span(b.redo().unwrap()), (1, 1));
         assert_eq!(b.text().to_string(), "héllo");
+    }
+}
+
+#[cfg(test)]
+mod excerpt_tests {
+    use super::*;
+
+    #[test]
+    fn the_excerpt_never_cuts_a_character_in_half() {
+        let max = strop_trace::MAX_EXCERPT_BYTES;
+        assert_eq!(
+            Buffer::from_text("abc").text_excerpt(),
+            ("abc".into(), false)
+        );
+        let exact = "x".repeat(max);
+        assert_eq!(
+            Buffer::from_text(&exact).text_excerpt(),
+            (exact.clone(), false)
+        );
+        let (head, cut) = Buffer::from_text(&format!("{exact}y")).text_excerpt();
+        assert!((head.as_str(), cut) == (exact.as_str(), true));
+        // a character straddling the cap is left out whole; the old loop
+        // looked one byte early and returned an empty head for this text
+        for wide in ["é", "界", "🦀"] {
+            let text = format!("{}{wide}tail", "x".repeat(max - 1));
+            let (head, cut) = Buffer::from_text(&text).text_excerpt();
+            assert!(cut);
+            assert_eq!(head, "x".repeat(max - 1), "{wide}");
+        }
+        // a character that ends exactly at the cap stays
+        let (head, cut) = Buffer::from_text(&format!("{}éz", "x".repeat(max - 2))).text_excerpt();
+        assert!(cut);
+        assert_eq!(head.len(), max);
     }
 }
