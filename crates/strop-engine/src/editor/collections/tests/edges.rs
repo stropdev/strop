@@ -81,23 +81,21 @@ fn a_line_opened_through_the_view_at_an_excerpts_end_joins_it() {
     assert_view_is_its_sources(&e, view);
 }
 
-/// 0108 B5: a mirrored insert the view refuses (a cursor on chrome) moves
-/// nothing; the cursor whose insert applied moves past its own text only.
+/// 0108 B5, as one batch: a mirrored insert the view refuses (a cursor on chrome) changes
+/// no cursor's text and moves no cursor, the one whose insert would have applied included.
 #[test]
-fn a_refused_mirrored_insert_moves_no_cursor() {
-    let (mut e, view, _) = one_excerpt();
+fn a_refused_mirrored_insert_changes_and_moves_nothing() {
+    let (mut e, view, source) = one_excerpt();
     let body = current_text(&e).find("line 1").unwrap();
     e.set_head(0); // the title row: chrome
     e.sels_mut().plant_extra(body);
     let before = current_text(&e);
+    let source_before = e.doc(source).buf.text().to_string();
     type_keys(&mut e, "ix");
     let mut heads = e.sels().heads();
     heads.sort_unstable();
-    assert_eq!(heads, vec![0, body + 1]);
-    assert_eq!(
-        current_text(&e).len(),
-        before.len() + 1,
-        "only the body took the insert"
-    );
+    assert_eq!(heads, vec![0, body]);
+    assert_eq!(current_text(&e), before, "the body took no insert either");
+    assert_eq!(e.doc(source).buf.text().to_string(), source_before);
     assert_view_is_its_sources(&e, view);
 }
