@@ -40,6 +40,17 @@ pub enum ApplyError {
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
+impl ApplyError {
+    /// The refusal as the buffer's, for callers whose change is never a
+    /// user's: a missing document or a refused origin is a wrong buffer.
+    pub(crate) fn into_edit(self) -> EditError {
+        match self {
+            Self::Edit(error) => error,
+            Self::NoDocument | Self::Origin | Self::Excerpt(_) => EditError::WrongBuffer,
+        }
+    }
+}
+
 /// A history move: the edits come from the document's history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Travel {
@@ -223,7 +234,7 @@ impl super::Editor {
             .and_then(|collection| collection.projecting.as_ref())
         {
             Some(crate::editor::collections::Projection::Rebuild(rule)) => Some(rule.clone()),
-            _ => None,
+            Some(crate::editor::collections::Projection::Splice) | None => None,
         };
         self.doc_mut(document)
             .replace_snapshot(text, |offset| match &rule {
@@ -338,8 +349,7 @@ impl super::Editor {
         );
         match self.transact(document, base, change, Origin::Generated) {
             Ok(_) => Ok(()),
-            Err(ApplyError::Edit(error)) => Err(error),
-            Err(_) => Err(EditError::WrongBuffer),
+            Err(error) => Err(error.into_edit()),
         }
     }
 
