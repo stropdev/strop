@@ -243,11 +243,7 @@ pub(crate) fn publish_rows(
     } else if append {
         let text = log_text::text(&rows, columns);
         let end = editor.doc(doc).buf.len_bytes();
-        editor
-            .doc_mut(doc)
-            .buf
-            .system_edit()
-            .replace(strop_core::Range::charwise(end, end), &text)
+        editor.generate(doc, strop_core::Range::charwise(end, end), &text)
     } else {
         let mut text = log_text::text(&rows, columns);
         if text.is_empty() {

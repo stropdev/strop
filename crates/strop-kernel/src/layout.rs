@@ -38,22 +38,31 @@ fn least(a: usize, b: usize) -> usize {
     }
 }
 
+/// `a * b`, or `usize::MAX` when the product does not fit.
+fn times(a: usize, b: usize) -> usize {
+    match a.checked_mul(b) {
+        Some(product) => product,
+        None => usize::MAX,
+    }
+}
+
 /// The fewest cells `tracks` windows side by side need: `unit` each and
-/// `gap` between neighbours.
+/// `gap` between neighbours. Saturates at `usize::MAX`, so no input wraps or
+/// traps.
 pub fn minimum(tracks: usize, unit: usize, gap: usize) -> usize {
     if tracks == 0 {
         0
     } else {
-        tracks * unit + (tracks - 1) * gap
+        times(tracks, unit).saturating_add(times(tracks - 1, gap))
     }
 }
 
-/// The windows across all children.
+/// The windows across all children, saturating at `usize::MAX`.
 pub fn total(tracks: &[usize]) -> usize {
-    let mut sum = 0;
+    let mut sum = 0usize;
     let mut k = 0;
     while k < tracks.len() {
-        sum += tracks[k];
+        sum = sum.saturating_add(tracks[k]);
         k += 1;
     }
     sum
@@ -63,7 +72,7 @@ pub fn total(tracks: &[usize]) -> usize {
 /// `weight` windows are still to be served (itself included). Rounds down:
 /// the odd cells go to later children.
 pub fn share(room: usize, tracks: usize, weight: usize) -> usize {
-    (tracks * room).checked_div(weight).unwrap_or(0)
+    times(tracks, room).checked_div(weight).unwrap_or(0)
 }
 
 /// Divide `cells` among children; child `k` holds `tracks[k]` windows side by
@@ -76,17 +85,17 @@ pub fn tile(cells: usize, unit: usize, gap: usize, tracks: &[usize], out: &mut [
     let mut at = 0;
     let mut k = 0;
     while k < tracks.len() && k < out.len() {
-        let left = cells - at;
+        let left = cells.saturating_sub(at);
         let len = if k + 1 == tracks.len() {
             left
         } else {
             let extra = share(room, tracks[k], weight);
-            room -= extra;
-            weight -= tracks[k];
-            least(minimum(tracks[k], unit, gap) + extra, left)
+            room = room.saturating_sub(extra);
+            weight = weight.saturating_sub(tracks[k]);
+            least(minimum(tracks[k], unit, gap).saturating_add(extra), left)
         };
         out[k] = Span { at, len };
-        at = least(at + len + gap, cells);
+        at = least(at.saturating_add(len).saturating_add(gap), cells);
         k += 1;
     }
 }
@@ -177,5 +186,23 @@ mod tests {
         let mut out = [Span { at: 7, len: 7 }; 5];
         tile(30, 1, 1, &[1, 1, 1], &mut out);
         assert_eq!(out[3], Span { at: 7, len: 7 });
+    }
+
+    #[test]
+    fn nothing_wraps_or_traps_on_huge_inputs() {
+        assert_eq!(minimum(usize::MAX, 2, 1), usize::MAX);
+        assert_eq!(minimum(usize::MAX, 0, 0), 0);
+        assert_eq!(total(&[usize::MAX, 1, usize::MAX]), usize::MAX);
+        assert_eq!(share(usize::MAX, usize::MAX, 3), usize::MAX / 3);
+        assert_eq!(share(5, 2, 0), 0);
+        let mut out = [Span { at: 0, len: 0 }; 3];
+        tile(
+            10,
+            usize::MAX,
+            usize::MAX,
+            &[usize::MAX, usize::MAX, 1],
+            &mut out,
+        );
+        assert!(out.iter().all(|span| span.at <= 10 && span.len <= 10));
     }
 }

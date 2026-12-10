@@ -273,6 +273,22 @@ mod rank_tickets {
         editor
     }
 
+    /// The query paths that restart a picker clear `rank_pending` while the
+    /// pass they replace is still out. Settle trusts the ticket table, not the
+    /// picker's own wish, so it keeps waiting for that pass.
+    #[test]
+    fn settle_waits_for_a_pass_the_picker_stopped_looking_for() {
+        let mut editor = editor();
+        editor.request_picker_ranking();
+        editor.picker.as_mut().unwrap().rank_pending = None;
+        assert!(editor.scheduler.table.pending(), "the pass is out");
+        assert!(editor.picker_settling(), "settle sees the open ticket");
+        assert!(editor.async_pending());
+        editor.wait_picker();
+        assert!(!editor.scheduler.table.pending());
+        assert!(!editor.picker_settling());
+    }
+
     /// Launch one ranking pass the way the editor does.
     fn launch(editor: &mut Editor) -> crate::effect::TicketId {
         let issued = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();

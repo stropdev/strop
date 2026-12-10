@@ -37,6 +37,9 @@ pub fn before(a: Key, b: Key) -> bool {
 /// Append the merge of two runs, each already in `before` order; on a tie
 /// the row of `a` comes first.
 pub fn merge(a: &[Key], b: &[Key], out: &mut alloc::vec::Vec<Key>) {
+    if !crate::roomy(out.len(), a.len(), b.len()) {
+        return;
+    }
     let mut i = 0;
     let mut j = 0;
     while i < a.len() && j < b.len() {
