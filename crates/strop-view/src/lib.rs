@@ -152,7 +152,7 @@ pub(crate) fn render(
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
         render_welcome(editor, &t, frame);
-        echo::render(editor, &t, frame, area, pane_area);
+        echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
     statusline::render(view.status.as_ref(), &t, frame, area);
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
@@ -166,7 +166,7 @@ pub(crate) fn render(
     blame_card::render_blame_card(editor, &t, frame);
     hover_card::render_hover_card(editor, &t, frame);
     completion::render(editor, &t, frame, pane_area, caret);
-    which_key::render_which_key(editor, &t, frame);
+    which_key::render_which_key(editor, view.echo.as_ref(), &t, frame);
     // Every widget can display external text (paths, LSP messages, shell output).
     // Enforce the printable-cell invariant at the final emission boundary too.
     for cell in &mut frame.buffer_mut().content {

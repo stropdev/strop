@@ -6,6 +6,8 @@
 use super::{tabs, Editor};
 
 mod cmdline;
+mod echo;
+pub use echo::{active_caret, caret_cell, echo_view, EchoKind, EchoView};
 mod status;
 pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
 pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
@@ -20,6 +22,10 @@ pub struct View {
     pub status: Option<StatusLine>,
     /// The command line, while one is open; it has the bottom row.
     pub cmdline: Option<CmdlineView>,
+    /// The live message row above the statusline.
+    pub echo: Option<EchoView>,
+    /// The active pane's caret cell, if it is on screen.
+    pub caret: Option<(u16, u16)>,
 }
 
 /// The tab pages as the row shows them.
@@ -46,6 +52,8 @@ impl View {
             tab_line: tab_line(editor),
             status: status_line(editor),
             cmdline: cmdline_view(editor),
+            echo: echo_view(editor),
+            caret: active_caret(editor),
         }
     }
 }

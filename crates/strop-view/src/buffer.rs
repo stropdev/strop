@@ -156,13 +156,19 @@ pub(crate) fn caret_position(
     top: usize,
     origin: DisplayColumn,
 ) -> Option<(u16, u16)> {
-    let row = editor.doc(doc).buf.line_of(byte).checked_sub(top)?;
-    if row >= usize::from(area.height) {
-        return None;
-    }
-    let columns = usize::from(area.width).checked_sub(editor.left_inset(doc))?;
-    let col = editor.screen_column(doc, byte, origin, columns)?;
-    Some((area.x + col as u16, area.y + row as u16))
+    strop_engine::editor::paint_view::caret_cell(
+        editor,
+        strop_engine::editor::prepare::CellRect {
+            x: area.x,
+            y: area.y,
+            width: area.width,
+            height: area.height,
+        },
+        doc,
+        byte,
+        top,
+        origin,
+    )
 }
 
 /// The inactive pane's position, unfocused: a faint block on the saved
