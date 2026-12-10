@@ -46,12 +46,15 @@ use rows::render_pane;
 /// One pane's view of a buffer. `overlays` is false for inactive panes:
 /// preview/search/selection/flash belong to the pane being driven.
 #[derive(Clone, Copy)]
-pub(crate) struct PaneView {
+pub(crate) struct PaneView<'a> {
     pub(crate) doc: DocumentId,
     pub(crate) cursor: usize,
     pub(crate) view_top: usize,
     pub(crate) hscroll: DisplayColumn,
     pub(crate) overlays: bool,
+    /// The document's terminal frame, whose cell styles a terminal buffer's
+    /// text takes.
+    pub(crate) terminal: Option<&'a std::sync::Arc<strop_terminal::model::Frame>>,
 }
 
 /// Paint the prepared panes (AR03): the published windows preparation
@@ -59,6 +62,7 @@ pub(crate) struct PaneView {
 /// the exact cell rects. Paint never recomputes or adjusts them.
 pub(crate) fn render_panes(
     editor: &Editor,
+    view: &strop_paint::View<'_>,
     t: &Tokens,
     scratch: &mut Scratch,
     frame: &mut Frame,
@@ -66,48 +70,50 @@ pub(crate) fn render_panes(
     cursor: &mut Option<(u16, u16)>,
 ) {
     let prepared = editor.prepared_view();
-    let n = prepared.panes.len();
+    let n = view.panes.len();
     if n == 0 {
         return;
     }
-    for (i, window) in prepared.panes.iter().enumerate() {
-        let rect = super::from_cells(window.rect);
-        let active = i == prepared.active_pane;
+    for (i, pane) in view.panes.iter().enumerate() {
+        let rect = super::from_cells(pane.rect);
+        let active = pane.active;
         let w = usize::from(rect.width);
         let h = usize::from(rect.height);
-        if n > 1 && h > 0 && w > 0 {
-            chrome::render_title_rule(editor, t, scratch, frame, rect, i, window.doc, active);
+        if let (true, Some(title)) = (n > 1 && h > 0 && w > 0, pane.title.as_ref()) {
+            chrome::render_title_rule(t, scratch, frame, rect, i, title, active);
         }
-        let pane = &editor.panes()[i];
-        let view = PaneView {
+        let Some(window) = prepared.panes.get(i) else {
+            continue;
+        };
+        let pane_view = PaneView {
             doc: window.doc,
             cursor: window.cursor,
             view_top: window.view_top,
             hscroll: window.hscroll,
             overlays: active,
+            terminal: pane.terminal,
         };
-        let terminal_input = editor.terminal_view_input(pane);
-        if w != 0 && h != 0 && editor.document(view.doc).is_some() {
+        if w != 0 && h != 0 && pane.has_document {
             // 0064 §1: the scrollbar column is reserved before every
             // text budget the pane computes — content, carets and the
             // terminal grid all live inside it.
             let text_rect = scrollbar::reserved(rect);
-            if terminal_input {
-                super::terminal::render(editor, t, frame, text_rect, view.doc, active, cursor);
-                scrollbar::terminal(editor, t, frame, rect, view.doc);
+            if pane.terminal_input {
+                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
+                scrollbar::terminal(pane.terminal, t, frame, rect);
             } else {
-                render_pane(editor, t, scratch, frame, text_rect, &view);
-                scrollbar::render(editor, t, frame, rect, &view);
+                render_pane(editor, t, scratch, frame, text_rect, &pane_view);
+                scrollbar::render(editor, t, frame, rect, &pane_view);
                 if active {
-                    render_extra_cursors(editor, t, frame, text_rect, &view);
+                    render_extra_cursors(editor, t, frame, text_rect, &pane_view);
                 } else {
-                    render_static_caret(editor, t, frame, text_rect, &view);
+                    render_static_caret(editor, t, frame, text_rect, &pane_view);
                 }
             }
         }
     }
     // after the titles: a junction reads the title rules it meets
-    chrome::render_dividers(t, frame, area, prepared);
+    chrome::render_dividers(t, frame, area, &view.focus.layout);
 }
 
 /// The active pane's rect (empty at `area`'s corner without one).

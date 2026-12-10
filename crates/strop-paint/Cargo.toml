@@ -10,6 +10,7 @@ publish = false
 strop-core = { path = "../strop-core" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
+strop-terminal = { path = "../strop-terminal" }
 strop-workspace = { path = "../strop-workspace" }
 ropey.workspace = true
 unicode-segmentation = "1"
