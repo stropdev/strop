@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [lint, unit, differential, loom]
+        lane: [lint, unit-differential, loom]
     name: test (${{ matrix.lane }})
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,9 @@ jobs:
         with:
           path: ~/ci-cache/${{ matrix.lane }}
           key: cargo-${{ matrix.lane }}-${{ hashFiles('Cargo.lock', 'Dockerfile', '.github/scripts/ci-lane.sh') }}
-          restore-keys: cargo-${{ matrix.lane }}-
+          restore-keys: |
+            cargo-${{ matrix.lane }}-
+            cargo-${{ matrix.lane == 'unit-differential' && 'unit' || 'none' }}-
       - name: gate lane ${{ matrix.lane }}
         run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/${{ matrix.lane }}" ${{ matrix.lane }}
       - name: Trim the cache (incremental state is not reusable)
@@ -92,6 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
       - name: build and test without the terminal feature, with no ZIG
         run: |
           unset ZIG
@@ -150,10 +153,15 @@ jobs:
           command: check
           arguments: --all-features
 
-  # The bridge model (#515): TLC over models/Bridge.tla in a pinned image (the
-  # base image by digest, tla2tools.jar by release and SHA-256). The protocol
-  # configurations must pass and every mutant configuration must be rejected
-  # for the property it names (models/check.sh); about three minutes.
+  # The bridge model and its trace validation (#515), one job: both build from
+  # models/Dockerfile (the base image by digest, tla2tools.jar by release and
+  # SHA-256), so the second build reuses the first's layers on one runner
+  # instead of two. First the model: the protocol configurations must pass and
+  # every mutant configuration must be rejected for the property it names
+  # (models/check.sh). Then trace validation: the logs of the --ui-stdio
+  # integration tests are behaviours of the model, and the validator rejects
+  # the log of a server with one frame-machine transition broken
+  # (models/trace-check.sh).
   model:
     runs-on: ubuntu-latest
     steps:
@@ -161,15 +169,6 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - name: TLC on the model and its mutants
         run: docker build -f models/Dockerfile --target check --build-arg TLC_WORKERS=4 models
-
-  # Wire-log trace validation (#515): the logs of the --ui-stdio integration
-  # tests are behaviours of the model, and the validator rejects the log of a
-  # server with one frame-machine transition broken (models/trace-check.sh).
-  model-trace:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
       - run: docker build -f models/Dockerfile --target tlc -t strop-tlc models
       - name: Rust 1.98.0 and Zig
         run: |
@@ -178,13 +177,14 @@ jobs:
           sh .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
           echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
-      - run: models/trace-check.sh strop-tlc
+      - name: Wire-log trace validation
+        run: models/trace-check.sh strop-tlc
 
   # The required status check on `main` (branch protection names `gate`):
   # green only when every lane above is green.
   gate:
     runs-on: ubuntu-latest
-    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model, model-trace]
+    needs: [test, ssh-pythonfree, no-terminal, windows-gui, tauten, deny, model]
     if: always()
     steps:
       - name: Every lane is green
@@ -196,4 +196,3 @@ jobs:
           test "${{ needs.tauten.result }}" = success
           test "${{ needs.deny.result }}" = success
           test "${{ needs.model.result }}" = success
-          test "${{ needs.model-trace.result }}" = success
