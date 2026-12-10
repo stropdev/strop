@@ -27,6 +27,10 @@
 //! turns that skip into a failure — the docker gate installs nvim and
 //! sets it, so CI always runs this. `DIFF_ONLY=substring` runs only the
 //! cases whose name contains it.
+//!
+//! `DIFF_SAMPLE=N` (with `DIFF_SEED=S`, default 1) runs a seeded sample of N
+//! of them; the packaged-binary check (`release-local.sh package`, #520)
+//! repeats the same sample for a seed.
 
 use std::io::Write;
 use std::process::Command;
@@ -63,6 +67,15 @@ pub struct Run {
     pub text: String,
     pub keys: String,
     pub vim: &'static str,
+}
+
+/// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
+/// package`, #520); otherwise the cargo-built debug binary.
+fn strop_bin() -> std::path::PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
 }
 
 fn corpus() -> Vec<Run> {
@@ -314,7 +327,7 @@ state
 text"
     )
     .unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_strop"));
+    let mut command = Command::new(strop_bin());
     command.arg("headless").arg(&script).arg("fixture.txt");
     hermetic(&mut command, dir);
     let out = command.output().expect("strop runs");
@@ -410,6 +423,46 @@ fn divergence(run: &Run, scratch: &std::path::Path) -> Option<String> {
     ))
 }
 
+/// `DIFF_SAMPLE=N`: keep N cases chosen by a splitmix64 shuffle seeded with
+/// `DIFF_SEED`, in corpus order. Same seed and corpus, same cases.
+fn sample(runs: Vec<Run>) -> Vec<Run> {
+    let Some(count) = std::env::var("DIFF_SAMPLE")
+        .ok()
+        .map(|n| n.parse::<usize>().expect("DIFF_SAMPLE is a number"))
+    else {
+        return runs;
+    };
+    let mut state: u64 = std::env::var("DIFF_SEED")
+        .ok()
+        .map_or(1, |n| n.parse().expect("DIFF_SEED is a number"));
+    let mut next = move || {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    };
+    let mut order: Vec<usize> = (0..runs.len()).collect();
+    for i in (1..order.len()).rev() {
+        let j = usize::try_from(next() % (i as u64 + 1)).unwrap_or(0);
+        order.swap(i, j);
+    }
+    order.truncate(count);
+    order.sort_unstable();
+    let mut keep = order.into_iter().peekable();
+    runs.into_iter()
+        .enumerate()
+        .filter(|(index, _)| {
+            let take = keep.peek() == Some(index);
+            if take {
+                keep.next();
+            }
+            take
+        })
+        .map(|(_, run)| run)
+        .collect()
+}
+
 #[test]
 fn differential_vs_nvim() {
     if !have_nvim() {
@@ -432,6 +485,8 @@ fn differential_vs_nvim() {
         .into_iter()
         .filter(|run| only.as_deref().is_none_or(|only| run.name.contains(only)))
         .collect();
+    let sampled = std::env::var("DIFF_SAMPLE").is_ok();
+    let runs = sample(runs);
     let mut names = std::collections::BTreeSet::new();
     for run in &runs {
         assert!(
@@ -440,7 +495,7 @@ fn differential_vs_nvim() {
             run.name
         );
     }
-    if only.is_none() {
+    if only.is_none() && !sampled {
         assert!(
             runs.len() >= divergences::MINIMUM_CASES,
             "the corpus shrank to {} cases",
@@ -501,7 +556,7 @@ fn differential_vs_nvim() {
     )
     .unwrap();
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
-    if only.is_none() {
+    if only.is_none() && !sampled {
         // The list only shrinks: a named case that agrees again, or a
         // family with no diverging case left, must be delisted.
         for (cases, _) in divergences::KNOWN {

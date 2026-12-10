@@ -10,8 +10,17 @@ use std::{
 };
 use strop_bridge::{codec, input::*, Client, Frame, Run, Server, PROTOCOL};
 
+/// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
+/// package`, #520); otherwise the cargo-built debug binary.
+fn strop_bin() -> std::path::PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
+}
+
 fn strop(dir: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_strop"));
+    let mut cmd = Command::new(strop_bin());
     cmd.current_dir(dir)
         .env_clear()
         .env("HOME", dir)
