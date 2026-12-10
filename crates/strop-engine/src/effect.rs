@@ -18,7 +18,7 @@ mod tests;
 mod watchdog;
 
 pub use scheduler::{Launched, Scheduler};
-pub use search::{Attachments, SearchJob, SearchKind};
+pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
 pub use table::{End, TicketTable};
 
 use std::sync::Arc;
@@ -132,7 +132,7 @@ impl Reply {
 #[derive(Debug)]
 pub enum Delivery {
     Ended(Ended),
-    Stream(crate::editor::picker::PickerEvent),
+    Stream(PickerEvent),
 }
 
 /// A job's one outcome, delivered on the event channel; it is what the
@@ -180,10 +180,6 @@ pub trait Port: Send + Sync {
         _path: &std::path::Path,
     ) -> Option<Arc<strop_picker::DiskShard>> {
         None
-    }
-    /// Whether a source run is still in flight.
-    fn busy(&self) -> bool {
-        false
     }
     /// Shutdown: stop accepting runs and cancel what runs.
     fn close(&self) {}

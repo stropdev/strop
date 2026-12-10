@@ -5,6 +5,11 @@ use std::sync::Arc;
 use strop_picker::query::SearchQuery;
 
 impl Editor {
+    /// What a source worker created by the next run inherits.
+    fn source_coverage(&self) -> (std::path::PathBuf, bool) {
+        (self.cwd.clone(), self.notify.push_coverage())
+    }
+
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
         modes::policy(self.picker_ranking.modes)
     }
@@ -156,6 +161,7 @@ impl Editor {
             root,
             query: parsed,
             policy: self.query_policy(),
+            inherit: self.source_coverage(),
             attachments: Attachments::default(),
         };
         self.launch_search(issued, job);
@@ -243,6 +249,7 @@ impl Editor {
             root: scope,
             query: parsed,
             policy: self.query_policy(),
+            inherit: self.source_coverage(),
             attachments: Attachments::new(snapshots, None),
         };
         self.launch_search(issued, job);
@@ -498,6 +505,7 @@ impl Editor {
             root,
             query: plans,
             policy,
+            inherit: self.source_coverage(),
             attachments: Attachments::new(snapshots, host),
         };
         self.launch_search(issued, job);

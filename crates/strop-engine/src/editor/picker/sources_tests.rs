@@ -59,6 +59,7 @@ fn job(kind: SearchKind) -> SearchJob {
             hidden: false,
             respect_ignore: true,
         },
+        inherit: ("/w".into(), false),
         attachments: Attachments::default(),
     }
 }

@@ -5,6 +5,7 @@ use crate::editor::Editor;
 use strop_core::frontend_input::{Key, KeyCode, KeyEvent, Modifiers};
 use strop_core::worker::Outcome;
 use strop_core::Buffer;
+use strop_picker::PickerMsg;
 
 fn file(path: &str) -> Item {
     Item {

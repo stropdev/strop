@@ -133,7 +133,8 @@ impl Editor {
         self.finish_pending_picker_accept();
     }
 
-    /// One delivery from the scheduler's channel.
+    /// One delivery from the scheduler's channel (the headless drains').
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn handle_delivery(&mut self, delivery: crate::effect::Delivery) {
         match delivery {
             crate::effect::Delivery::Ended(ended) => self.handle_ended(ended),

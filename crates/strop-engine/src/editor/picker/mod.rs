@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use strop_core::worker::{CancelReason, Load, Ticket, WorkerId};
-use strop_picker::{Item, Kind, Payload, Picker, PickerMsg};
+use strop_picker::{Item, Kind, Payload, Picker};
 
 use super::Editor;
 
@@ -45,31 +45,7 @@ mod search_tests;
 #[cfg(test)]
 mod tests;
 
-/// One picker instance's identity, allocated from the editor's worker
-/// id pool when the picker opens. Every streaming request and preview
-/// read binds to it — closing the picker invalidates them all at once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct PickerId(pub WorkerId);
-
-/// What one streaming picker request owns: which instance, against
-/// which captured project-root path. Namespace-qualified Search scopes also
-/// ride in the source request; request + picker identity reject stale replies.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PickerKey {
-    pub picker: PickerId,
-    #[serde(with = "strop_core::path_serde")]
-    pub cwd: PathBuf,
-}
-
-/// A worker message stamped with the request that produced it. Both
-/// the TUI's forwarded events and the headless drain deliver these;
-/// only the owning ticket may touch the model.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct PickerEvent {
-    pub ticket: Ticket<PickerKey>,
-    pub msg: PickerMsg,
-}
+pub use crate::effect::{PickerEvent, PickerId, PickerKey};
 
 /// One supervised preview read: the picker instance it serves and the
 /// namespace-qualified resource being read.

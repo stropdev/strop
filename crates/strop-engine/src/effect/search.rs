@@ -3,7 +3,6 @@
 //! data: what the tape records is its identity, never the buffers or the
 //! remote connection a run is started with (those ride in [`Attachments`]
 //! and a replay never needs them: it starts nothing).
-use crate::editor::picker::PickerKey;
 use parking_lot::Mutex;
 use std::sync::Arc;
 use strop_core::worker::Ticket;
@@ -11,6 +10,35 @@ use strop_picker::{query::SearchQuery, SearchHost, SelectionPolicy, SourceSnapsh
 use strop_workspace::ResourceLocation;
 
 use super::TicketId;
+use std::path::PathBuf;
+use strop_core::worker::WorkerId;
+use strop_picker::PickerMsg;
+
+/// One picker instance's identity, allocated from the editor's worker
+/// id pool when the picker opens. Every streaming request and preview
+/// read binds to it — closing the picker invalidates them all at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct PickerId(pub WorkerId);
+
+/// What one streaming picker request owns: which instance, against
+/// which captured project-root path. Namespace-qualified Search scopes also
+/// ride in the source request; request + picker identity reject stale replies.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PickerKey {
+    pub picker: PickerId,
+    #[serde(with = "strop_core::path_serde")]
+    pub cwd: PathBuf,
+}
+
+/// A worker message stamped with the request that produced it. Both
+/// the TUI's forwarded events and the headless drain deliver these;
+/// only the owning ticket may touch the model.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct PickerEvent {
+    pub ticket: Ticket<PickerKey>,
+    pub msg: PickerMsg,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum SearchKind {
@@ -57,6 +85,10 @@ pub struct SearchJob {
     pub root: ResourceLocation,
     pub query: Arc<SearchQuery>,
     pub policy: SelectionPolicy,
+    /// The push coverage a worker inherits when this run is the one that
+    /// creates it (0058 S7): the editor's root and whether its notify
+    /// subscription holds. Not recorded: a replay starts no worker.
+    pub inherit: (std::path::PathBuf, bool),
     pub attachments: Attachments,
 }
 

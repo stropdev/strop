@@ -2,12 +2,11 @@
 //! running jobs, the port that runs them and the channel their outcomes
 //! return on. A launch records the job on the tape, then starts it; a replay
 //! starts nothing and the recorded [`Ended`] event closes the ticket.
-use super::SearchJob;
 use super::{
     watchdog::{self, Watchdog, PREVIEW_STALLED},
     Class, Delivery, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
 };
-use crate::editor::picker::PickerEvent;
+use super::{PickerEvent, SearchJob};
 use std::collections::HashMap;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -112,8 +111,8 @@ impl Scheduler {
         }
         match job {
             Job::Search(search) => self.stream(ticket, search),
-            job => {
-                self.run(ticket, job);
+            Job::Fs(fs) => {
+                self.run(ticket, Job::Fs(fs));
                 Launched::default()
             }
         }

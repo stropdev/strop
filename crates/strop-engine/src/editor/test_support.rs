@@ -89,12 +89,15 @@ impl Editor {
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming)
         {
-            let delivery = self
+            let received = self
                 .scheduler
                 .rx()
                 .expect("fixture retains the scheduler channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .expect("picker stream settles");
+                .recv_timeout(std::time::Duration::from_secs(60));
+            let Ok(delivery) = received else {
+                self.message = "the picker stream did not settle".into();
+                return;
+            };
             self.handle_delivery(delivery);
         }
         while self

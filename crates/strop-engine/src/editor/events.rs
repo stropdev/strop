@@ -297,7 +297,6 @@ impl Editor {
             .as_ref()
             .is_some_and(|glue| glue.picker.streaming || glue.rank_pending.is_some())
             || !self.picker_ranking.retiring.is_empty()
-            || self.scheduler.port().busy()
     }
     pub fn async_pending(&self) -> bool {
         use strop_core::worker::Load;
@@ -314,7 +313,6 @@ impl Editor {
                         }))
             })
             || !self.picker_ranking.retiring.is_empty()
-            || self.scheduler.port().busy()
             || self.analysis.pending()
             || self.completion.pending()
             || self.resolution.pending()

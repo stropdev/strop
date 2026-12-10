@@ -491,9 +491,6 @@ impl Port for LocalPort {
     ) -> Option<std::sync::Arc<strop_picker::DiskShard>> {
         self.sources.disk_shard(root, path)
     }
-    fn busy(&self) -> bool {
-        self.sources.busy()
-    }
     fn close(&self) {
         self.sources.close();
     }

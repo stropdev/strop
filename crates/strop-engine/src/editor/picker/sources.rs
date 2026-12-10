@@ -5,7 +5,6 @@
 //! `Finished(Cancelled)`).
 use crate::effect::{Job, SearchJob, SearchKind};
 use parking_lot::Mutex;
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use strop_core::worker::{CancelHandle, Failure, FailureKind};
@@ -19,9 +18,6 @@ pub(crate) struct Sources {
 #[derive(Default)]
 struct State {
     worker: Option<SourceWorker>,
-    /// Roots whose push coverage is established: a worker created after the
-    /// subscription still inherits it (0058 S7).
-    covered: HashSet<PathBuf>,
 }
 
 impl Sources {
@@ -31,6 +27,7 @@ impl Sources {
             root,
             query,
             policy,
+            inherit,
             attachments,
             ..
         }) = job
@@ -39,7 +36,7 @@ impl Sources {
         };
         let inputs = attachments.take().unwrap_or_default();
         let mut state = self.state.lock();
-        let worker = state.worker()?;
+        let worker = state.worker(&inherit)?;
         Ok(match kind {
             SearchKind::Files => worker.files(root.path, query, policy, sink),
             SearchKind::WorkspaceSymbols => {
@@ -52,13 +49,7 @@ impl Sources {
     }
 
     pub(crate) fn watching(&self, root: &Path, watching: bool) {
-        let mut state = self.state.lock();
-        if watching {
-            state.covered.insert(root.to_owned());
-        } else {
-            state.covered.remove(root);
-        }
-        if let Some(worker) = &state.worker {
+        if let Some(worker) = &self.state.lock().worker {
             worker.set_watching(root, watching);
         }
     }
@@ -87,14 +78,6 @@ impl Sources {
         self.state.lock().worker.as_ref()?.disk_shard(root, path)
     }
 
-    pub(crate) fn busy(&self) -> bool {
-        self.state
-            .lock()
-            .worker
-            .as_ref()
-            .is_some_and(SourceWorker::busy)
-    }
-
     pub(crate) fn close(&self) {
         if let Some(worker) = &self.state.lock().worker {
             worker.close();
@@ -103,12 +86,12 @@ impl Sources {
 }
 
 impl State {
-    fn worker(&mut self) -> Result<&SourceWorker, Failure> {
+    /// A worker created after the subscription still inherits its coverage
+    /// (0058 S7).
+    fn worker(&mut self, inherit: &(PathBuf, bool)) -> Result<&SourceWorker, Failure> {
         if self.worker.is_none() {
             let worker = SourceWorker::new()?;
-            for root in &self.covered {
-                worker.set_watching(root, true);
-            }
+            worker.set_watching(&inherit.0, inherit.1);
             self.worker = Some(worker);
         }
         self.worker
