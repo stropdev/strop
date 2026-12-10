@@ -411,6 +411,26 @@ fn the_batch_runner_reports_a_model_that_is_wrong() {
     }
 }
 
+
+
+/// The spine generator reaches multi-replacement batches and history moves that move
+/// (in 2000 steps: about 220 multi batches, 120 undos, 55 redos, 75 jumps).
+#[test]
+fn the_spine_generator_reaches_multi_batches_and_effective_history_moves() {
+    let mut total = spine::Reached::default();
+    for seed in [1u64, 7, 42, 1337, 99991] {
+        let at = spine::reached(seed, &gen_spine_stream(seed, 400));
+        total.multi_batches += at.multi_batches;
+        total.undos += at.undos;
+        total.redos += at.redos;
+        total.jumps += at.jumps;
+    }
+    assert!(
+        total.multi_batches >= 100 && total.undos >= 60 && total.redos >= 30 && total.jumps >= 40,
+        "the spine stream no longer reaches its cases: {total:?}"
+    );
+}
+
 #[test]
 fn service_oracle_generated_streams_match_the_contract() {
     for seed in [1u64, 7, 42, 1337, 99991] {

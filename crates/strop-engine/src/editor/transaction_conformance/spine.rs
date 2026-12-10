@@ -584,3 +584,49 @@ pub(super) fn branch_jump_redo_ops() -> Vec<SpineOp> {
         SpineOp::Redo { base: current },
     ]
 }
+
+/// What a generated spine stream reaches, so that a generator change cannot quietly stop
+/// reaching the cases `EDIT-6` to `EDIT-8` and `HIST-2` to `HIST-5` are about.
+#[derive(Default, Debug)]
+pub(super) struct Reached {
+    /// batches accepted with two or more effective replacements
+    pub multi_batches: usize,
+    /// undo, redo and jump that moved the position or the text
+    pub undos: usize,
+    pub redos: usize,
+    pub jumps: usize,
+}
+
+pub(super) fn reached(seed: u64, ops: &[SpineOp]) -> Reached {
+    let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
+    let mut model = SpineModel::new(text);
+    let mut reached = Reached::default();
+    for op in ops {
+        let (current, before) = (model.current, model.text.clone());
+        if let SpineOp::Batch {
+            base,
+            anchors,
+            snippets,
+        } = op
+        {
+            let edits = resolve(anchors, snippets);
+            let accepted = expect_batch(
+                &model.text,
+                model.revision,
+                base.concrete(model.revision),
+                &edits,
+                false,
+            );
+            reached.multi_batches += usize::from(accepted.is_ok_and(|p| p.entries.len() >= 2));
+        }
+        step_spine(op, &mut model, None).expect("the model steps");
+        let moved = usize::from(model.current != current || model.text != before);
+        match op {
+            SpineOp::Undo { .. } => reached.undos += moved,
+            SpineOp::Redo { .. } => reached.redos += moved,
+            SpineOp::Jump { .. } => reached.jumps += moved,
+            _ => {}
+        }
+    }
+    reached
+}
