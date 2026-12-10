@@ -20,6 +20,7 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 .is_some_and(|pane| editor.terminal_view_input(pane));
             PanePaint {
                 rect: window.rect,
+                window: *window,
                 doc: window.doc,
                 active: index == prepared.active_pane,
                 has_document: document.is_some(),

@@ -139,6 +139,7 @@ impl Editor {
         match delivery {
             crate::effect::Delivery::Ended(ended) => self.handle_ended(ended),
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
+            crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }
     }
 
