@@ -228,7 +228,15 @@ impl Tokens {
             return c;
         };
         let base = self.base_rgb;
-        let m = |a: u8, b: u8| (u16::from(a) * 45 / 100 + u16::from(b) * 55 / 100) as u8;
+        let share = |cell: u8, of: u16| {
+            u16::from(cell)
+                .saturating_mul(of)
+                .checked_div(100)
+                .unwrap_or(0)
+        };
+        let m = |a: u8, b: u8| {
+            u8::try_from(share(a, 45).saturating_add(share(b, 55))).unwrap_or(u8::MAX)
+        };
         Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
     }
 }
