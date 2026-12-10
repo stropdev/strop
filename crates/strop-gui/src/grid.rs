@@ -31,6 +31,19 @@ pub struct Grid {
     pub text_input: bool,
 }
 impl Grid {
+    /// The cells the glyph under (x, y) covers: 2 for a wide glyph, else 1 (#437), so a block
+    /// or underline cursor is as wide as the glyph, as in a terminal.
+    pub fn cells_at(&self, x: u16, y: u16) -> u32 {
+        let mut column = 0u32;
+        for Run(count, glyph, ..) in self.rows.get(usize::from(y)).into_iter().flatten() {
+            if u32::from(x) < column + u32::from(*count) {
+                let width = unicode_width::UnicodeWidthStr::width(glyph.as_str());
+                return if *count == 1 && width >= 2 { 2 } else { 1 };
+            }
+            column += u32::from(*count);
+        }
+        1
+    }
     pub fn apply(&mut self, frame: Frame) -> Result<Client, String> {
         let (cols, rows) = frame.size;
         if frame.seq != self.seq.checked_add(1).ok_or("frame sequence overflow")?
@@ -83,5 +96,22 @@ mod tests {
                 (80, 25)
             );
         }
+    }
+
+    #[test]
+    fn a_cursor_on_a_wide_glyph_covers_both_cells() {
+        let cell = |count, glyph: &str| Run(count, glyph.into(), 0, 0, 0, 0, false);
+        let grid = Grid {
+            rows: vec![vec![
+                cell(1, "a"),
+                cell(1, "\u{4e16}"),
+                cell(1, " "),
+                cell(3, "b"),
+            ]],
+            ..Grid::default()
+        };
+        let widths: Vec<u32> = (0..6).map(|x| grid.cells_at(x, 0)).collect();
+        assert_eq!(widths, [1, 2, 1, 1, 1, 1]);
+        assert_eq!(grid.cells_at(0, 9), 1, "a row that is not there");
     }
 }
