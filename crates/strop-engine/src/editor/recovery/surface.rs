@@ -475,7 +475,7 @@ impl Editor {
             let end = editor.buf().len_bytes();
             editor.apply_here(vec![strop_core::Replacement::new(
                 strop_core::Range::charwise(0, end),
-                &text.to_string(),
+                text.to_string(),
             )]);
         });
         self.set_head(0);
