@@ -3,7 +3,30 @@
 # proofs/Dockerfile builds: regenerate the translation and refuse drift
 # against the committed proofs/Extracted/, build the proofs, audit every
 # theorem's axioms, then calibrate with mutants that must fail.
+#
+#   sh proofs/gate.sh                # every stage
+#   sh proofs/gate.sh --no-mutants   # all but the calibration: what a pull request
+#                                    # runs in CI (.github/scripts/proofs-ci.sh);
+#                                    # the mutants run nightly and in release
+#                                    # qualification
+#   sh proofs/gate.sh --only a,b     # every stage, but only the mutants named
+#                                    # (`cargo tauten proofs --level ship`, which
+#                                    # reuses the kills of claims that did not change)
 set -eu
+mutants=yes
+only=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --no-mutants) mutants=no ;;
+        --only)
+            [ "$#" -ge 2 ] || { echo "usage: gate.sh [--no-mutants | --only a,b]" >&2; exit 2; }
+            only="$(echo "$2" | tr ',' ' ')"
+            [ -n "$only" ] || mutants=no
+            shift ;;
+        *) echo "usage: gate.sh [--no-mutants | --only a,b]" >&2; exit 2 ;;
+    esac
+    shift
+done
 cd "$(dirname "$0")/.."
 started="$(date +%s)"
 stamp() { echo "[$(( $(date +%s) - started ))s] $*"; }
@@ -40,10 +63,20 @@ stamp "lake build"
 cd proofs
 lake build
 stamp "axiom audit"
-lake env lean Audit.lean
+audit="$(mktemp)"
+trap 'rm -f "$audit"' EXIT
+lake env lean Audit.lean >"$audit" || { cat "$audit"; exit 1; }
+cat "$audit"
 cd ..
 
-stamp "mutant calibration"
-python3 proofs/mutants.py
+stamp "claims.toml names every public function with its theorems, totality and mutants"
+python3 proofs/claims_check.py check "$audit"
 
-stamp "proofs gate: OK"
+if [ "$mutants" = yes ]; then
+    stamp "mutant calibration"
+    # shellcheck disable=SC2086 # the names are words
+    python3 proofs/mutants.py $only
+    stamp "proofs gate: OK"
+else
+    stamp "proofs gate: OK without the mutant calibration"
+fi

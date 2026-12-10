@@ -12,6 +12,7 @@ mod cmdline;
 mod echo;
 mod focus;
 mod keycards;
+mod panes;
 mod picker;
 mod status;
 
@@ -36,6 +37,7 @@ pub fn view(editor: &Editor) -> View<'_> {
         completion: completion_view(editor),
         has_panes: !editor.panes().is_empty(),
         picker: picker::picker_view(editor),
+        panes: panes::panes(editor),
     }
 }
 
@@ -46,6 +48,15 @@ fn last_component(label: &str) -> &str {
         .rfind('/')
         .and_then(|slash| label.get(slash.saturating_add(1)..))
         .unwrap_or(label)
+}
+
+/// The name of the current tab's document and whether the tab has unsaved changes: the window's
+/// title (#533), from the same entry the tab line shows.
+pub fn window_title(editor: &Editor) -> (String, bool) {
+    let line = tab_line(editor);
+    line.tabs
+        .get(line.current)
+        .map_or_else(Default::default, |tab| (tab.name.clone(), tab.unsaved))
 }
 
 fn tab_line(editor: &Editor) -> TabLine {

@@ -31,15 +31,14 @@ fn grid(lines: &[&str]) -> Grid {
             revision: 7,
         },
         text_input: true,
+        facts: Facts::default(),
     }
 }
 #[test]
 fn every_v1_message_is_framed_and_roundtrips() {
     for msg in [
-        Client::Hello { protocol: PROTOCOL },
-        Client::Bye {
-            reason: "mismatch".into(),
-        },
+        Client::Hello(Hello::local(&[Capability::Title])),
+        Client::Bye(Bye::new(ByeKind::Mismatch, "mismatch")),
         Client::Input(input::Input::Text("é".into())),
         Client::Resize { cols: 10, rows: 40 },
         Client::Focus(true),
@@ -59,18 +58,13 @@ fn every_v1_message_is_framed_and_roundtrips() {
     let mut flow = Frames::default();
     flow.offer(grid(&["字"]), false);
     for msg in [
-        Server::Hello {
-            protocol: PROTOCOL,
-            strop_version: "x".into(),
-        },
+        Server::Hello(Hello::local(&[])),
         Server::Frame(flow.next_frame().unwrap().unwrap()),
         Server::SetClipboard {
             text: "a\nb".into(),
         },
         Server::ClipboardRead { id: 9 },
-        Server::Bye {
-            reason: "quit".into(),
-        },
+        Server::Bye(Bye::new(ByeKind::Quit, "quit")),
     ] {
         roundtrip(msg);
     }
@@ -99,9 +93,6 @@ fn clean_eof_truncation_and_oversize_are_distinct() {
         encode(&escaped).unwrap_err().kind(),
         ErrorKind::FileTooLarge
     );
-    assert!(mismatch(PROTOCOL).is_none());
-    let why = mismatch(99).unwrap();
-    assert!(why.contains("99") && why.contains(&PROTOCOL.to_string()));
 }
 #[test]
 fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
@@ -251,16 +242,10 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     )
     .unwrap();
     encode_logged(&Server::ClipboardRead { id: 7 }, &log).unwrap();
-    encode_logged(
-        &Server::Bye {
-            reason: secret.into(),
-        },
-        &log,
-    )
-    .unwrap();
+    encode_logged(&Server::Bye(Bye::new(ByeKind::Failed, secret)), &log).unwrap();
     let mut wire = Vec::new();
     for message in [
-        Client::Hello { protocol: PROTOCOL },
+        Client::Hello(Hello::local(&[])),
         Client::Input(input::Input::Text(secret.into())),
         Client::Input(input::Input::Paste(secret.into())),
         Client::Resize { cols: 80, rows: 24 },
@@ -352,6 +337,7 @@ fn frame_of(cols: u16, rows: u16, cell: impl Fn() -> Run) -> Frame {
             revision: u64::MAX,
         },
         text_input: true,
+        facts: None,
     }
 }
 
@@ -411,4 +397,225 @@ fn a_logged_send_writes_the_message_flushes_and_logs_it() {
     let text = String::from_utf8(log_sink.0.lock().unwrap().clone()).unwrap();
     assert_eq!(text.lines().count(), 1, "{text}");
     assert!(text.contains("\"send\""), "{text}");
+}
+
+fn hello(lowest: u32, protocol: u32, capabilities: &[&str]) -> Hello {
+    Hello {
+        protocol,
+        lowest,
+        capabilities: capabilities.iter().map(|name| (*name).into()).collect(),
+        strop_version: format!("v{protocol}"),
+    }
+}
+
+/// BRIDGE-3: both sides compute the same result over every pair of ranges.
+#[test]
+fn negotiation_is_symmetric_and_picks_the_highest_common_protocol() {
+    for (a_lo, a_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
+        for (b_lo, b_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
+            let a = hello(a_lo, a_hi, &["title", "theme"]);
+            let b = hello(b_lo, b_hi, &["theme", "mouse_capture"]);
+            let (x, y) = (negotiate(&a, &b), negotiate(&b, &a));
+            match (x, y) {
+                (Ok(x), Ok(y)) => {
+                    assert_eq!(x, y);
+                    assert_eq!(x.protocol, a_hi.min(b_hi));
+                    assert!(x.protocol >= a_lo.max(b_lo));
+                    assert_eq!(x.capabilities, [Capability::Theme].into());
+                }
+                (Err(x), Err(y)) => {
+                    assert_eq!((x.kind, y.kind), (ByeKind::Mismatch, ByeKind::Mismatch));
+                    assert!(a_hi.min(b_hi) < a_lo.max(b_lo));
+                    for detail in [&x.detail, &y.detail] {
+                        assert!(detail.contains(&format!("{a_lo}-{a_hi}")), "{detail}");
+                        assert!(detail.contains(&format!("{b_lo}-{b_hi}")), "{detail}");
+                    }
+                }
+                other => {
+                    panic!("the sides disagree for {a_lo}-{a_hi} and {b_lo}-{b_hi}: {other:?}")
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mismatch_names_the_older_side_and_how_to_update() {
+    let old = hello(1, 1, &[]);
+    let new = hello(2, 2, &[]);
+    let seen_by_new = negotiate(&new, &old).unwrap_err().detail;
+    assert!(
+        seen_by_new.contains("the peer is the older one"),
+        "{seen_by_new}"
+    );
+    assert!(seen_by_new.contains("v1") && seen_by_new.contains("v2"));
+    assert!(seen_by_new.contains("strop update"));
+    let seen_by_old = negotiate(&old, &new).unwrap_err().detail;
+    assert!(
+        seen_by_old.contains("this side is the older one"),
+        "{seen_by_old}"
+    );
+}
+
+/// Wire compatibility: a protocol 1 `Hello` decodes (and is refused by the ordinary rule); an
+/// unknown capability name decodes and is ignored.
+#[test]
+fn a_protocol_1_hello_decodes_and_an_unknown_capability_is_ignored() {
+    let v1: Client = serde_json::from_str(r#"{"Hello":{"protocol":1}}"#).unwrap();
+    let Client::Hello(v1) = v1 else { panic!() };
+    assert_eq!((v1.protocol, v1.lowest, v1.capabilities.len()), (1, 1, 0));
+    assert_eq!(
+        negotiate(&Hello::local(&[]), &v1).unwrap_err().kind,
+        ByeKind::Mismatch
+    );
+    let future: Server = serde_json::from_str(
+        r#"{"Hello":{"protocol":2,"lowest":2,"capabilities":["title","teleport"],"strop_version":"9","later":1}}"#,
+    )
+    .unwrap();
+    let Server::Hello(future) = future else {
+        panic!()
+    };
+    let agreed = negotiate(&Hello::local(&[Capability::Title]), &future).unwrap();
+    assert_eq!(agreed.protocol, 2);
+    assert_eq!(agreed.capabilities, [Capability::Title].into());
+}
+
+/// What a protocol 1 peer sends and reads still decodes at the `Hello` level: ours carries the
+/// field it reads.
+#[test]
+fn our_hello_carries_the_field_protocol_1_reads() {
+    let json = serde_json::to_value(Server::Hello(Hello::local(&[]))).unwrap();
+    assert_eq!(json["Hello"]["protocol"], PROTOCOL);
+    assert_eq!(json["Hello"]["lowest"], LOWEST);
+}
+
+/// BRIDGE-11: no code compares a `Bye` detail. The detail of an editor's own quit is
+/// formatted in one place and read nowhere.
+#[test]
+fn the_editor_quit_detail_is_formatted_once_and_compared_nowhere() {
+    fn walk(dir: &std::path::Path, hits: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, hits);
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && !path.ends_with("strop-bridge/tests/protocol.rs")
+            {
+                let text = std::fs::read_to_string(&path).unwrap();
+                if text.contains("\"editor quit\"") {
+                    hits.push(path.display().to_string());
+                }
+            }
+        }
+    }
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut hits = Vec::new();
+    walk(&crates, &mut hits);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(
+        hits[0].ends_with("strop-server/src/ui_stdio/mod.rs"),
+        "{hits:?}"
+    );
+}
+
+fn facts(name: &str, mouse: bool) -> Facts {
+    Facts {
+        title: Some(Title::new(name, false)),
+        theme: Some(Theme {
+            base: 0x101010,
+            text: 0xeeeeee,
+            accent: 0xffaa00,
+            cursor: 0xeeeeee,
+        }),
+        mouse_capture: Some(mouse),
+    }
+}
+
+/// BRIDGE-4: a fact travels only when its capability was agreed.
+#[test]
+fn a_fact_whose_capability_was_not_agreed_is_never_kept() {
+    let agreed = negotiate(
+        &Hello::local(&[
+            Capability::Title,
+            Capability::Theme,
+            Capability::MouseCapture,
+        ]),
+        &Hello::local(&[Capability::Title]),
+    )
+    .unwrap();
+    let kept = facts("a", true).only(&agreed);
+    assert!(kept.title.is_some() && kept.theme.is_none() && kept.mouse_capture.is_none());
+    let none = negotiate(&Hello::local(&[]), &Hello::local(&[Capability::Title])).unwrap();
+    assert!(facts("a", true).only(&none).is_empty());
+}
+
+/// One fact set is not empty, whichever one it is.
+#[test]
+fn facts_with_a_single_field_are_not_empty() {
+    let full = facts("a", true);
+    assert!(Facts::default().is_empty());
+    let title = Facts {
+        title: full.title.clone(),
+        ..Facts::default()
+    };
+    let theme = Facts {
+        theme: full.theme,
+        ..Facts::default()
+    };
+    let mouse = Facts {
+        mouse_capture: Some(false),
+        ..Facts::default()
+    };
+    assert!(!title.is_empty() && !theme.is_empty() && !mouse.is_empty());
+}
+
+/// Facts ride in the frame when they differ from the acknowledged frame's, or the frame is full.
+#[test]
+fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
+    let with = |lines: &[&str], facts: Facts| Grid {
+        facts,
+        ..grid(lines)
+    };
+    let mut flow = Frames::default();
+    flow.offer(with(&["a"], facts("one", true)), false);
+    let first = flow.next_frame().unwrap().unwrap();
+    assert_eq!(first.facts, Some(facts("one", true)));
+    flow.acknowledge(first.seq).unwrap();
+    flow.offer(with(&["b"], facts("one", true)), false);
+    let second = flow.next_frame().unwrap().unwrap();
+    assert_eq!(second.facts, None, "unchanged facts are not repeated");
+    flow.acknowledge(second.seq).unwrap();
+    flow.offer(with(&["b"], facts("one", false)), false);
+    let third = flow.next_frame().unwrap().unwrap();
+    assert_eq!(
+        third.facts,
+        Some(facts("one", false)),
+        "mouse capture changed"
+    );
+    flow.acknowledge(third.seq).unwrap();
+    flow.offer(with(&["b"], facts("one", false)), true);
+    let full = flow.next_frame().unwrap().unwrap();
+    assert_eq!(
+        full.facts,
+        Some(facts("one", false)),
+        "a full frame carries them"
+    );
+    // No capability agreed: no facts, ever.
+    let mut bare = Frames::default();
+    bare.offer(with(&["a"], Facts::default()), false);
+    assert_eq!(bare.next_frame().unwrap().unwrap().facts, None);
+}
+
+/// A frame from before facts existed still decodes; a title is bounded and clean.
+#[test]
+fn a_frame_without_facts_decodes_and_a_title_is_bounded() {
+    let mut flow = Frames::default();
+    flow.offer(grid(&["a"]), false);
+    let mut value = serde_json::to_value(flow.next_frame().unwrap().unwrap()).unwrap();
+    value.as_object_mut().unwrap().remove("facts");
+    let frame: Frame = serde_json::from_value(value).unwrap();
+    assert_eq!(frame.facts, None);
+    let long = "é\u{7}".repeat(400);
+    let title = Title::new(&long, true);
+    assert!(title.name.len() <= Title::MAX_NAME && !title.name.contains('\u{7}'));
 }

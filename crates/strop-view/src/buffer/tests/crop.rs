@@ -156,6 +156,7 @@ fn a_window_is_the_whole_document_cropped() {
             view_top: top,
             hscroll: DisplayColumn::new(origin),
             overlays: false,
+            terminal: None,
         };
         for theme in ThemeId::ALL {
             editor.set_theme(theme);

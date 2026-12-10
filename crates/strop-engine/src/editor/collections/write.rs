@@ -12,6 +12,7 @@
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
+use crate::editor::transact::{Change, Committed, Origin, Travel};
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
 
@@ -111,6 +112,21 @@ impl Editor {
             )),
             None => Err(ExcerptRefusal::Chrome),
         }
+    }
+
+    /// Whether the line content ending at `end` in the current buffer is
+    /// an unterminated last line: the buffer's, or an excerpt's in a
+    /// collection view whose body got a terminator from the view.
+    pub(crate) fn line_is_unterminated_last(&self, end: usize) -> bool {
+        let Some(collection) = self.collections.get(&self.current()) else {
+            return end == self.buf().len_bytes();
+        };
+        collection.excerpts.iter().any(|excerpt| {
+            // (saturating: both are spans of ordered offsets)
+            excerpt.view_end.saturating_sub(excerpt.view_start)
+                > excerpt.end.saturating_sub(excerpt.start)
+                && end.checked_add(1) == Some(excerpt.view_end)
+        })
     }
 
     /// An edit was refused. When it was the first thing its command tried,
@@ -256,16 +272,11 @@ impl Editor {
             collection.recheck = true;
             for source in sources {
                 self.collection_writing(document, true);
-                let moved = {
-                    let mut source = self.doc_mut(source);
-                    if undo {
-                        source.buf.undo()
-                    } else {
-                        source.buf.redo()
-                    }
-                };
+                let base = self.doc(source).buf.revision();
+                let travel = if undo { Travel::Undo } else { Travel::Redo };
+                let moved = self.transact(source, base, Change::Travel(travel), Origin::History);
                 self.collection_writing(document, false);
-                if !matches!(moved, Ok(Some(_))) {
+                if !matches!(moved, Ok(Committed { moved: Some(_), .. })) {
                     self.collection_write_failed(document, "a source's history had moved on");
                     return;
                 }

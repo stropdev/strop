@@ -28,6 +28,7 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     editor.set_clipboard_source(Box::new(clipboard.clone()));
     let (mut session, requests) = Session::live(editor);
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
+    let agreed = transport.agreed().clone();
     let mut writer = Writer::start(transport.log())?;
     let reader = Reader::start(transport, requests, clipboard.clone())?;
     let mut frames = Frames::default();
@@ -69,7 +70,7 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 if full {
                     terminal.clear()?;
                 }
-                frames.offer(paint(&mut session, &mut terminal, &host)?, full);
+                frames.offer(paint(&mut session, &mut terminal, &host, &agreed)?, full);
                 session.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
@@ -95,11 +96,11 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let close = clipboard.close();
     let settle = session.shutdown();
     let result = result.and(close).and(settle);
-    let reason = result
-        .as_ref()
-        .err()
-        .map_or_else(|| "editor quit".into(), ToString::to_string);
-    result.and(writer.finish(reason))
+    let bye = match &result {
+        Ok(()) => strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "editor quit"),
+        Err(error) => strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, error.to_string()),
+    };
+    result.and(writer.finish(bye))
 }
 /// A frame too large for one message keeps fewer scalar values of each cell symbol instead of
 /// ending the session (#436). The last cap provably fits (`Frame::cap_symbols`).
@@ -131,6 +132,7 @@ fn paint(
     session: &mut Session,
     terminal: &mut Terminal<TestBackend>,
     host: &frontend::HostOutputs,
+    agreed: &strop_bridge::Agreed,
 ) -> io::Result<Grid> {
     let (drawn, cursor) = frame_capture::paint(terminal, |frame| session.draw(frame, true))?;
     let editor = session.editor();
@@ -154,12 +156,35 @@ fn paint(
         blinking: style.blinking,
     };
     let text_input = strop_engine::editor::paint_view::text_input(editor);
+    let mut rows = frame_capture::frame_observation(drawn.buffer, drawn.area);
+    frame_capture::extend_covered_cells(&mut rows);
+    let facts = facts(editor, host).only(agreed);
     Ok(Grid {
         size: (drawn.area.width, drawn.area.height),
-        rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
+        rows,
         cursor,
         focus,
         cursor_style,
         text_input,
+        facts,
     })
+}
+
+/// Every fact the session knows; `Facts::only` keeps what was agreed.
+fn facts(editor: &Editor, host: &frontend::HostOutputs) -> strop_bridge::Facts {
+    let (name, dirty) = strop_engine::editor::paint_view::window_title(editor);
+    let palette = editor.theme().palette();
+    let code =
+        |c: strop_core::theme::Rgb| u32::from(c.r) << 16 | u32::from(c.g) << 8 | u32::from(c.b);
+    strop_bridge::Facts {
+        title: Some(strop_bridge::Title::new(&name, dirty)),
+        theme: Some(strop_bridge::Theme {
+            base: code(palette.bg.base),
+            text: code(palette.fg.text),
+            accent: code(palette.accent),
+            // The text colour is the one that always meets contrast on the base.
+            cursor: code(palette.fg.text),
+        }),
+        mouse_capture: Some(host.mouse_capture),
+    }
 }

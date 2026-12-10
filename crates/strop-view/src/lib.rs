@@ -149,7 +149,7 @@ pub(crate) fn render(
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
-        buffer::render_panes(editor, &t, scratch, frame, area, &mut cursor);
+        buffer::render_panes(editor, view, &t, scratch, frame, area, &mut cursor);
         tabline::render(&view.tab_line, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
@@ -218,10 +218,10 @@ impl Painter {
 
     /// Paint the buffer panes alone, as [`draw`] does inside a frame (what
     /// the allocation ceiling of a steady frame measures separately).
-    pub fn paint_panes(&mut self, editor: &Editor, frame: &mut Frame) {
+    pub fn paint_panes(&mut self, editor: &Editor, view: &View<'_>, frame: &mut Frame) {
         let area = frame.area();
         let t = Tokens::new(editor.theme());
-        buffer::render_panes(editor, &t, &mut self.scratch, frame, area, &mut None);
+        buffer::render_panes(editor, view, &t, &mut self.scratch, frame, area, &mut None);
     }
 }
 

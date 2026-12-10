@@ -1,0 +1,5 @@
+buffer "foo bar foo\nbar foo\n"
+resize 40 10
+keys /bar<cr>n
+keys :s/o/0/<cr>
+state

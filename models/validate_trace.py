@@ -64,6 +64,7 @@ class Trace:
         self.eof = False
         self.sizes = {}
         self.hello = {"send": (1, 1), "recv": (1, 1)}
+        self.caps = {"send": [], "recv": []}
         self.count = {"Input": 0, "Resize": 0, "Frame": 0, "ClipboardRead": 0, "Close": 0}
 
     def size_id(self, size):
@@ -89,6 +90,7 @@ def events(lines):
             lo = line.get("lowest", hi)
             caps = "{" + ", ".join(tla_string(c) for c in line.get("capabilities", [])) + "}"
             t.hello[d] = (lo, hi)
+            t.caps[d] = list(line.get("capabilities", []))
             t.add(d, "Hello", f"<<{lo}, {hi}, {caps}>>",
                   f'[k |-> "Hello", lo |-> {lo}, hi |-> {hi}, caps |-> {caps}]' if d == "recv" else None)
         elif kind == "Bye":
@@ -147,6 +149,9 @@ def write_trace(workdir, t, upto=None):
         f.write("MCPreload == <<" + ", ".join(received) + ">>\n")
         f.write(f"MCEof == {'TRUE' if eof else 'FALSE'}\n====\n")
     server, client = t.hello["send"], t.hello["recv"]
+
+    def caps(side):
+        return ", ".join(tla_string(c) for c in t.caps[side])
     with open(os.path.join(workdir, "TraceMC.cfg"), "w") as f:
         f.write(f"""SPECIFICATION TraceSpec
 CONSTANTS
@@ -157,8 +162,8 @@ CONSTANTS
     SHighs = {{{server[1]}}}
     CLows = {{{client[0]}}}
     CHighs = {{{client[1]}}}
-    SCaps = {{}}
-    CCaps = {{}}
+    SCaps = {{{caps("send")}}}
+    CCaps = {{{caps("recv")}}}
     CapsFixed = TRUE
     Sizes = {{{", ".join(str(i) for i in range(1, sizes + 1))}}}
     CellVals = {{0, 1}}

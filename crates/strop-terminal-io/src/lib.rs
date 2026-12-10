@@ -1,0 +1,69 @@
+//! Terminal I/O (#532): the in-process PTY, the pinned libghostty-vt
+//! emulator and the session threads, behind the `strop-terminal` port.
+//! Every session's PTY runs in this process (0090 §4): a local shell
+//! directly, a remote one as `ssh -tt` on the endpoint's multiplexed
+//! connection. [`LocalHost`] is the [`Host`] the presentation installs.
+use std::ffi::OsString;
+use std::path::PathBuf;
+use strop_terminal::{
+    launch::Launch,
+    port::{Host, Session, Start},
+    Error,
+};
+
+mod client;
+mod local;
+mod pty;
+pub mod service;
+mod transport;
+mod vt;
+
+/// Starts sessions on this machine's PTYs.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LocalHost;
+
+impl Host for LocalHost {
+    fn shell(&self, directory: PathBuf, command: Option<OsString>) -> Launch {
+        let program = std::env::var_os("SHELL")
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "/bin/sh".into());
+        let arguments = command.map_or_else(Vec::new, |command| vec!["-c".into(), command]);
+        let mut environment: Vec<_> = std::env::vars_os()
+            .filter(|(name, _)| {
+                name != "TERM"
+                    && name != "TERM_PROGRAM"
+                    && name != "TERM_PROGRAM_VERSION"
+                    && name != "COLORTERM"
+            })
+            .collect();
+        environment.extend([
+            ("TERM".into(), "xterm-256color".into()),
+            ("TERM_PROGRAM".into(), "strop".into()),
+            (
+                "TERM_PROGRAM_VERSION".into(),
+                env!("CARGO_PKG_VERSION").into(),
+            ),
+            ("COLORTERM".into(), "truecolor".into()),
+        ]);
+        Launch {
+            program,
+            arguments,
+            directory,
+            environment,
+        }
+    }
+
+    fn start(&self, request: Start) -> Result<Box<dyn Session>, Error> {
+        let notify = request.notify;
+        let service = service::Service::start(
+            request.session,
+            request.target,
+            request.launch,
+            request.geometry,
+            request.keyboard,
+            request.palette,
+            move |session| notify(session),
+        )?;
+        Ok(Box::new(service))
+    }
+}

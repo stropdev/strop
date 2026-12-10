@@ -7,7 +7,7 @@ use std::{
     sync::mpsc,
     thread,
 };
-use strop_bridge::{Client, ClipboardError, Frame, PROTOCOL, Server, codec};
+use strop_bridge::{ByeKind, Capability, Client, ClipboardError, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
@@ -23,10 +23,10 @@ pub fn start(
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let result = run(settings, operand, inputs, &events);
-        let _ = events.send_blocking(match result {
+        crate::shutdown::delivered(events.send_blocking(match result {
             Ok(()) => Update::Quit,
             Err(e) => Update::Error(e),
-        });
+        }));
     })
 }
 fn run(
@@ -85,7 +85,9 @@ fn drive(
         thread::spawn(move || {
             for msg in inputs {
                 if let Err(e) = codec::send(&mut writer, &msg) {
-                    let _ = errors.send_blocking(Update::Error(format!("WSL input: {e}")));
+                    crate::shutdown::delivered(
+                        errors.send_blocking(Update::Error(format!("WSL input: {e}"))),
+                    );
                     return;
                 }
                 if matches!(msg, Client::Close) {
@@ -96,15 +98,20 @@ fn drive(
         loop {
             match codec::receive(&mut reader).map_err(|e| e.to_string())? {
                 Some(Server::Frame(f)) => {
-                    let _ = events.send_blocking(Update::Frame(f));
+                    crate::shutdown::delivered(events.send_blocking(Update::Frame(f)));
                 }
                 Some(Server::ClipboardRead { id }) => {
-                    let _ = events.send_blocking(Update::ClipboardRead(id));
+                    crate::shutdown::delivered(events.send_blocking(Update::ClipboardRead(id)));
                 }
                 Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
-                Some(Server::Bye { reason }) if reason == "editor quit" => return Ok(()),
-                Some(Server::Bye { reason }) => return Err(reason),
-                Some(Server::Hello { .. }) => return Err("unexpected second Hello".into()),
+                // The kind decides, never the detail (BRIDGE-11).
+                Some(Server::Bye(bye)) => {
+                    return match bye.kind {
+                        ByeKind::Quit | ByeKind::Detached => Ok(()),
+                        ByeKind::Mismatch | ByeKind::Failed => Err(bye.detail),
+                    };
+                }
+                Some(Server::Hello(_)) => return Err("unexpected second Hello".into()),
                 None => return Err("WSL exited without Bye".into()),
             }
         }
@@ -113,25 +120,20 @@ fn drive(
 #[cfg(test)]
 mod tests;
 fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
-    codec::send(w, &Client::Hello { protocol: PROTOCOL }).map_err(|e| e.to_string())?;
+    // The window sets its title from the title fact; the theme and mouse capture wait for
+    // the window to use them (#443, #398).
+    let local = Hello::local(&[Capability::Title]);
+    codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
-        Some(Server::Hello { protocol, .. }) => {
-            if let Some(reason) = strop_bridge::mismatch(protocol) {
-                codec::send(
-                    w,
-                    &Client::Bye {
-                        reason: reason.clone(),
-                    },
-                )
-                .map_err(|e| e.to_string())?;
-                Err(format!(
-                    "{reason}; run install.sh inside WSL to update strop"
-                ))
-            } else {
-                Ok(())
+        Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
+            Ok(_) => Ok(()),
+            Err(bye) => {
+                // One Bye, then stop: the peer's own is not waited for.
+                codec::send(w, &Client::Bye(bye.clone())).map_err(|e| e.to_string())?;
+                Err(bye.detail)
             }
-        }
-        Some(Server::Bye { reason }) => Err(reason),
+        },
+        Some(Server::Bye(bye)) => Err(bye.detail),
         _ => Err("expected strop Hello; check the strop path in gui.toml".into()),
     }
 }

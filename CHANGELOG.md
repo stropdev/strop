@@ -6,6 +6,8 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Typed facts on the bridge** ([#533](https://github.com/stropdev/strop/issues/533)). A frame can carry the document title with its unsaved marker, the theme's base, text and accent colours, and whether the mouse is captured, each only when the window said it can use it, and only when it changed. The window sets its title from the first. A frame that fails the window's checks now ends the session with a `Bye(Failed)` that names the reason.
+- **Bridge protocol 2** (`strop --ui-stdio` and the window). `Hello` carries the range of protocols a side speaks and the capabilities it can use; both sides run one `negotiate` and use the highest common protocol, so a later update on one side of WSL no longer locks the other out when the ranges still meet. When they do not, each side names both ranges and versions, says which one is older and how to update it. A session now ends with a typed `Bye` (`Quit`, `Detached`, `Mismatch`, `Failed`) and the window decides by its kind, never by its wording. A window or editor of protocol 1 is refused ([#523](https://github.com/stropdev/strop/issues/523), [#444](https://github.com/stropdev/strop/issues/444)).
 - **The release build traps on integer overflow** (`overflow-checks = true`), so the shipped binary and the tested one have the same arithmetic: an underflow ends the editor with a panic instead of wrapping silently. Measured cost on the budgeted benchmarks: a few percent, inside their margins ([#474](https://github.com/stropdev/strop/issues/474)).
 
 ## 0.81.0 — 2026-12-08

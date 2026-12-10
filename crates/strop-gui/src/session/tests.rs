@@ -1,5 +1,5 @@
 use super::*;
-use strop_bridge::{CursorShape, CursorStyle, Focus, Run, input::*};
+use strop_bridge::{Bye, CursorShape, CursorStyle, Focus, Run, input::*};
 fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
     Server::Frame(Frame {
         seq,
@@ -11,6 +11,7 @@ fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
             blinking: true,
         },
         text_input: true,
+        facts: None,
         focus: Focus {
             pane: 0,
             document: 42,
@@ -23,22 +24,23 @@ fn run(n: u16, s: &str, skip: bool) -> Run {
 }
 #[test]
 fn mismatch_names_versions_and_sends_bye() {
-    let input = codec::encode(&Server::Hello {
-        protocol: 99,
-        strop_version: "old".into(),
-    })
-    .unwrap();
+    let mut later = Hello::local(&[]);
+    (later.protocol, later.lowest, later.strop_version) = (99, 98, "new".into());
+    let input = codec::encode(&Server::Hello(later)).unwrap();
     let mut output = Vec::new();
     let e = negotiate(&mut input.as_slice(), &mut output).unwrap_err();
-    assert!(e.contains("local 1, peer 99") && e.contains("run install.sh inside WSL"));
+    assert!(e.contains("98-99") && e.contains("strop update"), "{e}");
     let mut bytes = output.as_slice();
     assert_eq!(
         codec::receive(&mut bytes).unwrap(),
-        Some(Client::Hello { protocol: PROTOCOL })
+        Some(Client::Hello(Hello::local(&[Capability::Title])))
     );
     assert!(matches!(
         codec::receive(&mut bytes).unwrap(),
-        Some(Client::Bye { .. })
+        Some(Client::Bye(Bye {
+            kind: ByeKind::Mismatch,
+            ..
+        }))
     ));
 }
 #[test]
@@ -51,15 +53,15 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
     let peer = thread::spawn(move || {
         codec::send(
             &mut to_client,
-            &Server::Hello {
-                protocol: PROTOCOL,
+            &Server::Hello(Hello {
                 strop_version: "test".into(),
-            },
+                ..Hello::local(&[])
+            }),
         )
         .unwrap();
         assert_eq!(
             codec::receive(&mut from_client).unwrap(),
-            Some(Client::Hello { protocol: PROTOCOL })
+            Some(Client::Hello(Hello::local(&[Capability::Title])))
         );
         for f in [
             frame(
@@ -102,9 +104,7 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         );
         codec::send(
             &mut to_client,
-            &Server::Bye {
-                reason: "editor quit".into(),
-            },
+            &Server::Bye(Bye::new(ByeKind::Quit, "the editor quit")),
         )
         .unwrap();
     });

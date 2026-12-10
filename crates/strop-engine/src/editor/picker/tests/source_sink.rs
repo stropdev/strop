@@ -32,7 +32,7 @@ fn loom_source_sink_finished_survives_a_full_lane() {
         loop {
             match rx.try_recv() {
                 Ok(Event::Request(Request::Quit)) => quit_events += 1,
-                Ok(Event::Completion(Completion::Picker(event))) => finished = Some(event),
+                Ok(Event::Completion(Completion::Stream(event))) => finished = Some(event),
                 Ok(_) => panic!("unexpected event"),
                 Err(TryRecvError::Empty) => loom::thread::yield_now(),
                 Err(TryRecvError::Disconnected) => break,

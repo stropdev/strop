@@ -8,7 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime},
 };
-use strop_bridge::{codec, input::*, Client, Frame, Run, Server, PROTOCOL};
+use strop_bridge::{codec, input::*, ByeKind, Client, Frame, Hello, Run, Server, LOWEST, PROTOCOL};
 
 /// The binary under test: `STROP_BIN` names a packaged one (`release-local.sh
 /// package`, #520); otherwise the cargo-built debug binary.
@@ -84,10 +84,10 @@ impl Peer {
         };
         assert!(matches!(
             peer.recv(),
-            Server::Hello {
+            Server::Hello(Hello {
                 protocol: PROTOCOL,
                 ..
-            }
+            })
         ));
         peer
     }
@@ -145,7 +145,7 @@ impl Peer {
     }
     fn close(&mut self) {
         self.send(Client::Close);
-        while !matches!(self.recv(), Server::Bye { .. }) {}
+        while !matches!(self.recv(), Server::Bye(_)) {}
         assert!(self.child.wait().unwrap().success());
     }
 }
@@ -167,15 +167,24 @@ fn incompatible_hello_precedes_the_file_read_and_all_editor_actions() {
         .set_times(fs::FileTimes::new().set_accessed(SystemTime::UNIX_EPOCH))
         .unwrap();
     let mut peer = Peer::new(temp.path(), &["resource", "--log=log", "--log-content"]);
-    peer.send(Client::Hello {
-        protocol: PROTOCOL + 1,
-    });
-    assert_eq!(
-        peer.recv(),
-        Server::Bye {
-            reason: strop_bridge::mismatch(PROTOCOL + 1).unwrap()
-        }
+    // A peer that speaks only a later protocol: the ranges do not meet.
+    let mut later = Hello::local(&[]);
+    (later.protocol, later.lowest) = (PROTOCOL + 2, PROTOCOL + 1);
+    peer.send(Client::Hello(later.clone()));
+    let Server::Bye(bye) = peer.recv() else {
+        panic!("expected a Bye(Mismatch)")
+    };
+    assert_eq!(bye.kind, ByeKind::Mismatch);
+    // Both ranges and the way to update.
+    assert!(
+        bye.detail.contains(&format!("{LOWEST}-{PROTOCOL}")),
+        "{}",
+        bye.detail
     );
+    assert!(bye
+        .detail
+        .contains(&format!("{}-{}", later.lowest, later.protocol)));
+    assert!(bye.detail.contains("strop update"));
     assert!(!peer.child.wait().unwrap().success());
     assert_eq!(
         path.metadata().unwrap().accessed().unwrap(),
@@ -187,6 +196,112 @@ fn incompatible_hello_precedes_the_file_read_and_all_editor_actions() {
         .map(|s| serde_json::from_str::<serde_json::Value>(s).unwrap())
         .all(|ev| ev["event"] != "replay" && ev["event"] != "service"));
 }
+/// BRIDGE-3, the older peer: a protocol 1 `Hello` is refused with a `Mismatch` that names both
+/// ranges and which side is older.
+#[test]
+fn a_protocol_1_client_is_refused_with_the_ranges() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = Peer::new(dir.path(), &[]);
+    let mut old = Hello::local(&[]);
+    (old.protocol, old.lowest, old.strop_version) = (1, 1, String::new());
+    peer.send(Client::Hello(old));
+    let Server::Bye(bye) = peer.recv() else {
+        panic!("expected a Bye(Mismatch)")
+    };
+    assert_eq!(bye.kind, ByeKind::Mismatch);
+    assert!(bye.detail.contains("1-1") && bye.detail.contains("the peer is the older one"));
+    assert!(!peer.child.wait().unwrap().success());
+}
+
+/// BRIDGE-10: a `Bye` from the client mid-session is its last message; the session ends with
+/// one `Bye(Quit)`, as for the end of its output.
+#[test]
+fn a_client_bye_mid_session_ends_it_with_one_quit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = Peer::new(dir.path(), &[]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.send(Client::Bye(strop_bridge::Bye::new(
+        ByeKind::Failed,
+        "frame check",
+    )));
+    loop {
+        match peer.recv() {
+            Server::Bye(bye) => {
+                assert_eq!(bye.kind, ByeKind::Quit);
+                break;
+            }
+            Server::Frame(_) => {}
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert!(peer.child.wait().unwrap().success());
+}
+
+/// #533, a scenario for each fact: the title, the theme and mouse capture arrive with the first
+/// frame when their capabilities were agreed, and mouse capture again when `:set mouse=` changes
+/// it. A peer that agreed none gets none (BRIDGE-4).
+#[test]
+fn facts_arrive_with_the_frame_for_each_agreed_capability() {
+    use strop_bridge::Capability::{MouseCapture, Theme, Title};
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[Title, Theme, MouseCapture])));
+    let first = match peer.recv() {
+        Server::Frame(frame) => {
+            let facts = frame.facts.clone();
+            peer.apply(frame);
+            facts.expect("the first frame carries the facts")
+        }
+        other => panic!("expected a frame, got {other:?}"),
+    };
+    let title = first.title.expect("title agreed");
+    assert_eq!((title.name.as_str(), title.dirty), ("note.txt", false));
+    let theme = first.theme.expect("theme agreed");
+    assert_ne!(theme.base, theme.text);
+    assert_eq!(first.mouse_capture, Some(true));
+    peer.chars(":set mouse=");
+    peer.key(KeyCode::Enter);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        assert!(
+            Instant::now() < deadline,
+            "no frame carried the new mouse capture"
+        );
+        let Server::Frame(frame) = peer.recv() else {
+            panic!("expected a frame")
+        };
+        let facts = frame.facts.clone();
+        peer.apply(frame);
+        if let Some(facts) = facts {
+            // The facts that changed come with the ones that did not.
+            assert_eq!(facts.mouse_capture, Some(false));
+            assert_eq!(facts.title.map(|t| t.name).as_deref(), Some("note.txt"));
+            break;
+        }
+    }
+    peer.close();
+}
+
+#[test]
+fn a_peer_that_agreed_no_capability_gets_no_facts() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    for key in [None, Some('i'), Some('x')] {
+        if let Some(key) = key {
+            peer.chars(&key.to_string());
+        }
+        let Server::Frame(frame) = peer.recv() else {
+            panic!("expected a frame")
+        };
+        assert_eq!(frame.facts, None);
+        peer.apply(frame);
+    }
+    peer.close();
+}
+
 #[test]
 fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     let dir = tempfile::tempdir().unwrap();
@@ -196,7 +311,7 @@ fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     let text = chunk.repeat(codec::MAX_PAYLOAD / (2 * chunk.len()) + 1);
     fs::write(&path, &text).unwrap();
     let mut peer = Peer::new(dir.path(), &["yank"]);
-    peer.send(Client::Hello { protocol: PROTOCOL });
+    peer.send(Client::Hello(Hello::local(&[])));
     peer.chars("\"+yG");
     peer.until(|rows| contains(rows, "register kept"));
     // Put the unnamed register after the final line and save, on the same connection.
@@ -217,7 +332,7 @@ fn clipboard_reply_pastes_and_the_recorded_session_replays() {
     let root = temp.path();
     fs::write(root.join("file"), "original\n").unwrap();
     let mut peer = Peer::new(root, &["file", "--log=bridge", "--log-content"]);
-    peer.send(Client::Hello { protocol: PROTOCOL });
+    peer.send(Client::Hello(Hello::local(&[])));
     peer.send(Client::Resize { cols: 61, rows: 12 });
     peer.chars("iZ");
     peer.until(|rows| contains(rows, "Zoriginal"));
@@ -256,7 +371,7 @@ fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("file"), "one\ntwo\n").unwrap();
     let mut peer = Peer::new(temp.path(), &["file"]);
-    peer.send(Client::Hello { protocol: PROTOCOL });
+    peer.send(Client::Hello(Hello::local(&[])));
     let Server::Frame(first) = peer.recv() else {
         panic!("expected the first frame")
     };

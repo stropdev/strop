@@ -4,6 +4,7 @@
 //! drives this engine and injects frame capture at the composition roots.
 pub mod config;
 pub mod editor;
+pub mod effect;
 pub mod files;
 pub mod keymap;
 pub mod session;
