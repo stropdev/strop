@@ -18,11 +18,11 @@ pub use async_lsp::lsp_types::{
 pub use decode::{decode_list, decode_resolved};
 pub use filter::CompletionFilter;
 
-pub const MAX_COMPLETION_ITEMS: usize = 128;
-pub const MAX_COMPLETION_ITEM_BYTES: usize = 64 * 1024;
-pub const MAX_COMPLETION_BYTES: usize = 512 * 1024;
-pub const MAX_COMPLETION_ITEM_NODES: usize = 4096;
-pub const MAX_COMPLETION_NODES: usize = 32 * 1024;
+pub(crate) const MAX_COMPLETION_ITEMS: usize = 128;
+pub(crate) const MAX_COMPLETION_ITEM_BYTES: usize = 64 * 1024;
+pub(crate) const MAX_COMPLETION_BYTES: usize = 512 * 1024;
+pub(crate) const MAX_COMPLETION_ITEM_NODES: usize = 4096;
+pub(crate) const MAX_COMPLETION_NODES: usize = 32 * 1024;
 pub const MAX_FILTER_BYTES: usize = 1024;
 
 /// Preserve unknown server extension fields as well as opaque data and tags.
@@ -154,14 +154,14 @@ impl CompletionItem {
     pub fn label(&self) -> &str {
         &self.protocol.label
     }
-    pub fn filter_text(&self) -> &str {
+    pub(crate) fn filter_text(&self) -> &str {
         self.protocol
             .filter_text
             .as_deref()
             .filter(|text| !text.is_empty())
             .unwrap_or(&self.protocol.label)
     }
-    pub fn sort_text(&self) -> &str {
+    pub(crate) fn sort_text(&self) -> &str {
         self.protocol
             .sort_text
             .as_deref()

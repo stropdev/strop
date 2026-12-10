@@ -34,7 +34,7 @@ impl ServerCaps {
     pub fn hover(&self) -> bool {
         self.flag(|c| enabled(&c.hover_provider))
     }
-    pub fn goto_definition(&self) -> bool {
+    pub(crate) fn goto_definition(&self) -> bool {
         self.flag(|c| enabled(&c.definition_provider))
     }
     pub fn references(&self) -> bool {
@@ -43,7 +43,7 @@ impl ServerCaps {
     pub fn implementation(&self) -> bool {
         self.flag(|c| enabled(&c.implementation_provider))
     }
-    pub fn type_definition(&self) -> bool {
+    pub(crate) fn type_definition(&self) -> bool {
         self.flag(|c| enabled(&c.type_definition_provider))
     }
     pub fn declaration(&self) -> bool {
@@ -71,7 +71,7 @@ impl ServerCaps {
     pub fn rename(&self) -> bool {
         self.flag(|c| enabled(&c.rename_provider))
     }
-    pub fn code_action(&self) -> bool {
+    pub(crate) fn code_action(&self) -> bool {
         self.flag(|c| enabled(&c.code_action_provider))
     }
 

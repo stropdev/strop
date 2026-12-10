@@ -363,3 +363,6 @@ pub fn parse(keys: &str) -> Parse {
         None => Parse::Invalid,
     }
 }
+
+#[cfg(test)]
+mod tests;
