@@ -11,6 +11,7 @@
 use streaming_iterator::StreamingIterator;
 pub mod comments;
 mod compiled;
+pub use compiled::Queries;
 mod guides;
 pub mod indent_defaults;
 pub mod languages;
@@ -179,7 +180,9 @@ impl<'a> Iterator for RopeSlices<'a> {
 /// reparsing is incremental against the kept tree — a full parse is the
 /// cold-start path, not the rule.
 pub struct Highlighter {
-    compiled: &'static compiled::Compiled,
+    compiled: std::sync::Arc<compiled::Compiled>,
+    /// The cache this highlighter's injected children compile from.
+    queries: Queries,
     language: LanguageId,
     parser: Parser,
     source_hash: Option<BufferRevision>,
@@ -244,19 +247,20 @@ impl Highlighter {
     /// bounded to 256 bytes, assembled chunk-wise — is the shebang
     /// fallback. Nothing here reads the filesystem: UI dispatch never
     /// blocks on disk.
-    pub fn for_path(path: &std::path::Path, rope: &Rope) -> Option<Self> {
+    pub fn for_path(path: &std::path::Path, rope: &Rope, queries: &Queries) -> Option<Self> {
         let first_line = languages::first_line_bounded(rope);
-        Self::for_language(languages::detect_id(path, Some(&first_line))?)
+        Self::for_language(languages::detect_id(path, Some(&first_line))?, queries)
     }
 
     /// A highlighter for a language already detected — the analysis
     /// worker builds from the identity its key carries.
-    pub fn for_language(language: LanguageId) -> Option<Self> {
-        let compiled = compiled::compiled(language)?;
+    pub fn for_language(language: LanguageId, queries: &Queries) -> Option<Self> {
+        let compiled = queries.compiled(language)?;
         let mut parser = Parser::new();
         parser.set_language(&compiled.language).ok()?;
         Some(Self {
             compiled,
+            queries: queries.clone(),
             language,
             parser,
             source_hash: None,
@@ -327,7 +331,7 @@ impl Highlighter {
         }
         self.ensure_tree(rope, revision, cancelled)?;
         if self.span_window != Some(window) {
-            let compiled = self.compiled;
+            let compiled = std::sync::Arc::clone(&self.compiled);
             let tree = self.tree.as_ref().ok_or(HighlightError::Parse)?;
             let mut cursor = QueryCursor::new();
             let mut progress = |_: &tree_sitter::QueryCursorState| cancelled();

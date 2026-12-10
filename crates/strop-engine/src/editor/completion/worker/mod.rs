@@ -170,6 +170,7 @@ struct Shared {
     state: Mutex<State>,
     available: Condvar,
     mailbox: Arc<CompletionMailbox>,
+    queries: strop_syntax::Queries,
 }
 impl Shared {
     fn wake(&self) {
@@ -212,13 +213,17 @@ pub(super) struct Worker {
     thread: std::thread::JoinHandle<()>,
 }
 impl Worker {
-    pub(crate) fn start(mailbox: Arc<CompletionMailbox>) -> std::io::Result<Self> {
+    pub(crate) fn start(
+        mailbox: Arc<CompletionMailbox>,
+        queries: strop_syntax::Queries,
+    ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
             source_generation: AtomicU64::new(0),
             stopping: AtomicBool::new(false),
             state: Mutex::new(State::default()),
             available: Condvar::new(),
             mailbox,
+            queries,
         });
         let worker = shared.clone();
         let thread = std::thread::Builder::new()
