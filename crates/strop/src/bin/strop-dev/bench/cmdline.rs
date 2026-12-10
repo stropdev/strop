@@ -17,7 +17,7 @@ pub(super) fn run() {
         for key in ":%s/foo/bar/g".chars() {
             substitute.time(|| {
                 e.feed(Key::Char(key));
-                let _ = strop_view::frame_string(&mut e, 120, 40);
+                super::consume(strop_view::frame_string(&mut e, 120, 40));
             });
         }
         e.feed(Key::Esc);
@@ -28,7 +28,7 @@ pub(super) fn run() {
         for key in keys {
             complete.time(|| {
                 e.feed(key);
-                let _ = strop_view::frame_string(&mut e, 120, 40);
+                super::consume(strop_view::frame_string(&mut e, 120, 40));
             });
         }
         e.feed(Key::Esc);
