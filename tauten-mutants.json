@@ -703,7 +703,5 @@
  {"crate": "strop-trace", "file": "crates/strop-trace/src/writer.rs", "function": "drain", "mutation": "replace > with >= in drain", "count": 3, "kind": "debt"},
  {"crate": "strop-trace", "file": "crates/strop-trace/src/writer.rs", "function": "drain", "mutation": "replace || with && in drain", "count": 1, "kind": "debt"},
  {"crate": "strop-workspace", "file": "crates/strop-workspace/src/addr/location.rs", "function": "RemoteLocation::canonical", "mutation": "replace == with != in RemoteLocation::canonical", "count": 1, "kind": "debt"},
- {"crate": "strop-workspace", "file": "crates/strop-workspace/src/addr/uri.rs", "function": "decode_path", "mutation": "replace += with *= in decode_path", "count": 1, "kind": "timeout"},
- {"crate": "strop-workspace", "file": "crates/strop-workspace/src/addr/uri.rs", "function": "decode_path", "mutation": "replace += with -= in decode_path", "count": 2, "kind": "timeout"},
  {"crate": "strop-workspace", "file": "crates/strop-workspace/src/addr/uri.rs", "function": "decode_path", "mutation": "replace | with ^ in decode_path", "count": 1, "kind": "debt"}
 ]}
