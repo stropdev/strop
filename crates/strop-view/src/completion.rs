@@ -11,7 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
-use strop_engine::editor::{CompletionDocumentation, CompletionMenu, Editor};
+use strop_engine::editor::paint_view::{CompletionView, DocumentationView};
 
 const MENU_ROWS: u16 = 6;
 const DOC_WIDTH: u16 = 40;
@@ -62,32 +62,20 @@ fn footer_width() -> usize {
 /// Width from the visible candidates (rule 9): marker, kind column,
 /// the widest label plus its detail, the source tag — capped by the
 /// card rule and the pane.
-fn menu_width(menu: &CompletionMenu<'_>, bounds: Rect) -> u16 {
-    let widest = (0..menu.len())
-        .filter_map(|index| menu.row(index))
-        .map(|row| {
-            let detail = row.unsupported.unwrap_or(row.detail);
-            super::clip::width(row.label)
-                + if detail.is_empty() {
-                    0
-                } else {
-                    2 + super::clip::width(detail)
-                }
-        })
-        .max()
-        .unwrap_or(16);
+fn menu_width(menu: &CompletionView, bounds: Rect) -> u16 {
+    let widest = menu.widest.unwrap_or(16);
     let content = (4 + 2 + KIND_W + 1 + widest + 2 + SOURCE_W).max(footer_width());
     card_width(content, bounds.width).min(bounds.width)
 }
 
 pub(super) fn render(
-    editor: &Editor,
+    menu: Option<&CompletionView>,
     t: &Tokens,
     frame: &mut Frame,
     pane: Rect,
     caret: Option<(u16, u16)>,
 ) {
-    let (Some(menu), Some((caret_x, caret_y))) = (editor.completion_menu(), caret) else {
+    let (Some(menu), Some((caret_x, caret_y))) = (menu, caret) else {
         return;
     };
     let bounds = Rect {
@@ -97,11 +85,9 @@ pub(super) fn render(
     if bounds.width < 12 || bounds.height < 3 || caret_y < bounds.y || caret_y >= bounds.bottom() {
         return;
     }
-    // The keyword is bounded and contains no tab stops. Reuse real grapheme
-    // widths instead of rescanning the source line or counting Unicode bytes.
-    let prefix_cells: usize = strop_core::layout::RopeGraphemes::new(menu.prefix(), 1)
-        .map(|(span, _)| span.width)
-        .sum();
+    // The keyword is bounded and contains no tab stops: its cells are
+    // measured with the real grapheme widths by the engine.
+    let prefix_cells = menu.prefix_cells;
     let anchor = caret_x
         .saturating_sub(u16::try_from(prefix_cells).unwrap_or(u16::MAX))
         .max(bounds.x);
@@ -110,14 +96,14 @@ pub(super) fn render(
     let wanted = if menu.is_empty() {
         4
     } else {
-        (menu.len() as u16).min(MENU_ROWS) + 2
+        (menu.len as u16).min(MENU_ROWS) + 2
     };
     let below_first = below >= wanted || below >= above;
     let height = wanted.min(if below_first { below } else { above });
     if height < 3 {
         return;
     }
-    let width = menu_width(&menu, bounds);
+    let width = menu_width(menu, bounds);
     let card = Rect::new(
         anchor.min(bounds.right() - width),
         if below_first {
@@ -130,13 +116,7 @@ pub(super) fn render(
     );
     // the top-right note carries a live action status first, else why
     // the list is partial; the footer is always the whole-chord keys
-    let note = menu.action_status().or(if menu.incomplete() {
-        Some("incomplete")
-    } else if menu.limited() {
-        Some("limited")
-    } else {
-        None
-    });
+    let note = menu.note;
     let hints = hints();
     let inner = Card::new("")
         .note(note)
@@ -151,8 +131,8 @@ pub(super) fn render(
     };
     if menu.is_empty() {
         let lines: Vec<_> = menu
-            .providers()
-            .into_iter()
+            .providers
+            .iter()
             .filter(|provider| provider.state != "off")
             .map(|provider| {
                 Line::from(vec![
@@ -162,7 +142,7 @@ pub(super) fn render(
                     ),
                     Span::styled(
                         super::clip::clip_end(
-                            provider.explanation,
+                            &provider.explanation,
                             usize::from(inner.width.saturating_sub(6)),
                         ),
                         Style::default().fg(t.secondary),
@@ -173,19 +153,19 @@ pub(super) fn render(
         frame.render_widget(Paragraph::new(lines), inner);
         return;
     }
-    let selected = menu.selected();
+    let selected = menu.selected;
     let rows = usize::from(inner.height);
-    let start = super::menu::first_visible(selected, menu.len(), rows);
+    let start = super::menu::first_visible(selected, menu.len, rows);
     for offset in 0..rows {
         let index = start + offset;
         let row = Rect::new(inner.x, inner.y + offset as u16, inner.width, 1);
-        render_row(t, &menu, index, selected == Some(index), frame, row);
+        render_row(t, menu, index, selected == Some(index), frame, row);
     }
-    if menu.len() > rows {
+    if menu.len > rows {
         let indicator = format!(
             " {}/{} ",
             selected.map_or(start + 1, |index| index + 1),
-            menu.len()
+            menu.len
         );
         let cells = super::clip::width(&indicator).min(usize::from(width.saturating_sub(2))) as u16;
         frame.render_widget(
@@ -193,7 +173,7 @@ pub(super) fn render(
             Rect::new(card.right() - cells - 1, card.y, cells, 1),
         );
     }
-    if let Some(documentation) = menu.documentation() {
+    if let Some(documentation) = menu.documentation.as_ref() {
         if let Some(area) = documentation_area(bounds, card, caret_y) {
             render_documentation(t, documentation, frame, area);
         }
@@ -202,7 +182,7 @@ pub(super) fn render(
 
 fn render_row(
     t: &Tokens,
-    menu: &CompletionMenu<'_>,
+    menu: &CompletionView,
     index: usize,
     selected: bool,
     frame: &mut Frame,
@@ -217,8 +197,8 @@ fn render_row(
     let available = usize::from(area.width).saturating_sub(2 + kind_width + SOURCE_W + 2);
     let label_width = if wide { available.min(27) } else { available };
     let detail_width = available.saturating_sub(label_width + 1);
-    let label = super::clip::clip_end(row.label, label_width);
-    let matched = prefix_end(&label, menu.prefix());
+    let label = super::clip::clip_end(&row.label, label_width);
+    let matched = prefix_end(&label, &menu.prefix);
     let mut spans = Vec::with_capacity(9);
     spans.push(row_marker(selected, t).style(base.fg(t.accent)));
     spans.push(Span::styled(" ", base));
@@ -239,7 +219,8 @@ fn render_row(
         base,
     ));
     if detail_width > 0 {
-        let detail = super::clip::clip_end(row.unsupported.unwrap_or(row.detail), detail_width);
+        let detail =
+            super::clip::clip_end(row.unsupported.unwrap_or(row.detail.as_str()), detail_width);
         let padding = detail_width.saturating_sub(super::clip::width(&detail));
         spans.push(Span::styled(" ", base));
         spans.push(Span::styled(detail.into_owned(), base.fg(t.secondary)));
@@ -252,7 +233,7 @@ fn render_row(
     frame.render_widget(Paragraph::new(Line::from(spans)).style(base), area);
 }
 
-fn prefix_end(label: &str, prefix: ropey::RopeSlice<'_>) -> usize {
+fn prefix_end(label: &str, prefix: &str) -> usize {
     let mut label = label.char_indices();
     let mut end = 0;
     for wanted in prefix.chars() {
@@ -296,7 +277,7 @@ fn documentation_area(bounds: Rect, menu: Rect, caret_y: u16) -> Option<Rect> {
 
 fn render_documentation(
     t: &Tokens,
-    documentation: CompletionDocumentation<'_>,
+    documentation: &DocumentationView,
     frame: &mut Frame,
     area: Rect,
 ) {

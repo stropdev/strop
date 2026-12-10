@@ -579,6 +579,8 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
         echo: None,
         caret: Some((3, 2)),
         cards: Cards::default(),
+        which_key: None,
+        completion: None,
         focus: Focus {
             geometry: ViewGeometry {
                 columns: 20,

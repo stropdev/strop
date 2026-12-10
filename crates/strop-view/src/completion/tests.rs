@@ -2,6 +2,7 @@ use super::*;
 use ratatui::backend::{Backend, TestBackend};
 use strop_core::Buffer;
 use strop_engine::editor::events;
+use strop_engine::editor::Editor;
 
 fn fixture(text: &str, keys: &str) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text(text), "/completion-cells".into());
@@ -163,9 +164,9 @@ fn documentation_uses_shared_syntax_styles_and_never_reclaims_the_caret_row() {
         .draw(|frame| {
             render_documentation(
                 &t(),
-                CompletionDocumentation {
-                    text: "fn response()",
-                    spans: &spans,
+                &DocumentationView {
+                    text: "fn response()".to_owned(),
+                    spans: spans.to_vec(),
                     truncated: false,
                 },
                 frame,
@@ -178,4 +179,37 @@ fn documentation_uses_shared_syntax_styles_and_never_reclaims_the_caret_row() {
     assert_eq!(grid[(2, 1)].fg, t().class(strop_syntax::Class::Keyword));
     assert_eq!(grid[(5, 1)].fg, t().text);
     assert_eq!(grid[(0, 1)].fg, t().faint, "unfocused card border");
+}
+
+/// The card paints from a hand-built `CompletionView`: no `Editor`.
+#[test]
+fn the_card_paints_from_a_value_without_an_editor() {
+    use strop_engine::editor::paint_view::CompletionItem;
+    let item = |label: &str| CompletionItem {
+        label: label.to_owned(),
+        kind: "func",
+        source: "lsp",
+        detail: "fn()".to_owned(),
+        unsupported: None,
+    };
+    let menu = CompletionView {
+        len: 2,
+        selected: Some(0),
+        prefix: "re".to_owned(),
+        prefix_cells: 2,
+        widest: Some(12),
+        first: 0,
+        rows: vec![item("response"), item("request")],
+        note: Some("limited"),
+        providers: Vec::new(),
+        documentation: None,
+    };
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(60, 12)).unwrap();
+    terminal
+        .draw(|frame| render(Some(&menu), &t(), frame, frame.area(), Some((10, 2))))
+        .unwrap();
+    let text = crate::grid_text(terminal.backend().buffer(), 12);
+    for part in ["response", "request", "limited", "lsp", "next"] {
+        assert!(text.contains(part), "{part:?} in\n{text}");
+    }
 }

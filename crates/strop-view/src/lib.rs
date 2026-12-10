@@ -167,8 +167,8 @@ pub(crate) fn render(
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
-    completion::render(editor, &t, frame, pane_area, caret);
-    which_key::render_which_key(editor, view.echo.as_ref(), &t, frame);
+    completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
+    which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
     // Every widget can display external text (paths, LSP messages, shell output).
     // Enforce the printable-cell invariant at the final emission boundary too.
     for cell in &mut frame.buffer_mut().content {

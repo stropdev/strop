@@ -10,8 +10,12 @@ mod cmdline;
 pub use cards::{cards, BlameView, Cards};
 mod echo;
 mod focus;
+mod keycards;
 pub use echo::{active_caret, caret_cell, echo_view, EchoKind, EchoView};
 pub use focus::{text_input, Focus, PaneLayout};
+pub use keycards::{
+    completion_view, which_key, CompletionItem, CompletionView, DocumentationView, ProviderLine,
+};
 mod status;
 pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
 pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
@@ -34,6 +38,10 @@ pub struct View {
     pub cards: Cards,
     /// What `render` branches on before it paints a surface.
     pub focus: Focus,
+    /// The pending-key card.
+    pub which_key: Option<super::cards::Card>,
+    /// The insert-completion card.
+    pub completion: Option<CompletionView>,
     /// Whether there is any pane to paint.
     pub has_panes: bool,
 }
@@ -66,6 +74,8 @@ impl View {
             caret: active_caret(editor),
             cards: cards(editor),
             focus: focus::focus(editor),
+            which_key: which_key(editor),
+            completion: completion_view(editor),
             has_panes: !editor.panes().is_empty(),
         }
     }
