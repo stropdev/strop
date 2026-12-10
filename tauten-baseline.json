@@ -3935,7 +3935,7 @@
       "file": "crates/strop-grammar/src/resolve/motion.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 9
+      "count": 7
     },
     {
       "id": "TAU-N001",
