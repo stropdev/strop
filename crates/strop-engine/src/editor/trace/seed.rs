@@ -38,7 +38,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 21: the revision shape changed (#686).
 // Version 22: a picker preview read is a scheduler job; its outcome is `Completion::Ended`
 // where it was `Completion::Preview`, and the request is `fs.preview` (#499).
-const SEMANTIC_VERSION: u32 = 22;
+// Version 23: a search source's stream is `Completion::Stream`, and its ticket ends on `Finished` (#499).
+const SEMANTIC_VERSION: u32 = 23;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
