@@ -39,7 +39,9 @@ use crate::editor::{Document, Editor, Pane};
 // Version 22: a picker preview read is a scheduler job; its outcome is `Completion::Ended`
 // where it was `Completion::Preview`, and the request is `fs.preview` (#499).
 // Version 23: a search source's stream is `Completion::Stream`, and its ticket ends on `Finished` (#499).
-const SEMANTIC_VERSION: u32 = 23;
+// Version 24: analysis asks for the window the view moved to once a pending result lands, and the
+// active search is part of the view stamp (#672), so the requests a tape records differ.
+const SEMANTIC_VERSION: u32 = 24;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
