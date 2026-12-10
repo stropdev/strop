@@ -474,6 +474,15 @@ pub(super) fn gen_service_stream(seed: u64, steps: usize) -> Vec<ServiceOp> {
 }
 
 pub(super) fn run_service_stream(ops: &[ServiceOp]) -> Option<String> {
+    run_service_stream_skewed(ops, |_| {})
+}
+
+/// The runner with the model's belief tampered with after every step: the oracle's own check
+/// that it can fail. `skew` gets the model's revision of every document slot.
+pub(super) fn run_service_stream_skewed(
+    ops: &[ServiceOp],
+    mut skew: impl FnMut(&mut [u64]),
+) -> Option<String> {
     let mut model = ServiceState::new();
     let mut editor = Editor::new(Buffer::from_text(TEXTS[0]));
     model.ids[0] = Some(editor.current());
@@ -481,6 +490,7 @@ pub(super) fn run_service_stream(ops: &[ServiceOp]) -> Option<String> {
         if let Err(message) = step_service(op, &mut model, Some(&mut editor)) {
             return Some(format!("op {index} {op:?}: {message}"));
         }
+        skew(&mut model.revisions);
     }
     None
 }
