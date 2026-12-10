@@ -33,7 +33,9 @@ use crate::editor::{Document, Editor, Pane};
 // a paste is only `Input::Paste` and a frontend notice is a closed `Notice`.
 // Version 19: the configuration in the seed has six keys, not twelve (#467); found by the
 // golden tapes (#518), since the change came without a raise.
-const SEMANTIC_VERSION: u32 = 19;
+// Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
+// frame step is the server's (#480); found by the golden tapes, which no longer replayed.
+const SEMANTIC_VERSION: u32 = 20;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
