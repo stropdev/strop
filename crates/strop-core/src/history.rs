@@ -263,13 +263,8 @@ impl History {
         for &r in up_path.iter().rev() {
             ops.extend(self.revisions[r].redo.clone());
         }
-        // keep last_child pointers honest along both legs
-        let mut c = self.current;
-        while c != fork {
-            let p = self.revisions[c].parent;
-            self.revisions[p].last_child = Some(c);
-            c = p;
-        }
+        // The undo leg needs no update: every ancestor of `current` already
+        // points down the path to it. The redo leg re-points the fork.
         let mut p = fork;
         for &r in up_path.iter().rev() {
             self.revisions[p].last_child = Some(r);
