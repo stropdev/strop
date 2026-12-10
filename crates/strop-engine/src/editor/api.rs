@@ -160,7 +160,7 @@ impl Editor {
     /// Whether the editor is quitting (readonly; AR02): quit itself is
     /// an admitted action (`close_buffer`, GUI close request or
     /// [`Editor::request_quit`]).
-    pub(crate) fn should_quit(&self) -> bool {
+    pub fn should_quit(&self) -> bool {
         self.should_quit
     }
 

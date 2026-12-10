@@ -7,12 +7,10 @@ mod seam;
 mod transport;
 use crate::{
     editor::{
-        self,
         events::{Notice, Request},
-        frontend::{self, Delivery, Driver, HostOutputs, Step, Stepped},
-        Editor, InputOwner, Mode,
+        frontend, Editor, InputOwner, Mode,
     },
-    frame_capture,
+    frame_capture, Session, Step, Turn,
 };
 use ratatui::{backend::TestBackend, Terminal};
 use std::{io, thread, time::Instant};
@@ -20,22 +18,20 @@ use strop_bridge::{
     frames::{Frames, Grid},
     CursorShape, CursorStyle, Focus, Server,
 };
-pub(crate) use transport::negotiate;
-use transport::{Reader, Transport, Writer};
+pub use transport::{negotiate, Transport};
+use transport::{Reader, Writer};
 
-pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
+/// Serve one attached painted-grid client over `transport` until the editor
+/// quits or the pipe fails; then shut the session down either way.
+pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let clipboard = clipboard::Clipboard::new();
     editor.set_clipboard_source(Box::new(clipboard.clone()));
-    let (app_tx, app) = editor::events::channel();
-    let (input_tx, input) = editor::events::channel();
-    editor.connect_events(app_tx);
-    let mut driver = Driver::new(app, Some(input));
+    let (mut session, requests) = Session::live(editor);
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
     let mut writer = Writer::start(transport.log())?;
-    let reader = Reader::start(transport, input_tx.into_requests(), clipboard.clone())?;
+    let reader = Reader::start(transport, requests, clipboard.clone())?;
     let mut frames = Frames::default();
-    let mut painter = strop_view::Painter::new();
-    let mut host = editor.host_outputs();
+    let mut host = session.host_outputs();
     // a repaint the engine asked for between two turns
     let mut owed_repaint = false;
     let result = (|| -> io::Result<()> {
@@ -50,47 +46,44 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
             if let Some(id) = clipboard.take_request()? {
                 writer.queue(&Server::ClipboardRead { id })?;
             }
-            let mut turn = driver.turn(Instant::now(), Delivery::Recorded);
             let mut full = std::mem::take(&mut owed_repaint);
             let end = loop {
-                let Stepped { step, host: last } = turn.step(&mut editor, Instant::now())?;
+                let Turn { step, host: last } = session.turn(Instant::now())?;
                 full |= last.repaint;
                 if let Some(text) = last.set_clipboard.clone() {
-                    publish_copy(&mut editor, &mut writer, text)?;
+                    publish_copy(&mut session, &mut writer, text)?;
                 }
                 host = last;
                 if step != Step::Applied {
                     break step;
                 }
             };
-            if host.quit {
+            if host.quit || end == Step::InputClosed {
                 break;
             }
-            if let Some((cols, rows)) = driver.take_resize() {
+            if let Some((cols, rows)) = session.take_resize() {
                 terminal.backend_mut().resize(cols, rows);
                 full = true;
             }
-            if let Some(due) = driver.frame_due(&editor, Instant::now()) {
+            if let Some(due) = session.frame_due(Instant::now()) {
                 if full {
                     terminal.clear()?;
                 }
-                frames.offer(
-                    paint(&mut editor, &mut painter, &mut terminal, &host)?,
-                    full,
-                );
-                driver.painted(due, Instant::now());
+                frames.offer(paint(&mut session, &mut terminal, &host)?, full);
+                session.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
                 writer.queue(&Server::Frame(frame))?;
             }
             writer.flush()?;
             if end == Step::Idle {
-                if let Some(woken) = driver.completion_wake(&mut editor, Delivery::Recorded)? {
+                let idle = session.idle(Instant::now())?;
+                if let Some(woken) = idle.woken {
                     debug_assert!(woken.set_clipboard.is_none(), "a wake copies nothing");
                     owed_repaint |= woken.repaint;
                     host = woken;
                 }
-                match driver.next_wake(&editor, Instant::now()) {
+                match idle.wait {
                     Some(wait) => thread::park_timeout(wait),
                     None => thread::park(),
                 }
@@ -100,7 +93,7 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
     })();
     // Even on codec or pipe failure, settle accepted writes before returning.
     let close = clipboard.close();
-    let settle = driver.shutdown(&mut editor);
+    let settle = session.shutdown();
     let result = result.and(close).and(settle);
     let reason = result
         .as_ref()
@@ -108,21 +101,21 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
         .map_or_else(|| "editor quit".into(), ToString::to_string);
     result.and(writer.finish(reason))
 }
-fn publish_copy(editor: &mut Editor, writer: &mut Writer, text: String) -> io::Result<()> {
+fn publish_copy(session: &mut Session, writer: &mut Writer, text: String) -> io::Result<()> {
     match writer.queue(&Server::SetClipboard { text }) {
-        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Delivery::Recorded
-            .apply(editor, Request::Notice(Notice::ClipboardCopyTooLarge))
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => session
+            .apply_event(Request::Notice(Notice::ClipboardCopyTooLarge))
             .map(drop),
         result => result,
     }
 }
 
 fn paint(
-    editor: &mut Editor,
-    painter: &mut strop_view::Painter,
+    session: &mut Session,
     terminal: &mut Terminal<TestBackend>,
-    host: &HostOutputs,
+    host: &frontend::HostOutputs,
 ) -> io::Result<Grid> {
+    let (editor, painter) = session.parts();
     let drawn = terminal.draw(|frame| frame_capture::draw(editor, painter, frame, true))?;
     editor.tape().healthy()?;
     let view = editor.prepared_view();

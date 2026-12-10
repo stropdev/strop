@@ -14,10 +14,10 @@ use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
 use super::{Drive, Fixture, Op, SETTLE};
-use crate::editor::frontend::Delivery;
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use crate::editor::Surface;
+use strop_server::Delivery;
 
 const COMMITS: usize = 150_000;
 const FILES: usize = 2_000;
@@ -144,7 +144,7 @@ fn press(drive: &mut Drive, chord: char) -> io::Result<(Duration, Duration)> {
     pump(drive, log_complete)?;
     let complete = started.elapsed();
     keys(drive, &[Key::Char('q')])?;
-    if drive.editor.surface().is_some() {
+    if drive.editor_mut().surface().is_some() {
         return Err(io::Error::other("the log surface did not close"));
     }
     Ok((first, complete))
@@ -165,10 +165,10 @@ pub(super) fn run() -> io::Result<()> {
     editor.set_state_dir(None);
     let mut drive = Drive::new(editor, 120, 40)?;
     drive
-        .editor
+        .editor_mut()
         .request_open(repo.join(FILE), OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
-    drive.delivery = Delivery::Recorded;
+    drive.session.set_delivery(Delivery::Recorded);
     pump(&mut drive, |editor| editor.git().is_some())?;
 
     let mut log_plain = Op::new("log_no_graph");
@@ -179,10 +179,12 @@ pub(super) fn run() -> io::Result<()> {
     }
 
     // a state directory: the next slow press builds the graph
-    drive.editor.set_state_dir(Some(fixture.dir.join("state")));
+    drive
+        .editor_mut()
+        .set_state_dir(Some(fixture.dir.join("state")));
     press(&mut drive, 'l')?;
     let mut build = Op::new("graph_build");
-    build.try_time(|| pump(&mut drive, |editor| !editor.async_pending()))?;
+    build.try_time(|| drive.settle(SETTLE))?;
     if !fixture.dir.join("state/strop/graphs").is_dir() {
         return Err(io::Error::other("no commit-graph was built"));
     }

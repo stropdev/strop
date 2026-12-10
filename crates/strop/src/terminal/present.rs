@@ -145,22 +145,22 @@ mod tests {
 
     #[test]
     fn ctrl_l_clears_then_repaints_unchanged_text() {
-        use crate::editor::{events::Request, frontend::Delivery, Editor};
+        use crate::editor::{events::Request, Editor};
         use crate::terminal::{event_output, TerminalEffects};
         use strop_core::{frontend_input::Key, Buffer};
+        use strop_server::{Delivery, Session};
         let writes = Writes::default();
         let mut terminal = terminal(&writes);
-        let mut editor = Editor::new(Buffer::from_text("needle"));
+        let mut session =
+            Session::scripted(Editor::new(Buffer::from_text("needle")), Delivery::Recorded);
         let mut effects = TerminalEffects::default();
-        let cursor = editor.host_outputs().cursor_style;
-        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
+        let cursor = session.host_outputs().cursor_style;
+        effects.paint(&mut session, &mut terminal, cursor).unwrap();
         writes.0.borrow_mut().clear();
-        let host = Delivery::Recorded
-            .apply(&mut editor, Request::key(Key::CtrlL))
-            .unwrap();
+        let host = session.apply_event(Request::key(Key::CtrlL)).unwrap();
         event_output(terminal.backend_mut(), host, &mut effects).unwrap();
-        let cursor = editor.host_outputs().cursor_style;
-        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
+        let cursor = session.host_outputs().cursor_style;
+        effects.paint(&mut session, &mut terminal, cursor).unwrap();
         let bytes = writes.0.borrow().concat();
         // Our fixed viewport clears from each row down; Fullscreen uses Clear(All).
         let clear =
@@ -170,8 +170,8 @@ mod tests {
                 < find(&bytes, b"eedle").expect("unchanged buffer text repainted")
         );
         writes.0.borrow_mut().clear();
-        let cursor = editor.host_outputs().cursor_style;
-        effects.paint(&mut editor, &mut terminal, cursor).unwrap();
+        let cursor = session.host_outputs().cursor_style;
+        effects.paint(&mut session, &mut terminal, cursor).unwrap();
         assert_eq!(find(&writes.0.borrow().concat(), clear.as_bytes()), None);
     }
 

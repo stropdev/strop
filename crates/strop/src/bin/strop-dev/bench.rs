@@ -42,11 +42,12 @@ use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_core::Buffer;
 
-use crate::editor::events::{Event, EventSender, RecvTimeoutError, Request};
-use crate::editor::frontend::{Delivery, Driver, HostOutputs, Step, Stepped};
+use crate::editor::events::{Event, EventSender, Request};
+use crate::editor::frontend::HostOutputs;
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
+use strop_server::{Delivery, Session, Step, Turn, WaitError};
 
 /// Settle budgets are backstops, not timing: a settle that outlives
 /// them is a hung worker, surfaced as an error — never a sleep.
@@ -148,39 +149,39 @@ impl Drop for Fixture {
 /// barrier. Stress scenarios measure the production engine/render
 /// path, not a parallel reimplementation.
 struct Drive {
-    editor: Editor,
+    session: Session,
     terminal: Terminal<TestBackend>,
-    driver: Driver,
-    delivery: Delivery,
     sender: EventSender,
     /// A full repaint the engine asked for and no frame has honoured yet.
     repaint: bool,
-    painter: strop_view::Painter,
 }
 
 impl Drive {
     fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
         editor.set_session_policy(crate::session::SessionPolicy::Disabled);
-        let (tx, events) = crate::editor::events::channel();
-        editor.connect_events(tx.clone());
+        let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
         let mut drive = Self {
-            editor,
+            session,
             terminal: Terminal::new(TestBackend::new(cols, rows))?,
-            driver: Driver::new(events, None),
-            delivery: Delivery::ReducerOnly,
-            sender: tx,
+            sender,
             repaint: false,
-            painter: strop_view::Painter::new(),
         };
         drive.draw()?;
         Ok(drive)
     }
 
+    fn editor(&self) -> &Editor {
+        self.session.editor()
+    }
+
+    fn editor_mut(&mut self) -> &mut Editor {
+        self.session.editor_mut()
+    }
+
     /// One external event through the shared handler, then a
     /// fairness-bounded turn and a frame — the headless `input` step.
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
-        let event = event.into();
-        let host = self.delivery.apply(&mut self.editor, event)?;
+        let host = self.session.apply_event(event)?;
         self.note(host);
         self.drain()?;
         self.draw()
@@ -193,18 +194,14 @@ impl Drive {
     /// One fairness-bounded turn of queued events (EVENTS_PER_TURN /
     /// TURN_BUDGET, as the live loop and the headless drain apply them).
     fn drain(&mut self) -> io::Result<()> {
-        let mut turn = self.driver.turn(Instant::now(), self.delivery);
         loop {
-            let Stepped { step, host } = turn.step(&mut self.editor, Instant::now())?;
+            let Turn { step, host } = self.session.turn(Instant::now())?;
             self.repaint |= host.repaint;
             if step != Step::Applied {
                 break;
             }
         }
-        if let Some(host) = self
-            .driver
-            .completion_wake(&mut self.editor, self.delivery)?
-        {
+        if let Some(host) = self.session.completion_wake()? {
             self.note(host);
         }
         Ok(())
@@ -215,14 +212,14 @@ impl Drive {
     }
 
     fn draw(&mut self) -> io::Result<()> {
-        let host = self.editor.host_outputs();
+        let host = self.session.host_outputs();
         self.repaint |= host.repaint;
-        if !host.quit && self.editor.has_documents() {
+        if !host.quit && self.session.editor().has_documents() {
             if std::mem::take(&mut self.repaint) {
                 self.terminal.clear()?;
             }
             self.terminal.draw(|frame| {
-                crate::frame_capture::draw(&mut self.editor, &mut self.painter, frame, false);
+                self.session.draw(frame, false);
             })?;
         }
         Ok(())
@@ -231,13 +228,22 @@ impl Drive {
     /// Pump until the editor reports no outstanding finite work — the
     /// headless `wait jobs` barrier.
     fn settle(&mut self, budget: Duration) -> io::Result<()> {
-        self.wait_until(budget, |editor| !editor.async_pending())
+        self.wait_session(budget, |session| !session.pending())
+    }
+
+    /// [`Drive::wait_session`] on the editor's state alone.
+    fn wait_until(&mut self, budget: Duration, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
+        self.wait_session(budget, |session| done(session.editor()))
     }
 
     /// Pump events, drawing between turns, until `done` observes the
     /// editor state or the budget runs out. Parking uses the channel's
     /// owner wake, never a poll sleep.
-    fn wait_until(&mut self, budget: Duration, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
+    fn wait_session(
+        &mut self,
+        budget: Duration,
+        done: impl Fn(&Session) -> bool,
+    ) -> io::Result<()> {
         let deadline = Instant::now().checked_add(budget).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -247,7 +253,7 @@ impl Drive {
         loop {
             self.drain()?;
             self.draw()?;
-            if done(&self.editor) {
+            if done(&self.session) {
                 return Ok(());
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -257,31 +263,27 @@ impl Drive {
                     "editor jobs did not settle",
                 ));
             }
-            let wait = if self.editor.completion_retiring() {
+            let retiring = self.session.editor().completion_retiring();
+            let wait = if retiring {
                 remaining.min(crate::editor::events::QUIESCENCE_POLL)
             } else {
                 remaining
             };
-            match self.driver.wait_event(wait) {
-                Ok(event) => {
-                    let host = self.delivery.apply(&mut self.editor, event)?;
-                    self.note(host);
-                }
-                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => {
-                    if let Some(host) = self
-                        .driver
-                        .completion_wake(&mut self.editor, self.delivery)?
-                    {
+            match self.session.wait(wait) {
+                Ok(host) => self.note(host),
+                Err(WaitError::Timeout) if retiring => {
+                    if let Some(host) = self.session.completion_wake()? {
                         self.note(host);
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => {
+                Err(WaitError::Timeout) => {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
                         "editor jobs did not settle",
                     ));
                 }
-                Err(RecvTimeoutError::Disconnected) => {
+                Err(WaitError::Failed(error)) => return Err(error),
+                Err(WaitError::Disconnected) => {
                     return Err(io::Error::new(
                         io::ErrorKind::BrokenPipe,
                         "editor event channel disconnected",
@@ -296,7 +298,11 @@ impl Drive {
 /// measured a failure path (rg missing, dead worker) — refuse to
 /// report timings for it.
 fn picker_settled_ok(drive: &Drive) -> io::Result<()> {
-    match drive.editor.picker().and_then(|g| g.picker.error.as_ref()) {
+    match drive
+        .editor()
+        .picker()
+        .and_then(|g| g.picker.error.as_ref())
+    {
         Some(error) => Err(io::Error::other(format!("picker stream failed: {error}"))),
         None => Ok(()),
     }
@@ -480,7 +486,9 @@ fn bench_picker_100k() -> io::Result<()> {
     let mut stream = Op::new("stream+settle");
     let mut frame = Op::new("frame_full");
     for _ in 0..3 {
-        drive.editor.open_picker(strop_picker::Listing::Search);
+        drive
+            .editor_mut()
+            .open_picker(strop_picker::Listing::Search);
         stream.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_hit_".into(),
@@ -489,7 +497,7 @@ fn bench_picker_100k() -> io::Result<()> {
         })?;
         picker_settled_ok(&drive)?;
         frame.try_time(|| drive.draw())?;
-        drive.editor.close_picker();
+        drive.editor_mut().close_picker();
     }
     println!("picker_100k (200 files x 500 hits)");
     stream.report();
@@ -525,7 +533,7 @@ fn bench_replace_project() -> io::Result<()> {
             120,
             40,
         )?;
-        drive.editor.open_search(true);
+        drive.editor_mut().open_search(true);
         search.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_todo".into(),
@@ -582,19 +590,19 @@ fn bench_reopen_cancel() -> io::Result<()> {
     let mut cancel = Op::new("cancel+open");
     let mut open = Op::new("open");
     for i in 0..3 {
-        drive.editor.request_open(
+        drive.editor_mut().request_open(
             fixture.dir.join(format!("big_{i}_cancelled.txt")),
             OpenIntent::Switch { readonly: false },
         );
         cancel.try_time(|| {
-            drive.editor.request_open(
+            drive.editor_mut().request_open(
                 fixture.dir.join(format!("big_{i}_opened.txt")),
                 OpenIntent::Switch { readonly: false },
             );
             drive.settle(SETTLE)
         })?;
         open.try_time(|| {
-            drive.editor.request_open(
+            drive.editor_mut().request_open(
                 fixture.dir.join(format!("big_{i}_plain.txt")),
                 OpenIntent::Switch { readonly: false },
             );
@@ -632,7 +640,9 @@ fn bench_drop_stale() -> io::Result<()> {
     let mut prime = Op::new("prime_10k");
     let mut supersede = Op::new("supersede+settle");
     for _ in 0..3 {
-        drive.editor.open_picker(strop_picker::Listing::Search);
+        drive
+            .editor_mut()
+            .open_picker(strop_picker::Listing::Search);
         prime.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_alpha".into(),
@@ -658,7 +668,7 @@ fn bench_drop_stale() -> io::Result<()> {
             drive.settle(SETTLE)
         })?;
         picker_settled_ok(&drive)?;
-        drive.editor.close_picker();
+        drive.editor_mut().close_picker();
     }
     println!("drop_stale (50k-item stream revoked mid-flight)");
     prime.report();

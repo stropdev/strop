@@ -36,31 +36,16 @@ fn until(editor: &mut Editor, events: &events::EventReceiver, ready: impl Fn(&Ed
     }
 }
 #[test]
-fn idle_frontend_wake_retires_the_worker_and_owes_a_frame() {
-    use crate::editor::frontend::{Delivery, Driver, Step};
-    let (mut editor, events) = fixture("abc", 0);
+fn the_completion_wake_retires_the_worker() {
+    let (mut editor, _events) = fixture("abc", 0);
     editor.completion.worker = WorkerLifecycle::Stopping {
         native: None,
         mailbox: Default::default(),
         stage: super::session::RetirementStage::ThreadExit,
     };
-    let mut driver = Driver::new(events, None);
-    let now = std::time::Instant::now();
-    driver.painted(driver.frame_due(&editor, now).unwrap(), now);
-    assert_eq!(
-        driver
-            .turn(now, Delivery::Recorded)
-            .step(&mut editor, now)
-            .unwrap()
-            .step,
-        Step::Idle
-    );
-    assert!(driver.frame_due(&editor, now).is_none());
-    driver
-        .completion_wake(&mut editor, Delivery::Recorded)
-        .unwrap();
+    assert!(editor.completion_retiring());
+    editor.handle_app_event(events::Completion::CompletionWake);
     assert!(!editor.completion_retiring());
-    assert!(driver.frame_due(&editor, now).is_some());
 }
 
 fn words_ready(editor: &Editor) -> bool {
