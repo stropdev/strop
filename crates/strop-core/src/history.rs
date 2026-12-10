@@ -7,6 +7,7 @@
 
 mod validate;
 use crate::selection::SelectionSet;
+use strop_kernel::history as walk;
 pub use validate::HistoryError;
 /// One buffer mutation as seen by history. Both directions are stored so
 /// redo replays exactly what undo undid — no re-derivation.
@@ -139,29 +140,10 @@ impl History {
                 if target >= self.revisions.len() {
                     return None;
                 }
-                let depth = |mut at: usize| {
-                    let mut depth = 0;
-                    while at != 0 {
-                        depth += 1;
-                        at = self.revisions[at].parent;
-                    }
-                    depth
-                };
-                let (mut from, mut to) = (self.current, target);
-                let (mut left, mut right) = (depth(from), depth(to));
-                let mut count = pending;
-                while from != to {
-                    if left >= right {
-                        count += self.revisions[from].undo.len();
-                        from = self.revisions[from].parent;
-                        left -= 1;
-                    } else {
-                        count += self.revisions[to].redo.len();
-                        to = self.revisions[to].parent;
-                        right -= 1;
-                    }
-                }
-                Some(count)
+                let (ups, downs) = self.path(self.current, target);
+                let undone: usize = ups.iter().map(|&at| self.revisions[at].undo.len()).sum();
+                let redone: usize = downs.iter().map(|&at| self.revisions[at].redo.len()).sum();
+                Some(pending + undone + redone)
             }
         }
     }
@@ -232,51 +214,37 @@ impl History {
         if target >= self.revisions.len() {
             return None;
         }
-        // ancestors of current (inclusive), root-last
-        let mut anc_cur = Vec::new();
-        let mut at = self.current;
-        loop {
-            anc_cur.push(at);
-            if at == 0 {
-                break;
-            }
-            at = self.revisions[at].parent;
-        }
-        // walk target up to the fork
-        let mut up_path = Vec::new(); // target..fork, target-first
-        let mut t = target;
-        while !anc_cur.contains(&t) {
-            up_path.push(t);
-            t = self.revisions[t].parent;
-        }
-        let fork = t;
+        // the tree's walk is the kernel's (proofs/Kernel/History.lean): which
+        // revisions to undo, which to redo, and which last-visited pointers
+        // the move leaves
+        let (ups, downs) = self.path(self.current, target);
         let mut ops = Vec::new();
-        // undo: current up to (not incl.) the fork
-        let mut c = self.current;
-        while c != fork {
-            let mut rev_undo = self.revisions[c].undo.clone();
-            rev_undo.reverse();
-            ops.extend(rev_undo);
-            c = self.revisions[c].parent;
+        for &at in &ups {
+            ops.extend(self.revisions[at].undo.iter().rev().cloned());
         }
-        // redo: fork down to target (reverse of the up-walk)
-        for &r in up_path.iter().rev() {
-            ops.extend(self.revisions[r].redo.clone());
+        for &at in downs.iter().rev() {
+            ops.extend(self.revisions[at].redo.iter().cloned());
         }
-        // keep last_child pointers honest along both legs
-        let mut c = self.current;
-        while c != fork {
-            let p = self.revisions[c].parent;
-            self.revisions[p].last_child = Some(c);
-            c = p;
-        }
-        let mut p = fork;
-        for &r in up_path.iter().rev() {
-            self.revisions[p].last_child = Some(r);
-            p = r;
+        let parents: Vec<usize> = self.revisions.iter().map(|r| r.parent).collect();
+        let mut pairs = vec![(0, 0); ups.len() + downs.len()];
+        let n = walk::links(&parents, self.current, &ups, &downs, &mut pairs);
+        for &(node, child) in &pairs[..n] {
+            self.revisions[node].last_child = Some(child);
         }
         self.current = target;
         Some(ops)
+    }
+
+    /// The revisions a move from `from` to `to` undoes (from first) and
+    /// redoes (to first): [`walk::plan`] over the parent links.
+    fn path(&self, from: usize, to: usize) -> (Vec<usize>, Vec<usize>) {
+        let parents: Vec<usize> = self.revisions.iter().map(|r| r.parent).collect();
+        let mut ups = vec![0; walk::depth(&parents, from)];
+        let mut downs = vec![0; walk::depth(&parents, to)];
+        let (u, d) = walk::plan(&parents, from, to, &mut ups, &mut downs);
+        ups.truncate(u);
+        downs.truncate(d);
+        (ups, downs)
     }
 }
 
@@ -399,20 +367,12 @@ impl History {
         if self.current == 0 {
             return None;
         }
-        let rev = &self.revisions[self.current];
-        let parent = rev.parent;
-        let mut ops = rev.undo.clone();
-        ops.reverse();
-        self.revisions[parent].last_child = Some(self.current);
-        self.current = parent;
-        Some(ops)
+        self.ops_to(self.revisions[self.current].parent)
     }
 
     pub fn redo_ops(&mut self) -> Option<Vec<Edit>> {
         let child = self.revisions.get(self.current)?.last_child?;
-        let ops = self.revisions[child].redo.clone();
-        self.current = child;
-        Some(ops)
+        self.ops_to(child)
     }
 
     /// The change list (vim g;/g,): positions of the ancestor chain's
@@ -725,6 +685,73 @@ mod tests {
         assert!(!h.open() && !h.can_undo());
         assert_eq!(h.navigate(HistoryAction::Redo).unwrap().len(), 1);
         assert!(h.navigate(HistoryAction::Jump(9)).is_none());
+    }
+
+    /// HIST-2 and HIST-4 by model: random edits, undos, redos and jumps over a
+    /// plain string, each revision's text remembered when it is committed. Every
+    /// move must leave exactly the text of the revision it lands on.
+    #[test]
+    fn every_move_lands_on_the_text_of_its_revision() {
+        fn apply(text: &mut String, ops: &[Edit]) {
+            for op in ops {
+                match op.kind {
+                    EditKind::Insert => text.insert_str(op.at, &op.text),
+                    EditKind::Delete => {
+                        text.replace_range(op.at..op.at + op.text.len(), "");
+                    }
+                }
+            }
+        }
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move |bound: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % bound as u64) as usize
+        };
+        for _ in 0..200 {
+            let mut h = History::default();
+            let mut text = String::new();
+            let mut texts = vec![String::new()];
+            for _ in 0..40 {
+                match next(4) {
+                    0 | 1 => {
+                        let at = next(text.len() + 1);
+                        let piece = ["a", "bc", "d"][next(3)];
+                        h.begin();
+                        h.record(
+                            edit(at, piece, EditKind::Delete),
+                            edit(at, piece, EditKind::Insert),
+                        );
+                        text.insert_str(at, piece);
+                        h.commit();
+                        texts.push(text.clone());
+                        assert_eq!(h.committed_position(), Some(texts.len() - 1));
+                    }
+                    2 => {
+                        let before = h.committed_position();
+                        let undone = h.undo_ops();
+                        if let Some(ops) = undone {
+                            apply(&mut text, &ops);
+                            // redo goes back to where undo started
+                            let back = h.redo_ops().unwrap();
+                            apply(&mut text, &back);
+                            assert_eq!(h.committed_position(), before);
+                            let ops = h.undo_ops().unwrap();
+                            apply(&mut text, &ops);
+                        }
+                    }
+                    _ => {
+                        let target = next(texts.len());
+                        let ops = h.ops_to(target).unwrap();
+                        apply(&mut text, &ops);
+                        assert_eq!(h.committed_position(), Some(target));
+                    }
+                }
+                assert_eq!(text, texts[h.committed_position().unwrap()]);
+            }
+            h.validate().unwrap();
+        }
     }
 }
 

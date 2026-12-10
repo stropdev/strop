@@ -19,6 +19,7 @@ pub mod coverage;
 pub mod editmap;
 pub mod excerpt;
 pub mod generation;
+pub mod history;
 pub mod indent;
 pub mod intervals;
 pub mod layout;
