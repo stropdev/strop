@@ -16,6 +16,15 @@ use super::subscribe::reload_run;
 use super::{Record, ReloadKey, SubscribedScope};
 
 impl Editor {
+    /// A wake that finds the queue empty changes nothing. The producer pushes a record and then
+    /// wakes, so a drain that ran in between leaves the later wake with nothing to observe;
+    /// recording it would only put an empty `notify.drain` on the tape. Dropping it before the
+    /// tape is replay-safe: the tape then holds neither the wake nor its drain, and replay never
+    /// reads the live queue to decide (it has no watcher).
+    pub fn notify_wake_is_noop(&self) -> bool {
+        !self.tape.is_replay() && self.notify.queue.is_idle()
+    }
+
     /// Drain the notify queue and apply what it recorded. Settled
     /// records apply first (subscribe completion may race hints across
     /// the job/forwarder threads); hints stamped by a superseded

@@ -127,3 +127,22 @@ fn dropping_the_last_sender_wakes_a_parked_owner() {
     worker.join().unwrap();
     drop(owner);
 }
+
+/// An empty watcher wake changes nothing, so it is not recorded: with the tape finished, a wake
+/// that finds the notify queue empty is absorbed before the tape gate instead of failing the turn
+/// with "recording finished" (#729). A real event still reaches the tape.
+#[test]
+fn a_wake_with_nothing_to_drain_never_reaches_the_tape() {
+    let editor = Editor::new(Buffer::from_text("abc"));
+    let (app_tx, app) = channel();
+    let mut session = Session::new(editor, app, None, Delivery::Recorded);
+    session.editor().tape().finish().unwrap();
+    app_tx.send(Completion::Notify).unwrap();
+    let now = Instant::now();
+    assert_eq!(session.turn(now).unwrap().step, Step::Applied);
+    app_tx.send(Request::key(Key::Char('l'))).unwrap();
+    assert!(
+        session.turn(now).is_err(),
+        "a real event is still recorded, and the finished tape refuses it"
+    );
+}

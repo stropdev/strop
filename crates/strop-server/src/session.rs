@@ -223,6 +223,18 @@ impl Session {
         if let Event::Request(Request::Resize { columns, rows }) = event {
             self.resize = Some((columns, rows));
         }
+        if self.delivery == Delivery::Recorded
+            && matches!(event, Event::Completion(Completion::Notify))
+            && self.editor.notify_wake_is_noop()
+        {
+            // an empty wake: nothing to record, nothing to paint
+            self.window.processed += 1;
+            self.window.open = true;
+            return Ok(Turn {
+                step: Step::Applied,
+                host: self.editor.host_outputs(),
+            });
+        }
         let host = self.delivery.apply(&mut self.editor, event)?;
         if live {
             self.editor.trace_state();
