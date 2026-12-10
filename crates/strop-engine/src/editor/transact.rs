@@ -1,6 +1,5 @@
 //! A mutation lease is the publication boundary, independent of undo grouping.
 mod capability;
-pub(crate) mod snapshot;
 pub use capability::{BufferEdit, DocumentEdit};
 #[cfg(test)]
 mod tests;
@@ -217,7 +216,7 @@ impl super::Editor {
         let before = buffer.snapshot();
         let after = text.clone();
         self.doc_mut(document).replace_snapshot(text, |offset| {
-            snapshot::position(map, &before, &after, offset)
+            crate::editor::document::snapshot::position(map, &before, &after, offset)
         })?;
         Ok(Committed {
             revision: self.doc(document).buf.revision(),
