@@ -12,12 +12,12 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_engine::editor::{MenuKind, MenuRow};
+use strop_engine::editor::paint_view::{CmdlineView, MenuItem};
+use strop_engine::editor::MenuKind;
 
 use super::super::card::{card_width, row_marker, Card, Hint};
 use super::super::clip::{clip_end, width};
 use super::super::style::Tokens;
-use crate::editor::Editor;
 
 /// The most rows the menu shows; the list scrolls past them.
 const ROWS: usize = 10;
@@ -31,16 +31,16 @@ struct Columns {
 }
 
 impl Columns {
-    fn plan(kind: MenuKind, rows: &[MenuRow], room: usize) -> Self {
-        let widest = |cell: fn(&MenuRow) -> usize| rows.iter().map(cell).max().unwrap_or(0);
+    fn plan(kind: MenuKind, rows: &[MenuItem], room: usize) -> Self {
+        let widest = |cell: fn(&MenuItem) -> usize| rows.iter().map(cell).max().unwrap_or(0);
         let mut columns = Self {
-            name: widest(|row| width(row.label())).max(4),
+            name: widest(|row| width(row.label.as_str())).max(4),
             abbrev: match kind {
-                MenuKind::Commands | MenuKind::Buffers => widest(|row| width(row.abbrev())),
+                MenuKind::Commands | MenuKind::Buffers => widest(|row| width(row.abbrev.as_str())),
                 MenuKind::Paths | MenuKind::Words | MenuKind::Themes | MenuKind::Topics => 0,
             },
-            doc: widest(|row| width(row.doc())),
-            key: widest(|row| row.key().map_or(0, width)),
+            doc: widest(|row| width(row.doc.as_str())),
+            key: widest(|row| row.key.map_or(0, width)),
         };
         // narrow: the key goes first, then the description, then the
         // abbreviation; the name is cut last
@@ -70,11 +70,11 @@ impl Columns {
 
 /// Draw the menu above the bottom row. `body_x` is the cell where the
 /// line's text (after the sigil) starts.
-pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect, body_x: usize) {
-    let Some(menu) = editor.cmdline_menu() else {
+pub(super) fn render(view: &CmdlineView, t: &Tokens, frame: &mut Frame, area: Rect, body_x: usize) {
+    let Some(menu) = view.menu.as_ref() else {
         return;
     };
-    let rows = menu.rows();
+    let rows = menu.rows.as_slice();
     // the card stands on the line: never over it, never off the top
     let room = usize::from(area.height.saturating_sub(1));
     let visible = rows.len().min(ROWS).min(room.saturating_sub(2));
@@ -82,18 +82,18 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
         return;
     }
     let height = u16::try_from(visible + 2).unwrap_or(u16::MAX);
-    let columns = Columns::plan(menu.kind(), rows, usize::from(area.width).saturating_sub(2));
+    let columns = Columns::plan(menu.kind, rows, usize::from(area.width).saturating_sub(2));
     let card_w = card_width(columns.total() + 2, area.width).min(area.width);
     // the name column starts under the first character being completed
-    let body = editor.cmdline().text();
+    let body = view.text.as_str();
     let body = body.get(1..).unwrap_or("");
-    let anchor = body_x + width(body.get(..menu.anchor()).unwrap_or(body));
+    let anchor = body_x + width(body.get(..menu.anchor).unwrap_or(body));
     let x = u16::try_from(anchor.saturating_sub(3))
         .unwrap_or(u16::MAX)
         .min(area.right() - card_w);
     let card = Rect::new(x, area.bottom() - 1 - height, card_w, height);
-    let count = super::super::menu::count(menu.selected(), rows.len());
-    let note = match menu.note() {
+    let count = super::super::menu::count(menu.selected, rows.len());
+    let note = match menu.note.as_deref() {
         Some(note) => format!("{note} · {count}"),
         None => count,
     };
@@ -107,7 +107,7 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
             desc: "previous",
         },
     ];
-    if menu.selected().is_some() {
+    if menu.selected.is_some() {
         hints.push(Hint {
             key: "ctrl-y",
             desc: "accept",
@@ -117,7 +117,7 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
         key: "ctrl-e",
         desc: "dismiss",
     });
-    let inner = Card::new(menu.title())
+    let inner = Card::new(menu.title.as_str())
         .note(Some(&note))
         .hints(&hints)
         .render(frame, card, t);
@@ -127,17 +127,17 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
         width: inner.width.saturating_add(2),
         ..inner
     };
-    let first = super::super::menu::first_visible(menu.selected(), rows.len(), visible);
+    let first = super::super::menu::first_visible(menu.selected, rows.len(), visible);
     for offset in 0..visible {
         let index = first + offset;
         let Some(row) = rows.get(index) else { break };
         let area = Rect::new(inner.x, inner.y + offset as u16, inner.width, 1);
         draw_row(
             t,
-            menu.kind(),
+            menu.kind,
             row,
             &columns,
-            menu.selected() == Some(index),
+            menu.selected == Some(index),
             frame,
             area,
         );
@@ -147,7 +147,7 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
 fn draw_row(
     t: &Tokens,
     kind: MenuKind,
-    row: &MenuRow,
+    row: &MenuItem,
     columns: &Columns,
     selected: bool,
     frame: &mut Frame,
@@ -162,21 +162,21 @@ fn draw_row(
     ];
     if kind == MenuKind::Buffers && columns.abbrev > 0 {
         spans.push(Span::styled(
-            format!("{:>width$}  ", row.abbrev(), width = columns.abbrev),
+            format!("{:>width$}  ", row.abbrev.as_str(), width = columns.abbrev),
             base.fg(t.muted),
         ));
     }
     // the name, its matched letters in accent + bold (0001 §4)
-    let name = clip_end(row.label(), columns.name);
+    let name = clip_end(row.label.as_str(), columns.name);
     let matched = base.fg(t.accent).add_modifier(Modifier::BOLD);
     let mut run = String::new();
     let mut run_matched = false;
     for (index, c) in name.chars().enumerate() {
-        if row.matched(index) != run_matched && !run.is_empty() {
+        if row.is_matched(index) != run_matched && !run.is_empty() {
             let style = if run_matched { matched } else { base };
             spans.push(Span::styled(std::mem::take(&mut run), style));
         }
-        run_matched = row.matched(index);
+        run_matched = row.is_matched(index);
         run.push(c);
     }
     if !run.is_empty() {
@@ -186,12 +186,12 @@ fn draw_row(
         " ".repeat(columns.name.saturating_sub(width(&name))),
         base,
     ));
-    if kind == MenuKind::Buffers && row.modified() {
+    if kind == MenuKind::Buffers && row.modified {
         spans.push(Span::styled("  ●", base.fg(t.warning)));
     }
     if kind != MenuKind::Buffers && columns.abbrev > 0 {
         spans.push(Span::styled(
-            format!("  {:<width$}", row.abbrev(), width = columns.abbrev),
+            format!("  {:<width$}", row.abbrev.as_str(), width = columns.abbrev),
             base.fg(t.muted),
         ));
     }
@@ -200,11 +200,11 @@ fn draw_row(
         .saturating_sub(if columns.key > 0 { columns.key + 3 } else { 1 });
     if columns.doc > 0 && doc_room > 2 {
         spans.push(Span::styled(
-            format!("  {}", clip_end(row.doc(), doc_room - 2)),
+            format!("  {}", clip_end(row.doc.as_str(), doc_room - 2)),
             base.fg(t.secondary),
         ));
     }
-    if let Some(key) = row.key().filter(|_| columns.key > 0) {
+    if let Some(key) = row.key.filter(|_| columns.key > 0) {
         let used: usize = spans.iter().map(Span::width).sum();
         let pad = usize::from(area.width).saturating_sub(used + width(key) + 2);
         spans.push(Span::styled(" ".repeat(pad), base));

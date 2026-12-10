@@ -17,7 +17,7 @@ screen, on a 100×30 grid, and feeds it the script (see
 | `input` | `JSON_INPUT` | one exact key, text or paste event, with its modifiers |
 | `paste` | `JSON_STRING` | one paste, e.g. `"first\nsecond"` |
 | `resize` | `COLS ROWS` | change the screen size |
-| `frame` | | print the screen as text |
+| `frame` | | print the screen as text, once the analysis worker (indent guides, syntax) has answered for it |
 | `state` | | print the editor's [observation](#the-observation) as JSON |
 | `text` | | print the current buffer's text, as one JSON string |
 | `settle` | `[MS]` | wait until background work is finished; fails after MS (default 120000) |
