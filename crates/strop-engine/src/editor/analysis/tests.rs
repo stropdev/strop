@@ -241,7 +241,7 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
 fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
     use strop_trace::replay::{Node, Tape};
     let mut e = Editor::new(Buffer::from_text("fn main() { (a) }\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Ok(serde_json::Value::Null),
@@ -286,7 +286,7 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
 #[test]
 fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let _ = e.analysis_fixture();
     // the new `(` is the caret's delimiter only in the edited text
