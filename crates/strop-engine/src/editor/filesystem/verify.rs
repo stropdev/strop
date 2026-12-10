@@ -17,7 +17,11 @@ impl Editor {
             .and_then(|attempt| attempt.receipts.get(step))
             .cloned()
             .ok_or("that change is no longer recorded")?;
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let ticket = Ticket {
             request,
             key: VerifyKey { operation, step },
@@ -53,7 +57,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         self.message = "checking an unconfirmed change on disk; nothing is retried".into();
         Ok(())
     }
@@ -66,7 +70,7 @@ impl Editor {
             return;
         }
         self.filesystem.verifying = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let Some(index) = self
             .filesystem

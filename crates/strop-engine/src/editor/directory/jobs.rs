@@ -16,7 +16,11 @@ impl Editor {
             source.filter = query;
         }
         self.cancel_directory_filter(document);
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let key = FilterKey {
             document,
             revision: self.doc(document).buf.revision(),
@@ -84,7 +88,7 @@ impl Editor {
                 }
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(())
     }
 }

@@ -179,7 +179,11 @@ impl Editor {
         &mut self,
         scope: SearchScope,
     ) -> Result<SearchContext, String> {
-        let session = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let session = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         Ok(SearchContext {
             scope,
             stamp: SearchStamp {
@@ -306,7 +310,7 @@ impl Editor {
     }
 
     fn retire_picker_model(&mut self, picker: Picker) {
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;

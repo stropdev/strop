@@ -26,6 +26,11 @@ pub(crate) struct RemoteState {
     destination_queue: Vec<RemoteFile>,
     pub(crate) writes: save::WriteState,
 }
+impl RemoteState {
+    pub(crate) fn client(&self) -> RemoteClient {
+        self.client.clone()
+    }
+}
 impl Default for RemoteState {
     fn default() -> Self {
         Self {
