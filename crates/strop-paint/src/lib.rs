@@ -4,6 +4,7 @@
 //! sits below both, so a test can build a [`View`] by hand.
 #![deny(unreachable_pub)]
 
+pub mod analysis;
 pub mod geometry;
 pub mod git;
 pub mod hunks;
