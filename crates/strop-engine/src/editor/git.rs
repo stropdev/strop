@@ -152,7 +152,7 @@ impl Editor {
                             )
                         }
                     };
-                    match strop_git::remote::gutter(
+                    match strop_git_io::remote::gutter(
                         &endpoint,
                         &workdir,
                         head_sha.as_deref(),
