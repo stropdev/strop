@@ -2,7 +2,7 @@
 //! replacement of the presentation buffer. Only cold rebuilds snapshot
 //! excerpt geometry; ordinary edits use the exact projected journal instead.
 use super::Editor;
-use crate::editor::transact::{Change, Origin};
+use crate::editor::transact::{ApplyError, Change, Origin};
 use strop_core::id::DocumentId;
 use strop_core::Change as Journaled;
 
@@ -46,6 +46,22 @@ impl Editor {
         }
     }
 
+    /// Land a generated change of a collection's view with `projection` as
+    /// the rule its positions move by. The rule is set for this call and
+    /// nothing longer: the guard clears it however the call ends.
+    pub(super) fn transact_projected(
+        &mut self,
+        document: DocumentId,
+        base: strop_core::id::BufferRevision,
+        change: Change,
+        projection: Projection,
+    ) -> Result<crate::editor::transact::Committed, ApplyError> {
+        let guard = Projecting::set(self, document, projection);
+        guard
+            .editor
+            .transact(document, base, change, Origin::Generated)
+    }
+
     /// Publish the collection's rendered text as one snapshot. The
     /// collection is the holder: its excerpt table, the source journal and
     /// the table of the new render are the rule `transact` moves every
@@ -77,7 +93,6 @@ impl Editor {
             title_end,
             text: text.clone(),
         };
-        collection.projecting = Some(Projection::Rebuild(rule.clone()));
         let tops: Vec<usize> = self
             .panes
             .iter()
@@ -85,18 +100,15 @@ impl Editor {
             .filter(|pane| pane.doc == document)
             .map(|pane| old_text.line_to_byte(pane.view_top.min(old_last)))
             .collect();
-        let landed = self.transact(
+        let landed = self.transact_projected(
             document,
             base,
             Change::Snapshot {
                 text: text.clone(),
                 map: strop_core::SnapshotMap::SameLine,
             },
-            Origin::Generated,
+            Projection::Rebuild(rule.clone()),
         );
-        if let Some(collection) = self.collections.get_mut(&document) {
-            collection.projecting = None;
-        }
         if let Err(error) = landed {
             let error = error.into_edit();
             self.invalidate_collection_projection(document, error);
@@ -112,6 +124,29 @@ impl Editor {
         }
         if self.current() == document {
             self.clamp_cursor();
+        }
+    }
+}
+
+/// Holds a collection's `projecting` rule for the length of one change.
+struct Projecting<'a> {
+    editor: &'a mut Editor,
+    document: DocumentId,
+}
+
+impl<'a> Projecting<'a> {
+    fn set(editor: &'a mut Editor, document: DocumentId, projection: Projection) -> Self {
+        if let Some(collection) = editor.collections.get_mut(&document) {
+            collection.projecting = Some(projection);
+        }
+        Self { editor, document }
+    }
+}
+
+impl Drop for Projecting<'_> {
+    fn drop(&mut self) {
+        if let Some(collection) = self.editor.collections.get_mut(&self.document) {
+            collection.projecting = None;
         }
     }
 }
@@ -132,6 +167,18 @@ pub(crate) struct RebuildMap {
     next: Vec<ExcerptPosition>,
     title_end: usize,
     text: ropey::Rope,
+}
+
+/// A rule that maps the view's positions to themselves, for tests.
+#[cfg(test)]
+pub(super) fn identity_rule(editor: &Editor, view: DocumentId) -> RebuildMap {
+    let collection = &editor.collections[&view];
+    RebuildMap {
+        previous: editor.capture_rebuild_positions(view, None),
+        next: positions(collection),
+        title_end: 0,
+        text: editor.doc(view).buf.snapshot(),
+    }
 }
 
 impl RebuildMap {
