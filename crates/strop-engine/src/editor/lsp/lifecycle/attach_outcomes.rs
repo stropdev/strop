@@ -17,12 +17,11 @@ impl Editor {
             .members
             .jobs
             .remove(&record.ticket)
-            .filter(|j| {
-                j.declared
-                    || matches!(
-                        record.outcome,
-                        attach::AttachDecision::Discovered | attach::AttachDecision::Reused(_)
-                    )
+            .filter(|_| {
+                matches!(
+                    record.outcome,
+                    attach::AttachDecision::Discovered | attach::AttachDecision::Reused(_)
+                )
             });
         let key = self
             .lsp_state
@@ -48,11 +47,7 @@ impl Editor {
                         | attach::AttachDecision::Discovered
                         | attach::AttachDecision::Reused(_)
                 )
-                && (if warm && member.as_ref().is_some_and(|j| j.declared) {
-                    key.path != record.root
-                } else {
-                    !key.path.starts_with(&record.root)
-                }))
+                && !key.path.starts_with(&record.root))
         {
             self.retire_superseded_transport(record.server);
             trace::services::rejected("lsp", "attach result differs from its requested workspace");
@@ -213,22 +208,12 @@ impl Editor {
                         .members
                         .servers
                         .insert(server, job.witness.clone());
-                    if job.declared {
-                        self.lsp_state
-                            .attach
-                            .members
-                            .declaration_servers
-                            .insert(server);
-                    }
                     self.lsp_accept_member_file(job, &key, server);
                 }
                 self.lsp_did_open_document(self.current());
                 self.lsp_reopen_restarted(&language, &root, &target);
             }
             decision => {
-                if member.is_some() {
-                    self.lsp_state.attach.members.refused.insert(key.clone());
-                }
                 if warm {
                     self.record_project_status(
                         key.path.clone(),

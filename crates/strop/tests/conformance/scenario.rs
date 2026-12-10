@@ -27,11 +27,9 @@
 //! - `#! gap DRIVER ISSUE WHY` lists a known difference: that driver must still
 //!   fail this scenario, and the test fails once it passes, so the gap is closed on purpose.
 //!
-//! No config pin: indent guides, which a live session painted only after its analysis
-//! worker answered (#621), were removed by the config diet (#467).
-//!
 //! The directives a live driver replays are `keys`, `key`, `input`, `paste`,
-//! `resize` and `frame` (a checkpoint that compares). `settle` and `wait`
+//! `resize` and `frame` (a checkpoint that compares; headless waits for the analysis worker
+//! first, so its indent guides are the ones a live session settles on, #621). `settle` and `wait`
 //! only matter to headless; the live drivers wait on what they must paint.
 
 use serde_json::Value;
