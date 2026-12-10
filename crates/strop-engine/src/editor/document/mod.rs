@@ -12,7 +12,7 @@ mod directory;
 pub use directory::Directory;
 pub use remote::RemoteDocument;
 mod close;
-mod snapshot;
+pub(crate) mod snapshot;
 
 pub(crate) use super::jumps::JumpRecord;
 pub use surfaces::{DiffRow, DocumentSource, Surface};
@@ -23,7 +23,8 @@ use super::Editor;
 /// parallel vectors keyed by buffer index (0014 wave 2). One struct,
 /// one arena — the alignment invariant is the type system now.
 pub struct Document {
-    pub buf: Buffer,
+    /// Private: the text changes only through `Editor::transact`.
+    buf: Buffer,
     pub(crate) syntax_hint: Option<std::path::PathBuf>,
     /// The language the first line's shebang named when the text last
     /// met the disk — open, write, reload (0111 decision 7). A shebang
@@ -89,6 +90,38 @@ impl Document {
         document.syntax_hint = Some(std::path::PathBuf::from("documentation.md"));
         document
     }
+    /// The buffer, to read.
+    pub fn buf(&self) -> &Buffer {
+        &self.buf
+    }
+
+    /// The buffer, to change its text. The lease a transaction holds is
+    /// the one caller; `edit-gate.py` keeps it so.
+    pub(in crate::editor) fn text_mut(&mut self) -> &mut Buffer {
+        &mut self.buf
+    }
+
+    /// The buffer's flags, binding and history bookkeeping: everything about
+    /// it but its text.
+    pub fn meta(&mut self) -> BufferMeta<'_> {
+        BufferMeta(&mut self.buf)
+    }
+
+    /// A folder's pending-edit draft with the text it describes.
+    pub(crate) fn draft_with_buffer(
+        &mut self,
+    ) -> Option<(&mut super::filesystem::draft::Draft, &Buffer)> {
+        let DocumentSource::Directory(source) = &mut self.source else {
+            return None;
+        };
+        Some((source.draft.as_mut()?, &self.buf))
+    }
+
+    /// The buffer, by value.
+    pub fn into_buffer(self) -> Buffer {
+        self.buf
+    }
+
     pub fn new(buf: Buffer) -> Self {
         let detection = Some(detect_indent(buf.text()));
         let shebang = strop_syntax::languages::shebang_in(buf.text());
@@ -290,6 +323,37 @@ impl Editor {
         self.docs
             .get(self.current())
             .expect("invariant: current document is live")
+    }
+
+    /// The current buffer's flags (readonly, dirty): state about the text,
+    /// not the text. A change of the text goes through `transact`.
+    fn current_buffer_flags(&mut self) -> Option<&mut Buffer> {
+        let current = self.current();
+        self.docs.get_mut(current).map(|document| &mut document.buf)
+    }
+
+    pub(crate) fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.set_readonly(reason);
+        }
+    }
+
+    pub(crate) fn clear_readonly(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.clear_readonly();
+        }
+    }
+
+    pub(crate) fn mark_dirty(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.mark_dirty();
+        }
+    }
+
+    pub(crate) fn mark_modified(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.mark_modified();
+        }
     }
 
     pub(crate) fn cur_mut(&mut self) -> super::transact::DocumentEdit<'_> {
@@ -518,6 +582,83 @@ impl Editor {
         );
         self.wait_io()?;
         Ok(self.current())
+    }
+}
+
+/// What a document's buffer lets the engine change besides its text. There
+/// is no way from here to the rope.
+pub struct BufferMeta<'a>(&'a mut Buffer);
+
+impl BufferMeta<'_> {
+    pub fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
+        self.0.set_readonly(reason);
+    }
+    pub fn clear_readonly(&mut self) {
+        self.0.clear_readonly();
+    }
+    pub fn set_readonly_flag(&mut self, readonly: bool) {
+        self.0.readonly = readonly;
+    }
+    pub fn mark_clean(&mut self) {
+        self.0.mark_clean();
+    }
+    pub fn mark_dirty(&mut self) {
+        self.0.mark_dirty();
+    }
+    pub fn mark_modified(&mut self) {
+        self.0.mark_modified();
+    }
+    pub fn set_name(&mut self, name: Option<String>) {
+        self.0.name = name;
+    }
+    pub fn path_mut(&mut self) -> &mut Option<std::path::PathBuf> {
+        &mut self.0.path
+    }
+    pub fn install_line_layouts(
+        &mut self,
+        revision: strop_core::id::BufferRevision,
+        layouts: &[strop_core::layout::PreparedLineLayout],
+    ) -> bool {
+        self.0.install_line_layouts(revision, layouts)
+    }
+    pub fn relocate_file_binding(
+        &mut self,
+        canonical: std::path::PathBuf,
+        stamp: Option<strop_core::DiskStamp>,
+    ) {
+        self.0.relocate_file_binding(canonical, stamp);
+    }
+    pub fn settle_group(&mut self) {
+        self.0.settle_group();
+    }
+    pub fn detach_file_binding(&mut self) {
+        self.0.detach_file_binding();
+    }
+    pub fn adopt_file_binding(&mut self, observed: &Buffer) {
+        self.0.adopt_file_binding(observed);
+    }
+    pub fn accept_save(&mut self, receipt: strop_core::SaveReceipt) -> bool {
+        self.0.accept_save(receipt)
+    }
+    pub fn acknowledge_saved_revision(&mut self, revision: strop_core::id::BufferRevision) -> bool {
+        self.0.acknowledge_saved_revision(revision)
+    }
+    pub fn forget_history(&mut self) {
+        self.0.forget_history();
+    }
+    pub fn open_step(&mut self) -> strop_core::history::Step {
+        self.0.open_step()
+    }
+    pub fn close_step(&mut self, step: strop_core::history::Step) -> strop_core::history::Closed {
+        self.0.close_step(step)
+    }
+    pub fn keep_selections(
+        &mut self,
+        depth: usize,
+        before: strop_core::selection::SelectionSet,
+        after: strop_core::selection::SelectionSet,
+    ) {
+        self.0.keep_selections(depth, before, after);
     }
 }
 

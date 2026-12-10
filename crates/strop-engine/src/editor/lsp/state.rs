@@ -144,8 +144,8 @@ impl Editor {
         let Some(source) = self.docs.get(document) else {
             return;
         };
-        let revision = source.buf.revision();
-        let text = source.buf.snapshot();
+        let revision = source.buf().revision();
+        let text = source.buf().snapshot();
         let args = SyncArgs {
             server,
             document,
@@ -195,14 +195,14 @@ impl Editor {
             .iter()
             .filter_map(|(&id, binding)| {
                 let doc = self.docs.get(id)?;
-                let revision = doc.buf.revision();
+                let revision = doc.buf().revision();
                 (revision != binding.revision).then(|| {
                     (
                         id,
                         binding.server,
                         binding.path.clone(),
                         revision,
-                        doc.buf.snapshot(),
+                        doc.buf().snapshot(),
                     )
                 })
             })
@@ -320,7 +320,7 @@ impl Editor {
             && self
                 .docs
                 .get(stamp.document)
-                .is_some_and(|d| d.buf.revision() == stamp.revision)
+                .is_some_and(|d| d.buf().revision() == stamp.revision)
             && self
                 .lsp_state
                 .bindings

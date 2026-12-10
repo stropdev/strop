@@ -40,6 +40,12 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A strop-engine mutant costs minutes of build; a PR touching many engine
+    # lines would not finish on one runner, so its mutants split three ways.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,7 +60,7 @@ jobs:
       - name: cargo-mutants (the version tauten's image pins)
         run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
       - name: Mutants on the changed lines of the changed crates
-        run: python3 .github/scripts/mutants.py --changed "origin/${{ github.base_ref }}" --jobs 4
+        run: python3 .github/scripts/mutants.py --changed "origin/${{ github.base_ref }}" --shard "${{ matrix.shard }}/3" --jobs 4
 
   nightly:
     if: github.event_name != 'pull_request'

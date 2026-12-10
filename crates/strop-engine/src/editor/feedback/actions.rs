@@ -109,7 +109,7 @@ impl Editor {
         let Some(document) = self.docs.get(retry.document) else {
             return false;
         };
-        if document.buf.revision() != retry.revision
+        if document.buf().revision() != retry.revision
             || self.filesystem_blocks_document(retry.document)
         {
             return false;

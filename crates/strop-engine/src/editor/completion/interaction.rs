@@ -350,7 +350,7 @@ impl Editor {
         if self
             .docs
             .get(active.document)
-            .is_none_or(|document| document.buf.revision() != active.revision)
+            .is_none_or(|document| document.buf().revision() != active.revision)
         {
             debug_assert!(false, "completion preview revision guard");
             self.message = "completion preview diverged from its document".into();

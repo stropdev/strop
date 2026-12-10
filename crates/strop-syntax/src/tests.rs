@@ -519,3 +519,71 @@ fn a_failed_highlight_says_why() {
         "syntax analysis superseded"
     );
 }
+
+#[test]
+fn a_buffer_of_exactly_the_parse_limit_is_still_highlighted() {
+    let mut text = String::from("fn a() {}\n");
+    text.push_str(&" ".repeat(PARSE_LIMIT - text.len()));
+    assert_eq!(text.len(), PARSE_LIMIT);
+    let rope = Rope::from_str(&text);
+    let spans = clean_spans(std::path::Path::new("a.rs"), &rope);
+    assert!(!spans.is_empty());
+    let over = Rope::from_str(&format!("{text} "));
+    assert!(clean_spans(std::path::Path::new("a.rs"), &over).is_empty());
+}
+
+#[test]
+fn nothing_past_the_line_budget_is_coloured() {
+    let line = format!("let a = f(1);{}let b = g(2);\n", " ".repeat(LINE_BUDGET));
+    let rope = Rope::from_str(&format!("fn main() {{\n{line}}}\n"));
+    let spans = clean_spans(std::path::Path::new("a.rs"), &rope);
+    let start = rope.line_to_byte(1);
+    assert!(spans.iter().any(|s| s.start >= start));
+    assert!(
+        spans
+            .iter()
+            .all(|s| s.end <= start + LINE_BUDGET || s.start >= rope.line_to_byte(2)),
+        "{spans:?}"
+    );
+}
+
+#[test]
+fn injected_layers_stop_at_the_nesting_bound() {
+    // ten nested markdown fences, each one backtick shorter, around a
+    // rust fence: past the bound the innermost keeps its host treatment
+    let nest = |levels: usize| {
+        let mut source = String::new();
+        for level in 0..levels {
+            source.push_str(&format!("{}markdown\n", "`".repeat(levels + 3 - level)));
+        }
+        source.push_str("```rust\nfn deep() {}\n```\n");
+        for level in (0..levels).rev() {
+            source.push_str(&format!("{}\n", "`".repeat(levels + 3 - level)));
+        }
+        source
+    };
+    let class_of_fn = |source: &str| {
+        let spans = clean_spans(std::path::Path::new("a.md"), &Rope::from_str(source));
+        capture_at(&spans, source, "fn deep").class
+    };
+    assert_eq!(class_of_fn(&nest(2)), Class::Keyword);
+    assert_ne!(class_of_fn(&nest(12)), Class::Keyword);
+}
+
+#[test]
+fn a_clean_parse_has_no_error_and_a_broken_one_has() {
+    let mut hl = Highlighter::for_path(
+        std::path::Path::new("a.rs"),
+        &Rope::from_str("fn a() {}\n"),
+        &crate::Queries::new(),
+    )
+    .expect("language");
+    let rope = Rope::from_str("fn a() {}\n");
+    hl.highlight(&rope, BufferRevision::new(0), 0, rope.len_bytes())
+        .expect("parse");
+    assert!(!hl.has_parse_error());
+    let broken = Rope::from_str("fn ( {\n");
+    hl.highlight(&broken, BufferRevision::new(1), 0, broken.len_bytes())
+        .expect("parse");
+    assert!(hl.has_parse_error());
+}

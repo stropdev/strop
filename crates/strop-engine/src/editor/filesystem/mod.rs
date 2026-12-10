@@ -220,7 +220,7 @@ impl Editor {
         if self
             .docs
             .get(proposal.report)
-            .is_none_or(|document| document.buf.revision() != proposal.view_revision)
+            .is_none_or(|document| document.buf().revision() != proposal.view_revision)
         {
             self.filesystem.pending = Some(proposal);
             self.message = "these changes went stale; :w in the folder again".into();
@@ -486,7 +486,7 @@ impl Editor {
                             ticket,
                             batch,
                             report,
-                            view_revision: self.doc(report).buf.revision(),
+                            view_revision: self.doc(report).buf().revision(),
                         });
                         self.message = format!("{} — y applies, q cancels", changes(count));
                     }

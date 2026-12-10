@@ -24,7 +24,7 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 doc: window.doc,
                 active: index == prepared.active_pane,
                 has_document: document.is_some(),
-                lines: document.map_or(0, |document| document.buf.len_lines()),
+                lines: document.map_or(0, |document| document.buf().len_lines()),
                 signs: (window.doc == editor.current()).then_some(signs),
                 title: document
                     .filter(|_| titled)
@@ -38,14 +38,14 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
 
 fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneTitle<'a> {
     let root = document
-        .buf
+        .buf()
         .path
         .as_deref()
         .and_then(|path| editor.workspace_root_path(&strop_workspace::Filesystem::Local, path))
         .unwrap_or(editor.cwd());
     let terminal = matches!(document.source, DocumentSource::Terminal(_));
     let outside_workspace = document
-        .buf
+        .buf()
         .path
         .as_deref()
         .is_some_and(|path| path.is_absolute() && path.strip_prefix(root).is_err());
@@ -53,8 +53,8 @@ fn title<'a>(editor: &'a Editor, document: &'a crate::editor::Document) -> PaneT
         name: document.label(root),
         terminal,
         retain_authority: outside_workspace || document.remote_metadata().is_some() || terminal,
-        dirty: document.buf.is_dirty(),
-        readonly: document.buf.readonly && !terminal,
+        dirty: document.buf().is_dirty(),
+        readonly: document.buf().readonly && !terminal,
         tab: document.indent.tab,
     }
 }

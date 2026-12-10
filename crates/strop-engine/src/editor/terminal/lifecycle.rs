@@ -1,4 +1,5 @@
 use super::*;
+use crate::editor::transact::{Change, Origin};
 use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::Buffer;
 use strop_terminal::{
@@ -319,7 +320,7 @@ impl Editor {
             .terminal_frame(document)
             .map_or(frame.origin, |old| old.origin);
         let following = {
-            let buf = &self.doc(document).buf;
+            let buf = &self.doc(document).buf();
             let last = buf.last_content_line();
             // parked panes follow the visible ones in this numbering
             self.panes
@@ -334,25 +335,30 @@ impl Editor {
                 .collect::<Vec<_>>()
         };
         let origin = frame.origin;
-        let length = frame.projection.len_bytes();
-        let result =
-            self.doc_mut(document)
-                .replace_snapshot(frame.projection.clone(), |position| {
-                    old_origin
-                        .saturating_add(position as u64)
-                        .saturating_sub(origin)
-                        .min(length as u64) as usize
-                });
+        let base = self.doc(document).buf().revision();
+        let result = self.transact(
+            document,
+            base,
+            Change::Snapshot {
+                text: frame.projection.clone(),
+                map: strop_core::SnapshotMap::DroppedPrefix {
+                    dropped: origin.saturating_sub(old_origin),
+                },
+            },
+            Origin::Generated,
+        );
         if let Err(error) = result {
             self.message = format!("terminal projection failed: {error}");
             return;
         }
         let cursor = frame.cursor_byte();
-        if let DocumentSource::Terminal(source) = &mut self.doc_mut(document).source {
+        if let Some(DocumentSource::Terminal(source)) =
+            self.docs.get_mut(document).map(|doc| &mut doc.source)
+        {
             source.frame = Some(frame);
         }
         let (last_start, last_end) = {
-            let buf = &self.doc(document).buf;
+            let buf = &self.doc(document).buf();
             let last = buf.last_content_line();
             (buf.line_start(last), buf.line_end(last))
         };
@@ -502,7 +508,7 @@ impl Editor {
         let session = source.session;
         let origin = source.frame.as_ref().map_or(0, |frame| frame.origin);
         let view = self.view();
-        let buf = &self.doc(document).buf;
+        let buf = &self.doc(document).buf();
         let head = view.sels.primary().head.min(buf.len_bytes());
         let top = buf.line_start(view.view_top.min(buf.len_lines().saturating_sub(1)));
         let saved = SavedView {
@@ -531,7 +537,7 @@ impl Editor {
         else {
             return;
         };
-        let buf = &self.doc(document).buf;
+        let buf = &self.doc(document).buf();
         let map = |stream: u64| {
             buf.clamp_boundary(stream.saturating_sub(origin).min(buf.len_bytes() as u64) as usize)
         };

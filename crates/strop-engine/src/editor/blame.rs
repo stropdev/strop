@@ -153,7 +153,7 @@ impl Editor {
     /// with its endpoint-qualified entry.
     pub fn blame_gutter_for(&self, buffer: strop_core::id::DocumentId) -> Option<&BlameGutter> {
         let document = self.docs.get(buffer)?;
-        let buf = &document.buf;
+        let buf = &document.buf();
         let gutter = self.blame_gutters.get(&buffer)?;
         // len_lines counts the trailing newline's phantom line — the
         // content count is what blame rows pair with

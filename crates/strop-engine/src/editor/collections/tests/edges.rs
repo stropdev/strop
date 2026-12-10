@@ -49,7 +49,7 @@ fn typing_on_the_line_below_an_excerpt_leaves_it_whole() {
     let (mut e, view, source) = one_excerpt();
     let (start, end) = span(&e, view);
     below(&mut e, source, end, "ix<esc>");
-    assert_eq!(e.doc(source).buf.byte_at(end), Some(b'x'));
+    assert_eq!(e.doc(source).buf().byte_at(end), Some(b'x'));
     assert_eq!(
         span(&e, view),
         (start, end),
@@ -63,7 +63,7 @@ fn replacing_the_start_of_the_line_below_leaves_the_excerpt_whole() {
     let (mut e, view, source) = one_excerpt();
     let (start, end) = span(&e, view);
     below(&mut e, source, end, "rZ");
-    assert_eq!(e.doc(source).buf.byte_at(end), Some(b'Z'));
+    assert_eq!(e.doc(source).buf().byte_at(end), Some(b'Z'));
     assert_eq!(span(&e, view), (start, end), "no partial line is pulled in");
     assert_view_is_its_sources(&e, view);
 }
@@ -72,8 +72,8 @@ fn replacing_the_start_of_the_line_below_leaves_the_excerpt_whole() {
 fn a_line_opened_through_the_view_at_an_excerpts_end_joins_it() {
     let (mut e, view, source) = one_excerpt();
     let (start, end) = span(&e, view);
-    let last = e.doc(source).buf.line_of(end - 1);
-    let last_text = e.doc(source).buf.line_text(last);
+    let last = e.doc(source).buf().line_of(end - 1);
+    let last_text = e.doc(source).buf().line_text(last);
     let at = current_text(&e).find(last_text.trim_end()).unwrap();
     e.set_head(at);
     type_keys(&mut e, "onew<esc>");
@@ -90,12 +90,12 @@ fn a_refused_mirrored_insert_changes_and_moves_nothing() {
     e.set_head(0); // the title row: chrome
     e.sels_mut().plant_extra(body);
     let before = current_text(&e);
-    let source_before = e.doc(source).buf.text().to_string();
+    let source_before = e.doc(source).buf().text().to_string();
     type_keys(&mut e, "ix");
     let mut heads = e.sels().heads();
     heads.sort_unstable();
     assert_eq!(heads, vec![0, body]);
     assert_eq!(current_text(&e), before, "the body took no insert either");
-    assert_eq!(e.doc(source).buf.text().to_string(), source_before);
+    assert_eq!(e.doc(source).buf().text().to_string(), source_before);
     assert_view_is_its_sources(&e, view);
 }

@@ -118,7 +118,7 @@ impl Seed {
         Ok(Self {
             semantic_version: SEMANTIC_VERSION,
             documents: editor.docs.seed_with(|document| DocSeed {
-                buffer: document.buf.seed(),
+                buffer: document.buf().seed(),
                 file: matches!(document.source, DocumentSource::File),
             }),
             panes: editor.panes.clone(),
@@ -206,7 +206,7 @@ impl Seed {
             let buffer = &docs
                 .get(pane.doc)
                 .ok_or_else(|| io::Error::other("invalid initial document reference"))?
-                .buf;
+                .buf();
             for selection in
                 std::iter::once(pane.sels.primary()).chain(pane.sels.extra_heads().iter().copied())
             {
@@ -230,7 +230,7 @@ impl Seed {
                 let Some(document) = docs.get(record.document) else {
                     continue; // traversal skips dead documents without removing them
                 };
-                let buffer = &document.buf;
+                let buffer = &document.buf();
                 let valid = |offset| offset <= buffer.len_bytes() && buffer.is_boundary(offset);
                 if !valid(record.offset)
                     || !valid(record.anchor)

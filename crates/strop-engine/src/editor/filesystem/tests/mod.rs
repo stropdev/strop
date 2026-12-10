@@ -383,12 +383,12 @@ fn directory_move_keeps_dirty_descendants_and_their_document_ids() {
         (second, "sub/b.txt", "two B\n"),
     ] {
         let entry = editor.docs.get(document).unwrap();
-        assert!(entry.buf.is_dirty());
+        assert!(entry.buf().is_dirty());
         assert_eq!(
-            entry.buf.file_identity(),
+            entry.buf().file_identity(),
             Some(destination.join(suffix).as_path())
         );
-        assert_eq!(entry.buf.text(), text);
+        assert_eq!(entry.buf().text(), text);
         editor.switch_to(document);
         command(&mut editor, ":w<cr>");
         assert_eq!(
@@ -410,8 +410,8 @@ fn an_open_folder_that_moves_lists_again_at_its_new_path() {
     command(&mut editor, "y");
     let moved = editor.doc(child).directory_metadata_ref().unwrap();
     assert_eq!(moved.location.path, root.path().join("moved"));
-    assert_eq!(editor.doc(child).buf.text().to_string(), "a.txt\nb.txt\n");
-    assert!(!editor.doc(child).buf.readonly);
+    assert_eq!(editor.doc(child).buf().text().to_string(), "a.txt\nb.txt\n");
+    assert!(!editor.doc(child).buf().readonly);
 }
 
 #[test]

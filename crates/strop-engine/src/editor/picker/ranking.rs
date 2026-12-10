@@ -17,6 +17,14 @@ pub(crate) struct State {
     pub recent: super::RecentFiles,
 }
 impl Editor {
+    /// Whether the open picker has a ranking pass out. The ticket table
+    /// answers, not the picker's own idea of which pass it wants.
+    pub(crate) fn ranking_open(&self) -> bool {
+        self.picker
+            .as_ref()
+            .is_some_and(|glue| self.scheduler.table.ranking_open(glue.id))
+    }
+
     pub(super) fn start_picker_ranking(&mut self) {
         let Some(glue) = self.picker.as_mut() else {
             return;
@@ -97,6 +105,7 @@ impl Editor {
             },
         };
         glue.rank_pending = Some(ticket.clone());
+        self.scheduler.table.mark_ranking(request, glue.id);
         let effect = crate::effect::Effect::Launch {
             ticket: issued,
             job: crate::effect::Job::Rank(crate::effect::RankJob::new(ticket.key, filter)),

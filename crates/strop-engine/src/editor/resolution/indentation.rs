@@ -108,7 +108,7 @@ impl Editor {
         }
         let mut edits = Vec::new();
         for source in &request.sources {
-            let buffer = &self.docs.get(source.document)?.buf;
+            let buffer = &self.docs.get(source.document)?.buf();
             let cursors = source.cursors();
             let positions = structural_indent::probes(buffer, &cursors, trigger);
             let Some(contexts) = self.inline_indentation(source, &positions) else {
@@ -119,7 +119,7 @@ impl Editor {
                 );
                 return None;
             };
-            let buffer = &self.docs.get(source.document)?.buf;
+            let buffer = &self.docs.get(source.document)?.buf();
             match source.project(structural_indent::plan(
                 buffer,
                 &cursors,
@@ -149,7 +149,7 @@ impl Editor {
         source: &structural_indent::Source,
         positions: &[strop_core::id::ByteOffset],
     ) -> Option<Vec<strop_syntax::IndentContext>> {
-        let buffer = &self.docs.get(source.document)?.buf;
+        let buffer = &self.docs.get(source.document)?.buf();
         let language = match source.request.language {
             Some(language) if structural_indent::structural(&source.request) => language,
             _ => return Some(structural_indent::previous_line(positions)),
@@ -219,7 +219,9 @@ impl Editor {
                 // the document is registered
                 self.analysis
                     .register(AnalysisTarget::Document(source.document));
-                self.docs.get(source.document).map(|doc| doc.buf.snapshot())
+                self.docs
+                    .get(source.document)
+                    .map(|doc| doc.buf().snapshot())
             })
             .collect();
         let job = Job {

@@ -213,7 +213,7 @@ impl Editor {
                 };
                 let row = locate(saved.row);
                 let top = locate(saved.top);
-                let buffer = &self.doc(document).buf;
+                let buffer = &self.doc(document).buf();
                 view.document = document;
                 view.offset = buffer.clamp_boundary(
                     (buffer.line_start(row) + saved.column).min(buffer.line_end(row)),
@@ -400,7 +400,11 @@ impl Editor {
             return;
         }
         let document = self.current();
-        if let Some(source) = self.doc_mut(document).directory_metadata_mut() {
+        if let Some(source) = self
+            .docs
+            .get_mut(document)
+            .and_then(|doc| doc.directory_metadata_mut())
+        {
             source.show_hidden = !source.show_hidden;
         }
         if let Err(error) = self.start_directory_task(document, DirectoryTask::Filter, None) {

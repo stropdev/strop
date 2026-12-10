@@ -8,12 +8,12 @@ use strop_core::id::DocumentId;
 fn source(e: &Editor, path: &std::path::Path) -> DocumentId {
     e.docs
         .iter()
-        .find_map(|(id, doc)| (doc.buf.path.as_deref() == Some(path)).then_some(id))
+        .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(path)).then_some(id))
         .unwrap()
 }
 
 fn text(e: &Editor, document: DocumentId) -> String {
-    e.doc(document).buf.text().to_string()
+    e.doc(document).buf().text().to_string()
 }
 
 fn at(e: &mut Editor, needle: &str) {
@@ -51,7 +51,10 @@ fn an_edit_inside_an_excerpt_changes_its_source() {
     at(&mut e, "alpha one");
     type_keys(&mut e, "cwomega<esc>");
     assert_eq!(text(&e, a), "omega one\nalpha two\n");
-    assert!(e.doc(a).buf.is_dirty(), "the source owns the unsaved edit");
+    assert!(
+        e.doc(a).buf().is_dirty(),
+        "the source owns the unsaved edit"
+    );
     assert!(!e.buf().is_dirty(), "the view's dirty bit is not the story");
     assert!(current_text(&e).contains("omega one"));
     at(&mut e, "beta two");
@@ -136,8 +139,8 @@ fn w_writes_every_changed_file_the_collection_shows() {
         std::fs::read_to_string(&b_path).unwrap(),
         "beta one\ngamma two\n"
     );
-    assert!(!e.doc(a).buf.is_dirty());
-    assert!(!e.doc(b).buf.is_dirty());
+    assert!(!e.doc(a).buf().is_dirty());
+    assert!(!e.doc(b).buf().is_dirty());
     assert_eq!(e.message, "collection: wrote 2 file(s)");
     type_keys(&mut e, ":w<cr>");
     assert_eq!(e.message, "collection: no changed files to write");
@@ -292,7 +295,7 @@ fn a_read_only_source_refuses_by_name() {
     let (mut e, a, _) = fixture();
     e.feed(Key::CtrlO);
     let a = source(&e, &a);
-    e.doc_mut(a).buf.readonly = true;
+    e.doc_mut(a).test_buf_mut().readonly = true;
     at(&mut e, "alpha one");
     type_keys(&mut e, "x");
     assert!(e.message.contains("a.txt is read-only"), "{}", e.message);
@@ -351,4 +354,25 @@ fn batches_in_one_step_write_one_source_group_and_defer_the_terminator_check() {
     type_keys(&mut e, "u");
     assert_eq!(text(&e, a), "one\nlast", "one `u` undoes the whole group");
     assert_view_is_its_sources(&e, view);
+}
+
+#[test]
+fn a_sync_that_changed_nothing_leaves_a_clean_views_history_alone() {
+    let (mut e, a, _) = fixture();
+    e.feed(Key::CtrlO);
+    let view = e.current();
+    let a = source(&e, &a);
+    at(&mut e, "alpha one");
+    type_keys(&mut e, "cwomega<esc>");
+    assert!(
+        e.doc(view).buf().history().can_undo(),
+        "the view has history"
+    );
+    assert_eq!(e.doc(view).buf().revision(), e.collections[&view].revision);
+    // nothing was journaled for the source: no view may lose its history
+    e.sync_document(a, true, &crate::editor::transact::EditIntent::Plain);
+    assert!(
+        e.doc(view).buf().history().can_undo(),
+        "an empty sync forgot the view's history"
+    );
 }

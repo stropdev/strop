@@ -170,7 +170,7 @@ impl Editor {
                     .iter()
                     .filter(|id| **id != self.current())
                     .find_map(|id| self.docs.get(*id))
-                    .and_then(|doc| doc.buf.path.as_ref())
+                    .and_then(|doc| doc.buf().path.as_ref())
                     .map(|path| path.to_string_lossy().into_owned()),
             ),
             name => self

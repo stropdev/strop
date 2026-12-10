@@ -11,7 +11,36 @@ pub struct DocumentDiagnostics {
     pub items: Vec<ResolvedDiag>,
 }
 
+/// One LSP diagnostic as the paint model spells it.
+fn paint_diagnostic(diag: &ResolvedDiag) -> strop_paint::rows::diagnostics::Diagnostic {
+    use strop_paint::rows::diagnostics::{Diagnostic, DiagnosticSeverity};
+    Diagnostic {
+        line: diag.line,
+        col: diag.col,
+        end_line: diag.end_line,
+        end_col: diag.end_col,
+        severity: match diag.severity {
+            Severity::Error => DiagnosticSeverity::Error,
+            Severity::Warning => DiagnosticSeverity::Warning,
+            Severity::Information => DiagnosticSeverity::Information,
+            Severity::Hint => DiagnosticSeverity::Hint,
+        },
+        message: diag.message.clone(),
+    }
+}
+
 impl Editor {
+    /// The document's current diagnostics as plain paint data: what the
+    /// presentation draws, with no LSP type in it.
+    pub fn paint_diagnostics(
+        &self,
+        document: strop_core::id::DocumentId,
+    ) -> Vec<strop_paint::rows::diagnostics::Diagnostic> {
+        self.diags_for(document).map_or_else(Vec::new, |items| {
+            items.iter().map(paint_diagnostic).collect()
+        })
+    }
+
     /// Publish one diagnostic set for a document. Insert-mode freeze
     /// (Neovim's `update_in_insert = false` default — the modal answer
     /// to the flashing-diagnostics complaint, helix #13596 asks for the
@@ -47,7 +76,7 @@ impl Editor {
         if self
             .docs
             .get(current)
-            .is_some_and(|doc| doc.buf.revision() == set.revision)
+            .is_some_and(|doc| doc.buf().revision() == set.revision)
         {
             self.diags.insert(current, set);
         }
@@ -73,7 +102,7 @@ impl Editor {
     /// not a pathname shared by several full/range/tail views.
     pub(super) fn diags_for(&self, idx: strop_core::id::DocumentId) -> Option<&[ResolvedDiag]> {
         let cached = self.diags.get(&idx)?;
-        (self.docs.get(idx)?.buf.revision() == cached.revision).then_some(cached.items.as_slice())
+        (self.docs.get(idx)?.buf().revision() == cached.revision).then_some(cached.items.as_slice())
     }
 
     /// The worst diagnostic's (severity, message) on a 1-based line —

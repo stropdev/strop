@@ -28,7 +28,7 @@ fn external_header_keeps_the_originating_server() {
     );
     assert_eq!(resolved, Some((ServerId::new(7), PathBuf::from("/proj"))));
     assert!(
-        e.docs.get(target).unwrap().buf.readonly,
+        e.docs.get(target).unwrap().buf().readonly,
         "outside-root content stays read-only"
     );
 }
@@ -80,7 +80,7 @@ fn a_second_project_never_switches_an_existing_binding() {
         first,
         state::Binding {
             server: ServerId::new(9),
-            revision: e.docs.get(first).unwrap().buf.revision(),
+            revision: e.docs.get(first).unwrap().buf().revision(),
             path: PathBuf::from("/usr/include/vector.hpp"),
             root: PathBuf::from("/proj-a"),
             language: "cpp".into(),

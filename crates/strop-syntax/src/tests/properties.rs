@@ -24,6 +24,15 @@ use std::path::Path;
 use strop_core::{id::BufferRevision, Buffer, Range};
 
 const SEEDS: u64 = 24;
+
+/// Seeds per case; `STROP_PROPERTY_SEEDS` lowers it for runs that repeat the
+/// suite many times (mutation testing), where this one test is minutes long.
+fn seeds() -> u64 {
+    std::env::var("STROP_PROPERTY_SEEDS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(SEEDS)
+}
 const STEPS: usize = 15;
 
 struct Rng(u64);
@@ -145,7 +154,7 @@ fn incremental_window_and_repeat_properties_hold() {
     for case in CASES {
         let path = Path::new(case.path);
         let mut checked = 0;
-        for seed in 1..=SEEDS {
+        for seed in 1..=seeds() {
             let mut rng = Rng::new(seed);
             let mut buf = Buffer::from_text(case.seed);
             let mut hl =
@@ -209,7 +218,7 @@ fn incremental_window_and_repeat_properties_hold() {
             }
         }
         assert!(
-            checked > 0,
+            checked > 0 || seeds() < SEEDS,
             "{}: no well-formed step checked incrementally",
             case.path
         );

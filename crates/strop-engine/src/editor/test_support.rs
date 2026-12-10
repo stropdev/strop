@@ -97,11 +97,7 @@ impl Editor {
             };
             self.handle_delivery(delivery);
         }
-        while self
-            .picker
-            .as_ref()
-            .is_some_and(|glue| glue.rank_pending.is_some())
-        {
+        while self.ranking_open() {
             let received = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(60), is_not_engine);

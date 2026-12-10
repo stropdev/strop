@@ -40,7 +40,7 @@ fn collections(e: &Editor) -> Vec<String> {
     let mut names: Vec<String> = e
         .collections
         .keys()
-        .map(|id| e.doc(*id).buf.name.clone().unwrap())
+        .map(|id| e.doc(*id).buf().name.clone().unwrap())
         .collect();
     names.sort();
     names
@@ -179,7 +179,7 @@ fn collecting_the_same_search_again_refreshes_its_collection() {
     e.feed(Key::CtrlO);
     let first = e.current();
     type_keys(&mut e, "cwmiss<esc>");
-    assert!(e.doc(a).buf.text().to_string().contains("fn miss()"));
+    assert!(e.doc(a).buf().text().to_string().contains("fn miss()"));
     e.feed(Key::CtrlO);
 
     // the same search, from a file: the same buffer, the hits of now
@@ -192,7 +192,7 @@ fn collecting_the_same_search_again_refreshes_its_collection() {
     assert_eq!(under_cursor(&e), "hit ten", "on the picked hit");
     // its history started over: `u` has nothing of the old collection
     type_keys(&mut e, "u");
-    assert!(e.doc(a).buf.text().to_string().contains("fn miss()"));
+    assert!(e.doc(a).buf().text().to_string().contains("fn miss()"));
 
     // another search is another collection
     e.feed(Key::CtrlO);

@@ -35,8 +35,8 @@ impl Editor {
         self.trace_documents
             .retain(|id, _| self.docs.get(*id).is_some());
         for (id, document) in self.docs.iter() {
-            if self.trace_documents.insert(id, document.buf.trace_id())
-                != Some(document.buf.trace_id())
+            if self.trace_documents.insert(id, document.buf().trace_id())
+                != Some(document.buf().trace_id())
             {
                 #[derive(serde::Serialize)]
                 struct DocumentRecord<'a> {
@@ -53,18 +53,18 @@ impl Editor {
                     text_truncated: bool,
                 }
                 let excerpt = (capture_content() && !self.private_terminal_document(id))
-                    .then(|| document.buf.text_excerpt())
+                    .then(|| document.buf().text_excerpt())
                     .map_or((None, false), |(text, truncated)| (Some(text), truncated));
                 record(
                     EventKind::Document,
                     &DocumentRecord {
                         document: id,
-                        buffer: document.buf.trace_id(),
-                        path: &document.buf.path,
-                        name: &document.buf.name,
-                        revision: document.buf.revision(),
-                        bytes: document.buf.len_bytes(),
-                        readonly: document.buf.readonly,
+                        buffer: document.buf().trace_id(),
+                        path: &document.buf().path,
+                        name: &document.buf().name,
+                        revision: document.buf().revision(),
+                        bytes: document.buf().len_bytes(),
+                        readonly: document.buf().readonly,
                         text: excerpt.0,
                         text_truncated: excerpt.1,
                     },
@@ -72,14 +72,14 @@ impl Editor {
             }
         }
         let documents: Vec<_> = self.docs.iter().map(|(id, document)| json!({
-            "document":id,"buffer":document.buf.trace_id(),"revision":document.buf.revision(),
-            "bytes":document.buf.len_bytes(),"dirty":document.buf.is_dirty(),"history_nodes":document.buf.history().depth(),
+            "document":id,"buffer":document.buf().trace_id(),"revision":document.buf().revision(),
+            "bytes":document.buf().len_bytes(),"dirty":document.buf().is_dirty(),"history_nodes":document.buf().history().depth(),
         })).collect();
         let cursor = self.panes.get(self.active_pane).and_then(|pane| {
             let document = self.docs.get(pane.doc)?;
             let selection = pane.sels.primary();
             Some(json!({"document":pane.doc,"head_byte":selection.head,"anchor_byte":selection.anchor,
-                "line":document.buf.line_of(selection.head),"byte_column":document.buf.col_of(selection.head)}))
+                "line":document.buf().line_of(selection.head),"byte_column":document.buf().col_of(selection.head)}))
         });
         record(
             EventKind::State,

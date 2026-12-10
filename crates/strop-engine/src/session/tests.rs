@@ -100,7 +100,7 @@ fn jump_history_roundtrips_across_documents_with_index_and_view() {
     let path_of = |index: usize| {
         restored
             .doc(restored.view().jumps.entries[index].document)
-            .buf
+            .buf()
             .path
             .clone()
     };
