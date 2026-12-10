@@ -19,16 +19,7 @@ mod present;
 pub(crate) mod render;
 use render::ReviewBuffer;
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub enum ReviewRow {
-    Heading,
-    File,
-    Hunk,
-    Context,
-    Removed,
-    Added,
-    Warning,
-}
+pub use strop_paint::rows::review::ReviewRow;
 
 /// Unified-diff context lines around each changed span.
 const CONTEXT: usize = 3;
@@ -125,7 +116,7 @@ impl Editor {
         } else if self
             .docs
             .get(proposal.buffer)
-            .is_none_or(|doc| doc.buf.revision() != proposal.view_revision)
+            .is_none_or(|doc| doc.buf().revision() != proposal.view_revision)
         {
             Some("review changed; prepare a new one before applying")
         } else if proposal
@@ -155,7 +146,7 @@ impl Editor {
                 {
                     Some("source binding changed since the review".to_owned())
                 }
-                Some(doc) if doc.buf.revision() != target.base => {
+                Some(doc) if doc.buf().revision() != target.base => {
                     Some(format!("edited since the review; run the {producer} again"))
                 }
                 Some(_) => {
@@ -174,7 +165,7 @@ impl Editor {
                     if let Some(position) = self
                         .docs
                         .get(target.document)
-                        .and_then(|doc| doc.buf.history().committed_position())
+                        .and_then(|doc| doc.buf().history().committed_position())
                     {
                         proposal.applied.push(Applied {
                             document: target.document,
@@ -264,8 +255,8 @@ impl Editor {
             let state = self.docs.get(applied.document).map(|doc| {
                 (
                     doc.label(&self.cwd).into_owned(),
-                    doc.buf.readonly,
-                    doc.buf.history().committed_position() == Some(applied.position),
+                    doc.buf().readonly,
+                    doc.buf().history().committed_position() == Some(applied.position),
                 )
             });
             let reason = match state {
@@ -273,7 +264,7 @@ impl Editor {
                 Some((label, true, _)) => Some(format!("{label} (read-only)")),
                 Some((label, _, false)) => Some(format!("{label} (edited since)")),
                 Some((label, false, true)) => {
-                    let base = self.doc(applied.document).buf.revision();
+                    let base = self.doc(applied.document).buf().revision();
                     let undone = self.transact(
                         applied.document,
                         base,
@@ -291,7 +282,7 @@ impl Editor {
                 Some(reason) => kept.push(reason),
                 None => {
                     reverted.push(applied.document);
-                    if self.doc(applied.document).buf.is_dirty() {
+                    if self.doc(applied.document).buf().is_dirty() {
                         rewrite.push(applied.document);
                     }
                 }
@@ -305,7 +296,7 @@ impl Editor {
             .documents
             .retain(|target| reverted.contains(&target.document));
         for target in &mut proposal.plan.documents {
-            target.base = self.doc(target.document).buf.revision();
+            target.base = self.doc(target.document).buf().revision();
         }
         let buffer = proposal.buffer;
         let count = reverted.len();

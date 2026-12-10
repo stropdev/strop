@@ -23,7 +23,7 @@ impl Editor {
             .map_err(|error| error.message)?;
         let key = FilterKey {
             document,
-            revision: self.doc(document).buf.revision(),
+            revision: self.doc(document).buf().revision(),
             location: source.location.clone(),
             query: source.filter.clone(),
             focus: self.focus_epoch,

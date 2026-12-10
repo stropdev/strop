@@ -40,7 +40,7 @@ fn cs(text: &str) -> ChangeSet {
 /// unconsumed journal length and history depth. NoMisapply's "nothing
 /// moves" is checked against all four.
 fn observation(e: &Editor, doc: DocumentId) -> (String, BufferRevision, usize, usize) {
-    let buf = &e.doc(doc).buf;
+    let buf = &e.doc(doc).buf();
     (
         buf.text().to_string(),
         buf.revision(),
@@ -87,7 +87,7 @@ fn deliver_on_dead_document_is_no_document() {
         .try_insert(Document::new(Buffer::from_text("two\n")))
         .unwrap();
     // Arm(r) on the doomed document.
-    let base = e.doc(dead).buf.revision();
+    let base = e.doc(dead).buf().revision();
     // CloseDoc.
     e.docs.remove(dead);
     let survivor_before = observation(&e, survivor);
@@ -114,7 +114,7 @@ fn reincarnation_never_accepts_the_old_ticket() {
         .docs
         .try_insert(Document::new(Buffer::from_text("two\n")))
         .unwrap();
-    let base = e.doc(dead).buf.revision();
+    let base = e.doc(dead).buf().revision();
     e.docs.remove(dead);
     let fresh = e
         .docs
@@ -153,23 +153,23 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
         .try_insert(Document::new(Buffer::from_text("d2\n")))
         .unwrap();
     // Arm(r, d1).
-    let base = e.doc(d1).buf.revision();
+    let base = e.doc(d1).buf().revision();
     // PublishLocal(d2): an unrelated publication between Arm and Deliver.
-    e.apply(d2, e.doc(d2).buf.revision(), cs("w"))
+    e.apply(d2, e.doc(d2).buf().revision(), cs("w"))
         .expect("the interleaved publication is fresh");
     let d2_before = observation(&e, d2);
     let focus = (e.current(), e.active_pane);
     // Deliver(r): Fresh(r) holds — the ticket lands.
     let committed = e.apply(d1, base, cs("v")).expect("fresh ticket lands");
     // NoWrongDocument: landed == ticket — d1 moved by exactly the batch.
-    assert_eq!(committed.revision, e.doc(d1).buf.revision());
-    assert_eq!(e.doc(d1).buf.text().to_string(), "vd1\n");
+    assert_eq!(committed.revision, e.doc(d1).buf().revision());
+    assert_eq!(e.doc(d1).buf().text().to_string(), "vd1\n");
     assert!(
-        e.doc(d1).buf.changes().is_empty(),
+        e.doc(d1).buf().changes().is_empty(),
         "the mutation lease consumes its journal"
     );
     assert!(
-        e.doc(d1).buf.history().depth() > 0,
+        e.doc(d1).buf().history().depth() > 0,
         "the landed batch is journaled for undo"
     );
     // ...and nothing else moved: the delivery cannot cross documents.

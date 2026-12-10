@@ -40,6 +40,17 @@ pub enum ApplyError {
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
+impl ApplyError {
+    /// The refusal as the buffer's, for callers whose change is never a
+    /// user's: a missing document or a refused origin is a wrong buffer.
+    pub(crate) fn into_edit(self) -> EditError {
+        match self {
+            Self::Edit(error) => error,
+            Self::NoDocument | Self::Origin | Self::Excerpt(_) => EditError::WrongBuffer,
+        }
+    }
+}
+
 /// A history move: the edits come from the document's history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Travel {
@@ -115,7 +126,7 @@ impl super::Editor {
         changes: ChangeSet,
         intent: EditIntent,
     ) -> Result<Committed, ApplyError> {
-        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
+        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf();
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
         for edit in &changes.edits {
@@ -143,7 +154,7 @@ impl super::Editor {
         let revision = self
             .doc_mut(document)
             .meaning(intent)
-            .buf
+            .text_mut()
             .apply_prepared(prepared, changes.undo_open)?;
         Ok(Committed {
             revision,
@@ -170,7 +181,7 @@ impl super::Editor {
             (Change::Batch(changes, _), Origin::Generated) => {
                 let revision = self
                     .doc_mut(document)
-                    .buf
+                    .text_mut()
                     .apply_generated(base, changes.edits)?;
                 Ok(Committed {
                     revision,
@@ -180,7 +191,7 @@ impl super::Editor {
             (Change::Batch(changes, _), Origin::Reload) => {
                 let revision = self
                     .doc_mut(document)
-                    .buf
+                    .text_mut()
                     .apply_generated(base, changes.edits)?;
                 Ok(Committed {
                     revision,
@@ -205,7 +216,7 @@ impl super::Editor {
         text: ropey::Rope,
         map: &strop_core::SnapshotMap,
     ) -> Result<Committed, ApplyError> {
-        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
+        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf();
         if buffer.revision() != base {
             return Err(EditError::StaleRevision {
                 expected: buffer.revision(),
@@ -215,11 +226,23 @@ impl super::Editor {
         }
         let before = buffer.snapshot();
         let after = text.clone();
-        self.doc_mut(document).replace_snapshot(text, |offset| {
-            crate::editor::document::snapshot::position(map, &before, &after, offset)
-        })?;
+        // A collection view is a holder with a rule of its own: its excerpt
+        // table decides where a position lands.
+        let rule = match self
+            .collections
+            .get(&document)
+            .and_then(|collection| collection.projecting.as_ref())
+        {
+            Some(crate::editor::collections::Projection::Rebuild(rule)) => Some(rule.clone()),
+            Some(crate::editor::collections::Projection::Splice) | None => None,
+        };
+        self.doc_mut(document)
+            .replace_snapshot(text, |offset| match &rule {
+                Some(rule) => rule.at(offset),
+                None => crate::editor::document::snapshot::position(map, &before, &after, offset),
+            })?;
         Ok(Committed {
-            revision: self.doc(document).buf.revision(),
+            revision: self.doc(document).buf().revision(),
             moved: None,
         })
     }
@@ -234,7 +257,7 @@ impl super::Editor {
             .docs
             .get(document)
             .ok_or(ApplyError::NoDocument)?
-            .buf
+            .buf()
             .revision();
         if current != base {
             return Err(EditError::StaleRevision {
@@ -254,16 +277,16 @@ impl super::Editor {
         let moved = {
             let mut lease = self.doc_mut(document);
             match travel {
-                Travel::Undo => lease.buf.undo(),
-                Travel::Redo => lease.buf.redo(),
-                Travel::Jump(revision) => lease.buf.restore_revision(revision),
+                Travel::Undo => lease.text_mut().undo(),
+                Travel::Redo => lease.text_mut().redo(),
+                Travel::Jump(revision) => lease.text_mut().restore_revision(revision),
             }
         };
         if direction.is_some() {
             self.collection_history_move(document, None);
         }
         Ok(Committed {
-            revision: self.doc(document).buf.revision(),
+            revision: self.doc(document).buf().revision(),
             moved: moved?.map(|moved| strop_core::Range::charwise(moved.start, moved.end)),
         })
     }
@@ -316,7 +339,7 @@ impl super::Editor {
         let base = self
             .docs
             .get(document)
-            .map_or(BufferRevision::new(0), |doc| doc.buf.revision());
+            .map_or(BufferRevision::new(0), |doc| doc.buf().revision());
         let change = Change::Batch(
             ChangeSet {
                 edits: vec![Replacement::new(range, text)],
@@ -326,8 +349,7 @@ impl super::Editor {
         );
         match self.transact(document, base, change, Origin::Generated) {
             Ok(_) => Ok(()),
-            Err(ApplyError::Edit(error)) => Err(error),
-            Err(_) => Err(EditError::WrongBuffer),
+            Err(error) => Err(error.into_edit()),
         }
     }
 
@@ -338,9 +360,14 @@ impl super::Editor {
         document: DocumentId,
         text: &str,
     ) -> Result<(), EditError> {
-        let end = self.docs.get(document).map_or(0, |doc| doc.buf.len_bytes());
+        let end = self
+            .docs
+            .get(document)
+            .map_or(0, |doc| doc.buf().len_bytes());
         self.generate(document, strop_core::Range::charwise(0, end), text)?;
-        self.doc_mut(document).buf.system_edit().forget_history();
+        if let Some(doc) = self.docs.get_mut(document) {
+            doc.meta().forget_history();
+        }
         Ok(())
     }
 
@@ -361,10 +388,10 @@ impl super::Editor {
     /// For a session that outlives the event (Insert, `:s///c`): the caller
     /// keeps the step in its state and closes it later with `close_step`.
     pub(crate) fn open_step(&mut self, document: DocumentId) -> Step {
-        let outermost = !self.doc(document).buf.history().open();
+        let outermost = !self.doc(document).buf().history().open();
         // a step already open keeps the selections it began from
         let began = outermost.then(|| self.sels().clone());
-        let core = self.doc_mut(document).buf.open_step();
+        let core = self.doc_mut(document).text_mut().open_step();
         Step {
             document,
             core,
@@ -381,21 +408,23 @@ impl super::Editor {
         let Some(doc) = self.docs.get_mut(document) else {
             return Closed::Empty;
         };
-        let depth = doc.buf.history().depth();
-        let closed = self.doc_mut(document).buf.close_step(core);
+        let depth = doc.buf().history().depth();
+        let closed = doc.meta().close_step(core);
         // A step that began or ended with several selections keeps both, so
         // `u` and `Ctrl-R` return to them (many-selections RFC §2).
         if let (Closed::Committed(_), Some(before)) = (closed, began) {
             let after = self.sels().clone();
             if document == self.current() && (before.count() > 1 || after.count() > 1) {
-                self.buf_mut().keep_selections(depth, before, after);
+                if let Some(doc) = self.docs.get_mut(document) {
+                    doc.meta().keep_selections(depth, before, after);
+                }
             }
         }
         self.collection_commit_sources(document);
         strop_trace::record_with(strop_trace::EventKind::History, || {
             serde_json::json!({
-                "operation":"commit","buffer":self.doc(document).buf.trace_id(),"document":document,
-                "revision":self.doc(document).buf.revision(),"history_nodes":self.doc(document).buf.history().depth(),
+                "operation":"commit","buffer":self.doc(document).buf().trace_id(),"document":document,
+                "revision":self.doc(document).buf().revision(),"history_nodes":self.doc(document).buf().history().depth(),
             })
         });
         closed
@@ -426,8 +455,8 @@ impl super::Editor {
         self.sync_filename_draft(id, intent);
         self.collection_write_pending(id);
         let journal: Vec<(usize, usize, usize)> = match self.docs.get(id) {
-            Some(doc) if !doc.buf.changes().is_empty() => {
-                doc.buf.changes().iter().map(Journaled::extent).collect()
+            Some(doc) if !doc.buf().changes().is_empty() => {
+                doc.buf().changes().iter().map(Journaled::extent).collect()
             }
             _ => return,
         };
@@ -439,7 +468,7 @@ impl super::Editor {
             .filter(|(cid, collection)| {
                 self.docs
                     .get(**cid)
-                    .is_some_and(|doc| doc.buf.revision() == collection.revision)
+                    .is_some_and(|doc| doc.buf().revision() == collection.revision)
             })
             .map(|(cid, _)| *cid)
             .collect();
@@ -452,7 +481,7 @@ impl super::Editor {
                 .any(|excerpt| excerpt.source == id)
             {
                 if let Some(document) = self.docs.get_mut(*view) {
-                    document.buf.system_edit().forget_history();
+                    document.meta().forget_history();
                 }
             }
         }
@@ -460,25 +489,25 @@ impl super::Editor {
         let Some(document) = self.docs.get(id) else {
             return;
         };
-        if document.buf.changes().is_empty() {
+        if document.buf().changes().is_empty() {
             return;
         }
-        let applied = super::holders::Applied::of(&document.buf, &journal);
+        let applied = super::holders::Applied::of(document.buf(), &journal);
         super::holders::remap(self, id, &applied, map_active, &position_through);
         let Some(document) = self.docs.get_mut(id) else {
             return;
         };
-        self.analysis.edits(id, document.buf.changes());
+        self.analysis.edits(id, document.buf().changes());
         if let Err(error) = self.completion.edits(
             &self.tape,
             id,
-            document.buf.revision(),
-            document.buf.text(),
-            document.buf.changes(),
+            document.buf().revision(),
+            document.buf().text(),
+            document.buf().changes(),
         ) {
             self.message = error;
         }
-        document.buf.clear_changes();
+        document.text_mut().clear_changes();
         self.publish_collection_updates(collection_updates);
         self.collection_settle(id);
     }

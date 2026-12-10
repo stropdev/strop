@@ -303,9 +303,9 @@ impl Editor {
         let valid = !self.docs.is_empty()
             && self.current() == key.document
             && self.docs.get(key.document).is_some_and(|d| {
-                d.buf.revision() == key.revision
+                d.buf().revision() == key.revision
                     && match &key.file {
-                        FileTarget::Local(path) => d.buf.path.as_deref() == Some(path.as_path()),
+                        FileTarget::Local(path) => d.buf().path.as_deref() == Some(path.as_path()),
                         FileTarget::Remote(file) => matches!(
                             &d.source,
                             DocumentSource::Remote(current) if file.absolute_file() == Some(&current.file)
@@ -353,7 +353,7 @@ impl Editor {
                 && self
                     .docs
                     .get(mutation.key.document)
-                    .is_some_and(|d| d.buf.revision() == mutation.key.revision);
+                    .is_some_and(|d| d.buf().revision() == mutation.key.revision);
             if !valid {
                 if mutation.key.repo.is_remote() {
                     trace::services::rejected("git", "remote repositories are read-only (RW4)");
@@ -470,8 +470,8 @@ impl Editor {
 
     fn blame_matches_document(&self, key: &BlameKey) -> bool {
         self.docs.get(key.document).is_some_and(|d| {
-            !d.buf.is_dirty()
-                && d.buf.revision() == key.revision
+            !d.buf().is_dirty()
+                && d.buf().revision() == key.revision
                 && d.file_target(&self.cwd).as_ref() == Some(&key.file)
         })
     }
@@ -590,7 +590,7 @@ impl Editor {
             .map_or(DiveLanding::Mismatch, |document| {
                 match (&key.target, document.surface_payload()) {
                     (DiveTarget::HunkPreview { origin, .. }, _)
-                        if origin.buffer == doc && origin.revision == document.buf.revision() =>
+                        if origin.buffer == doc && origin.revision == document.buf().revision() =>
                     {
                         DiveLanding::HunkPreview(origin.clone())
                     }

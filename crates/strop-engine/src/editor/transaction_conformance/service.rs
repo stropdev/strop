@@ -102,11 +102,11 @@ fn step_service(
                 model.ids[slot] = Some(id);
                 let document = editor.docs.get(id).expect("freshly inserted");
                 must!(
-                    document.buf.text() == TEXTS[*text],
+                    document.buf().text() == TEXTS[*text],
                     "opened document text diverged"
                 );
                 must!(
-                    document.buf.revision().get() == 0,
+                    document.buf().revision().get() == 0,
                     "opened at revision != 0"
                 );
             }
@@ -224,9 +224,9 @@ fn step_service(
                 // revision at ask time (Ask's atomic capture in the model)
                 let document = editor.docs.get(id).expect("live slot");
                 must!(
-                    document.buf.revision().get() == base,
+                    document.buf().revision().get() == base,
                     "arm captured revision {}, model says {base}",
-                    document.buf.revision().get()
+                    document.buf().revision().get()
                 );
             }
             model.tickets.push(Some((*slot, Some(id), base)));
@@ -278,13 +278,13 @@ fn step_service(
                         );
                         let document = editor.docs.get(target_id).expect("live target");
                         must!(
-                            *document.buf.text() == prediction.text,
+                            *document.buf().text() == prediction.text,
                             "applied text diverged from the model"
                         );
                         // the mutation lease consumes the journal: after
                         // Editor::apply returns, nothing is pending
                         must!(
-                            document.buf.changes().is_empty(),
+                            document.buf().changes().is_empty(),
                             "Editor::apply left journal entries unconsumed"
                         );
                     }
@@ -295,11 +295,11 @@ fn step_service(
                         );
                         if let Some(document) = editor.docs.get(target_id) {
                             must!(
-                                *document.buf.text() == model.texts[slot],
+                                *document.buf().text() == model.texts[slot],
                                 "rejected apply changed the text"
                             );
                             must!(
-                                document.buf.revision().get() == revision,
+                                document.buf().revision().get() == revision,
                                 "rejected apply moved the revision"
                             );
                         }
@@ -358,13 +358,13 @@ fn sweep(editor: &Editor, model: &ServiceState) -> Result<(), String> {
             return Err(format!("slot {slot}: model id does not resolve"));
         };
         must!(
-            *document.buf.text() == model.texts[slot],
+            *document.buf().text() == model.texts[slot],
             "slot {slot}: text diverged from the model"
         );
         must!(
-            document.buf.revision().get() == model.revisions[slot],
+            document.buf().revision().get() == model.revisions[slot],
             "slot {slot}: revision {} != model {}",
-            document.buf.revision().get(),
+            document.buf().revision().get(),
             model.revisions[slot]
         );
     }

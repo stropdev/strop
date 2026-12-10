@@ -1,10 +1,12 @@
 //! Project source journals into clean views. Ordinary source edits never replace
 //! an entire excerpt: their exact view edits also remap carets and marks.
+use super::Projection;
 use super::{Collection, CollectionRow, Editor};
-use crate::editor::transact::EditIntent;
+use crate::editor::transact::{Change, ChangeSet, EditIntent};
 use std::collections::HashSet;
 use strop_core::id::DocumentId;
-use strop_core::{Change, Range, Replacement};
+use strop_core::Change as Journaled;
+use strop_core::{Range, Replacement};
 
 pub(crate) struct ProjectionUpdate {
     document: DocumentId,
@@ -17,7 +19,7 @@ struct ProjectedEdit {
 }
 
 impl Collection {
-    pub(super) fn map_view_changes(&mut self, changes: &[Change]) {
+    pub(crate) fn map_view_changes(&mut self, changes: &[Journaled]) {
         for change in changes {
             let (s, e, new_end) = change.extent();
             let lines = change.edit.new_end_point.0 as isize - change.edit.old_end_point.0 as isize;
@@ -74,7 +76,7 @@ impl Editor {
         }) {
             return Vec::new();
         }
-        let buffer = &self.doc(source).buf;
+        let buffer = &self.doc(source).buf();
         let edits = super::journal::replacements(buffer, buffer.changes());
         let line_change = buffer
             .changes()
@@ -169,38 +171,36 @@ impl Editor {
             for edit in &mut update.edits {
                 if let Some(index) = edit.terminal_excerpt {
                     let excerpt = &self.collections[&id].excerpts[index];
-                    let source = &self.doc(excerpt.source).buf;
+                    let source = &self.doc(excerpt.source).buf();
                     if excerpt.start != excerpt.end && source.text().byte(excerpt.end - 1) != b'\n'
                     {
                         edit.replacement.text.push('\n');
                     }
                 }
             }
-            let Some(document) = self.docs.get_mut(id) else {
+            let Some(base) = self.docs.get(id).map(|document| document.buf().revision()) else {
                 continue;
             };
-            let mut failure = None;
-            for edit in update.edits.into_iter().rev() {
-                if let Err(error) = document
-                    .buf
-                    .system_edit()
-                    .replace(edit.replacement.range, &edit.replacement.text)
-                {
-                    failure = Some(error);
-                    break;
-                }
-            }
-            if let Some(error) = failure {
+            let landed = self.transact_projected(
+                id,
+                base,
+                Change::Batch(
+                    ChangeSet {
+                        edits: update
+                            .edits
+                            .into_iter()
+                            .map(|edit| edit.replacement)
+                            .collect(),
+                        undo_open: false,
+                    },
+                    EditIntent::Plain,
+                ),
+                Projection::Splice,
+            );
+            if let Err(error) = landed {
+                let error = error.into_edit();
                 self.invalidate_collection_projection(id, error);
-                continue;
             }
-            let changes = document.buf.changes().to_vec();
-            if let Some(collection) = self.collections.get_mut(&id) {
-                collection.map_view_changes(&changes);
-                collection.revision = document.buf.revision();
-                collection.mapped = collection.revision;
-            }
-            self.sync_document(id, true, &EditIntent::Plain);
         }
     }
 
@@ -212,9 +212,11 @@ impl Editor {
         // A stale representation must never keep source write authority.
         if let Some(document) = self.docs.get_mut(id) {
             document
-                .buf
+                .meta()
                 .set_readonly(strop_core::ReadonlyReason::CollectionProjection);
-            document.buf.name = Some("stale collection — projection failed".into());
+            document
+                .meta()
+                .set_name(Some("stale collection — projection failed".into()));
         }
         self.collections.remove(&id);
         self.message = format!("collection projection failed: {error}; source edits are retained");

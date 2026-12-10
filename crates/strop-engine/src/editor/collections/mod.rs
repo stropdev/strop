@@ -17,6 +17,7 @@ mod quickfix;
 mod tests;
 mod updates;
 mod view_positions;
+pub(crate) use view_positions::Projection;
 mod write;
 
 pub use write::ExcerptRefusal;
@@ -24,22 +25,7 @@ pub use write::ExcerptRefusal;
 use super::document::Document;
 use super::Editor;
 use strop_core::id::{BufferRevision, DocumentId};
-
-/// What a collection view row IS (0049 §6): the renderer styles chrome
-/// from this — never by parsing row text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CollectionRow {
-    /// What was collected and how much.
-    Title,
-    /// The one empty row under the title and between two files' blocks.
-    Blank,
-    /// A file's heading (its text is the path); carries the excerpt index
-    /// it precedes.
-    Heading(usize),
-    /// An omitted-lines gap between two excerpts of one file.
-    Gap,
-    Body,
-}
+pub use strop_paint::rows::collection::{CollectionRow, CollectionRowInfo};
 
 /// One excerpt: a whole-line span of a source document, remapped through
 /// the source's change journal like any other saved anchor.
@@ -97,6 +83,9 @@ pub(crate) struct Collection {
     pub cursor: Option<usize>,
     /// Row roles parallel to the view text (0049 §6), rebuilt at render.
     pub rows: Vec<CollectionRow>,
+    /// Set while `transact` publishes a change the view's own source
+    /// produced: the rule its positions are moved by.
+    pub(crate) projecting: Option<view_positions::Projection>,
 }
 
 /// A source location plus the exact search witness when this came from Search.
@@ -143,19 +132,4 @@ pub(crate) fn counted(count: usize, noun: &str) -> String {
 /// `4 hits in 2 files`.
 pub(crate) fn hits_in_files(hits: usize, files: usize) -> String {
     format!("{} in {}", counted(hits, "hit"), counted(files, "file"))
-}
-
-/// What the renderer needs per collection row (0049 §6).
-pub struct CollectionRowInfo {
-    pub kind: CollectionRow,
-    /// Body rows: (source document, source byte start, source byte end).
-    pub source: Option<(strop_core::id::DocumentId, usize, usize)>,
-    /// Query hit spans within the row, in SOURCE bytes (0050 §7).
-    pub source_matches: Vec<(usize, usize)>,
-    /// The caret sits inside this row's block (the heading's focus).
-    pub block_active: bool,
-    /// Heading rows: the hits in that file.
-    pub hits: usize,
-    pub source_dirty: bool,
-    pub source_readonly: bool,
 }

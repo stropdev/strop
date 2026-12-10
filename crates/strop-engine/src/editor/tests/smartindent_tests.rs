@@ -379,7 +379,12 @@ fn readonly_transition_revokes_pending_indentation_without_moving_caret() {
     editor.feed_text("i<cr>");
     assert!(editor.resolution.blocked());
     let head = editor.head();
-    editor.docs.get_mut(editor.current()).unwrap().buf.readonly = true;
+    editor
+        .docs
+        .get_mut(editor.current())
+        .unwrap()
+        .meta()
+        .set_readonly_flag(true);
     settle_indentation(&mut editor);
     assert_eq!(editor.buf().text().to_string(), text);
     assert_eq!(editor.head(), head);

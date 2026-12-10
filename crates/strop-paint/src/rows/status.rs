@@ -39,7 +39,11 @@ impl StatusRow {
             | StatusRow::Note(entry)
             | StatusRow::HunkHeader { entry, .. }
             | StatusRow::Line { entry, .. } => Some(entry),
-            _ => None,
+            StatusRow::Head
+            | StatusRow::Tracking
+            | StatusRow::Blank
+            | StatusRow::Clean
+            | StatusRow::Section(_) => None,
         }
     }
 
@@ -49,7 +53,13 @@ impl StatusRow {
             StatusRow::HunkHeader { entry, hunk } | StatusRow::Line { entry, hunk, .. } => {
                 Some((entry, hunk))
             }
-            _ => None,
+            StatusRow::Head
+            | StatusRow::Tracking
+            | StatusRow::Blank
+            | StatusRow::Clean
+            | StatusRow::Section(_)
+            | StatusRow::File(_)
+            | StatusRow::Note(_) => None,
         }
     }
 }
@@ -108,7 +118,7 @@ impl StatusView {
     /// The changed byte range of a diff line's text against the line it
     /// pairs with, as the diff view emphasises it.
     pub fn emphasis(&self, entry: usize, hunk: usize, line: usize) -> Option<(usize, usize)> {
-        crate::editor::git_memory::line_emphasis(&self.hunk(entry, hunk)?.lines, line)
+        crate::git::diff::line_emphasis(&self.hunk(entry, hunk)?.lines, line)
     }
 
     /// How many entries a section holds (its heading's count).
@@ -174,16 +184,18 @@ pub fn build(tree: &WorkingTree, deltas: &[(StatusEntry, FileDelta)]) -> (String
         push("Nothing to commit, working tree clean", StatusRow::Clean);
     }
     for section in Section::ALL {
-        let members: Vec<usize> = (0..tree.entries.len())
-            .filter(|index| tree.entries[*index].section == section)
+        let members: Vec<(usize, &StatusEntry)> = tree
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.section == section)
             .collect();
         if members.is_empty() {
             continue;
         }
         push("", StatusRow::Blank);
         push(section.title(), StatusRow::Section(section));
-        for index in members {
-            let entry = &tree.entries[index];
+        for (index, entry) in members {
             push(
                 &format!(
                     "{} {}",

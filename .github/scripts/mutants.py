@@ -109,6 +109,11 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
     else:
         for n in only:
             cmd += ["-F", "^" + re.escape(n) + "$"]
+        # cargo-mutants 27.1.0 lists every `delete field` mutant whatever -F
+        # or -E say (a --file filter does apply), so scope the re-run to the
+        # same files or it reports unrelated mutants from other files.
+        for p in paths:
+            cmd += ["--file", p]
     if timeout:
         cmd += ["--timeout", str(timeout)]
     if skip_baseline:
@@ -118,6 +123,10 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
     env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
     # cargo-mutants copies the tree once per job into TMPDIR; /tmp is often a
     # small shared tmpfs, so default to a directory under the cache.
+    # strop-syntax's incremental-highlight property test runs 24 seeds a case
+    # (about 4 minutes); a mutation run repeats the suite per mutant, so it
+    # uses 2. `cargo test` keeps the full count.
+    env.setdefault("STROP_PROPERTY_SEEDS", "2")
     if "TMPDIR" not in env:
         env["TMPDIR"] = os.path.join(os.path.expanduser("~"), ".cache", "mutants-tmp")
     os.makedirs(env["TMPDIR"], exist_ok=True)

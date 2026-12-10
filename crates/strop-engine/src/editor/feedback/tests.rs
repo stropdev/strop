@@ -34,7 +34,7 @@ fn failed_save_survives_keys_unrelated_success_and_explain() {
         .docs
         .try_insert(Document::scratch(Buffer::from_text("other\n")))
         .unwrap();
-    let revision = editor.doc(other).buf.revision();
+    let revision = editor.doc(other).buf().revision();
     editor.note_save_failure(
         other,
         false,

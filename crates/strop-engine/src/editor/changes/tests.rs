@@ -32,7 +32,7 @@ fn arm(e: &mut Editor, document: DocumentId, id: u64, kind: RequestKind) -> Repl
     let server = ServerId::new(7);
     let (revision, path) = {
         let doc = e.docs.get(document).unwrap();
-        (doc.buf.revision(), doc.buf.path.clone().unwrap())
+        (doc.buf().revision(), doc.buf().path.clone().unwrap())
     };
     e.lsp_state.bindings.insert(
         document,
@@ -83,8 +83,8 @@ fn invalid_mutation_coordinates_do_not_clamp_into_valid_text() {
             context,
             edits: vec![replacement],
         }));
-        assert_eq!(editor.doc(document).buf.text().to_string(), "a😀z");
-        assert!(!editor.doc(document).buf.is_dirty());
+        assert_eq!(editor.doc(document).buf().text().to_string(), "a😀z");
+        assert!(!editor.doc(document).buf().is_dirty());
     }
 }
 
@@ -217,24 +217,24 @@ fn rename_applies_across_open_documents() {
     let review = e.current();
     assert_ne!(review, second, "the review buffer is focused");
     assert_eq!(
-        e.docs.get(second).unwrap().buf.text().to_string(),
+        e.docs.get(second).unwrap().buf().text().to_string(),
         "alpha there\n",
         "unapplied"
     );
     e.review_apply_pub();
     assert_eq!(
-        e.docs.get(second).unwrap().buf.text().to_string(),
+        e.docs.get(second).unwrap().buf().text().to_string(),
         "omega there\n"
     );
     // `u` in the review restores both buffers and both files.
     e.wait_io().unwrap();
     e.feed_text("u");
     assert_eq!(
-        e.docs.get(second).unwrap().buf.text().to_string(),
+        e.docs.get(second).unwrap().buf().text().to_string(),
         "alpha there\n"
     );
     assert_eq!(
-        e.docs.get(first).unwrap().buf.text().to_string(),
+        e.docs.get(first).unwrap().buf().text().to_string(),
         "alpha here\n"
     );
 }
@@ -259,13 +259,13 @@ fn unbound_targets_are_named_refusals_never_silent() {
     }));
     // a plan carrying refusals opens the review (0049 §8)
     assert_eq!(
-        e.docs.get(document).unwrap().buf.text().to_string(),
+        e.docs.get(document).unwrap().buf().text().to_string(),
         "alpha here\n",
         "unapplied"
     );
     e.review_apply_pub();
     assert_eq!(
-        e.docs.get(document).unwrap().buf.text().to_string(),
+        e.docs.get(document).unwrap().buf().text().to_string(),
         "omega here\n"
     );
     assert!(e.message.contains("refused"), "{}", e.message);
@@ -336,11 +336,11 @@ fn review_undo_skips_buffers_edited_since_the_apply() {
     assert!(e.message.contains("could not revert"), "{}", e.message);
     assert!(e.message.contains("b.txt (edited since)"), "{}", e.message);
     assert_eq!(
-        e.docs.get(second).unwrap().buf.text().to_string(),
+        e.docs.get(second).unwrap().buf().text().to_string(),
         "Zmega there\n"
     );
     assert_eq!(
-        e.docs.get(first).unwrap().buf.text().to_string(),
+        e.docs.get(first).unwrap().buf().text().to_string(),
         "alpha here\n"
     );
 }
@@ -367,9 +367,9 @@ fn a_stale_formatter_does_not_save_newer_user_input() {
         "original\n"
     );
     assert_eq!(
-        editor.doc(document).buf.text().to_string(),
+        editor.doc(document).buf().text().to_string(),
         "NEW original\n"
     );
-    assert!(editor.doc(document).buf.is_dirty());
+    assert!(editor.doc(document).buf().is_dirty());
     assert!(editor.message.contains("write not started"));
 }

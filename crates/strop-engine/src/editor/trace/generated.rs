@@ -48,7 +48,11 @@ fn run(recipe: &[Step]) -> Result<(), String> {
         let before = document(&editor);
         let history_before =
             serde_json::to_value(editor.buf().history()).map_err(|error| error.to_string())?;
-        editor.buf_mut().readonly = step.readonly;
+        if step.readonly {
+            editor.set_readonly(strop_core::ReadonlyReason::Command);
+        } else {
+            editor.clear_readonly();
+        }
         let bound = expected.len() + 1;
         let edits: Vec<_> = step
             .edits

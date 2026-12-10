@@ -203,18 +203,18 @@ impl Editor {
         let target = query.context.primary()?;
         let source = self.docs.get(target.source)?;
         let binding = self.lsp_state.bindings.get(&target.source)?;
-        let line = source.buf.line_of(target.caret);
+        let line = source.buf().line_of(target.caret);
         Some(RequestInput {
             document: target.source,
             revision: target.revision,
             path: binding.path.clone(),
             line: LineIndex::new(line),
-            byte_col: ByteColumn::new(target.caret - source.buf.line_start(line)),
+            byte_col: ByteColumn::new(target.caret - source.buf().line_start(line)),
             line_text: strop_lsp::FrozenLine::from_slice(
                 source
-                    .buf
+                    .buf()
                     .text()
-                    .byte_slice(source.buf.line_start(line)..source.buf.line_end(line)),
+                    .byte_slice(source.buf().line_start(line)..source.buf().line_end(line)),
             ),
             kind,
             rename_to: None,

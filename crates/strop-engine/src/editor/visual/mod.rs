@@ -236,7 +236,7 @@ impl Editor {
             Err(error) => {
                 // Neovim: with no comment syntax nothing changes, and the
                 // buffer is 'modified' all the same
-                self.buf_mut().mark_dirty();
+                self.mark_dirty();
                 self.message = error;
                 return;
             }

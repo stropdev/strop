@@ -163,9 +163,12 @@ impl Editor {
         for (id, document) in self.docs.iter() {
             match &document.source {
                 DocumentSource::File => {
-                    for name in [document.buf.path.as_deref(), document.buf.file_identity()]
-                        .into_iter()
-                        .flatten()
+                    for name in [
+                        document.buf().path.as_deref(),
+                        document.buf().file_identity(),
+                    ]
+                    .into_iter()
+                    .flatten()
                     {
                         let bound = files.entry(name).or_default();
                         if !bound.contains(&id) {
@@ -208,7 +211,7 @@ impl Editor {
                 if self
                     .docs
                     .get(id)
-                    .is_some_and(|document| document.buf.is_dirty())
+                    .is_some_and(|document| document.buf().is_dirty())
                 {
                     if !dirty.contains(&id) {
                         dirty.push(id);
@@ -262,11 +265,11 @@ impl Editor {
             .iter()
             .filter(|(_, document)| {
                 matches!(document.source, DocumentSource::File)
-                    && document.buf.path.as_ref().is_some_and(|path| {
+                    && document.buf().path.as_ref().is_some_and(|path| {
                         paths.iter().any(|rewritten| path.starts_with(rewritten))
                     })
             })
-            .map(|(id, document)| (id, document.buf.is_dirty()))
+            .map(|(id, document)| (id, document.buf().is_dirty()))
             .collect();
         for (id, dirty) in open {
             if dirty {
@@ -290,7 +293,7 @@ impl Editor {
                 let document = self.doc(id);
                 match &document.source {
                     DocumentSource::File => document
-                        .buf
+                        .buf()
                         .path
                         .as_ref()
                         .is_some_and(|path| path.starts_with(&self.cwd)),
@@ -346,9 +349,9 @@ impl Editor {
         if !matches!(document_ref.source, DocumentSource::File) {
             return;
         }
-        let Some(path) = document_ref.buf.path.clone().or_else(|| {
+        let Some(path) = document_ref.buf().path.clone().or_else(|| {
             document_ref
-                .buf
+                .buf()
                 .file_identity()
                 .map(std::path::Path::to_path_buf)
         }) else {
@@ -356,8 +359,8 @@ impl Editor {
         };
         let key = ReloadKey {
             document,
-            revision: document_ref.buf.revision(),
-            baseline: document_ref.buf.disk_stamp(),
+            revision: document_ref.buf().revision(),
+            baseline: document_ref.buf().disk_stamp(),
             path,
         };
         let request = match self.scheduler.ids.allocate() {
@@ -408,21 +411,21 @@ impl Editor {
             return;
         };
         let still_bound = matches!(document.source, DocumentSource::File)
-            && (document.buf.path.as_ref() == Some(&key.path)
-                || document.buf.file_identity() == Some(key.path.as_path()));
+            && (document.buf().path.as_ref() == Some(&key.path)
+                || document.buf().file_identity() == Some(key.path.as_path()));
         if !still_bound {
             return; // the binding moved on (save-as, operation receipt)
         }
-        if document.buf.revision() != key.revision || document.buf.is_dirty() {
+        if document.buf().revision() != key.revision || document.buf().is_dirty() {
             // Edits landed (or were already there): the snapshot never
             // publishes. A dirty buffer takes external-change state
             // unless the observation is the baseline itself, which is the
             // echo of this editor's own write (#571).
-            if document.buf.is_dirty() {
+            if document.buf().is_dirty() {
                 let own_write = matches!(
                     &completion.outcome,
                     Outcome::Success(Some(opened))
-                        if opened.document.buf.disk_stamp() == document.buf.disk_stamp()
+                        if opened.document.buf().disk_stamp() == document.buf().disk_stamp()
                 );
                 if !own_write {
                     self.notify_mark_external(key.document);
@@ -430,7 +433,7 @@ impl Editor {
             }
             return;
         }
-        if document.buf.disk_stamp() != key.baseline {
+        if document.buf().disk_stamp() != key.baseline {
             // A save landed while the file was read (it bumps no revision):
             // the observation may be the file from before it. Look again.
             self.request_notify_reload(key.document);
@@ -438,15 +441,15 @@ impl Editor {
         }
         match completion.outcome {
             Outcome::Success(Some(opened)) => {
-                let observed_stamp = opened.document.buf.disk_stamp();
-                if observed_stamp == document.buf.disk_stamp() {
+                let observed_stamp = opened.document.buf().disk_stamp();
+                if observed_stamp == document.buf().disk_stamp() {
                     // The baseline already covers this observation — an
                     // own-save receipt or a duplicate hint. Nothing to do.
                 } else {
                     let label = self.doc(key.document).label(&self.cwd).into_owned();
-                    let readonly = self.doc(key.document).buf.readonly;
+                    let readonly = self.doc(key.document).buf().readonly;
                     let mut replacement = opened.document;
-                    replacement.buf.readonly = readonly;
+                    replacement.meta().set_readonly_flag(readonly);
                     match self.publish_source_snapshot(key.document, replacement) {
                         Ok(()) => {
                             self.message = format!("{label}: reloaded — changed on disk");
@@ -468,7 +471,7 @@ impl Editor {
             && self
                 .docs
                 .get(key.document)
-                .is_some_and(|document| !document.buf.is_dirty())
+                .is_some_and(|document| !document.buf().is_dirty())
         {
             self.request_notify_reload(key.document);
         }

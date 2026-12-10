@@ -181,11 +181,11 @@ impl Editor {
     /// surfaces, terminals and generated collections are never
     /// substitute source backups and stay out.
     fn recovery_doc_eligible(&self, doc: &super::Document) -> bool {
-        if !doc.buf.is_dirty() {
+        if !doc.buf().is_dirty() {
             return false;
         }
         match &doc.source {
-            DocumentSource::File => doc.buf.path.is_some(),
+            DocumentSource::File => doc.buf().path.is_some(),
             DocumentSource::Scratch => true,
             DocumentSource::Remote(_) => super::privacy::persistence_admitted(
                 &self.effect_policy(),
@@ -213,7 +213,7 @@ impl Editor {
                         .captured
                         .get(&id)
                         .map(|revision| revision.get()),
-                    doc.buf.revision().get(),
+                    doc.buf().revision().get(),
                 )
             {
                 return true;
@@ -322,7 +322,7 @@ impl Editor {
             .docs
             .iter()
             .filter(|(_, doc)| self.recovery_doc_eligible(doc))
-            .map(|(id, doc)| (id, doc.buf.revision()))
+            .map(|(id, doc)| (id, doc.buf().revision()))
             .collect();
         let mut records = Vec::with_capacity(eligible.len());
         let mut captured = HashMap::with_capacity(eligible.len());
@@ -332,12 +332,12 @@ impl Editor {
             };
             let origin = match &doc.source {
                 DocumentSource::File => {
-                    let Some(path) = doc.buf.path.clone() else {
+                    let Some(path) = doc.buf().path.clone() else {
                         continue;
                     };
                     DraftOrigin::LocalFile {
                         path: path.clone(),
-                        canonical: doc.buf.file_identity().map(std::path::Path::to_owned),
+                        canonical: doc.buf().file_identity().map(std::path::Path::to_owned),
                     }
                 }
                 DocumentSource::Remote(source) => DraftOrigin::RemoteFile {
@@ -361,7 +361,7 @@ impl Editor {
                 origin,
                 revision,
                 source,
-                text: doc.buf.snapshot(),
+                text: doc.buf().snapshot(),
             });
             captured.insert(id, revision);
         }

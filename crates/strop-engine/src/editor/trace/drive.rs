@@ -125,7 +125,7 @@ impl Editor {
             .docs
             .iter()
             .map(|(id, document)| {
-                serde_json::json!({"document": id, "buffer": document.buf.witness()})
+                serde_json::json!({"document": id, "buffer": document.buf().witness()})
             })
             .collect();
         serde_json::json!({

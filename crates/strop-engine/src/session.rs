@@ -158,7 +158,7 @@ pub fn capture(editor: &Editor) -> Option<Session> {
     let mut current = 0;
     let mut captured = Vec::new();
     for (id, doc) in editor.docs.iter() {
-        let buf = &doc.buf;
+        let buf = &doc.buf();
         if buf.readonly {
             continue;
         }
@@ -219,10 +219,10 @@ fn capture_jumps(editor: &Editor, buffers: &[BufferState]) -> JumpListState {
         let Some(document) = editor.docs.get(record.document) else {
             continue;
         };
-        if document.buf.readonly {
+        if document.buf().readonly {
             continue;
         }
-        let Some(path) = document.buf.path.as_ref() else {
+        let Some(path) = document.buf().path.as_ref() else {
             continue;
         };
         if !buffers.iter().any(|buffer| &buffer.path == path) {
@@ -365,7 +365,7 @@ impl Session {
             documents.push(Document::new(buf));
         }
         let b = &self.buffers[self.current];
-        let selected = &documents[self.current].buf;
+        let selected = &documents[self.current].buf();
         let last_line = selected.len_lines().saturating_sub(1);
         let line = b.line.min(last_line);
         let start = selected.line_start(line);
@@ -450,7 +450,7 @@ fn restore_jumps(
         let Some(document) = documents.get(id) else {
             continue;
         };
-        let buf = &document.buf;
+        let buf = &document.buf();
         let clamp = |offset: usize| buf.clamp_boundary(offset.min(buf.len_bytes()));
         entries.push(JumpRecord {
             document: id,

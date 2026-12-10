@@ -158,7 +158,7 @@ impl Editor {
             return NONE;
         };
         let near = match self.docs.get(source) {
-            Some(document) => near_delimiter(&document.buf, source_caret, insert),
+            Some(document) => near_delimiter(document.buf(), source_caret, insert),
             None => return NONE,
         };
         if !near {
@@ -173,11 +173,11 @@ impl Editor {
         };
         let key = MatchKey {
             target: AnalysisTarget::Document(source),
-            revision: document.buf.revision(),
+            revision: document.buf().revision(),
             caret: source_caret,
             insert,
         };
-        let rope = document.buf.snapshot();
+        let rope = document.buf().snapshot();
         match self.analysis.pair.lookup(&key) {
             Some(Some(pair)) => [
                 self.view_byte_for_source(doc, source, pair.first),
@@ -208,7 +208,7 @@ impl Editor {
             return NONE;
         };
         let near = match self.docs.get(source) {
-            Some(document) => near_delimiter(&document.buf, source_caret, insert),
+            Some(document) => near_delimiter(document.buf(), source_caret, insert),
             None => return NONE,
         };
         if !near {
@@ -219,7 +219,7 @@ impl Editor {
         };
         let key = MatchKey {
             target: AnalysisTarget::Document(source),
-            revision: document.buf.revision(),
+            revision: document.buf().revision(),
             caret: source_caret,
             insert,
         };
@@ -247,8 +247,8 @@ impl Editor {
             return (source == doc).then_some(byte);
         }
         let collection = self.collections.get(&doc)?;
-        let source_buf = &self.docs.get(source)?.buf;
-        let view_buf = &self.docs.get(doc)?.buf;
+        let source_buf = &self.docs.get(source)?.buf();
+        let view_buf = &self.docs.get(doc)?.buf();
         let target_line = source_buf.line_of(byte.min(source_buf.len_bytes()));
         for excerpt in &collection.excerpts {
             if excerpt.source != source {
@@ -354,7 +354,7 @@ impl Editor {
             AnalysisTarget::Document(document) => self
                 .docs
                 .get(*document)
-                .is_some_and(|document| document.buf.revision() == key.revision),
+                .is_some_and(|document| document.buf().revision() == key.revision),
             AnalysisTarget::Preview(path) => self.previews.contains_key(path),
         };
         if !current {
