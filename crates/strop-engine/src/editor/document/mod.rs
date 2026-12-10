@@ -356,26 +356,31 @@ impl Editor {
         }
     }
 
-    pub(crate) fn cur_mut(&mut self) -> super::transact::DocumentEdit<'_> {
-        self.doc_mut(self.current())
-    }
-
     pub fn buf(&self) -> &Buffer {
         &self.cur().buf
     }
 
-    /// The transaction gateway for the current document (0056 AR02):
-    /// engine-internal — the frontend never mutates documents directly;
-    /// tests use [`Editor::fixture_buf_mut`].
-    pub(crate) fn buf_mut(&mut self) -> super::transact::BufferEdit<'_> {
-        super::transact::BufferEdit::new(self.cur_mut())
+    /// Fixture hook (tests only): the current buffer's flags and binding.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_meta(&mut self) -> BufferMeta<'_> {
+        let current = self.current();
+        match self.docs.get_mut(current) {
+            Some(document) => document.meta(),
+            None => unreachable!("the editor always has a current document"),
+        }
     }
 
-    /// Fixture hook (tests only): the same transaction gateway the
-    /// engine uses, so fixture edits keep the sync-on-drop semantics.
+    /// Fixture hook (tests only): text inserted as a batch that leaves the
+    /// active cursors where they were.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_buf_mut(&mut self) -> super::transact::BufferEdit<'_> {
-        self.buf_mut()
+    pub fn fixture_insert(&mut self, at: usize, text: &str) {
+        self.apply_placed(
+            vec![strop_core::Replacement::new(
+                strop_core::Range::charwise(at, at),
+                text,
+            )],
+            super::transact::EditIntent::Plain,
+        );
     }
 
     /// One document by id, for ids the engine itself hands out and keeps

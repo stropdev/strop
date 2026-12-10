@@ -93,9 +93,9 @@ fn duplicate_outside_dirty_and_readonly_titles_keep_their_context() {
     editor.split_document(true, first);
     editor.split_document(true, second);
     {
-        let mut buffer = editor.fixture_buf_mut();
+        let mut buffer = editor.fixture_meta();
         buffer.mark_dirty();
-        buffer.readonly = true;
+        buffer.set_readonly_flag(true);
     }
 
     let titles = row_symbols(&draw(&mut editor, 180, 6), 0, 0, 180).join("");
@@ -166,9 +166,9 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
             root.path().to_path_buf(),
         );
         {
-            let mut buffer = editor.fixture_buf_mut();
+            let mut buffer = editor.fixture_meta();
             buffer.mark_dirty();
-            buffer.readonly = true;
+            buffer.set_readonly_flag(true);
         }
         editor.split(vertical, None);
         let mut terminal = viewport_terminal(48, 16);

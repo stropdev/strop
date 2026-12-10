@@ -365,7 +365,7 @@ fn incremental_syntax_equals_fresh_parse() {
     ];
     for script in scripts {
         let mut e = Editor::new(Buffer::from_text("fn demo() {\n    let x = 1;\n}\n"));
-        e.buf_mut().path = Some(std::path::PathBuf::from("/tmp/demo.rs"));
+        *e.fixture_meta().path_mut() = Some(std::path::PathBuf::from("/tmp/demo.rs"));
         // warm the tree BEFORE edits — without this the test passes
         // trivially through the full-parse fallback
         e.analysis_fixture();

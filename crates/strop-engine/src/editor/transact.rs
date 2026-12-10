@@ -1,6 +1,6 @@
 //! A mutation lease is the publication boundary, independent of undo grouping.
 mod capability;
-pub use capability::{BufferEdit, DocumentEdit};
+pub use capability::DocumentEdit;
 #[cfg(test)]
 mod tests;
 use strop_core::history::Closed;

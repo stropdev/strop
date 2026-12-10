@@ -291,7 +291,7 @@ fn pipe_duplicate_applies_once() {
 fn pipe_readonly_refuses() {
     let mut e = editor_with("locked\n");
     let a = register_whole_pipe(&mut e);
-    e.buf_mut().readonly = true;
+    e.fixture_meta().set_readonly_flag(true);
     deliver(&mut e, a, success("X\n"));
     assert_eq!(e.buf().text().to_string(), "locked\n");
     assert_eq!(e.message, "pipe: readonly buffer");

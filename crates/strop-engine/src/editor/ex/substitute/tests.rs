@@ -165,7 +165,7 @@ fn incomplete_invalid_and_stale_input_never_reuses_valid_output() {
     let mut editor = Editor::new(Buffer::from_text(original));
     editor.feed_text(":%s/alpha/omega/g");
     assert_eq!(ready(&editor).count(), 2);
-    editor.buf_mut().edit().insert(0, "external").unwrap();
+    editor.fixture_insert(0, "external");
     assert!(matches!(
         editor.substitute_preview(),
         Some(SubstitutePreviewState::Unavailable(_))
