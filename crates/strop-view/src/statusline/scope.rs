@@ -32,8 +32,10 @@ impl Shown<'_> {
     /// The cells this takes on the row.
     pub(super) fn cells(&self) -> usize {
         let names: usize = self.segments.iter().map(|segment| width(segment)).sum();
-        let separators = SEPARATOR_CELLS * self.segments.len().saturating_sub(1);
-        names + separators + if self.elided { ELIDED_CELLS } else { 0 }
+        let separators = SEPARATOR_CELLS.saturating_mul(self.segments.len().saturating_sub(1));
+        names
+            .saturating_add(separators)
+            .saturating_add(if self.elided { ELIDED_CELLS } else { 0 })
     }
 }
 
@@ -47,8 +49,14 @@ pub(super) fn fit(names: &[String], cells: usize) -> Shown<'_> {
         .collect();
     let widths: Vec<usize> = segments.iter().map(|segment| width(segment)).collect();
     let chain = |from: usize| -> usize {
-        widths[from..].iter().sum::<usize>()
-            + SEPARATOR_CELLS * (widths.len() - from).saturating_sub(1)
+        widths
+            .get(from..)
+            .unwrap_or_default()
+            .iter()
+            .sum::<usize>()
+            .saturating_add(
+                SEPARATOR_CELLS.saturating_mul(widths.len().saturating_sub(from).saturating_sub(1)),
+            )
     };
     let Some(innermost) = segments.len().checked_sub(1) else {
         return Shown {
@@ -62,17 +70,19 @@ pub(super) fn fit(names: &[String], cells: usize) -> Shown<'_> {
             segments,
         };
     }
-    if let Some(from) = (1..=innermost).find(|&from| ELIDED_CELLS + chain(from) <= cells) {
+    if let Some(from) =
+        (1..=innermost).find(|&from| ELIDED_CELLS.saturating_add(chain(from)) <= cells)
+    {
         return Shown {
             elided: true,
             segments: segments.into_iter().skip(from).collect(),
         };
     }
-    let last = &names[innermost];
+    let last = names.get(innermost).map_or("", String::as_str);
     if innermost > 0 && cells > ELIDED_CELLS {
         return Shown {
             elided: true,
-            segments: vec![clip_end(last, cells - ELIDED_CELLS)],
+            segments: vec![clip_end(last, cells.saturating_sub(ELIDED_CELLS))],
         };
     }
     Shown {
