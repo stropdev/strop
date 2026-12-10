@@ -155,8 +155,8 @@ pub(crate) fn render(
         echo::render(editor, &t, frame, area, pane_area);
     }
     statusline::render(view.status.as_ref(), &t, frame, area);
-    cmdline::render(editor, &t, frame, area, &mut cursor);
-    let caret = if !cmdline::open(editor) && !editor.terminal_input_active() {
+    cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
+    let caret = if view.cmdline.is_none() && !editor.terminal_input_active() {
         place_buffer_cursor(editor, frame, pane_area, &mut cursor)
     } else {
         None
