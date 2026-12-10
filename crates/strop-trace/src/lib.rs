@@ -297,7 +297,7 @@ fn record_to<T: Serialize>(recorder: &Recorder, kind: EventKind, fields: &T) {
 /// beyond even the assembled-value bound, a writer failure): no further
 /// records are admitted and the terminal marker reports the capture
 /// incomplete instead of silently shrinking.
-pub fn mark_incomplete(message: &'static str) {
+pub(crate) fn mark_incomplete(message: &'static str) {
     let Some(recorder) = ACTIVE.lock().clone() else {
         return;
     };

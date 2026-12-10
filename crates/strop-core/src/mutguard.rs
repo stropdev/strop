@@ -31,7 +31,7 @@ pub fn classify_edit(readonly: bool, base: u64, live: u64) -> EditAdmission {
 
 /// Write authority alone, for the streaming edit leases where no base
 /// revision is in play: a readonly buffer refuses before text moves.
-pub fn writable(readonly: bool) -> bool {
+pub(crate) fn writable(readonly: bool) -> bool {
     !readonly
 }
 

@@ -144,8 +144,9 @@ impl<W: AsyncWrite + Unpin, R: AsyncRead + Unpin> Sftp<W, R> {
         size: u64,
     ) -> Result<(Option<Vec<u8>>, Attrs), Fault> {
         let stage = RemoteStage::Transfer;
-        let length = usize::try_from(size)
-            .map_err(|_| Fault::new(stage, RemoteFailureKind::TooLarge, "file exceeds memory"))?;
+        let length = usize::try_from(size).map_err(|_source| {
+            Fault::new(stage, RemoteFailureKind::TooLarge, "file exceeds memory")
+        })?;
         let mut bytes = vec![0_u8; length];
         let mut pending: VecDeque<Flight> = VecDeque::new();
         let mut next = 0_usize;

@@ -250,7 +250,7 @@ impl<'a> BooleanParser<'a> {
 impl BooleanExpr {
     /// Canonical fully-parenthesized formatting. Always re-parses to the
     /// same tree (parse-format-parse property, 0063 §6.1).
-    pub fn to_query_string(&self) -> String {
+    pub(crate) fn to_query_string(&self) -> String {
         match self {
             Self::Content(atom) => {
                 let prefix = if atom.regex { "regex:" } else { "" };

@@ -180,7 +180,8 @@ fn bounded_identity(value: &impl serde::Serialize, remaining: usize) -> Result<(
             Ok(())
         }
     }
-    serde_json::to_writer(Counter(remaining), value).map_err(|_| ContextRefusal::IdentityLimit)
+    serde_json::to_writer(Counter(remaining), value)
+        .map_err(|_source| ContextRefusal::IdentityLimit)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -431,7 +432,7 @@ pub(super) fn capture(
 fn keyword_span(rope: &Rope, caret: usize) -> Result<(usize, usize), ContextRefusal> {
     let character = rope
         .try_byte_to_char(caret)
-        .map_err(|_| ContextRefusal::InvalidPosition)?;
+        .map_err(|_source| ContextRefusal::InvalidPosition)?;
     if rope.char_to_byte(character) != caret {
         return Err(ContextRefusal::InvalidPosition);
     }
