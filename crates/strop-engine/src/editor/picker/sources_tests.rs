@@ -112,7 +112,7 @@ fn a_search_records_the_bytes_it_recorded_before_it_was_a_job() {
     assert_eq!(arguments.as_object().unwrap().len(), 3, "{arguments}");
 }
 
-fn launched(port: Hand) -> (Scheduler, crate::effect::TicketId, Arc<Hand>) {
+fn launched(port: Hand) -> (crate::effect::Scheduler, crate::effect::TicketId, Arc<Hand>) {
     let port = Arc::new(port);
     let mut scheduler = Scheduler::new(port.clone());
     let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
@@ -124,7 +124,7 @@ fn launched(port: Hand) -> (Scheduler, crate::effect::TicketId, Arc<Hand>) {
     (scheduler, ticket.id, port)
 }
 
-fn next(scheduler: &Scheduler) -> PickerEvent {
+fn next(scheduler: &crate::effect::Scheduler) -> PickerEvent {
     match scheduler
         .rx()
         .unwrap()
@@ -132,7 +132,7 @@ fn next(scheduler: &Scheduler) -> PickerEvent {
         .unwrap()
     {
         Delivery::Stream(event) => event,
-        Delivery::Ended(_) => panic!("a stream posts stream messages"),
+        Delivery::Ended(_) | Delivery::Engine(()) => panic!("a stream posts stream messages"),
     }
 }
 
@@ -191,7 +191,7 @@ fn cancel_reaches_the_port_and_the_finished_ends_the_ticket() {
 #[test]
 fn a_launch_returns_the_inventory_the_stream_observes() {
     let port = Arc::new(Hand::default());
-    let mut scheduler = Scheduler::new(port);
+    let mut scheduler: crate::effect::Scheduler = Scheduler::new(port);
     let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
     let effect = Effect::Launch {
         ticket,

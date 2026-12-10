@@ -109,9 +109,18 @@ impl From<Request> for Event {
     }
 }
 
-impl From<crate::effect::Delivery> for Completion {
-    fn from(delivery: crate::effect::Delivery) -> Self {
+/// What the engine's own families post on the scheduler's channel.
+pub(crate) enum EngineEvent {
+    Analysis(crate::editor::analysis::AnalysisEvent),
+}
+
+/// The scheduler's delivery, with the engine's families filled in.
+pub(crate) type Delivery = crate::effect::Delivery<EngineEvent>;
+
+impl From<Delivery> for Completion {
+    fn from(delivery: Delivery) -> Self {
         match delivery {
+            crate::effect::Delivery::Engine(EngineEvent::Analysis(event)) => Self::Analysis(event),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
         }

@@ -33,6 +33,7 @@ use super::Editor;
 
 mod types;
 pub use types::{Completion, Event, Notice, Request};
+pub(crate) use types::{Delivery, EngineEvent};
 
 /// A forwarder: move every item of a job channel onto the app channel.
 /// Job-channel events are one-shot facts (completions, terminal stops),
@@ -87,9 +88,6 @@ impl Editor {
         }
         if let Some(rx) = self.picker_ranking.rx.take() {
             forward(rx, tx.clone(), Completion::PickerRanking);
-        }
-        if let Some(rx) = self.analysis.rx.take() {
-            forward(rx, tx.clone(), Completion::Analysis);
         }
         if let Some(rx) = self.resolution.rx.take() {
             forward(rx, tx.clone(), Completion::Resolution);
