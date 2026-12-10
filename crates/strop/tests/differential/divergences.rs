@@ -133,16 +133,6 @@ pub const KNOWN: &[(&[&str], &str)] = &[
         "Tag objects (stropdev/strop#701): `d2it` leaves a line break Vim takes, and `it`/`at` from the indent before a tag select the enclosing element where Vim skips the indent and selects the tag.",
     ),
     (
-        &[
-            "sweep/tail@2:1/d$",
-            "sweep/tail@2:1/d)",
-            "sweep/tail@2:1/dg_",
-            "sweep/tail@2:1/d}",
-            "sweep/tail@2:17/dv0",
-        ],
-        "An emptied unterminated last line (stropdev/strop#706): Neovim keeps it as an empty line, strop's text has no final break to hold one.",
-    ),
-    (
         &["sweep/tab-column/dvj"],
         "`j` and `k` keep the byte column over a tab (stropdev/strop#683); Neovim keeps the display column.",
     ),

@@ -210,6 +210,22 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             let empty = operands.iter().all(|o| o.range.is_empty());
             let provenance = editor.capture_filename_register(shapes(), true, true);
             let step = editor.open_step(editor.current());
+            // Emptying an unterminated last line: Neovim keeps the (now
+            // empty) line, and a buffer's text can only hold an empty last
+            // line if the line before it ends in a break and it ends in one
+            // too (#706). In a collection's view the last line of an
+            // excerpt is the unterminated one when the view added its
+            // terminator.
+            let emptied_last_line = op == Op::Delete
+                && operands.iter().any(|o| {
+                    let buf = editor.buf();
+                    let line = buf.line_of(o.range.start);
+                    !o.range.is_linewise()
+                        && o.range.start > 0
+                        && o.range.start == buf.line_start(line)
+                        && o.range.end == buf.line_end(line)
+                        && editor.line_is_unterminated_last(o.range.end.get())
+                });
             editor.apply_placed(
                 operands
                     .iter()
@@ -219,6 +235,16 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     linewise: operands.iter().all(|o| o.range.is_linewise()),
                 },
             );
+            if emptied_last_line {
+                let end = editor.buf().len_bytes();
+                editor.apply_placed(
+                    vec![Replacement::new(
+                        Range::charwise(end, end),
+                        editor.newline_str(),
+                    )],
+                    EditIntent::Plain,
+                );
+            }
             if !empty {
                 let text = texts.join("\n");
                 let mut register_text = if linewise {
