@@ -306,7 +306,7 @@ impl Editor {
         if self.clipboard.pending.is_some() {
             return; // one read in flight
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -344,7 +344,7 @@ impl Editor {
             },
             move |_| source.read(),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// One owned clipboard-read result.
@@ -359,7 +359,7 @@ impl Editor {
         }
         let destination = *destination;
         self.clipboard.pending = None;
-        self.worker_handles.remove(&result.ticket.request);
+        self.scheduler.handles.remove(&result.ticket.request);
         // the read answers the document and surface that asked (0023
         // §4): a switch mid-read must not paste into the newly active
         // buffer, nor a closed prompt's text into the document

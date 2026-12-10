@@ -113,6 +113,6 @@ impl Editor {
                 ),
             },
         );
-        self.worker_handles.insert(ticket, handle);
+        self.scheduler.handles.insert(ticket, handle);
     }
 }

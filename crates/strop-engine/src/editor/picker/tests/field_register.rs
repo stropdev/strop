@@ -154,7 +154,7 @@ fn field_normal_mode_puts_with_p_and_a_named_register() {
 #[test]
 fn the_system_clipboard_lands_in_the_field_that_asked_or_nowhere() {
     let ticket = |e: &mut Editor| strop_core::worker::Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: crate::editor::ClipboardKey {
             document: e.current(),
         },

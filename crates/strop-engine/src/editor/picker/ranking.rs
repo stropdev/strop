@@ -102,7 +102,7 @@ impl Editor {
             return;
         }
         glue.rank_dirty = false;
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 glue.picker.error = Some(error.message);

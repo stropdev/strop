@@ -415,7 +415,7 @@ impl Editor {
             return;
         };
         let key = candidate.key();
-        let generation = match self.worker_ids.allocate() {
+        let generation = match self.scheduler.ids.allocate() {
             Ok(generation) => generation,
             Err(error) => {
                 self.message = error.message;
