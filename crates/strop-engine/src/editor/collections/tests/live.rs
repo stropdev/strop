@@ -181,7 +181,7 @@ fn source_edits_preserve_collection_carets_and_jump_anchors() {
     let start = current_text(&editor).find("alpha one").unwrap();
     editor.set_head(start + 5);
     editor.push_jump();
-    editor.doc_mut(source).buf.edit().insert(0, "\n").unwrap();
+    editor.test_buf_mut(source).edit().insert(0, "\n").unwrap();
     assert_eq!(
         editor.source_position(collection, editor.head()),
         Some((source, 6))
@@ -264,8 +264,7 @@ fn gap_refresh_keeps_carets_and_history_on_their_own_sources() {
     let expected = editor.doc(a_id).buf.line_start(14) + 6;
     let gap = editor.doc(a_id).buf.line_start(6);
     editor
-        .doc_mut(a_id)
-        .buf
+        .test_buf_mut(a_id)
         .edit()
         .insert(gap, "extra\n")
         .unwrap();
@@ -332,8 +331,7 @@ fn structural_source_edit_preserves_parked_collection_viewport() {
     // which removes visible rows above the parked pane.
     let end = editor.buf().line_start(5);
     editor
-        .doc_mut(source)
-        .buf
+        .test_buf_mut(source)
         .edit()
         .replace(strop_core::Range::charwise(0, end), "")
         .unwrap();

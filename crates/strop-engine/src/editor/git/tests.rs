@@ -193,8 +193,7 @@ fn stale_hunk_surface_refuses() {
         jumps: Default::default(),
     });
     pump_hunks(&mut e);
-    e.doc_mut(e.first_doc())
-        .buf
+    e.test_buf_mut(e.first_doc())
         .edit()
         .insert(0, "// touched\n")
         .unwrap();
