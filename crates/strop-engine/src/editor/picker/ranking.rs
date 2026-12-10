@@ -10,19 +10,11 @@ pub use crate::effect::{RankEvent as Event, RankKey as Key};
 /// What outlives any one picker: the retiring set, and the session's
 /// two pieces of finder memory — how the search field is toggled and
 /// which files this project's user keeps reaching for (0093 §3.4, §3.7).
+#[derive(Default)]
 pub(crate) struct State {
     pub retiring: HashSet<PickerId>,
     pub modes: strop_picker::query::SearchModes,
     pub recent: super::RecentFiles,
-}
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            retiring: HashSet::new(),
-            modes: Default::default(),
-            recent: Default::default(),
-        }
-    }
 }
 impl Editor {
     pub(super) fn start_picker_ranking(&mut self) {
