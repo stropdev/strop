@@ -51,14 +51,14 @@ impl Editor {
         let Some(document) = self.docs.get(doc) else {
             return;
         };
-        let revision = document.buf.revision();
+        let revision = document.buf().revision();
         // the buffer's file identity: a local path or a remote file —
         // a remote buffer never contributes a local path spelling
         let file = match &document.source {
             super::document::DocumentSource::Remote(remote) => {
                 FileTarget::Remote(remote.file.clone().into())
             }
-            super::document::DocumentSource::File => match document.buf.path.as_deref() {
+            super::document::DocumentSource::File => match document.buf().path.as_deref() {
                 Some(path) => FileTarget::Local(std::path::PathBuf::from(path)),
                 // a scratch buffer has no git identity: no owner, no vectors
                 None => {
@@ -98,10 +98,10 @@ impl Editor {
         if self.hunk_load.covers(&key) {
             return; // running for this key, or a settled snapshot for it
         }
-        let snapshot = document.buf.snapshot();
+        let snapshot = document.buf().snapshot();
         // the reachable rows the signs land on (#240), read here on the
         // input path: O(log n), no rope materialization
-        let rows = document.buf.last_content_line() + 1;
+        let rows = document.buf().last_content_line() + 1;
         // a different key supersedes the old owner synchronously; its
         // late result is rejected by ticket
         self.cancel_hunk_owner();
@@ -366,7 +366,7 @@ impl Editor {
         hunk: &Hunk,
         untracked: bool,
     ) -> bool {
-        if self.doc(idx).buf.path.is_none() || untracked {
+        if self.doc(idx).buf().path.is_none() || untracked {
             return false; // nothing in HEAD to restore from
         }
         // byte-precise restore text (0020 §7): the hunk's own old-side
@@ -392,22 +392,22 @@ impl Editor {
 
         // one validated replacement through the gateway (0024) — the
         // base-revision check refuses a drifted hunk
-        let base = self.doc(idx).buf.revision();
+        let base = self.doc(idx).buf().revision();
         // Header extents include context; the restored old side includes the
         // same context. Mixing changed-only bounds with full text duplicates it.
         let first = hunk.new_first();
         let start = self
             .doc(idx)
-            .buf
+            .buf()
             .line_start(first)
-            .min(self.doc(idx).buf.len_bytes());
+            .min(self.doc(idx).buf().len_bytes());
         let end = if hunk.new_count == 0 {
             start
         } else {
             self.doc(idx)
-                .buf
+                .buf()
                 .line_start(first.saturating_add(hunk.new_count))
-                .min(self.doc(idx).buf.len_bytes())
+                .min(self.doc(idx).buf().len_bytes())
         };
         let replacement =
             strop_core::Replacement::new(strop_core::Range::charwise(start, end), old);
@@ -434,7 +434,7 @@ impl Editor {
         let mut regions = Vec::new();
         hunk.regions(&mut regions);
         let land_line = regions.first().map_or(first, |region| region.new);
-        let land = self.doc(idx).buf.line_start(land_line);
+        let land = self.doc(idx).buf().line_start(land_line);
         if self.current() == idx {
             self.set_head(land);
             self.clamp_cursor();
@@ -534,7 +534,7 @@ impl Editor {
         // staging reads the *disk* file's hunk: a dirty buffer means the
         // two disagree, and auto-saving would silently write every
         // unrelated unsaved edit to the worktree (0014). Refuse loudly.
-        if self.doc(idx).buf.is_dirty() {
+        if self.doc(idx).buf().is_dirty() {
             self.message = "unsaved changes — :w first, then stage".into();
             return;
         }
@@ -549,7 +549,7 @@ impl Editor {
         let op = MutationOp::Stage { hunk };
         let key = MutationKey {
             document: idx,
-            revision: self.doc(idx).buf.revision(),
+            revision: self.doc(idx).buf().revision(),
             kind: op.kind(),
             rel,
             repo: context.repo.clone(),
@@ -618,7 +618,7 @@ impl Editor {
         let origin = super::git_memory::HunkOrigin {
             rel,
             buffer: self.current(),
-            revision: self.cur().buf.revision(),
+            revision: self.cur().buf().revision(),
             untracked,
             maps,
         };
@@ -648,7 +648,7 @@ impl Editor {
             return HunkTarget::NotASurface;
         };
         match self.docs.get(origin.buffer) {
-            Some(d) if d.buf.revision() == origin.revision => HunkTarget::Fresh {
+            Some(d) if d.buf().revision() == origin.revision => HunkTarget::Fresh {
                 buffer: origin.buffer,
                 hunk: hunk.clone(),
                 untracked: origin.untracked,

@@ -51,7 +51,7 @@ fn open_files(e: &Editor) -> Vec<String> {
     let mut names: Vec<String> = e
         .docs
         .iter()
-        .filter_map(|(_, document)| document.buf.path.as_ref())
+        .filter_map(|(_, document)| document.buf().path.as_ref())
         .filter_map(|path| path.file_name())
         .map(|name| name.to_string_lossy().into_owned())
         .collect();
@@ -129,9 +129,9 @@ fn a_dirty_file_is_never_closed_and_the_close_says_so() {
     let (_, kept) = e
         .docs
         .iter()
-        .find(|(_, d)| d.buf.path.as_deref() == Some(paths[1].as_path()))
+        .find(|(_, d)| d.buf().path.as_deref() == Some(paths[1].as_path()))
         .unwrap();
-    assert!(kept.buf.is_dirty(), "still dirty, still open");
+    assert!(kept.buf().is_dirty(), "still dirty, still open");
     assert_eq!(
         e.message,
         "1 file the collection opened has unsaved changes and stays open"

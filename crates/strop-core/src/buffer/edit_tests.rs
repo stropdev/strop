@@ -70,7 +70,7 @@ fn an_inserted_payload_is_borrowed_from_history_and_only_while_it_matches() {
     b.system_edit().replace(range(0, 0), "sys").unwrap();
     assert_eq!(b.change_inserted(3), None);
     // adopting a fresh history drops every reference
-    b.system_edit().forget_history();
+    b.forget_history();
     assert_eq!(b.change_inserted(0), None);
     assert_eq!(b.change_inserted(1), Some(""));
 }
@@ -298,7 +298,7 @@ fn a_user_edit_survives_a_system_edit_only_until_the_history_is_forgotten() {
     let mut b = Buffer::from_text("abc");
     step_edit(&mut b, 0, "u");
     assert!(b.history().can_undo());
-    b.system_edit().forget_history();
+    b.forget_history();
     assert!(!b.history().can_undo());
     assert!(b.is_dirty(), "forgetting history does not clean the text");
 }

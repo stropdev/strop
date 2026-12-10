@@ -318,7 +318,7 @@ impl Editor {
                 _ => None,
             },
             super::document::DocumentSource::File => {
-                let path = self.cur().buf.path.as_deref()?;
+                let path = self.cur().buf().path.as_deref()?;
                 let abs = if Path::new(path).is_absolute() {
                     PathBuf::from(path)
                 } else {

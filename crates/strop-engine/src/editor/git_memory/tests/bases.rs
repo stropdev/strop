@@ -32,7 +32,7 @@ fn third_line_saved() -> (tempfile::TempDir, Editor) {
     e.feed_text("Gofn c() {}");
     e.feed_text("<esc>");
     e.feed_text(":w\r");
-    settle(&mut e, |e| !e.doc(e.first_doc()).buf.is_dirty());
+    settle(&mut e, |e| !e.doc(e.first_doc()).buf().is_dirty());
     pump_hunks(&mut e);
     assert_eq!(e.sign_at(3), Some(Sign::Add));
     assert!(!e.sign_at_staged(3));

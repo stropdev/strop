@@ -30,7 +30,7 @@ impl Editor {
                 ReviewRow::Warning,
             );
         }
-        let end = self.doc(buffer).buf.len_bytes();
+        let end = self.doc(buffer).buf().len_bytes();
         let appended = self.generate(buffer, strop_core::Range::charwise(end, end), &view.text);
         if let Err(error) = appended {
             self.message = format!("review update failed: {error}");
@@ -55,8 +55,8 @@ impl Editor {
             return;
         };
         let end = doc
-            .buf
-            .line_start(HEADING_ROWS.min(doc.buf.last_content_line() + 1));
+            .buf()
+            .line_start(HEADING_ROWS.min(doc.buf().last_content_line() + 1));
         let text = format!("{heading}\n{next}\n");
         let published = self.generate(buffer, strop_core::Range::charwise(0, end), &text);
         if let Err(error) = published {
@@ -72,7 +72,7 @@ impl Editor {
                 };
             }
         }
-        let revision = self.doc(buffer).buf.revision();
+        let revision = self.doc(buffer).buf().revision();
         if let Some(proposal) = self.review.pending.as_mut().filter(|p| p.buffer == buffer) {
             proposal.view_revision = revision;
         }
@@ -96,7 +96,7 @@ impl Editor {
             };
             match self.docs.get(target.document) {
                 Some(document) => {
-                    match render::file_diff(&label, &document.buf, target.base, &target.edits) {
+                    match render::file_diff(&label, document.buf(), target.base, &target.edits) {
                         Ok(diff) => view.append(diff),
                         Err(error) => {
                             view.line(&format!("refused: {label} — {error}"), ReviewRow::Warning)

@@ -26,7 +26,7 @@ pub(super) fn render(
     let mut hits = 0;
     for excerpt in &collection.excerpts {
         if let Some(source) = docs.get(excerpt.source) {
-            hits += super::quickfix::excerpt_hits(excerpt, &source.buf).len();
+            hits += super::quickfix::excerpt_hits(excerpt, source.buf()).len();
         }
     }
     let left_out = match collection.skipped {
@@ -61,9 +61,9 @@ pub(super) fn render(
                 let prev = &collection.excerpts[i - 1];
                 let here = &collection.excerpts[i];
                 let gap_lines = doc
-                    .buf
+                    .buf()
                     .line_of(here.start)
-                    .saturating_sub(doc.buf.line_of(prev.end));
+                    .saturating_sub(doc.buf().line_of(prev.end));
                 text.push_str(&format!(
                     "{} not shown\n",
                     super::counted(gap_lines, "line")
@@ -73,7 +73,7 @@ pub(super) fn render(
             }
             let start = collection.excerpts[i].start;
             let end = collection.excerpts[i].end;
-            let body = doc.buf.text().byte_slice(start..end).to_string();
+            let body = doc.buf().text().byte_slice(start..end).to_string();
             let excerpt = &mut collection.excerpts[i];
             excerpt.view_line = line - 1; // the chrome row before the body
             excerpt.view_start = text.len();
@@ -154,7 +154,7 @@ impl Editor {
                 info.hits = collection.excerpts[first..]
                     .iter()
                     .take_while(|excerpt| Some(excerpt.source) == source)
-                    .map(|excerpt| super::quickfix::excerpt_hits(excerpt, &doc.buf).len())
+                    .map(|excerpt| super::quickfix::excerpt_hits(excerpt, doc.buf()).len())
                     .sum();
             }
         }
@@ -166,8 +166,8 @@ impl Editor {
             .and_then(|index| collection.excerpts.get(index))
         {
             if let Some(source) = self.docs.get(excerpt.source) {
-                info.source_dirty = source.buf.is_dirty();
-                info.source_readonly = source.buf.readonly;
+                info.source_dirty = source.buf().is_dirty();
+                info.source_readonly = source.buf().readonly;
             }
             let active_index = collection
                 .excerpts
@@ -182,9 +182,10 @@ impl Editor {
                 && line <= excerpt.view_line + excerpt.view_lines
             {
                 let source = self.docs.get(excerpt.source)?;
-                let source_line = source.buf.line_of(excerpt.start) + line - excerpt.view_line - 1;
-                let start = source.buf.line_start(source_line);
-                let end = source.buf.line_end(source_line);
+                let source_line =
+                    source.buf().line_of(excerpt.start) + line - excerpt.view_line - 1;
+                let start = source.buf().line_start(source_line);
+                let end = source.buf().line_end(source_line);
                 info.source = Some((excerpt.source, start, end));
                 let first = excerpt
                     .matches
@@ -236,7 +237,7 @@ impl Editor {
             if line <= excerpt.view_line + excerpt.view_lines {
                 let source = self.docs.get(excerpt.source)?;
                 return Some(Some(
-                    source.buf.line_of(excerpt.start) + line - excerpt.view_line,
+                    source.buf().line_of(excerpt.start) + line - excerpt.view_line,
                 ));
             }
         }
@@ -258,7 +259,7 @@ impl Editor {
         let mut largest = 1;
         for excerpt in &collection.excerpts {
             if let Some(source) = self.docs.get(excerpt.source) {
-                let last = source.buf.line_of(excerpt.start) + excerpt.view_lines;
+                let last = source.buf().line_of(excerpt.start) + excerpt.view_lines;
                 largest = largest.max(last);
             }
         }
@@ -270,7 +271,7 @@ impl Editor {
             collection.excerpts.iter().any(|excerpt| {
                 self.docs
                     .get(excerpt.source)
-                    .is_some_and(|source| source.buf.is_dirty())
+                    .is_some_and(|source| source.buf().is_dirty())
             })
         })
     }
@@ -285,7 +286,7 @@ impl Editor {
         let Some(collection) = self.collections.get(&document) else {
             return Some((
                 document,
-                view.buf.clamp_boundary(byte.min(view.buf.len_bytes())),
+                view.buf().clamp_boundary(byte.min(view.buf().len_bytes())),
             ));
         };
         let after = collection
@@ -300,8 +301,8 @@ impl Editor {
         Some((
             excerpt.source,
             source
-                .buf
-                .clamp_boundary(offset.min(source.buf.len_bytes())),
+                .buf()
+                .clamp_boundary(offset.min(source.buf().len_bytes())),
         ))
     }
 }

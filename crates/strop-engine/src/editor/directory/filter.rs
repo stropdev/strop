@@ -89,7 +89,7 @@ impl Editor {
                     && source
                         .and_then(|source| source.draft.as_ref())
                         .is_some_and(|draft| Some(draft.id) == key.draft);
-                (!draft_reload && doc.buf.revision() != key.revision)
+                (!draft_reload && doc.buf().revision() != key.revision)
                     || source.is_none_or(|source| source.location != key.location)
             })
         {
@@ -98,7 +98,7 @@ impl Editor {
         let focused = self.current() == key.document && self.focus_epoch == key.focus;
         match completion.outcome {
             Outcome::Success(opened) => {
-                let retained = self.doc(key.document).buf.is_dirty()
+                let retained = self.doc(key.document).buf().is_dirty()
                     && self
                         .doc(key.document)
                         .directory_metadata_ref()
@@ -111,7 +111,7 @@ impl Editor {
                         });
                 if key.task == DirectoryTask::Reload && !retained {
                     if let Some(doc) = self.docs.get_mut(key.document) {
-                        doc.buf.mark_clean();
+                        doc.meta().mark_clean();
                     }
                 }
                 match self.publish_source_snapshot(key.document, opened.document) {
@@ -123,7 +123,11 @@ impl Editor {
                 }
             }
             Outcome::Failed { failure, .. } => {
-                if let Some(source) = self.doc_mut(key.document).directory_metadata_mut() {
+                if let Some(source) = self
+                    .docs
+                    .get_mut(key.document)
+                    .and_then(|doc| doc.directory_metadata_mut())
+                {
                     source.stale = Some(failure.message.clone());
                 }
                 if focused {

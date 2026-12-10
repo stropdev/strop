@@ -161,7 +161,7 @@ impl Editor {
                 let outcome = work.run(&cancel);
                 if let (Some(disk), Outcome::Success(opened)) = (disk, &outcome) {
                     let mut bytes = disk.source();
-                    let rope = opened.document.buf.text();
+                    let rope = opened.document.buf().text();
                     if bytes.len() != rope.len_bytes()
                         || !rope.chunks().all(|chunk| {
                             if cancel.is_cancelled() || !bytes.starts_with(chunk.as_bytes()) {
@@ -220,7 +220,7 @@ impl Editor {
         match intent {
             OpenIntent::SearchHit(hit) => {
                 let Some(range) =
-                    super::super::picker::checked_hit_range(self.doc(document).buf.text(), &hit)
+                    super::super::picker::checked_hit_range(self.doc(document).buf().text(), &hit)
                 else {
                     self.message = format!(
                         "{}: search hit changed; refresh Search before opening it",
@@ -276,7 +276,7 @@ impl Editor {
                 }
                 let doc = self.doc(document);
                 if self.lsp_document_location(document).as_ref() != Some(&location)
-                    || buffer.is_some_and(|b| b != (document, doc.buf.revision()))
+                    || buffer.is_some_and(|b| b != (document, doc.buf().revision()))
                 {
                     self.message = stale();
                     return;
@@ -311,7 +311,7 @@ impl Editor {
                         (column, encoding)
                     }
                 };
-                let text = doc.buf.text();
+                let text = doc.buf().text();
                 let Ok(offset) = strop_lsp::checked_byte_offset(
                     text,
                     strop_lsp::ServerPosition { line, column },
@@ -358,7 +358,7 @@ impl Editor {
             intent => {
                 self.switch_to(document);
                 if self.doc(document).directory_metadata_ref().is_some()
-                    && !self.doc(document).buf.is_dirty()
+                    && !self.doc(document).buf().is_dirty()
                 {
                     self.restore_directory_view(document);
                 } else if self.doc(document).directory_metadata_ref().is_none() {
@@ -370,8 +370,7 @@ impl Editor {
                     OpenIntent::Switch { readonly: true }
                         | OpenIntent::AtLine { readonly: true, .. }
                 ) {
-                    self.buf_mut()
-                        .set_readonly(strop_core::ReadonlyReason::Command);
+                    self.set_readonly(strop_core::ReadonlyReason::Command);
                 }
                 match intent {
                     OpenIntent::DirectoryParent { child } => {
@@ -456,8 +455,11 @@ impl Editor {
                     id
                 } else {
                     if let OpenIntent::SearchHit(hit) = &key.intent {
-                        if super::super::picker::checked_hit_range(opened.document.buf.text(), hit)
-                            .is_none()
+                        if super::super::picker::checked_hit_range(
+                            opened.document.buf().text(),
+                            hit,
+                        )
+                        .is_none()
                         {
                             self.message = format!(
                                 "{}: search hit changed; refresh Search before opening it",
@@ -507,7 +509,7 @@ impl Editor {
                     let mut document = opened.document;
                     if !takes_focus {
                         // On loan until the user takes it (0101 §6.1).
-                        document.loan = Some(document.buf.revision());
+                        document.loan = Some(document.buf().revision());
                     }
                     let admitted = self.docs.try_insert(document);
                     let Ok(id) = admitted else {
