@@ -64,12 +64,6 @@ pub fn git(job: &GitJob) {
 pub fn io(event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
     record_with(EventKind::JobFinished, || match event {
-        IoEvent::WorkspaceDeclarations {
-            request,
-            outcome: value,
-        } => {
-            json!({"service":"io","result":"workspace-declarations","request":request,"outcome":outcome(value)})
-        }
         IoEvent::Open(value) => completion("io", "open", value),
         IoEvent::Save(value) => completion("io", "save", value),
         IoEvent::NotifyReload(value) => completion("io", "notify-reload", value),
