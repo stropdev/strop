@@ -1,6 +1,7 @@
-use super::{picker_split, CellRect, PreparedPicker, ViewGeometry};
 use crate::editor::Editor;
 use strop_core::Buffer;
+use strop_paint::geometry::{picker_split, PreparedPicker};
+use strop_paint::{CellRect, ViewGeometry};
 use strop_picker::{Item, Kind, Payload};
 
 fn prepare(editor: &mut Editor, columns: u16, rows: u16) -> PreparedPicker {

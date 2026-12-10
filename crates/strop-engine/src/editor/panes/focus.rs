@@ -3,8 +3,8 @@
 //! current one on that side, at the cursor's row or column, and stop at the
 //! edge (vim's `win_horz_neighbor` / `win_vert_neighbor`).
 
-use crate::editor::prepare::CellRect;
 use crate::editor::Editor;
+use strop_paint::CellRect;
 
 use super::layout;
 

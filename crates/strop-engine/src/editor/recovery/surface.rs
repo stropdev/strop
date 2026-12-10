@@ -6,12 +6,13 @@
 //! re-grants remote authority; saving the draft goes through the existing
 //! source-admission/conflict paths.
 
-use super::offer::{captured_len, Choice, Inherited, Offer, RecoveryOffer};
+use super::offer::{captured_len, Choice, Inherited, Offer};
 use super::record::{DraftOrigin, DraftRecord, Snapshot};
 use super::{Editor, SurfaceIntent};
 use crate::editor::Document;
 use std::fmt::Write;
 use strop_core::Buffer;
+use strop_paint::RecoveryOffer;
 
 /// One row's recovery state: the source comparison the plan requires.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -220,7 +220,7 @@ fn the_tab_line_takes_the_top_row_from_the_panes() {
 /// The row paints from a `TabLine` alone: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_engine::editor::paint_view::{TabEntry, TabLine};
+    use strop_paint::{TabEntry, TabLine};
     let entry = |number, name: &str| TabEntry {
         number,
         name: name.to_owned(),

@@ -95,17 +95,6 @@ impl Choice {
     }
 }
 
-/// What the frontend paints on the offer card.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryOffer {
-    pub path: String,
-    pub revision: u64,
-    pub bytes: u64,
-    pub captured_ms: u64,
-    /// The file changed on disk after the draft was checkpointed.
-    pub source_changed: bool,
-}
-
 pub(crate) fn captured_len(record: &DraftRecord) -> u64 {
     match record.snapshot {
         Snapshot::Captured { text_len } => text_len,

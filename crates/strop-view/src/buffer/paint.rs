@@ -19,7 +19,7 @@ use crate::block::gutter::Cells;
 
 use strop_core::id::DisplayColumn;
 use strop_core::layout::{clip, printable_grapheme, RopeGraphemes};
-use strop_engine::editor::prepare::NUMBER_GAP;
+use strop_paint::geometry::NUMBER_GAP;
 
 /// Text a row assembles before it is laid out (a margin's cell, the
 /// joined decoration of a surface row), with the style of each run as

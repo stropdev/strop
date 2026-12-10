@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -10,8 +10,8 @@ repository = "https://github.com/stropdev/strop"
 homepage = "https://strop.dev"
 
 # Layer order, earliest first: a crate may use crates in its own or an earlier
-# layer, never a later one. `view` holds `strop-view` (#478); `server` is
-# reserved for the planned `strop-server` (#479).
+# layer, never a later one. `view` holds `strop-view` (#478) and `server`
+# holds `strop-server` (#479).
 [workspace.metadata.tauten]
 layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
 
@@ -19,18 +19,18 @@ layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", 
 # `clean` has no tauten baseline entry in a blocking rule family and can't
 # leave the list; crates join in `order` (foundation RFC, "The gate").
 # `presentation` crates may use only the workspace crates in `edge_deps`;
-# strop-editor joins after strop-server exists (#479).
+# strop-editor joins when its startup code moves out of it.
 [workspace.metadata.strop.gate]
 order = [
     "strop-kernel", "strop-bridge",
     "strop-grammar", "strop-workspace", "strop-syntax",
-    "strop-view",
+    "strop-paint", "strop-view",
     "strop-core", "strop-trace",
     "strop-engine",
     "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
-clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-view"]
+clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-paint", "strop-view", "strop-server"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
 

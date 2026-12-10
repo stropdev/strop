@@ -37,9 +37,9 @@ impl Clipboard {
         }
     }
     fn state(&self) -> io::Result<MutexGuard<'_, State>> {
-        self.state
-            .lock()
-            .map_err(|_| io::Error::other("bridge clipboard state poisoned"))
+        self.state.lock().map_err(|poisoned| {
+            io::Error::other(format!("bridge clipboard state poisoned: {poisoned}"))
+        })
     }
     pub fn take_request(&self) -> io::Result<Option<u64>> {
         Ok(self
