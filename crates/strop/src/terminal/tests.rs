@@ -32,7 +32,12 @@ fn a_single_turn_flushes_release_yank_and_capture_in_order() {
 /// reports it on the restored terminal and exits non-zero.
 #[test]
 fn a_tape_failure_in_the_frame_step_ends_the_loop_with_that_error() {
-    let editor = crate::editor::test_support::remote::io_editor("abc\n");
+    let mut editor = crate::editor::test_support::remote::io_editor("abc\n");
+    // Going live would start the filesystem watcher on its own thread, and its wake lands in
+    // the first turn whenever that thread gets to run: taken after the tape finished it fails
+    // that turn, before any frame, and this test is about the frame step. A session that is
+    // already shutting down starts no watcher.
+    editor.begin_shutdown().unwrap();
     editor.tape().finish().unwrap();
     let (mut session, _input) = Session::live(editor);
     let host = session.host_outputs();
