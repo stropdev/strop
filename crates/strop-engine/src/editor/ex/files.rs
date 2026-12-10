@@ -115,9 +115,7 @@ pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 /// `:view [file]`: edit readonly — no argument marks this buffer.
 pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if call.arg.is_empty() {
-        editor
-            .buf_mut()
-            .set_readonly(strop_core::ReadonlyReason::Command);
+        editor.set_readonly(strop_core::ReadonlyReason::Command);
         editor.message = "readonly".into();
     } else {
         editor.request_user_open(call.arg, OpenIntent::Switch { readonly: true });
@@ -139,7 +137,7 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
             {
                 return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
             }
-            editor.buf_mut().clear_readonly();
+            editor.clear_readonly();
             editor.message = "writable".into();
         }
         "mouse=" => {

@@ -292,6 +292,37 @@ impl Editor {
             .expect("invariant: current document is live")
     }
 
+    /// The current buffer's flags (readonly, dirty): state about the text,
+    /// not the text. A change of the text goes through `transact`.
+    fn current_buffer_flags(&mut self) -> Option<&mut Buffer> {
+        let current = self.current();
+        self.docs.get_mut(current).map(|document| &mut document.buf)
+    }
+
+    pub(crate) fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.set_readonly(reason);
+        }
+    }
+
+    pub(crate) fn clear_readonly(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.clear_readonly();
+        }
+    }
+
+    pub(crate) fn mark_dirty(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.mark_dirty();
+        }
+    }
+
+    pub(crate) fn mark_modified(&mut self) {
+        if let Some(buf) = self.current_buffer_flags() {
+            buf.mark_modified();
+        }
+    }
+
     pub(crate) fn cur_mut(&mut self) -> super::transact::DocumentEdit<'_> {
         self.doc_mut(self.current())
     }
