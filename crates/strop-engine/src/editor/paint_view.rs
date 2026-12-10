@@ -5,7 +5,9 @@
 
 use super::{tabs, Editor};
 
+mod cmdline;
 mod status;
+pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
 pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
 
 /// Everything painted from a value rather than from the `Editor`.
@@ -16,6 +18,8 @@ pub struct View {
     /// The modeline; `None` when there is no pane or the command line has
     /// the row.
     pub status: Option<StatusLine>,
+    /// The command line, while one is open; it has the bottom row.
+    pub cmdline: Option<CmdlineView>,
 }
 
 /// The tab pages as the row shows them.
@@ -41,6 +45,7 @@ impl View {
         Self {
             tab_line: tab_line(editor),
             status: status_line(editor),
+            cmdline: cmdline_view(editor),
         }
     }
 }
