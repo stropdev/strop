@@ -104,7 +104,7 @@ const RATIO_FLOOR: f64 = 0.05;
 fn record_and_compare() -> io::Result<()> {
     let all = RECORD
         .lock()
-        .map_err(|_| io::Error::other("record poisoned"))?;
+        .map_err(|error| io::Error::other(format!("record poisoned: {error}")))?;
     if let Some(path) = std::env::var_os("STROP_BENCH_RECORD") {
         // One invocation per scenario: keep what the others recorded.
         let mut ops: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&path)
