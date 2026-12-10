@@ -548,3 +548,6 @@ pub(crate) fn check_cancel(cancel: Option<&AtomicBool>) -> Result<(), QueryError
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod motions_golden;

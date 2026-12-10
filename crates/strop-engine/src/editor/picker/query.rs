@@ -1,5 +1,6 @@
 //! Shared query evaluation, scoped source requests and manual query suggestions.
 use super::*;
+use crate::effect::{Class, Scope};
 use std::sync::Arc;
 use strop_picker::query::SearchQuery;
 
@@ -139,8 +140,8 @@ impl Editor {
             }
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -210,8 +211,8 @@ impl Editor {
         else {
             return;
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -265,6 +266,12 @@ impl Editor {
                         .into(),
                 );
                 glue.ws_syntax_len = Some(0);
+                // nothing will run for this ticket: it ends here
+                self.scheduler.table.end(
+                    request,
+                    &strop_core::worker::Outcome::<()>::Success(()),
+                    |_| true,
+                );
                 return;
             }
         }
@@ -481,8 +488,8 @@ impl Editor {
             }
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self.scheduler.issue(Scope::Session, Class::Read) {
+            Ok(issued) => issued.id,
             Err(error) => {
                 // no identity: settle as not streaming; the next
                 // keystroke retries with a fresh allocation

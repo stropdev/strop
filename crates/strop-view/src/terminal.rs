@@ -1,11 +1,9 @@
-use crate::editor::Editor;
 use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style},
     widgets::Paragraph,
     Frame,
 };
-use strop_core::id::DocumentId;
 use strop_terminal::model::{Color as TerminalColor, Palette, Rgb, Style as TerminalStyle};
 
 fn rgb(value: Rgb) -> Color {
@@ -48,15 +46,14 @@ pub(super) fn style(value: TerminalStyle, palette: &Palette) -> Style {
 }
 
 pub(super) fn render(
-    editor: &Editor,
+    terminal: Option<&std::sync::Arc<strop_terminal::model::Frame>>,
     t: &super::style::Tokens,
     output: &mut Frame,
     area: Rect,
-    document: DocumentId,
     active: bool,
     cursor: &mut Option<(u16, u16)>,
 ) {
-    let Some(frame) = editor.terminal_frame(document) else {
+    let Some(frame) = terminal else {
         output.render_widget(
             Paragraph::new("terminal starting").style(Style::default().fg(t.muted).bg(t.base)),
             area,

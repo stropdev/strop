@@ -30,12 +30,19 @@ for lane in "$@"; do
         differential)
             test_env cargo test --locked -p strop-editor --test differential
             ;;
-        # Both in one job (CI): the second command reuses the first's build of
-        # the differential test binary, which a separate job compiled again
-        # from its own cache.
+        # Both in one job (CI), one build, the two runs overlapped. A separate
+        # job compiled the differential test binary again from its own cache
+        # and, with the account's concurrent-job limit, queued behind the rest.
+        # The differential mostly waits on Neovim, so it overlaps with the unit
+        # tests without taking cores from them.
         unit-differential)
-            test_env cargo test --locked --workspace -- --skip differential_vs_nvim
-            test_env cargo test --locked -p strop-editor --test differential
+            test_env cargo test --locked --workspace --no-run
+            test_env cargo test --locked -p strop-editor --test differential &
+            differential=$!
+            status=0
+            test_env cargo test --locked --workspace -- --skip differential_vs_nvim || status=1
+            wait "$differential" || status=1
+            [ "$status" -eq 0 ] || exit 1
             ;;
         loom)
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"

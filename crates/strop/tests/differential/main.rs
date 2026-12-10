@@ -46,6 +46,7 @@ mod ex;
 mod generated;
 mod hand;
 mod keys;
+mod sweep;
 mod tabs;
 mod widths;
 mod windows;
@@ -105,6 +106,7 @@ fn corpus() -> Vec<Run> {
     runs.extend(windows::cases());
     runs.extend(tabs::cases());
     runs.extend(widths::cases());
+    runs.extend(sweep::cases());
     runs
 }
 
@@ -245,9 +247,9 @@ fn nvim_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resul
         .arg("fixture.txt");
     hermetic(&mut command, dir);
     let out = command.output().expect("nvim runs");
-    let dumped = std::fs::read_to_string(dir.join("dump.txt")).map_err(|_| {
+    let dumped = std::fs::read_to_string(dir.join("dump.txt")).map_err(|error| {
         format!(
-            "no dump (status {}): {}",
+            "no dump ({error}; status {}): {}",
             out.status,
             String::from_utf8_lossy(&out.stderr)
         )
@@ -561,6 +563,15 @@ fn differential_vs_nvim() {
         // family with no diverging case left, must be delisted.
         for (cases, _) in divergences::KNOWN {
             for case in *cases {
+                // the offset sweep runs a sample in the pull-request lane: a
+                // listed case that was not run is not judged there
+                let ran = match case.strip_suffix('*') {
+                    Some(prefix) => runs.iter().any(|run| run.name.starts_with(prefix)),
+                    None => runs.iter().any(|run| run.name == *case),
+                };
+                if !ran {
+                    continue;
+                }
                 let still = match case.strip_suffix('*') {
                     Some(prefix) => explained.iter().any(|name| name.starts_with(prefix)),
                     None => explained.contains(case),
