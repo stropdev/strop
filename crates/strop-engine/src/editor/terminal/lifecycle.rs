@@ -8,6 +8,17 @@ use strop_terminal::{
 };
 
 impl Editor {
+    /// The installed host, for a replacement editor to carry over.
+    pub fn terminal_host(&self) -> std::sync::Arc<dyn strop_terminal::port::Host> {
+        self.terminals.host.clone()
+    }
+
+    /// Install the host sessions start on: the presentation passes the I/O
+    /// crate's. Without one, every terminal refuses to start.
+    pub fn set_terminal_host(&mut self, host: std::sync::Arc<dyn strop_terminal::port::Host>) {
+        self.terminals.host = host;
+    }
+
     /// Let each existing service update its native defaults to `theme` and
     /// publish through the ordinary replay-owned mailbox.
     pub(crate) fn set_terminal_themes(
@@ -591,18 +602,5 @@ impl RemoteShell for SshShell {
             ssh.get_program().to_os_string(),
             ssh.get_args().map(std::ffi::OsStr::to_os_string).collect(),
         )
-    }
-}
-
-impl Editor {
-    /// The installed host, for a replacement editor to carry over.
-    pub fn terminal_host(&self) -> std::sync::Arc<dyn strop_terminal::port::Host> {
-        self.terminals.host.clone()
-    }
-
-    /// Install the host sessions start on: the presentation passes the I/O
-    /// crate's. Without one, every terminal refuses to start.
-    pub fn set_terminal_host(&mut self, host: std::sync::Arc<dyn strop_terminal::port::Host>) {
-        self.terminals.host = host;
     }
 }
