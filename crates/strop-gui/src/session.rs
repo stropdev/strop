@@ -7,7 +7,7 @@ use std::{
     sync::mpsc,
     thread,
 };
-use strop_bridge::{codec, Client, ClipboardError, Frame, Server, PROTOCOL};
+use strop_bridge::{Client, ClipboardError, Frame, PROTOCOL, Server, codec};
 
 pub enum Update {
     Frame(Frame),
@@ -61,7 +61,7 @@ fn run(
     let status = child.wait().map_err(|e| e.to_string())?;
     let tail = tail
         .join()
-        .map_err(|error| format!("WSL stderr reader stopped: {error}"))?
+        .map_err(|_panic| "WSL stderr reader stopped")?
         .map_err(|e| e.to_string())?;
     if result.is_err() || !status.success() {
         return Err(format!(
