@@ -244,14 +244,3 @@ impl Tokens {
         Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
     }
 }
-
-/// Linear RGB ramp for the cursor fade (0064 §2). Every token is RGB, so
-/// the interpolation is total.
-pub(crate) fn fade_mix(from: Color, to: Color, pct: u8) -> Color {
-    let (Color::Rgb(fr, fg, fb), Color::Rgb(tr, tg, tb)) = (from, to) else {
-        return to;
-    };
-    let mix =
-        |a: u8, b: u8| (i32::from(a) + (i32::from(b) - i32::from(a)) * i32::from(pct) / 100) as u8;
-    Color::Rgb(mix(fr, tr), mix(fg, tg), mix(fb, tb))
-}

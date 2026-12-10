@@ -1,0 +1,11 @@
+# A delete, its undo and its redo.
+#! file file "one\ntwo\nthree\n"
+#! open file
+#! expect "three"
+resize 120 30
+keys dd
+frame
+keys u
+frame
+keys <C-r>
+frame

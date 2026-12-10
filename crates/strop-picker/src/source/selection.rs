@@ -24,9 +24,9 @@ use crate::query::FileSelectionPlan;
 /// Session/workspace visibility defaults (query qualifiers override).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectionPolicy {
-    /// Show unignored dotfiles/dotfolders (config `search_show_hidden`).
+    /// Show unignored dotfiles/dotfolders.
     pub hidden: bool,
-    /// Respect .gitignore/.ignore/.rgignore (`search_respect_ignore`).
+    /// Respect .gitignore/.ignore/.rgignore.
     pub respect_ignore: bool,
 }
 
