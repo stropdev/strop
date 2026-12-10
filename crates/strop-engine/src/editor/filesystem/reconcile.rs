@@ -217,6 +217,10 @@ impl Editor {
                             .as_ref()
                             .and_then(|value| value.modified)
                             .and_then(system_time)
+                            .map(|modified| strop_core::DiskStamp {
+                                modified,
+                                object: None,
+                            })
                     } else {
                         None
                     };

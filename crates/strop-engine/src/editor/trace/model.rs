@@ -9,14 +9,14 @@ use serde::{Deserialize, Serialize};
 use strop_core::id::{BufferRevision, DocumentId};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Document {
+pub(crate) struct Document {
     pub id: DocumentId,
     pub revision: BufferRevision,
     pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Edit {
+pub(crate) struct Edit {
     pub start: usize,
     pub end: usize,
     pub text: String,
@@ -25,13 +25,13 @@ pub struct Edit {
 /// Batch coordinate system: pre-edit (one atomic ChangeSet) or sequential
 /// (undo/redo/system execution order).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum Geometry {
+pub(crate) enum Geometry {
     PreEdit,
     Sequential,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Request {
+pub(crate) enum Request {
     Worker(u64),
     Lsp { server: u64, request: u64 },
 }
@@ -39,14 +39,14 @@ pub enum Request {
 /// The owner a request was admitted under: the document/revision it must
 /// still match at delivery, plus an opaque scope discriminator.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Owner {
+pub(crate) struct Owner {
     pub document: Option<DocumentId>,
     pub revision: Option<BufferRevision>,
     pub scope: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum Event {
+pub(crate) enum Event {
     Open(Document),
     Close {
         document: DocumentId,
@@ -84,7 +84,7 @@ pub enum Event {
 }
 
 #[derive(Default)]
-pub struct Model {
+pub(crate) struct Model {
     docs: BTreeMap<DocumentId, Document>,
     seen: BTreeSet<DocumentId>,
     pending: BTreeMap<Request, Owner>,
@@ -106,7 +106,11 @@ fn range(text: &str, edit: &Edit) -> Result<(), String> {
 /// replacements and applies them back-to-front, rejecting any equal-start
 /// pair (duplicate insertions conflict); end==next-start ranges are
 /// adjacent and valid.
-pub fn apply_text(before: &str, geometry: Geometry, edits: &[Edit]) -> Result<String, String> {
+pub(crate) fn apply_text(
+    before: &str,
+    geometry: Geometry,
+    edits: &[Edit],
+) -> Result<String, String> {
     let mut result = before.to_owned();
     match geometry {
         Geometry::Sequential => {
@@ -146,7 +150,7 @@ impl Model {
         Ok(())
     }
 
-    pub fn step(&mut self, event: Event) -> Result<(), String> {
+    pub(crate) fn step(&mut self, event: Event) -> Result<(), String> {
         match event {
             Event::Open(doc) => {
                 if !self.seen.insert(doc.id) {
@@ -188,7 +192,10 @@ impl Model {
                 };
                 let expected_revision = base
                     .get()
-                    .checked_add(u64::try_from(count).map_err(|_| "edit count overflow")?)
+                    .checked_add(
+                        u64::try_from(count)
+                            .map_err(|error| format!("edit count overflow: {error}"))?,
+                    )
                     .ok_or("revision overflow")?;
                 if next.get() != expected_revision {
                     return Err("publication revision disagrees with journal".into());

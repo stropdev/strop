@@ -145,10 +145,6 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                     trace_path = Some("strop-log.jsonl".into());
                     continue;
                 }
-                "--log-file" => {
-                    trace_path = Some(args.next().ok_or("--log-file requires a path")?.into());
-                    continue;
-                }
                 "--log-content" => {
                     content = ContentPolicy::Full;
                     continue;
@@ -172,26 +168,6 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                         args.next();
                     }
                     command = Some(Command::Update { check_only });
-                    continue;
-                }
-                "remote"
-                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
-                {
-                    let url = args.next().ok_or(
-                        "remote expects an ssh:// URL: ssh://[user@]host[:port]/absolute/path[:LINE]",
-                    )?;
-                    let file =
-                        FileLocation::parse(url, positional).map_err(|error| error.to_string())?;
-                    match file.path {
-                        crate::files::FileTarget::Remote(_) => {
-                            operand = Some(file);
-                        }
-                        _ => {
-                            return Err(
-                                "remote expects an ssh:// URL: ssh://[user@]host[:port]/absolute/path[:LINE]".into(),
-                            )
-                        }
-                    }
                     continue;
                 }
                 "headless" if command.is_none() && !headless && replay.is_none() => {
@@ -238,10 +214,6 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                 }
                 "compat" if command.is_none() && !headless && replay.is_none() => {
                     command = Some(Command::Compat);
-                    continue;
-                }
-                "help" if command.is_none() && !headless && replay.is_none() => {
-                    command = Some(Command::Help);
                     continue;
                 }
                 _ => {}
@@ -377,7 +349,7 @@ mod tests {
 
     #[test]
     fn subcommands_map_to_their_commands() {
-        assert!(matches!(parse(&["help"]).unwrap().command, Command::Help));
+        assert!(matches!(parse(&["--help"]).unwrap().command, Command::Help));
         assert!(matches!(
             parse(&["compat"]).unwrap().command,
             Command::Compat
@@ -413,12 +385,12 @@ mod tests {
     }
 
     #[test]
-    fn remote_subcommand_requires_an_ssh_url() {
-        for form in [
-            vec!["remote", "ssh://tnawara@123.space:4343/etc/conf"],
-            vec!["remote", "ssh://tnawara@123.space:4343/etc/conf:99"],
+    fn an_ssh_url_is_an_ordinary_operand() {
+        for url in [
+            "ssh://tnawara@123.space:4343/etc/conf",
+            "ssh://tnawara@123.space:4343/etc/conf:99",
         ] {
-            let options = parse(&form).unwrap();
+            let options = parse(&[url]).unwrap();
             assert!(
                 matches!(
                     options.command,
@@ -430,15 +402,7 @@ mod tests {
                         Some(crate::files::FileTarget::Remote(_))
                     )
                 ),
-                "{form:?}"
-            );
-        }
-        for form in [vec!["remote"], vec!["remote", "/tmp/x"]] {
-            assert!(
-                parse(&form)
-                    .unwrap_err()
-                    .contains("remote expects an ssh:// URL"),
-                "{form:?}"
+                "{url}"
             );
         }
     }
@@ -476,7 +440,7 @@ mod tests {
             &["file.txt", "compat"][..],
             &["compat", "file.txt"],
             &["config", "file.txt"],
-            &["help", "-"],
+            &["--help", "-"],
             &["--version", "--", "file.txt"],
         ] {
             assert!(parse(args).is_err(), "{args:?}");

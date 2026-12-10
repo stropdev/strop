@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "generated_by": "cargo tauten persisted",
+  "entries": [
+    {
+      "name": "session",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/session.rs::BufferState": "dcdacf55bcd1915e",
+        "item:crates/strop-engine/src/session.rs::HistoryState": "cbdd41cce260876e",
+        "item:crates/strop-engine/src/session.rs::JumpListState": "cb1f31867e2d843c",
+        "item:crates/strop-engine/src/session.rs::JumpState": "f4142c887d7e27a2",
+        "item:crates/strop-engine/src/session.rs::Session": "656315792650897d"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "6040a8f1591b5d15"
+        }
+      ]
+    },
+    {
+      "name": "trust",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/files.rs": "2c2613e1ddf903d3",
+        "item:crates/strop-engine/src/session/trust.rs::Stored": "6db190c6a0758eca"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "cc8c8c7e2af88269"
+        }
+      ]
+    },
+    {
+      "name": "recent-files",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/editor/picker/recent.rs::Entry": "c501cce4cf673d7c",
+        "item:crates/strop-engine/src/editor/picker/recent.rs::RecentFiles": "3959998e65c0a2dd",
+        "item:crates/strop-engine/src/session/recent.rs::Stored": "e3c849d6a9de2a6c"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "76aa4f5ad4a045ac"
+        }
+      ]
+    },
+    {
+      "name": "remote-destinations",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/session/remotes.rs::Stored": "06ea4c625d9c12b8"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "41cca160efdccaa9"
+        }
+      ]
+    },
+    {
+      "name": "recovery",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::Published": "8fa8fcb88b55d2cf",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord": "e6b2da4ac82d3119",
+        "item:crates/strop-engine/src/editor/recovery/store.rs::StoredCohort": "90740dd32b1dfca6"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "e2be52af54a2e766"
+        }
+      ]
+    },
+    {
+      "name": "tape",
+      "inputs": {
+        "codec:serde_json": "1.0.157",
+        "item:crates/strop-bridge/src/lib.rs::Run": "2e7b43a6b0fe9dc7",
+        "item:crates/strop-core/src/frontend_input.rs::Input": "49b948dc356a2a77",
+        "item:crates/strop-core/src/frontend_input.rs::Key": "f71f83950bb5b154",
+        "item:crates/strop-core/src/frontend_input.rs::KeyCode": "b4da2ba523243324",
+        "item:crates/strop-core/src/frontend_input.rs::KeyEvent": "fe8a93eedc948ec4",
+        "item:crates/strop-core/src/frontend_input.rs::KeyKind": "b9381fe37edd2763",
+        "item:crates/strop-core/src/frontend_input.rs::KeyState": "036af0e19e30888e",
+        "item:crates/strop-core/src/frontend_input.rs::MediaKey": "0034b92e2d113244",
+        "item:crates/strop-core/src/frontend_input.rs::ModifierKey": "a399b06637266678",
+        "item:crates/strop-core/src/frontend_input.rs::Modifiers": "f0b71a1301dec9ab",
+        "item:crates/strop-core/src/frontend_input.rs::MouseButton": "96236dd81ed224d3",
+        "item:crates/strop-core/src/frontend_input.rs::MouseEvent": "53ed31268a040046",
+        "item:crates/strop-core/src/frontend_input.rs::MouseKind": "386177cf1ef10530",
+        "item:crates/strop-core/src/frontend_input.rs::Wheel": "488c39e86b2bf1c9",
+        "item:crates/strop-engine/src/editor/events/types.rs::Completion": "0008ffeb92b7c6b3",
+        "item:crates/strop-engine/src/editor/events/types.rs::Event": "4bf400ff41907f60",
+        "item:crates/strop-engine/src/editor/events/types.rs::Notice": "1e0a1e5c61868e80",
+        "item:crates/strop-engine/src/editor/events/types.rs::Request": "7c64bce946d2dc6c",
+        "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "f935ae1d2a8c9f0b",
+        "item:crates/strop-engine/src/editor/trace/drive.rs::StartupOpen": "249a15d58ea5e7f7",
+        "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "257d343940951d2a",
+        "item:crates/strop-engine/src/editor/trace/seed.rs::Seed": "460fb211f1356d96"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "6d09e17121bbc010"
+        }
+      ]
+    }
+  ]
+}

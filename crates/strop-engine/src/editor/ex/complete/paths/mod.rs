@@ -19,10 +19,11 @@ use strop_remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
 use strop_workspace::RemoteFile;
 
 use super::super::table::ExCommand;
-use super::{rank, MenuKind, Row, Text};
+use super::{rank, Row, Text};
 use crate::editor::cmdline::Context;
 use crate::editor::document::DocumentSource;
 use crate::editor::Editor;
+use strop_paint::MenuKind;
 
 mod directory;
 mod run;
@@ -132,7 +133,7 @@ pub enum RemoteCompletionResult {
 }
 
 /// One worker delivery, ticket-stamped like every other service.
-pub type RemoteCompletionEvent = Completion<RemoteCompletionKey, RemoteCompletionResult>;
+pub(crate) type RemoteCompletionEvent = Completion<RemoteCompletionKey, RemoteCompletionResult>;
 
 /// A landed listing, refiltered as the user types in the same directory.
 #[derive(Debug, Clone)]

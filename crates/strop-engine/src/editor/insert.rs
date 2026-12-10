@@ -102,7 +102,7 @@ impl Editor {
         }
         self.record_insert_key(key);
         self.apply_indentation(&edits);
-        self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
+        self.last_insert_pos = Some((self.current(), LinePos::at(self.buf(), self.head())));
     }
 
     pub(crate) fn feed_insert(&mut self, key: Key) {
@@ -166,7 +166,7 @@ impl Editor {
             self.record_insert_key(key);
         }
         // gi remembers the insert caret; Esc leaves the final position behind.
-        self.last_insert_pos = Some(LinePos::at(self.buf(), self.head()));
+        self.last_insert_pos = Some((self.current(), LinePos::at(self.buf(), self.head())));
         if self.insert_keys.origin.is_none() {
             self.insert_keys.origin = Some(self.head());
         }

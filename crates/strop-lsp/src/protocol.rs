@@ -27,7 +27,7 @@ impl Severity {
     }
 
     /// Gutter/picker letter.
-    pub const fn char(self) -> char {
+    pub(crate) const fn char(self) -> char {
         match self {
             Self::Error => 'E',
             Self::Warning => 'W',
@@ -164,12 +164,20 @@ pub enum PositionEncoding {
 
 #[cfg(test)]
 /// Byte column → server column for one line's text.
-pub fn to_server_col(line: &str, byte_col: ByteColumn, enc: PositionEncoding) -> ServerColumn {
+pub(crate) fn to_server_col(
+    line: &str,
+    byte_col: ByteColumn,
+    enc: PositionEncoding,
+) -> ServerColumn {
     crate::to_server_col_slice(line.into(), byte_col, enc)
 }
 
 /// Server column → byte column for one line's text.
-pub fn to_byte_col(line: &str, server_col: ServerColumn, enc: PositionEncoding) -> ByteColumn {
+pub(crate) fn to_byte_col(
+    line: &str,
+    server_col: ServerColumn,
+    enc: PositionEncoding,
+) -> ByteColumn {
     crate::to_byte_col_slice(line.into(), server_col, enc)
 }
 

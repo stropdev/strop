@@ -1,0 +1,5 @@
+buffer "call(a, [b]) {x}\n\npara one\n"
+resize 40 10
+keys fbci]n<esc>
+keys wdi(
+state

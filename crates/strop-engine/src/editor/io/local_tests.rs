@@ -104,10 +104,70 @@ fn a_cancelled_read_stops_without_a_rope() {
     std::fs::write(&path, "local\n").unwrap();
     let (token, handle) = strop_core::worker::CancelToken::standalone();
     handle.cancel(strop_core::worker::CancelReason::OwnerClosed);
-    let read = crate::editor::namespace::LocalFs::default()
-        .read_rope(&token, &strop_workspace::ResourceLocation::local(path));
+    let read = crate::editor::namespace::LocalFs::default().read(
+        &token,
+        &strop_workspace::ResourceLocation::local(path),
+        strop_fs::Limits::DOCUMENT,
+    );
     assert_eq!(
         read.map(|_| ()).unwrap_err().kind,
         strop_workspace::operation::FsFailureKind::Cancelled
     );
+}
+
+#[test]
+fn a_plan_source_that_links_out_of_its_scope_is_refused() {
+    // replace planning names its sources by path under the review root;
+    // the port checks the resolved file, so a link under the root that
+    // points outside it is outside (FS-5)
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("project");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("inside.txt"), "inside\n").unwrap();
+    std::fs::write(directory.path().join("secret.txt"), "outside\n").unwrap();
+    std::os::unix::fs::symlink(directory.path().join("secret.txt"), root.join("escape.txt"))
+        .unwrap();
+    let scope = strop_workspace::ResourceLocation::local(root.clone());
+    let inside = super::open::open_scoped_file(root.join("inside.txt"), scope.clone()).unwrap();
+    assert_eq!(inside.text(), "inside\n");
+    let refused = super::open::open_scoped_file(root.join("escape.txt"), scope)
+        .err()
+        .expect("a link out of the scope is refused");
+    assert!(refused.contains("outside the scope"), "{refused}");
+}
+
+#[test]
+fn a_save_after_the_file_was_replaced_is_a_conflict_even_with_the_same_mtime() {
+    // the baseline is the observation (identity and modification time),
+    // not the modification time alone (D-026)
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let mut editor = Editor::new(Buffer::from_text(""));
+    editor.open_fixture(&path).unwrap();
+    let stamp = editor.buf().disk_stamp().unwrap();
+    assert!(
+        stamp.object.is_some(),
+        "the open recorded the object it read"
+    );
+    let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    let other = directory.path().join("other.txt");
+    std::fs::write(&other, "two\n").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&other)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    std::fs::rename(&other, &path).unwrap();
+    editor.feed_text("ix");
+    editor.feed(strop_core::frontend_input::Key::Esc);
+    editor.feed_text(":w\r");
+    let _ = editor.wait_io();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "two\n",
+        "the replaced file is not overwritten"
+    );
+    assert!(editor.buf().is_dirty());
 }

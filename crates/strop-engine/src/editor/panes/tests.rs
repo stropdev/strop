@@ -44,17 +44,17 @@ fn split_with_path_opens_other_file() {
 }
 
 #[test]
-fn space_w_splits_focuses_and_numbers() {
+fn space_w_focuses_panes_by_number() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
-    e.feed_text(" wv");
+    e.feed_text(":vs<cr>");
     assert_eq!(e.panes.len(), 2);
     assert_eq!(outline(&e), r#"["row",[1,2]]"#);
-    e.feed_text(" w-");
+    e.feed_text(":sp<cr>");
     assert_eq!(e.panes.len(), 3);
     assert_eq!(
         outline(&e),
         r#"["row",[1,["col",[2,3]]]]"#,
-        "- splits pane 2 only"
+        ":sp splits pane 2 only"
     );
     e.feed_text(" w1");
     assert_eq!(e.active_pane(), 0);
@@ -64,7 +64,7 @@ fn space_w_splits_focuses_and_numbers() {
     e.feed_text(" w9");
     assert_eq!(e.active_pane(), 2);
     assert_eq!(e.message(), "no pane 9");
-    e.feed_text(" wq");
+    e.feed_text(":q<cr>");
     assert_eq!(e.panes.len(), 2);
 }
 

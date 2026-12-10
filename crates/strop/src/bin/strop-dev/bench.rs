@@ -5,12 +5,16 @@
 //! Most scenarios are measurement, not assertion — wall clock varies by
 //! machine; they are the surface any perf claim re-runs and diffs. The
 //! budgeted scenarios fail past their budgets: `find` and `search`
-//! (0093 §7), `symbols` (0099 §7), `history` (0101 §5.1), and from the
+//! (0093 §7), `symbols` (0099 §7), and from the
 //! measured-performance plan (2026-11-28) the in-buffer search of
 //! `nav_100k`, `search_500mb` and `search_pathological` (D4), the open
 //! peak of `open_100mb` (D7), `indent` (D2), `status` (D6), `hunks`
 //! (#315), and `frame` and `input_frame` (D3). Local release
-//! qualification runs those.
+//! qualification runs those. The frame budgets are on the 95th percentile;
+//! every scenario prints p50, p95, p99 and max. `bridge`, `paste` and
+//! `cold_start` drive the shipped `strop` over `--ui-stdio` (#519), and
+//! `STROP_BENCH_RECORD` / `STROP_BENCH_PREVIOUS` write and compare the
+//! numbers against the previous release on the same host.
 //!
 //! Two scenario families:
 //! - Buffer scenarios drive `Editor::feed` + `strop_view::frame_string`
@@ -24,9 +28,10 @@
 
 mod cmdline;
 mod completion;
+mod felt;
 mod find;
 mod frame;
-mod history;
+mod git;
 mod hunks;
 mod indent;
 mod open_file;
@@ -42,11 +47,12 @@ use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_core::Buffer;
 
-use crate::editor::events::{Event, EventSender, RecvTimeoutError, Request};
-use crate::editor::frontend::{Delivery, Driver, HostOutputs, Step, Stepped};
+use crate::editor::events::{Event, EventSender, Request};
+use crate::editor::frontend::HostOutputs;
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
+use strop_server::{Delivery, Session, Step, Turn, WaitError};
 
 /// Settle budgets are backstops, not timing: a settle that outlives
 /// them is a hung worker, surfaced as an error — never a sleep.
@@ -63,6 +69,81 @@ fn gen_source(lines: usize) -> String {
         ));
     }
     s
+}
+
+/// Every reported op's p50 and p95 in milliseconds, for the release record
+/// and the comparison with the previous release (#519 e).
+static RECORD: std::sync::Mutex<Vec<(String, f64, f64)>> = std::sync::Mutex::new(Vec::new());
+
+fn record(op: &Op) {
+    let Ok(mut all) = RECORD.lock() else { return };
+    let seen = all
+        .iter()
+        .filter(|(name, ..)| name.split('#').next() == Some(op.name))
+        .count();
+    let name = if seen == 0 {
+        op.name.to_string()
+    } else {
+        format!("{}#{}", op.name, seen + 1)
+    };
+    all.push((name, op.pct(50), op.pct(95)));
+}
+
+/// How much slower than the previous release, on this host, is over budget.
+const RATIO: f64 = 1.5;
+
+/// The input-to-frame budget (D3), on the 95th percentile.
+const INPUT_FRAME: Duration = Duration::from_micros(1_500);
+/// Below this a difference is noise, not a regression (ms).
+const RATIO_FLOOR: f64 = 0.05;
+
+/// `STROP_BENCH_RECORD=file` writes this run's numbers; `STROP_BENCH_PREVIOUS=file`
+/// (the previous release's record from the same host) turns each into a
+/// budget of `RATIO` times its p95. The previous run is measured, so the
+/// budget moves with the host instead of being a fixed number of microseconds.
+fn record_and_compare() -> io::Result<()> {
+    let all = RECORD
+        .lock()
+        .map_err(|error| io::Error::other(format!("record poisoned: {error}")))?;
+    if let Some(path) = std::env::var_os("STROP_BENCH_RECORD") {
+        // One invocation per scenario: keep what the others recorded.
+        let mut ops: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value["ops"].as_object().cloned())
+            .unwrap_or_default();
+        ops.extend(
+            all.iter().map(|(name, p50, p95)| {
+                (name.clone(), serde_json::json!({"p50": p50, "p95": p95}))
+            }),
+        );
+        let body = serde_json::to_string_pretty(&serde_json::json!({ "ops": ops }))
+            .map_err(io::Error::other)?;
+        std::fs::write(path, body + "\n")?;
+    }
+    let Some(path) = std::env::var_os("STROP_BENCH_PREVIOUS").filter(|path| !path.is_empty())
+    else {
+        return Ok(());
+    };
+    let previous: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path)?).map_err(io::Error::other)?;
+    let mut over = Vec::new();
+    for (name, _, p95) in all.iter() {
+        let Some(before) = previous["ops"][name.as_str()]["p95"].as_f64() else {
+            continue;
+        };
+        let limit = (before * RATIO).max(before + RATIO_FLOOR);
+        if *p95 > limit {
+            over.push(format!(
+                "{name} p95 {p95:.3} ms is over its {limit:.3} ms budget ({RATIO}x the previous release's {before:.3} ms)"
+            ));
+        }
+    }
+    if over.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(over.join("\n")))
+    }
 }
 
 /// One measured op: name + collected samples.
@@ -100,6 +181,7 @@ impl Op {
     }
 
     fn report(&self) {
+        record(self);
         println!(
             "  {:<14} n={:<4} p50={:>8.2} p95={:>8.2} p99={:>8.2} max={:>8.2} ms",
             self.name,
@@ -148,39 +230,39 @@ impl Drop for Fixture {
 /// barrier. Stress scenarios measure the production engine/render
 /// path, not a parallel reimplementation.
 struct Drive {
-    editor: Editor,
+    session: Session,
     terminal: Terminal<TestBackend>,
-    driver: Driver,
-    delivery: Delivery,
     sender: EventSender,
     /// A full repaint the engine asked for and no frame has honoured yet.
     repaint: bool,
-    painter: strop_view::Painter,
 }
 
 impl Drive {
     fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
         editor.set_session_policy(crate::session::SessionPolicy::Disabled);
-        let (tx, events) = crate::editor::events::channel();
-        editor.connect_events(tx.clone());
+        let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
         let mut drive = Self {
-            editor,
+            session,
             terminal: Terminal::new(TestBackend::new(cols, rows))?,
-            driver: Driver::new(events, None),
-            delivery: Delivery::ReducerOnly,
-            sender: tx,
+            sender,
             repaint: false,
-            painter: strop_view::Painter::new(),
         };
         drive.draw()?;
         Ok(drive)
     }
 
+    fn editor(&self) -> &Editor {
+        self.session.editor()
+    }
+
+    fn editor_mut(&mut self) -> &mut Editor {
+        self.session.editor_mut()
+    }
+
     /// One external event through the shared handler, then a
     /// fairness-bounded turn and a frame — the headless `input` step.
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
-        let event = event.into();
-        let host = self.delivery.apply(&mut self.editor, event)?;
+        let host = self.session.apply_event(event)?;
         self.note(host);
         self.drain()?;
         self.draw()
@@ -193,18 +275,14 @@ impl Drive {
     /// One fairness-bounded turn of queued events (EVENTS_PER_TURN /
     /// TURN_BUDGET, as the live loop and the headless drain apply them).
     fn drain(&mut self) -> io::Result<()> {
-        let mut turn = self.driver.turn(Instant::now(), self.delivery);
         loop {
-            let Stepped { step, host } = turn.step(&mut self.editor, Instant::now())?;
+            let Turn { step, host } = self.session.turn(Instant::now())?;
             self.repaint |= host.repaint;
             if step != Step::Applied {
                 break;
             }
         }
-        if let Some(host) = self
-            .driver
-            .completion_wake(&mut self.editor, self.delivery)?
-        {
+        if let Some(host) = self.session.completion_wake()? {
             self.note(host);
         }
         Ok(())
@@ -215,15 +293,13 @@ impl Drive {
     }
 
     fn draw(&mut self) -> io::Result<()> {
-        let host = self.editor.host_outputs();
+        let host = self.session.host_outputs();
         self.repaint |= host.repaint;
-        if !host.quit && self.editor.has_documents() {
+        if !host.quit && self.session.editor().has_documents() {
             if std::mem::take(&mut self.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal.draw(|frame| {
-                crate::frame_capture::draw(&mut self.editor, &mut self.painter, frame, false);
-            })?;
+            strop_server::paint(&mut self.terminal, |frame| self.session.draw(frame, false))?;
         }
         Ok(())
     }
@@ -231,13 +307,22 @@ impl Drive {
     /// Pump until the editor reports no outstanding finite work — the
     /// headless `wait jobs` barrier.
     fn settle(&mut self, budget: Duration) -> io::Result<()> {
-        self.wait_until(budget, |editor| !editor.async_pending())
+        self.wait_session(budget, |session| !session.pending())
+    }
+
+    /// [`Drive::wait_session`] on the editor's state alone.
+    fn wait_until(&mut self, budget: Duration, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
+        self.wait_session(budget, |session| done(session.editor()))
     }
 
     /// Pump events, drawing between turns, until `done` observes the
     /// editor state or the budget runs out. Parking uses the channel's
     /// owner wake, never a poll sleep.
-    fn wait_until(&mut self, budget: Duration, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
+    fn wait_session(
+        &mut self,
+        budget: Duration,
+        done: impl Fn(&Session) -> bool,
+    ) -> io::Result<()> {
         let deadline = Instant::now().checked_add(budget).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -247,7 +332,7 @@ impl Drive {
         loop {
             self.drain()?;
             self.draw()?;
-            if done(&self.editor) {
+            if done(&self.session) {
                 return Ok(());
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -257,31 +342,27 @@ impl Drive {
                     "editor jobs did not settle",
                 ));
             }
-            let wait = if self.editor.completion_retiring() {
+            let retiring = self.session.editor().completion_retiring();
+            let wait = if retiring {
                 remaining.min(crate::editor::events::QUIESCENCE_POLL)
             } else {
                 remaining
             };
-            match self.driver.wait_event(wait) {
-                Ok(event) => {
-                    let host = self.delivery.apply(&mut self.editor, event)?;
-                    self.note(host);
-                }
-                Err(RecvTimeoutError::Timeout) if self.editor.completion_retiring() => {
-                    if let Some(host) = self
-                        .driver
-                        .completion_wake(&mut self.editor, self.delivery)?
-                    {
+            match self.session.wait(wait) {
+                Ok(host) => self.note(host),
+                Err(WaitError::Timeout) if retiring => {
+                    if let Some(host) = self.session.completion_wake()? {
                         self.note(host);
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => {
+                Err(WaitError::Timeout) => {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
                         "editor jobs did not settle",
                     ));
                 }
-                Err(RecvTimeoutError::Disconnected) => {
+                Err(WaitError::Failed(error)) => return Err(error),
+                Err(WaitError::Disconnected) => {
                     return Err(io::Error::new(
                         io::ErrorKind::BrokenPipe,
                         "editor event channel disconnected",
@@ -296,7 +377,11 @@ impl Drive {
 /// measured a failure path (rg missing, dead worker) — refuse to
 /// report timings for it.
 fn picker_settled_ok(drive: &Drive) -> io::Result<()> {
-    match drive.editor.picker().and_then(|g| g.picker.error.as_ref()) {
+    match drive
+        .editor()
+        .picker()
+        .and_then(|g| g.picker.error.as_ref())
+    {
         Some(error) => Err(io::Error::other(format!("picker stream failed: {error}"))),
         None => Ok(()),
     }
@@ -362,13 +447,13 @@ fn bench_nav_100k() -> io::Result<()> {
     find::within(&search, NAV_SEARCH)
 }
 
-/// 1k cursors: 999 stacked cursors, then one cascaded insert.
+/// 1k cursors: `gb` takes the next `foo` 999 times, then one cascaded insert.
 fn bench_cursors_1k() {
     let lines: String = (0..1200).map(|i| format!("foo work_{i}\n")).collect();
     let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&lines));
     let mut add = Op::new("add_cursor");
     for _ in 0..999 {
-        add.time(|| e.feed_text(" c"));
+        add.time(|| e.feed_text("gb"));
     }
     let mut edit = Op::new("cascade_iZ");
     edit.time(|| {
@@ -383,24 +468,27 @@ fn bench_cursors_1k() {
 
 /// Input-to-frame: 500 insert-mode keystrokes, each followed by a full
 /// 160×50 frame render. The user-perceived latency number, budgeted at
-/// the median (D3).
+/// the 95th percentile (D3, #519).
 fn bench_input_frame() -> io::Result<()> {
     let text = gen_source(10_000);
     let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
     e.feed_text(":5000\r");
     e.feed_text("i");
-    let mut frame = Op::new("key+frame");
-    for i in 0..500 {
-        let c = (b'a' + (i % 26) as u8) as char;
-        frame.time(|| {
-            e.feed(Key::Char(c));
-            let _ = strop_view::frame_string(&mut e, 160, 50);
-        });
-    }
+    let frame = frame::best_round(|| {
+        let mut frame = Op::new("key+frame");
+        for i in 0..500 {
+            let c = (b'a' + (i % 26) as u8) as char;
+            frame.time(|| {
+                e.feed(Key::Char(c));
+                let _ = strop_view::frame_string(&mut e, 160, 50);
+            });
+        }
+        Ok(frame)
+    })?;
     e.feed(Key::Esc);
     println!("input_frame (10k lines, 160x50)");
     frame.report();
-    frame::median_within(&frame, Duration::from_micros(500))
+    frame::p95_within(&frame, INPUT_FRAME)
 }
 
 /// Exactly 1 MiB, one line, no newline: source-shaped words with a
@@ -480,7 +568,9 @@ fn bench_picker_100k() -> io::Result<()> {
     let mut stream = Op::new("stream+settle");
     let mut frame = Op::new("frame_full");
     for _ in 0..3 {
-        drive.editor.open_picker(strop_picker::Listing::Search);
+        drive
+            .editor_mut()
+            .open_picker(strop_picker::Listing::Search);
         stream.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_hit_".into(),
@@ -489,7 +579,7 @@ fn bench_picker_100k() -> io::Result<()> {
         })?;
         picker_settled_ok(&drive)?;
         frame.try_time(|| drive.draw())?;
-        drive.editor.close_picker();
+        drive.editor_mut().close_picker();
     }
     println!("picker_100k (200 files x 500 hits)");
     stream.report();
@@ -525,7 +615,7 @@ fn bench_replace_project() -> io::Result<()> {
             120,
             40,
         )?;
-        drive.editor.open_search(true);
+        drive.editor_mut().open_search(true);
         search.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_todo".into(),
@@ -582,19 +672,19 @@ fn bench_reopen_cancel() -> io::Result<()> {
     let mut cancel = Op::new("cancel+open");
     let mut open = Op::new("open");
     for i in 0..3 {
-        drive.editor.request_open(
+        drive.editor_mut().request_open(
             fixture.dir.join(format!("big_{i}_cancelled.txt")),
             OpenIntent::Switch { readonly: false },
         );
         cancel.try_time(|| {
-            drive.editor.request_open(
+            drive.editor_mut().request_open(
                 fixture.dir.join(format!("big_{i}_opened.txt")),
                 OpenIntent::Switch { readonly: false },
             );
             drive.settle(SETTLE)
         })?;
         open.try_time(|| {
-            drive.editor.request_open(
+            drive.editor_mut().request_open(
                 fixture.dir.join(format!("big_{i}_plain.txt")),
                 OpenIntent::Switch { readonly: false },
             );
@@ -632,7 +722,9 @@ fn bench_drop_stale() -> io::Result<()> {
     let mut prime = Op::new("prime_10k");
     let mut supersede = Op::new("supersede+settle");
     for _ in 0..3 {
-        drive.editor.open_picker(strop_picker::Listing::Search);
+        drive
+            .editor_mut()
+            .open_picker(strop_picker::Listing::Search);
         prime.try_time(|| {
             drive.input(Request::Input(strop_core::frontend_input::Input::Paste(
                 "needle_alpha".into(),
@@ -658,7 +750,7 @@ fn bench_drop_stale() -> io::Result<()> {
             drive.settle(SETTLE)
         })?;
         picker_settled_ok(&drive)?;
-        drive.editor.close_picker();
+        drive.editor_mut().close_picker();
     }
     println!("drop_stale (50k-item stream revoked mid-flight)");
     prime.report();
@@ -667,6 +759,16 @@ fn bench_drop_stale() -> io::Result<()> {
 }
 
 pub fn run(which: &str) -> io::Result<()> {
+    let ran = run_scenarios(which);
+    let compared = record_and_compare();
+    match (ran, compared) {
+        (Ok(()), compared) => compared,
+        (Err(error), Ok(())) => Err(error),
+        (Err(error), Err(slower)) => Err(io::Error::other(format!("{error}\n{slower}"))),
+    }
+}
+
+fn run_scenarios(which: &str) -> io::Result<()> {
     let all = which == "all";
     if all || which.starts_with("buffer_") {
         for (lines, label) in [
@@ -727,14 +829,25 @@ pub fn run(which: &str) -> io::Result<()> {
     if all || which == "indent" {
         indent::run()?;
     }
-    if all || which == "history" {
-        history::run()?;
-    }
     if all || which == "status" {
         status::run()?;
     }
     if all || which == "hunks" {
         hunks::run()?;
+    }
+    // The shipped binary over --ui-stdio (#519). The first two fail on 0.81.0
+    // until #436 and #435 land; they are reported, not skipped.
+    let mut felt = Vec::new();
+    for (name, scenario) in [
+        ("bridge", felt::bridge as fn() -> io::Result<()>),
+        ("paste", felt::paste),
+        ("cold_start", felt::cold_start),
+    ] {
+        if all || which == name {
+            if let Err(error) = scenario() {
+                felt.push(error);
+            }
+        }
     }
     if all || which == "completion" {
         completion::run()?;
@@ -742,5 +855,13 @@ pub fn run(which: &str) -> io::Result<()> {
     if all || which == "cmdline" {
         cmdline::run();
     }
-    Ok(())
+    match felt.len() {
+        0 => Ok(()),
+        _ => Err(io::Error::other(
+            felt.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )),
+    }
 }

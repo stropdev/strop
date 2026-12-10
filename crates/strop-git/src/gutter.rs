@@ -166,6 +166,6 @@ impl Repo {
             .find_blob(id.0)
             .map_err(|e| native(&format!("{edge} blob"), e))?;
         String::from_utf8(blob.content().to_vec())
-            .map_err(|_| GitError::Native(format!("{edge} blob is not UTF-8")))
+            .map_err(|error| GitError::Native(format!("{edge} blob is not UTF-8: {error}")))
     }
 }

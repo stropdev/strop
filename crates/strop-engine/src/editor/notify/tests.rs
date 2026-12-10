@@ -54,6 +54,15 @@ fn pump_until(editor: &mut Editor, mut condition: impl FnMut(&Editor) -> bool) {
     }
 }
 
+/// Let every observation job the last drain started finish and apply.
+fn settle_observations(editor: &mut Editor) {
+    let deadline = Instant::now() + TIMEOUT;
+    while !editor.notify.reloading.is_empty() {
+        assert!(Instant::now() < deadline, "the observations settle");
+        let _ = editor.wait_io();
+    }
+}
+
 /// A hint reloads a clean buffer: the on-disk change appears, the
 /// buffer stays clean, and the observed binding advances (a later save
 /// does not trip the external-change refusal).
@@ -85,6 +94,39 @@ fn a_hint_preserves_a_dirty_buffer_with_external_change_state() {
     std::fs::write(&path, "theirs\n").unwrap();
     pump_until(&mut editor, |e| e.cur().external_change);
     assert_eq!(editor.buf().text(), "mine one\n");
+    assert!(editor.buf().is_dirty(), "edits are preserved");
+}
+
+/// #571: the watcher reports this editor's own `:w` after the buffer is
+/// dirty again (an `u` or a further edit in between). That hint is the
+/// echo of a write strop made, never an external change: the fresh
+/// observation equals the baseline the save recorded.
+#[test]
+fn the_echo_of_our_own_write_is_not_an_external_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let (mut editor, subscription) = settled_editor(dir.path());
+    editor.open_fixture(&path).unwrap();
+    editor.feed_text("imine <esc>:w<cr>");
+    editor.wait_io().unwrap();
+    assert!(!editor.buf().is_dirty(), "{}", editor.message);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine one\n");
+    // dirty again before the watcher's report of the write arrives
+    editor.feed_text("gg0ix <esc>");
+    assert!(editor.buf().is_dirty());
+    editor
+        .notify
+        .queue
+        .push_hints(subscription, vec![modified("note.txt")]);
+    editor.drain_notify();
+    settle_observations(&mut editor);
+    assert!(!editor.cur().external_change, "{}", editor.message);
+    assert!(
+        !editor.message.contains("changed on disk"),
+        "{}",
+        editor.message
+    );
     assert!(editor.buf().is_dirty(), "edits are preserved");
 }
 
@@ -353,6 +395,7 @@ fn a_dirty_file_warns_again_after_a_forced_refresh() {
             .queue
             .push_hints(subscription, vec![modified("note.txt")]);
         editor.drain_notify();
+        settle_observations(editor);
     };
 
     let warning = "note.txt: changed on disk; the buffer keeps your edits (:w! forces)";
@@ -410,11 +453,13 @@ fn hints_match_through_the_resolved_root_without_resolving_each_hint() {
         !editor.cur().external_change,
         "the link changed, not the file"
     );
+    std::fs::write(real.join("note.txt"), "changed under us\n").unwrap();
     editor
         .notify
         .queue
         .push_hints(subscription, vec![modified("note.txt")]);
     editor.drain_notify();
+    settle_observations(&mut editor);
     assert!(editor.cur().external_change);
 }
 
@@ -441,7 +486,9 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
             .collect();
         editor.notify.queue.push_hints(subscription, hints);
     }
+    std::fs::write(root.join("open7.txt"), "changed under us\n").unwrap();
     editor.drain_notify();
+    settle_observations(&mut editor);
     let marked: Vec<_> = editor
         .docs
         .iter()

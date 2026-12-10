@@ -7,15 +7,15 @@
 use std::ops::Range;
 
 /// The key column's width in cells.
-pub const KEY_COLUMN: usize = 24;
+pub(crate) const KEY_COLUMN: usize = 24;
 /// No line is wider than this.
-pub const MEASURE: usize = 76;
+pub(crate) const MEASURE: usize = 76;
 /// A row's indent before the key cell.
 const INDENT: usize = 2;
 /// Cells between the key column and the description.
 const GAP: usize = 3;
 /// Where a description starts.
-pub const DESC_COLUMN: usize = INDENT + KEY_COLUMN + GAP;
+pub(crate) const DESC_COLUMN: usize = INDENT + KEY_COLUMN + GAP;
 /// The description's width.
 const DESC_WIDTH: usize = MEASURE - DESC_COLUMN;
 /// The suffix a planned row's description ends with.
@@ -93,7 +93,7 @@ impl HelpPage {
     }
 
     /// The section titled `name`, case-insensitively.
-    pub fn tab_named(&self, name: &str) -> Option<usize> {
+    pub(crate) fn tab_named(&self, name: &str) -> Option<usize> {
         self.tabs
             .iter()
             .position(|tab| tab.title.eq_ignore_ascii_case(name.trim()))
@@ -148,7 +148,7 @@ pub(super) struct Builder {
 
 impl Builder {
     /// The first lines: the section names, the hints, a blank.
-    pub fn new(titles: &[&'static str]) -> Self {
+    pub(crate) fn new(titles: &[&'static str]) -> Self {
         let mut builder = Self {
             text: String::new(),
             page: HelpPage::default(),
@@ -193,7 +193,7 @@ impl Builder {
 
     /// The next section's heading. Sections come in the order of the
     /// titles [`Builder::new`] was given.
-    pub fn tab(&mut self, title: &str) {
+    pub(crate) fn tab(&mut self, title: &str) {
         let at = self
             .page
             .tabs
@@ -212,7 +212,7 @@ impl Builder {
     }
 
     /// A part's `─ Title ─` heading, a blank before all but the first.
-    pub fn heading(&mut self, title: &str) {
+    pub(crate) fn heading(&mut self, title: &str) {
         if self.part_open {
             self.line("", LineKind::Blank);
         }
@@ -223,7 +223,7 @@ impl Builder {
     /// A row: the key cell padded to the column, the description
     /// wrapped under the measure; a cell wider than the column takes
     /// its own line.
-    pub fn entry(&mut self, entry: &Entry<'_>) {
+    pub(crate) fn entry(&mut self, entry: &Entry<'_>) {
         self.part_open = true;
         let mut desc = wrap(entry.desc, DESC_WIDTH);
         let soon_fits = desc
@@ -274,7 +274,7 @@ impl Builder {
     }
 
     /// The finished text and its model.
-    pub fn finish(self) -> (String, HelpPage) {
+    pub(crate) fn finish(self) -> (String, HelpPage) {
         debug_assert!(self.page.tabs.iter().all(|tab| tab.heading > 0));
         (self.text, self.page)
     }

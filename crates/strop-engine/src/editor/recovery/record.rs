@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use strop_core::id::{BufferRevision, DocumentId};
 
-pub const FORMAT_VERSION: u32 = 1;
+pub(crate) const FORMAT_VERSION: u32 = 1;
 
 /// Identity of a recoverable draft: where its bytes belong. A label or
 /// identity is data for comparison and display — never a live handle or
@@ -122,12 +122,12 @@ impl CohortHeader {
     }
 }
 
-pub fn invalid(reason: String) -> crate::session::SessionError {
+pub(crate) fn invalid(reason: String) -> crate::session::SessionError {
     crate::session::SessionError::Invalid(format!("recovery checkpoint: {reason}"))
 }
 
 /// Unix milliseconds, saturating at the epoch for pre-1970 clocks.
-pub fn millis(time: SystemTime) -> u64 {
+pub(crate) fn millis(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .map_or(0, |duration| duration.as_millis() as u64)
 }

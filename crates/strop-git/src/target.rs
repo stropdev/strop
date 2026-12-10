@@ -6,7 +6,7 @@
 //! "treated a non-local path as local" a type error instead of a bug.
 //!
 //! The same boundary carries provenance through the memory surfaces:
-//! a log row's dive, a commit's file list and a delta's `]f` step all
+//! a log row's dive and a commit's file list both
 //! replay the [`RepoTarget`] they were launched with, so a remote
 //! surface can never answer from the local cwd.
 

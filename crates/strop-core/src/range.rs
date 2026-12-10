@@ -61,3 +61,28 @@ impl Range {
         self.start == self.end
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_range_knows_its_shape_and_extent() {
+        let c = Range::charwise(2, 5);
+        assert!(!c.is_linewise() && !c.inclusive());
+        assert_eq!((c.len(), c.is_empty()), (3, false));
+        let l = Range::linewise(4, 4);
+        assert!(l.is_linewise() && !l.inclusive());
+        assert_eq!((l.len(), l.is_empty()), (0, true));
+        assert_eq!(Range::charwise(0, 1).len(), 1);
+    }
+
+    #[test]
+    fn inclusivity_folds_into_charwise_shapes_only() {
+        let inclusive = Range::charwise(0, 2).with_inclusive(true);
+        assert!(inclusive.inclusive());
+        assert!(!inclusive.with_inclusive(false).inclusive());
+        assert!(!Range::linewise(0, 2).with_inclusive(true).inclusive());
+        assert!(Range::linewise(0, 2).with_inclusive(true).is_linewise());
+    }
+}

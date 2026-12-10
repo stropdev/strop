@@ -4,8 +4,8 @@
 //! label says which surface owns the keys.
 
 use ratatui::style::Color;
+use strop_paint::{Chip, ChipTone};
 
-use crate::editor::Editor;
 use crate::style::Tokens;
 
 /// Every chip is exactly this many cells wide.
@@ -14,33 +14,15 @@ pub(super) const WIDTH: usize = 10;
 const LABEL: usize = WIDTH - 2;
 
 /// The chip text (padded to [`WIDTH`]) and its colour.
-pub(crate) fn chip(editor: &Editor, t: &Tokens) -> (String, Color) {
-    let typing = |normal: bool| if normal { t.accent } else { t.mode_insert };
-    let (label, color) = if let Some(glue) = editor.picker() {
-        (
-            picker_label(glue.picker.kind),
-            typing(glue.picker.input_normal()),
-        )
-    } else if let Some(sigil) = editor.cmdline_sigil() {
-        let label = match sigil {
-            ':' => "COMMAND",
-            '|' => "PIPE",
-            _ => "SEARCH",
-        };
-        (label, t.mode_insert)
-    } else if editor.terminal_input_active() {
-        // TERMINAL is its own mode (0090 §4); NORMAL on a terminal buffer
-        // is plain NORMAL.
-        ("TERMINAL", t.mode_terminal)
-    } else if editor.cmdline().is_open()
-        || !editor.walker().prefix_display().is_empty()
-        || !editor.walker().state.empty()
-    {
-        ("PENDING", t.mode_pending)
-    } else {
-        (editor.mode().chip(), t.mode(editor.mode()))
+pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Color) {
+    let color = match chip.tone {
+        ChipTone::Accent => t.accent,
+        ChipTone::Insert => t.mode_insert,
+        ChipTone::Terminal => t.mode_terminal,
+        ChipTone::Pending => t.mode_pending,
+        ChipTone::Visual => t.mode_visual,
     };
-    (pad(label), color)
+    (pad(chip.label), color)
 }
 
 /// Centre a label in the chip's cells, the odd cell on the right; a
@@ -51,23 +33,6 @@ fn pad(label: &str) -> String {
     let free = WIDTH - label.chars().count();
     let left = free / 2;
     format!("{}{label}{}", " ".repeat(left), " ".repeat(free - left))
-}
-
-fn picker_label(kind: strop_picker::Kind) -> &'static str {
-    use strop_picker::Kind;
-    match kind {
-        Kind::Files => "FILES",
-        Kind::Buffers => "BUFFERS",
-        Kind::Search => "SEARCH",
-        Kind::Symbols | Kind::WorkspaceSymbols => "SYMBOLS",
-        Kind::Diagnostics => "DIAG",
-        Kind::Jumps => "JUMPS",
-        Kind::Theme => "THEME",
-        Kind::Branches => "BRANCHES",
-        Kind::Locations => "LOCS",
-        Kind::RemoteHosts | Kind::RemoteAddress => "REMOTE",
-        Kind::TabSize | Kind::Actions => "PICKER",
-    }
 }
 
 #[cfg(test)]

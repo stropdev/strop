@@ -55,7 +55,8 @@ fn path_operand(settings: &Settings, operand: OsString) -> Result<OsString, Stri
             String::from_utf8_lossy(&out.stderr)
         ));
     }
-    let text = String::from_utf8(out.stdout).map_err(|_| "wslpath returned non-UTF-8 output")?;
+    let text = String::from_utf8(out.stdout)
+        .map_err(|error| format!("wslpath returned non-UTF-8 output: {error}"))?;
     let path = text.strip_suffix('\n').unwrap_or(&text);
     if !path.starts_with('/') {
         return Err(format!(

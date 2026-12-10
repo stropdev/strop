@@ -337,7 +337,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     // the anchors moves ALL of them
     let mut e = Editor::new(Buffer::from_text("aaa\nbbb TARGET\nccc\n"));
     e.feed_text("jgma"); // mark a on the TARGET line
-    e.feed_text(" wv"); // second pane, same doc (cursor on TARGET)
+    e.feed_text(":vs<cr>"); // second pane, same doc (cursor on TARGET)
     e.feed_text(" w1"); // back to pane 1
     e.feed_text("ggOheader");
     e.feed(strop_core::frontend_input::Key::Esc);
@@ -391,4 +391,17 @@ fn incremental_syntax_equals_fresh_parse() {
             "script {script:?}: incremental spans diverged"
         );
     }
+}
+
+#[test]
+fn a_mark_inside_a_deleted_word_collapses_to_its_start_and_is_not_removed() {
+    // POS-5: only a wholly deleted line removes a mark; `0dw` takes the start
+    // of a line and leaves the rest of it. (Neovim keeps the column instead,
+    // so this is an engine case, not a comparison case.)
+    let mut e = Editor::new(Buffer::from_text("alpha beta\ngamma\n"));
+    e.feed_text("ll");
+    e.feed_text("gma");
+    e.feed_text("0dw");
+    e.feed_text("gg`ax");
+    assert_eq!(e.buf().text().to_string(), "eta\ngamma\n");
 }

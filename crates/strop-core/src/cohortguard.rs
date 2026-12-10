@@ -38,3 +38,40 @@ pub fn retained_is_stale(still_open: bool, still_eligible: bool) -> bool {
 pub fn next_cohort(current: u64) -> u64 {
     current + 1
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_draft_fits_only_whole() {
+        assert!(fits(0, 0, 0));
+        assert!(fits(3, 7, 10));
+        assert!(!fits(3, 8, 10));
+        assert!(fits(10, 0, 10));
+        assert!(!fits(10, 1, 10));
+        assert!(fits(0, 10, 10));
+    }
+
+    #[test]
+    fn a_capture_is_current_only_at_the_live_revision() {
+        assert!(capture_is_current(Some(4), 4));
+        assert!(!capture_is_current(Some(3), 4));
+        assert!(!capture_is_current(None, 4));
+        assert!(!capture_is_current(None, 0));
+    }
+
+    #[test]
+    fn a_retained_checkpoint_goes_stale_when_its_draft_closes_or_leaves() {
+        assert!(!retained_is_stale(true, true));
+        assert!(retained_is_stale(false, true));
+        assert!(retained_is_stale(true, false));
+        assert!(retained_is_stale(false, false));
+    }
+
+    #[test]
+    fn cohorts_strictly_increase() {
+        assert_eq!(next_cohort(0), 1);
+        assert_eq!(next_cohort(41), 42);
+    }
+}

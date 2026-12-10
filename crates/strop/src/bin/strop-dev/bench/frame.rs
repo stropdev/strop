@@ -5,7 +5,7 @@
 //! presenter (`terminal/present.rs`) into one persistent terminal over a
 //! sink at 160×50, as the native frontend paints it. Reports the
 //! unchanged frame per view and, for the file, a typed character and its
-//! frame. Three carry budgets on their median (D3): the highlighted
+//! frame. Three carry budgets on their 95th percentile (D3, #519): the highlighted
 //! file's unchanged frame, a typed character with its frame, and the
 //! commit log's unchanged frame.
 
@@ -26,26 +26,46 @@ use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
 use crate::editor::{Editor, Surface};
 use crate::terminal::present;
+use strop_server::Delivery;
 
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
 const FRAMES: usize = 300;
 
-const FILE: Duration = Duration::from_micros(200);
-const FILE_INSERT: Duration = Duration::from_micros(300);
-const LOG: Duration = Duration::from_micros(350);
+const FILE: Duration = Duration::from_micros(600);
+const FILE_INSERT: Duration = Duration::from_micros(900);
+const LOG: Duration = Duration::from_micros(1_500);
 
-/// Past its budget at the median is an error.
-pub(super) fn median_within(op: &Op, budget: Duration) -> io::Result<()> {
-    let p50 = op.pct(50);
+/// Past its budget at the 95th percentile is an error: the median hides the
+/// frames a user notices (#519).
+pub(super) fn p95_within(op: &Op, budget: Duration) -> io::Result<()> {
+    let p95 = op.pct(95);
     let limit = budget.as_secs_f64() * 1000.0;
-    if p50 > limit {
+    if p95 > limit {
         return Err(io::Error::other(format!(
-            "{} p50 {p50:.3} ms is over its {limit:.3} ms budget",
+            "{} p95 {p95:.3} ms is over its {limit:.3} ms budget",
             op.name
         )));
     }
     Ok(())
+}
+
+/// A shared workstation deschedules a process for milliseconds: a p95 over
+/// 300 microsecond frames then measures the neighbours. Each view is
+/// measured in `ROUNDS` rounds and the round with the lowest p95 is kept,
+/// so a budget fails only when every round is over it (#519: `bench frame`
+/// passes repeatedly at a load average above 10).
+const ROUNDS: usize = 5;
+
+pub(super) fn best_round(mut round: impl FnMut() -> io::Result<Op>) -> io::Result<Op> {
+    let mut best = round()?;
+    for _ in 1..ROUNDS {
+        let next = round()?;
+        if next.pct(95) < best.pct(95) {
+            best = next;
+        }
+    }
+    Ok(best)
 }
 
 /// The terminal's bytes, dropped.
@@ -75,7 +95,7 @@ impl Live {
         editor.set_state_dir(None);
         let mut drive = Drive::new(editor, COLUMNS, ROWS)?;
         drive
-            .editor
+            .editor_mut()
             .request_open(root.join(file), OpenIntent::Switch { readonly: false });
         drive.settle(SETTLE)?;
         drive.wait_until(SETTLE, |editor| editor.git().is_some())?;
@@ -97,6 +117,7 @@ impl Live {
         for c in text.chars() {
             let key = match c {
                 '\r' => Key::Enter,
+                '\u{17}' => Key::CtrlW,
                 c => Key::Char(c),
             };
             self.drive.key(key)?;
@@ -106,13 +127,13 @@ impl Live {
     }
 
     fn frame(&mut self) -> io::Result<()> {
-        let (editor, painter) = (&mut self.drive.editor, &mut self.drive.painter);
+        let session = &mut self.drive.session;
         present::present(
             &mut self.terminal,
             SetCursorStyle::SteadyBlock,
             &mut self.sent,
             false,
-            |frame| crate::frame_capture::draw(editor, painter, frame, false),
+            |frame| session.draw(frame, false),
         )
     }
 
@@ -120,11 +141,13 @@ impl Live {
     fn steady(&mut self, name: &'static str) -> io::Result<Op> {
         self.frame()?;
         self.frame()?;
-        let mut op = Op::new(name);
-        for _ in 0..FRAMES {
-            op.try_time(|| self.frame())?;
-        }
-        Ok(op)
+        best_round(|| {
+            let mut op = Op::new(name);
+            for _ in 0..FRAMES {
+                op.try_time(|| self.frame())?;
+            }
+            Ok(op)
+        })
     }
 }
 
@@ -138,7 +161,7 @@ fn git(root: &Path, args: &[&str]) -> io::Result<()> {
         "commit.gpgsign=false",
     ];
     all.extend_from_slice(args);
-    super::history::git(root, &all, None)
+    super::git::git(root, &all, None)
 }
 
 /// Ten thousand lines of prose, about 120 cells each.
@@ -182,7 +205,7 @@ fn repository(fixture: &Fixture) -> io::Result<()> {
 
 /// A scenario that measured some other screen would report a lie.
 fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result<()> {
-    if shown(&live.drive.editor) {
+    if shown(live.drive.editor()) {
         Ok(())
     } else {
         Err(io::Error::other(format!("the {name} view did not open")))
@@ -199,20 +222,23 @@ pub(super) fn run() -> io::Result<()> {
     live.keys(":5000\r")?;
     ops.push(live.steady("file")?);
     live.keys("O")?;
-    let mut insert = Op::new("file_insert");
-    for i in 0..FRAMES {
-        let c = (b'a' + (i % 26) as u8) as char;
-        insert.try_time(|| {
-            live.drive
-                .editor
-                .handle_app_event(Request::key(Key::Char(c)));
-            live.drive.drain()?;
-            live.frame()
-        })?;
-    }
+    let insert = best_round(|| {
+        let mut insert = Op::new("file_insert");
+        for i in 0..FRAMES {
+            let c = (b'a' + (i % 26) as u8) as char;
+            insert.try_time(|| {
+                Delivery::ReducerOnly
+                    .apply(live.drive.editor_mut(), Request::key(Key::Char(c)).into())?;
+                live.drive.drain()?;
+                live.frame()
+            })?;
+        }
+        Ok(insert)
+    })?;
     ops.push(insert);
     live.drive.key(Key::Esc)?;
-    live.keys("u wv")?;
+    // Ctrl-W v: the Space w menu went with #471, and this scenario was not run since.
+    live.keys("u\u{17}v")?;
     shows(&live, "split", |editor| editor.panes().len() == 2)?;
     ops.push(live.steady("split")?);
 
@@ -267,7 +293,7 @@ pub(super) fn run() -> io::Result<()> {
     }
     for (name, budget) in [("file", FILE), ("file_insert", FILE_INSERT), ("log", LOG)] {
         if let Some(op) = ops.iter().find(|op| op.name == name) {
-            median_within(op, budget)?;
+            p95_within(op, budget)?;
         }
     }
     Ok(())

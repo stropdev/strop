@@ -14,9 +14,17 @@ cd "$W/repo"
 cp "$ROOT"/.github/scripts/release-local.sh "$ROOT"/.github/scripts/release-catalog.py \
     "$ROOT"/.github/scripts/changelog-notes.py .github/scripts/
 # The tiny repository has no other suites (and must not recursively run this one).
-for suite in release-catalog release-candidate install; do
+for suite in release-catalog binary-report release-candidate install; do
     printf 'echo "fixture gate: %s"\n' "$suite" > "tests/$suite.sh"
 done
+# The packaged-binary gate (#520) fails on demand.
+cat > tests/packaged-binary.sh <<'GATE'
+if [ "${FIXTURE_PACKAGED:-}" = fail ]; then
+    echo "fixture packaged binary: acceptance differs from the debug build" >&2
+    exit 1
+fi
+echo "fixture gate: packaged-binary $1"
+GATE
 printf '/dist/\n' > .gitignore
 printf '[workspace.package]\nversion = "%s"\n' "$VERSION" > Cargo.toml
 printf '## %s\n\nFixture release notes.\n' "$VERSION" > CHANGELOG.md
@@ -48,6 +56,13 @@ case "$last" in
         cd "$STROP_DIST"
         tar -czf "$PKG.tar.gz" -C "$W/export" "$PKG"
         sha256sum "$PKG.tar.gz" > "$PKG.tar.gz.sha256" ;;
+    measure)
+        echo fixture > "$STROP_DIST/size-by-crate.txt"
+        echo fixture > "$STROP_DIST/native-build-times.txt" ;;
+    *strop-dev*)
+        # compose run -v WORK:/out --entrypoint sh bench -c 'install ... /out/strop-dev'
+        while [ "$1" != -v ]; do shift; done
+        cp strop "${2%%:*}/strop-dev" ;;
     *) exit 1 ;;
 esac
 DOCKER
@@ -100,6 +115,11 @@ refuse() {
     fi
 }
 
+# A failure in the packaged binary's own tests stops packaging, and promotes nothing.
+FIXTURE_PACKAGED=fail refuse package 'the packaged binary fails its tests'
+grep -q "acceptance differs" "$W/refusal"
+[ -d "dist/$TAG/$A/.building" ] && [ "$(ls "dist/$TAG/$A")" = "" ]
+rm -r "dist/$TAG/$A"
 # A bench that fails for any reason but its budget stops packaging.
 FIXTURE_BENCH=crash refuse package 'a bench crashed'
 grep -q "could not start" "$W/refusal"
@@ -163,5 +183,5 @@ refuse publish 'changed release notes'
 cp "$B_DIR/release-notes.md" "$W/body"
 release publish
 [ -f "$W/published" ]
-printf '%s\n' "$A" "$A" "$B" | cmp - "$W/builds"
+printf '%s\n' "$A" "$A" "$A" "$B" | cmp - "$W/builds"
 echo 'release-candidate fixtures: all passed'

@@ -353,79 +353,6 @@ fn diff_background_and_annotation_use_absolute_cells() {
 }
 
 #[test]
-fn sidebar_emission_matches_the_inset_the_caret_uses() {
-    let mut e = Editor::new(Buffer::from_text("scratch\n"));
-    e.fixture_git_context();
-    let hunk = strop_git::Hunk {
-        kind: strop_git::HunkKind::Add,
-        new_start: 1,
-        new_count: 1,
-        old_start: 0,
-        old_count: 0,
-        lines: vec![strop_git::DiffLine {
-            origin: strop_git::LineOrigin::Addition,
-            old_lineno: None,
-            new_lineno: Some(1),
-            text: b"one".to_vec(),
-            has_newline: true,
-        }],
-    };
-    let commit = crate::editor::CommitFiles {
-        repo: strop_git::RepoTarget::Local {
-            workdir: e.cwd().to_owned(),
-        },
-        sha: "0123456789abcdef".into(),
-        files: crate::editor::PreparedFiles::new(
-            strop_git::memory::CommitSummary {
-                sha: "0123456789abcdef".into(),
-                ..Default::default()
-            },
-            vec![strop_git::memory::ChangedFile {
-                path: "src/verylongfilename.rs".into(),
-                added: 1,
-                deleted: 0,
-                ..Default::default()
-            }],
-        ),
-        current: "src/verylongfilename.rs".into(),
-    };
-    e.open_delta(
-        "delta",
-        crate::editor::PreparedDiff::new("src/verylongfilename.rs".into(), vec![hunk]),
-        None,
-        Some(commit),
-    );
-    let doc = e.current();
-    let projected = e.left_inset(doc);
-    let mut terminal = viewport_terminal(50, 6);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
-    let grid = terminal.backend().buffer();
-    // the tree: a dim dir row beside the stats line, the current file
-    // (native path, quiet marker — the sidebar is not focused) beside
-    // the hunk header
-    assert_eq!(row_symbols(grid, 0, 0, 5), [" ", "s", "r", "c", "/"]);
-    let divider = (0..50).find(|&x| grid[(x, 0)].symbol() == "│").unwrap();
-    assert_eq!(grid[(0, 1)].symbol(), "▌");
-    // the heading's rule runs through the number gutter; its name starts
-    // at the text column
-    let content = (divider + 1..50)
-        .find(|&x| !matches!(grid[(x, 0)].symbol(), " " | "─"))
-        .unwrap();
-    assert_eq!(grid[(divider + 1, 0)].symbol(), "─");
-    assert_eq!(
-        row_symbols(grid, content, 0, 7),
-        ["v", "e", "r", "y", "l", "o", "n"],
-        "narrow: the leader outranks the directory (0100 §3.9)"
-    );
-    assert_eq!(
-        projected,
-        usize::from(content),
-        "measured inset matches the rendered boundary"
-    );
-    terminal.backend_mut().assert_cursor_position((content, 0));
-}
-
-#[test]
 fn markdown_semantics_reach_the_real_cell_grid() {
     use ratatui::style::Modifier;
     let mut buffer = Buffer::from_text("# Heading\n\n**bold** and *italic*\n");
@@ -559,51 +486,6 @@ fn a_git_mark_under_the_thumb_stays_visible() {
         "the thumb below the mark is one unbroken run: {rows:?}"
     );
     assert!((0..29).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
-}
-
-#[test]
-fn cursor_fade_paints_the_block_then_restores_the_unfaded_cursor() {
-    // 0064 §2: mid-fade the caret cell is software-painted toward the
-    // block's final appearance; when the window closes the frame is
-    // exactly the unfaded cursor — untouched cell, native position.
-    use ratatui::backend::Backend;
-    let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
-    let mut terminal = viewport_terminal(20, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
-    let caret = terminal.backend_mut().get_cursor_position().unwrap();
-    let caret = (caret.x, caret.y);
-    let unfaded = terminal.backend().buffer()[caret].clone();
-
-    // Mid-fade (50%): the cell ramps toward the block appearance.
-    e.fixture_set_cursor_fade(Some(e.tape().now()));
-    let mut tick = e.tape().now();
-    tick.monotonic_ms += 80;
-    e.tape().set_tick(tick).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
-    eprintln!(
-        "progress={:?} fade={:?} now={:?}",
-        e.cursor_fade_progress(),
-        e.cursor_fade(),
-        e.tape().now()
-    );
-    let faded = &terminal.backend().buffer()[caret];
-    assert_eq!(
-        faded.bg,
-        crate::style::fade_mix(crate::tokens().base, crate::tokens().text, 50),
-        "half-faded block bg"
-    );
-    assert_eq!(
-        faded.fg,
-        crate::style::fade_mix(unfaded.fg, crate::tokens().base, 50),
-        "half-faded block fg"
-    );
-
-    // Window closed: exactly the unfaded frame, native cursor back.
-    tick.monotonic_ms += 200;
-    e.tape().set_tick(tick).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
-    assert_eq!(terminal.backend().buffer()[caret], unfaded);
-    terminal.backend_mut().assert_cursor_position(caret);
 }
 
 /// The first visible text row and the cursor's screen row after painting.

@@ -45,8 +45,8 @@ waits for it.
 
 ### Indent width and tabs or spaces
 
-strop detects each file's indentation when it opens it, and falls back to
-your configured `tab_size` and `indent_style`. To change it for the current
+strop detects each file's indentation when it opens it, then falls back to
+the language's usual style and to your `tab_size` and `indent_style`. To change it for the current
 file:
 
 - `:tab-size 3` sets the width (1 to 16); `:tab-size auto` goes back to
@@ -153,6 +153,27 @@ Syntax, pickers, previews, diffs, diagnostics, help and the status line all
 follow the theme. Open terminals switch to the new theme's default colours;
 colours a program inside the terminal chose for itself are left alone. The
 themes are built into the binary: nothing to download or install.
+
+## The config file
+
+strop has six settings, in `$XDG_CONFIG_HOME/strop/config.toml` (normally
+`~/.config/strop/config.toml`). `strop config` shows them with their
+current values.
+
+```toml
+theme = "hone"          # see Themes
+mouse = true            # false leaves the mouse to the terminal
+auto_format = true      # format through the language server before :w
+tab_size = 4            # indent width when the file and its language show none
+indent_style = "spaces" # or "tabs"; the same fallback
+
+[completion]
+auto_popup = true       # see Code completion
+```
+
+A key that is not in this list, including every key an older version had,
+is named in the message line once and ignored; the other settings apply. A
+file that is not valid TOML is ignored whole.
 
 ## Help
 
@@ -270,11 +291,10 @@ binds that strop does not (**Missing**) or uses differently (**Reassigned**).
   the last jump left from), `'.` and `'^`. Marks move with the text; a mark
   on a deleted line is gone. `j` and `k` keep the column through shorter
   lines.
-- **The match prefix `m`** (as in Helix): `mm` jumps to the matching
-  bracket (as `%`); `ms` adds a pair around a motion (`msiw(`), around the
-  line's text (`mss"`) or, in Visual, around the selection; `mr("` replaces
-  a pair and `md(` deletes one; `mi` / `ma` select inside / around an object
-  (`mi(` is `vi(`). Pairs are `( ) b`, `[ ] r`, `{ } B`, `< > a` and the
+- **The match prefix `m`** (as in Helix): `ms` adds a pair around a motion
+  (`msiw(`), around the line's text (`mss"`) or, in Visual, around the
+  selection; `mr("` replaces a pair and `md(` deletes one (`%` jumps to the
+  matching bracket, `vi(` selects inside one). Pairs are `( ) b`, `[ ] r`, `{ } B`, `< > a` and the
   three quotes; other punctuation wraps with itself (`msiw*`). The card at
   the bottom lists what each pending key takes.
 - **Text objects**: `iw aw iW aW`, `ip ap`, `i( a(` (also `ib`), `i[ a[`,
@@ -382,8 +402,8 @@ system clipboard as well, so the terminal's own paste (Ctrl-Shift-V, or Ctrl-V
 in Windows Terminal) and other applications get what you yanked. Deletes and
 changes (`dd`, `x`, `cw`) and yanks into a named register do not touch the
 clipboard, so they never overwrite something you copied elsewhere. `"+` (and
-`"*`) is the clipboard by name: `"+y` / `Space y` copy to it, `"+p` /
-`Space p` / `Ctrl-R +` read it. `p` on its own reads the unnamed register, not
+`"*`) is the clipboard by name: `"+y` copies to it, `"+p` /
+`Ctrl-R +` read it. `p` on its own reads the unnamed register, not
 the clipboard. A yank over 1 MB stays in strop and says so; `"+y` sends it
 anyway.
 
@@ -458,13 +478,11 @@ buffer, or in a `strop -` buffer that is still reading its input.
 
 ```toml
 [completion]
-enabled = true
 auto_popup = true
 ```
 
 With `auto_popup = false` the menu opens only when you ask (`Ctrl-Space`),
-and then updates as you type. `enabled = false` turns completion off, the
-keys included.
+and then updates as you type.
 
 ## Syntax and display
 

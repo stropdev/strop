@@ -5,8 +5,8 @@ use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, Mous
 use strop_core::layout::{clip, RopeGraphemes};
 use strop_core::Buffer;
 
-use crate::editor::prepare::ViewGeometry;
 use crate::editor::{Editor, Mode};
+use strop_paint::ViewGeometry;
 
 const GEOMETRY: ViewGeometry = ViewGeometry {
     columns: 60,
@@ -353,29 +353,22 @@ fn a_click_closes_a_pending_key_card_and_never_answers_it() {
 }
 
 /// Many-selections RFC (as built): a click with several cursors leaves one,
-/// at the pointer; while `Q` plants, a click moves only the main cursor and
-/// the planted one stays; a drag selects one range and ends planting.
+/// at the pointer; a drag selects one range.
 #[test]
 fn clicks_and_drags_with_several_cursors() {
     let mut editor = editor("alpha beta\ngamma delta\n");
-    editor.feed_text(" c");
+    editor.fixture_add_cursor_below();
     assert_eq!(editor.sels().count(), 2);
     let at = cell(&editor, 0, 0, 6);
     press(&mut editor, at);
     assert_eq!(editor.sels().heads(), vec![6]);
-    editor.feed_text("0Q");
-    let at = cell(&editor, 0, 1, 6);
-    press(&mut editor, at);
-    assert!(editor.planting());
-    let mut heads = editor.sels().heads();
-    heads.sort_unstable();
-    assert_eq!(heads, vec![0, 17]);
+    editor.fixture_add_cursor_below();
+    assert_eq!(editor.sels().count(), 2);
     let left = MouseButton::Left;
     let at = cell(&editor, 0, 1, 0);
     send(&mut editor, MouseKind::Press(left), at, 1);
     let at = cell(&editor, 0, 1, 4);
     send(&mut editor, MouseKind::Drag(left), at, 1);
-    assert!(!editor.planting());
     assert_eq!(editor.mode, Mode::Visual);
     assert_eq!(editor.sels().count(), 1);
 }

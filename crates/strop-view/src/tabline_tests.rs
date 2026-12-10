@@ -216,3 +216,25 @@ fn the_tab_line_takes_the_top_row_from_the_panes() {
         .iter()
         .all(|pane| pane.rect.y == 1));
 }
+
+/// The row paints from a `TabLine` alone: no `Editor` is built.
+#[test]
+fn the_row_paints_from_a_value_without_an_editor() {
+    use strop_paint::{TabEntry, TabLine};
+    let entry = |number, name: &str| TabEntry {
+        number,
+        name: name.to_owned(),
+        more: 0,
+        unsaved: number == 2,
+    };
+    let line = TabLine {
+        tabs: vec![entry(1, "a.rs"), entry(2, "b.rs")],
+        current: 0,
+    };
+    let mut terminal = Terminal::new(TestBackend::new(24, 1)).unwrap();
+    terminal
+        .draw(|frame| super::tabline::render(&line, &crate::tokens(), frame, frame.area()))
+        .unwrap();
+    let text = crate::grid_text(terminal.backend().buffer(), 1);
+    assert_eq!(text.trim_end(), " 1 a.rs  2 b.rs ●");
+}

@@ -35,7 +35,7 @@ pub(crate) struct Cache<V> {
 impl<V> Cache<V> {
     /// A table of `entries` slots, each value costing at most `limit`: the
     /// store never holds more than `entries × limit`.
-    pub fn new(entries: usize, limit: usize) -> Self {
+    pub(crate) fn new(entries: usize, limit: usize) -> Self {
         Self {
             slots: vec![cache::vacant(); entries],
             values: std::iter::repeat_with(|| None).take(entries).collect(),
@@ -50,7 +50,7 @@ impl<V> Cache<V> {
     }
 
     /// The value for exactly this key. A hit counts as a use.
-    pub fn get(&mut self, key: Key) -> Option<&V> {
+    pub(crate) fn get(&mut self, key: Key) -> Option<&V> {
         let at = cache::find(&self.slots, key.subject, key.producer, key.version)?;
         let now = self.tick();
         cache::touch(&mut self.slots, at, now);
@@ -59,14 +59,14 @@ impl<V> Cache<V> {
 
     /// Whether `get` would hit, without counting as a use.
     #[cfg(test)]
-    pub fn contains(&self, key: Key) -> bool {
+    pub(crate) fn contains(&self, key: Key) -> bool {
         cache::find(&self.slots, key.subject, key.producer, key.version).is_some()
     }
 
     /// Store `value` under `key`, replacing the (subject, producer) pair's
     /// previous entry. `false`: the value costs more than the limit and
     /// nothing changed.
-    pub fn put(&mut self, key: Key, cost: usize, value: V) -> bool {
+    pub(crate) fn put(&mut self, key: Key, cost: usize, value: V) -> bool {
         let now = self.tick();
         let placed = cache::place(
             &mut self.slots,
@@ -86,13 +86,13 @@ impl<V> Cache<V> {
     }
 
     /// Drop every entry about `subject`, whoever computed it.
-    pub fn retire_subject(&mut self, subject: u64) {
+    pub(crate) fn retire_subject(&mut self, subject: u64) {
         cache::retire(&mut self.slots, subject, 0, true, false);
         self.sweep();
     }
 
     /// Drop every entry `producer` computed, whatever it is about.
-    pub fn retire_producer(&mut self, producer: u64) {
+    pub(crate) fn retire_producer(&mut self, producer: u64) {
         cache::retire(&mut self.slots, 0, producer, false, true);
         self.sweep();
     }
@@ -115,7 +115,7 @@ impl<V> Cache<V> {
     }
 
     #[cfg(test)]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.values.iter().filter(|value| value.is_some()).count()
     }
 }

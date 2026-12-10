@@ -92,7 +92,7 @@ impl LineEdit {
     }
 
     /// Insert at the caret (insert mode typing).
-    pub fn insert_char(&mut self, c: char) {
+    pub(crate) fn insert_char(&mut self, c: char) {
         // Enter arrives as Key::Enter, never Char('\n') — the guard is
         // the single-line invariant, not input policy.
         if c == '\n' || c == '\r' {

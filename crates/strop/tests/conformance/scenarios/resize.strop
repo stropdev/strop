@@ -1,0 +1,10 @@
+# The window shrinks, grows and shrinks again: every size is a full repaint.
+#! file file "a line that is longer than the narrow window will show on one row\nsecond\nthird\n"
+#! open file
+#! expect "second"
+resize 120 30
+frame
+resize 30 8
+frame
+resize 100 20
+frame

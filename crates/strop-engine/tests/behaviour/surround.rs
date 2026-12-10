@@ -114,16 +114,6 @@ fn gm_sets_a_mark_and_quote_jumps_to_it() {
     assert_eq!(e.head(), 10);
 }
 
-/// `mm` jumps to the matching bracket, as `%` does.
-#[test]
-fn mm_is_the_matching_bracket() {
-    let mut e = Editor::new(Buffer::from_text("fn f(x) { y }\n"));
-    e.feed_text("f(mm");
-    assert_eq!(e.head(), 6);
-    e.feed_text("mm");
-    assert_eq!(e.head(), 4);
-}
-
 /// `.` repeats `ms`, `mr` and `md`.
 #[test]
 fn dot_repeats_the_surround_forms() {

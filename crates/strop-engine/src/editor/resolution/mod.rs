@@ -158,7 +158,7 @@ impl ResolutionState {
             pending.cancel.store(true, Ordering::Release);
         }
     }
-    pub fn cancel_preview(&mut self) {
+    pub(crate) fn cancel_preview(&mut self) {
         if self
             .pending
             .as_ref()

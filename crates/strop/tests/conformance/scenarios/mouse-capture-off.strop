@@ -1,0 +1,9 @@
+# `:set mouse=` withdraws mouse capture (#526); the bridge carries it once #533 lands.
+#! file file "text\n"
+#! open file
+#! expect "text"
+#! mouse-capture off
+#! gap bridge 533 the bridge has no mouse-capture fact yet
+resize 120 30
+keys :set mouse=<CR>
+frame

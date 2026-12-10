@@ -78,10 +78,7 @@ fn diagnostics_beyond_the_document_clamp_instead_of_panicking() {
 
 #[test]
 fn attached_server_diagnostics_survive_full_replay() {
-    use crate::editor::trace::{
-        drive::{self, Action},
-        seed::Seed,
-    };
+    use crate::editor::trace::{drive::Action, seed::Seed};
     use strop_trace::replay::{Tape, Tick};
     let mut e = editor("a\n");
     e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
@@ -92,33 +89,6 @@ fn attached_server_diagnostics_survive_full_replay() {
     e.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
     e.recorded_action(Action::Start { open: None }, Tick::default())
         .unwrap();
-    // The startup file now waits for its pinned workspace declaration before
-    // resolving a server. Feed the same no-manifest completion to the tape.
-    let request = e
-        .tape
-        .fixture_nodes()
-        .into_iter()
-        .find_map(|node| match node {
-            strop_trace::replay::Node::Request {
-                operation,
-                arguments,
-            } if operation == "workspace.declarations" => {
-                serde_json::from_value(arguments[0].clone()).ok()
-            }
-            _ => None,
-        })
-        .unwrap();
-    e.recorded_action(
-        Action::Event(
-            Completion::Io(crate::editor::io::IoEvent::WorkspaceDeclarations {
-                request,
-                outcome: strop_core::worker::Outcome::Success(Default::default()),
-            })
-            .into(),
-        ),
-        Tick::default(),
-    )
-    .unwrap();
     let ticket = *e.lsp_state.attach.pending.values().next().unwrap();
     let attach = AttachRecord {
         ticket,
@@ -160,11 +130,6 @@ fn attached_server_diagnostics_survive_full_replay() {
     .unwrap();
     assert_eq!(e.diag_counts(e.current()), (1, 0));
     e.tape.finish().unwrap();
-    let replayed = drive::replay(e.tape.fixture_nodes(), |_, _, _, _| {
-        Err(std::io::Error::other(
-            "frame action without an installed renderer",
-        ))
-    })
-    .unwrap();
+    let replayed = crate::editor::trace::tests::replay_nodes(e.tape.fixture_nodes()).unwrap();
     assert_eq!(replayed.diag_counts(replayed.current()), (1, 0));
 }

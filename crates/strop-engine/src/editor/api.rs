@@ -47,7 +47,7 @@ impl Editor {
     }
 
     /// This project's frecent files (0093 §3.4).
-    pub fn recent_files(&self) -> &super::RecentFiles {
+    pub(crate) fn recent_files(&self) -> &super::RecentFiles {
         &self.picker_ranking.recent
     }
 
@@ -74,8 +74,7 @@ impl Editor {
 
     /// The forensic tape (0056 AR02 readonly borrow): the frontend
     /// samples ticks, seeds and seals recordings through [`Tape`]'s own
-    /// API; a recorder error surfaces through
-    /// [`Editor::note_tape_divergence`], never a direct message write.
+    /// API; a recorder error is the error of the step that met it.
     /// The flag a terminal's key reader raises on `Ctrl-C`.
     pub fn interrupt(&self) -> super::interrupt::Interrupt {
         self.cmdline.ex.interrupt.clone()
@@ -112,7 +111,7 @@ impl Editor {
     }
 
     /// Whether untracked files exist beside the hunk sets (readonly; AR02).
-    pub fn hunks_untracked(&self) -> bool {
+    pub(crate) fn hunks_untracked(&self) -> bool {
         self.hunk_snapshot
             .as_ref()
             .is_some_and(|data| data.untracked)
@@ -150,17 +149,10 @@ impl Editor {
         self.message = message.into();
     }
 
-    /// Tape divergence at the draw boundary (0056 AR02): a failed
-    /// `Frame` record or observation check is the one message paint may
-    /// raise, and only through here.
-    pub fn note_tape_divergence(&mut self, error: impl std::fmt::Display) {
-        self.message = error.to_string();
-    }
-
     /// Whether the editor is quitting (readonly; AR02): quit itself is
     /// an admitted action (`close_buffer`, GUI close request or
     /// [`Editor::request_quit`]).
-    pub(crate) fn should_quit(&self) -> bool {
+    pub fn should_quit(&self) -> bool {
         self.should_quit
     }
 
@@ -247,12 +239,6 @@ impl Editor {
         &self.mru
     }
 
-    /// Install the injected frame renderer (0046): the binary's
-    /// TestBackend draw used by headless mode and trace replay.
-    pub fn set_frame_draw(&mut self, frame_draw: Option<FrameDraw>) {
-        self.frame_draw = frame_draw;
-    }
-
     /// Fixture hook (tests only): plant a git context without discovery.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_git(&mut self, git: Option<strop_git::GitContext>) {
@@ -275,12 +261,6 @@ impl Editor {
     /// (readonly; AR02).
     pub fn last_search(&self) -> Option<&LastSearch> {
         self.last_search.as_ref()
-    }
-
-    /// The cursor fade-in's start tick, while fading (readonly; AR02) —
-    /// progress itself is [`Editor::cursor_fade_progress`].
-    pub fn cursor_fade(&self) -> Option<strop_trace::replay::Tick> {
-        self.presentation.cursor_fade
     }
 
     /// Fixture hook (tests only): admit an attach completion through its real
@@ -312,11 +292,5 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_hunks(&mut self, hunks: git_memory::HunkSet) {
         self.hunk_snapshot.get_or_insert_default().unstaged = hunks;
-    }
-
-    /// Fixture hook (tests only): plant the cursor fade-in clock.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_set_cursor_fade(&mut self, fade: Option<strop_trace::replay::Tick>) {
-        self.presentation.cursor_fade = fade;
     }
 }

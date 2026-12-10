@@ -18,7 +18,7 @@ use parking_lot::{Condvar, Mutex};
 use strop_core::worker::CancelToken;
 use strop_kernel::admission::{self, Refresh, Resource, Scan};
 
-use super::catalog::{CatalogStats, DeclaredBoundary, ProjectCatalog};
+use super::catalog::{CatalogStats, ProjectCatalog};
 use super::selection::{self, SelectionPolicy};
 use super::symbols::{ScanStats, SymbolIndex};
 use crate::query::{FileSelectionPlan, SearchQuery};
@@ -90,8 +90,8 @@ impl InventoryError {
     }
 }
 
-/// Opaque host ticket: a declaration load issued for a previous incarnation
-/// cannot rebind the same native root after `:cd` or watch loss.
+/// Opaque host ticket: a load issued for a previous incarnation cannot
+/// publish into the same native root after `:cd` or watch loss.
 #[derive(Clone)]
 pub struct InventoryRoot(Arc<PathBuf>, Arc<()>);
 type Delivery = Result<Inventory, InventoryError>;
@@ -196,7 +196,6 @@ struct Scope {
     retired: bool,
     watching: bool,
     watch: u64,
-    declaration: u64,
     invalidation: u64,
     current: Arc<AtomicBool>,
     search_hint: Option<Arc<Path>>,
@@ -221,7 +220,6 @@ impl Scope {
             retired: false,
             watching,
             watch: 0,
-            declaration: 0,
             invalidation: 0,
             current: Arc::new(AtomicBool::new(true)),
             search_hint: None,
@@ -241,7 +239,9 @@ impl Scope {
                 path: identity(&self.folder),
                 path_incarnation: identity(&self.folder),
             },
-            declaration: self.declaration,
+            // The kernel witness still carries a declaration generation;
+            // nothing declares boundaries now, so it never moves.
+            declaration: 0,
             scan: identity(flight),
             invalidation: self.invalidation,
             watch: self.watch,
@@ -328,10 +328,9 @@ impl Shards {
 /// released on a worker after it has released the owner's lock.
 #[derive(Default)]
 pub(crate) struct Caches {
-    // Replaced on every root, watch and declaration transition. Loads must
-    // return the ticket they received, not look it up again on delivery.
-    declaration_ticket: Arc<()>,
-    declarations: Arc<[DeclaredBoundary]>,
+    // Replaced on every root and watch transition. Loads must return the
+    // ticket they received, not look it up again on delivery.
+    epoch: Arc<()>,
     pinned: Option<(Arc<PathBuf>, bool)>,
     pinned_directory: Option<Arc<Directory>>,
     // Oldest first. Four entries don't warrant a second path-to-slot map.
@@ -345,7 +344,6 @@ struct Build {
     slot: usize,
     prior: Option<Arc<SymbolIndex>>,
     invalidated: Arc<Vec<PathBuf>>,
-    declarations: Arc<[DeclaredBoundary]>,
     // If the builder unwinds, a joined consumer must still wake up.
     delivered: bool,
 }
@@ -365,7 +363,7 @@ enum Work {
 }
 
 impl Caches {
-    pub fn set_watching(&mut self, root: &Path, watching: bool) {
+    pub(crate) fn set_watching(&mut self, root: &Path, watching: bool) {
         match self.pinned.as_mut() {
             Some((pinned, state)) if pinned.as_path() == root => {
                 if *state == watching {
@@ -393,8 +391,7 @@ impl Caches {
                 self.pinned_directory = None;
             }
         }
-        self.declaration_ticket = Arc::new(());
-        self.declarations = Default::default();
+        self.epoch = Arc::new(());
         for scope in self
             .scopes
             .iter_mut()
@@ -414,8 +411,7 @@ impl Caches {
         {
             self.pinned = None;
             self.pinned_directory = None;
-            self.declaration_ticket = Arc::new(());
-            self.declarations = Default::default();
+            self.epoch = Arc::new(());
         }
         for scope in self
             .scopes
@@ -430,7 +426,7 @@ impl Caches {
         self.pinned
             .as_ref()
             .filter(|(p, _)| p.as_path() == root)
-            .map(|(p, _)| InventoryRoot(p.clone(), self.declaration_ticket.clone()))
+            .map(|(p, _)| InventoryRoot(p.clone(), self.epoch.clone()))
     }
 
     pub(crate) fn disk_shard(
@@ -438,7 +434,7 @@ impl Caches {
         owner: &InventoryRoot,
         absolute: &Path,
     ) -> Option<Arc<super::symbols::DiskShard>> {
-        if !Arc::ptr_eq(&owner.1, &self.declaration_ticket) {
+        if !Arc::ptr_eq(&owner.1, &self.epoch) {
             return None;
         }
         self.scopes.iter().rev().find_map(|scope| {
@@ -484,38 +480,7 @@ impl Caches {
         }
     }
 
-    pub(crate) fn set_declarations(
-        &mut self,
-        owner: &InventoryRoot,
-        records: Arc<[DeclaredBoundary]>,
-    ) -> bool {
-        if !Arc::ptr_eq(&owner.1, &self.declaration_ticket)
-            || !self
-                .pinned
-                .as_ref()
-                .is_some_and(|(root, _)| Arc::ptr_eq(root, &owner.0))
-            || !super::catalog::declarations_fit(&records)
-        {
-            return false;
-        }
-        self.declarations = records;
-        self.declaration_ticket = Arc::new(());
-        for scope in self
-            .scopes
-            .iter_mut()
-            .filter(|s| Arc::ptr_eq(&s.root, &owner.0))
-        {
-            scope.current.store(false, Ordering::Release);
-            if let Some(next) = scope.declaration.checked_add(1) {
-                scope.declaration = next;
-            } else {
-                scope.retire();
-            }
-        }
-        true
-    }
-
-    pub fn invalidate(&mut self, root: &Path, paths: &[PathBuf], rescan: bool) {
+    pub(crate) fn invalidate(&mut self, root: &Path, paths: &[PathBuf], rescan: bool) {
         for scope in self.scopes.iter_mut().filter(|s| !s.retired) {
             let Ok(folder) = scope.folder.strip_prefix(root) else {
                 continue;
@@ -574,8 +539,7 @@ impl Caches {
             .filter(|(p, _)| folder.starts_with(p.as_path()));
         match (pinned, &directories.pinned) {
             (Some((p, watching)), Some((ticket, observed)))
-                if Arc::ptr_eq(p, &ticket.0)
-                    && Arc::ptr_eq(&self.declaration_ticket, &ticket.1) =>
+                if Arc::ptr_eq(p, &ticket.0) && Arc::ptr_eq(&self.epoch, &ticket.1) =>
             {
                 if self
                     .pinned_directory
@@ -688,15 +652,6 @@ impl Caches {
         if need_symbols {
             scope.writer = Arc::downgrade(&flight);
         }
-        let declarations = if self
-            .pinned
-            .as_ref()
-            .is_some_and(|(p, _)| Arc::ptr_eq(p, &scope.root))
-        {
-            self.declarations.clone()
-        } else {
-            Default::default()
-        };
         (
             Ok(Work::Build(Build {
                 flight,
@@ -708,7 +663,6 @@ impl Caches {
                     None
                 },
                 invalidated: scope.invalidated.clone(),
-                declarations,
                 delivered: false,
             })),
             evicted,

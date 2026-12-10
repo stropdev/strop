@@ -6,54 +6,21 @@
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
-use crate::editor::{Editor, LspPhase};
+use strop_paint::{ServiceBadge, ServicePhase};
+
 use crate::style::Tokens;
 
-pub(super) struct Badge {
-    text: String,
-    phase: LspPhase,
+pub(super) fn width(badge: &ServiceBadge) -> usize {
+    badge.text.chars().count()
 }
 
-impl Badge {
-    pub(super) fn gather(editor: &Editor) -> Option<Self> {
-        let mut failed = 0usize;
-        let mut refused = 0usize;
-        for status in editor.lsp_statuses() {
-            match status.phase {
-                LspPhase::Failed => failed += 1,
-                LspPhase::Refused => refused += 1,
-                LspPhase::Starting | LspPhase::Ready => {}
-            }
-        }
-        let (mark, count, phase) = if failed > 0 {
-            ("LSP!", failed, LspPhase::Failed)
-        } else if refused > 0 {
-            ("LSP?", refused, LspPhase::Refused)
-        } else {
-            return None;
-        };
-        Some(Self {
-            text: if count == 1 {
-                mark.to_owned()
-            } else {
-                format!("{mark}{count}")
-            },
-            phase,
-        })
-    }
-
-    pub(super) fn width(&self) -> usize {
-        self.text.chars().count()
-    }
-
-    pub(super) fn span(&self, t: &Tokens) -> Span<'_> {
-        let color = match self.phase {
-            LspPhase::Failed => t.error,
-            LspPhase::Refused | LspPhase::Starting | LspPhase::Ready => t.warning,
-        };
-        Span::styled(
-            self.text.as_str(),
-            Style::default().fg(color).add_modifier(Modifier::BOLD),
-        )
-    }
+pub(super) fn span<'a>(badge: &'a ServiceBadge, t: &Tokens) -> Span<'a> {
+    let color = match badge.phase {
+        ServicePhase::Failed => t.error,
+        ServicePhase::Refused => t.warning,
+    };
+    Span::styled(
+        badge.text.as_str(),
+        Style::default().fg(color).add_modifier(Modifier::BOLD),
+    )
 }

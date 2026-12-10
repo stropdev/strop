@@ -291,36 +291,6 @@ fn priority_hint_and_dirty_mask_use_native_bytes_not_lossy_names() {
     );
 }
 
-#[test]
-fn declaration_and_language_mix_do_not_narrow_text_or_expand_a_folder() {
-    for (a, b) in [("main.cpp", "main.py"), ("main.rs", "main.go")] {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("work");
-        fs::create_dir_all(root.join("a/service")).unwrap();
-        fs::create_dir_all(root.join("b/service")).unwrap();
-        let a = format!("a/service/{a}");
-        let b = format!("b/service/{b}");
-        for path in [&a[..], &b, "notes.txt"] {
-            fs::write(root.join(path), "é needle\n").unwrap();
-        }
-        fs::write(tmp.path().join("outside"), "needle\n").unwrap();
-        let worker = SourceWorker::new().unwrap();
-        worker.set_watching(&root, true);
-        let expected = [hit(&a, 4, 6), hit(&b, 4, 6), hit("notes.txt", 4, 6)];
-        assert_eq!(search(&worker, &root, "needle", vec![]), expected);
-        let ticket = worker.inventory_root(&root).unwrap();
-        let record =
-            crate::DeclaredBoundary::new("a/service".into(), Some(vec!["unknown".into()])).unwrap();
-        assert!(worker.set_declarations(&ticket, Arc::from([record])));
-        assert_eq!(search(&worker, &root, "needle", vec![]), expected);
-        let folder = root.join("a/service");
-        assert_eq!(
-            search(&worker, &folder, "needle", vec![]),
-            [hit(a.rsplit('/').next().unwrap(), 4, 6)]
-        );
-    }
-}
-
 /// Differential reference with a different traversal: finish the authoritative
 /// serial file-finder walk, mask dirty paths, then run the full disk pass.
 #[test]

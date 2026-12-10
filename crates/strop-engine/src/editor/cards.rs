@@ -8,33 +8,9 @@ use strop_grammar::Op;
 
 use crate::keymap;
 
+use strop_paint::{Card, CardRow};
+
 use super::Editor;
-
-/// One card: a title and its rows, in the order they read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Card {
-    pub title: String,
-    pub rows: Vec<CardRow>,
-}
-
-/// One row: the key (or keys) and what it does. `live: false` is a
-/// planned binding, shown muted.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CardRow {
-    pub key: String,
-    pub label: String,
-    pub live: bool,
-}
-
-impl CardRow {
-    fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            label: label.into(),
-            live: true,
-        }
-    }
-}
 
 /// The text a register or mark row shows: its first line, trimmed.
 fn first_line(text: &str) -> String {
@@ -69,8 +45,8 @@ pub fn pending_card(editor: &Editor) -> Option<Card> {
     if visual && matches!(prefix.as_str(), "i" | "a") {
         return Some(object_card(prefix == "i"));
     }
-    // a surround waits for its pair, `mi` / `ma` for an object; in
-    // Visual the keys after `m` are motion text, `ms` a Visual row
+    // a surround waits for its pair; in Visual the keys after `m` are
+    // motion text, `ms` a Visual row
     let typed = if walker.motion_text().is_empty() {
         prefix.as_str()
     } else {
@@ -81,9 +57,6 @@ pub fn pending_card(editor: &Editor) -> Option<Card> {
     }
     if let Some(slot) = strop_grammar::expects_pair(typed) {
         return Some(pair_card(slot));
-    }
-    if strop_grammar::expects_object(typed) {
-        return Some(object_card(typed == "mi"));
     }
     if prefix.is_empty() {
         return None;

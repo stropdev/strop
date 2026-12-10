@@ -44,7 +44,7 @@ fn key(drive: &mut Drive, keys: &str) -> io::Result<()> {
 
 /// One sample: the key, then turns until the new line is on screen.
 fn open_line(drive: &mut Drive, trigger: Key, op: &mut Op) -> io::Result<()> {
-    let lines = drive.editor.buf().len_lines();
+    let lines = drive.editor_mut().buf().len_lines();
     let started = Instant::now();
     drive.key(trigger)?;
     drive.wait_until(SETTLE, |editor| {
@@ -64,10 +64,10 @@ pub(super) fn run() -> io::Result<()> {
         40,
     )?;
     drive
-        .editor
+        .editor_mut()
         .request_open(path, OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
-    let total = drive.editor.buf().len_lines();
+    let total = drive.editor_mut().buf().len_lines();
     // line 10 is inside the first method; the others land on a `sum`
     // line of a method body, nested three deep
     let targets = [10, (total / 2) / 10 * 10 + 7, (total - 12) / 10 * 10 + 7];
@@ -75,12 +75,12 @@ pub(super) fn run() -> io::Result<()> {
     let mut first = Op::new("first_o");
     let mut below = Op::new("o");
     let mut enter = Op::new("enter");
-    let admitted = drive.editor.admission_probe().resolutions;
+    let admitted = drive.editor_mut().admission_probe().resolutions;
     // the first `o` after the open, far from the top: no lexical shortcut
     key(&mut drive, &format!(":{}\r", targets[1]))?;
     drive.settle(SETTLE)?;
     open_line(&mut drive, Key::Char('o'), &mut first)?;
-    let deferred = drive.editor.admission_probe().resolutions - admitted;
+    let deferred = drive.editor_mut().admission_probe().resolutions - admitted;
     key(&mut drive, "\x1bu")?;
     drive.settle(SETTLE)?;
     for _ in 0..10 {
@@ -96,7 +96,7 @@ pub(super) fn run() -> io::Result<()> {
             drive.settle(SETTLE)?;
         }
     }
-    if *drive.editor.buf().text() != text {
+    if *drive.editor_mut().buf().text() != text {
         return Err(io::Error::other(
             "the indent scenario left the buffer edited",
         ));

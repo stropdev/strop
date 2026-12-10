@@ -25,7 +25,7 @@ const HEADER_SLACK: u64 = 64 * 1024;
 /// One draft's immutable snapshot, moved whole to the persistence worker.
 /// Text is a rope clone (structural, cheap) — byte materialization happens
 /// off the input path.
-pub struct PendingRecord {
+pub(crate) struct PendingRecord {
     pub document: DocumentId,
     pub origin: DraftOrigin,
     pub revision: BufferRevision,
@@ -34,7 +34,7 @@ pub struct PendingRecord {
 }
 
 /// Where a record's source observation comes from.
-pub enum RecordSource {
+pub(crate) enum RecordSource {
     /// A live draft: observe this local file (if any) at publication.
     Live(Option<PathBuf>),
     /// A draft an earlier session left: its capture-time observation is
@@ -71,7 +71,7 @@ pub struct StoredCohort {
 
 /// The workspace's checkpoint path — the same workspace key the session
 /// store uses (`session_path`), a different owned directory and product.
-pub fn checkpoint_path(base_dir: &Path, cwd: &Path) -> PathBuf {
+pub(crate) fn checkpoint_path(base_dir: &Path, cwd: &Path) -> PathBuf {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::hash::DefaultHasher::new();
     cwd.hash(&mut hasher);
@@ -102,7 +102,7 @@ fn observe(path: &Path) -> Option<SourceObservation> {
 /// Build and atomically publish one coherent cohort. Worker-side: every
 /// blocking step (source observation, byte materialization, staging,
 /// fsync) is off the input path.
-pub fn publish_cohort(
+pub(crate) fn publish_cohort(
     path: &Path,
     cohort: u64,
     captured_ms: u64,
@@ -226,7 +226,7 @@ pub fn publish_cohort(
 
 /// Read and validate the durable checkpoint. Missing state is ordinary
 /// absence, not an error.
-pub fn load(path: &Path) -> Result<Option<StoredCohort>, SessionError> {
+pub(crate) fn load(path: &Path) -> Result<Option<StoredCohort>, SessionError> {
     let bytes = match persistence::read(path) {
         Ok(bytes) => bytes,
         Err(SessionError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
@@ -269,7 +269,7 @@ pub fn load(path: &Path) -> Result<Option<StoredCohort>, SessionError> {
 
 /// A deliberate discard: republish the cohort without one record. The
 /// updated cohort comes back so the editor's surface stays truthful.
-pub fn discard(
+pub(crate) fn discard(
     path: &Path,
     stored: &StoredCohort,
     index: usize,
@@ -320,6 +320,6 @@ pub fn discard(
 }
 
 /// SystemTime now as unix milliseconds (checkpoint stamp).
-pub fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     millis(SystemTime::now())
 }

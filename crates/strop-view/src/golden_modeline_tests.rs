@@ -68,7 +68,6 @@ fn editor_with(text: &str, diagnostics: [usize; 3]) -> Editor {
         },
         head_sha: None,
         head_branch: Some("feature/modeline-design".into()),
-        remotes: Vec::new(),
     }));
     editor.fixture_set_hunks_untracked(true);
     let diagnostic = |line: usize, severity| strop_lsp::ResolvedDiag {

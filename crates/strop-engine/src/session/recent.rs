@@ -5,7 +5,21 @@
 //! accumulates, and reading it at startup must not parse undo history.
 use super::{persistence, SessionError};
 use crate::editor::RecentFiles;
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
+
+/// The version of the recent-files file, written first in it. Version 1 is
+/// the first that carries one; a file without it is version 0, same shape.
+const FORMAT: u32 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct Stored<'a> {
+    #[serde(default)]
+    version: u32,
+    #[serde(flatten)]
+    recent: Cow<'a, RecentFiles>,
+}
 
 pub(super) fn path(base_dir: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
     Some(
@@ -28,11 +42,17 @@ pub fn load(base_dir: Option<&Path>, cwd: &Path) -> Result<RecentFiles, SessionE
         }
         Err(error) => return Err(error),
     };
-    let recent: RecentFiles = serde_json::from_slice(&bytes)?;
+    persistence::check_version(&path, &bytes, FORMAT)?;
+    let Stored { recent, .. } = serde_json::from_slice(&bytes)?;
+    let recent = recent.into_owned();
     recent.validate().map_err(SessionError::Invalid)?;
     Ok(recent)
 }
 
 pub(super) fn store(path: &Path, recent: &RecentFiles) -> Result<(), SessionError> {
-    persistence::write(path, recent)
+    let stored = Stored {
+        version: FORMAT,
+        recent: Cow::Borrowed(recent),
+    };
+    persistence::write(path, &stored, FORMAT)
 }

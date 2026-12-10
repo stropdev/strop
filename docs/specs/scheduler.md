@@ -140,10 +140,10 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 
 | ID | Statement | Held by |
 |---|---|---|
-| `SCHED-1` | Every ticket ends exactly once: finished, rejected or cancelled | `tla`: planned #517 (`models/Tickets.tla`); `test`: `strop-core/src/worker/loom_tests.rs::loom_worker_cancel_races_finish_exactly_once` for the envelope; the table planned #499 |
-| `SCHED-2` | A `Read` result is applied only if its ticket's scope still holds: the document is live and, for `Revision`, at the ticket's revision | `tla`: planned #517; `test`: `transaction_conformance/traces.rs::deliver_on_moved_revision_drops_without_publication`, `::deliver_on_dead_document_is_no_document`, `::reincarnation_never_accepts_the_old_ticket` for change delivery; every family planned #499 |
-| `SCHED-3` | The outcome of a `Write` ticket reaches the reducer; no accepted write is lost at shutdown | `tla`: planned #517; `test`: `events/tests.rs::shutdown_settles_owned_work_without_waiting_for_service_liveness`; planned #499 |
-| `SCHED-4` | Shutdown terminates: it ends when the table is empty or fails at its deadline | `tla`: planned #517 (with fair workers, every launched job ends); `test`: `frontend/tests.rs::shutdown_reports_an_expired_settle_deadline_without_waiting` |
+| `SCHED-1` | Every ticket ends exactly once: finished, rejected or cancelled | `tla`: `models/Tickets.tla` (`ExactlyOnce`; mutants `cancel-ends`, `drop-cancelled-outcome`); `test`: `strop-core/src/worker/loom_tests.rs::loom_worker_cancel_races_finish_exactly_once` for the envelope; the table planned #499 |
+| `SCHED-2` | A `Read` result is applied only if its ticket's scope still holds: the document is live and, for `Revision`, at the ticket's revision | `tla`: `Tickets.tla` (`ReadScopeHolds`; mutant `read-ignores-revision`); `test`: `transaction_conformance/traces.rs::deliver_on_moved_revision_drops_without_publication`, `::deliver_on_dead_document_is_no_document`, `::reincarnation_never_accepts_the_old_ticket` for change delivery; every family planned #499 |
+| `SCHED-3` | The outcome of a `Write` ticket reaches the reducer; no accepted write is lost at shutdown | `tla`: `Tickets.tla` (`WritesNeverRejected`, `NoLostWrite`; mutants `reject-write-on-close`, `finish-cancels-write`); `test`: `events/tests.rs::shutdown_settles_owned_work_without_waiting_for_service_liveness`; planned #499 |
+| `SCHED-4` | Shutdown terminates: it ends when the table is empty or fails at its deadline | `tla`: `Tickets.tla` and `Tickets-live.cfg` (`ShutdownIsComplete`; with fair workers `EveryTicketEnds`, `ShutdownTerminates`); `test`: `frontend/tests.rs::shutdown_reports_an_expired_settle_deadline_without_waiting` |
 | `SCHED-5` | A queued request is applied before any completion; a turn applies at most 32 events | `test`: `frontend/tests.rs::input_precedes_jobs_and_time_spent_between_polls_counts`, `::a_turn_leaves_excess_events_for_the_next_frame` |
 | `SCHED-6` | "Pending" is "the ticket table is not empty": no family has its own clause, and a running service is not pending | `test`: planned #499 (`async_pending` is `tickets.is_empty()` negated; `grep` shows no per-job clause) |
 | `SCHED-7` | A replay launches nothing and asks no port | `test`: `crates/strop/tests/tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; a scheduler whose ports panic, planned #499 |
@@ -152,8 +152,9 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 | `SCHED-10` | A presentation can't make a `Completion` | `type`: `RequestSender` sends `Request` only, planned #498; `gate`: a presentation can't name `strop-engine` (`SESS-3` in [session.md](session.md)) |
 | `SCHED-11` | A job never completes inside the step that launched it | `type`: effects leave `apply` in its return value, planned #501 |
 | `SCHED-12` | A completion is never lost by the channel, and a wake hint may be merged with an equal one | `test`: `events/channel.rs::loom_semantic_never_lost_hints_coalesce`, `events/tests.rs::forwarded_semantic_event_survives_a_full_lane` |
+| `SCHED-13` | A request deferred because its target's slot held another window is asked for when that slot's result lands: the window the view needs is eventually answered (#672) | `tla`: `Tickets.tla` with `Tickets-admission.cfg` (`NoStrandedWant`; mutant `drop-deferral`) and `Tickets-admission-live.cfg` (`AdmissionConverges`; mutant `drop-deferral-live`); `test`: `analysis/tests.rs::a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one`; the scheduler's per-target admission planned #499 |
 
-`SCHED-1` to `SCHED-4` are the properties #517 checks; `SCHED-5` is the scheduling fact its model assumes.
+`SCHED-1` to `SCHED-4` are the properties `models/Tickets.tla` checks (#517); `SCHED-5` is the scheduling fact its model assumes.
 
 ## Errors
 

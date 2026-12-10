@@ -1,0 +1,47 @@
+//! Frontend conformance (#486): the same scenario through `strop headless`,
+//! `--ui-stdio` and the terminal paints the same cells. This binary runs the
+//! bridge against the headless oracle; the terminal runner lives in the
+//! `terminal_editor` binary (tests/terminal_editor/conformance.rs) because it
+//! needs the PTY harness. Both read `scenarios/`.
+mod bridge;
+mod scenario;
+
+macro_rules! scenarios {
+    ($($name:ident),* $(,)?) => {
+        $( #[test] fn $name() { bridge::conform(stringify!($name)) } )*
+        const LISTED: &[&str] = &[$(stringify!($name)),*];
+    };
+}
+
+scenarios! {
+    bracketed_paste_in_normal,
+    clipboard_put,
+    clipboard_yank,
+    cursor_style,
+    edit_and_undo,
+    edit_insert,
+    frame_near_8_mib,
+    mouse_capture_off,
+    mouse_click,
+    mouse_wheel,
+    paste_in_insert,
+    picker_open_and_close,
+    quit_with_unsaved_buffer,
+    redo,
+    resize,
+    search,
+    selection_over_wide_glyph,
+    terminal_pane,
+    theme,
+    visual_delete,
+    wide_and_combining_glyphs,
+}
+
+#[test]
+fn every_scenario_file_is_a_test() {
+    assert_eq!(
+        scenario::names(),
+        LISTED,
+        "list each scenarios/*.strop in `scenarios!`"
+    );
+}

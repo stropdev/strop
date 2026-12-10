@@ -125,16 +125,10 @@ pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     Ok(())
 }
 
-/// `:set`: vim's option surface, narrowly — `ro` / `noro`, and `mouse=`
-/// (off) / `mouse=a` (on).
+/// `:set`: vim's option surface, narrowly — `noro` (lift a read-only
+/// buffer; `-R` and `:view` make one), and `mouse=` (off) / `mouse=a` (on).
 pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     match call.arg {
-        "ro" | "readonly" => {
-            editor
-                .buf_mut()
-                .set_readonly(strop_core::ReadonlyReason::Command);
-            editor.message = "readonly".into();
-        }
         "noro" | "noreadonly" => {
             if editor.terminal_document(editor.current()).is_some() {
                 return Err("terminal buffer is read-only — i enters TERMINAL mode".into());

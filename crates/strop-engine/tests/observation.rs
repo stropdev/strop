@@ -55,7 +55,7 @@ fn the_command_line_and_extra_cursors_are_observable() {
     assert_eq!(seen.mode, "COMMAND");
     assert_eq!(seen.cmdline, ":2");
     e.feed_text("<esc>");
-    e.feed_text("<space>c");
+    e.fixture_add_cursor_below();
     let seen = e.observation();
     assert_eq!(seen.selections.len(), 2);
     assert_eq!(seen.extra_cursors.len(), 1);

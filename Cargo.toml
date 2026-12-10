@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-terminal-io", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -10,8 +10,8 @@ repository = "https://github.com/stropdev/strop"
 homepage = "https://strop.dev"
 
 # Layer order, earliest first: a crate may use crates in its own or an earlier
-# layer, never a later one. `view` holds `strop-view` (#478); `server` is
-# reserved for the planned `strop-server` (#479).
+# layer, never a later one. `view` holds `strop-view` (#478) and `server`
+# holds `strop-server` (#479).
 [workspace.metadata.tauten]
 layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", "server", "presentation"]
 
@@ -19,20 +19,100 @@ layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", 
 # `clean` has no tauten baseline entry in a blocking rule family and can't
 # leave the list; crates join in `order` (foundation RFC, "The gate").
 # `presentation` crates may use only the workspace crates in `edge_deps`;
-# strop-editor joins after strop-server exists (#479).
+# strop-editor joins when its startup code moves out of it.
 [workspace.metadata.strop.gate]
 order = [
     "strop-kernel", "strop-bridge",
     "strop-grammar", "strop-workspace", "strop-syntax",
-    "strop-view",
+    "strop-paint", "strop-view",
     "strop-core", "strop-trace",
     "strop-engine",
-    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
+    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-terminal-io", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
-clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-view"]
+clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-paint", "strop-view", "strop-server"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
+
+# Shapes that are written to a store that outlives one run (TAU-R005, #503).
+# A change to one of these types fails `cargo tauten check` until
+# `cargo tauten persisted --accept` records what becomes of the old bytes.
+# The bridge's wire types are declared by #523.
+[[workspace.metadata.tauten.persisted]]
+name = "session"
+items = [
+    "crates/strop-engine/src/session.rs::Session",
+    "crates/strop-engine/src/session.rs::HistoryState",
+    "crates/strop-engine/src/session.rs::JumpListState",
+    "crates/strop-engine/src/session.rs::JumpState",
+    "crates/strop-engine/src/session.rs::BufferState",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "trust"
+items = [
+    "crates/strop-engine/src/session/trust.rs::Stored",
+    "crates/strop-engine/src/files.rs",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "recent-files"
+items = [
+    "crates/strop-engine/src/session/recent.rs::Stored",
+    "crates/strop-engine/src/editor/picker/recent.rs::RecentFiles",
+    "crates/strop-engine/src/editor/picker/recent.rs::Entry",
+]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "remote-destinations"
+items = ["crates/strop-engine/src/session/remotes.rs::Stored"]
+codec = ["serde_json"]
+
+[[workspace.metadata.tauten.persisted]]
+name = "recovery"
+items = [
+    "crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord",
+    "crates/strop-engine/src/editor/recovery/store.rs::Published",
+    "crates/strop-engine/src/editor/recovery/store.rs::StoredCohort",
+]
+codec = ["serde_json"]
+
+# The tape (docs/specs/tape.md, TAPE-12, #518): what a recording holds, as far as the types
+# that name it. A change to the serialised form of one is a change to what a tape means, so
+# it comes with a raise of SEMANTIC_VERSION and new golden tapes (`crates/strop/tests/tapes`);
+# it is then accepted here as `retired`, since an old tape is refused, never read. Types a
+# payload reaches through these (the seed's configuration, panes and undo history; the
+# requests' payloads) are not listed yet: tauten does not follow a field's type.
+[[workspace.metadata.tauten.persisted]]
+name = "tape"
+items = [
+    "crates/strop-engine/src/editor/events/types.rs::Event",
+    "crates/strop-engine/src/editor/events/types.rs::Request",
+    "crates/strop-engine/src/editor/events/types.rs::Notice",
+    "crates/strop-engine/src/editor/events/types.rs::Completion",
+    "crates/strop-core/src/frontend_input.rs::Key",
+    "crates/strop-core/src/frontend_input.rs::KeyCode",
+    "crates/strop-core/src/frontend_input.rs::MediaKey",
+    "crates/strop-core/src/frontend_input.rs::ModifierKey",
+    "crates/strop-core/src/frontend_input.rs::Modifiers",
+    "crates/strop-core/src/frontend_input.rs::KeyKind",
+    "crates/strop-core/src/frontend_input.rs::KeyState",
+    "crates/strop-core/src/frontend_input.rs::KeyEvent",
+    "crates/strop-core/src/frontend_input.rs::MouseButton",
+    "crates/strop-core/src/frontend_input.rs::Wheel",
+    "crates/strop-core/src/frontend_input.rs::MouseKind",
+    "crates/strop-core/src/frontend_input.rs::MouseEvent",
+    "crates/strop-core/src/frontend_input.rs::Input",
+    "crates/strop-engine/src/editor/trace/drive.rs::Action",
+    "crates/strop-engine/src/editor/trace/drive.rs::StartupOpen",
+    "crates/strop-engine/src/editor/trace/seed.rs::Seed",
+    "crates/strop-engine/src/editor/trace/seed.rs::DocSeed",
+    "crates/strop-bridge/src/lib.rs::Run",
+]
+codec = ["serde_json"]
 
 [workspace.dependencies]
 # A line break is `\n` (CRLF stays one break, its `\r` is the line's
@@ -47,3 +127,4 @@ ropey = { version = "1", default-features = false, features = ["simd"] }
 [profile.release]
 lto = "fat"
 codegen-units = 1
+overflow-checks = true

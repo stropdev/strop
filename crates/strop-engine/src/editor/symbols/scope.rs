@@ -25,9 +25,9 @@ pub const SCOPE_CAP: usize = 40;
 /// One segment (a symbol's name) is cut to this many cells.
 pub const SEGMENT_CAP: usize = 32;
 /// ` › ` between two segments.
-pub const SEPARATOR_CELLS: usize = 3;
+pub(crate) const SEPARATOR_CELLS: usize = 3;
 /// A chain deeper than this shows nothing.
-pub const MAX_DEPTH: usize = 64;
+pub(crate) const MAX_DEPTH: usize = 64;
 /// An edit batch costing more span maps than this drops the index
 /// instead: a `:%s` over a huge file must not cost the loop a readout.
 const WORK_CAP: usize = 1 << 20;
