@@ -275,8 +275,12 @@ function = "keep_disjoint"
 lean = "strop_kernel.editmap.keep_disjoint"
 theorems = [
   "Strop.Kernel.keep_disjoint_spec",
+  "Strop.Kernel.keep_disjoint_total",
 ]
+total = "Strop.Kernel.keep_disjoint_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "keep-index-unchecked",
   "keep-touching-dropped",
   "keep-against-previous-input",
 ]
@@ -304,8 +308,12 @@ lean = "strop_kernel.editmap.map_span"
 theorems = [
   "Strop.Kernel.map_span_keeps_order",
   "Strop.Kernel.map_span_spec",
+  "Strop.Kernel.map_span_total",
 ]
+total = "Strop.Kernel.map_span_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "span-shift-wraps",
   "span-end-claimed",
   "span-start-right-affine",
 ]
@@ -532,8 +540,12 @@ function = "clip"
 lean = "strop_kernel.intervals.clip"
 theorems = [
   "Strop.Kernel.clip_spec",
+  "Strop.Kernel.clip_total",
 ]
+total = "Strop.Kernel.clip_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "clip-unguarded",
   "clip-unclamped",
 ]
 
@@ -544,8 +556,12 @@ function = "cover"
 lean = "strop_kernel.intervals.cover"
 theorems = [
   "Strop.Kernel.cover_spec",
+  "Strop.Kernel.cover_total",
 ]
+total = "Strop.Kernel.cover_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "cover-unguarded",
   "cover-drops-merged",
   "cover-touching-kept-apart",
 ]
@@ -557,10 +573,14 @@ function = "project"
 lean = "strop_kernel.intervals.project"
 theorems = [
   "Strop.Kernel.project_spec",
+  "Strop.Kernel.project_total",
 ]
+total = "Strop.Kernel.project_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "map-left-affinity",
   "map-collapse-to-end",
+  "project-unguarded",
   "project-empty-fragment",
   "project-paints-insert",
   "project-after-at-end",
@@ -573,8 +593,12 @@ function = "replace_window"
 lean = "strop_kernel.intervals.replace_window"
 theorems = [
   "Strop.Kernel.replace_window_spec",
+  "Strop.Kernel.replace_window_total",
 ]
+total = "Strop.Kernel.replace_window_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "replace-window-unguarded",
   "replace-below-overlaps",
   "replace-above-overlaps",
 ]
@@ -586,8 +610,12 @@ function = "uncover"
 lean = "strop_kernel.intervals.uncover"
 theorems = [
   "Strop.Kernel.uncover_spec",
+  "Strop.Kernel.uncover_total",
 ]
+total = "Strop.Kernel.uncover_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "uncover-unguarded",
   "uncover-empty-part",
 ]
 
@@ -597,10 +625,14 @@ file = "crates/strop-kernel/src/layout.rs"
 function = "minimum"
 lean = "strop_kernel.layout.minimum"
 theorems = [
+  "Strop.Kernel.minimum_sat",
   "Strop.Kernel.minimum_spec",
 ]
+total = "Strop.Kernel.minimum_sat"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "layout-minimum-no-gaps",
+  "layout-minimum-wraps",
 ]
 
 [[claim]]
@@ -609,10 +641,14 @@ file = "crates/strop-kernel/src/layout.rs"
 function = "share"
 lean = "strop_kernel.layout.share"
 theorems = [
+  "Strop.Kernel.share_sat",
   "Strop.Kernel.share_spec",
 ]
+total = "Strop.Kernel.share_sat"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "layout-share-unweighted",
+  "layout-share-wraps",
 ]
 
 [[claim]]
@@ -627,7 +663,10 @@ theorems = [
   "Strop.Kernel.tile_in_bounds",
   "Strop.Kernel.tile_minimum",
   "Strop.Kernel.tile_spec",
+  "Strop.Kernel.tile_total",
 ]
+total = "Strop.Kernel.tile_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "layout-gap-dropped",
   "layout-minimum-forgotten",
@@ -636,6 +675,10 @@ mutants = [
   "layout-minimum-no-gaps",
   "layout-share-unweighted",
   "layout-total-skips-first",
+  "layout-minimum-wraps",
+  "layout-total-wraps",
+  "layout-share-wraps",
+  "layout-tile-wraps",
   "layout-overrun-paired",
   "layout-gap-dropped-paired",
 ]
@@ -646,10 +689,14 @@ file = "crates/strop-kernel/src/layout.rs"
 function = "total"
 lean = "strop_kernel.layout.total"
 theorems = [
+  "Strop.Kernel.total_sat",
   "Strop.Kernel.total_spec",
 ]
+total = "Strop.Kernel.total_sat"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "layout-total-skips-first",
+  "layout-total-wraps",
 ]
 
 [[claim]]
@@ -721,10 +768,14 @@ function = "runs"
 lean = "strop_kernel.lines.runs"
 theorems = [
   "Strop.Kernel.runs_spec",
+  "Strop.Kernel.runs_total",
 ]
+total = "Strop.Kernel.runs_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
   "lines-runs-merge-across-context",
   "lines-runs-deletion-at-hunk-end",
+  "runs-unguarded",
   "lines-runs-new-start-at-run-end",
 ]
 
@@ -777,8 +828,12 @@ function = "merge"
 lean = "strop_kernel.rank.merge"
 theorems = [
   "Strop.Kernel.Rank.merge_spec",
+  "Strop.Kernel.Rank.merge_total",
 ]
+total = "Strop.Kernel.Rank.merge_total"
+subsumes = ["TAU-N001", "TAU-P003"]
 mutants = [
+  "merge-unguarded",
   "rank-lower-score-first",
   "rank-merge-prefers-right-on-tie",
   "rank-merge-drops-tail",

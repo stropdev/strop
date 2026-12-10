@@ -38,27 +38,40 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
     let changed = "the file changed on disk since the draft";
     let choices = CHOICES
         .iter()
-        .map(|(key, desc)| width(key) + 4 + width(desc))
+        .map(|(key, desc)| width(key).saturating_add(4).saturating_add(width(desc)))
         .max()
         .unwrap_or(0);
     let content = width(summary)
         .max(width(&offer.path))
         .max(if offer.source_changed {
-            width(changed) + 2
+            width(changed).saturating_add(2)
         } else {
             0
         })
         .max(choices)
-        + 4;
+        .saturating_add(4);
     let card_w = card_width(content, area.width);
-    let body = 3 + usize::from(offer.source_changed) + CHOICES.len();
-    let height = (body as u16 + 2).min(area.height.saturating_sub(2));
+    let body = usize::from(offer.source_changed)
+        .saturating_add(3)
+        .saturating_add(CHOICES.len());
+    let height = u16::try_from(body)
+        .unwrap_or(u16::MAX)
+        .saturating_add(2)
+        .min(area.height.saturating_sub(2));
     if card_w < 12 || height < 5 {
         return;
     }
     let rect = Rect {
-        x: area.width.saturating_sub(card_w) / 2,
-        y: area.height.saturating_sub(height) / 3,
+        x: area
+            .width
+            .saturating_sub(card_w)
+            .checked_div(2)
+            .unwrap_or(0),
+        y: area
+            .height
+            .saturating_sub(height)
+            .checked_div(3)
+            .unwrap_or(0),
         width: card_w,
         height,
     };

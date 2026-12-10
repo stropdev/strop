@@ -498,4 +498,31 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn printable_text_replaces_controls_per_grapheme_and_borrows_otherwise() {
+        assert!(matches!(
+            printable_text("plain \u{e9}"),
+            Cow::Borrowed("plain \u{e9}")
+        ));
+        assert!(matches!(printable_text(String::from("owned")), Cow::Owned(s) if s == "owned"));
+        assert_eq!(printable_text("a\u{1}b"), "a\u{fffd}b");
+        assert_eq!(printable_text("\x1b[31m"), "\u{fffd}[31m");
+        // a control inside a cluster replaces the whole cluster
+        assert_eq!(printable_text("e\u{301}\u{7}x"), "e\u{301}\u{fffd}x");
+        assert_eq!(printable_text(""), "");
+        assert_eq!(printable_grapheme("\r\n"), "\u{fffd}");
+        assert_eq!(printable_grapheme("a"), "a");
+    }
+
+    #[test]
+    fn text_width_sums_cells_from_the_running_column() {
+        assert_eq!(text_width("", 4).get(), 0);
+        assert_eq!(text_width("abc", 4).get(), 3);
+        assert_eq!(text_width("a\tb", 4).get(), 5);
+        assert_eq!(text_width("\t\t", 4).get(), 8);
+        assert_eq!(text_width("\u{754c}\u{754c}", 4).get(), 4);
+        assert_eq!(text_width("a\u{1}", 4).get(), 2);
+        assert_eq!(text_width("ab\tc", 0).get(), 4);
+    }
 }

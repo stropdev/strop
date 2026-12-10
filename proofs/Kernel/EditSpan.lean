@@ -329,4 +329,55 @@ theorem map_span_closed_keeps_order (a b s e ne : Usize) (hab : a.val ≤ b.val)
     unfold mapSpec
     split_ifs <;> omega
 
+/-! ## Totality (#509)
+
+`map_span` subtracts only after comparing and saturates every sum; `keep_disjoint`
+reads and writes only below both slices' lengths. Neither fails on any input. -/
+
+/-- `map_span` fails on no input: spans, edit and flag are arbitrary. A start
+at or before the edit stays where it is. -/
+theorem map_span_total (a b s e ne : Usize) (g : Bool) :
+    editmap.map_span a b s e ne g ⦃ r => a.val ≤ s.val → r.1.val = a.val ⦄ := by
+  unfold editmap.map_span
+  cases g <;> split_ifs <;> (try simp only [lift]) <;> step* <;>
+    (try simp only [saturating_add_val]) <;>
+    (repeat' (first | apply And.intro | intro)) <;>
+    first | trivial | scalar_tac
+
+/-- `keep_disjoint`'s loop fails on no input and keeps `keep`'s length. -/
+theorem keep_disjoint_loop_total (ranges : Slice (Usize × Usize)) (keep : Slice Bool)
+    (reach k : Usize) :
+    editmap.keep_disjoint_loop ranges keep reach k ⦃ r => r.val.length = keep.val.length ⦄ := by
+  unfold editmap.keep_disjoint_loop
+  apply loop.spec_decr_nat
+    (fun (st : Slice Bool × Usize × Usize) => ranges.val.length - st.2.2.val)
+    (fun (st : Slice Bool × Usize × Usize) => st.1.val.length = keep.val.length)
+  · intro ⟨ cur, r', k' ⟩ hinv
+    simp only at hinv
+    unfold editmap.keep_disjoint_loop.body
+    try dsimp only
+    split
+    next hlt =>
+      split
+      next hlk =>
+        step as ⟨ range, hrange ⟩
+        split
+        · step as ⟨ s1, hs1 ⟩
+          step as ⟨ k1, hk1 ⟩
+          refine ⟨ by simp [hs1, hinv], by scalar_tac ⟩
+        · step as ⟨ s1, hs1 ⟩
+          step as ⟨ k1, hk1 ⟩
+          refine ⟨ by simp [hs1, hinv], by scalar_tac ⟩
+      next hge =>
+        simp only [WP.spec_ok]; exact hinv
+    next hge =>
+      simp only [WP.spec_ok]; exact hinv
+  · rfl
+
+/-- `keep_disjoint` fails on no input, whatever the lengths of its slices. -/
+theorem keep_disjoint_total (ranges : Slice (Usize × Usize)) (keep : Slice Bool) :
+    editmap.keep_disjoint ranges keep ⦃ r => r.val.length = keep.val.length ⦄ := by
+  unfold editmap.keep_disjoint
+  exact keep_disjoint_loop_total ranges keep 0#usize 0#usize
+
 end Strop.Kernel

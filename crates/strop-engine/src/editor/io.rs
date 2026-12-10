@@ -360,11 +360,7 @@ impl Editor {
         let following = self.current() == document
             && self.buf().line_of(self.head()) >= self.buf().last_content_line();
         let end = self.doc(document).buf.len_bytes();
-        let appended = self
-            .doc_mut(document)
-            .buf
-            .system_edit()
-            .replace(strop_core::Range::charwise(end, end), &text);
+        let appended = self.generate(document, strop_core::Range::charwise(end, end), &text);
         if let Err(error) = appended {
             self.message = format!("stdin: {error}");
             return;

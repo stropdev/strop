@@ -13,6 +13,7 @@ import Kernel.Intervals
 import Kernel.Layout
 import Kernel.Lines
 import Kernel.Rank
+import Kernel.Roomy
 import Kernel.Selections.Innermost
 import Kernel.Selections.Merge
 import Kernel.Selections.Offsets
