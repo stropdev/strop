@@ -22,14 +22,16 @@ theorem usize_max_ge : 4294967295 ≤ Usize.max := by
 theorem max_val : core.num.Usize.MAX.val = Usize.max := by
   simp [core.num.Usize.MAX]
 
-/-- `roomy` is the three comparisons with `usize::MAX / 8`, for every input. -/
+/-- `roomy` is the three comparisons with `usize::MAX >> 3`, for every input. -/
 @[step]
 theorem roomy_spec (o a b : Usize) :
     roomy o a b ⦃ r => r = decide (o.val < Usize.max / 8 ∧ a.val < Usize.max / 8 ∧
       b.val < Usize.max / 8) ⦄ := by
   unfold roomy
   step as ⟨ bound, hb ⟩
-  split_ifs <;> simp_all <;> omega
+  case hy => rcases System.Platform.numBits_eq with h | h <;> simp [h]
+  have hb' : bound.val = Usize.max / 8 := by simpa [Nat.shiftRight_eq_div_pow] using hb
+  split_ifs <;> simp_all
 
 /-- A guarded call: when the guard holds, the guarded body's specification is
 the call's. -/

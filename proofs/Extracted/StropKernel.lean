@@ -2690,7 +2690,7 @@ def intervals.most (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
     Source: 'crates/strop-kernel/src/lib.rs', lines 37:0-40:1 -/
 def roomy
   (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
-  let bound ← core.num.Usize.MAX / 8#usize
+  let bound ← core.num.Usize.MAX >>> 3#i32
   if out_len < bound
   then if a < bound
        then ok (b < bound)

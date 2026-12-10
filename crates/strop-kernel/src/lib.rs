@@ -35,7 +35,7 @@ pub mod viewport;
 /// say these functions never fail: under it, no length sum or push can
 /// overflow, and a refused call appends nothing.
 pub(crate) fn roomy(out_len: usize, a: usize, b: usize) -> bool {
-    let bound = usize::MAX / 8;
+    let bound = usize::MAX >> 3;
     out_len < bound && a < bound && b < bound
 }
 
@@ -47,7 +47,7 @@ mod tests {
     fn the_guard_refuses_only_sizes_no_slice_can_have() {
         assert!(roomy(0, 0, 0));
         assert!(roomy(1 << 20, 1 << 20, 1 << 20));
-        let bound = usize::MAX / 8;
+        let bound = usize::MAX >> 3;
         assert!(roomy(bound - 1, bound - 1, bound - 1));
         assert!(!roomy(bound, 0, 0));
         assert!(!roomy(0, bound, 0));
