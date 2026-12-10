@@ -221,15 +221,27 @@ impl Wire {
 }
 
 fn run(future: impl Future<Output = ()>) {
+    run_within(std::time::Duration::from_secs(5), future);
+}
+
+/// `run` with its own guard against a stalled protocol, for a test whose own
+/// CPU work is large enough that wall-clock time measures the machine's load.
+fn run_within(limit: std::time::Duration, future: impl Future<Output = ()>) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
     runtime.block_on(async {
-        tokio::time::timeout(std::time::Duration::from_secs(5), future)
+        tokio::time::timeout(limit, future)
             .await
             .expect("in-memory protocol stalled");
     });
+}
+
+#[test]
+#[should_panic(expected = "in-memory protocol stalled")]
+fn the_guard_trips_on_a_future_that_never_completes() {
+    run_within(std::time::Duration::from_millis(50), std::future::pending());
 }
 
 fn initialize(client: &Client) {
