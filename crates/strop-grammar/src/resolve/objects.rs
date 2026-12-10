@@ -320,6 +320,26 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
     let line = buf.line_of(pos);
     let start = buf.line_start(line);
     let end = buf.line_end(line);
+    if pos < end && buf.byte(pos) == q {
+        // On a quote it is not known whether it opens or closes a pair:
+        // pair the quotes from the line's start, as Vim does, and take the
+        // pair the cursor is in (a close quote escaped by a backslash does
+        // not close).
+        let next = |from: usize, escaped: bool| {
+            (from..end).find(|&i| {
+                buf.byte(i) == q && !(escaped && i > start && buf.byte(i - 1) == b'\\')
+            })
+        };
+        let mut from = start;
+        loop {
+            let open = next(from, false).filter(|&open| open <= pos)?;
+            let close = next(open + 1, true)?;
+            if pos <= close {
+                return Some((open, close));
+            }
+            from = close + 1;
+        }
+    }
     let open = (start..=pos.min(end)).rev().find(|&i| buf.byte(i) == q);
     let open = match open {
         Some(o) => o,

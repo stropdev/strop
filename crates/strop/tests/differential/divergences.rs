@@ -59,23 +59,6 @@ pub const KNOWN: &[(&[&str], &str)] = &[
     ),
     (
         &[
-            "sweep/quotes@1:18/da'",
-            "sweep/quotes@1:18/di'",
-            "sweep/quotes@1:22/di`",
-            "sweep/quotes@1:29/d2i\"",
-            "sweep/quotes@1:29/da\"",
-            "sweep/quotes@1:29/di\"",
-            "sweep/quotes@1:9/d2i\"",
-            "sweep/quotes@1:9/da\"",
-            "sweep/quotes@1:9/di\"",
-            "sweep/tags@1:25/d2i\"",
-            "sweep/tags@1:25/da\"",
-            "sweep/tags@1:25/di\"",
-        ],
-        "Quote objects on a closing quote (stropdev/strop#676): Vim pairs the quotes from the line start, so a closing quote closes its own pair; strop treats it as an opener when another quote follows.",
-    ),
-    (
-        &[
             "sweep/combining@1:1/d3l",
             "sweep/combining@1:1/dl",
             "sweep/combining@1:1/dvl",
