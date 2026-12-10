@@ -353,7 +353,7 @@ impl History {
     }
 
     /// Record one buffer mutation's inverse+forward pair.
-    pub fn record(&mut self, undo: Edit, redo: Edit) -> EditRef {
+    pub(crate) fn record(&mut self, undo: Edit, redo: Edit) -> EditRef {
         let revision = self.revisions.len();
         let (undo_edits, redo_edits) = self.pending.get_or_insert_with(Default::default);
         let index = redo_edits.len();
@@ -377,7 +377,7 @@ impl History {
     }
 
     #[cfg(test)]
-    pub fn can_redo(&self) -> bool {
+    pub(crate) fn can_redo(&self) -> bool {
         self.revisions
             .get(self.current)
             .and_then(|r| r.last_child)
