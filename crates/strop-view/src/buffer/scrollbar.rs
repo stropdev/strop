@@ -120,17 +120,16 @@ impl Thumb {
 /// projection's bounded history — no Git overlay, no illusion of
 /// infinity, nothing when the history fits.
 pub(super) fn terminal(
-    editor: &Editor,
+    terminal: Option<&std::sync::Arc<strop_terminal::model::Frame>>,
     t: &Tokens,
     output: &mut ratatui::Frame,
     rect: Rect,
-    document: strop_core::id::DocumentId,
 ) {
     let track_h = usize::from(rect.height);
     if rect.width == 0 || track_h == 0 {
         return;
     }
-    let Some(frame) = editor.terminal_frame(document) else {
+    let Some(frame) = terminal else {
         return;
     };
     let total = frame.rows.len();
