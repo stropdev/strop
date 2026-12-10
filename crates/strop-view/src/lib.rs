@@ -25,6 +25,8 @@ mod block;
 mod block_frame_tests;
 mod buffer;
 pub(crate) mod card;
+#[cfg(test)]
+mod cards_tests;
 mod clip;
 mod cmdline;
 mod completion;
@@ -151,7 +153,7 @@ pub(crate) fn render(
         tabline::render(&view.tab_line, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
-        render_welcome(editor, &t, frame);
+        render_welcome(view.cards.welcome, &t, frame);
         echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
     statusline::render(view.status.as_ref(), &t, frame, area);
@@ -162,9 +164,9 @@ pub(crate) fn render(
         None
     };
     picker::render_picker(editor, &t, frame, &mut cursor);
-    recovery_card::render(editor, &t, frame);
-    blame_card::render_blame_card(editor, &t, frame);
-    hover_card::render_hover_card(editor, &t, frame);
+    recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
+    blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
+    hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
     completion::render(editor, &t, frame, pane_area, caret);
     which_key::render_which_key(editor, view.echo.as_ref(), &t, frame);
     // Every widget can display external text (paths, LSP messages, shell output).
@@ -296,12 +298,8 @@ fn place_buffer_cursor(
 
 /// First-launch card: brand + the keys that matter. Only on an
 /// empty scratch buffer — once you're editing, it never intrudes.
-fn render_welcome(editor: &Editor, t: &Tokens, frame: &mut Frame) {
-    if !matches!(editor.cur().source, crate::editor::DocumentSource::Scratch)
-        || editor.buf().path.is_some()
-        || editor.buf().len_bytes() > 0
-        || editor.picker_open()
-    {
+fn render_welcome(shown: bool, t: &Tokens, frame: &mut Frame) {
+    if !shown {
         return;
     }
     let area = frame.area();

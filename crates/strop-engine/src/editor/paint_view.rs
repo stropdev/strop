@@ -5,7 +5,9 @@
 
 use super::{tabs, Editor};
 
+mod cards;
 mod cmdline;
+pub use cards::{cards, BlameView, Cards};
 mod echo;
 pub use echo::{active_caret, caret_cell, echo_view, EchoKind, EchoView};
 mod status;
@@ -26,6 +28,8 @@ pub struct View {
     pub echo: Option<EchoView>,
     /// The active pane's caret cell, if it is on screen.
     pub caret: Option<(u16, u16)>,
+    /// The recovery, blame, hover and welcome cards.
+    pub cards: Cards,
 }
 
 /// The tab pages as the row shows them.
@@ -54,6 +58,7 @@ impl View {
             cmdline: cmdline_view(editor),
             echo: echo_view(editor),
             caret: active_caret(editor),
+            cards: cards(editor),
         }
     }
 }
