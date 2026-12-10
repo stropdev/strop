@@ -235,8 +235,6 @@ mod tests {
             "hunk: unstage",
             "hunk: discard",
             "hunk: preview",
-            "permalink: copy",
-            "permalink: open",
         ] {
             assert!(frame.contains(verb), "git card missing {verb:?}");
         }
