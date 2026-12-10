@@ -2919,7 +2919,7 @@
       "file": "crates/strop-core/src/buffer.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 16
+      "count": 15
     },
     {
       "id": "TAU-N001",
@@ -5991,7 +5991,7 @@
       "file": "crates/strop-view/src/tabline.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 5
+      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -10607,14 +10607,6 @@
       "file": "crates/strop-view/src/statusline/scope.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/tabline.rs",
-      "source": "clippy::string_slice",
-      "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 1
     },
     {

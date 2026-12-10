@@ -4,6 +4,7 @@
 //! through `strop_engine`'s public surface.
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
+use strop_engine::editor::paint_view::View;
 use strop_engine::editor::Editor;
 
 /// The tab glyph and the caret read the same layout, driven by the
@@ -105,7 +106,7 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     // viewport mutation, no selection/history effect.
     terminal
         .draw(|f| {
-            crate::render(&e, &mut Default::default(), f);
+            crate::render(&e, &View::of(&e), &mut Default::default(), f);
         })
         .unwrap();
     assert_eq!(e.admission_probe(), admitted);
