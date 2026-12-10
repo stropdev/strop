@@ -87,7 +87,7 @@ impl Editor {
     }
 
     /// How the command on the open line is typed (`:w[!] [file]`).
-    pub fn cmdline_usage(&self) -> Option<&'static str> {
+    pub(crate) fn cmdline_usage(&self) -> Option<&'static str> {
         self.cmdline.completion.usage()
     }
 

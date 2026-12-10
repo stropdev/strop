@@ -97,7 +97,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | `TAPE-8` | A rejected or stale result replays as rejected, and a duplicate is applied once | `test`: `editor/trace/tests.rs::stale_picker_terminal_cannot_end_recorded_new_query`, `::duplicate_pipe_completion_is_applied_once_and_replay_undo_restores_original`, `::replay_preserves_rejected_filesystem_notification_status` |
 | `TAPE-9` | A truncated or incomplete tape is refused | `test`: `strop-trace/src/tests.rs::reader_rejects_sequence_gaps_duplicates_and_trailing_records`, `::event_cap_ends_with_explicit_incomplete_terminal_marker`, `::oversize_record_marks_capture_incomplete` |
 | `TAPE-10` | Without `--log-content` the log holds no file text and no paste; an existing log is never overwritten | `test`: `tracing.rs::metadata_does_not_disclose_paste_and_existing_log_is_not_truncated` |
-| `TAPE-11` | A frame can't be painted for a recording without its action being recorded first and its cells checked after | `test`: planned #480 |
+| `TAPE-11` | A frame can't be painted for a recording without its action being recorded first and its cells checked after | `test`: `frame_capture::tests` (#480) |
 | `TAPE-12` | The serialised form of every type on the tape is a declared persisted shape | `gate`: tauten R005, planned #518 |
 | `TAPE-13` | A seed is taken once, before any event, and nothing is recorded after `Finish` has ended | `test`: `editor/trace/tests.rs::seed_refuses_mid_session_capture`, `::recording_after_finish_is_refused` |
 
@@ -110,14 +110,12 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 | A request, call or check differs | the replay stops at that node; every later operation on the tape fails too |
 | An `Opaque` node | the replay stops: private content was left out |
 | The tape fails while recording an event | `io::Error` from `Session::turn`; the driver stops and shuts down |
-| The tape fails while recording or checking a frame | `io::Error` from `Session::frame`, handled the same way. **today:** shown on the message line, and the session keeps running (`render/frame_capture.rs:96,134`, `editor/api.rs:156`) |
+| The tape fails while recording or checking a frame | `io::Error` from `Session::draw`, handled the same way |
 
 ## Migration
 
 | Today | Where | Becomes | Issue |
 |---|---|---|---|
-| The renderer records the `Frame` action and checks the cells, and turns a tape failure into a message | `render/frame_capture.rs:86-137` | `Session::frame`, which returns the failure | #480 |
-| Replay calls up into the presentation through `FrameDraw` | `editor/mod.rs:156,352`; `editor/trace/drive.rs:108-121`; installed at `crates/strop/src/main.rs:173`, `headless/driver.rs:177`, `replay.rs:178` | a replay driver in `strop-server`; the hook is deleted | #480 |
 | 17 semantic versions and no golden tape | `editor/trace/seed.rs:18-32` | the golden and the corpus | #518 |
 | `Action::Event` carries `AppEvent` | `editor/trace/drive.rs:34` | `Event`; a version bump | #498 |
 | Each launch site asks the tape itself | 35 `tape.request`, 27 `tape.call`, 10 `tape.observe_owned` | the scheduler ([scheduler.md](scheduler.md)) | #499 |

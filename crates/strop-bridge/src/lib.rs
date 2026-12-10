@@ -117,12 +117,11 @@ pub struct Agreed {
 pub fn negotiate(local: &Hello, peer: &Hello) -> Result<Agreed, Bye> {
     let protocol = local.protocol.min(peer.protocol);
     if protocol < local.lowest || protocol < peer.lowest {
-        let older = if local.protocol < peer.protocol {
+        // The ranges can only fail to meet when the protocols differ: the lower is the older.
+        let older = if local.protocol == protocol {
             "this side is the older one"
-        } else if local.protocol > peer.protocol {
-            "the peer is the older one"
         } else {
-            "neither side is older: the ranges do not meet"
+            "the peer is the older one"
         };
         return Err(Bye::new(
             ByeKind::Mismatch,

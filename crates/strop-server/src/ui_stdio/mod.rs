@@ -132,8 +132,8 @@ fn paint(
     terminal: &mut Terminal<TestBackend>,
     host: &frontend::HostOutputs,
 ) -> io::Result<Grid> {
-    let (editor, painter) = session.parts();
-    let drawn = terminal.draw(|frame| frame_capture::draw(editor, painter, frame, true))?;
+    let (drawn, cursor) = frame_capture::paint(terminal, |frame| session.draw(frame, true))?;
+    let editor = session.editor();
     editor.tape().healthy()?;
     let view = editor.prepared_view();
     let pane = view
@@ -157,7 +157,7 @@ fn paint(
     Ok(Grid {
         size: (drawn.area.width, drawn.area.height),
         rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
-        cursor: frame_capture::cursor_position(),
+        cursor,
         focus,
         cursor_style,
         text_input,

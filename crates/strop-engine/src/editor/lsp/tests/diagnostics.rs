@@ -78,10 +78,7 @@ fn diagnostics_beyond_the_document_clamp_instead_of_panicking() {
 
 #[test]
 fn attached_server_diagnostics_survive_full_replay() {
-    use crate::editor::trace::{
-        drive::{self, Action},
-        seed::Seed,
-    };
+    use crate::editor::trace::{drive::Action, seed::Seed};
     use strop_trace::replay::{Tape, Tick};
     let mut e = editor("a\n");
     e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
@@ -133,11 +130,6 @@ fn attached_server_diagnostics_survive_full_replay() {
     .unwrap();
     assert_eq!(e.diag_counts(e.current()), (1, 0));
     e.tape.finish().unwrap();
-    let replayed = drive::replay(e.tape.fixture_nodes(), |_, _, _, _| {
-        Err(std::io::Error::other(
-            "frame action without an installed renderer",
-        ))
-    })
-    .unwrap();
+    let replayed = crate::editor::trace::tests::replay_nodes(e.tape.fixture_nodes()).unwrap();
     assert_eq!(replayed.diag_counts(replayed.current()), (1, 0));
 }

@@ -2,12 +2,12 @@ use super::*;
 
 impl Editor {
     #[cfg(test)]
-    pub fn terminal_title(&self, document: DocumentId) -> Option<&str> {
+    pub(crate) fn terminal_title(&self, document: DocumentId) -> Option<&str> {
         let session = self.terminal_document(document)?.session;
         self.terminals.entries.get(&session)?.title.as_deref()
     }
     /// The active terminal chord's complete escape grammar, while it pends.
-    pub fn terminal_prefix_hint(&self) -> Option<&'static str> {
+    pub(crate) fn terminal_prefix_hint(&self) -> Option<&'static str> {
         let session = self.terminal_document(self.current())?.session;
         let _prefix = self
             .terminals
@@ -16,7 +16,7 @@ impl Editor {
             .filter(|prefix| prefix.session == session)?;
         Some("ctrl-\\ ctrl-n → NORMAL · any other key sends to child")
     }
-    pub fn terminal_status(&self, document: DocumentId) -> Option<serde_json::Value> {
+    pub(crate) fn terminal_status(&self, document: DocumentId) -> Option<serde_json::Value> {
         let source = self.terminal_document(document)?;
         let entry = self.terminals.entries.get(&source.session)?;
         let (phase, code, signal) = match entry.phase {

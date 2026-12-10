@@ -24,7 +24,7 @@ use strop_view::Painter;
 
 /// How often an animation repaints, and how long a retiring completion
 /// provider is polled.
-pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+pub(crate) const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 /// How long [`Session::shutdown`] waits for accepted work to settle.
 const SETTLE_LIMIT: Duration = Duration::from_secs(30);
@@ -259,10 +259,6 @@ impl Session {
         self.delivery.apply(&mut self.editor, event.into())
     }
 
-    pub(crate) fn parts(&mut self) -> (&mut Editor, &mut Painter) {
-        (&mut self.editor, &mut self.painter)
-    }
-
     /// Wait up to `wait` for one event from a worker, without applying it.
     pub fn recv(&mut self, wait: Duration) -> Result<Event, WaitError> {
         self.app.recv_timeout(wait).map_err(WaitError::from)
@@ -304,7 +300,7 @@ impl Session {
     }
 
     /// Most recent resize applied by a turn, for an offscreen viewport.
-    pub fn take_resize(&mut self) -> Option<(u16, u16)> {
+    pub(crate) fn take_resize(&mut self) -> Option<(u16, u16)> {
         self.resize.take()
     }
 
@@ -326,7 +322,7 @@ impl Session {
 
     /// How long until the session next needs a turn or a frame: `None`
     /// sleeps until an event arrives.
-    pub fn next_wake(&self, now: Instant) -> Option<Duration> {
+    pub(crate) fn next_wake(&self, now: Instant) -> Option<Duration> {
         self.frame_wait(animated(&self.editor), now)
             .or_else(|| self.editor.completion_retiring().then_some(FRAME_INTERVAL))
     }
@@ -344,11 +340,15 @@ impl Session {
         self.animation_due = Some(now + FRAME_INTERVAL);
     }
 
-    /// Paint a due frame into a surface the presentation owns: record the
-    /// tape's `Frame` action, prepare, paint, observe. Returns where the
-    /// caret goes.
-    pub fn draw(&mut self, frame: &mut ratatui::Frame, record_action: bool) {
-        crate::frame_capture::draw(&mut self.editor, &mut self.painter, frame, record_action);
+    /// The frame step on a surface the presentation owns: record the tape's
+    /// `Frame` action, prepare, paint, check the cells. Returns where the
+    /// caret goes; a tape failure is the error of the step.
+    pub fn draw(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        record: bool,
+    ) -> io::Result<Option<(u16, u16)>> {
+        crate::frame_capture::observe_frame(&mut self.editor, &mut self.painter, frame, record)
     }
 
     /// Record the end once, let every accepted write finish, cancel the rest,
@@ -360,7 +360,7 @@ impl Session {
 
     /// [`Session::shutdown`] with its own limit on how long accepted work
     /// may take to settle.
-    pub fn shutdown_within(mut self, limit: Duration) -> io::Result<()> {
+    pub(crate) fn shutdown_within(mut self, limit: Duration) -> io::Result<()> {
         self.editor.begin_shutdown()?;
         let deadline = Instant::now() + limit;
         while self.editor.async_pending() {

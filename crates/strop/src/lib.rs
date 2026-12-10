@@ -30,8 +30,7 @@ fn launch() -> Result<(), Box<dyn Error>> {
     let options = cli::parse(arguments.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
-            return strop_server::replay::run_full(trace, &mut io::stdout().lock())
-                .map_err(Into::into);
+            return strop_server::run_full(trace, &mut io::stdout().lock()).map_err(Into::into);
         }
         cli::Command::ExportMetadata { trace } => {
             let source = io::BufReader::new(std::fs::File::open(trace)?);
@@ -118,7 +117,7 @@ fn execute(
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
             // that is the reader being done, not an error.
-            match strop_server::replay::write_script(&trace, &mut io::stdout().lock()) {
+            match strop_server::write_script(&trace, &mut io::stdout().lock()) {
                 Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
                 other => other?,
             }
@@ -152,14 +151,7 @@ fn execute(
                 &mut editor,
                 path.as_ref().and_then(|location| location.line),
             );
-            strop_server::headless::run_script(
-                editor,
-                &script,
-                100,
-                30,
-                &mut io::stdout().lock(),
-                open,
-            )?;
+            strop_server::run_script(editor, &script, 100, 30, &mut io::stdout().lock(), open)?;
         }
         cli::Command::Edit {
             path,
@@ -182,7 +174,6 @@ fn execute(
                 refusal,
             } = initial_editor(&path, readonly, false)?;
             editor.set_terminal_capture(terminal_capture);
-            editor.set_frame_draw(Some(strop_server::headless::frame_draw));
             if bridge.is_some() {
                 editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
             }

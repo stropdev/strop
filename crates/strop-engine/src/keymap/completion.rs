@@ -32,7 +32,7 @@ pub const WORDS: Binding = Binding {
     id: "completion-words",
     handler: Handler::Contextual,
 };
-pub const ARROWS: Binding = Binding {
+pub(crate) const ARROWS: Binding = Binding {
     keys: "up down",
     desc: "choose completion when open; otherwise move the caret",
     labels: &[],

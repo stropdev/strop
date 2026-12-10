@@ -15,7 +15,7 @@ use super::golden_git_tests::{change, change_binary, keys};
 use super::golden_tests::THEMES;
 use super::style::Tokens;
 use crate::editor::{CollectionRow, DiffRow, Editor, FilesRow, StatusRow, Surface};
-use strop_engine::editor::prepare::Gutter;
+use strop_paint::geometry::Gutter;
 
 /// What a buffer line is, read from its surface's typed rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

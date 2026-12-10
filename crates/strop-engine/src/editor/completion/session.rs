@@ -34,7 +34,7 @@ pub(super) enum ProviderState {
     Settled(Arc<CompletionDelivery>),
 }
 impl ProviderState {
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         matches!(
             self,
             Self::Pending | Self::WaitingCapacity | Self::Initializing
@@ -78,7 +78,7 @@ pub(super) enum ResolveState {
     Complete(Arc<CompletionDelivery>),
 }
 impl ResolveState {
-    pub fn request(&self) -> Option<RequestStamp> {
+    pub(crate) fn request(&self) -> Option<RequestStamp> {
         match self {
             Self::Pending(stamp) => Some(*stamp),
             _ => None,
@@ -103,7 +103,7 @@ pub(super) struct Session {
     pub trigger: strop_lsp::completion::CompletionTrigger,
 }
 impl Session {
-    pub fn new(query: Arc<CompletionQuery>, direction: Option<Direction>) -> Self {
+    pub(crate) fn new(query: Arc<CompletionQuery>, direction: Option<Direction>) -> Self {
         let words = if query.context.invocation.words() {
             ProviderState::Pending
         } else {
@@ -130,7 +130,7 @@ impl Session {
             trigger: strop_lsp::completion::CompletionTrigger::Invoked,
         }
     }
-    pub fn language(&self) -> Option<&LanguageSuggestions> {
+    pub(crate) fn language(&self) -> Option<&LanguageSuggestions> {
         let ProviderState::Settled(delivery) = &self.language else {
             return None;
         };
@@ -141,7 +141,7 @@ impl Session {
             _ => None,
         }
     }
-    pub fn words(&self) -> Option<&super::words::WordSuggestions> {
+    pub(crate) fn words(&self) -> Option<&super::words::WordSuggestions> {
         let ProviderState::Settled(delivery) = &self.words else {
             return None;
         };
@@ -153,14 +153,14 @@ impl Session {
             _ => None,
         }
     }
-    pub fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.language()
             .map_or(0, |suggestions| suggestions.items.items.len())
             + self
                 .words()
                 .map_or(0, |suggestions| suggestions.items.len())
     }
-    pub fn candidate(&self, index: usize) -> Option<Candidate<'_>> {
+    pub(crate) fn candidate(&self, index: usize) -> Option<Candidate<'_>> {
         let language = self.language();
         let language_len = language.map_or(0, |suggestions| suggestions.items.items.len());
         if index < language_len {
@@ -176,7 +176,7 @@ impl Session {
                 .map(Candidate::Word)
         }
     }
-    pub fn selected(&self) -> Option<(usize, Candidate<'_>)> {
+    pub(crate) fn selected(&self) -> Option<(usize, Candidate<'_>)> {
         let Selection::Chosen { key, .. } = &self.selection else {
             return None;
         };
@@ -185,7 +185,7 @@ impl Session {
             candidate.matches(key).then_some((index, candidate))
         })
     }
-    pub fn resolved_item(&self, candidate: &CandidateKey) -> Option<&Arc<CompletionItem>> {
+    pub(crate) fn resolved_item(&self, candidate: &CandidateKey) -> Option<&Arc<CompletionItem>> {
         let ResolveState::Complete(delivery) = &self.resolve else {
             return None;
         };
@@ -204,7 +204,7 @@ impl Session {
             _ => None,
         }
     }
-    pub fn documentation_pending(&self) -> bool {
+    pub(crate) fn documentation_pending(&self) -> bool {
         let (
             Selection::Chosen {
                 key: CandidateKey::Language { .. },
@@ -236,7 +236,7 @@ pub(super) enum Candidate<'a> {
     },
 }
 impl Candidate<'_> {
-    pub fn key(&self) -> CandidateKey {
+    pub(crate) fn key(&self) -> CandidateKey {
         match self {
             Self::Word(word) => CandidateKey::Word(word.text.clone()),
             Self::Language { entry, suggestions } => CandidateKey::Language {
@@ -245,7 +245,7 @@ impl Candidate<'_> {
             },
         }
     }
-    pub fn matches(&self, key: &CandidateKey) -> bool {
+    pub(crate) fn matches(&self, key: &CandidateKey) -> bool {
         match (self, key) {
             (Self::Word(word), CandidateKey::Word(text)) => word.text == *text,
             (
@@ -284,13 +284,13 @@ pub(super) enum WorkerLifecycle {
     },
 }
 impl WorkerLifecycle {
-    pub fn mailbox(&self) -> Option<&Arc<CompletionMailbox>> {
+    pub(crate) fn mailbox(&self) -> Option<&Arc<CompletionMailbox>> {
         match self {
             Self::Running { mailbox, .. } | Self::Stopping { mailbox, .. } => Some(mailbox),
             Self::Idle | Self::Failed(_) => None,
         }
     }
-    pub fn native(&self) -> Option<&Worker> {
+    pub(crate) fn native(&self) -> Option<&Worker> {
         match self {
             Self::Running { native, .. } | Self::Stopping { native, .. } => native.as_ref(),
             Self::Idle | Self::Failed(_) => None,
@@ -329,13 +329,13 @@ impl Default for CompletionState {
     }
 }
 impl CompletionState {
-    pub fn seed_generation(&self) -> Option<u64> {
+    pub(crate) fn seed_generation(&self) -> Option<u64> {
         (matches!(self.worker, WorkerLifecycle::Idle)
             && self.session.is_none()
             && self.intent.is_none())
         .then_some(self.settings_generation)
     }
-    pub fn from_seed(settings_generation: u64) -> Self {
+    pub(crate) fn from_seed(settings_generation: u64) -> Self {
         Self {
             settings_generation,
             session: None,
@@ -348,7 +348,7 @@ impl CompletionState {
             commit_character: None,
         }
     }
-    pub fn connect_events(&self, sender: crate::editor::events::EventSender) {
+    pub(crate) fn connect_events(&self, sender: crate::editor::events::EventSender) {
         if let Some(mailbox) = self.worker.mailbox() {
             mailbox.connect(sender);
         }
@@ -356,7 +356,7 @@ impl CompletionState {
     pub(crate) fn defers_input(&self) -> bool {
         self.commit_character.is_some()
     }
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         matches!(self.worker, WorkerLifecycle::Stopping { .. })
             || self.session.as_ref().is_some_and(|session| {
                 session.words.pending()
@@ -366,7 +366,7 @@ impl CompletionState {
                     || session.documentation_pending()
             })
     }
-    pub fn blocks_deferred_input(&self) -> bool {
+    pub(crate) fn blocks_deferred_input(&self) -> bool {
         if self.commit_character.is_some() {
             return true;
         }
@@ -388,7 +388,7 @@ impl CompletionState {
                     ProviderState::Pending | ProviderState::Initializing
                 ))
     }
-    pub fn released(&self) {
+    pub(crate) fn released(&self) {
         if let Some(mailbox) = self.worker.mailbox() {
             mailbox.released();
         }

@@ -212,7 +212,7 @@ pub(super) struct Worker {
     thread: std::thread::JoinHandle<()>,
 }
 impl Worker {
-    pub fn start(mailbox: Arc<CompletionMailbox>) -> std::io::Result<Self> {
+    pub(crate) fn start(mailbox: Arc<CompletionMailbox>) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
             source_generation: AtomicU64::new(0),
             stopping: AtomicBool::new(false),
@@ -235,25 +235,25 @@ impl Worker {
             })?;
         Ok(Self { shared, thread })
     }
-    pub fn is_finished(&self) -> bool {
+    pub(crate) fn is_finished(&self) -> bool {
         self.thread.is_finished()
     }
-    pub fn stop(&self) {
+    pub(crate) fn stop(&self) {
         self.shared.stopping.store(true, Ordering::Release);
         self.shared.source_generation.store(0, Ordering::Release);
         self.shared.mailbox.query(None);
         self.shared.wake();
     }
-    pub fn released(&self) {
+    pub(crate) fn released(&self) {
         self.shared.mailbox.released();
         self.shared.wake();
     }
-    pub fn forget_source(&self) {
+    pub(crate) fn forget_source(&self) {
         self.shared.source_generation.store(0, Ordering::Release);
         self.shared.wake();
     }
 
-    pub fn source(
+    pub(crate) fn source(
         &self,
         generation: WorkerId,
         document: DocumentId,
@@ -315,7 +315,7 @@ impl Worker {
         Ok(())
     }
 
-    pub fn edits(
+    pub(crate) fn edits(
         &self,
         document: DocumentId,
         revision: BufferRevision,
@@ -356,7 +356,7 @@ impl Worker {
         state.replace_snapshot(revision, text)
     }
 
-    pub fn query(
+    pub(crate) fn query(
         &self,
         query: &Arc<CompletionQuery>,
         cached_language: Option<&Arc<CompletionDelivery>>,
@@ -384,7 +384,7 @@ impl Worker {
         Ok(())
     }
 
-    pub fn prepare(&self, preparation: Preparation) -> Result<(), WorkRefusal> {
+    pub(crate) fn prepare(&self, preparation: Preparation) -> Result<(), WorkRefusal> {
         if self.shared.stopping.load(Ordering::Acquire) {
             return Err(WorkRefusal::Closed);
         }

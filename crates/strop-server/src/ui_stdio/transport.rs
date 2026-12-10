@@ -49,17 +49,17 @@ pub(super) struct AckSlot {
     owner: Thread,
 }
 impl AckSlot {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             seq: Arc::new(AtomicU64::new(0)),
             owner: seam::current(),
         }
     }
-    pub fn publish(&self, seq: u64) {
+    pub(crate) fn publish(&self, seq: u64) {
         self.seq.fetch_max(seq, Ordering::Release);
         self.owner.unpark();
     }
-    pub fn take(&self) -> Option<u64> {
+    pub(crate) fn take(&self) -> Option<u64> {
         let seq = self.seq.swap(0, Ordering::Acquire);
         (seq != 0).then_some(seq)
     }
@@ -70,7 +70,11 @@ pub(super) struct Reader {
     error: mpsc::Receiver<io::Error>,
 }
 impl Reader {
-    pub fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
+    pub(crate) fn start(
+        transport: Transport,
+        input: RequestSender,
+        clip: Clipboard,
+    ) -> io::Result<Self> {
         let log = transport.log();
         Self::spawn(transport.0, log, input, clip)
     }
@@ -96,10 +100,10 @@ impl Reader {
             })?;
         Ok(Self { ack, error })
     }
-    pub fn take_ack(&self) -> Option<u64> {
+    pub(crate) fn take_ack(&self) -> Option<u64> {
         self.ack.take()
     }
-    pub fn error(&self) -> Option<io::Error> {
+    pub(crate) fn error(&self) -> Option<io::Error> {
         self.error.try_recv().ok()
     }
 }
@@ -156,7 +160,7 @@ pub(super) struct Writer {
     done: mpsc::Receiver<io::Result<()>>,
 }
 impl Writer {
-    pub fn start(log: WireLog) -> io::Result<Self> {
+    pub(crate) fn start(log: WireLog) -> io::Result<Self> {
         Self::spawn(log, || io::stdout().lock())
     }
     /// The writer thread writes to the sink `open` makes on that thread.
@@ -191,11 +195,11 @@ impl Writer {
             done,
         })
     }
-    pub fn queue(&mut self, message: &Server) -> io::Result<()> {
+    pub(crate) fn queue(&mut self, message: &Server) -> io::Result<()> {
         self.pending.push(codec::encode_logged(message, &self.log)?);
         Ok(())
     }
-    pub fn flush(&mut self) -> io::Result<bool> {
+    pub(crate) fn flush(&mut self) -> io::Result<bool> {
         if let Ok(result) = self.done.try_recv() {
             result?;
             return Err(io::Error::other("bridge writer stopped"));
@@ -215,8 +219,13 @@ impl Writer {
             )),
         }
     }
+<<<<<<< HEAD
     pub fn finish(mut self, bye: Bye) -> io::Result<()> {
         self.queue(&Server::Bye(bye))?;
+=======
+    pub(crate) fn finish(mut self, reason: String) -> io::Result<()> {
+        self.queue(&Server::Bye { reason })?;
+>>>>>>> origin/main
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
             let left = deadline.saturating_duration_since(Instant::now());

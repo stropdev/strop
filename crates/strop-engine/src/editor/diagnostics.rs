@@ -56,7 +56,7 @@ impl Editor {
 
 impl Editor {
     /// (errors, warnings) on the buffer — the modeline's diag chips.
-    pub fn diag_counts(&self, idx: strop_core::id::DocumentId) -> (usize, usize) {
+    pub(crate) fn diag_counts(&self, idx: strop_core::id::DocumentId) -> (usize, usize) {
         let mut e = 0;
         let mut w = 0;
         for d in self.diags_for(idx).into_iter().flatten() {

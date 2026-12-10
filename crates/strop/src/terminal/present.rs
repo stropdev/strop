@@ -26,12 +26,12 @@ pub fn output<W: Write>(out: W) -> BufWriter<W> {
 
 /// Paints one frame. `shape` is emitted only when it differs from the
 /// last one sent (`sent`); `repaint` clears the screen first.
-pub fn present<W: Write>(
+pub fn present<W: Write, T>(
     terminal: &mut Terminal<CrosstermBackend<W>>,
     shape: SetCursorStyle,
     sent: &mut Option<Discriminant<SetCursorStyle>>,
     repaint: bool,
-    paint: impl FnOnce(&mut Frame),
+    paint: impl FnOnce(&mut Frame) -> io::Result<T>,
 ) -> io::Result<()> {
     crossterm::queue!(terminal.backend_mut(), BeginSynchronizedUpdate, Hide)?;
     if *sent != Some(discriminant(&shape)) {
@@ -43,9 +43,10 @@ pub fn present<W: Write>(
     }
     // ratatui ends the frame with the cursor shown at its position (or
     // left hidden) and flushes
-    terminal.draw(paint)?;
+    let drawn = strop_server::paint(terminal, paint).map(drop);
     crossterm::queue!(terminal.backend_mut(), EndSynchronizedUpdate)?;
-    terminal.backend_mut().flush()
+    terminal.backend_mut().flush()?;
+    drawn
 }
 
 #[cfg(test)]
@@ -73,13 +74,14 @@ mod tests {
         haystack.windows(needle.len()).position(|w| w == needle)
     }
 
-    fn rows(frame: &mut Frame, label: &str) {
+    fn rows(frame: &mut Frame, label: &str) -> io::Result<()> {
         let area = frame.area();
         for y in 0..area.height {
             let text = format!("{label} row {y} {}", "x".repeat(usize::from(area.width)));
             frame.render_widget(Line::raw(text), Rect::new(0, y, area.width, 1));
         }
         frame.set_cursor_position((3, 2));
+        Ok(())
     }
 
     fn terminal(writes: &Writes) -> Terminal<CrosstermBackend<BufWriter<Writes>>> {
@@ -91,6 +93,27 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    /// A frame step that fails (a tape failure) is the error of the call,
+    /// and the synchronized update it opened is still closed, so the
+    /// terminal is not left mid-frame when the editor then restores it.
+    #[test]
+    fn a_failed_frame_step_is_the_error_of_present_and_closes_the_update() {
+        let writes = Writes::default();
+        let mut terminal = terminal(&writes);
+        let mut sent = None;
+        let error = present(
+            &mut terminal,
+            SetCursorStyle::SteadyBlock,
+            &mut sent,
+            false,
+            |_| -> io::Result<()> { Err(io::Error::other("recording finished")) },
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "recording finished");
+        let bytes = writes.0.borrow().concat();
+        assert!(bytes.ends_with(b"\x1b[?2026l"), "the update is closed");
     }
 
     #[test]

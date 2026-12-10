@@ -10,6 +10,9 @@ publish = false
 strop-core = { path = "../strop-core" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
+ropey.workspace = true
+unicode-segmentation = "1"
+unicode-width = "0.2"
 
 # Tier and layer checked by `cargo tauten check`.
 [package.metadata.tauten]

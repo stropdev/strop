@@ -186,7 +186,7 @@ impl Editor {
         }
     }
 
-    pub fn lsp_sync_changed(&mut self) {
+    pub(crate) fn lsp_sync_changed(&mut self) {
         // Journal consumers can edit a non-current document; sync every
         // live binding in a deterministic order.
         let mut changed: Vec<_> = self
