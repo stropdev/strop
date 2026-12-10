@@ -39,7 +39,7 @@ pub(super) fn render(
         return;
     }
     let row = Rect {
-        y: area.bottom() - 1,
+        y: area.bottom().saturating_sub(1),
         height: 1,
         ..area
     };
@@ -57,19 +57,23 @@ pub(super) fn render(
     let sigil_len = text.chars().next().map_or(0, char::len_utf8);
     let body = &text[sigil_len..];
     let caret = view.cursor.saturating_sub(sigil_len).min(body.len());
-    let field_x = (chip_cells + GAP).min(cells);
-    let field_cells = cells - field_x;
+    let field_x = chip_cells.saturating_add(GAP).min(cells);
+    let field_cells = cells.saturating_sub(field_x);
     // the right side gives way before the typed line is ever cut
     let (note, error) = (view.note.as_str(), view.error);
-    let typed = 1 + width(body) + 1;
+    let typed = width(body).saturating_add(2);
     let note_cells = width(note);
-    let show_note = !note.is_empty() && typed + GAP + note_cells < field_cells;
+    let show_note =
+        !note.is_empty() && typed.saturating_add(GAP).saturating_add(note_cells) < field_cells;
     let field_width = if show_note {
-        field_cells - GAP - note_cells - 1
+        field_cells
+            .saturating_sub(GAP)
+            .saturating_sub(note_cells)
+            .saturating_sub(1)
     } else {
         field_cells
     };
-    spans.push(Span::raw(" ".repeat(field_x - chip_cells)));
+    spans.push(Span::raw(" ".repeat(field_x.saturating_sub(chip_cells))));
     let mut caret_x = None;
     if field_width > 0 {
         spans.push(Span::styled(
@@ -87,17 +91,19 @@ pub(super) fn render(
             body,
             caret,
             true,
-            u16::try_from(field_width - 1).unwrap_or(u16::MAX),
+            u16::try_from(field_width.saturating_sub(1)).unwrap_or(u16::MAX),
             &highlights,
         );
-        caret_x = field
-            .cursor
-            .map(|column| row.x + u16::try_from(field_x + 1).unwrap_or(u16::MAX) + column);
+        caret_x = field.cursor.map(|column| {
+            row.x
+                .saturating_add(u16::try_from(field_x.saturating_add(1)).unwrap_or(u16::MAX))
+                .saturating_add(column)
+        });
         spans.extend(field.line.spans);
     }
     if show_note {
         let used: usize = spans.iter().map(Span::width).sum();
-        let pad = cells.saturating_sub(used + note_cells + 1);
+        let pad = cells.saturating_sub(used.saturating_add(note_cells).saturating_add(1));
         spans.push(Span::raw(" ".repeat(pad)));
         spans.push(Span::styled(
             note.to_owned(),
@@ -108,7 +114,7 @@ pub(super) fn render(
         Paragraph::new(Line::from(spans)).style(Style::default().bg(t.surface)),
         row,
     );
-    menu::render(view, t, frame, area, field_x + 1);
+    menu::render(view, t, frame, area, field_x.saturating_add(1));
     if let Some(x) = caret_x.filter(|&x| x < row.right()) {
         super::place_cursor(frame, cursor, (x, row.y));
     }
