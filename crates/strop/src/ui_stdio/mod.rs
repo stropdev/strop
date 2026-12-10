@@ -149,9 +149,11 @@ fn paint(
         InputOwner::Document => editor.mode() == Mode::Insert,
         _ => false,
     };
+    let mut rows = frame_capture::frame_observation(drawn.buffer, drawn.area);
+    frame_capture::extend_covered_cells(&mut rows);
     Ok(Grid {
         size: (drawn.area.width, drawn.area.height),
-        rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
+        rows,
         cursor: frame_capture::cursor_position(),
         focus,
         cursor_style,
