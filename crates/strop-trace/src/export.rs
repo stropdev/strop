@@ -162,3 +162,101 @@ pub fn replay_nodes(input: impl BufRead) -> io::Result<Vec<crate::replay::Node>>
     }
     Ok(nodes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(seq: u64, event: &str, fields: &str) -> String {
+        format!(
+            "{{\"schema_version\":{SCHEMA_VERSION},\"seq\":{seq},\"elapsed_us\":0,\"event\":\"{event}\",\"fields\":{fields}}}\n"
+        )
+    }
+
+    fn end(seq: u64, complete: bool) -> String {
+        row(seq, "trace_end", &format!("{{\"complete\":{complete}}}"))
+    }
+
+    fn scanned(text: &str) -> io::Result<bool> {
+        scan(text.as_bytes(), |_| Ok(()))
+    }
+
+    #[test]
+    fn a_line_of_exactly_the_limit_is_read_and_one_byte_more_is_refused() {
+        let padded = |extra: usize| {
+            let bare = row(1, "input", "{\"p\":\"\"}").len();
+            let pad = "x".repeat(LINE_LIMIT - bare + extra);
+            format!(
+                "{}{}",
+                row(1, "input", &format!("{{\"p\":\"{pad}\"}}")),
+                end(2, true)
+            )
+        };
+        assert!(scanned(&padded(0)).unwrap());
+        let error = scanned(&padded(1)).unwrap_err();
+        assert!(
+            error.to_string().contains("truncated or exceeds"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_trace_missing_its_final_newline_or_continuing_past_its_end_is_refused() {
+        let text = format!("{}{}", row(1, "input", "{}"), end(2, true));
+        assert!(scanned(&text).unwrap());
+        assert!(scanned(text.trim_end()).is_err());
+        let after = format!("{text}{}", row(3, "input", "{}"));
+        assert!(scanned(&after)
+            .unwrap_err()
+            .to_string()
+            .contains("after trace terminal"));
+        assert!(!scanned(&format!("{}{}", row(1, "input", "{}"), end(2, false))).unwrap());
+    }
+
+    fn forensic(first: &str, complete: bool) -> String {
+        let seed = row(2, "replay", "{\"kind\":\"seed\",\"value\":{}}");
+        let stop = row(3, "replay", "{\"kind\":\"end\"}");
+        format!("{first}{seed}{stop}{}", end(4, complete))
+    }
+
+    #[test]
+    fn replay_needs_a_full_content_session_start_and_a_complete_end() {
+        let start = |full: bool| row(1, "session_start", &format!("{{\"full_content\":{full}}}"));
+        let nodes = replay_nodes(forensic(&start(true), true).as_bytes()).unwrap();
+        assert_eq!(nodes.len(), 2);
+        // not full, or not complete, each refuses on its own
+        for (first, complete) in [(start(false), true), (start(true), false)] {
+            let error = replay_nodes(forensic(&first, complete).as_bytes()).unwrap_err();
+            assert!(
+                error.to_string().contains("full replay requires"),
+                "{error}"
+            );
+        }
+        // a stream must run seed .. end, each side checked alone
+        let start_row = start(true);
+        let end_only = format!(
+            "{start_row}{}{}",
+            row(2, "replay", "{\"kind\":\"end\"}"),
+            end(3, true)
+        );
+        let seed_only = format!(
+            "{start_row}{}{}",
+            row(2, "replay", "{\"kind\":\"seed\",\"value\":{}}"),
+            end(3, true)
+        );
+        for text in [end_only, seed_only] {
+            let error = replay_nodes(text.as_bytes()).unwrap_err();
+            assert!(
+                error.to_string().contains("missing forensic seed or end"),
+                "{error}"
+            );
+        }
+        // only a session start can claim full content
+        let imposter = row(1, "input", "{\"full_content\":true}");
+        let error = replay_nodes(forensic(&imposter, true).as_bytes()).unwrap_err();
+        assert!(
+            error.to_string().contains("full replay requires"),
+            "{error}"
+        );
+    }
+}
