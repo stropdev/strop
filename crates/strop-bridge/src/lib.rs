@@ -97,6 +97,34 @@ pub struct Frame {
     pub text_input: bool,
 }
 
+/// The scalar values a cell symbol keeps when a frame does not fit one message (#436).
+pub const FIRST_CAP: usize = 16;
+/// The last cap: the base character alone. A frame capped here fits `codec::MAX_PAYLOAD`
+/// whatever its cells hold (see `a_frame_of_base_characters_fits_in_one_message`).
+pub const LAST_CAP: usize = 1;
+
+impl Frame {
+    /// Keep at most `scalars` scalar values of every cell symbol (the base character and
+    /// the first marks of a grapheme cluster). Colours and attributes are untouched.
+    ///
+    /// A symbol is the only part of a cell with no bound on the wire: a cluster with
+    /// thousands of combining marks is 2 or 3 bytes per mark. With `scalars == 1`, the
+    /// worst cell is `[1,"<4 bytes>",16843267,16843267,16843267,65535,false],`, which is
+    /// 46 bytes plus the symbol (at most 6, an escaped control character): 52. A grid
+    /// has at most 131072 cells and a row costs at most 11 bytes (`[65534,[` and `]],`), so
+    /// a frame is at most 131072 x 63 + 200 = 8,257,736 bytes, under the 8,388,608 of
+    /// `codec::MAX_PAYLOAD`.
+    pub fn cap_symbols(&mut self, scalars: usize) {
+        for (_, row) in &mut self.rows {
+            for Run(_, symbol, ..) in row {
+                if let Some((end, _)) = symbol.char_indices().nth(scalars) {
+                    symbol.truncate(end);
+                }
+            }
+        }
+    }
+}
+
 pub fn mismatch(peer: u32) -> Option<String> {
     (peer != PROTOCOL).then(|| format!("bridge protocol mismatch: local {PROTOCOL}, peer {peer}"))
 }
