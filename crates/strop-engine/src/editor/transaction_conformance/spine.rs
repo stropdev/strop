@@ -313,7 +313,13 @@ pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
         } else {
             Base::Ahead
         };
-        let op = if roll < 50 {
+        // after a jump, a redo often follows: it follows the pointers the jump left
+        let after_jump = matches!(ops.last(), Some(SpineOp::Jump { .. })) && rng.below(100) < 40;
+        let op = if after_jump {
+            SpineOp::Redo {
+                base: Base::Current,
+            }
+        } else if roll < 50 {
             let count = rng.below(3) + 1;
             let mut anchors = Vec::new();
             let mut snippets = Vec::new();
@@ -359,4 +365,44 @@ pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
         }
     }
     None
+}
+
+/// The `history.rs` mutant that drops the undo leg's `last_child` update in `ops_to` survives this
+/// test, and it is equivalent: every move keeps the invariant that each ancestor of the current
+/// node points at the child on the path to it (a landing sets its parent's, undo sets the parent's,
+/// redo follows the pointer, the redo leg of a jump sets the pointers it passes), so the undo leg
+/// only writes what is already there.
+///
+/// `u`, edit, a jump to an ancestor, then redo: redo follows the child the jump left behind, on
+/// both branches of the tree (nodes 0 root, 1 and 2 on one branch, 3 and 4 on the other).
+pub(super) fn branch_jump_redo_ops() -> Vec<SpineOp> {
+    let edit = |at: usize| SpineOp::Batch {
+        base: Base::Current,
+        anchors: vec![(at, at)],
+        snippets: vec![1],
+    };
+    let current = Base::Current;
+    vec![
+        edit(0),
+        edit(0),
+        SpineOp::Undo { base: current },
+        edit(1),
+        edit(1),
+        SpineOp::Jump {
+            base: current,
+            to: 1,
+        },
+        SpineOp::Redo { base: current },
+        SpineOp::Jump {
+            base: current,
+            to: 2,
+        },
+        SpineOp::Jump {
+            base: current,
+            to: 0,
+        },
+        SpineOp::Redo { base: current },
+        SpineOp::Redo { base: current },
+        SpineOp::Redo { base: current },
+    ]
 }

@@ -54,7 +54,7 @@ mod spine;
 mod traces;
 use batch::{gen_batch_stream, run_batch_stream, BatchOp};
 use service::{gen_service_stream, run_service_stream, ServiceOp};
-use spine::{gen_spine_stream, run_spine_stream, SpineOp};
+use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
 
 // ---- deterministic randomness ---------------------------------------------
 
@@ -386,6 +386,16 @@ fn spine_oracle_generated_streams_match_the_contract() {
                 witness("spine", seed, &minimal)
             );
         }
+    }
+}
+
+/// `u`, edit, `:undo N` to an ancestor, `Ctrl-R`: the ordinary sequence that leaves redo
+/// following the branch the jump came from.
+#[test]
+fn a_redo_after_a_jump_to_an_ancestor_follows_the_branch_it_left() {
+    let ops = branch_jump_redo_ops();
+    for seed in [1u64, 2, 3] {
+        assert_eq!(run_spine_stream(seed, &ops), None, "seed {seed}");
     }
 }
 
