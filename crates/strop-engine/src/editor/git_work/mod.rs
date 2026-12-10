@@ -70,9 +70,7 @@ pub(crate) struct GitWork {
     commit: Option<porcelain::CommitSession>,
     porcelain: Option<Ticket<PorcelainKey>>,
     branches: Option<Ticket<BranchKey>>,
-    /// strop's private commit-graph builds (0101 §2.1).
-    pub(crate) graph: super::git_memory::graph::GraphState,
-    /// A permalink or line history waiting for its buffer's hunk snapshot.
+    /// A line history waiting for its buffer's hunk snapshot.
     pub(crate) held: Option<super::git_memory::HeldLines>,
     /// The gutter's worker, owning its kept bases (#315); started by the
     /// first hunk refresh.
@@ -89,7 +87,6 @@ impl GitWork {
             || self.draft.is_some()
             || self.porcelain.is_some()
             || self.branches.is_some()
-            || self.graph.building()
     }
 
     /// An accepted write that shutdown must let finish: a commit the

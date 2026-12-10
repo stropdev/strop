@@ -25,8 +25,6 @@ use super::{DocumentSource, Editor};
 pub enum EffectFamily {
     /// System clipboard reads/writes.
     Clipboard,
-    /// External opener launches (browser URLs, permalinks).
-    ExternalOpen,
     /// Process launch: shell/pipe commands, language servers.
     Process,
     /// Source mutation: checked saves and projected edits.
@@ -38,9 +36,8 @@ pub enum EffectFamily {
 }
 
 impl EffectFamily {
-    pub const ALL: [EffectFamily; 6] = [
+    pub const ALL: [EffectFamily; 5] = [
         EffectFamily::Clipboard,
-        EffectFamily::ExternalOpen,
         EffectFamily::Process,
         EffectFamily::Mutation,
         EffectFamily::Persistence,
@@ -50,7 +47,6 @@ impl EffectFamily {
     pub fn label(self) -> &'static str {
         match self {
             EffectFamily::Clipboard => "clipboard",
-            EffectFamily::ExternalOpen => "external open",
             EffectFamily::Process => "process",
             EffectFamily::Mutation => "mutation",
             EffectFamily::Persistence => "persistence",
@@ -107,10 +103,6 @@ pub fn classify(policy: &EffectPolicy, family: EffectFamily, target: EffectTarge
         EffectFamily::Clipboard => EffectClass {
             capture: ContentPolicy::Metadata,
             reason: "clipboard payloads never enter diagnostic records — byte counts and outcomes only",
-        },
-        EffectFamily::ExternalOpen => EffectClass {
-            capture: policy.content,
-            reason: "a user-explicit open; the URL records under the content opt-in",
         },
         EffectFamily::Process => EffectClass {
             capture: policy.content,
@@ -183,7 +175,7 @@ impl Editor {
 mod tests {
     use super::*;
 
-    const FAMILIES: [EffectFamily; 6] = EffectFamily::ALL;
+    const FAMILIES: [EffectFamily; 5] = EffectFamily::ALL;
     const TARGETS: [EffectTarget; 2] = [EffectTarget::Local, EffectTarget::Ssh];
 
     fn policy(content: ContentPolicy) -> EffectPolicy {
@@ -208,10 +200,9 @@ mod tests {
                 let expected_full = match family {
                     // Hard rules, independent of any opt-in or target.
                     EffectFamily::Clipboard | EffectFamily::Persistence => ContentPolicy::Metadata,
-                    EffectFamily::ExternalOpen
-                    | EffectFamily::Process
-                    | EffectFamily::Mutation
-                    | EffectFamily::Observation => ContentPolicy::Full,
+                    EffectFamily::Process | EffectFamily::Mutation | EffectFamily::Observation => {
+                        ContentPolicy::Full
+                    }
                 };
                 assert_eq!(
                     full.capture, expected_full,

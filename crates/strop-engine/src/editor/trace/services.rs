@@ -48,7 +48,6 @@ pub fn git(job: &GitJob) {
             json!({"service":"git","result":"log-page","ticket":ticket,"rows":rows.len()})
         }
         GitJob::Log(value) => completion("git", "log", value),
-        GitJob::Graph(value) => completion("git", "graph", value),
         GitJob::Gutter(value) => completion("git", "gutter", value),
         GitJob::Card(value) => completion("git", "blame_card", value),
         GitJob::Dive(value) => completion("git", "dive", value),
