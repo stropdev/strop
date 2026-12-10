@@ -40,6 +40,17 @@ pub enum ApplyError {
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
+impl ApplyError {
+    /// The refusal as the buffer's, for callers whose change is never a
+    /// user's: a missing document or a refused origin is a wrong buffer.
+    pub(crate) fn into_edit(self) -> EditError {
+        match self {
+            Self::Edit(error) => error,
+            Self::NoDocument | Self::Origin | Self::Excerpt(_) => EditError::WrongBuffer,
+        }
+    }
+}
+
 /// A history move: the edits come from the document's history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Travel {
@@ -215,9 +226,21 @@ impl super::Editor {
         }
         let before = buffer.snapshot();
         let after = text.clone();
-        self.doc_mut(document).replace_snapshot(text, |offset| {
-            crate::editor::document::snapshot::position(map, &before, &after, offset)
-        })?;
+        // A collection view is a holder with a rule of its own: its excerpt
+        // table decides where a position lands.
+        let rule = match self
+            .collections
+            .get(&document)
+            .and_then(|collection| collection.projecting.as_ref())
+        {
+            Some(crate::editor::collections::Projection::Rebuild(rule)) => Some(rule.clone()),
+            Some(crate::editor::collections::Projection::Splice) | None => None,
+        };
+        self.doc_mut(document)
+            .replace_snapshot(text, |offset| match &rule {
+                Some(rule) => rule.at(offset),
+                None => crate::editor::document::snapshot::position(map, &before, &after, offset),
+            })?;
         Ok(Committed {
             revision: self.doc(document).buf().revision(),
             moved: None,
@@ -326,8 +349,7 @@ impl super::Editor {
         );
         match self.transact(document, base, change, Origin::Generated) {
             Ok(_) => Ok(()),
-            Err(ApplyError::Edit(error)) => Err(error),
-            Err(_) => Err(EditError::WrongBuffer),
+            Err(error) => Err(error.into_edit()),
         }
     }
 
