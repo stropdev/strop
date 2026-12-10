@@ -7,9 +7,9 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
-use strop_engine::editor::prepare::LIST_GUTTER;
 use strop_engine::editor::{FilesRow, PreparedFiles};
 use strop_git::memory::{ChangedFile, FileStatus};
+use strop_paint::geometry::LIST_GUTTER;
 
 use super::super::clip;
 use super::super::style::Tokens;
