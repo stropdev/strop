@@ -79,7 +79,7 @@ pub struct ServiceBadge {
 /// The status row of `editor`; `None` when there is no pane or the command
 /// line has the row.
 pub fn status_line(editor: &Editor) -> Option<StatusLine> {
-    if editor.panes().is_empty() || (!editor.picker_open() && editor.cmdline_sigil().is_some()) {
+    if editor.panes().is_empty() || super::cmdline::is_open(editor) {
         return None;
     }
     let buf = editor.buf();
