@@ -93,7 +93,9 @@ impl Driver {
             if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal.draw(|frame| self.session.draw(frame, true))?;
+            crate::frame_capture::paint(&mut self.terminal, |frame| {
+                self.session.draw(frame, true)
+            })?;
         }
         self.session.editor().tape().healthy()
     }
@@ -177,7 +179,6 @@ pub fn run_script(
         steps.next();
     }
     editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
-    editor.set_frame_draw(Some(crate::headless::frame_draw));
     if editor.tape().observes() {
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }

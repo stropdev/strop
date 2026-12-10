@@ -259,10 +259,6 @@ impl Session {
         self.delivery.apply(&mut self.editor, event.into())
     }
 
-    pub(crate) fn parts(&mut self) -> (&mut Editor, &mut Painter) {
-        (&mut self.editor, &mut self.painter)
-    }
-
     /// Wait up to `wait` for one event from a worker, without applying it.
     pub fn recv(&mut self, wait: Duration) -> Result<Event, WaitError> {
         self.app.recv_timeout(wait).map_err(WaitError::from)
@@ -344,11 +340,15 @@ impl Session {
         self.animation_due = Some(now + FRAME_INTERVAL);
     }
 
-    /// Paint a due frame into a surface the presentation owns: record the
-    /// tape's `Frame` action, prepare, paint, observe. Returns where the
-    /// caret goes.
-    pub fn draw(&mut self, frame: &mut ratatui::Frame, record_action: bool) {
-        crate::frame_capture::draw(&mut self.editor, &mut self.painter, frame, record_action);
+    /// The frame step on a surface the presentation owns: record the tape's
+    /// `Frame` action, prepare, paint, check the cells. Returns where the
+    /// caret goes; a tape failure is the error of the step.
+    pub fn draw(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        record: bool,
+    ) -> io::Result<Option<(u16, u16)>> {
+        crate::frame_capture::observe_frame(&mut self.editor, &mut self.painter, frame, record)
     }
 
     /// Record the end once, let every accepted write finish, cancel the rest,

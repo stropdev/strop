@@ -190,7 +190,6 @@ pub(super) fn remap(
         last_insert_replay: _,
         insert_count: _,
         insert_open: _,
-        frame_draw: _,
     } = editor;
     let active = *active_pane;
     // Vim: a mark goes with its line. A deletion that starts in
