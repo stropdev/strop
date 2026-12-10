@@ -117,14 +117,14 @@ impl PreparedFiles {
             .position(|row| matches!(row, FilesRow::File(_)))
     }
     /// The file a row of the buffer names.
-    pub fn file_at_row(&self, row: usize) -> Option<&ChangedFile> {
+    pub(crate) fn file_at_row(&self, row: usize) -> Option<&ChangedFile> {
         match self.row(row)? {
             FilesRow::File(index) => self.0.files.get(index),
             _ => None,
         }
     }
     /// The file at `path`, the commit's identity for it.
-    pub fn file_at_path(&self, path: &Path) -> Option<&ChangedFile> {
+    pub(crate) fn file_at_path(&self, path: &Path) -> Option<&ChangedFile> {
         self.0.files.get(self.index_of(path)?)
     }
     pub(crate) fn index_of(&self, path: &Path) -> Option<usize> {

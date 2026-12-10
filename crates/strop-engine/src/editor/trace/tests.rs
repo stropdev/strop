@@ -28,7 +28,6 @@ fn fixture_with(text: &str) -> Editor {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Err(io::Error::other("unexpected native observation")),
     }));
-    editor.frame_draw = Some(test_frame_draw);
     editor.tape.seed(&Seed::capture(&editor).unwrap()).unwrap();
     editor
 }
@@ -66,42 +65,21 @@ fn complete(editor: &mut Editor, command: &str, text: &str) -> Event {
     .into()
 }
 
-/// The engine's test renderer (0046): deterministic plain-text cells via a
-/// TestBackend, with the same observe/check edge the binary's draw has.
-/// Cell-grid production itself stays in the binary.
-fn test_frame_draw(editor: &mut Editor, columns: u16, rows: u16, _: bool) -> io::Result<()> {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows))?;
-    terminal.draw(|frame| {
-        let area = frame.area();
-        for (row, line) in editor.buf().text().lines().enumerate() {
-            if row >= usize::from(area.height) {
-                break;
-            }
-            let line = line.to_string();
-            frame.buffer_mut().set_stringn(
-                area.x,
-                area.y + row as u16,
-                &line,
-                usize::from(area.width),
-                ratatui::style::Style::default(),
-            );
+/// Replay a recorded stream; the engine has no painter, so a frame in it
+/// is a test mistake (frames are the server's, and tested there).
+pub(crate) fn replay_nodes(nodes: Vec<strop_trace::replay::Node>) -> io::Result<Editor> {
+    let mut editor = Editor::replaying(nodes)?;
+    while let Some(step) = editor.replay_step()? {
+        if matches!(step, drive::Replayed::Frame { .. }) {
+            return Err(io::Error::other("the engine tests record no frames"));
         }
-    })?;
-    if editor.tape.observes() {
-        let buffer = terminal.backend().buffer();
-        let cells: Vec<String> = (0..rows)
-            .map(|y| (0..columns).map(|x| buffer[(x, y)].symbol()).collect())
-            .collect();
-        editor
-            .tape
-            .check(&serde_json::json!({"columns": columns, "rows": rows, "cells": cells}))?;
     }
-    Ok(())
+    Ok(editor)
 }
 
 fn replay_fixture(editor: &Editor) -> Editor {
     editor.tape.finish().unwrap();
-    drive::replay(editor.tape.fixture_nodes(), test_frame_draw).unwrap()
+    replay_nodes(editor.tape.fixture_nodes()).unwrap()
 }
 
 /// Reordered shell completions: the newest focus wins in both modes, the
@@ -236,38 +214,7 @@ fn changing_recorded_request_identity_fails_before_native_launch() {
     if let strop_trace::replay::Node::Request { arguments, .. } = request {
         *arguments = serde_json::json!({"wrong_owner": true});
     }
-    assert!(drive::replay(nodes, test_frame_draw).is_err());
-}
-
-/// Frames replay through the same draw and check the recorded cells.
-#[test]
-fn recorded_frames_replay_the_same_cell_observation() {
-    let mut editor = fixture();
-    let mut tick = editor.tape.now();
-    tick.monotonic_ms += 1;
-    editor
-        .recorded_action(
-            Action::Frame {
-                columns: 40,
-                rows: 6,
-            },
-            tick,
-        )
-        .unwrap();
-    keys(&mut editor, "Ax<esc>");
-    let mut tick = editor.tape.now();
-    tick.monotonic_ms += 1;
-    editor
-        .recorded_action(
-            Action::Frame {
-                columns: 40,
-                rows: 6,
-            },
-            tick,
-        )
-        .unwrap();
-    let replayed = replay_fixture(&editor);
-    assert_eq!(replayed.buf().text().to_string(), "sourcex\n");
+    assert!(replay_nodes(nodes).is_err());
 }
 
 /// Capture is startup-only: an open picker means services started and a

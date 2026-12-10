@@ -1,0 +1,5 @@
+buffer "hello\nworld\nthe end\n"
+resize 40 10
+keys J~gUU
+keys jVd
+state

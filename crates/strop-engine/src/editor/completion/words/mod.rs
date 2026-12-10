@@ -81,7 +81,7 @@ pub(crate) struct WordIndex {
 }
 
 impl WordIndex {
-    pub fn build(
+    pub(crate) fn build(
         revision: BufferRevision,
         rope: Rope,
         mut cancelled: impl FnMut() -> bool,
@@ -100,24 +100,24 @@ impl WordIndex {
         Ok((index, work))
     }
 
-    pub fn revision(&self) -> Option<BufferRevision> {
+    pub(crate) fn revision(&self) -> Option<BufferRevision> {
         match self.snapshot {
             Snapshot::Current { revision, .. } => Some(revision),
             Snapshot::Invalid => None,
         }
     }
 
-    pub fn retained_words(&self) -> usize {
+    pub(crate) fn retained_words(&self) -> usize {
         self.words.len()
     }
 
-    pub fn retained_word_bytes(&self) -> usize {
+    pub(crate) fn retained_word_bytes(&self) -> usize {
         self.word_bytes
     }
 
     /// The cancellation domain is maintenance ownership (close/disable/shutdown),
     /// not query supersession. A gap requires a fresh snapshot build on the worker.
-    pub fn advance(
+    pub(crate) fn advance(
         &mut self,
         rope: Rope,
         journal: &WordJournal,
@@ -160,7 +160,7 @@ impl WordIndex {
         Ok(work)
     }
 
-    pub fn query(
+    pub(crate) fn query(
         &self,
         revision: BufferRevision,
         prefix: &str,

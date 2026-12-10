@@ -1,6 +1,6 @@
 use super::*;
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Compiled {
+pub(crate) struct Compiled {
     pub intents: Vec<OperationIntent>,
     pub sources: Vec<LocatedObservation>,
     pub targets: Vec<(u64, ResourceLocation)>,

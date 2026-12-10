@@ -12,8 +12,8 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_engine::editor::paint_view::{CmdlineView, MenuItem};
-use strop_engine::editor::MenuKind;
+use strop_paint::MenuKind;
+use strop_paint::{CmdlineView, MenuItem};
 
 use super::super::card::{card_width, row_marker, Card, Hint};
 use super::super::clip::{clip_end, width};

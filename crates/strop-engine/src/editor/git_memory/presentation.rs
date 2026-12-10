@@ -52,7 +52,7 @@ impl PreparedDiff {
             emphasis,
             added,
             deleted,
-            gutter_width: 1 + digits + 1 + digits + crate::editor::prepare::NUMBER_GAP,
+            gutter_width: 1 + digits + 1 + digits + strop_paint::geometry::NUMBER_GAP,
         }))
     }
 
@@ -68,7 +68,7 @@ impl PreparedDiff {
     pub fn deleted(&self) -> usize {
         self.0.deleted
     }
-    pub fn gutter_width(&self) -> usize {
+    pub(crate) fn gutter_width(&self) -> usize {
         self.0.gutter_width
     }
     pub fn emphasis(&self, row: usize) -> Option<(usize, usize)> {

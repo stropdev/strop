@@ -27,6 +27,7 @@ use ratatui::Frame;
 
 use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::layout::{clip, RopeGraphemes};
+use strop_paint::PaneLayout;
 
 use crate::editor::Editor;
 
@@ -110,27 +111,22 @@ pub(crate) fn render_panes(
 }
 
 /// The active pane's rect (empty at `area`'s corner without one).
-pub(crate) fn active_area(editor: &Editor, area: Rect) -> Rect {
-    let prepared = editor.prepared_view();
-    prepared
-        .panes
-        .get(prepared.active_pane)
-        .map_or(Rect::new(area.x, area.y, 0, 0), |window| {
-            super::from_cells(window.rect)
-        })
+pub(crate) fn active_area(layout: &PaneLayout, area: Rect) -> Rect {
+    layout
+        .active_rect()
+        .map_or(Rect::new(area.x, area.y, 0, 0), super::from_cells)
 }
 
 /// Every cell the pane layer can paint in `area`: the rows above the
 /// statusline, where the tab line, the echo rows and the welcome card
 /// live, and each prepared pane with its title rule and the dividers.
-pub(crate) fn layer_bounds(editor: &Editor, area: Rect) -> Rect {
-    let prepared = editor.prepared_view();
+pub(crate) fn layer_bounds(layout: &PaneLayout, area: Rect) -> Rect {
     let mut bounds = Rect {
         height: area.height.saturating_sub(1),
         ..area
     };
-    for window in &prepared.panes {
-        let rect = super::from_cells(window.rect);
+    for window in &layout.panes {
+        let rect = super::from_cells(*window);
         let titled = Rect {
             y: rect.y.saturating_sub(1),
             height: rect.height + rect.y - rect.y.saturating_sub(1),
@@ -138,7 +134,7 @@ pub(crate) fn layer_bounds(editor: &Editor, area: Rect) -> Rect {
         };
         bounds = bounds.union(titled);
     }
-    for divider in &prepared.dividers {
+    for divider in &layout.dividers {
         bounds = bounds.union(super::from_cells(*divider));
     }
     bounds
@@ -158,7 +154,7 @@ pub(crate) fn caret_position(
 ) -> Option<(u16, u16)> {
     strop_engine::editor::paint_view::caret_cell(
         editor,
-        strop_engine::editor::prepare::CellRect {
+        strop_paint::CellRect {
             x: area.x,
             y: area.y,
             width: area.width,

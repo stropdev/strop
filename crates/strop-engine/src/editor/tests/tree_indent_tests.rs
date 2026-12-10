@@ -85,7 +85,7 @@ fn a_file_too_large_to_parse_indents_from_the_previous_line_and_says_so_once() {
 
 #[test]
 fn edits_during_analysis_still_leave_the_next_frame_a_current_tree() {
-    use crate::editor::prepare::ViewGeometry;
+    use strop_paint::ViewGeometry;
     let geometry = ViewGeometry {
         columns: 120,
         rows: 40,

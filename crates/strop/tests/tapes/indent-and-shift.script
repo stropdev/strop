@@ -1,0 +1,5 @@
+buffer "fn main() {\nx\n}\n"
+resize 40 10
+keys jI<tab><esc>>>
+keys gg=G
+state

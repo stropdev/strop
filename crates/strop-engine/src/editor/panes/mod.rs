@@ -65,7 +65,7 @@ impl Pane {
     /// Minimal horizontal scrolling: preserve the origin unless the
     /// caret leaves it. `width` is CONTENT width — every fixed left
     /// margin (blame, number gutter) is excluded.
-    pub fn reveal_column(&mut self, column: DisplayColumn, width: usize) {
+    pub(crate) fn reveal_column(&mut self, column: DisplayColumn, width: usize) {
         if width == 0 {
             return;
         }

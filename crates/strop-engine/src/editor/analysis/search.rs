@@ -7,7 +7,7 @@ use std::sync::{
 };
 use strop_grammar::{CompiledQuery, QueryError};
 
-pub fn summarize(
+pub(crate) fn summarize(
     buffer: &strop_core::Buffer,
     key: &AnalysisKey,
     query: &CompiledQuery,
