@@ -1,7 +1,15 @@
 //! Process-isolated regressions for capture privacy, shutdown and script extraction.
 use serde_json::Value;
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Output};
+
+/// `--log=PATH` for a path of this test.
+fn log_flag(path: &Path) -> OsString {
+    let mut flag = OsString::from("--log=");
+    flag.push(path);
+    flag
+}
 
 fn run(directory: &Path, args: &[&std::ffi::OsStr]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_strop"))
@@ -31,32 +39,23 @@ fn events(path: &Path) -> Vec<Value> {
 }
 
 #[test]
-fn both_log_path_spellings_create_the_exact_native_filename() {
+fn the_log_path_creates_the_exact_native_filename() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
     let name = OsStr::from_bytes(b"trace-\xff.jsonl");
-    for flags in [
-        &[OsStr::from_bytes(b"--log=logs/trace-\xff.jsonl")][..],
-        &[
-            "--log-file".as_ref(),
-            OsStr::from_bytes(b"logs/trace-\xff.jsonl"),
-        ],
-    ] {
-        let directory = tempfile::tempdir().unwrap();
-        let root = directory.path();
-        let logs = root.join("logs");
-        std::fs::create_dir(&logs).unwrap();
-        std::fs::write(root.join("steps"), "state\n").unwrap();
-        let mut args = vec!["headless".as_ref(), "steps".as_ref()];
-        args.extend_from_slice(flags);
-        successful(run(root, &args));
-        let names: Vec<_> = std::fs::read_dir(logs)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .collect();
-        assert_eq!(names, [name]);
-    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let logs = root.join("logs");
+    std::fs::create_dir(&logs).unwrap();
+    std::fs::write(root.join("steps"), "state\n").unwrap();
+    let flag = OsStr::from_bytes(b"--log=logs/trace-\xff.jsonl");
+    successful(run(root, &["headless".as_ref(), "steps".as_ref(), flag]));
+    let names: Vec<_> = std::fs::read_dir(logs)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, [name]);
 }
 
 #[test]
@@ -74,8 +73,7 @@ fn full_trace_roundtrips_literal_keys_and_closes_cleanly() {
             "headless".as_ref(),
             script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -114,8 +112,7 @@ fn full_trace_roundtrips_literal_keys_and_closes_cleanly() {
             "headless".as_ref(),
             quit_script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            quit_trace.as_os_str(),
+            log_flag(&quit_trace).as_os_str(),
         ],
     ));
     let quit = events(&quit_trace);
@@ -143,8 +140,7 @@ fn metadata_does_not_disclose_paste_and_existing_log_is_not_truncated() {
         &[
             "headless".as_ref(),
             script.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
         ],
     ));
     let saved = std::fs::read_to_string(&trace).unwrap();
@@ -163,8 +159,7 @@ fn metadata_does_not_disclose_paste_and_existing_log_is_not_truncated() {
         &[
             "headless".as_ref(),
             script.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
         ],
     );
     assert!(!failed.status.success());
@@ -190,8 +185,7 @@ fn deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay() {
             "headless".as_ref(),
             script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -230,8 +224,7 @@ fn completion_payloads_obey_privacy_and_full_replay_needs_no_provider() {
         &[
             "headless".as_ref(),
             script.as_os_str(),
-            "--log-file".as_ref(),
-            metadata.as_os_str(),
+            log_flag(&metadata).as_os_str(),
         ],
     ));
     assert!(
@@ -244,8 +237,7 @@ fn completion_payloads_obey_privacy_and_full_replay_needs_no_provider() {
         &[
             "headless".as_ref(),
             script.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -289,8 +281,7 @@ fn asynchronous_completion_macros_keep_vim_order_in_native_free_replay() {
         &[
             "headless".as_ref(),
             script.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -314,7 +305,7 @@ fn asynchronous_completion_macros_keep_vim_order_in_native_free_replay() {
     assert_eq!(state["completion"]["worker"], "idle");
 }
 
-/// B11: the documented flow — record a headless run with `--log-file`
+/// B11: the documented flow — record a headless run with `--log=PATH`
 /// (metadata only, no document text), extract its input with
 /// `replay --script`, run that script against the original file — lands
 /// on the recorded final state. It used to refuse with "input precedes
@@ -334,8 +325,7 @@ fn metadata_trace_extracts_a_script_that_reproduces_the_run() {
             "headless".as_ref(),
             script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
         ],
     ));
     let saved = std::fs::read_to_string(&trace).unwrap();
@@ -396,8 +386,7 @@ fn typed_session(root: &Path, characters: usize) -> (std::path::PathBuf, u64) {
             "headless".as_ref(),
             script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -459,8 +448,7 @@ fn replay_script_exits_quietly_when_the_reader_has_gone() {
             "headless".as_ref(),
             script.as_os_str(),
             file.as_os_str(),
-            "--log-file".as_ref(),
-            trace.as_os_str(),
+            log_flag(&trace).as_os_str(),
             "--log-content".as_ref(),
         ],
     ));
@@ -482,10 +470,10 @@ fn replay_script_exits_quietly_when_the_reader_has_gone() {
 
 /// Every logging option `docs/cli.md` documents is in `--help`.
 #[test]
-fn help_lists_the_log_file_option() {
+fn help_lists_the_log_option() {
     let dir = tempfile::tempdir().unwrap();
     let help = successful(run(dir.path(), &["--help".as_ref()]));
-    for option in ["--log[=PATH]", "--log-file PATH", "--log-content"] {
+    for option in ["--log[=PATH]", "--log-content"] {
         assert!(help.contains(option), "{option} missing from --help");
     }
 }

@@ -200,7 +200,7 @@ impl ExecHost {
     }
 
     /// The tail of ssh's own diagnostics for this endpoint.
-    pub fn diagnostics(&self) -> Option<String> {
+    pub(crate) fn diagnostics(&self) -> Option<String> {
         let mut file = std::fs::File::open(&self.log).ok()?;
         let length = file.metadata().ok()?.len();
         file.seek(SeekFrom::Start(length.saturating_sub(DIAGNOSTIC_TAIL)))

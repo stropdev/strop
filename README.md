@@ -34,32 +34,7 @@ come with the binary.
 | **Git** | `Space g g` | Stage by file, hunk or section, commit with the message in a buffer, switch branches; blame, log and history. |
 | **Language servers** | `gd` `grr` `grn` | Definitions, references, rename, code actions, diagnostics, completion — from the servers you already have. |
 | **Terminal** | `Space t` | A shell in a split. `Ctrl-\ Ctrl-N` leaves it; its output is a buffer you search and yank from. |
-| **SSH** | `strop remote ssh://host/path` | Open, edit and save over plain OpenSSH. Nothing is installed on the host. |
-
-## Working in a directory with several projects
-
-Open the parent directory as usual. If markers are missing or ambiguous,
-you can declare child project roots in `.strop/workspace.toml` at that
-parent. For example, `/workarea/.strop/workspace.toml` can contain:
-
-```toml
-version = 1
-
-[[project]]
-path = "platform/agent"
-languages = ["rust", "go"]
-
-[[project]]
-path = "tools/reporter"
-```
-
-Paths are literal descendant directories, not globs or symlinks. Omitting
-`languages` keeps ordinary language discovery; `[]` disables speculative
-server startup for that child. Neither changes how an opened file's
-language is detected. `Space f` and `Space /` still include eligible
-unlisted projects and loose files, even when no language server exists.
-Choose servers in `.strop/languages.toml`; a declaration never grants
-[trust to a project command](docs/editor.md#trust).
+| **SSH** | `strop ssh://host/path` | Open, edit and save over plain OpenSSH. Nothing is installed on the host. |
 
 ## Install
 
@@ -87,10 +62,10 @@ d y c > < + motion/object     operators        dd yy cc D C Y s x   shortcuts
 iw i" i' i( i[ i{             text objects     f t / ? n N          find & search
 v V                           visual           u ctrl-r .           undo, redo, repeat
 "a … "+                       registers        :w :q :e :help        command line
-Q                            multicursor      Space c              cursor below
+gb gB                        occurrences      Space m              selections
 
 Space  f files · o remote · b buffers · / Search · R replace · ? help
-Space w  - horizontal · v vertical · 1-9 focus · h/j/k/l/w move · q close
+Space w  1-9 focus a window by number
 Ctrl-W   h j k l w W p move · s v n split · c q o close · = equal · T tab page
 gt gT    next / previous tab page · :tab split zooms a pane, :q returns
 Space g  g status · c commit · b branches · l log · h history · B blame · s/u/X/p hunk
@@ -103,7 +78,7 @@ More); `]]` and `[[` move between them, `Enter` on a name opens it, and
 
 ## The docs
 
-- **The command line**: `strop file.rs`, `strop remote ssh://user@host:2222/path`,
+- **The command line**: `strop file.rs`, `strop ssh://user@host:2222/path`,
   the other commands and the options → **[docs/cli.md](docs/cli.md)**
 - **Search and filters**: the file finder, project search and replace,
   and the filters (`language:cpp path:tests`, `AND`/`OR`/`NOT`) that work

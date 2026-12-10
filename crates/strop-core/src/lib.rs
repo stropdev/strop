@@ -22,7 +22,7 @@ pub mod viewguard;
 pub mod worker;
 
 pub use buffer::{
-    Buffer, BufferSeed, Change, ChangeOrigin, EditError, HistoryMove, InputEdit,
+    Buffer, BufferSeed, Change, ChangeOrigin, DiskStamp, EditError, HistoryMove, InputEdit,
     PreparedReplacements, ReadonlyReason, Replacement, SavePlan, SaveReceipt, SaveRequest,
     SystemEdit, UserEdit,
 };

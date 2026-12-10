@@ -7,14 +7,12 @@
 //! ([`remote`]) — bounded `git` commands against a worktree that exists
 //! only on an [`strop_workspace::RemoteEndpoint`]. [`RepoTarget`] is the boundary that
 //! keeps a non-local workdir from ever reaching a local Git call.
+#![deny(unreachable_pub)]
 
 pub mod exec;
-pub mod graph;
 pub mod log;
 pub mod memory;
-pub mod permalink;
 pub mod remote;
-pub mod ssh;
 pub mod status;
 pub mod target;
 
@@ -24,13 +22,11 @@ mod gutter;
 mod hostile_tests;
 mod numstat;
 mod repo;
-mod revision;
 
 pub use diff::{DiffLine, FileDiff, Hunk, HunkKind, LineOrigin, Sign};
 pub use exec::{GitExec, GitExecError, GitRun};
 pub use gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};
 pub use repo::{GitContext, GitError, Repo};
-pub use revision::{GitRevision, SourceLocation};
 pub use status::{
     Branch, Change, FileDelta, LineStat, LineStats, Section, StatusEntry, Tracking, WorkingTree,
 };

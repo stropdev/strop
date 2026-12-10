@@ -9,7 +9,7 @@ fn text(e: &Editor) -> String {
 
 fn two(text: &str) -> Editor {
     let mut e = Editor::new(Buffer::from_text(text));
-    e.feed_text(" c");
+    e.fixture_add_cursor_below();
     assert_eq!(e.observation().selections.len(), 2);
     e
 }

@@ -51,7 +51,7 @@ pub fn checked_byte_offset(
     if encoding == PositionEncoding::Utf8 {
         let character = line
             .try_byte_to_char(wanted)
-            .map_err(|_| PositionError::Column)?;
+            .map_err(|_source| PositionError::Column)?;
         if line.char_to_byte(character) != wanted {
             return Err(PositionError::CharacterBoundary);
         }
@@ -61,7 +61,7 @@ pub fn checked_byte_offset(
     // Its conversion rounds a split surrogate down, so validate the inverse.
     let character = line
         .try_utf16_cu_to_char(wanted)
-        .map_err(|_| PositionError::Column)?;
+        .map_err(|_source| PositionError::Column)?;
     if line.char_to_utf16_cu(character) != wanted {
         return Err(PositionError::CharacterBoundary);
     }

@@ -93,7 +93,7 @@ fn a_floating_picker_keeps_the_panes_around_its_card() {
     for kind in [Kind::Buffers, Kind::Theme] {
         let (_root, mut editor) = scene(false);
         let grid = frame(&mut editor, kind);
-        let card = crate::from_cells(strop_engine::editor::prepare::picker_card(
+        let card = crate::from_cells(strop_paint::geometry::picker_card(
             crate::to_cells(grid.area),
             kind,
         ));

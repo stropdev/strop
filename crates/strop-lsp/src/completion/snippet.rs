@@ -79,7 +79,7 @@ pub fn parse(source: &str) -> Result<Snippet, SnippetError> {
                         .split_once(':')
                         .or_else(|| body.split_once('|'))
                         .map_or((body, None), |(head, tail)| (head, Some(tail)));
-                    let index: u32 = index_part.parse().map_err(|_| SnippetError::Index)?;
+                    let index: u32 = index_part.parse().map_err(|_source| SnippetError::Index)?;
                     if body.contains('|') {
                         // `${i|a,b,c|}`: the trailing pipe closes the list
                         let tail = rest.unwrap_or_default();
@@ -108,7 +108,9 @@ pub fn parse(source: &str) -> Result<Snippet, SnippetError> {
                         text.push('$');
                         continue;
                     }
-                    let index: u32 = source[start..at].parse().map_err(|_| SnippetError::Index)?;
+                    let index: u32 = source[start..at]
+                        .parse()
+                        .map_err(|_source| SnippetError::Index)?;
                     (index, String::new(), None, index == 0)
                 };
                 if final_stop {

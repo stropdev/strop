@@ -1,17 +1,17 @@
 //! Save admission: preparing and accepting are pure; the write is the worker's store.
 use super::Buffer;
+use super::DiskStamp;
 use crate::id::BufferRevision;
 use ropey::Rope;
 use std::io;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 pub struct SaveRequest {
     text: Rope,
     origin: Option<PathBuf>,
     target: PathBuf,
     revision: BufferRevision,
-    baseline: Option<SystemTime>,
+    baseline: Option<DiskStamp>,
     new_name: bool,
     force: bool,
 }
@@ -24,7 +24,7 @@ pub struct SavePlan {
     pub origin: Option<PathBuf>,
     pub target: PathBuf,
     pub revision: BufferRevision,
-    pub baseline: Option<SystemTime>,
+    pub baseline: Option<DiskStamp>,
     pub new_name: bool,
     pub force: bool,
 }
@@ -38,7 +38,7 @@ pub struct SaveReceipt {
     #[serde(with = "crate::path_serde")]
     canonical: PathBuf,
     revision: BufferRevision,
-    stamp: Option<SystemTime>,
+    stamp: Option<DiskStamp>,
 }
 
 impl SaveReceipt {
@@ -49,7 +49,7 @@ impl SaveReceipt {
         target: PathBuf,
         canonical: PathBuf,
         revision: BufferRevision,
-        stamp: Option<SystemTime>,
+        stamp: Option<DiskStamp>,
     ) -> Self {
         Self {
             origin,
@@ -74,7 +74,7 @@ impl Buffer {
     /// `canonical` and `stamp` come from the owned filesystem operation receipt.
     /// Descendants of a moved directory retain their unchanged baseline when no
     /// separate file observation was needed.
-    pub fn relocate_file_binding(&mut self, canonical: PathBuf, stamp: Option<SystemTime>) {
+    pub fn relocate_file_binding(&mut self, canonical: PathBuf, stamp: Option<DiskStamp>) {
         self.path = Some(canonical.clone());
         self.file_identity = Some(canonical);
         self.disk_stamp = stamp.or(self.disk_stamp);

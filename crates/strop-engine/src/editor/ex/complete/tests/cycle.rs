@@ -75,8 +75,8 @@ fn typing_after_tab_keeps_the_completed_text() {
 #[test]
 fn one_match_completes_and_closes_the_menu() {
     let mut e = editor();
-    e.feed_text(":symb<tab>");
-    assert_eq!(e.cmdline.text(), ":symbols");
+    e.feed_text(":messa<tab>");
+    assert_eq!(e.cmdline.text(), ":messages");
     assert!(e.cmdline_menu().is_none());
 }
 

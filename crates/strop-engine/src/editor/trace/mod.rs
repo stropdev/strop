@@ -10,7 +10,7 @@ mod snapshot;
 #[cfg(test)]
 mod generated;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use super::Editor;
 use serde::Serialize;
@@ -19,9 +19,9 @@ use strop_core::frontend_input::Key;
 use strop_trace::{enabled, record, EventKind};
 thread_local! { static INPUT_DEPTH: Cell<usize> = const { Cell::new(0) }; }
 
-pub struct InputScope;
+pub(crate) struct InputScope;
 impl InputScope {
-    pub fn enter(editor: &Editor, key: Key) -> Option<Self> {
+    pub(crate) fn enter(editor: &Editor, key: Key) -> Option<Self> {
         if !enabled()
             || editor.tape.content_omitted()
             || editor.private_terminal_prompt()
@@ -64,7 +64,7 @@ impl InputScope {
     }
 }
 /// A mouse report from the frontend, on the tape like a key (mouse RFC §1).
-pub fn record_mouse(editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
+pub(crate) fn record_mouse(editor: &Editor, event: strop_core::frontend_input::MouseEvent) {
     if !enabled() || editor.tape.content_omitted() {
         return;
     }
@@ -97,7 +97,7 @@ enum InputSource {
     Macro,
 }
 
-pub fn replay_token(key: Key) -> String {
+pub(crate) fn replay_token(key: Key) -> String {
     match key {
         Key::Char('<') => "<lt>".into(),
         Key::Char('>') => "<gt>".into(),

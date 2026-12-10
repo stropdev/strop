@@ -440,3 +440,163 @@ fn restore_refuses_a_buffer_path_that_became_a_device() {
         "{error}"
     );
 }
+
+/// What a file begins with: every persisted format leads with its version.
+fn front(path: &Path) -> String {
+    let text = std::fs::read_to_string(path).unwrap();
+    text.chars().take(13).collect()
+}
+
+fn newer(path: &Path, rest: &str) -> Vec<u8> {
+    let bytes = format!("{{\"version\":2,{rest}").into_bytes();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, &bytes).unwrap();
+    bytes
+}
+
+fn is_newer(error: &SessionError) -> bool {
+    matches!(
+        error,
+        SessionError::Newer {
+            found: 2,
+            supported: 1,
+            ..
+        }
+    )
+}
+
+#[test]
+fn a_session_file_leads_with_its_version_and_an_unversioned_one_still_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.txt"), "one\n").unwrap();
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
+    e.cwd = root.to_path_buf();
+    e.state_dir = Some(root.join("state"));
+    save(&e);
+    let path = session_path(Some(&root.join("state")), root).unwrap();
+    assert_eq!(front(&path), "{\"version\":1,");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replacen("\"version\":1,", "", 1)).unwrap();
+    let loaded = load(Some(&root.join("state")), root).unwrap().unwrap();
+    assert_eq!(
+        loaded.version, FORMAT,
+        "version 0 migrates to the current one"
+    );
+}
+
+#[test]
+fn a_session_from_a_newer_strop_is_read_by_nothing_and_replaced_by_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.txt"), "one\n").unwrap();
+    let state = root.join("state");
+    let path = session_path(Some(&state), root).unwrap();
+    let bytes = newer(
+        &path,
+        "\"buffers\":[],\"fields\":\"unknown to this strop\"}",
+    );
+    assert!(is_newer(&load(Some(&state), root).unwrap_err()));
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.txt")).unwrap());
+    e.cwd = root.to_path_buf();
+    e.state_dir = Some(state.clone());
+    assert!(is_newer(&capture_save(&e).unwrap().persist().unwrap_err()));
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "left untouched");
+    let message = load(Some(&state), root).unwrap_err().to_string();
+    assert!(message.contains("newer strop"), "{message}");
+}
+
+#[test]
+fn a_session_whose_file_changed_drops_its_undo_history_and_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(root.join("a.rs")).unwrap());
+    e.cwd = root.to_path_buf();
+    e.state_dir = Some(root.join("state"));
+    e.feed_text("o// note");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed_text(":w\r");
+    e.wait_io().unwrap();
+    save(&e);
+    std::fs::write(root.join("a.rs"), "fn a() {}\n// changed elsewhere\n").unwrap();
+    let mut e2 = Editor::new(Buffer::from_text(""));
+    e2.cwd = root.to_path_buf();
+    e2.state_dir = Some(root.join("state"));
+    assert!(restore(&mut e2).unwrap());
+    assert!(
+        e2.message.contains("undo history dropped"),
+        "{}",
+        e2.message
+    );
+    e2.feed_text("u");
+    assert!(
+        e2.buf().text().to_string().contains("changed elsewhere"),
+        "nothing replays against text it was not recorded on"
+    );
+}
+
+#[test]
+fn the_trust_list_is_versioned_migrates_from_the_bare_list_and_refuses_a_newer_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    let store = state.join("strop").join("trusted-projects");
+    let root = Path::new("/tmp/proj-a");
+    trust(Some(&state), root).unwrap();
+    assert_eq!(front(&store), "{\"version\":1,");
+    // the list as version 0 wrote it
+    let legacy = [crate::files::FileTarget::Local("/tmp/proj-b".into())];
+    std::fs::write(&store, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    assert!(is_trusted(Some(&state), Path::new("/tmp/proj-b")).unwrap());
+    trust(Some(&state), root).unwrap();
+    assert_eq!(front(&store), "{\"version\":1,");
+    assert!(is_trusted(Some(&state), Path::new("/tmp/proj-b")).unwrap());
+    assert!(is_trusted(Some(&state), root).unwrap());
+    let bytes = newer(&store, "\"projects\":[]}");
+    assert!(is_newer(&is_trusted(Some(&state), root).unwrap_err()));
+    assert!(is_newer(&trust(Some(&state), root).unwrap_err()));
+    assert_eq!(std::fs::read(&store).unwrap(), bytes, "left untouched");
+}
+
+#[test]
+fn recent_files_are_versioned_and_a_newer_file_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    let cwd = dir.path().join("project");
+    let path = recent::path(Some(&state), &cwd).unwrap();
+    let mut files = crate::editor::RecentFiles::default();
+    files.visit("src/main.rs");
+    recent::store(&path, &files).unwrap();
+    assert_eq!(front(&path), "{\"version\":1,");
+    assert_eq!(recent::load(Some(&state), &cwd).unwrap(), files);
+    // the record as version 0 wrote it
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replacen("\"version\":1,", "", 1)).unwrap();
+    assert_eq!(recent::load(Some(&state), &cwd).unwrap(), files);
+    let bytes = newer(&path, "\"clock\":0,\"entries\":[]}");
+    assert!(is_newer(&recent::load(Some(&state), &cwd).unwrap_err()));
+    assert!(is_newer(&recent::store(&path, &files).unwrap_err()));
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "left untouched");
+}
+
+#[test]
+fn remembered_remotes_are_versioned_and_a_newer_file_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path();
+    let path = base.join("strop/remote-destinations.json");
+    let home = strop_workspace::RemoteFile::parse("ssh://me@example.org/home/me").unwrap();
+    remotes::remember(base, home.clone()).unwrap();
+    assert_eq!(front(&path), "{\"version\":1,");
+    assert_eq!(remotes::load(base).unwrap(), std::slice::from_ref(&home));
+    // the list as version 0 wrote it
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&std::slice::from_ref(&home)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(remotes::load(base).unwrap(), std::slice::from_ref(&home));
+    let bytes = newer(&path, "\"destinations\":[]}");
+    assert!(is_newer(&remotes::load(base).unwrap_err()));
+    assert!(is_newer(&remotes::remember(base, home).unwrap_err()));
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "left untouched");
+}

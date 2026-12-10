@@ -53,7 +53,7 @@ impl Field {
         }
     }
 
-    pub fn from_key(key: &str) -> Option<Field> {
+    pub(crate) fn from_key(key: &str) -> Option<Field> {
         Field::ALL.into_iter().find(|field| field.key() == key)
     }
 
@@ -92,7 +92,7 @@ impl Field {
     }
 
     /// `-key:` excludes instead of including.
-    pub fn negatable(self) -> bool {
+    pub(crate) fn negatable(self) -> bool {
         matches!(
             self,
             Field::Language
@@ -189,7 +189,7 @@ const PATH_LIST: &[Field] = &[
     F::Regex,
 ];
 
-pub const FILES: Schema = Schema {
+pub(crate) const FILES: Schema = Schema {
     fields: &[
         F::Language,
         F::Path,
@@ -205,13 +205,13 @@ pub const FILES: Schema = Schema {
     noun: "files",
     surface: "space f",
 };
-pub const SEARCH: Schema = Schema {
+pub(crate) const SEARCH: Schema = Schema {
     fields: &Field::ALL,
     bare: Bare::Phrase,
     noun: "search hits",
     surface: "space /",
 };
-pub const SYMBOLS: Schema = Schema {
+pub(crate) const SYMBOLS: Schema = Schema {
     fields: &[
         F::Kind,
         F::Language,
@@ -226,7 +226,7 @@ pub const SYMBOLS: Schema = Schema {
     noun: "symbols",
     surface: "space s",
 };
-pub const WORKSPACE_SYMBOLS: Schema = Schema {
+pub(crate) const WORKSPACE_SYMBOLS: Schema = Schema {
     fields: &[
         F::Kind,
         F::Language,
@@ -243,25 +243,25 @@ pub const WORKSPACE_SYMBOLS: Schema = Schema {
     noun: "workspace symbols",
     surface: "space S",
 };
-pub const BUFFERS: Schema = Schema {
+pub(crate) const BUFFERS: Schema = Schema {
     fields: PATH_LIST,
     bare: Bare::FuzzyPath,
     noun: "buffers",
     surface: "space b",
 };
-pub const JUMPS: Schema = Schema {
+pub(crate) const JUMPS: Schema = Schema {
     fields: PATH_LIST,
     bare: Bare::Fuzzy,
     noun: "jumps",
     surface: "space j",
 };
-pub const DIAGNOSTICS: Schema = Schema {
+pub(crate) const DIAGNOSTICS: Schema = Schema {
     fields: PATH_LIST,
     bare: Bare::Fuzzy,
     noun: "diagnostics",
     surface: "space d",
 };
-pub const LOCATIONS: Schema = Schema {
+pub(crate) const LOCATIONS: Schema = Schema {
     fields: PATH_LIST,
     bare: Bare::Fuzzy,
     noun: "locations",
@@ -284,7 +284,7 @@ pub const FOLDER: Schema = Schema {
     noun: "folder entries",
     surface: ":filter",
 };
-pub const PLAIN: Schema = Schema {
+pub(crate) const PLAIN: Schema = Schema {
     fields: &[],
     bare: Bare::Fuzzy,
     noun: "rows",
@@ -292,7 +292,7 @@ pub const PLAIN: Schema = Schema {
 };
 
 /// Every surface that takes filters, in the order help lists them.
-pub const SURFACES: [&Schema; 9] = [
+pub(crate) const SURFACES: [&Schema; 9] = [
     &FILES,
     &SEARCH,
     &SYMBOLS,

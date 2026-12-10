@@ -1,55 +1,66 @@
 use super::*;
-use crate::editor::events::{channel, Request};
+use crate::editor::events::Request;
 use strop_core::{
     frontend_input::{notation, Input},
     Buffer,
 };
 
 #[test]
-fn copying_a_permalink_writes_one_osc52_request() {
-    use crate::editor::test_support::git::{fixture, pump_hunks};
-    let (_repo, mut editor) = fixture();
-    let mut context = editor.git().unwrap().clone();
-    context.remotes = vec![("origin".into(), "https://github.com/team/repo.git".into())];
-    context.head_sha = Some("abc".into());
-    editor.fixture_set_git(Some(context));
-    pump_hunks(&mut editor);
-    let mut effects = TerminalEffects {
-        captured: true,
-        ..Default::default()
-    };
-    let mut out = present::output(Vec::new());
-    for key in notation::parse(" gy") {
-        let host = Delivery::Recorded
-            .apply(&mut editor, Request::Input(Input::Key(key)))
-            .unwrap();
-        event_output(&mut out, host, &mut effects).unwrap();
-    }
-    assert_eq!(
-        out.get_ref(),
-        b"\x1b]52;c;aHR0cHM6Ly9naXRodWIuY29tL3RlYW0vcmVwby9ibG9iL2FiYy9mLnJzI0wx\x07"
-    );
-}
-
-#[test]
 fn a_single_turn_flushes_release_yank_and_capture_in_order() {
-    let mut editor = Editor::new(Buffer::from_text("abc\n"));
-    let (_app, rx) = channel();
-    let (input, keys) = channel();
+    let editor = Editor::new(Buffer::from_text("abc\n"));
+    let (mut session, input) = Session::live(editor);
     for key in notation::parse(":set mouse=<cr>\"+yy:set mouse=a<cr>") {
         input.send(Request::Input(Input::Key(key))).unwrap();
     }
-    let mut driver = Driver::new(rx, Some(keys));
     let mut captured = TerminalEffects {
         captured: true,
         ..Default::default()
     };
     let now = Instant::now();
     let mut out = present::output(Vec::new());
-    let end = run_turn(&mut driver, &mut editor, &mut out, &mut captured, || now).unwrap();
+    let end = run_turn(&mut session, &mut out, &mut captured, || now).unwrap();
     assert_eq!(end.step, Step::Finished);
     assert_eq!(
         out.get_ref(),
         format!("{}\x1b]52;c;YWJjCg==\x07{}", mouse::RELEASE, mouse::CAPTURE).as_bytes()
+    );
+}
+
+/// A tape failure in the frame step ends the loop with that error, the frame
+/// it opened is closed on the terminal, and nothing more is painted. `run`
+/// then returns it after the lease has restored the screen, so `main`
+/// reports it on the restored terminal and exits non-zero.
+#[test]
+fn a_tape_failure_in_the_frame_step_ends_the_loop_with_that_error() {
+    let editor = crate::editor::test_support::remote::io_editor("abc\n");
+    editor.tape().finish().unwrap();
+    let (mut session, _input) = Session::live(editor);
+    let host = session.host_outputs();
+    // a fixed viewport: the test has no terminal to ask for a size
+    #[derive(Clone, Default)]
+    struct Sink(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
+    impl Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.borrow_mut().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let sink = Sink::default();
+    let mut terminal = ratatui::Terminal::with_options(
+        ratatui::backend::CrosstermBackend::new(sink.clone()),
+        ratatui::TerminalOptions {
+            viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, 20, 4)),
+        },
+    )
+    .unwrap();
+    let mut effects = TerminalEffects::default();
+    let error = drive(&mut session, &mut terminal, &mut effects, host).unwrap_err();
+    assert_eq!(error.to_string(), "recording finished");
+    assert!(
+        sink.0.borrow().ends_with(b"\x1b[?2026l"),
+        "the frame was closed"
     );
 }

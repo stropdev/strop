@@ -60,7 +60,7 @@ impl Default for Palette {
 pub(super) type EventFn = unsafe extern "C" fn(*mut c_void, u32, *const u8, usize);
 
 unsafe extern "C" {
-    pub fn strop_vt_new(
+    pub(crate) fn strop_vt_new(
         columns: u16,
         rows: u16,
         history_lines: usize,
@@ -69,15 +69,15 @@ unsafe extern "C" {
         event: EventFn,
         out: *mut *mut c_void,
     ) -> i32;
-    pub fn strop_vt_free(handle: *mut c_void);
-    pub fn strop_vt_feed(handle: *mut c_void, data: *const u8, len: usize) -> i32;
-    pub fn strop_vt_resize(handle: *mut c_void, columns: u16, rows: u16) -> i32;
-    pub fn strop_vt_state(handle: *mut c_void, out: *mut State) -> i32;
-    pub fn strop_vt_dirty_rows(handle: *mut c_void, out: *mut u8, capacity: usize) -> i32;
-    pub fn strop_vt_palette(handle: *mut c_void, out: *mut Palette) -> i32;
-    pub fn strop_vt_palette_set(handle: *mut c_void, palette: *const Palette) -> i32;
-    pub fn strop_vt_cell(handle: *mut c_void, row: i32, column: u16, out: *mut Cell) -> i32;
-    pub fn strop_vt_graphemes(
+    pub(crate) fn strop_vt_free(handle: *mut c_void);
+    pub(crate) fn strop_vt_feed(handle: *mut c_void, data: *const u8, len: usize) -> i32;
+    pub(crate) fn strop_vt_resize(handle: *mut c_void, columns: u16, rows: u16) -> i32;
+    pub(crate) fn strop_vt_state(handle: *mut c_void, out: *mut State) -> i32;
+    pub(crate) fn strop_vt_dirty_rows(handle: *mut c_void, out: *mut u8, capacity: usize) -> i32;
+    pub(crate) fn strop_vt_palette(handle: *mut c_void, out: *mut Palette) -> i32;
+    pub(crate) fn strop_vt_palette_set(handle: *mut c_void, palette: *const Palette) -> i32;
+    pub(crate) fn strop_vt_cell(handle: *mut c_void, row: i32, column: u16, out: *mut Cell) -> i32;
+    pub(crate) fn strop_vt_graphemes(
         handle: *mut c_void,
         row: i32,
         column: u16,
@@ -85,8 +85,8 @@ unsafe extern "C" {
         capacity: usize,
         written: *mut usize,
     ) -> i32;
-    pub fn strop_vt_mark_history(handle: *mut c_void) -> i32;
-    pub fn strop_vt_key(
+    pub(crate) fn strop_vt_mark_history(handle: *mut c_void) -> i32;
+    pub(crate) fn strop_vt_key(
         handle: *mut c_void,
         name: *const c_char,
         scalar: u32,
@@ -99,16 +99,16 @@ unsafe extern "C" {
         capacity: usize,
         written: *mut usize,
     ) -> i32;
-    pub fn strop_vt_paste(handle: *mut c_void, data: *const u8, len: usize) -> i32;
-    pub fn strop_vt_focus(
+    pub(crate) fn strop_vt_paste(handle: *mut c_void, data: *const u8, len: usize) -> i32;
+    pub(crate) fn strop_vt_focus(
         handle: *mut c_void,
         focused: i32,
         out: *mut u8,
         capacity: usize,
         written: *mut usize,
     ) -> i32;
-    pub fn strop_vt_keyboard(handle: *mut c_void, allowed: u8) -> i32;
-    pub fn strop_vt_text(
+    pub(crate) fn strop_vt_keyboard(handle: *mut c_void, allowed: u8) -> i32;
+    pub(crate) fn strop_vt_text(
         handle: *mut c_void,
         kind: u32,
         out: *mut u8,

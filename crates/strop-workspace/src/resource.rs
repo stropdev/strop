@@ -118,6 +118,7 @@ impl ResourceLocation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn remote_resources_never_expose_a_local_path() {
@@ -151,5 +152,46 @@ mod tests {
             ResourceLocation::parse_uri(&resource.uri().unwrap()).unwrap(),
             resource
         );
+    }
+
+    #[test]
+    fn a_relocation_maps_the_resource_and_what_lies_under_it() {
+        let local = |path: &str| ResourceLocation::local(path.into());
+        let (from, to) = (local("/a/old"), local("/b/new"));
+        assert_eq!(local("/a/old").relocated(&from, &to), Some(local("/b/new")));
+        assert_eq!(
+            local("/a/old/x/y").relocated(&from, &to),
+            Some(local("/b/new/x/y"))
+        );
+        assert_eq!(local("/a/older").relocated(&from, &to), None);
+        assert_eq!(local("/a").relocated(&from, &to), None);
+    }
+
+    #[test]
+    fn a_relocation_never_crosses_a_namespace() {
+        let endpoint = RemoteEndpoint::parse("ssh://example.com").unwrap();
+        let other = RemoteEndpoint::parse("ssh://other.example.com").unwrap();
+        let local = |path: &str| ResourceLocation::local(path.into());
+        let remote = |endpoint: &RemoteEndpoint, path: &str| {
+            ResourceLocation::remote(endpoint.clone(), path.into())
+        };
+        let on = remote(&endpoint, "/a/old");
+        let target = remote(&endpoint, "/b/new");
+        assert_eq!(
+            remote(&endpoint, "/a/old/x").relocated(&on, &target),
+            Some(remote(&endpoint, "/b/new/x"))
+        );
+        // the resource, the source or the destination in another namespace
+        assert_eq!(local("/a/old").relocated(&on, &target), None);
+        assert_eq!(on.relocated(&local("/a/old"), &target), None);
+        assert_eq!(on.relocated(&on, &local("/b/new")), None);
+        assert_eq!(on.relocated(&on, &remote(&other, "/b/new")), None);
+        assert_eq!(remote(&other, "/a/old").relocated(&on, &target), None);
+    }
+
+    #[test]
+    fn only_a_local_resource_has_a_local_path() {
+        let local = ResourceLocation::local("/tmp/a".into());
+        assert_eq!(local.local_path(), Some(Path::new("/tmp/a")));
     }
 }

@@ -29,7 +29,7 @@ struct RowPart {
 }
 
 impl Editor {
-    pub fn enter_block_pub(&mut self) {
+    pub(crate) fn enter_block_pub(&mut self) {
         if self.buf().readonly {
             self.message = "readonly buffer".into();
             return;

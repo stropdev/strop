@@ -6,7 +6,7 @@
    6│  h  file history                     │    
    7│  B  blame gutter / card              │    
    8│  s  hunk: stage                      │    
-   9│  +5 more                             │    
+   9│  +3 more                             │    
   10╰──────────────────────────────────────╯    
   11  let value_10 = alpha + beta * 10;         
  PENDING    layout.rs    space g   ●1 ▲2   1:1  

@@ -33,7 +33,7 @@ pub(crate) struct WordJournal {
 }
 
 impl WordJournal {
-    pub fn new(revision: BufferRevision, bytes: usize) -> Self {
+    pub(crate) fn new(revision: BufferRevision, bytes: usize) -> Self {
         Self {
             before_revision: revision,
             revision,
@@ -45,7 +45,7 @@ impl WordJournal {
     }
 
     /// Recycle the geometry allocation after transferring a snapshot to work.
-    pub fn reset(&mut self, revision: BufferRevision, bytes: usize) {
+    pub(crate) fn reset(&mut self, revision: BufferRevision, bytes: usize) {
         self.before_revision = revision;
         self.revision = revision;
         self.before_bytes = bytes;
@@ -54,22 +54,22 @@ impl WordJournal {
         self.continuity = Continuity::Intact;
     }
 
-    pub fn revision(&self) -> BufferRevision {
+    pub(crate) fn revision(&self) -> BufferRevision {
         self.revision
     }
     #[cfg(test)]
-    pub fn retained_regions(&self) -> usize {
+    pub(crate) fn retained_regions(&self) -> usize {
         self.windows.len()
     }
 
-    pub fn check(&self) -> Result<(), IndexError> {
+    pub(crate) fn check(&self) -> Result<(), IndexError> {
         match self.continuity {
             Continuity::Intact => Ok(()),
             Continuity::Lost(error) => Err(error),
         }
     }
 
-    pub fn record(&mut self, changes: &[Change]) -> Result<(), IndexError> {
+    pub(crate) fn record(&mut self, changes: &[Change]) -> Result<(), IndexError> {
         self.check()?;
         let result = self.record_checked(changes);
         if let Err(error) = result {

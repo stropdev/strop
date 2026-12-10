@@ -1,0 +1,129 @@
+use super::*;
+use strop_core::{frontend_input::Key, Buffer};
+
+fn live(text: &str) -> (Session, RequestSender) {
+    Session::live(Editor::new(Buffer::from_text(text)))
+}
+
+#[test]
+fn a_turn_leaves_excess_events_for_the_next_frame() {
+    let (mut session, tx) = live(&"x".repeat(EVENTS_PER_TURN + 2));
+    for _ in 0..=EVENTS_PER_TURN {
+        tx.send(Request::key(Key::Char('l'))).unwrap();
+    }
+    let now = Instant::now();
+    while session.turn(now).unwrap().step == Step::Applied {}
+    assert_eq!(session.editor().head(), EVENTS_PER_TURN);
+    assert_eq!(session.turn(now).unwrap().step, Step::Applied);
+    assert_eq!(session.editor().head(), EVENTS_PER_TURN + 1);
+}
+
+#[test]
+fn input_precedes_jobs_and_time_spent_between_polls_counts() {
+    // not connected: the editor posts nothing of its own to the app lane
+    let editor = Editor::new(Buffer::from_text("abc"));
+    let (app_tx, app) = channel();
+    let (input_tx, input_lane) = channel();
+    let mut session = Session::new(editor, app, Some(input_lane), Delivery::Recorded);
+    let input = input_tx.into_requests();
+    app_tx.send(Request::key(Key::Char('b'))).unwrap();
+    input.send(Request::key(Key::Char('l'))).unwrap();
+    let now = Instant::now();
+    assert_eq!(session.turn(now).unwrap().step, Step::Applied);
+    assert_eq!(session.editor().head(), 1);
+    assert_eq!(
+        session.turn(now + TURN_BUDGET).unwrap().step,
+        Step::Finished
+    );
+    assert_eq!(session.turn(now + TURN_BUDGET).unwrap().step, Step::Applied);
+    assert_eq!(session.editor().head(), 0);
+    drop(input);
+    let closed = session.turn(now + TURN_BUDGET).unwrap();
+    assert_eq!(closed.step, Step::InputClosed);
+    assert!(
+        !closed.host.quit,
+        "the end of input is the driver's decision, not a quit"
+    );
+}
+
+#[test]
+fn animation_paints_at_sixteen_ms_and_once_after_expiry() {
+    let mut editor = Editor::new(Buffer::from_text("text"));
+    editor.feed_text("yw");
+    let mut session = Session::scripted(editor, Delivery::Recorded);
+    let now = Instant::now();
+    let frame = session.frame_due(now).unwrap();
+    session.painted(frame, now);
+    assert_eq!(session.next_wake(now), Some(Duration::from_millis(16)));
+    assert!(session.frame_due(now + Duration::from_millis(15)).is_none());
+    let next = now + Duration::from_millis(16);
+    let due = session.frame_due(next).unwrap();
+    session.painted(due, next);
+    let mut tick = session.editor().tape().now();
+    tick.monotonic_ms += 1000;
+    session.editor().tape().set_tick(tick).unwrap();
+    let last = next + Duration::from_millis(16);
+    let due = session.frame_due(last).unwrap();
+    session.painted(due, last);
+    assert_eq!(session.next_wake(last), None);
+}
+
+#[test]
+fn shutdown_reports_an_expired_settle_deadline_without_waiting() {
+    let mut session = Session::scripted(Editor::new(Buffer::from_text("")), Delivery::Recorded);
+    let now = Instant::now();
+    let error = session.settle_step(now, now).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    assert_eq!(error.to_string(), "editor jobs did not settle");
+}
+
+#[test]
+fn an_idle_editor_sleeps_until_woken_not_for_a_fixed_interval() {
+    let mut session = Session::scripted(Editor::new(Buffer::from_text("text")), Delivery::Recorded);
+    let now = Instant::now();
+    let due = session.frame_due(now).unwrap();
+    session.painted(due, now);
+    assert_eq!(session.next_wake(now), None);
+    assert_eq!(session.next_wake(now + Duration::from_secs(60)), None);
+}
+
+#[test]
+fn host_outputs_report_each_step_once_and_the_state_every_time() {
+    let (mut session, tx) = live("abc\n");
+    for key in strop_core::frontend_input::notation::parse(":set mouse=<cr>\"+yy<c-l>") {
+        tx.send(Request::Input(strop_core::frontend_input::Input::Key(key)))
+            .unwrap();
+    }
+    let now = Instant::now();
+    let mut copies = Vec::new();
+    let mut repaints = 0;
+    let last = loop {
+        let Turn { step, host } = session.turn(now).unwrap();
+        copies.extend(host.set_clipboard.clone());
+        repaints += usize::from(host.repaint);
+        if step != Step::Applied {
+            break host;
+        }
+    };
+    assert_eq!(
+        copies,
+        ["abc\n"],
+        "the copy is reported by its own step only"
+    );
+    assert_eq!(repaints, 1, "so is the repaint");
+    assert!(!last.mouse_capture, "state holds on every step");
+    assert!(!last.quit);
+}
+
+#[test]
+fn dropping_the_last_sender_wakes_a_parked_owner() {
+    let (mut session, tx) = live("abc");
+    let owner = std::thread::current();
+    let worker = std::thread::spawn(move || drop(tx));
+    // parks until the worker's drop unparks this thread
+    while session.turn(Instant::now()).unwrap().step != Step::InputClosed {
+        std::thread::park_timeout(Duration::from_secs(5));
+    }
+    worker.join().unwrap();
+    drop(owner);
+}

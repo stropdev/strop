@@ -18,13 +18,13 @@ pub(super) enum Invocation {
     ManualLanguage,
 }
 impl Invocation {
-    pub fn manual(self) -> bool {
+    pub(crate) fn manual(self) -> bool {
         self != Self::Automatic
     }
-    pub fn words(self) -> bool {
+    pub(crate) fn words(self) -> bool {
         self != Self::ManualLanguage
     }
-    pub fn language(self) -> bool {
+    pub(crate) fn language(self) -> bool {
         self != Self::ManualWords
     }
 }
@@ -84,7 +84,7 @@ pub(super) struct SourceBinding {
     identity: SourceIdentity,
 }
 impl SourceBinding {
-    pub fn matches(&self, editor: &Editor) -> bool {
+    pub(crate) fn matches(&self, editor: &Editor) -> bool {
         editor
             .docs
             .get(self.document)
@@ -113,7 +113,7 @@ pub(super) struct LanguageContext {
     target: strop_workspace::Filesystem,
 }
 impl LanguageContext {
-    pub fn capture(
+    pub(crate) fn capture(
         binding: &crate::editor::lsp::state::Binding,
         previous: Option<&Arc<Self>>,
     ) -> Result<Arc<Self>, ContextRefusal> {
@@ -144,7 +144,7 @@ impl LanguageContext {
             && self.target == binding.target
     }
 
-    pub fn owns(
+    pub(crate) fn owns(
         &self,
         editor: &Editor,
         context: &CompletionContext,
@@ -180,7 +180,8 @@ fn bounded_identity(value: &impl serde::Serialize, remaining: usize) -> Result<(
             Ok(())
         }
     }
-    serde_json::to_writer(Counter(remaining), value).map_err(|_| ContextRefusal::IdentityLimit)
+    serde_json::to_writer(Counter(remaining), value)
+        .map_err(|_source| ContextRefusal::IdentityLimit)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -228,10 +229,10 @@ pub(super) struct CompletionContext {
 }
 
 impl CompletionContext {
-    pub fn primary(&self) -> Option<&CompletionTarget> {
+    pub(crate) fn primary(&self) -> Option<&CompletionTarget> {
         self.targets.first()
     }
-    pub fn primary_binding(&self) -> Option<&SourceBinding> {
+    pub(crate) fn primary_binding(&self) -> Option<&SourceBinding> {
         let source = self.primary()?.source;
         self.scope
             .sources
@@ -239,14 +240,13 @@ impl CompletionContext {
             .find(|binding| binding.document == source)
     }
 
-    pub fn still_owns(&self, editor: &Editor, settings_generation: u64) -> bool {
+    pub(crate) fn still_owns(&self, editor: &Editor, settings_generation: u64) -> bool {
         if self.targets.is_empty()
             || self.targets.len() > MAX_COMPLETION_SELECTIONS
             || self.scope.sources.is_empty()
             || self.scope.sources.len() > MAX_COMPLETION_SELECTIONS
             || editor.finishing
             || editor.panes.is_empty()
-            || !editor.config.completion.enabled
             || (!self.invocation.manual() && !editor.config.completion.auto_popup)
             || editor.mode != Mode::Insert
             || editor.input_owner() != InputOwner::Document
@@ -276,8 +276,6 @@ impl CompletionContext {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(super) enum ContextRefusal {
-    #[error("code completion is disabled")]
-    Disabled,
     #[error("automatic completion is disabled; manual completion remains available")]
     AutomaticDisabled,
     #[error("completion belongs to Insert mode in a source buffer")]
@@ -306,9 +304,6 @@ pub(super) fn capture(
     settings_generation: u64,
     previous: Option<&Arc<CompletionScope>>,
 ) -> Result<CompletionContext, ContextRefusal> {
-    if !editor.config.completion.enabled {
-        return Err(ContextRefusal::Disabled);
-    }
     if !invocation.manual() && !editor.config.completion.auto_popup {
         return Err(ContextRefusal::AutomaticDisabled);
     }
@@ -431,7 +426,7 @@ pub(super) fn capture(
 fn keyword_span(rope: &Rope, caret: usize) -> Result<(usize, usize), ContextRefusal> {
     let character = rope
         .try_byte_to_char(caret)
-        .map_err(|_| ContextRefusal::InvalidPosition)?;
+        .map_err(|_source| ContextRefusal::InvalidPosition)?;
     if rope.char_to_byte(character) != caret {
         return Err(ContextRefusal::InvalidPosition);
     }

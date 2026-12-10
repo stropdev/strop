@@ -8,10 +8,10 @@ use strop_core::theme::ThemeId;
 
 const SIZE: (u16, u16) = (80, 24);
 
-fn scene(name: &str, keys: &str) {
+fn scene(name: &str, drive: impl FnOnce(&mut crate::editor::Editor)) {
     let root = workspace();
     let mut editor = editor(&root, ThemeId::Hone);
-    editor.feed_text(keys);
+    drive(&mut editor);
     let mut settle = settle_analysis();
     let grid = frame(&mut editor, &mut settle, SIZE);
     assert_golden(
@@ -20,11 +20,21 @@ fn scene(name: &str, keys: &str) {
     );
 }
 
-/// `Space c` twice, then `v` and a word: three selections, each painted.
+/// Two more cursors below, then `v` and a word: three selections, each painted.
 #[test]
 fn every_selection_is_painted() {
-    scene("visual", "9G4| c cve");
-    scene("visual-line", "9G c cV");
+    scene("visual", |editor| {
+        editor.feed_text("9G4|");
+        editor.fixture_add_cursor_below();
+        editor.fixture_add_cursor_below();
+        editor.feed_text("ve");
+    });
+    scene("visual-line", |editor| {
+        editor.feed_text("9G");
+        editor.fixture_add_cursor_below();
+        editor.fixture_add_cursor_below();
+        editor.feed_text("V");
+    });
 }
 
 /// The second `gb` adds an occurrence sixty lines down: it is the primary

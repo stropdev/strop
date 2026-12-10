@@ -11,7 +11,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use parse::{expects_object, expects_pair, parse, PairSlot};
+pub use parse::{expects_pair, parse, PairSlot};
 pub use query::{
     search_all, search_backward, search_forward, search_visit, search_visit_captures,
     CompiledQuery, QueryError, SearchMatch,

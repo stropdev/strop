@@ -3,7 +3,7 @@
 
 use strop_core::Range;
 
-use super::{Editor, Mode, CURSOR_FADE_MS, FLASH_FOR};
+use super::{Editor, Mode, FLASH_FOR};
 
 /// A remembered place (`gv` area, `gi` position) as Vim keeps it: a line
 /// that follows line inserts and deletes, and a column that does not
@@ -33,8 +33,10 @@ impl LinePos {
     }
 
     /// Follow one edit's rows (before its own line numbers shift).
-    pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize) {
-        self.row = if self.row > old_end {
+    /// `opens_lines`: the edit only inserted whole lines at column 0 of
+    /// row `old_end`, so the line that was there is now below them.
+    pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize, opens_lines: bool) {
+        self.row = if self.row > old_end || (opens_lines && self.row == old_end) {
             // `row > old_end`, so the difference is at least one.
             self.row.abs_diff(old_end).saturating_add(new_end)
         } else {
@@ -93,47 +95,7 @@ impl Editor {
         })
     }
 
-    /// While the cursor fade-in runs: its progress in percent
-    /// (0064 §2). Presentation-only — None once the window closes, and
-    /// the final frame is exactly the unfaded cursor. Progress is
-    /// quantized over the window, so a terminal that cannot hold the
-    /// 16 ms paint cadence simply shows fewer, larger steps.
-    pub fn cursor_fade_progress(&self) -> Option<u8> {
-        if !self.config.cursor_fade {
-            return None;
-        }
-        let at = self.presentation.cursor_fade?;
-        let elapsed = self.tape.now().monotonic_ms.saturating_sub(at.monotonic_ms);
-        (elapsed < CURSOR_FADE_MS).then_some((elapsed * 100 / CURSOR_FADE_MS) as u8)
-    }
-
-    /// Fade retrigger bookkeeping, run after every recorded action
-    /// (0064 §2): focus returns, pane/buffer switches and jumps beyond
-    /// half a screen restart the fade; ordinary typing and small
-    /// motions keep the cursor steadily visible.
-    pub(crate) fn track_cursor_fade(&mut self, focus_gained: bool) {
-        if !self.config.cursor_fade || self.docs.is_empty() {
-            return;
-        }
-        let mark = (
-            self.active_pane,
-            self.current(),
-            self.buf().line_of(self.head()),
-        );
-        let jumped = match self.presentation.fade_track.replace(mark) {
-            Some((pane, doc, line)) => {
-                pane != mark.0
-                    || doc != mark.1
-                    || mark.2.abs_diff(line) > (self.view_rows / 2).max(4)
-            }
-            None => false,
-        };
-        if focus_gained || jumped {
-            self.presentation.cursor_fade = Some(self.tape.now());
-        }
-    }
-
-    pub fn clamp_cursor(&mut self) {
+    pub(crate) fn clamp_cursor(&mut self) {
         let line = self.buf().line_of(self.head());
         let start = self.buf().line_start(line);
         let end = self.buf().line_end(line);
@@ -220,52 +182,27 @@ impl Editor {
         }
     }
 
-    /// `Q` is planting cursors (#354): motions move only the primary.
-    pub fn planting(&self) -> bool {
-        self.selecting.planting.is_some()
-    }
-
-    /// `Space c` / `Space C` (helix's `C` / `Alt-C`): a cursor on the same
-    /// column of the line below the lowest cursor, or above the highest —
-    /// how vertical cursor stacks are built; a count repeats it.
-    pub(crate) fn add_cursor_line(&mut self, below: bool) {
-        if self.buf().readonly {
-            self.message = "readonly buffer".into();
-            return;
-        }
-        let heads = self.sels().heads();
-        let base = if below {
-            heads.iter().copied().max()
-        } else {
-            heads.iter().copied().min()
-        }
-        .unwrap_or_else(|| self.head());
-        let line = self.buf().line_of(base);
+    /// Fixture hook (tests and benches only): a cursor on the same column of
+    /// the line below the lowest cursor, how a stack of cursors is built
+    /// without driving the multi-cursor commands.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_add_cursor_below(&mut self) {
+        let base = self
+            .sels()
+            .heads()
+            .into_iter()
+            .max()
+            .unwrap_or_else(|| self.head());
+        let next = self.buf().line_of(base) + 1;
         // the phantom line past a trailing newline is not a cursor home
-        let target = if below {
-            Some(line + 1).filter(|&next| {
-                next < self.buf().len_lines()
-                    && self.buf().line_start(next) < self.buf().len_bytes()
-            })
-        } else {
-            line.checked_sub(1)
-        };
-        let Some(target) = target else {
-            self.message = if below {
-                "no line below"
-            } else {
-                "no line above"
-            }
-            .into();
+        if next >= self.buf().len_lines() || self.buf().line_start(next) >= self.buf().len_bytes() {
             return;
-        };
+        }
         let col = self.buf().col_of(base);
-        let start = self.buf().line_start(target);
-        let end = self.buf().line_end(target);
+        let start = self.buf().line_start(next);
+        let end = self.buf().line_end(next);
         let pos = (start + col).min(end.saturating_sub(1).max(start));
         self.sels_mut().plant_extra(pos);
-        let n = self.sels().count();
-        self.message = format!("{n} cursors");
     }
 
     /// Normal-mode Esc: collapse to the primary cursor (0013 §3) and
@@ -314,14 +251,14 @@ impl Editor {
                 .clamp_boundary(offset.min(self.buf().len_bytes()))
         };
         match name {
-            '<' => self.last_visual.map(|last| {
+            '<' => self.last_visual_here().map(|last| {
                 clamp(
                     last.anchor
                         .offset(self.buf())
                         .min(last.head.offset(self.buf())),
                 )
             }),
-            '>' => self.last_visual.map(|last| {
+            '>' => self.last_visual_here().map(|last| {
                 clamp(
                     last.anchor
                         .offset(self.buf())
@@ -335,8 +272,10 @@ impl Editor {
                 .last()
                 .filter(|record| record.document == self.current())
                 .map(|record| clamp(record.offset)),
-            '.' => self.buf().history().change_positions().last().copied(),
-            '^' => self.last_insert_pos.map(|at| clamp(at.offset(self.buf()))),
+            '.' => self.buf().history().change_positions().first().copied(),
+            '^' => self
+                .last_insert_here()
+                .map(|at| clamp(at.offset(self.buf()))),
             name => self
                 .marks
                 .get(&name)
@@ -347,7 +286,7 @@ impl Editor {
 
     /// (name, 1-based line, trimmed line text) per set mark, name-sorted —
     /// the which-key mark cards' live rows (0047 §3).
-    pub fn mark_rows(&self) -> Vec<(char, usize, String)> {
+    pub(crate) fn mark_rows(&self) -> Vec<(char, usize, String)> {
         let mut rows: Vec<_> = self
             .marks
             .iter()

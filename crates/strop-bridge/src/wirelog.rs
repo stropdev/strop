@@ -63,8 +63,10 @@ impl WireLog {
             };
             fields.insert("dir".into(), json!(dir));
         }
-        serde_json::to_writer(&mut sink.out, &fields)?;
-        sink.out.write_all(b"\n")?;
+        // One write per line: a server that is killed mid-record leaves whole lines only.
+        let mut line = serde_json::to_vec(&fields)?;
+        line.push(b'\n');
+        sink.out.write_all(&line)?;
         sink.out.flush()
     }
 }

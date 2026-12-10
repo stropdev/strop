@@ -49,6 +49,14 @@ pub const KNOWN: &[(&[&str], &str)] = &[
          is case-sensitive. These cases search lower-case for text that also occurs \
          in another case; a pattern that spells a capital agrees with Neovim.",
     ),
+    (
+        &["keys/a mark inside the first word survives deleting the word"],
+        "A mark inside text that a charwise delete removes goes to the start of the \
+         deleted range (positions.md POS-5: a `Mark` follows its byte and collapses \
+         to the start of a replaced range). Neovim leaves the mark's column alone, so \
+         `0dw` with the mark in the first word jumps to the same column of what is \
+         left. The mark is not removed in either; only a wholly deleted line removes it.",
+    ),
 ];
 
 /// The index of the entry that explains this case, if one does.

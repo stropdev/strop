@@ -10,7 +10,7 @@
 
 use crate::clip::width;
 
-use super::{chip, Modeline};
+use super::{chip, services, Modeline};
 
 /// Groups are two cells apart; so are the two halves at their closest.
 pub(super) const SEP: usize = 2;
@@ -204,7 +204,7 @@ fn allot_in(order: &[(Part, usize, usize)], sizes: &Sizes, cells: usize) -> Opti
     })
 }
 
-impl Modeline {
+impl Modeline<'_> {
     /// The cells each part gets at this width; `None` when the row is
     /// too narrow for anything but [`Modeline::bare`].
     pub(super) fn fit(&self, cells: usize) -> Option<Grants> {
@@ -299,7 +299,7 @@ impl Modeline {
             Size::elastic(SEP, self.hints_cells(1), self.hints_cells(self.hints.len())),
         );
         if let Some(badge) = &self.services {
-            set(Part::Services, Size::fixed(SEP, badge.width()));
+            set(Part::Services, Size::fixed(SEP, services::width(badge)));
         }
         if self.show_diag() {
             let errors = if self.errors > 0 {

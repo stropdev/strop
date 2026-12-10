@@ -422,7 +422,9 @@ fn read_preview_types_every_miss() {
     // invalid UTF-8
     std::fs::write(dir.path().join("bin.bin"), [0xff, 0xfe, 0xfd]).unwrap();
     let bin = read_preview(&dir.path().join("bin.bin"), &token);
-    assert!(matches!(&bin, Outcome::Failed { failure, .. } if failure.kind == FailureKind::Io));
+    assert!(
+        matches!(&bin, Outcome::Failed { failure, .. } if failure.kind == FailureKind::Unavailable)
+    );
 
     let (cancelled, cancel) = strop_core::worker::CancelToken::standalone();
     cancel.cancel(CancelReason::Superseded);

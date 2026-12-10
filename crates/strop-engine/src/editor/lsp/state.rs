@@ -186,7 +186,7 @@ impl Editor {
         }
     }
 
-    pub fn lsp_sync_changed(&mut self) {
+    pub(crate) fn lsp_sync_changed(&mut self) {
         // Journal consumers can edit a non-current document; sync every
         // live binding in a deterministic order.
         let mut changed: Vec<_> = self
@@ -585,11 +585,6 @@ impl Editor {
 
     pub(in crate::editor) fn lsp_failed(&mut self, server: ServerId) {
         self.lsp_state.attach.members.servers.remove(&server);
-        self.lsp_state
-            .attach
-            .members
-            .declaration_servers
-            .remove(&server);
         self.lsp_state
             .attach
             .members

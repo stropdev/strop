@@ -23,6 +23,8 @@ pub(crate) mod verbs;
 /// its ends.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LastVisual {
+    /// The document its rows are in (`POS-2`).
+    pub(crate) document: strop_core::id::DocumentId,
     pub(crate) anchor: crate::editor::cursor::LinePos,
     pub(crate) head: crate::editor::cursor::LinePos,
     pub(crate) mode: Mode,
@@ -34,6 +36,7 @@ impl Editor {
         // exit path (Esc, operator, yank) leaves the last range behind
         let p = self.sels().primary();
         self.last_visual = Some(LastVisual {
+            document: self.current(),
             anchor: LinePos::at(self.buf(), p.anchor),
             head: LinePos::at(self.buf(), p.head),
             mode: self.mode,
@@ -302,24 +305,6 @@ impl Editor {
                 _ => self.message = "command unavailable in visual mode".into(),
             },
         }
-    }
-
-    /// Visual `Space y`: the selection to the clipboard register.
-    pub(crate) fn clipboard_yank_selection(&mut self) {
-        let Some(range) = self.visual_range() else {
-            return;
-        };
-        let linewise = self.mode == Mode::VisualLine;
-        let text = self.buf().slice_string(range);
-        let mut register = if linewise {
-            super::Register::linewise(text)
-        } else {
-            super::Register::characterwise(text)
-        };
-        register.file_provenance =
-            self.capture_filename_register([(range, linewise)], false, false);
-        self.yank_register(Some('+'), register);
-        self.flash(range);
     }
 
     /// Visual `Space g h`: the history of the selected lines.

@@ -49,7 +49,7 @@ fn footprint(value: &Value, depth: usize, size: &mut Footprint) -> Result<(), Er
 fn item(value: Value) -> Result<(CompletionItem, Footprint), Error> {
     let mut size = Footprint::default();
     footprint(&value, 0, &mut size)?;
-    let decoded: super::WireItem = serde_json::from_value(value).map_err(|_| Error::Item)?;
+    let decoded: super::WireItem = serde_json::from_value(value).map_err(|_source| Error::Item)?;
     Ok((
         CompletionItem {
             protocol: decoded.protocol,
@@ -140,7 +140,7 @@ pub fn decode_list(
         retained.bytes += candidate.footprint.bytes;
         retained.nodes += candidate.footprint.nodes;
         items.push(CompletionEntry {
-            ordinal: u32::try_from(candidate.ordinal).map_err(|_| Error::List)?,
+            ordinal: u32::try_from(candidate.ordinal).map_err(|_source| Error::List)?,
             item: Arc::new(candidate.item),
         });
     }

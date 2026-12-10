@@ -11,9 +11,9 @@ use super::*;
 use imbl::{OrdMap, Vector};
 use std::sync::Arc;
 use strop_workspace::{DirectorySnapshot, Observation};
-pub const ROW_LIMIT: usize = strop_fs::batch::STEP_LIMIT;
+pub(crate) const ROW_LIMIT: usize = strop_fs::batch::STEP_LIMIT;
 const TEXT_LIMIT: usize = 1024 * 1024;
-pub const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
+pub(crate) const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileReference {
@@ -78,15 +78,27 @@ pub struct Stamp {
     pub intent: u64,
     pub root: ResourceLocation,
 }
-#[derive(Debug, Clone)]
-struct Hint {
-    revision: BufferRevision,
-    at: usize,
-    removed: usize,
-    inserted: usize,
-    delete_last_row: bool,
-    ambiguous: bool,
-    paste: Option<(usize, Arc<FileRegister>, usize)>,
+/// What a change meant, for the one reader that cannot recover it from the
+/// journal: the filename draft. It travels with the batch and is read when
+/// the draft reconciles from the journal, so every edit path (single,
+/// multi-cursor, `:d`, puts) is reconciled the same way.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum EditIntent {
+    /// Nothing the journal does not already say.
+    #[default]
+    Plain,
+    /// An operator or ex delete; `linewise` when its ranges are whole lines.
+    Delete { linewise: bool },
+    /// `cc` over several lines: the removed rows are several source entries
+    /// and none of them continues as the fresh line.
+    ChangeLines,
+    /// A put of yanked file rows: `prefix` bytes of the inserted text are
+    /// a break the put grew, then `count` copies of the register's rows.
+    Paste {
+        prefix: usize,
+        register: Arc<FileRegister>,
+        count: usize,
+    },
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Draft {
@@ -100,8 +112,6 @@ pub struct Draft {
     geometry: Geometry,
     snapshots: OrdMap<usize, Geometry>,
     next_row: u64,
-    #[serde(skip)]
-    hint: Option<Hint>,
     pub latest: Option<DirectorySnapshot>,
 }
 impl Draft {
@@ -158,7 +168,6 @@ impl Draft {
                 geometry,
                 snapshots,
                 next_row,
-                hint: None,
                 latest: None,
                 intent_epoch: 0,
                 targets: HashMap::new(),
@@ -224,7 +233,7 @@ impl Draft {
     pub fn error(&self) -> Option<&str> {
         self.geometry.error.as_deref()
     }
-    pub fn row_id(&self, line: usize) -> Option<u64> {
+    pub(crate) fn row_id(&self, line: usize) -> Option<u64> {
         self.geometry.rows.get(line).map(|row| row.id)
     }
     pub fn editable(&self) -> bool {

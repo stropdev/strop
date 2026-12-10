@@ -11,7 +11,7 @@ use crate::{EventKind, MAX_CAPTURE_BYTES, MAX_RECORD_BYTES, SCHEMA_VERSION};
 
 /// One physical trace line as written by the writer.
 #[derive(Deserialize)]
-pub struct Row {
+pub(crate) struct Row {
     pub schema_version: u32,
     pub seq: u64,
     pub event: EventKind,
@@ -35,7 +35,7 @@ const TOTAL_LIMIT: usize = MAX_CAPTURE_BYTES;
 /// every corruption of a chunk run is an explicit error. A run abandoned
 /// by the stream makes the trace incomplete — an error when the terminal
 /// marker claims otherwise — and its partial bytes are never delivered.
-pub fn scan(
+pub(crate) fn scan(
     mut input: impl BufRead,
     mut visit: impl FnMut(Row) -> io::Result<()>,
 ) -> io::Result<bool> {
@@ -59,24 +59,22 @@ pub fn scan(
         if ended {
             return Err(io::Error::other("records after trace terminal"));
         }
-        let row: Row =
-            serde_json::from_slice(&bytes).map_err(|_| io::Error::other("invalid trace record"))?;
-        // Schemas 2 and 3 decode identically apart from chunk records, and
-        // a file never mixes versions.
+        let row: Row = serde_json::from_slice(&bytes)
+            .map_err(|error| io::Error::other(format!("invalid trace record: {error}")))?;
+        // A file never mixes versions.
         if version.is_none() {
             version = Some(row.schema_version);
         }
-        let supported = row.schema_version == SCHEMA_VERSION || row.schema_version == 2;
-        if !supported || version != Some(row.schema_version) || row.seq != seq {
+        if row.schema_version != SCHEMA_VERSION
+            || version != Some(row.schema_version)
+            || row.seq != seq
+        {
             return Err(io::Error::other("unsupported schema or missing sequence"));
         }
         seq = seq
             .checked_add(1)
             .ok_or_else(|| io::Error::other("sequence overflow"))?;
         if row.event == EventKind::ReplayChunk {
-            if row.schema_version < 3 {
-                return Err(io::Error::other("chunk record in pre-chunk schema"));
-            }
             if let Some((first, event, fields)) = chunks.accept(row.seq, row.fields)? {
                 visit(Row {
                     schema_version: row.schema_version,
@@ -132,18 +130,18 @@ pub fn metadata(input: impl BufRead, mut out: impl Write) -> io::Result<()> {
 pub fn replay_nodes(input: impl BufRead) -> io::Result<Vec<crate::replay::Node>> {
     let mut nodes = Vec::new();
     let mut full = false;
-    let complete = scan(input, |row| {
-        if row.seq == 1 {
-            full = row.event == EventKind::SessionStart && row.fields["full_content"] == true;
-        }
-        if row.event == EventKind::Replay {
-            nodes.push(
-                serde_json::from_value(row.fields)
-                    .map_err(|_| io::Error::other("invalid forensic record"))?,
-            );
-        }
-        Ok(())
-    })?;
+    let complete =
+        scan(input, |row| {
+            if row.seq == 1 {
+                full = row.event == EventKind::SessionStart && row.fields["full_content"] == true;
+            }
+            if row.event == EventKind::Replay {
+                nodes.push(serde_json::from_value(row.fields).map_err(|error| {
+                    io::Error::other(format!("invalid forensic record: {error}"))
+                })?);
+            }
+            Ok(())
+        })?;
     if nodes
         .iter()
         .any(|node| matches!(node, crate::replay::Node::Opaque { .. }))

@@ -8,102 +8,56 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
 
-use crate::editor::{Editor, PreviewSource};
+use strop_paint::{PreviewBody, PreviewView};
 
 use super::super::file_name::{self, Role};
 use super::super::style::Tokens;
 
-pub(super) fn render_preview(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) {
-    let Some((title, focus_line, source)) = editor.picker_preview_cached() else {
+pub(super) fn render_preview(
+    preview: Option<&PreviewView>,
+    t: &Tokens,
+    frame: &mut Frame,
+    area: Rect,
+) {
+    let Some(preview) = preview else {
         frame.render_widget(
             Paragraph::new("").style(Style::default().bg(t.surface)),
             area,
         );
         return;
     };
-    let visible = area.height.saturating_sub(1) as usize;
     let width = usize::from(area.width.saturating_sub(1));
-    let matched = editor.picker_preview_range_cached(&source);
-
-    let lines: Vec<Line> = match source {
-        PreviewSource::Buffer(document) => {
-            // A cached preview source can outlive its document (the
-            // picker streams while buffers close): render nothing for a
-            // stale id instead of panicking mid-paint (0056 AR02).
-            let Some(doc) = editor.document(document) else {
-                return;
-            };
-            let tab = doc.indent.tab;
-            let rope = doc.buf.snapshot();
-            if let Err(message) = matched {
-                vec![Line::from(message)]
-            } else {
-                let window = preview_window(&rope, focus_line, visible);
-                let analysis = editor.document_analysis_cached(
-                    document,
-                    rope.line_to_byte(window.start),
-                    rope.line_to_byte(window.end),
-                    0,
-                    width,
-                );
-                highlight_lines_owned(
-                    t,
-                    &rope,
-                    analysis.as_ref().map(|a| a.spans.as_slice()),
-                    focus_line,
-                    window,
-                    width,
-                    tab,
-                    matched.ok().flatten(),
-                )
-            }
-        }
-        PreviewSource::Cached(path) => {
-            // 0051 R08: a cached path's hard-tab display resolves like
-            // its buffer's would — the open document's setting when one
-            // matches, else the configured fallback; never a second source.
-            let tab = editor.tab_width_for_location(&path);
-            let Some(entry) = editor.previews().get(&path) else {
-                return;
-            };
-            let rope = entry.rope.clone();
-            if let Err(message) = matched {
-                vec![Line::from(message)]
-            } else {
-                let window = preview_window(&rope, focus_line, visible);
-                let analysis = editor.preview_analysis_cached(
-                    &path,
-                    rope.line_to_byte(window.start),
-                    rope.line_to_byte(window.end),
-                    width,
-                );
-                highlight_lines_owned(
-                    t,
-                    &rope,
-                    analysis.as_ref().map(|a| a.spans.as_slice()),
-                    focus_line,
-                    window,
-                    width,
-                    tab,
-                    matched.ok().flatten(),
-                )
-            }
-        }
-        PreviewSource::Loading => vec![Line::from(Span::styled(
+    let focus_line = preview.focus_line;
+    let lines: Vec<Line> = match &preview.body {
+        PreviewBody::Absent => return,
+        PreviewBody::Message(message) => vec![Line::from(message.clone())],
+        PreviewBody::Loading => vec![Line::from(Span::styled(
             " loading…",
             Style::default().fg(t.muted),
         ))],
-        PreviewSource::Failed(error) => vec![Line::from(format!("preview: {error}"))],
-        PreviewSource::Cancelled(reason) => {
-            vec![Line::from(format!("preview cancelled: {reason:?}"))]
-        }
+        PreviewBody::Source {
+            rope,
+            tab,
+            window,
+            spans,
+            matched,
+        } => highlight_lines_owned(
+            t,
+            rope,
+            Some(spans.as_slice()),
+            focus_line,
+            window.clone(),
+            width,
+            *tab,
+            *matched,
+        ),
     };
 
     // the authority stays whole and the path clips from its start, so
     // the name survives (0088 §2 "File names")
     let label = file_name::Label {
-        authority: title.authority.map(Into::into),
-        path: relative_path(editor, &title.path).into(),
+        authority: preview.authority.clone().map(Into::into),
+        path: preview.path.clone().into(),
     };
     let line = focus_line
         .map(|line| format!(":{line}"))
@@ -123,21 +77,7 @@ pub(super) fn render_preview(editor: &Editor, t: &Tokens, frame: &mut Frame, are
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
-/// The header names the file relative to the workspace: an absolute
-/// path under the editor's root loses the root prefix, anything else
-/// (outside paths, document labels) keeps its full form.
-fn relative_path(editor: &Editor, path: &str) -> String {
-    let root = editor.cwd().to_string_lossy();
-    let root = root.trim_end_matches('/');
-    path.strip_prefix(root)
-        .and_then(|rest| rest.strip_prefix('/'))
-        .filter(|rest| !rest.is_empty())
-        .map_or_else(|| path.to_owned(), str::to_owned)
-}
-
-use strop_engine::editor::prepare::{
-    number_gutter, preview_source_lines, preview_window, NUMBER_GAP,
-};
+use strop_paint::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
 
 #[expect(
     clippy::too_many_arguments,
@@ -251,8 +191,10 @@ fn highlight_lines_owned(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::Editor;
     use crate::tokens;
     use strop_core::Buffer;
+    use strop_paint::geometry::preview_window;
 
     #[test]
     fn file_and_search_previews_number_source_lines_and_mark_only_the_hit() {
@@ -270,14 +212,30 @@ mod tests {
                 editor.open_picker(strop_picker::Listing::Files);
             }
             editor.wait_picker();
+            editor.prepare_view(strop_paint::ViewGeometry {
+                columns: 120,
+                rows: 30,
+            });
+            let pane = editor.prepared_view().picker.unwrap().preview.unwrap();
+            let (columns, rows) = (pane.width, pane.height);
             let mut terminal =
-                ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 8)).unwrap();
+                ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows)).unwrap();
             terminal
-                .draw(|frame| render_preview(&editor, &tokens(), frame, frame.area()))
+                .draw(|frame| {
+                    render_preview(
+                        strop_engine::editor::paint_view::view(&editor)
+                            .picker
+                            .as_ref()
+                            .and_then(|picker| picker.preview.as_ref()),
+                        &tokens(),
+                        frame,
+                        frame.area(),
+                    )
+                })
                 .unwrap();
             let grid = terminal.backend().buffer();
-            let lines: Vec<String> = (0..8)
-                .map(|y| (0..40).map(|x| grid[(x, y)].symbol()).collect())
+            let lines: Vec<String> = (0..rows)
+                .map(|y| (0..columns).map(|x| grid[(x, y)].symbol()).collect())
                 .collect();
             if search {
                 assert!(

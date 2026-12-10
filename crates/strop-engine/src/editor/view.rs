@@ -233,9 +233,25 @@ impl Editor {
         self.clamp_cursor();
     }
 
+    /// The last Visual area, when it is in the current document.
+    pub(crate) fn last_visual_here(&self) -> Option<super::visual::LastVisual> {
+        self.last_visual
+            .filter(|last| last.document == self.current())
+    }
+
+    /// Where the last insert ended, when it was in the current document.
+    pub(crate) fn last_insert_here(&self) -> Option<super::cursor::LinePos> {
+        self.last_insert_pos
+            .filter(|(document, _)| *document == self.current())
+            .map(|(_, at)| at)
+    }
+
     /// `gv`: reselect the last visual range exactly (vim).
     pub(crate) fn reselect_visual(&mut self) {
-        let Some(super::visual::LastVisual { anchor, head, mode }) = self.last_visual else {
+        let Some(super::visual::LastVisual {
+            anchor, head, mode, ..
+        }) = self.last_visual_here()
+        else {
             self.message = "no previous visual selection".into();
             return;
         };
@@ -247,7 +263,7 @@ impl Editor {
 
     /// `gi`: insert where the last insert session ended (vim).
     pub(crate) fn insert_at_last(&mut self) {
-        let Some(pos) = self.last_insert_pos else {
+        let Some(pos) = self.last_insert_here() else {
             self.message = "no previous insert".into();
             return;
         };

@@ -3,9 +3,10 @@
 //! selection — neither has a second implementation.
 
 use strop_core::id::DisplayColumn;
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 use strop_grammar::Op;
 
+use crate::editor::transact::EditIntent;
 use crate::editor::{Editor, Register};
 
 /// One range an operator acts on.
@@ -176,9 +177,10 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     let text = editor.buf().slice_string(operand.range);
                     let cased = recase(op, &text);
                     if cased != text {
-                        let start = operand.range.start;
-                        editor.buf_mut().delete(operand.range);
-                        editor.buf_mut().insert(start, &cased);
+                        editor.apply_placed(
+                            vec![Replacement::new(operand.range, cased)],
+                            EditIntent::Plain,
+                        );
                     }
                 }
             });
@@ -208,11 +210,15 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
             let empty = operands.iter().all(|o| o.range.is_empty());
             let provenance = editor.capture_filename_register(shapes(), true, true);
             let step = editor.open_step(editor.current());
-            for operand in operands.iter().rev() {
-                editor.filename_delete_hint(operand.range, operand.range.is_linewise());
-                editor.buf_mut().delete(operand.range);
-                editor.clear_filename_hint();
-            }
+            editor.apply_placed(
+                operands
+                    .iter()
+                    .map(|operand| Replacement::new(operand.range, ""))
+                    .collect(),
+                EditIntent::Delete {
+                    linewise: operands.iter().all(|o| o.range.is_linewise()),
+                },
+            );
             if !empty {
                 let text = texts.join("\n");
                 let mut register_text = if linewise {
@@ -359,9 +365,10 @@ pub(crate) fn change_lines(
             let end = past_line(editor.buf(), last);
             let unterminated = end == editor.buf().len_bytes()
                 && editor.buf().byte_at(end.saturating_sub(1)) != Some(b'\n');
-            editor.filename_change_hint(Range::charwise(start, end));
-            editor.buf_mut().delete(Range::charwise(start, end));
-            editor.clear_filename_hint();
+            editor.apply_placed(
+                vec![Replacement::new(Range::charwise(start, end), "")],
+                EditIntent::ChangeLines,
+            );
             let fresh = if unterminated {
                 indent.clone()
             } else {

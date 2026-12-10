@@ -71,7 +71,7 @@ fn each_token_wears_its_role() {
     };
     let bold = |span: &Span<'_>| span.style.add_modifier.contains(Modifier::BOLD);
 
-    let spans = row("space w v / -");
+    let spans = row("space w 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9");
     assert_eq!(span(&spans, "space").style.fg, Some(t.syn.link));
     assert!(bold(span(&spans, "space")));
     assert_eq!(span(&spans, "w").style.fg, Some(t.accent));

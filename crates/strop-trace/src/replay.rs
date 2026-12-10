@@ -96,7 +96,7 @@ impl Default for Tape {
 impl Tape {
     /// A live tape: native launches run, and every record is emitted to the
     /// diagnostic sink while full-content capture is on.
-    pub fn live() -> Self {
+    pub(crate) fn live() -> Self {
         Self {
             mode: RefCell::new(Mode::Live),
             fault: Cell::new(None),
@@ -295,7 +295,7 @@ impl Tape {
     }
 
     fn decode<T: DeserializeOwned>(&self, value: Value) -> io::Result<T> {
-        serde_json::from_value(value).map_err(|_| {
+        serde_json::from_value(value).map_err(|_source| {
             if self.fault.get().is_none() {
                 self.fault.set(Some("replay payload does not decode"));
             }

@@ -88,14 +88,13 @@ impl Editor {
             .and_then(|document| document.return_point().cloned());
         self.mru.retain(|&x| x != closed);
         self.generation += 1; // document set changed: old jobs are stale (0011 §2)
-        crate::editor::git_memory::graph::document_closed(self);
         Released { return_to, review }
     }
 
     /// Close the current document; quits when the last one closes.
     /// Returns false when unsaved changes block the close. Generational
     /// ids mean no reindexing anywhere (0014 wave 2).
-    pub fn close_buffer(&mut self, force: bool) -> bool {
+    pub(crate) fn close_buffer(&mut self, force: bool) -> bool {
         self.remember_directory_view();
         // `:q` on a running terminal hides it (Neovim: the job keeps
         // running, `Space b` returns to it); `:bd!` is the kill (0090 §4).

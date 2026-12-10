@@ -12,7 +12,7 @@ pub(super) struct Ready {
 }
 
 impl CompletionMailbox {
-    pub fn prepared(
+    pub(crate) fn prepared(
         &self,
         query: Arc<CompletionQuery>,
         scope: DeliveryScope,
@@ -71,7 +71,7 @@ impl CompletionMailbox {
     /// The caller first checks the live source/selection independently. The
     /// owning tape call records this transfer; replay receives the same owned
     /// plan without starting a native provider or copying its edit strings.
-    pub fn take_prepared(
+    pub(crate) fn take_prepared(
         &self,
         query: WorkerId,
         scope: DeliveryScope,

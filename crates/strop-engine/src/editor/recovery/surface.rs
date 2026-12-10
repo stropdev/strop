@@ -6,12 +6,13 @@
 //! re-grants remote authority; saving the draft goes through the existing
 //! source-admission/conflict paths.
 
-use super::offer::{captured_len, Choice, Inherited, Offer, RecoveryOffer};
+use super::offer::{captured_len, Choice, Inherited, Offer};
 use super::record::{DraftOrigin, DraftRecord, Snapshot};
 use super::{Editor, SurfaceIntent};
 use crate::editor::Document;
 use std::fmt::Write;
 use strop_core::Buffer;
+use strop_paint::RecoveryOffer;
 
 /// One row's recovery state: the source comparison the plan requires.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,7 +387,11 @@ impl Editor {
         let observed = self.recovery.prior[draft].record.source;
         let source_changed = observed.is_none_or(|observed| {
             observed.len != doc.buf.len_bytes() as u64
-                || doc.buf.disk_stamp().map(super::record::millis) != Some(observed.modified_ms)
+                || doc
+                    .buf
+                    .disk_stamp()
+                    .map(|stamp| super::record::millis(stamp.modified))
+                    != Some(observed.modified_ms)
         });
         self.recovery.offer = Some(Offer {
             document,
