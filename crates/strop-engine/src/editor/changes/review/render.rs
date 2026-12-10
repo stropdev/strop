@@ -3,6 +3,7 @@
 use super::{ReviewRow, CONTEXT};
 use strop_core::id::BufferRevision;
 use strop_core::{Buffer, EditError, Replacement};
+use strop_kernel::edit;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ReviewBuffer {
@@ -78,13 +79,20 @@ pub(crate) fn file_diff(
         } else {
             buffer.len_bytes()
         };
-        let mut added = buffer.text().byte_slice(start..end).to_string();
-        for edit in edits[group.edits].iter().rev() {
-            added.replace_range(
-                edit.range.start.get() - start..edit.range.end.get() - start,
-                &edit.text,
-            );
-        }
+        let window = buffer.text().byte_slice(start..end).to_string();
+        // The window's text after its group's edits, each range replaced at
+        // once (the proved `strop_kernel::edit::assemble`).
+        let batch: Vec<edit::Replacement<'_>> = edits[group.edits]
+            .iter()
+            .map(|edit| edit::Replacement {
+                start: edit.range.start.get() - start,
+                end: edit.range.end.get() - start,
+                text: edit.text.as_bytes(),
+            })
+            .collect();
+        let mut assembled = vec![0; edit::result_len(window.len(), &batch)];
+        edit::assemble(window.as_bytes(), &batch, &mut assembled);
+        let added = String::from_utf8_lossy(&assembled).into_owned();
         changed.push(ChangedLines {
             first: group.first,
             last: group.last,

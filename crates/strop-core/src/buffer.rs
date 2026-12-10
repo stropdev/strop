@@ -5,6 +5,8 @@ mod io;
 pub use io::{SavePlan, SaveReceipt, SaveRequest};
 mod seed;
 pub use seed::BufferSeed;
+#[cfg(test)]
+mod edit_oracle;
 mod layout_cache;
 mod mutation;
 use crate::diagnostics::BufferTraceId;

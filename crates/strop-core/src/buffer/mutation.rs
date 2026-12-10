@@ -3,6 +3,7 @@ use super::Buffer;
 use crate::history::{Edit, EditKind};
 use crate::id::{BufferRevision, ByteOffset};
 use crate::{InputEdit, Range};
+use strop_kernel::edit;
 use strop_kernel::editmap::{validate_batch, BatchRefusal};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -243,8 +244,26 @@ impl Buffer {
             return Ok(self.revision());
         }
         self.history.ensure_open();
-        for replacement in prepared.edits.into_iter().rev() {
-            self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
+        // The proved byte geometry (strop_kernel::edit): the journal of the
+        // batch applied back to front, one extent per replacement.
+        let batch: Vec<edit::Replacement<'_>> = prepared
+            .edits
+            .iter()
+            .map(|replacement| edit::Replacement {
+                start: replacement.range.start.get(),
+                end: replacement.range.end.get(),
+                text: replacement.text.as_bytes(),
+            })
+            .collect();
+        let mut extents = vec![(0, 0, 0); batch.len()];
+        edit::journal(&batch, &mut extents);
+        for (replacement, extent) in prepared.edits.iter().rev().zip(extents) {
+            self.replace_validated(
+                replacement.range,
+                &replacement.text,
+                ChangeOrigin::User,
+                extent,
+            );
         }
         if !undo_open {
             self.history.commit_unless_stepping();
@@ -252,10 +271,21 @@ impl Buffer {
         Ok(self.revision())
     }
 
-    fn replace_validated(&mut self, range: Range, text: &str, origin: ChangeOrigin) {
+    /// Replace `range` by `text`, the replacement's journal `extent` already
+    /// computed by the proved kernel (`extent_of`, or `edit::journal` for a
+    /// batch).
+    fn replace_validated(
+        &mut self,
+        range: Range,
+        text: &str,
+        origin: ChangeOrigin,
+        extent: (usize, usize, usize),
+    ) {
         debug_assert!(self.validate_range(range).is_ok());
         debug_assert!(self.epoch < u64::MAX);
-        let (start_byte, end_byte) = (range.start.get(), range.end.get());
+        let (start_byte, end_byte, new_end_byte) = extent;
+        debug_assert_eq!((start_byte, end_byte), (range.start.get(), range.end.get()));
+        debug_assert_eq!(new_end_byte, start_byte + text.len());
         let start_point = self.point_of(start_byte);
         let old_end_point = self.point_of(end_byte);
         let extent = Self::point_extent(text);
@@ -267,7 +297,7 @@ impl Buffer {
         let edit = InputEdit {
             start_byte,
             old_end_byte: end_byte,
-            new_end_byte: start_byte + text.len(),
+            new_end_byte,
             start_point,
             old_end_point,
             new_end_point,
@@ -362,7 +392,7 @@ impl UserEdit<'_> {
             .checked_add(1)
             .ok_or(EditError::RevisionExhausted)?;
         self.buffer
-            .replace_validated(range, text, ChangeOrigin::User);
+            .replace_validated(range, text, ChangeOrigin::User, extent_of(range, text));
         Ok(())
     }
 }
@@ -381,7 +411,7 @@ impl SystemEdit<'_> {
             .checked_add(1)
             .ok_or(EditError::RevisionExhausted)?;
         self.buffer
-            .replace_validated(range, text, ChangeOrigin::System);
+            .replace_validated(range, text, ChangeOrigin::System, extent_of(range, text));
         Ok(())
     }
 
@@ -397,11 +427,9 @@ impl SystemEdit<'_> {
             .epoch
             .checked_add(1)
             .ok_or(EditError::RevisionExhausted)?;
-        self.buffer.replace_validated(
-            Range::charwise(0, self.buffer.len_bytes()),
-            text,
-            ChangeOrigin::System,
-        );
+        let range = Range::charwise(0, self.buffer.len_bytes());
+        self.buffer
+            .replace_validated(range, text, ChangeOrigin::System, extent_of(range, text));
         self.buffer.adopt_history(Default::default());
         Ok(())
     }
@@ -503,7 +531,7 @@ impl Buffer {
                     || self.rope.byte_slice(range.start.get()..range.end.get()) == op.text,
                 "sealed history content"
             );
-            self.replace_validated(range, text, ChangeOrigin::History);
+            self.replace_validated(range, text, ChangeOrigin::History, extent_of(range, text));
         }
         // vim's 'modified': back at the saved node is clean, anywhere else
         // is dirty (navigation commits, so the position is always known).
@@ -514,6 +542,12 @@ impl Buffer {
             end: end.into(),
         }))
     }
+}
+
+/// The journal extent of one replacement of `range` by `text`, from the proved
+/// kernel: `(start, old_end, new_end)`.
+fn extent_of(range: Range, text: &str) -> (usize, usize, usize) {
+    edit::extent(range.start.get(), range.end.get(), text.len())
 }
 
 /// The batch was sorted immediately before validation, so the kernel's
