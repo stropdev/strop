@@ -35,7 +35,9 @@ use crate::editor::{Document, Editor, Pane};
 // golden tapes (#518), since the change came without a raise.
 // Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
 // frame step is the server's (#480); found by the golden tapes, which no longer replayed.
-const SEMANTIC_VERSION: u32 = 21;
+// Version 22: analysis asks for the window the view moved to once a pending result lands, and the
+// active search is part of the view stamp (#672), so the requests a tape records differ.
+const SEMANTIC_VERSION: u32 = 22;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
