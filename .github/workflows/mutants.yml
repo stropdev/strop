@@ -78,3 +78,33 @@ jobs:
         run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
       - name: Every opted-in crate, this shard
         run: python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4
+
+  # strop-gui is its own workspace and builds only where gpui does, so its
+  # ratchet (`session`, `grid`, `keys`) runs on the Windows runner. Nightly
+  # only. The baseline is not committed yet: until the first run's
+  # `--print-entries` output is reviewed and added to tauten-mutants.json,
+  # the job does not fail the workflow (continue-on-error).
+  gui-windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 240
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
+      - name: cargo-mutants (the version tauten's image pins)
+        run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
+      - name: Mutants in strop-gui (session, grid, keys)
+        run: python .github/scripts/mutants.py --dir crates/strop-gui --jobs 2 --print-entries --out "$RUNNER_TEMP/mutants-gui" | tee "$RUNNER_TEMP/gui-mutants.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-mutants
+          path: |
+            ${{ runner.temp }}/gui-mutants.txt
+            ${{ runner.temp }}/mutants-gui

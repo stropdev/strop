@@ -10,11 +10,11 @@ mod input;
 mod lifecycle;
 mod presentation;
 mod privacy;
-#[cfg(all(test, feature = "terminal"))]
+#[cfg(test)]
 mod pty_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(all(test, feature = "terminal"))]
+#[cfg(test)]
 mod theme_tests;
 use super::{Editor, Pane};
 use std::{
@@ -24,7 +24,7 @@ use std::{
 use strop_core::id::DocumentId;
 use strop_terminal::{
     model::{Frame, Geometry, Phase, SessionId},
-    service::Service,
+    port::{Host, Session, Unavailable},
 };
 
 #[derive(Debug, Clone)]
@@ -53,7 +53,7 @@ struct SavedView {
 struct Entry {
     document: DocumentId,
     phase: Phase,
-    service: Option<Service>,
+    service: Option<Box<dyn Session>>,
     launch: strop_workspace::ResourceLocation,
     title: Option<String>,
     geometry: Geometry,
@@ -78,6 +78,9 @@ pub(crate) struct State {
     /// (0088 U12): the number is what `term://…//N:` shows, and it never
     /// repeats, so a stale record can never bind to a later launch.
     last_session: u64,
+    /// Where sessions start: the presentation installs the I/O crate's
+    /// host; until it does, none can (#532).
+    host: Arc<dyn Host>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -91,6 +94,7 @@ impl Default for State {
             focused: true,
             keyboard: 0,
             last_session: 0,
+            host: Arc::new(Unavailable),
         }
     }
 }
@@ -98,7 +102,10 @@ impl State {
     pub(crate) fn pending(&self) -> bool {
         self.entries.values().any(|entry| {
             matches!(entry.phase, Phase::Starting | Phase::Closing)
-                || entry.service.as_ref().is_some_and(Service::pending)
+                || entry
+                    .service
+                    .as_ref()
+                    .is_some_and(|service| service.pending())
         })
     }
     pub(crate) fn live(&self) -> bool {

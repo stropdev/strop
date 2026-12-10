@@ -26,7 +26,7 @@ pub(super) fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
     }
     match end_cut(text, cells) {
         Some(edge) => {
-            let mut output = String::with_capacity(edge + '…'.len_utf8());
+            let mut output = String::with_capacity(edge.saturating_add('…'.len_utf8()));
             append_printable(&mut output, &text[..edge]);
             output.push('…');
             Cow::Owned(output)
@@ -52,12 +52,12 @@ pub(super) fn push_end(out: &mut String, text: &str, cells: usize) {
 /// Where [`clip_end`] cuts `text` to fit `cells` cells with its
 /// ellipsis; `None` when the whole text fits.
 fn end_cut(text: &str, cells: usize) -> Option<usize> {
-    let mut used = 0;
+    let mut used = 0usize;
     let mut edge = 0;
     for (byte, grapheme) in text.grapheme_indices(true) {
-        used += grapheme_width(grapheme);
+        used = used.saturating_add(grapheme_width(grapheme));
         if used < cells {
-            edge = byte + grapheme.len();
+            edge = byte.saturating_add(grapheme.len());
         }
         if used > cells {
             return Some(edge);
@@ -77,18 +77,18 @@ pub(super) fn wrap(text: &str, cells: usize, rows: usize) -> Vec<String> {
             lines.push(printable_text(rest).into_owned());
             break;
         }
-        if lines.len() + 1 == rows {
+        if lines.len().saturating_add(1) == rows {
             lines.push(clip_end(rest, cells).into_owned());
             break;
         }
         // the longest prefix that fits, broken after its last space
-        let (mut used, mut fit, mut space) = (0, 0, None);
+        let (mut used, mut fit, mut space) = (0usize, 0usize, None);
         for (byte, grapheme) in rest.grapheme_indices(true) {
-            used += grapheme_width(grapheme);
+            used = used.saturating_add(grapheme_width(grapheme));
             if used > cells {
                 break;
             }
-            fit = byte + grapheme.len();
+            fit = byte.saturating_add(grapheme.len());
             if grapheme == " " {
                 space = Some(byte);
             }
@@ -106,15 +106,19 @@ pub(super) fn clip_start(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
-    let mut used = 0;
+    let mut used = 0usize;
     let mut edge = text.len();
     for (byte, grapheme) in text.grapheme_indices(true).rev() {
-        used += grapheme_width(grapheme);
+        used = used.saturating_add(grapheme_width(grapheme));
         if used < cells {
             edge = byte;
         }
         if used > cells {
-            let mut output = String::with_capacity(text.len() - edge + '…'.len_utf8());
+            let mut output = String::with_capacity(
+                text.len()
+                    .saturating_sub(edge)
+                    .saturating_add('…'.len_utf8()),
+            );
             output.push('…');
             append_printable(&mut output, &text[edge..]);
             return Cow::Owned(output);
@@ -130,14 +134,14 @@ pub(super) fn suffix(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
-    let mut used = 0;
+    let mut used = 0usize;
     let mut edge = text.len();
     for (byte, grapheme) in text.grapheme_indices(true).rev() {
         let cells_for_grapheme = grapheme_width(grapheme);
-        if used + cells_for_grapheme > cells {
+        if used.saturating_add(cells_for_grapheme) > cells {
             break;
         }
-        used += cells_for_grapheme;
+        used = used.saturating_add(cells_for_grapheme);
         edge = byte;
     }
     let mut output = String::new();
@@ -164,31 +168,31 @@ pub(super) fn path_suffix(text: &str, cells: usize) -> Cow<'_, str> {
         let mut parent_width = 0;
         if let Some(grapheme) = parent.graphemes(true).next() {
             let cells_for_grapheme = grapheme_width(grapheme);
-            if cells_for_grapheme + 1 < cells {
+            if cells_for_grapheme.saturating_add(1) < cells {
                 parent_width = cells_for_grapheme;
                 output.push_str(printable_grapheme(grapheme));
             }
         }
         if parent_width != 0 {
             output.push('/');
-            let suffix = suffix(name, cells - parent_width - 1);
+            let suffix = suffix(name, cells.saturating_sub(parent_width).saturating_sub(1));
             output.push_str(&suffix);
             return Cow::Owned(output);
         }
         return suffix(name, cells);
     }
-    let parent_budget = cells - name_width - 1;
+    let parent_budget = cells.saturating_sub(name_width).saturating_sub(1);
     if parent_budget == 0 {
         return suffix(name, cells);
     }
     let mut output = String::new();
-    let mut used = 0;
+    let mut used = 0usize;
     for grapheme in parent.graphemes(true) {
         let cells_for_grapheme = grapheme_width(grapheme);
-        if used + cells_for_grapheme > parent_budget {
+        if used.saturating_add(cells_for_grapheme) > parent_budget {
             break;
         }
-        used += cells_for_grapheme;
+        used = used.saturating_add(cells_for_grapheme);
         output.push_str(printable_grapheme(grapheme));
     }
     output.push('/');

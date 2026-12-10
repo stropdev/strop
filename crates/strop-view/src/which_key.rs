@@ -61,9 +61,13 @@ fn rows(card: &[CardRow]) -> Vec<Row> {
             .next()
             .filter(|ch| row.key.chars().count() == 1 && ch.is_ascii_digit());
         if let (Some(ch), Some((first, last, at))) = (single, range) {
-            if ch as u32 == last as u32 + 1 && rows[at].desc == row.label {
+            if u32::from(ch) == u32::from(last).saturating_add(1)
+                && rows.get(at).is_some_and(|prior| prior.desc == row.label)
+            {
                 range = Some((first, ch, at));
-                rows[at].key = format!("{first}-{ch}");
+                if let Some(prior) = rows.get_mut(at) {
+                    prior.key = format!("{first}-{ch}");
+                }
                 continue;
             }
         }
@@ -82,11 +86,11 @@ fn column_width(rows: &[Row], cap: usize) -> (usize, usize) {
     let key_w = rows.iter().map(|row| width(&row.key)).max().unwrap_or(1);
     let desc_w = rows
         .iter()
-        .map(|row| width(&row.desc) + if row.live { 0 } else { 7 })
+        .map(|row| width(&row.desc).saturating_add(if row.live { 0 } else { 7 }))
         .max()
         .unwrap_or(1)
         .min(cap);
-    (key_w, key_w + 2 + 1 + desc_w)
+    (key_w, key_w.saturating_add(3).saturating_add(desc_w))
 }
 
 fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_rows: u16) {
@@ -97,25 +101,28 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
     }
     // borders (2) + the statusline + the empty row that parts the card
     // from it (0098 §3.4) + echo rows
-    let reserved = 2 + 1 + MARGIN + echo_rows;
+    let reserved = 3u16.saturating_add(MARGIN).saturating_add(echo_rows);
     let body_budget = usize::from(area.height.saturating_sub(reserved)).max(1);
     let split = |columns: usize| -> Vec<&[Row]> {
         let per_column = rows.len().div_ceil(columns);
         (0..columns)
             .map(|column| {
-                let start = (column * per_column).min(rows.len());
-                let end = ((column + 1) * per_column).min(rows.len());
-                &rows[start..end]
+                let start = column.saturating_mul(per_column).min(rows.len());
+                let end = column
+                    .saturating_add(1)
+                    .saturating_mul(per_column)
+                    .min(rows.len());
+                rows.get(start..end).unwrap_or_default()
             })
             .collect()
     };
     let fits_at = |columns: usize, cap: usize| {
-        let wanted = 4
-            + split(columns)
-                .iter()
-                .map(|slice| column_width(slice, cap).1)
-                .sum::<usize>()
-            + (columns - 1) * COLUMN_GAP;
+        let wanted = split(columns)
+            .iter()
+            .map(|slice| column_width(slice, cap).1)
+            .sum::<usize>()
+            .saturating_add(4)
+            .saturating_add(columns.saturating_sub(1).saturating_mul(COLUMN_GAP));
         wanted <= usize::from(area.width)
     };
     let fits = |columns: usize| fits_at(columns, DESC_CAP) || fits_at(columns, NARROW_CAP);
@@ -126,8 +133,11 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
     } else {
         1
     };
-    while rows.len().div_ceil(columns) > body_budget && columns < rows.len() && fits(columns + 1) {
-        columns += 1;
+    while rows.len().div_ceil(columns) > body_budget
+        && columns < rows.len()
+        && fits(columns.saturating_add(1))
+    {
+        columns = columns.saturating_add(1);
     }
     let per_column = rows.len().div_ceil(columns);
     let shown_per_column = if per_column > body_budget {
@@ -135,14 +145,19 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
     } else {
         per_column
     };
-    let overflow = rows.len().saturating_sub(shown_per_column * columns);
-    let body_rows = shown_per_column + usize::from(overflow > 0);
+    let overflow = rows
+        .len()
+        .saturating_sub(shown_per_column.saturating_mul(columns));
+    let body_rows = shown_per_column.saturating_add(usize::from(overflow > 0));
     // each column is as wide as its own rows, not the widest overall
     let slices: Vec<&[Row]> = (0..columns)
         .map(|column| {
-            let start = (column * shown_per_column).min(rows.len());
-            let end = ((column + 1) * shown_per_column).min(rows.len());
-            &rows[start..end]
+            let start = column.saturating_mul(shown_per_column).min(rows.len());
+            let end = column
+                .saturating_add(1)
+                .saturating_mul(shown_per_column)
+                .min(rows.len());
+            rows.get(start..end).unwrap_or_default()
         })
         .collect();
     let cap = if fits_at(columns, DESC_CAP) {
@@ -151,12 +166,29 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
         NARROW_CAP
     };
     let widths: Vec<(usize, usize)> = slices.iter().map(|rows| column_width(rows, cap)).collect();
-    let wanted = 4 + widths.iter().map(|(_, w)| w).sum::<usize>() + (columns - 1) * COLUMN_GAP;
-    let card_w = card_width(wanted, area.width).max((wanted as u16).min(area.width - 2));
-    let height = body_rows as u16 + 2;
+    let wanted = widths
+        .iter()
+        .map(|(_, w)| w)
+        .sum::<usize>()
+        .saturating_add(4)
+        .saturating_add(columns.saturating_sub(1).saturating_mul(COLUMN_GAP));
+    let wanted_cells = u16::try_from(wanted).unwrap_or(u16::MAX);
+    let card_w = card_width(wanted, area.width).max(wanted_cells.min(area.width.saturating_sub(2)));
+    let height = u16::try_from(body_rows)
+        .unwrap_or(u16::MAX)
+        .saturating_add(2);
     let card = Rect {
-        x: area.width.saturating_sub(card_w) / 2, // bottom-center
-        y: area.height.saturating_sub(height + MARGIN + 1 + echo_rows),
+        x: area
+            .width
+            .saturating_sub(card_w)
+            .checked_div(2)
+            .unwrap_or(0), // bottom-center
+        y: area.height.saturating_sub(
+            height
+                .saturating_add(MARGIN)
+                .saturating_add(1)
+                .saturating_add(echo_rows),
+        ),
         width: card_w,
         height,
     };
@@ -170,15 +202,19 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
             let Some(row) = slice.get(index) else {
                 break;
             };
-            let (key_w, column_w) = widths[column];
+            let (key_w, column_w) = widths.get(column).copied().unwrap_or_default();
             if column > 0 {
-                offset += widths[column - 1].1 + COLUMN_GAP;
+                let before = column
+                    .checked_sub(1)
+                    .and_then(|column| widths.get(column))
+                    .map_or(0, |width| width.1);
+                offset = offset.saturating_add(before).saturating_add(COLUMN_GAP);
                 let used: usize = spans.iter().map(|span: &Span| span.width()).sum();
                 spans.push(Span::raw(" ".repeat(offset.saturating_sub(used))));
             }
             let desc_budget = column_w
                 .min(inner_w.saturating_sub(offset))
-                .saturating_sub(key_w + 2 + 1);
+                .saturating_sub(key_w.saturating_add(3));
             let padded = format!("{:>key_w$}", row.key);
             if row.live {
                 spans.push(keycap(&padded, t));
