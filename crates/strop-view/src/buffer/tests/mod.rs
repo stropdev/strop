@@ -160,6 +160,7 @@ fn clipped_row(
         view_top: 0,
         hscroll: strop_core::id::DisplayColumn::new(origin),
         overlays: true,
+        terminal: None,
     };
     let text = e.buf().text().byte_slice(0..e.buf().line_end(0));
     let area = ratatui::layout::Rect::new(0, 0, width, 1);

@@ -24,22 +24,30 @@ mod reader;
 /// twice would eat the user's outer-session flags.
 static RESTORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Restoring and configuring the terminal is best effort: a failure has nowhere
+/// to be reported (the terminal is what it would be reported on).
+pub(crate) fn best_effort<T, E>(result: Result<T, E>) {
+    match result {
+        Ok(_) | Err(_) => {}
+    }
+}
+
 fn restore_terminal() {
     if RESTORED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    let _ = disable_raw_mode();
+    best_effort(disable_raw_mode());
     let mut stdout = io::stdout();
     // withdrawn whether or not it was asked for: a report after exit
     // would land in the shell as text
-    let _ = stdout.write_all(mouse::RELEASE.as_bytes());
-    let _ = crossterm::execute!(
+    best_effort(stdout.write_all(mouse::RELEASE.as_bytes()));
+    best_effort(crossterm::execute!(
         stdout,
         PopKeyboardEnhancementFlags,
         DisableBracketedPaste,
         DisableFocusChange,
         LeaveAlternateScreen
-    );
+    ));
 }
 
 struct TerminalLease;
@@ -69,7 +77,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
     // Shift+semicolon as `59;2u`, which cannot represent the resulting `:`.
     // The engine decides which events belong to editor grammar and which
     // belong to a child terminal.
-    let _ = crossterm::execute!(
+    best_effort(crossterm::execute!(
         output,
         PushKeyboardEnhancementFlags(
             KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
@@ -77,7 +85,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
                 | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
-    );
+    ));
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = Session::live(editor);
     let host = session.host_outputs();

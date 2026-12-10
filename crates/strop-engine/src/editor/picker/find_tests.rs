@@ -31,7 +31,11 @@ fn project(files: &[&str]) -> (tempfile::TempDir, Editor) {
 /// ticket and delivers the catalog batch by batch.
 fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
     editor.open_picker(strop_picker::Listing::Files);
-    let request = editor.scheduler.ids.allocate().unwrap();
+    let request = editor
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     let glue = editor.picker.as_mut().unwrap();
     glue.revoke(CancelReason::Superseded);
     glue.picker.clear_items();

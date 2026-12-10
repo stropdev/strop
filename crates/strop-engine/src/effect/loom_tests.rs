@@ -6,8 +6,10 @@
 //! that arrives after its ticket was cancelled never ends another ticket.
 use super::*;
 use crate::editor::events::{channel, Completion, Event, TryRecvError};
+use crate::editor::picker::{PickerEvent, PickerId, PickerKey};
 use loom::sync::{Arc, Mutex};
 use strop_core::worker::{prepare, Outcome};
+use strop_picker::PickerMsg;
 
 fn campaign(owner_cancels: bool) {
     let mut builder = loom::model::Builder::new();
@@ -113,5 +115,68 @@ fn loom_a_result_after_cancel_ends_only_its_own_ticket() {
         }
         assert!(scheduler.table.is_empty());
         assert_eq!(scheduler.table.unknown_completions(), 0);
+    });
+}
+
+/// A stream's chunk crosses the real event channel after the reducer cancelled
+/// its ticket: it is not applied, and the ticket still ends once on `Finished`
+/// (SCHED-1, SCHED-2).
+#[test]
+fn loom_a_chunk_after_cancel_is_dropped_and_finished_ends_the_ticket_once() {
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(|| {
+        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let ticket = scheduler
+            .table
+            .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+            .unwrap();
+        let (tx, rx) = channel();
+        let id = ticket.id;
+        let job = loom::thread::spawn(move || {
+            for chunk in 0..2 {
+                tx.send(Completion::Stream(PickerEvent {
+                    ticket: strop_core::worker::Ticket {
+                        request: id,
+                        key: PickerKey {
+                            picker: PickerId(id),
+                            cwd: std::path::PathBuf::new(),
+                        },
+                    },
+                    msg: PickerMsg::Warning(format!("chunk {chunk}")),
+                }))
+                .expect("lane has room");
+            }
+        });
+        scheduler.cancel(id, CancelReason::Superseded);
+
+        let (mut applied, mut dropped) = (0, 0);
+        loop {
+            match rx.try_recv() {
+                Ok(Event::Completion(Completion::Stream(_))) => {
+                    if scheduler.table.chunk(id) {
+                        applied += 1;
+                    } else {
+                        dropped += 1;
+                    }
+                }
+                Ok(_) => unreachable!("only chunks are sent"),
+                Err(TryRecvError::Empty) => loom::thread::yield_now(),
+                Err(TryRecvError::Disconnected) => break,
+            }
+        }
+        job.join().unwrap();
+        assert_eq!(
+            (applied, dropped),
+            (0, 2),
+            "nothing is applied after the cancel"
+        );
+        let end = scheduler.table.end(
+            id,
+            &Outcome::<()>::Cancelled(CancelReason::Superseded),
+            |_| true,
+        );
+        assert_eq!(end, Some(End::Cancelled));
+        assert!(scheduler.table.is_empty());
     });
 }

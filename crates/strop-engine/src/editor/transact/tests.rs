@@ -48,3 +48,126 @@ fn a_join_in_a_batch_keeps_the_mark_on_the_joined_line() {
     assert_eq!(e.buf().text().to_string(), "bbcc\n");
     assert_eq!(e.marks.get(&'a'), Some(&(document, 2)));
 }
+
+/// `HIST-6`: a step closes when its body returns, however it returns: an early return inside
+/// it leaves no open group, and the edits it made undo as one unit.
+#[test]
+fn an_early_return_inside_a_step_still_closes_it() {
+    let mut e = Editor::new(Buffer::from_text("abc\n"));
+    let document = e.current();
+    let outcome: Result<(), &str> = e.step(document, |e, step| {
+        let _ = step;
+        let base = e.doc(document).buf.revision();
+        e.apply(
+            document,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
+                undo_open: true,
+            },
+        )
+        .unwrap();
+        let base = e.doc(document).buf.revision();
+        e.apply(
+            document,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(1, 1), "y")],
+                undo_open: true,
+            },
+        )
+        .unwrap();
+        Err("stop here")
+    });
+    assert!(outcome.is_err());
+    assert!(!e.doc(document).buf.history().open(), "the group is closed");
+    assert_eq!(e.doc(document).buf.text().to_string(), "xyabc\n");
+    e.doc_mut(document).buf.undo().unwrap();
+    assert_eq!(
+        e.doc(document).buf.text().to_string(),
+        "abc\n",
+        "both edits undo as one unit"
+    );
+}
+
+/// `EDIT-3`, the holders' half: a refused change moves no mark and records nothing.
+#[test]
+fn a_refused_change_moves_no_holder_and_records_nothing() {
+    let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
+    let document = e.current();
+    e.marks.insert('a', (document, 9));
+    let base = e.buf().revision();
+    let (text, depth) = (e.buf().text().to_string(), e.buf().history().depth());
+    let stale = strop_core::id::BufferRevision::new(base.get() + 1);
+    let result = e.apply(
+        document,
+        stale,
+        ChangeSet {
+            edits: vec![Replacement::new(Range::charwise(0, 0), "new\n")],
+            undo_open: false,
+        },
+    );
+    assert!(result.is_err(), "a stale base is refused");
+    assert_eq!(e.marks[&'a'], (document, 9), "the mark did not move");
+    assert_eq!(e.buf().text().to_string(), text);
+    assert_eq!(e.buf().revision(), base);
+    assert_eq!(e.buf().history().depth(), depth);
+    assert!(!e.buf().is_dirty());
+}
+
+/// `EDIT-10`: when `apply` returns, the holders are already at the new revision.
+#[test]
+fn a_holder_is_moved_by_the_time_apply_returns() {
+    let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
+    e.marks.insert('a', (e.current(), 9));
+    batch(&mut e, &[(0, 0, "new\n")]);
+    assert_eq!(
+        e.marks[&'a'].1, 13,
+        "moved with the inserted line, before anything else ran"
+    );
+}
+
+/// `HIST-7`, as the code guarantees it today: an undo step belongs to one document's history,
+/// so an edit of another document made inside it is recorded in that other document's own
+/// history, and closing the step does not touch it. (`Origin::User(&Step)` naming the step is
+/// #497.)
+#[test]
+fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there() {
+    let mut e = Editor::new(Buffer::from_text("first\n"));
+    let first = e.current();
+    let second = e
+        .docs
+        .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
+        .unwrap();
+    let depths = |e: &Editor| {
+        (
+            e.doc(first).buf.history().depth(),
+            e.doc(second).buf.history().depth(),
+        )
+    };
+    let (first_before, second_before) = depths(&e);
+    e.step(first, |e, _step| {
+        let base = e.doc(second).buf.revision();
+        e.apply(
+            second,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
+                undo_open: false,
+            },
+        )
+        .unwrap();
+    });
+    let (first_after, second_after) = depths(&e);
+    assert_eq!(
+        first_after, first_before,
+        "the step's document recorded nothing"
+    );
+    assert_eq!(
+        second_after,
+        second_before + 1,
+        "the edit is in its own history"
+    );
+    e.doc_mut(second).buf.undo().unwrap();
+    assert_eq!(e.doc(second).buf.text().to_string(), "second\n");
+}

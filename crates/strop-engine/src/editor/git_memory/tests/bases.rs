@@ -7,7 +7,7 @@ use std::process::Command;
 use crate::editor::git_memory::bases::Reads;
 use crate::editor::test_support::git::{fixture, pump_hunks, settle};
 use crate::editor::Editor;
-use strop_git::Sign;
+use strop_paint::hunks::Sign;
 
 fn git(e: &Editor, args: &[&str]) {
     let out = Command::new("git")
