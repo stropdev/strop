@@ -1474,14 +1474,6 @@
       "count": 1
     },
     {
-      "id": "TAU-H001",
-      "crate": "workspace",
-      "file": "Cargo.toml",
-      "source": "tauten",
-      "message": "release builds do not check integer overflow: set `overflow-checks = true` under `[profile.release]` in the workspace Cargo.toml, with no override setting it to false",
-      "count": 1
-    },
-    {
       "id": "TAU-M001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/block.rs",
@@ -2039,7 +2031,7 @@
       "file": "crates/strop-engine/src/editor/picker/query.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 4
+      "count": 3
     },
     {
       "id": "TAU-M001",
@@ -4583,7 +4575,7 @@
       "file": "crates/strop-picker/src/source/catalog.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 7
+      "count": 6
     },
     {
       "id": "TAU-N001",
@@ -8584,22 +8576,6 @@
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 2
     },
     {
       "id": "TAU-P003",
