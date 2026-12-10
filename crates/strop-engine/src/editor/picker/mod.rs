@@ -24,6 +24,7 @@ mod modes;
 mod open;
 mod preview;
 pub(crate) use preview::LocalPort;
+mod rankers;
 mod sources;
 #[cfg(test)]
 mod sources_tests;
@@ -69,7 +70,6 @@ pub struct PickerGlue {
     pub(crate) inventory: strop_picker::InventoryGuard,
     pub(crate) partial_coverage: bool,
     pub(crate) lsp_context: Option<strop_lsp::ReplyContext>,
-    pub(crate) rank_worker: Option<strop_picker::RankingWorker<ranking::Key>>,
     pub rank_pending: Option<Ticket<ranking::Key>>,
     /// Coalesce catalog/query changes while one rank snapshot is in flight.
     pub(crate) rank_dirty: bool,
@@ -141,7 +141,6 @@ impl PickerGlue {
             inventory: Default::default(),
             partial_coverage: false,
             lsp_context: None,
-            rank_worker: None,
             rank_pending: None,
             rank_dirty: false,
             ranked_query: None,
@@ -265,12 +264,10 @@ impl Editor {
             self.picker_ranking.retiring.insert(glue.id);
         }
         if glue.picker.kind == Kind::Search {
-            drop(glue.rank_worker.take());
+            self.scheduler.port().rank_drop(glue.id);
             self.retain_search(glue);
-        } else if let Some(worker) = glue.rank_worker.take() {
-            if let Err(error) = worker.retire(glue.picker) {
-                self.message = format!("picker cleanup failed: {error}");
-            }
+        } else if let Err(error) = self.scheduler.port().rank_retire(glue.id, glue.picker) {
+            self.message = format!("picker cleanup failed: {error}");
         }
     }
 

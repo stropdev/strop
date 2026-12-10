@@ -96,6 +96,8 @@ pub fn matching_delimiter_at(
     let scope = probe_quotes
         .iter()
         .find(|range| range.contains(&probe_column))
+        // vim pairs a bracket in a character literal as if it stood outside it
+        .filter(|range| probe_text.byte(range.start) != b'\'')
         .cloned();
     let mut line_number = probe_line;
     let mut depth = 0usize;
@@ -138,12 +140,11 @@ pub fn matching_delimiter_at(
                 // text in double quotes pairs with other quoted text on its own line
                 // (vim does not tell the strings apart); outside, with the outside
                 let same_scope = match &scope {
-                    Some(scope) if line.byte(scope.start) == b'"' => {
+                    // (a bracket in a character literal has no scope: see above)
+                    Some(_) => {
                         line_number == probe_line
                             && inside.is_some_and(|range| line.byte(range.start) == b'"')
                     }
-                    // a character literal pairs only inside itself
-                    Some(scope) => line_number == probe_line && inside == Some(scope),
                     None => inside.is_none(),
                 };
                 if same_scope && escaped(line, column) == parity {
@@ -235,7 +236,7 @@ mod tests {
     fn matching_agrees_with_vim_from_every_bracket() {
         let mut buffer = Buffer::from_text("");
         let mut text = String::new();
-        let (mut rows, mut known_seen, mut wrong) = (0usize, 0usize, Vec::new());
+        let (mut rows, mut wrong) = (0usize, Vec::new());
         for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
             if let Some(t) = line.strip_prefix("T\t") {
                 text = unescape(t);
@@ -249,27 +250,10 @@ mod tests {
                 .map_or(-1, |at| at as isize);
             rows += 1;
             let vim: isize = vim.parse().unwrap();
-            // stropdev/strop#751: from a bracket inside a character literal,
-            // vim pairs outside it and strop stays
-            let known = matches!(
-                (text.as_str(), from),
-                ("'(' ( ')' )\n", 7) | ("'\\'' ( ')'\n", 8) | ("{ '}' }\n", 3)
-            );
-            if known {
-                known_seen += 1;
-                if got != -1 || vim == -1 {
-                    wrong.push(format!(
-                        "{text:?} at {from}: listed, now strop {got}, vim {vim}"
-                    ));
-                }
-            } else if got != vim {
+            if got != vim {
                 wrong.push(format!("{text:?} at {from}: strop {got}, vim {vim}"));
             }
         }
-        assert_eq!(
-            known_seen, 3,
-            "the listed differences are all in the corpus"
-        );
         assert!(rows > 90, "corpus must load (got {rows} rows)");
         assert!(
             wrong.is_empty(),
@@ -308,5 +292,28 @@ mod tests {
             matching_delimiter_at(&buffer, 5001, || false).unwrap(),
             Some(0)
         );
+    }
+
+    /// stropdev/strop#751: a bracket in a character literal pairs outside it
+    /// (offsets checked against Neovim's `%`).
+    #[test]
+    fn a_bracket_in_a_character_literal_pairs_outside_it() {
+        for (text, from, expected) in [
+            ("'(' ( ')' )", 7, Some(4)),
+            ("'\\'' ( ')'", 8, Some(5)),
+            ("{ '}' }", 3, Some(0)),
+            ("'(' x )", 1, Some(6)),
+            ("( 'a(b' )", 4, Some(8)),
+            ("( 'a)b' )", 4, Some(0)),
+            ("x 'a(b' y )", 4, Some(10)),
+            ("( '(' x", 3, None),
+        ] {
+            let buffer = Buffer::from_text(text);
+            assert_eq!(
+                matching_delimiter_at(&buffer, from, || false).unwrap(),
+                expected,
+                "{text}"
+            );
+        }
     }
 }

@@ -58,14 +58,13 @@ fn settle_ranking(editor: &mut Editor) {
         .as_ref()
         .is_some_and(|glue| glue.rank_pending.is_some())
     {
-        let event = editor
-            .picker_ranking
-            .rx
-            .as_ref()
+        let delivery = editor
+            .scheduler
+            .rx()
             .unwrap()
             .recv_timeout(std::time::Duration::from_secs(10))
             .unwrap();
-        editor.handle_picker_ranking(event);
+        editor.handle_delivery(delivery);
     }
 }
 

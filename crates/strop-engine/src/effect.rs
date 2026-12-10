@@ -10,6 +10,7 @@
 //! Each further family adds its variant and moves its launch site here.
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
+mod rank;
 mod scheduler;
 mod search;
 mod table;
@@ -17,6 +18,7 @@ mod table;
 mod tests;
 mod watchdog;
 
+pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
 pub use table::{End, TicketTable};
@@ -79,6 +81,8 @@ pub enum Job {
     Fs(FsJob),
     /// A picker source run (`Read`): it streams, and ends on its `Finished`.
     Search(SearchJob),
+    /// One picker ranking pass (`Read`): ends on its `Completed`.
+    Rank(RankJob),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -95,6 +99,7 @@ impl Job {
         match self {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
             Self::Search(search) => search.operation(),
+            Self::Rank(_) => "picker.rank",
         }
     }
 
@@ -103,6 +108,7 @@ impl Job {
         match self {
             Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
             Self::Search(search) => search.request(ticket.id),
+            Self::Rank(rank) => rank.request(ticket.id),
         }
     }
 }
@@ -129,10 +135,11 @@ impl Reply {
 /// What the scheduler's one channel carries: a job's one outcome, or a
 /// stream's message. The table ends a ticket with the outcome, or with the
 /// stream's `Finished` (never on a chunk).
-#[derive(Debug)]
 pub enum Delivery {
     Ended(Ended),
     Stream(PickerEvent),
+    /// A picker's ranking actor.
+    Rank(RankEvent),
 }
 
 /// A job's one outcome, delivered on the event channel; it is what the
@@ -183,6 +190,31 @@ pub trait Port: Send + Sync {
     }
     /// Shutdown: stop accepting runs and cancel what runs.
     fn close(&self) {}
+
+    /// Start the ranking actor of one picker; its updates go to `sink`.
+    fn rank_start(&self, _picker: PickerId, _sink: RankSink) -> std::io::Result<()> {
+        Err(std::io::Error::other("this port ranks nothing"))
+    }
+    /// Hand the actor of `picker` one filter request (it supersedes the one
+    /// in flight, which completes `Cancelled`).
+    fn rank_submit(
+        &self,
+        _picker: PickerId,
+        _ticket: strop_core::worker::Ticket<RankKey>,
+        _filter: strop_picker::FilterRequest,
+    ) -> std::io::Result<()> {
+        Err(std::io::Error::other("picker ranking worker is absent"))
+    }
+    /// Revoke the actor's current pass without enqueueing another.
+    fn rank_cancel_pending(&self, _picker: PickerId) {}
+    /// Let the actor go: it drains, cancels what it accepted and stops.
+    fn rank_drop(&self, _picker: PickerId) {}
+    /// Hand the picker model to its actor (or, with no actor, drop it): the
+    /// actor reclaims it off the event loop and then stops.
+    fn rank_retire(&self, _picker: PickerId, model: strop_picker::Picker) -> std::io::Result<()> {
+        drop(model);
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, serde::Serialize)]

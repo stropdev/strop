@@ -29,6 +29,8 @@ pub struct PaneTitle<'a> {
 #[derive(Debug, Clone)]
 pub struct PanePaint<'a> {
     pub rect: CellRect,
+    /// The prepared window the pane paints: scroll, cursor and bounds.
+    pub window: crate::prepared::PreparedPane,
     pub doc: DocumentId,
     pub active: bool,
     /// Its document exists; a pane over a vanished one paints nothing.

@@ -7,7 +7,13 @@ use ropey::Rope;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use strop_git::{DiffLine, Hunk, LineOrigin};
 
-use crate::editor::DiffRow;
+/// One canonical row projection shared by rendering and source navigation.
+pub enum DiffRow<'a> {
+    /// Row 0: the file's heading.
+    Heading,
+    HunkHeader(&'a Hunk),
+    Line(&'a DiffLine),
+}
 
 #[derive(Debug, Clone)]
 pub struct PreparedDiff(Arc<DiffData>);
@@ -26,8 +32,8 @@ struct DiffData {
 
 impl PreparedDiff {
     pub fn new(label: String, hunks: Vec<Hunk>) -> Self {
-        let (added, deleted) = super::hunk_stats(&hunks);
-        let text = Rope::from_str(&super::diff_surface_text(&label, &hunks));
+        let (added, deleted) = hunk_stats(&hunks);
+        let text = Rope::from_str(&diff_surface_text(&label, &hunks));
         let mut starts = Vec::with_capacity(hunks.len());
         let mut emphasis = vec![None]; // heading row
         let mut max_lineno = 0;
@@ -35,15 +41,20 @@ impl PreparedDiff {
             starts.push(emphasis.len());
             emphasis.push(None); // hunk header
             let base = emphasis.len();
-            emphasis.resize(base + hunk.lines.len(), None);
-            prepare_emphasis(&hunk.lines, &mut emphasis[base..]);
+            emphasis.resize(base.saturating_add(hunk.lines.len()), None);
+            if let Some(rows) = emphasis.get_mut(base..) {
+                prepare_emphasis(&hunk.lines, rows);
+            }
             for line in &hunk.lines {
                 max_lineno = max_lineno
                     .max(line.old_lineno.unwrap_or(0))
                     .max(line.new_lineno.unwrap_or(0));
             }
         }
-        let digits = (max_lineno.checked_ilog10().unwrap_or(0) as usize + 1).max(3);
+        let digits = usize::try_from(max_lineno.checked_ilog10().unwrap_or(0))
+            .unwrap_or(0)
+            .saturating_add(1)
+            .max(3);
         Self(Arc::new(DiffData {
             label,
             hunks: hunks.into_iter().map(Arc::new).collect(),
@@ -52,14 +63,17 @@ impl PreparedDiff {
             emphasis,
             added,
             deleted,
-            gutter_width: 1 + digits + 1 + digits + strop_paint::geometry::NUMBER_GAP,
+            gutter_width: digits
+                .saturating_mul(2)
+                .saturating_add(2)
+                .saturating_add(crate::geometry::NUMBER_GAP),
         }))
     }
 
     pub fn label(&self) -> &str {
         &self.0.label
     }
-    pub(crate) fn text(&self) -> Rope {
+    pub fn text(&self) -> Rope {
         self.0.text.clone()
     }
     pub fn added(&self) -> usize {
@@ -68,13 +82,13 @@ impl PreparedDiff {
     pub fn deleted(&self) -> usize {
         self.0.deleted
     }
-    pub(crate) fn gutter_width(&self) -> usize {
+    pub fn gutter_width(&self) -> usize {
         self.0.gutter_width
     }
     pub fn emphasis(&self, row: usize) -> Option<(usize, usize)> {
         self.0.emphasis.get(row).copied().flatten()
     }
-    pub(crate) fn row(&self, row: usize) -> Option<DiffRow<'_>> {
+    pub fn row(&self, row: usize) -> Option<DiffRow<'_>> {
         if row == 0 {
             return Some(DiffRow::Heading);
         }
@@ -83,12 +97,11 @@ impl PreparedDiff {
             .starts
             .partition_point(|start| *start <= row)
             .checked_sub(1)?;
-        let hunk = &self.0.hunks[index];
-        let relative = row - self.0.starts[index];
-        if relative == 0 {
-            Some(DiffRow::HunkHeader(hunk))
-        } else {
-            hunk.lines.get(relative - 1).map(DiffRow::Line)
+        let hunk = self.0.hunks.get(index)?;
+        let relative = row.checked_sub(*self.0.starts.get(index)?)?;
+        match relative.checked_sub(1) {
+            None => Some(DiffRow::HunkHeader(hunk)),
+            Some(line) => hunk.lines.get(line).map(DiffRow::Line),
         }
     }
 }
@@ -118,28 +131,54 @@ impl<'de> Deserialize<'de> for PreparedDiff {
     }
 }
 
+/// The index one past the run of `origin` lines starting at `from`.
+fn run_end(lines: &[DiffLine], from: usize, origin: LineOrigin) -> usize {
+    let run = lines
+        .iter()
+        .skip(from)
+        .take_while(|line| line.origin == origin)
+        .count();
+    from.saturating_add(run)
+}
+
+/// The index of the first line of the run of `origin` lines that ends
+/// just before `end`.
+fn run_start(lines: &[DiffLine], end: usize, origin: LineOrigin) -> usize {
+    let run = lines
+        .iter()
+        .take(end)
+        .rev()
+        .take_while(|line| line.origin == origin)
+        .count();
+    end.saturating_sub(run)
+}
+
 // Pair whole deletion/addition runs once, rather than rescanning a run for
 // every visible row. Each range belongs to its own side's UTF-8 byte domain.
 fn prepare_emphasis(lines: &[DiffLine], output: &mut [Option<(usize, usize)>]) {
-    let mut at = 0;
-    while at < lines.len() {
-        if lines[at].origin != LineOrigin::Deletion {
-            at += 1;
+    let mut at = 0usize;
+    while let Some(line) = lines.get(at) {
+        if line.origin != LineOrigin::Deletion {
+            at = at.saturating_add(1);
             continue;
         }
         let deleted = at;
-        while at < lines.len() && lines[at].origin == LineOrigin::Deletion {
-            at += 1;
-        }
+        at = run_end(lines, at, LineOrigin::Deletion);
         let added = at;
-        while at < lines.len() && lines[at].origin == LineOrigin::Addition {
-            at += 1;
-        }
-        for offset in 0..(added - deleted).min(at - added) {
-            let left = lines[deleted + offset].text_str();
-            let right = lines[added + offset].text_str();
-            output[deleted + offset] = Some(changed_range(&left, &right));
-            output[added + offset] = Some(changed_range(&right, &left));
+        at = run_end(lines, at, LineOrigin::Addition);
+        let pairs = added.saturating_sub(deleted).min(at.saturating_sub(added));
+        for offset in 0..pairs {
+            let (old, new) = (deleted.saturating_add(offset), added.saturating_add(offset));
+            let (Some(left), Some(right)) = (lines.get(old), lines.get(new)) else {
+                continue;
+            };
+            let (left, right) = (left.text_str(), right.text_str());
+            if let Some(slot) = output.get_mut(old) {
+                *slot = Some(changed_range(&left, &right));
+            }
+            if let Some(slot) = output.get_mut(new) {
+                *slot = Some(changed_range(&right, &left));
+            }
         }
     }
 }
@@ -148,38 +187,30 @@ fn prepare_emphasis(lines: &[DiffLine], output: &mut [Option<(usize, usize)>]) {
 /// `prepare_emphasis` pairs whole runs: the n-th deletion of a run with
 /// the n-th addition of the run right after it. For the status buffer,
 /// which emphasises only the rows on screen.
-pub(crate) fn line_emphasis(lines: &[DiffLine], at: usize) -> Option<(usize, usize)> {
+pub fn line_emphasis(lines: &[DiffLine], at: usize) -> Option<(usize, usize)> {
     let origin = lines.get(at)?.origin;
-    let run_start = |end: usize, origin: LineOrigin| {
-        let mut start = end;
-        while start > 0 && lines[start - 1].origin == origin {
-            start -= 1;
-        }
-        start
-    };
     let pair = match origin {
         LineOrigin::Context => return None,
         LineOrigin::Deletion => {
-            let start = run_start(at, LineOrigin::Deletion);
-            let mut added = at;
-            while added < lines.len() && lines[added].origin == LineOrigin::Deletion {
-                added += 1;
-            }
-            let pair = added + (at - start);
-            (pair < lines.len()
-                && (added..=pair).all(|index| lines[index].origin == LineOrigin::Addition))
-            .then_some(pair)?
+            let start = run_start(lines, at, LineOrigin::Deletion);
+            let added = run_end(lines, at, LineOrigin::Deletion);
+            let pair = added.saturating_add(at.saturating_sub(start));
+            lines
+                .get(added..=pair)?
+                .iter()
+                .all(|line| line.origin == LineOrigin::Addition)
+                .then_some(pair)?
         }
         LineOrigin::Addition => {
-            let start = run_start(at, LineOrigin::Addition);
-            let deleted = run_start(start, LineOrigin::Deletion);
-            let pair = deleted + (at - start);
+            let start = run_start(lines, at, LineOrigin::Addition);
+            let deleted = run_start(lines, start, LineOrigin::Deletion);
+            let pair = deleted.saturating_add(at.saturating_sub(start));
             (pair < start).then_some(pair)?
         }
     };
     Some(changed_range(
-        &lines[at].text_str(),
-        &lines[pair].text_str(),
+        &lines.get(at)?.text_str(),
+        &lines.get(pair)?.text_str(),
     ))
 }
 
@@ -190,14 +221,50 @@ fn changed_range(a: &str, b: &str) -> (usize, usize) {
         .take_while(|(x, y)| x == y)
         .map(|(c, _)| c.len_utf8())
         .sum();
-    let suffix: usize = a[prefix..]
+    let suffix: usize = a
+        .get(prefix..)
+        .unwrap_or_default()
         .chars()
         .rev()
-        .zip(b[prefix..].chars().rev())
+        .zip(b.get(prefix..).unwrap_or_default().chars().rev())
         .take_while(|(x, y)| x == y)
         .map(|(c, _)| c.len_utf8())
         .sum();
-    (prefix, a.len() - suffix)
+    (prefix, a.len().saturating_sub(suffix))
+}
+
+/// Added/deleted counts across hunks.
+pub fn hunk_stats(hunks: &[Hunk]) -> (usize, usize) {
+    hunks.iter().fold((0, 0), |(a, d), h| {
+        let adds = h
+            .lines
+            .iter()
+            .filter(|l| l.origin == LineOrigin::Addition)
+            .count();
+        let dels = h
+            .lines
+            .iter()
+            .filter(|l| l.origin == LineOrigin::Deletion)
+            .count();
+        (a.saturating_add(adds), d.saturating_add(dels))
+    })
+}
+
+/// The buffer text a diff surface shows: the heading row (its label, the
+/// file; the `+N -M` beside it is drawn, 0100 §3.8), then per hunk a
+/// header row and unprefixed content rows — exactly the rendered
+/// layout (0010 §2).
+pub fn diff_surface_text(label: &str, hunks: &[Hunk]) -> String {
+    let mut text = format!("{label}\n");
+    for hunk in hunks {
+        text.push_str(&hunk.header());
+        text.push('\n');
+        for line in &hunk.lines {
+            text.push_str(&line.text_str());
+            text.push('\n');
+        }
+    }
+    text
 }
 
 #[cfg(test)]

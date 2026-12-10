@@ -455,12 +455,14 @@ impl Editor {
 pub(crate) struct LocalPort {
     client: strop_remote::RemoteClient,
     sources: super::sources::Sources,
+    rankers: super::rankers::Rankers,
 }
 impl LocalPort {
     pub(crate) fn new(client: strop_remote::RemoteClient) -> Self {
         Self {
             client,
             sources: Default::default(),
+            rankers: Default::default(),
         }
     }
 }
@@ -494,6 +496,34 @@ impl Port for LocalPort {
     fn close(&self) {
         self.sources.close();
     }
+    fn rank_start(
+        &self,
+        picker: crate::effect::PickerId,
+        sink: crate::effect::RankSink,
+    ) -> std::io::Result<()> {
+        self.rankers.start(picker, sink)
+    }
+    fn rank_submit(
+        &self,
+        picker: crate::effect::PickerId,
+        ticket: worker::Ticket<crate::effect::RankKey>,
+        filter: strop_picker::FilterRequest,
+    ) -> std::io::Result<()> {
+        self.rankers.submit(picker, ticket, filter)
+    }
+    fn rank_cancel_pending(&self, picker: crate::effect::PickerId) {
+        self.rankers.cancel_pending(picker);
+    }
+    fn rank_drop(&self, picker: crate::effect::PickerId) {
+        self.rankers.release(picker);
+    }
+    fn rank_retire(
+        &self,
+        picker: crate::effect::PickerId,
+        model: strop_picker::Picker,
+    ) -> std::io::Result<()> {
+        self.rankers.retire(picker, model)
+    }
 
     fn run(&self, job: Job, token: &worker::CancelToken) -> Outcome<Reply> {
         match job {
@@ -501,6 +531,10 @@ impl Port for LocalPort {
                 Reply::preview(read_resource_preview(&location, &self.client, token))
             }
             Job::Search(_) => Outcome::failed(FailureKind::Unavailable, "a search streams"),
+            Job::Rank(_) => Outcome::failed(
+                FailureKind::Unavailable,
+                "a ranking pass is an actor message",
+            ),
         }
     }
 }

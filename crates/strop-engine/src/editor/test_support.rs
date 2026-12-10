@@ -105,14 +105,16 @@ impl Editor {
             .as_ref()
             .is_some_and(|glue| glue.rank_pending.is_some())
         {
-            let event = self
-                .picker_ranking
-                .rx
-                .as_ref()
-                .expect("local ranking channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .expect("ranking settled");
-            self.handle_picker_ranking(event);
+            let received = self
+                .scheduler
+                .rx()
+                .expect("fixture retains the scheduler channel")
+                .recv_timeout(std::time::Duration::from_secs(60));
+            let Ok(delivery) = received else {
+                self.message = "the picker ranking did not settle".into();
+                return;
+            };
+            self.handle_delivery(delivery);
         }
     }
 
@@ -265,14 +267,6 @@ impl Editor {
 
     /// Drain worker messages (called from the event loop each tick).
     pub fn drain_picker(&mut self) {
-        while let Some(event) = self
-            .picker_ranking
-            .rx
-            .as_ref()
-            .and_then(|rx| rx.try_recv().ok())
-        {
-            self.handle_picker_ranking(event);
-        }
         self.drain_previews();
     }
 

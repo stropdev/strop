@@ -85,8 +85,18 @@ impl PreparedFiles {
         for (index, file) in files.iter().enumerate() {
             push(&file_row_text(file), FilesRow::File(index));
         }
-        let mut by_path: Vec<usize> = (0..files.len()).collect();
-        by_path.sort_unstable_by(|&left, &right| files[left].path.cmp(&files[right].path));
+        let by_path = {
+            let mut order: Vec<(usize, &Path)> = files
+                .iter()
+                .map(|file| file.path.as_path())
+                .enumerate()
+                .collect();
+            order.sort_unstable_by(|left, right| left.1.cmp(right.1));
+            order
+                .into_iter()
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>()
+        };
         Self(Arc::new(FileList {
             summary,
             files,
@@ -95,7 +105,7 @@ impl PreparedFiles {
             text: Rope::from_str(&text),
         }))
     }
-    pub(crate) fn text(&self) -> Rope {
+    pub fn text(&self) -> Rope {
         self.0.text.clone()
     }
     /// The commit: its sha, author, time, subject and body.
@@ -110,30 +120,41 @@ impl PreparedFiles {
         self.0.rows.get(row).copied()
     }
     /// The row of the first file: where the view opens.
-    pub(crate) fn first_file_row(&self) -> Option<usize> {
+    pub fn first_file_row(&self) -> Option<usize> {
         self.0
             .rows
             .iter()
             .position(|row| matches!(row, FilesRow::File(_)))
     }
     /// The file a row of the buffer names.
-    pub(crate) fn file_at_row(&self, row: usize) -> Option<&ChangedFile> {
+    pub fn file_at_row(&self, row: usize) -> Option<&ChangedFile> {
         match self.row(row)? {
             FilesRow::File(index) => self.0.files.get(index),
-            _ => None,
+            FilesRow::Commit
+            | FilesRow::Subject
+            | FilesRow::Body
+            | FilesRow::Blank
+            | FilesRow::Files => None,
         }
     }
     /// The file at `path`, the commit's identity for it.
-    pub(crate) fn file_at_path(&self, path: &Path) -> Option<&ChangedFile> {
+    pub fn file_at_path(&self, path: &Path) -> Option<&ChangedFile> {
         self.0.files.get(self.index_of(path)?)
     }
-    pub(crate) fn index_of(&self, path: &Path) -> Option<usize> {
+    pub fn index_of(&self, path: &Path) -> Option<usize> {
         let index = self
             .0
             .by_path
-            .binary_search_by(|&index| self.0.files[index].path.as_path().cmp(path))
+            .binary_search_by(|&index| {
+                self.0
+                    .files
+                    .get(index)
+                    .map_or(std::cmp::Ordering::Less, |file| {
+                        file.path.as_path().cmp(path)
+                    })
+            })
             .ok()?;
-        Some(self.0.by_path[index])
+        self.0.by_path.get(index).copied()
     }
 }
 impl Deref for PreparedFiles {

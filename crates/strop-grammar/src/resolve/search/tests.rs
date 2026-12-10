@@ -254,7 +254,9 @@ mod vim_corpus {
     fn every_match_agrees_with_vim() {
         let (mut rows, mut compared, mut wrong) = (0usize, 0usize, Vec::new());
         for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
-            let [pat, text, all_vim, ..] = line.split('\t').collect::<Vec<_>>()[..] else {
+            let [pat, text, all_vim, forward_vim, backward_vim] =
+                line.split('\t').collect::<Vec<_>>()[..]
+            else {
                 panic!("row {line:?}");
             };
             let (pat, text) = (unescape(pat), unescape(text));
@@ -279,6 +281,26 @@ mod vim_corpus {
                 continue;
             }
             compared += 1;
+            // and from every offset: the first match at or after it, the last
+            // before it (vim's `searchpos` with `cnW` and `bnW`)
+            let query = compile(&pat);
+            for (what, cells) in [("forward", forward_vim), ("backward", backward_vim)] {
+                for cell in cells.split(',').filter(|c| !c.is_empty()) {
+                    let (at, want) = cell.split_once(':').unwrap();
+                    let at: usize = at.parse().unwrap();
+                    let hit = if what == "forward" {
+                        forward(&buf, at, &query).unwrap()
+                    } else {
+                        backward(&buf, at, &query).unwrap()
+                    };
+                    let got = hit.map_or("-".to_string(), |m| m.start.get().to_string());
+                    if got != want {
+                        wrong.push(format!(
+                            "{pat:?} on {text:?}: {what} from {at}: {got} vs vim {want}"
+                        ));
+                    }
+                }
+            }
             if got.join(",") != all_vim {
                 wrong.push(format!(
                     "{pat:?} on {text:?}: {} vs vim {all_vim}",
@@ -323,18 +345,6 @@ mod vim_corpus {
                 }
             }
         }
-    }
-
-    #[test]
-    fn forward_may_start_inside_an_earlier_match() {
-        // unlike vim, which scans the line from its start and so skips it
-        let buf = Buffer::from_text("abab");
-        let query = compile("\\w\\+");
-        let hit = forward(&buf, 1, &query).unwrap().unwrap();
-        assert_eq!((hit.start.get(), hit.end.get()), (1, 4));
-        let buf = Buffer::from_text("aaa\n");
-        let hit = forward(&buf, 1, &compile("aa")).unwrap().unwrap();
-        assert_eq!((hit.start.get(), hit.end.get()), (1, 3));
     }
 }
 
@@ -410,4 +420,70 @@ mod walk_edges {
         .unwrap();
         assert_eq!(seen, [(4, 6)]);
     }
+}
+
+fn compile(pat: &str) -> CompiledQuery {
+    CompiledQuery::compile(pat, false).unwrap()
+}
+
+#[test]
+fn forward_skips_a_match_that_overlaps_an_earlier_one() {
+    // vim scans the line from its start a match at a time (`cpo` has `c`)
+    let buf = Buffer::from_text("abab");
+    assert_eq!(forward(&buf, 1, &compile("\\w\\+")).unwrap(), None);
+    let buf = Buffer::from_text("aaa\n");
+    assert_eq!(forward(&buf, 1, &compile("aa")).unwrap(), None);
+    // the next match after the one holding the cursor is still found
+    let buf = Buffer::from_text("aaaa aa\n");
+    let hit = forward(&buf, 1, &compile("aa")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 4));
+    // a match running past the line end does not carry the scan along
+    let buf = Buffer::from_text("a\nb\nab\n");
+    let hit = forward(&buf, 1, &compile("b\\|a\\nb")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 3));
+}
+
+#[test]
+fn forward_finds_no_match_on_the_line_after_a_final_line_break() {
+    let buf = Buffer::from_text("ab\n\nab\n");
+    let query = compile("^$");
+    assert_eq!(forward(&buf, 4, &query).unwrap(), None);
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (3, 3));
+    // a buffer with no final line break ends its last line at the end
+    let buf = Buffer::from_text("ab");
+    let query = compile("\\>");
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 2));
+    assert_eq!(
+        forward(&buf, 1, &query).unwrap().map(|m| m.start.get()),
+        Some(2)
+    );
+    let empty = Buffer::from_text("");
+    assert_eq!(
+        forward(&empty, 0, &compile("^"))
+            .unwrap()
+            .map(|m| m.start.get()),
+        Some(0)
+    );
+}
+
+#[test]
+fn forward_at_the_buffer_end() {
+    let at = |text: &str, from: usize, pat: &str| {
+        forward(&Buffer::from_text(text), from, &compile(pat))
+            .unwrap()
+            .map(|m| (m.start.get(), m.end.get()))
+    };
+    // a match ending exactly at the end
+    assert_eq!(at("xab", 1, "ab"), Some((1, 3)));
+    assert_eq!(at("xab", 2, "ab"), None);
+    // a cursor at `len`
+    assert_eq!(at("ab", 2, "b"), None);
+    assert_eq!(at("ab", 2, "$"), Some((2, 2)));
+    // an empty match at the end, and empty matches stepping along
+    assert_eq!(at("abc", 1, "x*"), Some((1, 1)));
+    // on the last line nothing is left after a match that reaches the end
+    assert_eq!(at("ab", 1, "ab\\|$"), None);
+    assert_eq!(at("a\nab", 3, "ab\\|$"), None);
 }
