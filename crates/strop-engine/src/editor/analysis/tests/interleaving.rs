@@ -72,7 +72,7 @@ fn the_worker_seam_settles_under_interleavings() {
         let mut e = Editor::new(Buffer::from_text(
             "/// Doc `code`\nfn one() { let s = \"hi\"; }\n\nfn two() {}\n// tail\n",
         ));
-        e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+        *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/a.rs"));
         let doc = e.current();
         let target = AnalysisTarget::Document(doc);
         let mut held: Vec<AnalysisEvent> = Vec::new();

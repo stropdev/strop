@@ -194,7 +194,7 @@ fn refused_attach_messages_are_reported() {
 #[test]
 fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let ticket = WorkerId::new(4);
     e.lsp_state
         .attach
@@ -263,7 +263,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
 #[test]
 fn multiple_layer_diagnostics_report_with_a_count() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let ticket = WorkerId::new(7);
     e.lsp_state
         .attach
@@ -300,7 +300,7 @@ fn multiple_layer_diagnostics_report_with_a_count() {
 #[test]
 fn spawn_failure_refusal_carries_its_reason() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let ticket = WorkerId::new(8);
     e.lsp_state
         .attach
@@ -351,7 +351,7 @@ fn spawn_failure_refusal_carries_its_reason() {
 #[test]
 fn failed_server_event_names_the_command_and_removes_the_server() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let server = ServerId::new(6);
     e.lsp_servers.push(LspServer {
         id: server,
@@ -513,7 +513,7 @@ fn recovery_clears_only_its_owned_failure_scope() {
 #[test]
 fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let key = attach_key(&e, "rust");
     e.lsp_state
         .attach

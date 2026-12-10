@@ -139,7 +139,7 @@ fn reg_lists_type_name_and_content() {
 #[test]
 fn marks_lists_mark_line_column_and_text_or_file() {
     let (mut e, [_, b, _]) = three_buffers();
-    e.buf_mut().edit().insert(0, "  indented\n").unwrap();
+    e.fixture_insert(0, "  indented\n");
     e.feed_text("ggllgmajV<esc>");
     e.marks.insert('B', (b, 2));
     assert_eq!(

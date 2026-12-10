@@ -269,7 +269,7 @@ fn at_origin() -> ServerPosition {
 #[test]
 fn server_message_reaches_the_modeline_from_its_owner() {
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     let server = ServerId::new(6);
     e.lsp_servers.push(LspServer {
         id: server,

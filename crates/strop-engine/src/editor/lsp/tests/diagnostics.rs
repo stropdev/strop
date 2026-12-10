@@ -81,7 +81,7 @@ fn attached_server_diagnostics_survive_full_replay() {
     use crate::editor::trace::{drive::Action, seed::Seed};
     use strop_trace::replay::{Tape, Tick};
     let mut e = editor("a\n");
-    e.buf_mut().path = Some(PathBuf::from("/workspace/origin.rs"));
+    *e.fixture_meta().path_mut() = Some(PathBuf::from("/workspace/origin.rs"));
     e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "lsp.open" => Ok(serde_json::json!(true)),
         _ => Err(std::io::Error::other("unexpected native observation")),

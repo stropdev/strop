@@ -105,7 +105,7 @@ fn the_question_is_refused_inside_a_compound_command() {
 #[test]
 fn a_buffer_that_changed_under_the_question_stops_it() {
     let mut e = asking("");
-    e.buf_mut().edit().insert(0, "external ").unwrap();
+    e.fixture_insert(0, "external ");
     e.feed_text("y");
     assert_eq!(text(&e), format!("external {TEXT}"));
     assert_eq!(e.input_owner(), InputOwner::Document);

@@ -90,7 +90,7 @@ fn prompt_edit_cancel_matrix_uses_identical_modal_rules_on_all_surfaces() {
         for visual in [false, true] {
             for open in [":", "/", "?", " |"] {
                 let mut e = Editor::new(Buffer::from_text("a fx then fox\nother\n"));
-                e.buf_mut().readonly = readonly;
+                e.fixture_meta().set_readonly_flag(readonly);
                 if visual {
                     e.feed_text("v");
                 }
@@ -126,7 +126,7 @@ fn prompt_accept_matrix_reaches_ex_search_and_pipe_error_effects() {
         for visual in [false, true] {
             for (keys, expected) in [(":2<cr>", 9), ("/foo<cr>", 5), ("?foo<cr>", 5)] {
                 let mut e = Editor::new(Buffer::from_text("zero foo\nsecond\n"));
-                e.buf_mut().readonly = readonly;
+                e.fixture_meta().set_readonly_flag(readonly);
                 if visual {
                     e.feed_text("v");
                 }
@@ -218,7 +218,7 @@ fn backward_and_wrapping_search_keep_preview_commit_and_jump_agreeing() {
 fn readonly_buffers_keep_live_search_and_enter_on_the_same_path() {
     let text = "zero foo\none foobar\n";
     let mut e = Editor::new(Buffer::from_text(text));
-    e.buf_mut().readonly = true;
+    e.fixture_meta().set_readonly_flag(true);
     e.feed_text("/foob");
     assert_eq!(e.head(), 13);
     e.feed(Key::Backspace);
