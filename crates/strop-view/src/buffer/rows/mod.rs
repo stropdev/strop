@@ -6,7 +6,7 @@
 //! vector, no span per glyph; only decorated rows (headings, help, lists)
 //! carry their own styled text.
 use super::content::{paint_content, At};
-use super::paint::{with_scratch, RowPainter, Scratch};
+use super::paint::{RowPainter, Scratch};
 use super::*;
 
 mod collection;
@@ -22,6 +22,7 @@ use owner::{Cells, Pane, Row};
 pub(super) fn render_pane(
     editor: &Editor,
     t: &Tokens,
+    scratch: &mut Scratch,
     frame: &mut Frame,
     area: Rect,
     view: &PaneView,
@@ -161,7 +162,7 @@ pub(super) fn render_pane(
     let cells_buf = frame.buffer_mut();
     // the pane's base fill: a cell no row writes reads as the base plane
     cells_buf.set_style(area, Style::default().bg(t.base));
-    with_scratch(|scratch| {
+    {
         for row in 0..rows {
             let line_idx = view.view_top.saturating_add(row);
             // `row < area.height`: the narrowing is exact
@@ -261,7 +262,7 @@ pub(super) fn render_pane(
             );
             out.pad();
         }
-    });
+    };
     if let Some(analysis) = &analysis {
         for row in 0..rows {
             let line = view.view_top.saturating_add(row);

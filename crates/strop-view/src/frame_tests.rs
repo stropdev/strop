@@ -105,7 +105,7 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     // viewport mutation, no selection/history effect.
     terminal
         .draw(|f| {
-            crate::render(&e, f);
+            crate::render(&e, &mut Default::default(), f);
         })
         .unwrap();
     assert_eq!(e.admission_probe(), admitted);

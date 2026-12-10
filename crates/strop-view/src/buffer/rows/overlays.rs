@@ -72,7 +72,9 @@ fn extra_selections(editor: &Editor, view: &PaneView) -> Vec<strop_core::Range> 
         crate::editor::Mode::Visual | crate::editor::Mode::VisualLine => {
             editor.extra_visual_ranges()
         }
-        _ => Vec::new(),
+        crate::editor::Mode::Normal
+        | crate::editor::Mode::Insert
+        | crate::editor::Mode::VisualBlock => Vec::new(),
     }
 }
 

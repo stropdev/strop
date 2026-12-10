@@ -9,8 +9,6 @@
 //! cell the layout gave them. The cell after a wide glyph is left as the
 //! pane's base fill made it, as before.
 
-use std::cell::RefCell;
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
@@ -28,7 +26,7 @@ use strop_engine::editor::prepare::NUMBER_GAP;
 /// `(end byte, style)`. Kept between frames, so a steady frame allocates
 /// nothing for it.
 #[derive(Default)]
-pub(super) struct Scratch {
+pub struct Scratch {
     pub text: String,
     pub runs: Vec<(usize, Style)>,
 }
@@ -57,15 +55,6 @@ impl Scratch {
             .get(*run)
             .map_or_else(Style::default, |(_, style)| *style)
     }
-}
-
-thread_local! {
-    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::default());
-}
-
-/// Run `paint` with the thread's row scratch.
-pub(super) fn with_scratch<T>(paint: impl FnOnce(&mut Scratch) -> T) -> T {
-    SCRATCH.with_borrow_mut(paint)
 }
 
 /// One pane row being written.

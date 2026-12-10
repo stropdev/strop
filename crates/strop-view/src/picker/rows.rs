@@ -75,7 +75,19 @@ pub(super) fn render_results(
         // card with a nonzero count
         let noun = match picker.kind {
             strop_picker::Kind::Search => "matches".to_string(),
-            _ => format!("{} match", picker.kind.title().trim()),
+            strop_picker::Kind::Jumps
+            | strop_picker::Kind::Symbols
+            | strop_picker::Kind::WorkspaceSymbols
+            | strop_picker::Kind::Files
+            | strop_picker::Kind::Buffers
+            | strop_picker::Kind::Diagnostics
+            | strop_picker::Kind::Locations
+            | strop_picker::Kind::RemoteHosts
+            | strop_picker::Kind::RemoteAddress
+            | strop_picker::Kind::Actions
+            | strop_picker::Kind::TabSize
+            | strop_picker::Kind::Theme
+            | strop_picker::Kind::Branches => format!("{} match", picker.kind.title().trim()),
         };
         lines.push(Line::from(Span::styled(
             format!(" No {noun} “{}”", picker.input.text()),
@@ -150,9 +162,29 @@ pub(super) fn render_results(
                 strop_picker::Payload::ThemeChoice(id) => {
                     theme_row(t, *id, match_cols, area.width, active)
                 }
-                _ => generic_row(t, item, match_cols, area.width, active),
+                strop_picker::Payload::File(_)
+                | strop_picker::Payload::Buffer(_)
+                | strop_picker::Payload::Grep { .. }
+                | strop_picker::Payload::Symbol { .. }
+                | strop_picker::Payload::Remote { .. }
+                | strop_picker::Payload::WorkspaceRoot(_)
+                | strop_picker::Payload::RemoteDirectory(_)
+                | strop_picker::Payload::RemoteConnect
+                | strop_picker::Payload::Action(_)
+                | strop_picker::Payload::Jump { .. }
+                | strop_picker::Payload::IndentChoice(_)
+                | strop_picker::Payload::ProjectStatus(_)
+                | strop_picker::Payload::Branch(_) => {
+                    generic_row(t, item, match_cols, area.width, active)
+                }
             },
-            _ => generic_row(t, item, match_cols, area.width, active),
+            strop_picker::Kind::Jumps
+            | strop_picker::Kind::Search
+            | strop_picker::Kind::RemoteHosts
+            | strop_picker::Kind::RemoteAddress
+            | strop_picker::Kind::Actions
+            | strop_picker::Kind::TabSize
+            | strop_picker::Kind::Branches => generic_row(t, item, match_cols, area.width, active),
         });
     }
     lines.truncate(height);
@@ -332,7 +364,19 @@ fn symbol_fields(item: &strop_picker::Item) -> (String, String, String) {
     let location = match &item.payload {
         // A project status row's right-edge field is its reason.
         strop_picker::Payload::ProjectStatus(_) => tail.trim().to_string(),
-        _ => item
+        strop_picker::Payload::File(_)
+        | strop_picker::Payload::Buffer(_)
+        | strop_picker::Payload::Grep { .. }
+        | strop_picker::Payload::Symbol { .. }
+        | strop_picker::Payload::Remote { .. }
+        | strop_picker::Payload::WorkspaceRoot(_)
+        | strop_picker::Payload::RemoteDirectory(_)
+        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::Action(_)
+        | strop_picker::Payload::Jump { .. }
+        | strop_picker::Payload::IndentChoice(_)
+        | strop_picker::Payload::ThemeChoice(_)
+        | strop_picker::Payload::Branch(_) => item
             .facts()
             .line
             .map_or_else(String::new, |line| format!(":{line}")),
@@ -503,7 +547,18 @@ fn diagnostic_row(
             *line,
             item.text.clone(),
         ),
-        _ => return generic_row(t, item, &[], width, active),
+        strop_picker::Payload::File(_)
+        | strop_picker::Payload::Buffer(_)
+        | strop_picker::Payload::Symbol { .. }
+        | strop_picker::Payload::WorkspaceRoot(_)
+        | strop_picker::Payload::RemoteDirectory(_)
+        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::Action(_)
+        | strop_picker::Payload::Jump { .. }
+        | strop_picker::Payload::IndentChoice(_)
+        | strop_picker::Payload::ThemeChoice(_)
+        | strop_picker::Payload::ProjectStatus(_)
+        | strop_picker::Payload::Branch(_) => return generic_row(t, item, &[], width, active),
     };
     let severity = item
         .text
@@ -606,7 +661,16 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
                 + 1
                 + digits(*line)
         }
-        _ => 0,
+        Payload::Buffer(_)
+        | Payload::Symbol { .. }
+        | Payload::WorkspaceRoot(_)
+        | Payload::RemoteDirectory(_)
+        | Payload::RemoteConnect
+        | Payload::Action(_)
+        | Payload::IndentChoice(_)
+        | Payload::ThemeChoice(_)
+        | Payload::ProjectStatus(_)
+        | Payload::Branch(_) => 0,
     }
 }
 

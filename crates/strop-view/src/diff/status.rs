@@ -24,7 +24,14 @@ fn section_of(view: &StatusView, line: usize) -> Option<strop_git::Section> {
         .rev()
         .find_map(|row| match row {
             StatusRow::Section(section) => Some(*section),
-            _ => None,
+            StatusRow::Head
+            | StatusRow::Tracking
+            | StatusRow::Blank
+            | StatusRow::Clean
+            | StatusRow::File(_)
+            | StatusRow::Note(_)
+            | StatusRow::HunkHeader { .. }
+            | StatusRow::Line { .. } => None,
         })
 }
 

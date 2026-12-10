@@ -48,7 +48,20 @@ pub(super) fn location_row(
             *line,
             "",
         ),
-        _ => return generic_row(t, item, match_cols, width, active),
+        strop_picker::Payload::File(_)
+        | strop_picker::Payload::Buffer(_)
+        | strop_picker::Payload::Symbol { .. }
+        | strop_picker::Payload::WorkspaceRoot(_)
+        | strop_picker::Payload::RemoteDirectory(_)
+        | strop_picker::Payload::RemoteConnect
+        | strop_picker::Payload::Action(_)
+        | strop_picker::Payload::Jump { .. }
+        | strop_picker::Payload::IndentChoice(_)
+        | strop_picker::Payload::ThemeChoice(_)
+        | strop_picker::Payload::ProjectStatus(_)
+        | strop_picker::Payload::Branch(_) => {
+            return generic_row(t, item, match_cols, width, active)
+        }
     };
     let number = format!(":{line}");
     let budget = usize::from(width).saturating_sub(2);

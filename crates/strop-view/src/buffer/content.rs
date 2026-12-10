@@ -118,7 +118,9 @@ pub(super) fn paint_content(
             if a < i + grapheme.len() && i < b {
                 let bg = match line.origin {
                     strop_git::LineOrigin::Addition => t.diff_add_strong_bg,
-                    _ => t.diff_del_strong_bg,
+                    strop_git::LineOrigin::Deletion | strop_git::LineOrigin::Context => {
+                        t.diff_del_strong_bg
+                    }
                 };
                 cell = cell.bg(bg).add_modifier(Modifier::BOLD);
             }

@@ -155,6 +155,7 @@ struct Drive {
     sender: EventSender,
     /// A full repaint the engine asked for and no frame has honoured yet.
     repaint: bool,
+    painter: strop_view::Painter,
 }
 
 impl Drive {
@@ -169,6 +170,7 @@ impl Drive {
             delivery: Delivery::ReducerOnly,
             sender: tx,
             repaint: false,
+            painter: strop_view::Painter::new(),
         };
         drive.draw()?;
         Ok(drive)
@@ -220,7 +222,7 @@ impl Drive {
                 self.terminal.clear()?;
             }
             self.terminal.draw(|frame| {
-                crate::frame_capture::draw(&mut self.editor, frame, false);
+                crate::frame_capture::draw(&mut self.editor, &mut self.painter, frame, false);
             })?;
         }
         Ok(())

@@ -137,7 +137,13 @@ pub(super) fn for_picker(
             },
             ESC_CLOSE,
         ],
-        _ => {
+        Kind::Jumps
+        | Kind::Symbols
+        | Kind::WorkspaceSymbols
+        | Kind::Files
+        | Kind::Buffers
+        | Kind::Actions
+        | Kind::TabSize => {
             let mut hints = vec![
                 ENTER_OPEN,
                 Hint {

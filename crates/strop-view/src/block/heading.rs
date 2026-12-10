@@ -132,7 +132,12 @@ pub(crate) fn layout(sizes: &Sizes, cells: usize) -> Grants {
                 let name = sizes[Part::Name as usize];
                 name.want != 0 && granted[Part::Name as usize] == name.want
             }
-            _ => true,
+            Part::Gutter
+            | Part::Name
+            | Part::Marks
+            | Part::Authority
+            | Part::Fact
+            | Part::Leader => true,
         };
         if !served || spare < size.floor {
             continue;

@@ -280,7 +280,19 @@ pub(crate) fn render_picker(
         p.rows.get(p.selected).and_then(|row| {
             p.items.get(row.item).and_then(|item| match &item.payload {
                 strop_picker::Payload::ThemeChoice(id) => Some(*id),
-                _ => None,
+                strop_picker::Payload::File(_)
+                | strop_picker::Payload::Buffer(_)
+                | strop_picker::Payload::Grep { .. }
+                | strop_picker::Payload::Symbol { .. }
+                | strop_picker::Payload::Remote { .. }
+                | strop_picker::Payload::WorkspaceRoot(_)
+                | strop_picker::Payload::RemoteDirectory(_)
+                | strop_picker::Payload::RemoteConnect
+                | strop_picker::Payload::Action(_)
+                | strop_picker::Payload::Jump { .. }
+                | strop_picker::Payload::IndentChoice(_)
+                | strop_picker::Payload::ProjectStatus(_)
+                | strop_picker::Payload::Branch(_) => None,
             })
         })
     } else {

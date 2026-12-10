@@ -91,7 +91,11 @@ pub(super) fn row(
         EntryKind::Directory => t.accent,
         EntryKind::SymbolicLink => t.syn.function,
         EntryKind::Unknown => t.muted,
-        _ => t.text,
+        EntryKind::File
+        | EntryKind::Fifo
+        | EntryKind::Socket
+        | EntryKind::BlockDevice
+        | EntryKind::CharacterDevice => t.text,
     };
     let style = if focused || kind == EntryKind::Directory {
         Style::default().fg(color).add_modifier(Modifier::BOLD)

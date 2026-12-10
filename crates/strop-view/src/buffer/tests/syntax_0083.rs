@@ -104,7 +104,7 @@ fn picker_previews_highlight_through_preparation() {
                 ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
             terminal
                 .draw(|frame| {
-                    crate::draw(editor, frame);
+                    crate::paint(editor, frame);
                 })
                 .unwrap();
             let buffer = terminal.backend().buffer();

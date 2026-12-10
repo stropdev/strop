@@ -22,7 +22,9 @@ pub fn render_frame(
     record_action: bool,
 ) -> std::io::Result<Terminal<TestBackend>> {
     let mut terminal = Terminal::new(TestBackend::new(cols, rows))?;
-    terminal.draw(|frame| crate::frame_capture::draw(editor, frame, record_action))?;
+    let mut painter = strop_view::Painter::new();
+    terminal
+        .draw(|frame| crate::frame_capture::draw(editor, &mut painter, frame, record_action))?;
     editor.tape().healthy()?;
     Ok(terminal)
 }

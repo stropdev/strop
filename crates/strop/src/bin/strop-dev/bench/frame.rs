@@ -106,13 +106,13 @@ impl Live {
     }
 
     fn frame(&mut self) -> io::Result<()> {
-        let editor = &mut self.drive.editor;
+        let (editor, painter) = (&mut self.drive.editor, &mut self.drive.painter);
         present::present(
             &mut self.terminal,
             SetCursorStyle::SteadyBlock,
             &mut self.sent,
             false,
-            |frame| crate::frame_capture::draw(editor, frame, false),
+            |frame| crate::frame_capture::draw(editor, painter, frame, false),
         )
     }
 

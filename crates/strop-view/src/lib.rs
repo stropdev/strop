@@ -16,6 +16,8 @@ use ratatui::Frame;
 use strop_engine::editor::{self, Editor, Mode};
 use strop_engine::keymap;
 
+use buffer::paint::Scratch;
+
 mod blame_card;
 mod block;
 #[cfg(test)]
@@ -31,8 +33,6 @@ mod echo;
 mod echo_tests;
 mod field;
 pub(crate) mod file_name;
-#[cfg(test)]
-mod frame_alloc_tests;
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]
@@ -111,7 +111,11 @@ pub(crate) fn from_cells(cells: strop_engine::editor::prepare::CellRect) -> Rect
 /// boundary (`frame_capture::draw`, or the test `paint` helper) runs it
 /// before this function. Paint may update its own frontend caches (the
 /// ratatui cell buffer), never engine authority.
-pub(crate) fn render(editor: &Editor, frame: &mut Frame) -> Option<(u16, u16)> {
+pub(crate) fn render(
+    editor: &Editor,
+    scratch: &mut Scratch,
+    frame: &mut Frame,
+) -> Option<(u16, u16)> {
     let mut cursor = None;
     let area = frame.area();
     if editor.panes().is_empty() {
@@ -141,7 +145,7 @@ pub(crate) fn render(editor: &Editor, frame: &mut Frame) -> Option<(u16, u16)> {
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
-        buffer::render_panes(editor, &t, frame, area, &mut cursor);
+        buffer::render_panes(editor, &t, scratch, frame, area, &mut cursor);
         tabline::render(editor, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
@@ -186,20 +190,42 @@ fn covers(a: Rect, b: Rect) -> bool {
 /// The frame boundary: the admitted preparation for this frame's geometry,
 /// then the readonly paint. Returns where the caret goes, if anywhere; the
 /// frame's own cursor is set to it too.
-pub fn draw(editor: &mut Editor, frame: &mut Frame) -> Option<(u16, u16)> {
+pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Option<(u16, u16)> {
     let area = frame.area();
     editor.prepare_view(strop_engine::editor::prepare::ViewGeometry {
         columns: area.width,
         rows: area.height,
     });
-    render(editor, frame)
+    render(editor, &mut painter.scratch, frame)
+}
+
+/// What the painter keeps between frames, so a steady frame allocates
+/// nothing for it: the row scratch text. One per presentation.
+#[derive(Default)]
+pub struct Painter {
+    scratch: Scratch,
+}
+
+impl Painter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Paint the buffer panes alone, as [`draw`] does inside a frame (what
+    /// the allocation ceiling of a steady frame measures separately).
+    pub fn paint_panes(&mut self, editor: &Editor, frame: &mut Frame) {
+        let area = frame.area();
+        let t = Tokens::new(editor.theme());
+        buffer::render_panes(editor, &t, &mut self.scratch, frame, area, &mut None);
+    }
 }
 
 /// The frame as text, one line per row: what a test or a benchmark looks at.
 pub fn frame_string(editor: &mut Editor, cols: u16, rows: u16) -> std::io::Result<String> {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(cols, rows))?;
+    let mut painter = Painter::new();
     terminal.draw(|frame| {
-        draw(editor, frame);
+        draw(editor, &mut painter, frame);
     })?;
     Ok(grid_text(terminal.backend().buffer(), rows))
 }
@@ -235,7 +261,7 @@ pub fn row_symbols(buffer: &ratatui::buffer::Buffer, row: u16) -> impl Iterator<
 /// `draw` for tests that only look at the cells.
 #[cfg(test)]
 pub(crate) fn paint(editor: &mut Editor, frame: &mut Frame) {
-    draw(editor, frame);
+    draw(editor, &mut Painter::new(), frame);
 }
 
 /// Where the caret goes: the last painter to ask wins, so a picker's field

@@ -48,6 +48,7 @@ impl Seen {
 struct Driver<'a> {
     editor: &'a mut Editor,
     terminal: Terminal<TestBackend>,
+    painter: strop_view::Painter,
     frontend: frontend::Driver,
     seen: Seen,
 }
@@ -95,8 +96,9 @@ impl Driver<'_> {
             if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal
-                .draw(|frame| crate::frame_capture::draw(self.editor, frame, true))?;
+            self.terminal.draw(|frame| {
+                crate::frame_capture::draw(self.editor, &mut self.painter, frame, true)
+            })?;
         }
         self.editor.tape().healthy()
     }
@@ -203,6 +205,7 @@ pub fn run_script(
     let mut driver = Driver {
         editor,
         terminal: Terminal::new(TestBackend::new(cols, rows))?,
+        painter: strop_view::Painter::new(),
         frontend: frontend::Driver::new(events, None),
         seen: Seen::default(),
     };

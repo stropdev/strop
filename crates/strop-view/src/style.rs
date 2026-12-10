@@ -236,14 +236,12 @@ impl Tokens {
 
     /// Pull a colour toward the base for the picker's dimmed backdrop.
     pub(crate) fn dim(&self, c: Color) -> Color {
-        match c {
-            Color::Rgb(r, g, b) => {
-                let base = self.base_rgb;
-                let m = |a: u8, b: u8| (u16::from(a) * 45 / 100 + u16::from(b) * 55 / 100) as u8;
-                Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
-            }
-            other => other,
-        }
+        let Color::Rgb(r, g, b) = c else {
+            return c;
+        };
+        let base = self.base_rgb;
+        let m = |a: u8, b: u8| (u16::from(a) * 45 / 100 + u16::from(b) * 55 / 100) as u8;
+        Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
     }
 }
 

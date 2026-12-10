@@ -59,7 +59,7 @@ fn frame(editor: &mut Editor, width: u16, height: u16) -> Grid {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| {
-            crate::draw(editor, frame);
+            crate::paint(editor, frame);
         })
         .unwrap();
     terminal.backend().buffer().clone()

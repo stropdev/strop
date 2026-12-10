@@ -7,12 +7,115 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
+use std::path::Path;
+
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
-use strop_engine::editor::test_support::git::{pump, pump_ready, settle_dives, settle_work};
+use strop_engine::editor::test_support::git::{
+    editor_in, pump, pump_ready, settle_dives, settle_work,
+};
+use strop_engine::editor::Editor;
+use strop_view::Painter;
 
-use super::golden_block_tests::history;
-use crate::editor::Editor;
+const LONG_PATH: &str =
+    "crates/strop-engine/src/editor/collections/tests/a_very_long_module_name_for_projection.rs";
+
+const LONG_SUBJECT: &str = "rename the doc, change the logo, add a token, and say in one long subject line why every surface is a block now";
+
+/// `git` with a fixed author, committer and clock: the shas never move.
+fn git(root: &Path, args: &[&str], day: u32) {
+    let date = format!("2026-11-{day:02}T12:00:00Z");
+    let done = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env("GIT_AUTHOR_NAME", "Ada Example")
+        .env("GIT_AUTHOR_EMAIL", "ada@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Ada Example")
+        .env("GIT_COMMITTER_EMAIL", "ada@example.invalid")
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_DATE", &date)
+        .output()
+        .unwrap();
+    assert!(
+        done.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+}
+
+fn source(lines: usize, change: impl Fn(usize) -> Option<String>) -> String {
+    (1..=lines)
+        .map(|n| change(n).unwrap_or_else(|| format!("    let value_{n} = compute({n});\n")))
+        .collect()
+}
+
+/// base → a branch of two commits merged back over a main commit → one
+/// commit that changes `src/lib.rs` in two places, changes a binary file
+/// and adds a file with a 90-cell path, under a 111-cell subject.
+fn history() -> (tempfile::TempDir, Editor) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git(root, &["init", "-q", "-b", "main"], 1);
+    git(root, &["config", "commit.gpgsign", "false"], 1);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), source(60, |_| None)).unwrap();
+    std::fs::write(root.join("notes.md"), "# notes\n").unwrap();
+    std::fs::write(root.join("logo.bin"), [0u8, 1, 2, 3, 0, 255]).unwrap();
+    git(root, &["add", "."], 1);
+    git(
+        root,
+        &["commit", "-qm", "base: the first commit of the project"],
+        1,
+    );
+    git(root, &["checkout", "-qb", "feature/surfaces"], 2);
+    std::fs::write(root.join("notes.md"), "# notes\n\none token\n").unwrap();
+    git(root, &["commit", "-qam", "layout: one token"], 2);
+    std::fs::write(
+        root.join("notes.md"),
+        "# notes\n\none token\nthree places\n",
+    )
+    .unwrap();
+    git(
+        root,
+        &[
+            "commit",
+            "-qam",
+            "surfaces: parse tokens in three places with care",
+        ],
+        3,
+    );
+    git(root, &["checkout", "-q", "main"], 4);
+    std::fs::write(root.join("README.md"), "# strop\n").unwrap();
+    git(root, &["add", "README.md"], 4);
+    git(root, &["commit", "-qm", "notes: main moved on"], 4);
+    git(
+        root,
+        &[
+            "merge",
+            "-q",
+            "--no-ff",
+            "feature/surfaces",
+            "-m",
+            "Merge branch 'feature/surfaces'",
+        ],
+        5,
+    );
+    let changed = source(61, |n| match n {
+        2 => Some("    let second = compute(2);\n".into()),
+        59 => Some("    let token_59 = parse_token(input, 59);\n".into()),
+        61 => Some("    let token_61 = parse_token(input, 61);\n".into()),
+        _ => None,
+    });
+    std::fs::write(root.join("src/lib.rs"), changed).unwrap();
+    std::fs::write(root.join("logo.bin"), [0u8, 9, 9, 9, 0, 255, 7]).unwrap();
+    let long = root.join(LONG_PATH);
+    std::fs::create_dir_all(long.parent().unwrap()).unwrap();
+    std::fs::write(&long, "// projection updates\n").unwrap();
+    git(root, &["add", "."], 6);
+    git(root, &["commit", "-qm", LONG_SUBJECT], 6);
+    let editor = editor_in(root, "src/lib.rs");
+    (dir, editor)
+}
 
 thread_local! {
     static CALLS: Cell<u64> = const { Cell::new(0) };
@@ -78,11 +181,20 @@ struct Counts {
 
 fn steady(editor: &mut Editor) -> Counts {
     let mut terminal = Terminal::new(TestBackend::new(COLUMNS, ROWS)).unwrap();
+    let mut painter = Painter::new();
     for _ in 0..2 {
-        terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+        terminal
+            .draw(|frame| {
+                strop_view::draw(editor, &mut painter, frame);
+            })
+            .unwrap();
     }
     let frame = allocations(|| {
-        terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+        terminal
+            .draw(|frame| {
+                strop_view::draw(editor, &mut painter, frame);
+            })
+            .unwrap();
     });
     let mut panes = 0;
     terminal
@@ -92,10 +204,7 @@ fn steady(editor: &mut Editor) -> Counts {
                 columns: area.width,
                 rows: area.height,
             });
-            let t = crate::Tokens::new(editor.theme());
-            panes = allocations(|| {
-                super::buffer::render_panes(editor, &t, frame, area, &mut None);
-            });
+            panes = allocations(|| painter.paint_panes(editor, frame));
         })
         .unwrap();
     Counts { panes, frame }

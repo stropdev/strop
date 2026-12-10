@@ -80,7 +80,12 @@ fn color_code(color: ratatui::style::Color) -> u32 {
 /// paint through the readonly query. Recording order is load-bearing for
 /// native-free replay: the Frame action precedes the work requests
 /// preparation admits, matching replay's consumption order.
-pub fn draw(editor: &mut Editor, frame: &mut Frame, record_action: bool) {
+pub fn draw(
+    editor: &mut Editor,
+    painter: &mut strop_view::Painter,
+    frame: &mut Frame,
+    record_action: bool,
+) {
     let started = enabled().then(Instant::now);
     let area = frame.area();
     if record_action && !editor.tape().is_replay() {
@@ -93,7 +98,7 @@ pub fn draw(editor: &mut Editor, frame: &mut Frame, record_action: bool) {
             editor.note_tape_divergence(error);
         }
     }
-    let cursor = strop_view::draw(editor, frame);
+    let cursor = strop_view::draw(editor, painter, frame);
     CURSOR.with(|slot| slot.set(cursor));
     let grid = frame.buffer_mut();
     if let Some(started) = started {

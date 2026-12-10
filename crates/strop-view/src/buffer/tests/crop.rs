@@ -74,7 +74,16 @@ fn document(rng: &mut Seeded) -> String {
 fn paint(editor: &Editor, t: &Tokens, view: &PaneView, width: u16, height: u16) -> Grid {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
-        .draw(|frame| render_pane(editor, t, frame, Rect::new(0, 0, width, height), view))
+        .draw(|frame| {
+            render_pane(
+                editor,
+                t,
+                &mut Default::default(),
+                frame,
+                Rect::new(0, 0, width, height),
+                view,
+            )
+        })
         .unwrap();
     terminal.backend().buffer().clone()
 }

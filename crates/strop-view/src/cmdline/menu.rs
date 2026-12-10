@@ -37,7 +37,7 @@ impl Columns {
             name: widest(|row| width(row.label())).max(4),
             abbrev: match kind {
                 MenuKind::Commands | MenuKind::Buffers => widest(|row| width(row.abbrev())),
-                _ => 0,
+                MenuKind::Paths | MenuKind::Words | MenuKind::Themes | MenuKind::Topics => 0,
             },
             doc: widest(|row| width(row.doc())),
             key: widest(|row| row.key().map_or(0, width)),

@@ -32,6 +32,7 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let mut writer = Writer::start()?;
     let reader = Reader::start(transport, input_tx.into_requests(), clipboard.clone())?;
     let mut frames = Frames::default();
+    let mut painter = strop_view::Painter::new();
     let mut host = editor.host_outputs();
     // a repaint the engine asked for between two turns
     let mut owed_repaint = false;
@@ -71,7 +72,10 @@ pub(crate) fn run(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 if full {
                     terminal.clear()?;
                 }
-                frames.offer(paint(&mut editor, &mut terminal, &host)?, full);
+                frames.offer(
+                    paint(&mut editor, &mut painter, &mut terminal, &host)?,
+                    full,
+                );
                 driver.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
@@ -113,10 +117,11 @@ fn publish_copy(editor: &mut Editor, writer: &mut Writer, text: String) -> io::R
 
 fn paint(
     editor: &mut Editor,
+    painter: &mut strop_view::Painter,
     terminal: &mut Terminal<TestBackend>,
     host: &HostOutputs,
 ) -> io::Result<Grid> {
-    let drawn = terminal.draw(|frame| frame_capture::draw(editor, frame, true))?;
+    let drawn = terminal.draw(|frame| frame_capture::draw(editor, painter, frame, true))?;
     editor.tape().healthy()?;
     let view = editor.prepared_view();
     let pane = view

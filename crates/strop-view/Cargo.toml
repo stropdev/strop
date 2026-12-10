@@ -30,5 +30,5 @@ vt100 = "0.15"
 
 # Tier and layer checked by `cargo tauten check`.
 [package.metadata.tauten]
-tier = "edge"
+tier = "core"
 layer = "view"

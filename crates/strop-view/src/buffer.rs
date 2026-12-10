@@ -39,6 +39,7 @@ mod directory;
 pub(crate) mod paint;
 mod rows;
 mod scrollbar;
+use paint::Scratch;
 use rows::render_pane;
 
 /// One pane's view of a buffer. `overlays` is false for inactive panes:
@@ -58,6 +59,7 @@ pub(crate) struct PaneView {
 pub(crate) fn render_panes(
     editor: &Editor,
     t: &Tokens,
+    scratch: &mut Scratch,
     frame: &mut Frame,
     area: Rect,
     cursor: &mut Option<(u16, u16)>,
@@ -73,7 +75,7 @@ pub(crate) fn render_panes(
         let w = usize::from(rect.width);
         let h = usize::from(rect.height);
         if n > 1 && h > 0 && w > 0 {
-            chrome::render_title_rule(editor, t, frame, rect, i, window.doc, active);
+            chrome::render_title_rule(editor, t, scratch, frame, rect, i, window.doc, active);
         }
         let pane = &editor.panes()[i];
         let view = PaneView {
@@ -93,7 +95,7 @@ pub(crate) fn render_panes(
                 super::terminal::render(editor, t, frame, text_rect, view.doc, active, cursor);
                 scrollbar::terminal(editor, t, frame, rect, view.doc);
             } else {
-                render_pane(editor, t, frame, text_rect, &view);
+                render_pane(editor, t, scratch, frame, text_rect, &view);
                 scrollbar::render(editor, t, frame, rect, &view);
                 if active {
                     render_extra_cursors(editor, t, frame, text_rect, &view);

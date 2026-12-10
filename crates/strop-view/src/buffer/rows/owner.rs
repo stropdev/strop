@@ -197,7 +197,7 @@ impl<'a> Owner<'a> {
         match self {
             Owner::Directory(_) => true,
             Owner::Help(_) => false,
-            _ => cursor,
+            Owner::File { .. } | Owner::Review(_) | Owner::Block(_) => cursor,
         }
     }
 }
@@ -232,7 +232,7 @@ fn review_inks(t: &Tokens, row: ReviewRow) -> (Option<Color>, Option<Color>) {
             diff_line::origin_bg(t, LineOrigin::Addition),
         ),
         ReviewRow::Warning => (Some(t.warning), None),
-        _ => (None, None),
+        ReviewRow::Context => (None, None),
     }
 }
 

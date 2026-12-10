@@ -92,7 +92,20 @@ const fn owner(part: Part) -> Option<Part> {
     match part {
         Part::Namespace | Part::Dir => Some(Part::Name),
         Part::SlotPad => Some(Part::Spec),
-        _ => None,
+        Part::Chip
+        | Part::Rec
+        | Part::Git
+        | Part::Name
+        | Part::Scope
+        | Part::Spec
+        | Part::Attention
+        | Part::Hints
+        | Part::Services
+        | Part::Diag
+        | Part::Indent
+        | Part::Search
+        | Part::Percent
+        | Part::Position => None,
     }
 }
 

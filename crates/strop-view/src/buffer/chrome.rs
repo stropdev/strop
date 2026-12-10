@@ -13,7 +13,7 @@ use strop_engine::editor::prepare::PreparedView;
 
 use std::fmt::Write as _;
 
-use super::paint::{with_scratch, RowPainter, Scratch};
+use super::paint::{RowPainter, Scratch};
 use crate::editor::Editor;
 use crate::style::Tokens;
 
@@ -22,9 +22,14 @@ use crate::style::Tokens;
 /// document-aware projection — local paths workspace-relative, outside
 /// paths absolute, remote resources keeping their authority;
 /// never the active-document modeline projection for an inactive pane.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one title rule takes the editor, the style table, the scratch, the frame and the pane's identity; they are not one thing to group"
+)]
 pub(super) fn render_title_rule(
     editor: &Editor,
     t: &Tokens,
+    scratch: &mut Scratch,
     frame: &mut Frame,
     rect: Rect,
     index: usize,
@@ -109,7 +114,7 @@ pub(super) fn render_title_rule(
     };
     let grid = frame.buffer_mut();
     grid.set_style(row, Style::default().bg(t.base));
-    with_scratch(|scratch| {
+    {
         // the title's runs, and the cells they take as spans would
         let mut used = 0;
         let mut run = |scratch: &mut Scratch, text: std::fmt::Arguments<'_>, style: Style| {
@@ -147,7 +152,7 @@ pub(super) fn render_title_rule(
             scratch.runs.push((scratch.text.len(), border));
         }
         RowPainter::new(grid, row, 0).fixed(scratch, w, document.indent.tab.max(1));
-    });
+    };
 }
 
 /// A static flag's cells.
