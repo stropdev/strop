@@ -1625,6 +1625,240 @@ def generation.index_for_len (len : Std.Usize) : Result (Option Std.U32) := do
   else let i1 ← lift (UScalar.cast .U32 len)
        ok (some i1)
 
+/-- [strop_kernel::history::depth]: loop body 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 34:4-37:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.depth_loop.body
+  (parent : Slice Std.Usize) (node : Std.Usize) (steps : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  if node != 0#usize
+  then
+    let i := Slice.len parent
+    if node < i
+    then
+      let i1 := Slice.len parent
+      if steps < i1
+      then
+        let node1 ← Slice.index_usize parent node
+        let steps1 ← steps + 1#usize
+        ok (cont (node1, steps1))
+      else ok (done steps)
+    else ok (done steps)
+  else ok (done steps)
+
+/-- [strop_kernel::history::depth]: loop 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 34:4-37:5
+    Visibility: public -/
+@[rust_loop]
+def history.depth_loop
+  (parent : Slice Std.Usize) (node : Std.Usize) (steps : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (node1, steps1) => history.depth_loop.body parent node1 steps1)
+    (node, steps)
+
+/-- [strop_kernel::history::depth]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 31:0-39:1
+    Visibility: public -/
+@[reducible]
+def history.depth
+  (parent : Slice Std.Usize) («at» : Std.Usize) : Result Std.Usize := do
+  history.depth_loop parent «at» 0#usize
+
+/-- [strop_kernel::history::plan]: loop body 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 60:4-77:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.plan_loop.body
+  (parent : Slice Std.Usize) (ups : Slice Std.Usize) (downs : Slice Std.Usize)
+  (left : Std.Usize) (right : Std.Usize) (fuel : Std.Usize) (low : Std.Usize)
+  (high : Std.Usize) (u : Std.Usize) (d : Std.Usize) :
+  Result (ControlFlow ((Slice Std.Usize) × (Slice Std.Usize) × Std.Usize ×
+    Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize)
+    ((Slice Std.Usize) × (Slice Std.Usize) × Std.Usize × Std.Usize))
+  := do
+  if low != high
+  then
+    if fuel > 0#usize
+    then
+      let i := Slice.len parent
+      if low < i
+      then
+        let i1 := Slice.len parent
+        if high < i1
+        then
+          let (ups1, downs1, left1, right1, low1, high1, u1, d1) ←
+            if left >= right
+            then
+              do
+              let i2 := Slice.len ups
+              let ups2 ← if u < i2
+                           then Slice.update ups u low
+                           else ok ups
+              let u2 ← u + 1#usize
+              let low2 ← Slice.index_usize parent low
+              let left2 ← lift (core.num.Usize.saturating_sub left 1#usize)
+              ok (ups2, downs, left2, right, low2, high, u2, d)
+            else
+              do
+              let i2 := Slice.len downs
+              let downs2 ←
+                if d < i2
+                then Slice.update downs d high
+                else ok downs
+              let d2 ← d + 1#usize
+              let high2 ← Slice.index_usize parent high
+              let right2 ← lift (core.num.Usize.saturating_sub right 1#usize)
+              ok (ups, downs2, left, right2, low, high2, u, d2)
+          let fuel1 ← fuel - 1#usize
+          ok (cont (ups1, downs1, left1, right1, fuel1, low1, high1, u1, d1))
+        else ok (done (ups, downs, u, d))
+      else ok (done (ups, downs, u, d))
+    else ok (done (ups, downs, u, d))
+  else ok (done (ups, downs, u, d))
+
+/-- [strop_kernel::history::plan]: loop 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 60:4-77:5
+    Visibility: public -/
+@[rust_loop]
+def history.plan_loop
+  (parent : Slice Std.Usize) (ups : Slice Std.Usize) (downs : Slice Std.Usize)
+  (left : Std.Usize) (right : Std.Usize) (fuel : Std.Usize) (low : Std.Usize)
+  (high : Std.Usize) (u : Std.Usize) (d : Std.Usize) :
+  Result ((Slice Std.Usize) × (Slice Std.Usize) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (ups1, downs1, left1, right1, fuel1, low1, high1, u1, d1) =>
+      history.plan_loop.body parent ups1 downs1 left1 right1 fuel1 low1 high1
+      u1 d1)
+    (ups, downs, left, right, fuel, low, high, u, d)
+
+/-- [strop_kernel::history::plan]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 46:0-79:1
+    Visibility: public -/
+def history.plan
+  (parent : Slice Std.Usize) («from» : Std.Usize) («to» : Std.Usize)
+  (ups : Slice Std.Usize) (downs : Slice Std.Usize) :
+  Result ((Std.Usize × Std.Usize) × (Slice Std.Usize) × (Slice Std.Usize))
+  := do
+  let left ← history.depth parent «from»
+  let right ← history.depth parent «to»
+  let fuel ← lift (core.num.Usize.saturating_add left right)
+  let (ups1, downs1, u, d) ←
+    history.plan_loop parent ups downs left right fuel «from» «to» 0#usize
+      0#usize
+  ok ((u, d), ups1, downs1)
+
+/-- [strop_kernel::history::links]: loop body 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 97:4-109:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.links_loop0.body
+  (parent : Slice Std.Usize) (ups : Slice Std.Usize)
+  (out : Slice (Std.Usize × Std.Usize)) (n : Std.Usize) (k : Std.Usize)
+  (fork : Std.Usize) :
+  Result (ControlFlow ((Slice (Std.Usize × Std.Usize)) × Std.Usize ×
+    Std.Usize × Std.Usize) ((Slice (Std.Usize × Std.Usize)) × Std.Usize ×
+    Std.Usize))
+  := do
+  let i := Slice.len ups
+  if k < i
+  then
+    let node ← Slice.index_usize ups k
+    let i1 := Slice.len parent
+    let (out1, n1) ←
+      if node < i1
+      then
+        let i2 := Slice.len out
+        if n < i2
+        then
+          do
+          let i3 ← Slice.index_usize parent node
+          let s ← Slice.update out n (i3, node)
+          let n2 ← n + 1#usize
+          ok (s, n2)
+        else ok (out, n)
+      else ok (out, n)
+    let i2 := Slice.len parent
+    let fork1 ← if node < i2
+                  then Slice.index_usize parent node
+                  else ok fork
+    let k1 ← k + 1#usize
+    ok (cont (out1, n1, k1, fork1))
+  else ok (done (out, n, fork))
+
+/-- [strop_kernel::history::links]: loop 0:
+    Source: 'crates/strop-kernel/src/history.rs', lines 97:4-109:5
+    Visibility: public -/
+@[rust_loop]
+def history.links_loop0
+  (parent : Slice Std.Usize) (ups : Slice Std.Usize)
+  (out : Slice (Std.Usize × Std.Usize)) (n : Std.Usize) (k : Std.Usize)
+  (fork : Std.Usize) :
+  Result ((Slice (Std.Usize × Std.Usize)) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (out1, n1, k1, fork1) => history.links_loop0.body parent ups out1 n1
+      k1 fork1)
+    (out, n, k, fork)
+
+/-- [strop_kernel::history::links]: loop body 1:
+    Source: 'crates/strop-kernel/src/history.rs', lines 112:4-119:5
+    Visibility: public -/
+@[rust_loop_body]
+def history.links_loop1.body
+  (downs : Slice Std.Usize) (out : Slice (Std.Usize × Std.Usize))
+  (n : Std.Usize) (k : Std.Usize) (above : Std.Usize) :
+  Result (ControlFlow ((Slice (Std.Usize × Std.Usize)) × Std.Usize ×
+    Std.Usize × Std.Usize) (Std.Usize × (Slice (Std.Usize × Std.Usize))))
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let i := Slice.len out
+    let (out1, n1) ←
+      if n < i
+      then
+        do
+        let i1 ← Slice.index_usize downs k1
+        let s ← Slice.update out n (above, i1)
+        let n2 ← n + 1#usize
+        ok (s, n2)
+      else ok (out, n)
+    let above1 ← Slice.index_usize downs k1
+    ok (cont (out1, n1, k1, above1))
+  else ok (done (n, out))
+
+/-- [strop_kernel::history::links]: loop 1:
+    Source: 'crates/strop-kernel/src/history.rs', lines 112:4-119:5
+    Visibility: public -/
+@[rust_loop]
+def history.links_loop1
+  (downs : Slice Std.Usize) (out : Slice (Std.Usize × Std.Usize))
+  (n : Std.Usize) (k : Std.Usize) (above : Std.Usize) :
+  Result (Std.Usize × (Slice (Std.Usize × Std.Usize)))
+  := do
+  loop
+    (fun (out1, n1, k1, above1) => history.links_loop1.body downs out1 n1 k1
+      above1)
+    (out, n, k, above)
+
+/-- [strop_kernel::history::links]:
+    Source: 'crates/strop-kernel/src/history.rs', lines 86:0-121:1
+    Visibility: public -/
+def history.links
+  (parent : Slice Std.Usize) («from» : Std.Usize) (ups : Slice Std.Usize)
+  (downs : Slice Std.Usize) (out : Slice (Std.Usize × Std.Usize)) :
+  Result (Std.Usize × (Slice (Std.Usize × Std.Usize)))
+  := do
+  let (out1, n, fork) ←
+    history.links_loop0 parent ups out 0#usize 0#usize «from»
+  let k := Slice.len downs
+  history.links_loop1 downs out1 n k fork
+
 /-- [strop_kernel::indent::Lead]
     Source: 'crates/strop-kernel/src/indent.rs', lines 29:0-32:1
     Visibility: public -/

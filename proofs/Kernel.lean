@@ -6,6 +6,7 @@ import Kernel.EditMap
 import Kernel.EditSpan
 import Kernel.Excerpt
 import Kernel.Generation
+import Kernel.History
 import Kernel.Indent
 import Kernel.IndentResolve
 import Kernel.IndentVerdict

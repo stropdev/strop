@@ -431,6 +431,49 @@ mutants = [
 
 [[claim]]
 crate = "strop-kernel"
+file = "crates/strop-kernel/src/history.rs"
+function = "depth"
+lean = "strop_kernel.history.depth"
+theorems = [
+  "Strop.Kernel.History.depth_total",
+]
+total = "Strop.Kernel.History.depth_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "history-depth-unbounded",
+]
+
+[[claim]]
+crate = "strop-kernel"
+file = "crates/strop-kernel/src/history.rs"
+function = "links"
+lean = "strop_kernel.history.links"
+theorems = [
+  "Strop.Kernel.History.links_total",
+]
+total = "Strop.Kernel.History.links_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "history-links-ignores-room",
+]
+
+[[claim]]
+crate = "strop-kernel"
+file = "crates/strop-kernel/src/history.rs"
+function = "plan"
+lean = "strop_kernel.history.plan"
+theorems = [
+  "Strop.Kernel.History.plan_total",
+]
+total = "Strop.Kernel.History.plan_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "history-depth-unbounded",
+  "history-plan-ignores-room",
+]
+
+[[claim]]
+crate = "strop-kernel"
 file = "crates/strop-kernel/src/indent.rs"
 function = "layout"
 lean = "strop_kernel.indent.layout"

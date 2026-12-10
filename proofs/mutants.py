@@ -830,6 +830,21 @@ PAIRED = (
                  Patch("Kernel/Indent.lean",
                        "  split_ifs <;> simp_all [u32_saturating_sub_val]",
                        "  split_ifs <;> step* <;> simp_all <;> scalar_tac"))),
+    # the walk up the tree counts steps without the bound that keeps them from wrapping
+    Mutant("history-depth-unbounded", "history.rs",
+           "while node != 0 && node < parent.len() && steps < parent.len() {",
+           "while node != 0 && node < parent.len() {",
+           ("Strop.Kernel.History.depth_loop_total",)),
+    # the walk writes the node undone without checking the room the caller gave
+    Mutant("history-plan-ignores-room", "history.rs",
+           "            if u < ups.len() {\n                ups[u] = low;\n            }\n",
+           "            ups[u] = low;\n",
+           ("Strop.Kernel.History.plan_loop_total",)),
+    # the pointers are written without checking the room the caller gave
+    Mutant("history-links-ignores-room", "history.rs",
+           "        if node < parent.len() && n < out.len() {",
+           "        if node < parent.len() {",
+           ("Strop.Kernel.History.links_loop0_total",)),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`
@@ -986,11 +1001,16 @@ def breaks(mutant: Mutant, claim: str, deps: set[str]) -> bool:
     return claim in reached or any(not is_bridge(theorem) for theorem in reached)
 
 
-def coverage(mutants: list[Mutant]) -> list[str]:
-    """Print which mutants break each claim; return the claims none breaks."""
+def coverage(mutants: list[Mutant], partial: bool = False) -> list[str]:
+    """Print which mutants break each claim; return the claims none breaks.
+
+    A run of some mutants (`partial`) prints only the claims they break and
+    reports no gap: the record needs each mutant's claims either way."""
     missing = []
     for claim, deps in claim_dependencies().items():
         by = [m.name for m in mutants if breaks(m, claim, deps)]
+        if partial and not by:
+            continue
         print(f"claim: {claim} broken by {', '.join(by) if by else 'NOTHING'}", flush=True)
         if not by:
             missing.append(claim)
@@ -1004,7 +1024,7 @@ def main() -> None:
         raise SystemExit(f"unknown mutant(s): {sorted(selected - {m.name for m in mutants})}")
     # Every claim must be breakable before any mutant runs: a gap is a
     # property nothing calibrates, whatever the mutants then report.
-    missing = [] if selected else coverage(mutants)
+    missing = coverage(mutants, partial=bool(selected))
     # Every mutant runs even after a failure, so one gate run reports them all;
     # verdicts are printed in declaration order whatever order they finish in.
     failed: list[str] = []
