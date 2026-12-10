@@ -27,10 +27,8 @@
 //! - `#! gap DRIVER ISSUE WHY` lists a known difference: that driver must still
 //!   fail this scenario, and the test fails once it passes, so the gap is closed on purpose.
 //!
-//! Known difference (#621): the live editor paints indent guides once its analysis worker
-//! answers; headless never does, and no setting turns them off any more (#467). A scenario
-//! therefore has no indented line in what it shows, or the oracle and a live driver differ
-//! by timing.
+//! No config pin: indent guides, which a live session painted only after its analysis
+//! worker answered (#621), were removed by the config diet (#467).
 //!
 //! The directives a live driver replays are `keys`, `key`, `input`, `paste`,
 //! `resize` and `frame` (a checkpoint that compares). `settle` and `wait`

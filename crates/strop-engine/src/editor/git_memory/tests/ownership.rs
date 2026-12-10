@@ -22,7 +22,6 @@ fn editor_with_context() -> (tempfile::TempDir, Editor) {
         },
         head_sha: Some("0123456789abcdef0123456789abcdef01234567".into()),
         head_branch: Some("main".into()),
-        remotes: vec![],
     });
     (dir, e)
 }
