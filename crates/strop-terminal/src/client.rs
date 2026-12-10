@@ -105,10 +105,7 @@ impl Client {
         self.pty.wait(wake)
     }
 
-    pub(crate) fn input(
-        &mut self,
-        input: &strop_core::frontend_input::Input,
-    ) -> Result<u64, Error> {
+    pub fn input(&mut self, input: &strop_core::frontend_input::Input) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -118,7 +115,7 @@ impl Client {
         Ok(sequence)
     }
 
-    pub(crate) fn focus(&mut self, focused: bool) -> Result<u64, Error> {
+    pub fn focus(&mut self, focused: bool) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -145,7 +142,7 @@ impl Client {
         })
     }
 
-    pub(crate) fn resize(&mut self, geometry: Geometry) -> Result<u64, Error> {
+    pub fn resize(&mut self, geometry: Geometry) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -207,7 +204,7 @@ impl Client {
         Ok(sequence)
     }
 
-    pub(crate) fn stop(&mut self) -> Result<(), Error> {
+    pub fn stop(&mut self) -> Result<(), Error> {
         if !self.phase.live() {
             return Ok(());
         }

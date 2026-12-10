@@ -186,7 +186,7 @@ impl Registry {
     }
 
     /// The ordered wire grants this only after earlier document frames flush.
-    pub(crate) fn start(&self, stamp: RequestStamp) {
+    pub fn start(&self, stamp: RequestStamp) {
         let target = self
             .0
             .lock()

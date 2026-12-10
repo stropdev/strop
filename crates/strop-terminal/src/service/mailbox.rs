@@ -23,7 +23,7 @@ impl Mailbox {
             notify: Arc::new(notify),
         }
     }
-    pub(crate) fn pending(&self) -> bool {
+    pub fn pending(&self) -> bool {
         self.notified.load(Ordering::Acquire)
     }
     pub(crate) fn publish(&self, update: Update) {

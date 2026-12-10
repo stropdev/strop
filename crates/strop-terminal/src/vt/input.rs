@@ -12,7 +12,7 @@ impl Vt {
         })
     }
 
-    pub(crate) fn focus(&mut self, focused: bool) -> Result<Emission, Error> {
+    pub fn focus(&mut self, focused: bool) -> Result<Emission, Error> {
         let mut bytes = [0; 16];
         let mut written = 0;
         // SAFETY: live unique VT owner and bounded writable output for this call.
@@ -34,7 +34,7 @@ impl Vt {
         })
     }
 
-    pub(crate) fn input(&mut self, input: &Input) -> Result<Emission, Error> {
+    pub fn input(&mut self, input: &Input) -> Result<Emission, Error> {
         match input {
             Input::Key(key) => self.key(*key),
             Input::Text(text) => {
