@@ -333,7 +333,7 @@ mod tests {
         std::fs::write(&a, "alpha foo\n").unwrap();
         let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
         let a_doc = e.open_fixture(&a).unwrap();
-        e.test_buf_mut(a_doc).readonly = true;
+        e.doc_mut(a_doc).test_buf_mut().readonly = true;
         e.feed_text(" Rfoo");
         e.wait_picker();
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 1);

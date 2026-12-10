@@ -157,7 +157,8 @@ fn a_live_rename_reports_the_renamed_state() {
         });
     let canonical = std::fs::canonicalize(&renamed).unwrap();
     editor
-        .test_buf_mut(document)
+        .doc_mut(document)
+        .test_buf_mut()
         .relocate_file_binding(canonical, stamp);
 
     editor.feed_text(":recover<cr>");
@@ -311,7 +312,7 @@ fn remote_drafts_persist_only_with_explicit_session_consent() {
             "remote bytes\n",
         ))
         .unwrap();
-    editor.test_buf_mut(document).mark_dirty();
+    editor.doc_mut(document).test_buf_mut().mark_dirty();
     editor.recovery_after_event();
     settle(&mut editor);
     assert!(

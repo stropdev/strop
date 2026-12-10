@@ -36,6 +36,13 @@ impl<'a> DocumentEdit<'a> {
         }
     }
 
+    /// Tests: the buffer, to set up text the engine would not produce by
+    /// itself; the lease still publishes the journal when it drops.
+    #[cfg(test)]
+    pub(crate) fn test_buf_mut(&mut self) -> &mut Buffer {
+        self.text_mut()
+    }
+
     pub(super) fn meaning(mut self, intent: EditIntent) -> Self {
         self.intent = intent;
         self

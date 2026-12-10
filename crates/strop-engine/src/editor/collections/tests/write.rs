@@ -292,7 +292,7 @@ fn a_read_only_source_refuses_by_name() {
     let (mut e, a, _) = fixture();
     e.feed(Key::CtrlO);
     let a = source(&e, &a);
-    e.test_buf_mut(a).readonly = true;
+    e.doc_mut(a).test_buf_mut().readonly = true;
     at(&mut e, "alpha one");
     type_keys(&mut e, "x");
     assert!(e.message.contains("a.txt is read-only"), "{}", e.message);
