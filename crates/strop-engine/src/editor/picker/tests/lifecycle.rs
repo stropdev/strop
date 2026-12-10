@@ -313,7 +313,14 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
         .unwrap();
     }
     e.close_picker();
-    let terminal = std::iter::from_fn(|| rx.try_recv().ok()).any(|event| {
+    // The source worker publishes Finished from its own thread after the
+    // cancel: wait for it (bounded) rather than draining once (#601).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let terminal = std::iter::from_fn(|| {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        rx.recv_timeout(left).ok()
+    })
+    .any(|event| {
         matches!(
             event,
             crate::editor::events::Event::Completion(crate::editor::events::Completion::Picker(
