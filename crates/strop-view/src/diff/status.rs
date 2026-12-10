@@ -96,7 +96,7 @@ pub(crate) fn painted<'a>(
         StatusRow::Section(section) => {
             let here = section_of(view, cursor_line) == Some(section);
             let heading = heading::Heading {
-                gutter: strop_engine::editor::prepare::LIST_GUTTER,
+                gutter: strop_paint::geometry::LIST_GUTTER,
                 rule: heading::Rule::Light,
                 name: heading::Name::Words(vec![Span::styled(
                     section.title(),

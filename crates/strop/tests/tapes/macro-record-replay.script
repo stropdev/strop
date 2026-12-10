@@ -1,0 +1,5 @@
+buffer "1\n2\n3\n4\n"
+resize 40 10
+keys qaA!<esc>jq
+keys @a@@
+state

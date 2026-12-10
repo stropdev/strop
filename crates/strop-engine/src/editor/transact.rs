@@ -8,6 +8,8 @@ use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::selection::SelectionSet;
 use strop_core::{Change, EditError, Replacement};
 
+pub(crate) use super::filesystem::draft::EditIntent;
+
 /// An open undo group on one document. Not `Clone`: closing consumes it,
 /// so a group is closed exactly once (`docs/specs/history.md`).
 #[must_use = "an open step is closed with `Editor::close_step`"]
@@ -48,6 +50,18 @@ impl super::Editor {
         base: BufferRevision,
         changes: ChangeSet,
     ) -> Result<Committed, ApplyError> {
+        self.apply_meaning(document, base, changes, EditIntent::Plain)
+    }
+
+    /// `apply` for a change whose meaning the journal alone does not carry:
+    /// the filename draft reconciles from the journal and this intent.
+    pub(crate) fn apply_meaning(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        changes: ChangeSet,
+        intent: EditIntent,
+    ) -> Result<Committed, ApplyError> {
         let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
@@ -72,24 +86,40 @@ impl super::Editor {
         }
         let revision = self
             .doc_mut(document)
+            .meaning(intent)
             .buf
             .apply_prepared(prepared, changes.undo_open)?;
         Ok(Committed { revision })
+    }
+
+    /// `apply_here` for a command that places its own cursors: the active
+    /// selections stay where they were when the batch landed, as they did
+    /// under per-edit leases.
+    pub(crate) fn apply_placed(&mut self, edits: Vec<Replacement>, intent: EditIntent) -> bool {
+        let before = self.sels().clone();
+        let applied = self.apply_here_meaning(edits, intent);
+        *self.sels_mut() = before;
+        applied
     }
 
     /// One batch against the current revision of the current document, as
     /// part of the step that is open: what typing does. A refusal is shown
     /// and tells the collection its command failed; nothing changed.
     pub(crate) fn apply_here(&mut self, edits: Vec<Replacement>) -> bool {
+        self.apply_here_meaning(edits, EditIntent::Plain)
+    }
+
+    fn apply_here_meaning(&mut self, edits: Vec<Replacement>, intent: EditIntent) -> bool {
         let document = self.current();
         let base = self.buf().revision();
-        match self.apply(
+        match self.apply_meaning(
             document,
             base,
             ChangeSet {
                 edits,
                 undo_open: true,
             },
+            intent,
         ) {
             Ok(_) => true,
             Err(error) => {
@@ -169,8 +199,13 @@ impl super::Editor {
     /// Core records geometry BEFORE mutation; no post-edit reconstruction or
     /// cloning deleted text to reconstruct syntax/anchor effects. Points map
     /// through the whole journal with the proved kernel fold.
-    pub(super) fn sync_document(&mut self, id: DocumentId, map_active: bool) {
-        self.sync_document_positions(id, map_active, strop_kernel::editmap::map_through_edits);
+    pub(super) fn sync_document(&mut self, id: DocumentId, map_active: bool, intent: &EditIntent) {
+        self.sync_document_positions(
+            id,
+            map_active,
+            intent,
+            strop_kernel::editmap::map_through_edits,
+        );
     }
 
     /// `position` maps one offset through a journal slice of
@@ -179,9 +214,10 @@ impl super::Editor {
         &mut self,
         id: DocumentId,
         map_active: bool,
+        intent: &EditIntent,
         position_through: impl Fn(usize, &[(usize, usize, usize)]) -> usize,
     ) {
-        self.sync_filename_draft(id);
+        self.sync_filename_draft(id, intent);
         self.collection_write_pending(id);
         let journal: Vec<(usize, usize, usize)> = match self.docs.get(id) {
             Some(doc) if !doc.buf.changes().is_empty() => {

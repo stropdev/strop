@@ -11,8 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::editor::cards::CardRow;
-use crate::editor::Editor;
+use strop_paint::{Card as PendingCard, CardRow};
 
 use super::card::{card_width, keycap, Card};
 use super::clip::{clip_end, width};
@@ -30,15 +29,17 @@ const MARGIN: u16 = 1;
 /// Cells between two columns.
 const COLUMN_GAP: usize = 3;
 
-pub fn render_which_key(editor: &Editor, t: &Tokens, frame: &mut Frame) {
-    if editor.picker_open() {
-        return;
-    }
-    let Some(card) = crate::editor::cards::pending_card(editor) else {
+pub fn render_which_key(
+    card: Option<&PendingCard>,
+    echo: Option<&strop_paint::EchoView>,
+    t: &Tokens,
+    frame: &mut Frame,
+) {
+    let Some(card) = card else {
         return;
     };
     let rows = rows(&card.rows);
-    let echo_rows = super::echo::rows(editor, t, frame.area().width);
+    let echo_rows = super::echo::rows(echo, t, frame.area().width);
     render_rows(frame, t, &card.title, &rows, echo_rows);
 }
 
@@ -217,6 +218,30 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
 mod tests {
     use crate::editor::Editor;
     use strop_core::Buffer;
+
+    /// The card paints from a hand-built `Card`: no `Editor` is built.
+    #[test]
+    fn the_card_paints_from_a_value_without_an_editor() {
+        use strop_paint::{Card, CardRow};
+        let row = |key: &str, label: &str| CardRow {
+            key: key.to_owned(),
+            label: label.to_owned(),
+            live: true,
+        };
+        let card = Card {
+            title: "goto".to_owned(),
+            rows: vec![row("g", "top of file"), row("e", "end of word")],
+        };
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 14)).unwrap();
+        terminal
+            .draw(|frame| super::render_which_key(Some(&card), None, &crate::tokens(), frame))
+            .unwrap();
+        let text = crate::grid_text(terminal.backend().buffer(), 14);
+        for part in ["goto", "top of file", "end of word"] {
+            assert!(text.contains(part), "{part:?} in\n{text}");
+        }
+    }
 
     /// The `space g` card carries the git verbs from the table.
     #[test]

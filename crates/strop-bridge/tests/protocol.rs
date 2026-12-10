@@ -36,10 +36,8 @@ fn grid(lines: &[&str]) -> Grid {
 #[test]
 fn every_v1_message_is_framed_and_roundtrips() {
     for msg in [
-        Client::Hello { protocol: PROTOCOL },
-        Client::Bye {
-            reason: "mismatch".into(),
-        },
+        Client::Hello(Hello::local(&[Capability::Title])),
+        Client::Bye(Bye::new(ByeKind::Mismatch, "mismatch")),
         Client::Input(input::Input::Text("é".into())),
         Client::Resize { cols: 10, rows: 40 },
         Client::Focus(true),
@@ -59,18 +57,13 @@ fn every_v1_message_is_framed_and_roundtrips() {
     let mut flow = Frames::default();
     flow.offer(grid(&["字"]), false);
     for msg in [
-        Server::Hello {
-            protocol: PROTOCOL,
-            strop_version: "x".into(),
-        },
+        Server::Hello(Hello::local(&[])),
         Server::Frame(flow.next_frame().unwrap().unwrap()),
         Server::SetClipboard {
             text: "a\nb".into(),
         },
         Server::ClipboardRead { id: 9 },
-        Server::Bye {
-            reason: "quit".into(),
-        },
+        Server::Bye(Bye::new(ByeKind::Quit, "quit")),
     ] {
         roundtrip(msg);
     }
@@ -99,9 +92,6 @@ fn clean_eof_truncation_and_oversize_are_distinct() {
         encode(&escaped).unwrap_err().kind(),
         ErrorKind::FileTooLarge
     );
-    assert!(mismatch(PROTOCOL).is_none());
-    let why = mismatch(99).unwrap();
-    assert!(why.contains("99") && why.contains(&PROTOCOL.to_string()));
 }
 #[test]
 fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
@@ -251,16 +241,10 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     )
     .unwrap();
     encode_logged(&Server::ClipboardRead { id: 7 }, &log).unwrap();
-    encode_logged(
-        &Server::Bye {
-            reason: secret.into(),
-        },
-        &log,
-    )
-    .unwrap();
+    encode_logged(&Server::Bye(Bye::new(ByeKind::Failed, secret)), &log).unwrap();
     let mut wire = Vec::new();
     for message in [
-        Client::Hello { protocol: PROTOCOL },
+        Client::Hello(Hello::local(&[])),
         Client::Input(input::Input::Text(secret.into())),
         Client::Input(input::Input::Paste(secret.into())),
         Client::Resize { cols: 80, rows: 24 },
@@ -334,6 +318,71 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     );
 }
 
+fn frame_of(cols: u16, rows: u16, cell: impl Fn() -> Run) -> Frame {
+    Frame {
+        seq: u64::MAX,
+        size: (cols, rows),
+        rows: (0..rows)
+            .map(|y| (y, (0..cols).map(|_| cell()).collect()))
+            .collect(),
+        cursor: Some((u16::MAX, u16::MAX)),
+        cursor_style: CursorStyle {
+            shape: CursorShape::Underline,
+            blinking: true,
+        },
+        focus: Focus {
+            pane: u32::MAX,
+            document: u64::MAX,
+            revision: u64::MAX,
+        },
+        text_input: true,
+    }
+}
+
+/// #436: the arithmetic of `Frame::cap_symbols`, checked at its worst. Every cell is its own
+/// run (nothing merges), carries the widest colours and attributes, and has a four-byte base
+/// character; the grid has the most cells the window accepts, in the shapes that cost the
+/// most (one row per cell, one row, and a square).
+#[test]
+fn a_frame_of_base_characters_fits_in_one_message() {
+    for (cols, rows) in [(1, 65535), (65535, 2), (362, 362)] {
+        let mut frame = frame_of(cols, rows, || {
+            Run(
+                1,
+                "\u{1F600}\u{301}\u{302}".into(),
+                16843267,
+                16843267,
+                16843267,
+                u16::MAX,
+                true,
+            )
+        });
+        frame.cap_symbols(LAST_CAP);
+        let bytes = encode(&Server::Frame(frame)).unwrap().len() - 4;
+        assert!(bytes < MAX_PAYLOAD, "{cols}x{rows}: {bytes} bytes");
+    }
+}
+
+/// #436: a grid of combining-mark-heavy text does not fit as it is, fits with the first marks
+/// kept, and the base character survives every cap.
+#[test]
+fn a_cluster_with_many_marks_is_capped_not_refused() {
+    let zalgo = format!("z{}", "\u{301}".repeat(31));
+    let mut frame = frame_of(512, 256, || Run(1, zalgo.clone(), 1, 2, 3, 0, false));
+    assert_eq!(
+        encode(&Server::Frame(frame.clone())).unwrap_err().kind(),
+        ErrorKind::FileTooLarge
+    );
+    frame.cap_symbols(FIRST_CAP);
+    assert!(encode(&Server::Frame(frame.clone())).is_ok());
+    let symbol = &frame.rows[0].1[0].1;
+    assert_eq!(symbol.chars().count(), FIRST_CAP);
+    assert!(symbol.starts_with('z'));
+    frame.cap_symbols(LAST_CAP);
+    assert_eq!(frame.rows[0].1[0].1, "z");
+    assert_eq!(frame.rows[0].1[0].2, 1, "colours are untouched");
+}
+
 #[test]
 fn a_logged_send_writes_the_message_flushes_and_logs_it() {
     use strop_bridge::wirelog::WireLog;
@@ -346,4 +395,123 @@ fn a_logged_send_writes_the_message_flushes_and_logs_it() {
     let text = String::from_utf8(log_sink.0.lock().unwrap().clone()).unwrap();
     assert_eq!(text.lines().count(), 1, "{text}");
     assert!(text.contains("\"send\""), "{text}");
+}
+
+fn hello(lowest: u32, protocol: u32, capabilities: &[&str]) -> Hello {
+    Hello {
+        protocol,
+        lowest,
+        capabilities: capabilities.iter().map(|name| (*name).into()).collect(),
+        strop_version: format!("v{protocol}"),
+    }
+}
+
+/// BRIDGE-3: both sides compute the same result over every pair of ranges.
+#[test]
+fn negotiation_is_symmetric_and_picks_the_highest_common_protocol() {
+    for (a_lo, a_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
+        for (b_lo, b_hi) in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 3)] {
+            let a = hello(a_lo, a_hi, &["title", "theme"]);
+            let b = hello(b_lo, b_hi, &["theme", "mouse_capture"]);
+            let (x, y) = (negotiate(&a, &b), negotiate(&b, &a));
+            match (x, y) {
+                (Ok(x), Ok(y)) => {
+                    assert_eq!(x, y);
+                    assert_eq!(x.protocol, a_hi.min(b_hi));
+                    assert!(x.protocol >= a_lo.max(b_lo));
+                    assert_eq!(x.capabilities, [Capability::Theme].into());
+                }
+                (Err(x), Err(y)) => {
+                    assert_eq!((x.kind, y.kind), (ByeKind::Mismatch, ByeKind::Mismatch));
+                    assert!(a_hi.min(b_hi) < a_lo.max(b_lo));
+                    for detail in [&x.detail, &y.detail] {
+                        assert!(detail.contains(&format!("{a_lo}-{a_hi}")), "{detail}");
+                        assert!(detail.contains(&format!("{b_lo}-{b_hi}")), "{detail}");
+                    }
+                }
+                other => {
+                    panic!("the sides disagree for {a_lo}-{a_hi} and {b_lo}-{b_hi}: {other:?}")
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mismatch_names_the_older_side_and_how_to_update() {
+    let old = hello(1, 1, &[]);
+    let new = hello(2, 2, &[]);
+    let seen_by_new = negotiate(&new, &old).unwrap_err().detail;
+    assert!(
+        seen_by_new.contains("the peer is the older one"),
+        "{seen_by_new}"
+    );
+    assert!(seen_by_new.contains("v1") && seen_by_new.contains("v2"));
+    assert!(seen_by_new.contains("strop update"));
+    let seen_by_old = negotiate(&old, &new).unwrap_err().detail;
+    assert!(
+        seen_by_old.contains("this side is the older one"),
+        "{seen_by_old}"
+    );
+}
+
+/// Wire compatibility: a protocol 1 `Hello` decodes (and is refused by the ordinary rule); an
+/// unknown capability name decodes and is ignored.
+#[test]
+fn a_protocol_1_hello_decodes_and_an_unknown_capability_is_ignored() {
+    let v1: Client = serde_json::from_str(r#"{"Hello":{"protocol":1}}"#).unwrap();
+    let Client::Hello(v1) = v1 else { panic!() };
+    assert_eq!((v1.protocol, v1.lowest, v1.capabilities.len()), (1, 1, 0));
+    assert_eq!(
+        negotiate(&Hello::local(&[]), &v1).unwrap_err().kind,
+        ByeKind::Mismatch
+    );
+    let future: Server = serde_json::from_str(
+        r#"{"Hello":{"protocol":2,"lowest":2,"capabilities":["title","teleport"],"strop_version":"9","later":1}}"#,
+    )
+    .unwrap();
+    let Server::Hello(future) = future else {
+        panic!()
+    };
+    let agreed = negotiate(&Hello::local(&[Capability::Title]), &future).unwrap();
+    assert_eq!(agreed.protocol, 2);
+    assert_eq!(agreed.capabilities, [Capability::Title].into());
+}
+
+/// What a protocol 1 peer sends and reads still decodes at the `Hello` level: ours carries the
+/// field it reads.
+#[test]
+fn our_hello_carries_the_field_protocol_1_reads() {
+    let json = serde_json::to_value(Server::Hello(Hello::local(&[]))).unwrap();
+    assert_eq!(json["Hello"]["protocol"], PROTOCOL);
+    assert_eq!(json["Hello"]["lowest"], LOWEST);
+}
+
+/// BRIDGE-11: no code compares a `Bye` detail. The detail of an editor's own quit is
+/// formatted in one place and read nowhere.
+#[test]
+fn the_editor_quit_detail_is_formatted_once_and_compared_nowhere() {
+    fn walk(dir: &std::path::Path, hits: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, hits);
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && !path.ends_with("strop-bridge/tests/protocol.rs")
+            {
+                let text = std::fs::read_to_string(&path).unwrap();
+                if text.contains("\"editor quit\"") {
+                    hits.push(path.display().to_string());
+                }
+            }
+        }
+    }
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut hits = Vec::new();
+    walk(&crates, &mut hits);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(
+        hits[0].ends_with("strop-server/src/ui_stdio/mod.rs"),
+        "{hits:?}"
+    );
 }

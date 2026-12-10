@@ -109,7 +109,7 @@ pub use shell::{ShellIntent, ShellKey, ShellResult};
 pub use symbols::scope::{cells as scope_cells, ScopePath, SCOPE_CAP, SEGMENT_CAP};
 
 pub use ex::complete::paths::{RemoteCompletionKey, RemoteCompletionResult};
-pub use ex::complete::{Completion as CmdlineMenu, MenuKind, Row as MenuRow};
+pub use ex::complete::{Completion as CmdlineMenu, Row as MenuRow};
 pub use ex::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
 pub use lsp::attach::{AttachDecision, AttachRecord};
 pub use lsp::{LspPhase, LspServer, LspStatus};
@@ -147,11 +147,7 @@ impl Mode {
     }
 }
 
-pub const FLASH_FOR: Duration = Duration::from_millis(280);
-
-/// The injected frame renderer's shape (0046): editor, columns, rows,
-/// record-action flag — the binary's implementation renders via TestBackend.
-pub type FrameDraw = fn(&mut Editor, u16, u16, bool) -> std::io::Result<()>;
+pub(crate) const FLASH_FOR: Duration = Duration::from_millis(280);
 
 pub struct Editor {
     /// Document arena (0056 AR02): frontends read through
@@ -344,10 +340,6 @@ pub struct Editor {
     /// repeat the opened line too — `insert_open` carries it).
     pub(crate) insert_count: usize,
     pub(crate) insert_open: Option<String>,
-    /// Injected frame renderer (0046): cell-grid production belongs to the
-    /// binary; replay of a recorded `Frame` action renders through this
-    /// hook. The engine never renders on its own.
-    pub(crate) frame_draw: Option<FrameDraw>,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -539,7 +531,6 @@ impl Editor {
             state_dir: None,
             session_policy: crate::session::SessionPolicy::Automatic,
             recovery: recovery::RecoveryState::default(),
-            frame_draw: None,
         }
     }
 
@@ -644,7 +635,7 @@ impl Editor {
     /// The open command line's sigil (`: / ? |`) — the ONE authority;
     /// the renderer, the terminal's bar-cursor shape and dispatch all
     /// ask here (a `|sed s/a/b/` body is a pipe, not a search).
-    pub fn cmdline_sigil(&self) -> Option<char> {
+    pub(crate) fn cmdline_sigil(&self) -> Option<char> {
         self.cmdline.sigil()
     }
 

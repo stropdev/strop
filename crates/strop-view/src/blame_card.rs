@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::editor::Editor;
+use strop_paint::BlameView;
 
 use super::card::{card_width, Card, Hint};
 use super::style::Tokens;
@@ -23,11 +23,8 @@ const HINTS: &[Hint<'static>] = &[
     },
 ];
 
-pub fn render_blame_card(editor: &Editor, t: &Tokens, frame: &mut Frame) {
-    if editor.input_owner() != crate::editor::InputOwner::BlameCard {
-        return;
-    }
-    let Some(card) = editor.blame_card() else {
+pub fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mut Frame) {
+    let Some(card) = card else {
         return;
     };
     let area = frame.area();
@@ -48,7 +45,7 @@ pub fn render_blame_card(editor: &Editor, t: &Tokens, frame: &mut Frame) {
         height,
     };
     let title = format!("blame · line {}", card.line);
-    let hints = if card.is_uncommitted() {
+    let hints = if card.uncommitted {
         &HINTS[1..] // dismiss only: there is no commit to dive into
     } else {
         HINTS

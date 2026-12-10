@@ -95,7 +95,7 @@ impl Editor {
         })
     }
 
-    pub fn clamp_cursor(&mut self) {
+    pub(crate) fn clamp_cursor(&mut self) {
         let line = self.buf().line_of(self.head());
         let start = self.buf().line_start(line);
         let end = self.buf().line_end(line);
@@ -286,7 +286,7 @@ impl Editor {
 
     /// (name, 1-based line, trimmed line text) per set mark, name-sorted —
     /// the which-key mark cards' live rows (0047 §3).
-    pub fn mark_rows(&self) -> Vec<(char, usize, String)> {
+    pub(crate) fn mark_rows(&self) -> Vec<(char, usize, String)> {
         let mut rows: Vec<_> = self
             .marks
             .iter()

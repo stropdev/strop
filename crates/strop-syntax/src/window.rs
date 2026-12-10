@@ -120,4 +120,92 @@ mod tests {
             vec![(0, LINE_BUDGET - 1)]
         );
     }
+
+    #[test]
+    fn a_window_over_a_long_line_is_cut_where_the_line_and_window_end() {
+        let long = "x".repeat(LINE_BUDGET + 10);
+        let text = format!(
+            "{long}
+ab
+{long}
+"
+        );
+        let rope = Rope::from_str(&text);
+        let second = LINE_BUDGET + 11;
+        let third = second + 3;
+        // the window ends inside the first line's budget
+        assert_eq!(segments(&rope, 5, 100), vec![(5, 100)]);
+        // the window ends in the budget of the third line: its own end is the cut
+        assert_eq!(
+            segments(&rope, 0, third + 10),
+            vec![(0, LINE_BUDGET), (second, third + 10)]
+        );
+        // the window reaches the next line's first byte exactly
+        assert_eq!(segments(&rope, 0, second), vec![(0, LINE_BUDGET)]);
+        assert_eq!(
+            segments(&rope, 0, second + 1),
+            vec![(0, LINE_BUDGET), (second, second + 1)]
+        );
+        // a line one byte under the budget is whole
+        let exact = format!(
+            "{}
+z
+",
+            "y".repeat(LINE_BUDGET - 1)
+        );
+        let rope = Rope::from_str(&exact);
+        assert_eq!(
+            segments(&rope, 0, rope.len_bytes()),
+            vec![(0, rope.len_bytes())]
+        );
+        // a line of exactly the budget loses only its newline
+        let tight = format!(
+            "{}
+{}
+",
+            "y".repeat(LINE_BUDGET),
+            "z".repeat(LINE_BUDGET + 1)
+        );
+        let rope = Rope::from_str(&tight);
+        assert_eq!(
+            segments(&rope, 0, rope.len_bytes()),
+            vec![(0, LINE_BUDGET), (LINE_BUDGET + 1, 2 * LINE_BUDGET + 1)]
+        );
+    }
+
+    fn span(start: usize, end: usize) -> Span {
+        Span {
+            start,
+            end,
+            class: crate::Class::Keyword,
+            emphasis: crate::Emphasis::default(),
+        }
+    }
+
+    #[test]
+    fn spans_are_clipped_to_the_segments_that_overlap_them() {
+        let clip = |spans: Vec<Span>, segments: &[(usize, usize)]| {
+            clip_to(spans, segments)
+                .into_iter()
+                .map(|s| (s.start, s.end))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(clip(vec![span(2, 6)], &[(0, 4)]), [(2, 4)]);
+        assert_eq!(clip(vec![span(2, 6)], &[(4, 10)]), [(4, 6)]);
+        assert_eq!(clip(vec![span(2, 6)], &[(0, 3), (5, 9)]), [(2, 3), (5, 6)]);
+        // a segment ending where the span starts, or starting where it ends, shares no byte
+        assert_eq!(clip(vec![span(4, 6)], &[(0, 4), (6, 9)]), []);
+        assert_eq!(clip(vec![span(4, 6)], &[(0, 4)]), []);
+        assert_eq!(clip(vec![span(4, 6)], &[(6, 9)]), []);
+        // later spans start from the segment the earlier ones left off at
+        assert_eq!(
+            clip(
+                vec![span(0, 2), span(5, 7), span(8, 12)],
+                &[(0, 1), (6, 10)]
+            ),
+            [(0, 1), (6, 7), (8, 10)]
+        );
+        assert_eq!(clip(vec![], &[(0, 1)]), []);
+        assert_eq!(clip(vec![span(0, 2)], &[]), []);
+    }
 }

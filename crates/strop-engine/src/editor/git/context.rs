@@ -13,7 +13,7 @@ impl Editor {
     /// `rev-parse --show-toplevel` from the file's directory, then the
     /// context reads — through the bounded remote-execution boundary;
     /// the local cwd is never consulted for it (0036 RW8).
-    pub fn discover_git(&mut self) {
+    pub(crate) fn discover_git(&mut self) {
         if self.docs.is_empty() || self.finishing {
             return;
         }

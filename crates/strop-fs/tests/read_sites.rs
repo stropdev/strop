@@ -24,11 +24,12 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ),
     // The binary's own inputs: a tape, a script, an update archive, the tty
     ("strop/src/lib.rs", "binary input"),
-    ("strop/src/replay.rs", "binary input"),
+    ("strop-server/src/replay.rs", "binary input"),
     ("strop/src/update.rs", "binary input"),
     ("strop/src/terminal/reader.rs", "binary input"),
     // Developer tooling and golden files
     ("strop/src/bin/strop-dev/bench.rs", "developer tool"),
+    ("strop/src/bin/strop-dev/bench/felt.rs", "developer tool"),
     ("strop/src/bin/strop-dev/bench/status.rs", "developer tool"),
     (
         "strop/src/bin/strop-dev/bench/open_file.rs",

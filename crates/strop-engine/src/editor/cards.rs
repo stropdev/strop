@@ -8,33 +8,9 @@ use strop_grammar::Op;
 
 use crate::keymap;
 
+use strop_paint::{Card, CardRow};
+
 use super::Editor;
-
-/// One card: a title and its rows, in the order they read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Card {
-    pub title: String,
-    pub rows: Vec<CardRow>,
-}
-
-/// One row: the key (or keys) and what it does. `live: false` is a
-/// planned binding, shown muted.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CardRow {
-    pub key: String,
-    pub label: String,
-    pub live: bool,
-}
-
-impl CardRow {
-    fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            label: label.into(),
-            live: true,
-        }
-    }
-}
 
 /// The text a register or mark row shows: its first line, trimmed.
 fn first_line(text: &str) -> String {

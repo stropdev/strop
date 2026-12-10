@@ -30,7 +30,7 @@ pub struct Directory {
 }
 
 impl Directory {
-    pub fn from_listing(
+    pub(crate) fn from_listing(
         listed: strop_fs::ListedDirectory,
         connection: Option<strop_remote::ConnectionLease>,
     ) -> Self {
@@ -197,7 +197,7 @@ impl Directory {
             path: self.location.path.join(entry.name.as_path()),
         }
     }
-    pub fn line_for(&self, location: &ResourceLocation) -> Option<LineIndex> {
+    pub(crate) fn line_for(&self, location: &ResourceLocation) -> Option<LineIndex> {
         if let Some(draft) = &self.draft {
             return (0..=super::super::filesystem::draft::ROW_LIMIT)
                 .find(|row| draft.location(*row).as_ref() == Some(location))
@@ -297,13 +297,17 @@ impl Document {
 mod entry_map {
     use super::*;
     use serde::Deserialize;
-    pub fn serialize<S: serde::Serializer, T: serde::Serialize + Clone>(
+    pub(crate) fn serialize<S: serde::Serializer, T: serde::Serialize + Clone>(
         value: &OrdMap<EntryName, T>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(value.iter())
     }
-    pub fn deserialize<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de> + Clone>(
+    pub(crate) fn deserialize<
+        'de,
+        D: serde::Deserializer<'de>,
+        T: serde::Deserialize<'de> + Clone,
+    >(
         deserializer: D,
     ) -> Result<OrdMap<EntryName, T>, D::Error> {
         let entries = Vec::<(EntryName, T)>::deserialize(deserializer)?;

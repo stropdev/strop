@@ -57,7 +57,6 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
             source.retire_root(&directory);
             source.set_watching(&directory, editor.notify.push_coverage());
         }
-        editor.reload_workspace_manifest();
         editor.message = editor.cwd.display().to_string();
         return;
     }
@@ -108,7 +107,6 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
     if let Some(source) = &editor.picker_source {
         source.set_watching(&editor.cwd, false);
     }
-    editor.reload_workspace_manifest();
     editor.request_session_save();
     editor.recovery_enter_project();
     if watching {

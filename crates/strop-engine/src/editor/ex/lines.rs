@@ -1,10 +1,11 @@
 //! The line commands: `:d :y :m :t :j :> :< :pu :k :delm :!`. Each works
 //! on whole lines; line numbers in here are zero-based and inclusive.
 
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 
 use super::{ExCall, ExResult};
 use crate::editor::ex::*;
+use crate::editor::transact::EditIntent;
 use crate::editor::{Editor, Register};
 
 /// `[x] [count]` after `:d` and `:y`: a register name, then a count.
@@ -45,9 +46,10 @@ fn remove_lines(editor: &mut Editor, first: usize, last: usize) {
     if unterminated && start > 0 {
         start -= 1;
     }
-    editor.filename_delete_hint(Range::charwise(start, end), true);
-    editor.buf_mut().delete(Range::charwise(start, end));
-    editor.clear_filename_hint();
+    editor.apply_placed(
+        vec![Replacement::new(Range::charwise(start, end), "")],
+        EditIntent::Delete { linewise: true },
+    );
 }
 
 /// Insert `text` (whole lines, each ending in a break) so its first

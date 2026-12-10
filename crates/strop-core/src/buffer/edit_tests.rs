@@ -1,0 +1,383 @@
+//! The edit path: what a journal entry says, which batches are admitted,
+//! how a prepared batch applies, and what system edits and history moves leave.
+use super::mutation::{ChangeOrigin, EditError, Replacement};
+use super::*;
+use crate::id::BufferRevision;
+
+fn range(start: usize, end: usize) -> Range {
+    Range::charwise(start, end)
+}
+
+fn replacement(start: usize, end: usize, text: &str) -> Replacement {
+    Replacement::new(range(start, end), text)
+}
+
+fn text(b: &Buffer) -> String {
+    b.text().to_string()
+}
+
+fn step_edit(b: &mut Buffer, at: usize, insert: &str) {
+    let step = b.open_step();
+    b.edit().insert(at, insert).unwrap();
+    b.close_step(step);
+}
+
+#[test]
+fn a_journal_entry_names_where_it_began_and_where_the_old_and_new_text_end() {
+    let mut b = Buffer::from_text("0123456789");
+    b.edit().insert(3, "xy").unwrap();
+    assert_eq!(b.changes()[0].extent(), (3, 3, 5));
+    b.edit().delete(range(2, 6)).unwrap();
+    assert_eq!(b.changes()[1].extent(), (2, 6, 2));
+    b.edit().replace(range(1, 3), "abcd").unwrap();
+    assert_eq!(b.changes()[2].extent(), (1, 3, 5));
+    assert_eq!(b.changes().len(), 3);
+    assert_eq!(b.changes()[0].origin, ChangeOrigin::User);
+    assert_eq!(b.changes()[2].revision, b.revision());
+    b.clear_changes();
+    assert!(b.changes().is_empty());
+}
+
+#[test]
+fn the_points_of_a_journal_entry_follow_lines_and_columns() {
+    let mut b = Buffer::from_text("ab\ncdef\n");
+    b.edit().insert(5, "X").unwrap();
+    let e = b.changes()[0].edit;
+    assert_eq!(
+        (e.start_point, e.old_end_point, e.new_end_point),
+        ((1, 2), (1, 2), (1, 3))
+    );
+    b.edit().replace(range(1, 5), "p\nq\nrs").unwrap();
+    let e = b.changes()[1].edit;
+    assert_eq!(e.start_point, (0, 1));
+    assert_eq!(e.old_end_point, (1, 2));
+    assert_eq!(e.new_end_point, (2, 2));
+    assert_eq!((e.start_byte, e.old_end_byte, e.new_end_byte), (1, 5, 7));
+}
+
+#[test]
+fn an_inserted_payload_is_borrowed_from_history_and_only_while_it_matches() {
+    let mut b = Buffer::from_text("0123456789");
+    b.edit().insert(3, "xy").unwrap();
+    b.edit().delete(range(0, 2)).unwrap();
+    assert_eq!(b.change_inserted(0), Some("xy"));
+    assert_eq!(b.change_inserted(1), Some(""), "a deletion inserts nothing");
+    assert_eq!(b.change_inserted(2), None, "no such entry");
+    // a replacement records both halves; the borrowed text is the insertion
+    b.edit().replace(range(0, 2), "QRS").unwrap();
+    assert_eq!(b.change_inserted(2), Some("QRS"));
+    // system text has no history to borrow from
+    b.system_edit().replace(range(0, 0), "sys").unwrap();
+    assert_eq!(b.change_inserted(3), None);
+    // adopting a fresh history drops every reference
+    b.system_edit().forget_history();
+    assert_eq!(b.change_inserted(0), None);
+    assert_eq!(b.change_inserted(1), Some(""));
+}
+
+#[test]
+fn a_batch_is_refused_for_readonly_before_it_is_refused_for_being_stale() {
+    let mut b = Buffer::from_text("abc");
+    let base = b.revision();
+    b.edit().insert(0, "x").unwrap();
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(0, 1, "y")])
+            .err(),
+        Some(EditError::StaleRevision {
+            expected: base,
+            found: b.revision()
+        })
+    );
+    b.readonly = true;
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(0, 1, "y")])
+            .err(),
+        Some(EditError::ReadOnly)
+    );
+    assert!(b.prepare_replacements(b.revision(), vec![]).is_err());
+}
+
+#[test]
+fn a_batch_keeps_only_real_edits_sorted_and_apart() {
+    let b = Buffer::from_text("aé0123456789");
+    let base = b.revision();
+    let prepared = b
+        .prepare_replacements(
+            base,
+            vec![
+                replacement(8, 9, "Z"),
+                replacement(4, 4, ""),
+                replacement(0, 1, "A"),
+                replacement(5, 5, "ins"),
+            ],
+        )
+        .unwrap();
+    assert!(!prepared.is_empty());
+    let starts: Vec<_> = prepared
+        .edits()
+        .iter()
+        .map(|e| e.range.start.get())
+        .collect();
+    assert_eq!(starts, vec![0, 5, 8], "no-op dropped, the rest sorted");
+    assert!(b
+        .prepare_replacements(base, vec![replacement(4, 4, "")])
+        .unwrap()
+        .is_empty());
+    assert!(b.prepare_replacements(base, vec![]).unwrap().is_empty());
+    // touching is allowed, overlap is not, inside a character is not, past the end is not
+    assert!(b
+        .prepare_replacements(base, vec![replacement(0, 1, "x"), replacement(1, 3, "y")])
+        .is_ok());
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(0, 4, "x"), replacement(3, 5, "y")])
+            .err(),
+        Some(EditError::Overlap)
+    );
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(2, 3, "x")])
+            .err(),
+        Some(EditError::InvalidRange)
+    );
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(0, 2, "x")])
+            .err(),
+        Some(EditError::InvalidRange),
+        "ends inside é"
+    );
+    assert_eq!(
+        b.prepare_replacements(base, vec![replacement(10, 99, "x")])
+            .err(),
+        Some(EditError::InvalidRange)
+    );
+    let inverted = Replacement {
+        range: Range {
+            start: 5.into(),
+            end: 3.into(),
+            shape: crate::range::MotionShape::Linewise,
+        },
+        text: "x".into(),
+    };
+    assert_eq!(
+        b.prepare_replacements(base, vec![inverted]).err(),
+        Some(EditError::InvalidRange)
+    );
+}
+
+#[test]
+fn a_prepared_batch_applies_in_one_step_and_moves_the_revision_by_its_edits() {
+    let mut b = Buffer::from_text("0123456789");
+    let base = b.revision();
+    let prepared = b
+        .prepare_replacements(
+            base,
+            vec![
+                replacement(8, 9, "Z"),
+                replacement(0, 1, "AA"),
+                replacement(4, 4, "-"),
+            ],
+        )
+        .unwrap();
+    let after = b.apply_prepared(prepared, false).unwrap();
+    assert_eq!(text(&b), "AA123-4567Z9");
+    assert_eq!(after.get(), base.get() + 3);
+    assert_eq!(b.revision(), after);
+    assert!(b.is_dirty());
+    assert!(!b.history().open());
+    assert_eq!(b.history().depth(), 2, "one step for the batch");
+    b.undo().unwrap();
+    assert_eq!(text(&b), "0123456789");
+}
+
+#[test]
+fn an_open_undo_group_stays_open_when_the_caller_holds_it() {
+    let mut b = Buffer::from_text("abc");
+    let prepared = b
+        .prepare_replacements(b.revision(), vec![replacement(0, 1, "X")])
+        .unwrap();
+    b.apply_prepared(prepared, true).unwrap();
+    assert!(b.history().open());
+    assert_eq!(b.history().depth(), 1);
+    b.settle_group();
+    assert!(!b.history().open());
+    assert_eq!(b.history().depth(), 2);
+    // a held step keeps settling from committing
+    let step = b.open_step();
+    b.edit().insert(0, "q").unwrap();
+    b.settle_group();
+    assert_eq!(b.history().depth(), 2);
+    b.close_step(step);
+    assert_eq!(b.history().depth(), 3);
+}
+
+#[test]
+fn a_prepared_batch_is_bound_to_its_buffer_its_revision_and_write_authority() {
+    let mut a = Buffer::from_text("abc");
+    let mut other = Buffer::from_text("abc");
+    let prepared = a
+        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
+        .unwrap();
+    assert_eq!(
+        other.apply_prepared(prepared, false).err(),
+        Some(EditError::WrongBuffer)
+    );
+    assert_eq!(text(&other), "abc");
+    // stale by the time it applies
+    let prepared = a
+        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
+        .unwrap();
+    a.edit().insert(0, "q").unwrap();
+    assert!(matches!(
+        a.apply_prepared(prepared, false),
+        Err(EditError::StaleRevision { .. })
+    ));
+    // readonly by the time it applies
+    let prepared = a
+        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
+        .unwrap();
+    a.readonly = true;
+    assert_eq!(
+        a.apply_prepared(prepared, false).err(),
+        Some(EditError::ReadOnly)
+    );
+    a.readonly = false;
+    // an empty batch changes nothing, and reports the live revision
+    let empty = a.prepare_replacements(a.revision(), vec![]).unwrap();
+    let before = a.revision();
+    assert_eq!(a.apply_prepared(empty, false).unwrap(), before);
+    assert_eq!(a.revision(), before);
+}
+
+#[test]
+fn user_edits_refuse_a_readonly_buffer_and_a_bad_range_and_ignore_a_no_op() {
+    let mut b = Buffer::from_text("aé");
+    let rev = b.revision();
+    assert_eq!(b.edit().replace(range(0, 0), ""), Ok(()));
+    assert_eq!(b.revision(), rev, "an empty edit is not an edit");
+    assert_eq!(b.edit().insert(2, "x"), Err(EditError::InvalidRange));
+    assert_eq!(
+        b.edit().delete(range(2, 3)).err(),
+        Some(EditError::InvalidRange)
+    );
+    assert_eq!(b.edit().delete(range(1, 3)).unwrap(), "é");
+    assert_eq!(text(&b), "a");
+    b.readonly = true;
+    assert_eq!(b.edit().insert(0, "x"), Err(EditError::ReadOnly));
+    assert_eq!(
+        b.edit().delete(range(0, 1)).err(),
+        Some(EditError::ReadOnly)
+    );
+    assert_eq!(text(&b), "a");
+}
+
+#[test]
+fn system_edits_are_never_undoable_and_never_dirty_the_buffer() {
+    let mut b = Buffer::from_text("abc");
+    b.readonly = true;
+    b.system_edit().replace(range(1, 2), "XY").unwrap();
+    assert_eq!(text(&b), "aXYc");
+    assert!(!b.is_dirty());
+    assert!(!b.history().can_undo());
+    assert_eq!(b.changes()[0].origin, ChangeOrigin::System);
+    // an empty range with text inserts; an empty edit is nothing
+    b.system_edit().replace(range(0, 0), ">").unwrap();
+    assert_eq!(text(&b), ">aXYc");
+    let rev = b.revision();
+    b.system_edit().replace(range(0, 0), "").unwrap();
+    assert_eq!(b.revision(), rev);
+    // a range with no text deletes
+    b.system_edit().replace(range(0, 1), "").unwrap();
+    assert_eq!(text(&b), "aXYc");
+    assert_eq!(
+        b.system_edit().replace(range(9, 9), "x"),
+        Err(EditError::InvalidRange)
+    );
+}
+
+#[test]
+fn a_user_edit_survives_a_system_edit_only_until_the_history_is_forgotten() {
+    let mut b = Buffer::from_text("abc");
+    step_edit(&mut b, 0, "u");
+    assert!(b.history().can_undo());
+    b.system_edit().forget_history();
+    assert!(!b.history().can_undo());
+    assert!(b.is_dirty(), "forgetting history does not clean the text");
+}
+
+#[test]
+fn replacing_everything_or_the_rope_publishes_one_system_change_and_resets_history() {
+    let mut b = Buffer::from_text("ab\ncd");
+    step_edit(&mut b, 0, "u");
+    let rev = b.revision();
+    b.system_edit().replace_all("xyz\nw").unwrap();
+    assert_eq!(text(&b), "xyz\nw");
+    assert_eq!(b.revision().get(), rev.get() + 1);
+    assert!(!b.history().can_undo());
+    let e = b.changes().last().unwrap().edit;
+    assert_eq!((e.start_byte, e.old_end_byte, e.new_end_byte), (0, 6, 5));
+
+    let rev = b.revision();
+    let old_len = b.len_bytes();
+    b.system_edit()
+        .replace_rope(ropey::Rope::from_str("l1\nl2\nlast"))
+        .unwrap();
+    assert_eq!(text(&b), "l1\nl2\nlast");
+    assert_eq!(b.revision().get(), rev.get() + 1);
+    let change = *b.changes().last().unwrap();
+    assert_eq!(change.origin, ChangeOrigin::System);
+    let e = change.edit;
+    assert_eq!(
+        (e.start_byte, e.old_end_byte, e.new_end_byte),
+        (0, old_len, 10)
+    );
+    assert_eq!(e.old_end_point, (1, 1));
+    assert_eq!(e.new_end_point, (2, 4));
+    assert_eq!(e.start_point, (0, 0));
+    assert!(!b.history().can_undo());
+    // a rope with no trailing text ends at its last line
+    b.system_edit()
+        .replace_rope(ropey::Rope::from_str("a\n"))
+        .unwrap();
+    assert_eq!(b.changes().last().unwrap().edit.new_end_point, (1, 0));
+}
+
+#[test]
+fn history_moves_report_the_span_they_touched_and_refuse_a_readonly_buffer() {
+    let mut b = Buffer::from_text("0123456789");
+    step_edit(&mut b, 2, "ab");
+    step_edit(&mut b, 8, "Z");
+    assert_eq!(text(&b), "01ab2345Z6789");
+    let moved = b.undo().unwrap().unwrap();
+    assert_eq!((moved.start.get(), moved.end.get()), (8, 8));
+    assert_eq!(text(&b), "01ab23456789");
+    let moved = b.redo().unwrap().unwrap();
+    assert_eq!((moved.start.get(), moved.end.get()), (8, 9));
+    let moved = b.restore_revision(0).unwrap().unwrap();
+    assert_eq!(text(&b), "0123456789");
+    assert_eq!((moved.start.get(), moved.end.get()), (2, 2));
+    assert!(!b.is_dirty(), "back at the loaded text");
+    let moved = b.restore_revision(2).unwrap().unwrap();
+    assert_eq!(text(&b), "01ab2345Z6789");
+    assert_eq!((moved.start.get(), moved.end.get()), (2, 9));
+    assert!(b.is_dirty());
+    assert!(b.restore_revision(99).unwrap().is_none());
+    assert_eq!(text(&b), "01ab2345Z6789");
+    let mut fresh = Buffer::from_text("x");
+    assert!(fresh.undo().unwrap().is_none());
+    assert!(fresh.redo().unwrap().is_none());
+    b.readonly = true;
+    assert!(matches!(b.undo(), Err(EditError::ReadOnly)));
+    assert!(matches!(b.restore_revision(0), Err(EditError::ReadOnly)));
+    assert_eq!(text(&b), "01ab2345Z6789");
+}
+
+#[test]
+fn selections_kept_for_a_revision_are_found_again() {
+    let mut b = Buffer::from_text("abc");
+    step_edit(&mut b, 0, "u");
+    let mut after = crate::selection::SelectionSet::default();
+    after.set_head(2);
+    b.keep_selections(1, crate::selection::SelectionSet::default(), after);
+    assert_eq!(b.history().selections(1).unwrap().1.primary().head, 2);
+    assert!(b.history().selections(0).is_none());
+    let _ = BufferRevision::default();
+}

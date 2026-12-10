@@ -727,3 +727,6 @@ mod tests {
         assert!(h.navigate(HistoryAction::Jump(9)).is_none());
     }
 }
+
+#[cfg(test)]
+mod steps_tests;

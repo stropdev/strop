@@ -29,8 +29,8 @@ use serde::Deserialize;
 /// no-op with a hangover of stale guides; huge values are allocation
 /// and layout hazards — both are refused visibly, never clamped
 /// silently.
-pub const TAB_SIZE_MIN: usize = 1;
-pub const TAB_SIZE_MAX: usize = 16;
+pub(crate) const TAB_SIZE_MIN: usize = 1;
+pub(crate) const TAB_SIZE_MAX: usize = 16;
 
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -99,13 +99,13 @@ impl Default for Config {
 
 /// Knob metadata (0005 §6): the settings popup renders from this table;
 /// descriptions live here, never in popup code.
-pub struct Knob {
+pub(crate) struct Knob {
     pub key: &'static str,
     pub kind: &'static str, // "bool" | "number"
     pub desc: &'static str,
 }
 
-pub const KNOBS: &[Knob] = &[
+pub(crate) const KNOBS: &[Knob] = &[
     Knob {
         key: "tab_size",
         kind: "number",
@@ -142,7 +142,7 @@ impl Config {
     /// The one typed knob→value projection (0051 R10): `print_knobs`,
     /// `:explain` and selectors read real values from this path. A key
     /// absent from KNOBS is `None` — never a fabricated "?" placeholder.
-    pub fn knob_value(&self, key: &str) -> Option<String> {
+    pub(crate) fn knob_value(&self, key: &str) -> Option<String> {
         Some(match key {
             "tab_size" => self.tab_size.to_string(),
             "indent_style" => format!("{:?}", self.indent_style).to_lowercase(),
@@ -190,7 +190,7 @@ impl Config {
 
     /// Load the user config file; absent is defaults, malformed is
     /// defaults plus the message.
-    pub fn load_from(path: &std::path::Path) -> (Self, Option<String>) {
+    pub(crate) fn load_from(path: &std::path::Path) -> (Self, Option<String>) {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {

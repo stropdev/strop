@@ -87,7 +87,7 @@ impl Editor {
             _ => None,
         }
     }
-    pub fn remote_endpoint(&self) -> Option<&RemoteEndpoint> {
+    pub(crate) fn remote_endpoint(&self) -> Option<&RemoteEndpoint> {
         self.remote_file()
             .map(RemoteFile::endpoint)
             .or_else(|| {

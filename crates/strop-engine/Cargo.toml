@@ -19,6 +19,7 @@ test-support = ["strop-trace/test-support", "strop-syntax/test-support"]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
+strop-paint = { path = "../strop-paint" }
 strop-terminal = { path = "../strop-terminal", default-features = false }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }
@@ -63,3 +64,14 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 [package.metadata.tauten]
 tier = "core"
 layer = "engine"
+# The engine has 12783 mutants (#530): only the edit path is opted in, with the unit
+# tests (1313, about 7 s) that see it; the integration suites are minutes per mutant.
+mutants = "ratchet"
+mutant-test-args = ["--lib"]
+mutant-paths = [
+  "crates/strop-engine/src/editor/transact.rs",
+  "crates/strop-engine/src/editor/undo.rs",
+  "crates/strop-engine/src/editor/registers/put.rs",
+  "crates/strop-engine/src/editor/cursor.rs",
+  "crates/strop-engine/src/editor/ex/substitute/**",
+]

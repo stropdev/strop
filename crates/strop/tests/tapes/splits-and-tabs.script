@@ -1,0 +1,6 @@
+buffer "left\nright\n"
+resize 40 10
+keys :vsplit<cr>
+keys ix<esc>
+frame
+state

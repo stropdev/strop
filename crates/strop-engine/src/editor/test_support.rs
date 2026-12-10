@@ -483,6 +483,12 @@ pub mod git {
             if done(e) {
                 break;
             }
+            // A git job handled above can start IO whose result arrives on
+            // the IO channel: wait for that, not for a git event that no
+            // job will ever send.
+            if e.io_pending() {
+                continue;
+            }
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             let event = e
                 .git_rx

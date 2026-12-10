@@ -15,7 +15,7 @@ pub(crate) struct LayoutCache {
     lines: HashMap<LineIndex, Arc<LineLayoutIndex>>,
 }
 impl LayoutCache {
-    pub fn prepare(
+    pub(crate) fn prepare(
         &mut self,
         buffer: &Buffer,
         target: &AnalysisTarget,

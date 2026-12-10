@@ -88,3 +88,55 @@ fn core_catalog_membership_matches_syntax_catalog() {
         }
     }
 }
+
+#[test]
+fn every_language_has_its_registry_name_and_colon_policy() {
+    assert_eq!(name(LanguageId::Rust), Some("rust"));
+    assert_eq!(name(LanguageId::Python), Some("python"));
+    for id in all() {
+        assert!(!name(id).unwrap().is_empty());
+        assert_eq!(id.spec().map(|spec| spec.name), name(id));
+    }
+    assert_eq!(LanguageId::Python.colon_policy(), ColonPolicy::Statement);
+    for id in [
+        LanguageId::C,
+        LanguageId::Cpp,
+        LanguageId::Java,
+        LanguageId::Go,
+        LanguageId::JavaScript,
+        LanguageId::TypeScript,
+        LanguageId::Tsx,
+    ] {
+        assert_eq!(id.colon_policy(), ColonPolicy::Label, "{id:?}");
+    }
+    assert_eq!(LanguageId::Rust.colon_policy(), ColonPolicy::None);
+}
+
+#[test]
+fn a_shebang_names_its_language_from_a_string_or_a_rope() {
+    let python = for_shebang("#!/usr/bin/env python3").unwrap();
+    assert_eq!(python.id, LanguageId::Python);
+    assert!(for_shebang("no shebang").is_none());
+    let rope = ropey::Rope::from_str("#!/usr/bin/env python3\nprint()\n");
+    assert_eq!(shebang_in(&rope), Some(LanguageId::Python));
+    assert_eq!(shebang_in(&ropey::Rope::from_str("print()\n")), None);
+    assert_eq!(shebang_in(&ropey::Rope::new()), None);
+}
+
+#[test]
+fn the_first_line_is_read_whole_but_capped_on_a_char_boundary() {
+    let line = |text: &str| first_line_bounded(&ropey::Rope::from_str(text));
+    assert_eq!(line("#!/bin/sh\nrest\n"), "#!/bin/sh");
+    assert_eq!(line("#!/bin/sh"), "#!/bin/sh");
+    assert_eq!(line("not a shebang\n"), "");
+    assert_eq!(line(""), "");
+    let long = format!("#{}", "x".repeat(400));
+    assert_eq!(line(&long).len(), 256);
+    // a two-byte char across the cap is left out whole
+    let straddle = format!("#{}é{}", "x".repeat(254), "tail");
+    assert_eq!(line(&straddle).len(), 255);
+    assert_eq!(cut_at_boundary("abc", 5), 3);
+    assert_eq!(cut_at_boundary("abc", 3), 3);
+    assert_eq!(cut_at_boundary("aé", 2), 1);
+    assert_eq!(cut_at_boundary("é", 1), 0);
+}
