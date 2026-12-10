@@ -1,5 +1,4 @@
 use super::*;
-use std::time::Duration;
 
 use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, Modifiers};
@@ -554,14 +553,8 @@ fn output_under_a_pending_motion_keeps_the_typed_keys() {
         if !editor.resolution.blocked() && !editor.resolution.queue.is_empty() {
             editor.resume_deferred_input();
         } else {
-            let event = editor
-                .resolution
-                .rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(10))
-                .expect("grammar worker settles");
-            editor.handle_resolution(event);
+            let delivery = editor.recv_resolution(10).expect("grammar worker settles");
+            editor.handle_delivery(delivery);
         }
     }
     assert!(editor.terminal_input_active(), "{}", editor.message);

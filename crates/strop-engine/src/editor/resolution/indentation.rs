@@ -7,7 +7,7 @@ use super::super::Editor;
 use super::{Operation, ResolutionData, ResolutionEvent, ResolutionKey, ResolutionPurpose};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc, Arc,
+    Arc,
 };
 use strop_core::frontend_input::Key;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
@@ -18,7 +18,7 @@ pub(super) struct Job {
     pub batch: Batch,
     pub ropes: Vec<ropey::Rope>,
     pub cancel: Arc<AtomicBool>,
-    pub events: mpsc::Sender<ResolutionEvent>,
+    pub events: super::ResolutionTx,
 }
 
 impl Job {
@@ -43,9 +43,8 @@ impl Job {
                 Err(_) => Outcome::failed(FailureKind::Panic, "indentation failed"),
             }
         };
-        let _ = self
-            .events
-            .send(ResolutionEvent::Completed(Box::new(Completion {
+        self.events
+            .deliver(ResolutionEvent::Completed(Box::new(Completion {
                 ticket: self.ticket,
                 outcome,
             })));
@@ -205,12 +204,14 @@ impl Editor {
 
     /// A deferred indentation runs on the analysis actor, the owner of
     /// the documents' syntax trees (#309), and reports here.
-    pub(super) fn launch_indentation(
+    /// The start of one deferred indentation: it runs on the tree's owner, so
+    /// the work is prepared here and submitted by the job's start.
+    pub(super) fn indentation_start(
         &mut self,
         ticket: Ticket<ResolutionKey>,
         batch: Batch,
         cancel: Arc<AtomicBool>,
-    ) {
+    ) -> impl FnOnce(Option<strop_core::worker::Failure>) + Send + 'static {
         let ropes = batch
             .sources
             .iter()
@@ -231,18 +232,22 @@ impl Editor {
             cancel,
             events: self.resolution.tx.clone(),
         };
-        let sent = match self.analysis.worker() {
-            Some(worker) => worker.syntax(Box::new(move |trees| job.run(trees))).is_ok(),
-            None => false,
-        };
-        if !sent {
-            self.handle_resolution(ResolutionEvent::Completed(Box::new(Completion {
-                ticket,
-                outcome: Outcome::failed(
-                    FailureKind::Disconnected,
-                    "display analysis worker stopped",
-                ),
-            })));
+        let worker = self.analysis.worker().cloned();
+        let events = job.events.clone();
+        move |failure| {
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker
+                    .syntax(Box::new(move |trees| job.run(trees)))
+                    .err()
+                    .map(|_| crate::editor::analysis::stopped()),
+                None => Some(crate::editor::analysis::stopped()),
+            });
+            if let Some(failure) = failure {
+                events.deliver(ResolutionEvent::Completed(Box::new(Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                })));
+            }
         }
     }
 }

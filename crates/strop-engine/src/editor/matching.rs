@@ -5,7 +5,7 @@
 use super::analysis::{worker, AnalysisTarget};
 use super::Editor;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, Outcome, Ticket};
@@ -46,16 +46,11 @@ pub struct PairMatch {
     pub second: usize,
 }
 
-struct PendingMatch {
-    ticket: Ticket<MatchKey>,
-    cancel: Arc<AtomicBool>,
-}
-
 /// Per-source match jobs and their exact-key results. Owned by
 /// `AnalysisState` so the edit/forget/stop lifecycle covers it.
 #[derive(Default)]
 pub(crate) struct PairState {
-    pending: HashMap<AnalysisTarget, PendingMatch>,
+    pending: crate::effect::Admission<AnalysisTarget, MatchKey>,
     cache: HashMap<AnalysisTarget, Vec<(MatchKey, Option<PairMatch>)>>,
 }
 
@@ -75,15 +70,11 @@ impl PairState {
     /// A queued scan for a buffer that just changed is unwanted work;
     /// its delivery would fail the revision recheck anyway.
     pub(crate) fn cancel_target(&mut self, target: &AnalysisTarget) {
-        if let Some(pending) = self.pending.remove(target) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.remove(target);
     }
 
     pub(crate) fn cancel_all(&mut self) {
-        for pending in self.pending.drain().map(|(_, pending)| pending) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.drain_cancel();
     }
 
     pub(crate) fn forget(&mut self, target: &AnalysisTarget) {
@@ -299,7 +290,7 @@ impl Editor {
         self.analysis.register(key.target.clone());
         self.analysis.pair.pending.insert(
             key.target.clone(),
-            PendingMatch {
+            crate::effect::Slot {
                 ticket: ticket.clone(),
                 cancel: cancel.clone(),
             },
@@ -346,16 +337,15 @@ impl Editor {
             return;
         }
         let key = completion.ticket.key;
-        if !self
+        if self
             .analysis
             .pair
             .pending
-            .get(&key.target)
-            .is_some_and(|pending| pending.ticket.request == completion.ticket.request)
+            .land(&key.target, completion.ticket.request)
+            .is_none()
         {
             return;
         }
-        self.analysis.pair.pending.remove(&key.target);
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
                 .docs

@@ -8,6 +8,7 @@
 //! the scheduler runs it through a [`Port`] and its one outcome comes back as
 //! an [`Ended`] on the event channel.
 //! Each further family adds its variant and moves its launch site here.
+mod admission;
 mod engine;
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
@@ -19,6 +20,7 @@ mod table;
 mod tests;
 mod watchdog;
 
+pub use admission::{Admission, Slot};
 pub use engine::EngineJob;
 pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};

@@ -402,3 +402,59 @@ fn a_seeded_walk_of_streams_keeps_the_model_checks() {
         assert_eq!(f.table.unknown_completions(), dropped, "seed {seed}");
     }
 }
+
+mod admission {
+    use crate::effect::{Admission, Slot};
+    use std::sync::{atomic::AtomicBool, Arc};
+    use strop_core::worker::{Ticket, WorkerId};
+
+    fn slot(request: u64, key: u8) -> Slot<u8> {
+        Slot {
+            ticket: Ticket {
+                request: WorkerId::new(request),
+                key,
+            },
+            cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// SCHED-13: a window asked of a held target is deferred, and the
+    /// deferral is answered once, when the holder's result lands.
+    #[test]
+    fn a_deferral_is_answered_once_when_the_slot_lands() {
+        let mut admission: Admission<&str, u8> = Admission::default();
+        admission.insert("a", slot(1, 0));
+        admission.defer(&"a");
+        assert_eq!(admission.land(&"a", WorkerId::new(1)), Some(true));
+        assert!(admission.is_empty());
+        admission.insert("a", slot(2, 1));
+        assert_eq!(admission.land(&"a", WorkerId::new(2)), Some(false));
+    }
+
+    /// A late answer of a request that no longer holds the slot changes
+    /// nothing: not the slot, not the deferral.
+    #[test]
+    fn a_late_answer_does_not_free_a_newer_holder() {
+        let mut admission: Admission<&str, u8> = Admission::default();
+        admission.insert("a", slot(2, 1));
+        admission.defer(&"a");
+        assert_eq!(admission.land(&"a", WorkerId::new(1)), None);
+        assert!(admission.contains_key(&"a"));
+        assert_eq!(admission.land(&"a", WorkerId::new(2)), Some(true));
+    }
+
+    /// A target that goes away frees its slot, tells the worker to stop and
+    /// drops the deferral: nothing is asked for a window nobody sees.
+    #[test]
+    fn removing_a_target_stops_its_worker_and_drops_its_deferral() {
+        let mut admission: Admission<&str, u8> = Admission::default();
+        let held = slot(1, 0);
+        let cancel = held.cancel.clone();
+        admission.insert("a", held);
+        admission.defer(&"a");
+        assert!(admission.remove(&"a").is_some());
+        assert!(cancel.load(std::sync::atomic::Ordering::Acquire));
+        admission.insert("a", slot(2, 1));
+        assert_eq!(admission.land(&"a", WorkerId::new(2)), Some(false));
+    }
+}

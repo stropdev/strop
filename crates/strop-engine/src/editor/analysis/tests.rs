@@ -89,7 +89,7 @@ fn a_failed_window_loses_its_provisional_coverage() {
         .unwrap();
     e.analysis.pending.insert(
         target.clone(),
-        Pending {
+        crate::effect::Slot {
             ticket: Ticket {
                 request: issued.id,
                 key: key.clone(),

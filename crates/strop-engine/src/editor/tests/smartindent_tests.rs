@@ -5,14 +5,10 @@ pub(super) fn settle_indentation(editor: &mut Editor) {
         if !editor.resolution.blocked() && !editor.resolution.queue.is_empty() {
             editor.resume_deferred_input();
         } else {
-            let event = editor
-                .resolution
-                .rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(std::time::Duration::from_secs(10))
+            let delivery = editor
+                .recv_resolution(10)
                 .expect("indentation worker settles");
-            editor.handle_resolution(event);
+            editor.handle_delivery(delivery);
         }
     }
 }
