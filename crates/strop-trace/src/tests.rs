@@ -768,3 +768,237 @@ mod fixture_tests {
         assert!(tape.healthy().is_err());
     }
 }
+
+#[test]
+fn a_content_stop_ends_content_capture_but_not_recording() {
+    let _session = SESSION.lock();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("stop.jsonl");
+    let session = start(
+        &path,
+        TraceOptions {
+            content: ContentPolicy::Full,
+            ..TraceOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(capture_content());
+    stop_content_capture();
+    assert!(!capture_content());
+    assert!(enabled());
+    session.finish().unwrap();
+}
+
+mod tape_divergence {
+    use super::*;
+    use replay::{Node, Tape};
+    use serde_json::{json, Value};
+
+    fn check_error(recorded: Value, observed: Value) -> String {
+        let tape = Tape::replay(vec![Node::Check { value: recorded }]);
+        tape.check(&observed).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn a_check_names_the_first_field_that_differs() {
+        assert_eq!(
+            check_error(json!({"mode": "a"}), json!({"mode": "b"})),
+            "replay editor mode diverged"
+        );
+        assert_eq!(
+            check_error(
+                json!({"documents": 1, "mode": "a"}),
+                json!({"documents": 2, "mode": "b"})
+            ),
+            "replay documents diverged"
+        );
+        // fields that agree are skipped, whatever their position in the list
+        assert_eq!(
+            check_error(
+                json!({"documents": 1, "cursor": 1}),
+                json!({"documents": 1, "cursor": 2})
+            ),
+            "replay frame cursor diverged"
+        );
+        assert_eq!(
+            check_error(json!({"unlisted": 1}), json!({"unlisted": 2})),
+            "editor state diverged"
+        );
+        Tape::replay(vec![Node::Check {
+            value: json!({"mode": "a"}),
+        }])
+        .check(&json!({"mode": "a"}))
+        .unwrap();
+    }
+
+    #[test]
+    fn a_logical_state_difference_names_its_first_differing_field() {
+        let state = |inner: Value| json!({"headless": inner.to_string()});
+        assert_eq!(
+            check_error(
+                state(json!({"mode": "n", "line": 1})),
+                state(json!({"mode": "i", "line": 2}))
+            ),
+            "replay logical mode diverged"
+        );
+        assert_eq!(
+            check_error(
+                state(json!({"mode": "n", "line": 1})),
+                state(json!({"mode": "n", "line": 2}))
+            ),
+            "replay logical line diverged"
+        );
+        assert_eq!(
+            check_error(
+                state(json!({"mode": "n"})),
+                state(json!({"mode": "n", "zzz": 1}))
+            ),
+            "replay logical state diverged"
+        );
+        assert_eq!(
+            check_error(
+                state(json!({"documents": 1})),
+                state(json!({"documents": 2}))
+            ),
+            "replay logical documents diverged"
+        );
+    }
+
+    #[test]
+    fn a_check_against_another_kind_of_node_diverges() {
+        let tape = Tape::replay(vec![Node::End]);
+        assert_eq!(
+            tape.check(&json!({})).unwrap_err().to_string(),
+            "editor state diverged"
+        );
+        assert!(tape.healthy().is_err());
+    }
+
+    #[test]
+    fn requests_and_calls_must_match_their_recorded_identity_and_arguments() {
+        let request = |operation: &str, arguments: Value| {
+            Tape::replay(vec![Node::Request {
+                operation: "op".into(),
+                arguments: json!({"a": 1}),
+            }])
+            .request(operation, &arguments)
+        };
+        assert!(!request("op", json!({"a": 1})).unwrap());
+        assert!(request("other", json!({"a": 1})).is_err());
+        assert!(request("op", json!({"a": 2})).is_err());
+        assert!(request("other", json!({"a": 2})).is_err());
+        let call = |operation: &str, arguments: Value| {
+            Tape::replay(vec![Node::Call {
+                operation: "op".into(),
+                arguments: json!({"a": 1}),
+                result: json!(5),
+            }])
+            .call::<_, u32>(operation, &arguments, || panic!("native ran"))
+        };
+        assert_eq!(call("op", json!({"a": 1})).unwrap(), 5);
+        assert!(call("other", json!({"a": 1})).is_err());
+        assert!(call("op", json!({"a": 2})).is_err());
+        assert!(call("other", json!({"a": 2})).is_err());
+    }
+
+    struct Unserializable;
+    impl serde::Serialize for Unserializable {
+        fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom("no"))
+        }
+    }
+
+    #[test]
+    fn a_replayed_value_that_cannot_be_encoded_fails_the_tape() {
+        let tape = Tape::replay(vec![Node::Seed { value: json!(1) }]);
+        assert!(tape.check(&Unserializable).is_err());
+        assert!(tape.healthy().is_err());
+    }
+
+    #[cfg(feature = "test-support")]
+    mod fixture {
+        use super::*;
+
+        fn fixture() -> Tape {
+            Tape::fixture(|_, _| Ok(json!(1)))
+        }
+
+        #[test]
+        fn a_finished_fixture_recording_refuses_requests_and_calls() {
+            let tape = fixture();
+            tape.seed(&json!({})).unwrap();
+            tape.finish().unwrap();
+            assert!(tape.request("op", &json!({})).is_err());
+            let tape = fixture();
+            tape.finish().unwrap();
+            assert!(tape.call::<_, u32>("op", &json!({}), || 0).is_err());
+            let tape = fixture();
+            tape.finish().unwrap();
+            assert!(tape.check(&json!({})).is_err());
+        }
+
+        #[test]
+        fn a_fixture_records_its_requests_calls_and_checks() {
+            let tape = fixture();
+            assert!(!tape.request("r", &json!({"x": 1})).unwrap());
+            assert_eq!(tape.call::<_, u32>("c", &json!(0), || 9).unwrap(), 1);
+            tape.check(&json!({"mode": "n"})).unwrap();
+            let nodes = tape.fixture_nodes();
+            assert_eq!(nodes.len(), 3);
+            assert!(matches!(nodes[0], Node::Request { .. }));
+            assert!(matches!(nodes[1], Node::Call { .. }));
+            assert!(matches!(nodes[2], Node::Check { .. }));
+        }
+
+        #[test]
+        fn a_fixture_value_that_cannot_be_encoded_fails_instead_of_degrading() {
+            let tape = fixture();
+            assert!(tape.check(&Unserializable).is_err());
+        }
+
+        #[test]
+        fn omitting_content_on_a_fixture_leaves_a_live_capture_alone() {
+            let _session = SESSION.lock();
+            let directory = tempfile::tempdir().unwrap();
+            let session = start(
+                &directory.path().join("omit.jsonl"),
+                TraceOptions {
+                    content: ContentPolicy::Full,
+                    ..TraceOptions::default()
+                },
+            )
+            .unwrap();
+            assert!(capture_content());
+            let tape = fixture();
+            tape.omit_content("scope").unwrap();
+            assert!(tape.content_omitted());
+            assert!(capture_content());
+            session.finish().unwrap();
+        }
+    }
+
+    #[test]
+    fn omitting_content_marks_the_tape_once_and_stops_a_live_capture() {
+        let _session = SESSION.lock();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("omit.jsonl");
+        let session = start(
+            &path,
+            TraceOptions {
+                content: ContentPolicy::Full,
+                ..TraceOptions::default()
+            },
+        )
+        .unwrap();
+        let tape = Tape::live();
+        tape.omit_content("scope").unwrap();
+        tape.omit_content("scope").unwrap();
+        assert!(tape.content_omitted());
+        assert!(!capture_content());
+        session.finish().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("\"opaque\"").count(), 1, "{text}");
+        let replayed = Tape::replay(Vec::new());
+        assert!(replayed.omit_content("scope").is_err());
+    }
+}
