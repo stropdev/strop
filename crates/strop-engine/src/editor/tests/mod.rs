@@ -19,7 +19,6 @@ mod scratch_tests;
 mod search_tests;
 mod smartindent_tests;
 mod surround_many_tests;
-mod surround_tests;
 mod transaction_tests;
 mod tree_indent_tests;
 mod undo_tests;

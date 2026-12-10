@@ -14,11 +14,12 @@ fn sorted_heads(e: &Editor) -> Vec<usize> {
     heads
 }
 
-/// `Space c` then `v` left one cursor; `Space c V d` deleted one line.
+/// A second cursor then `v` left one cursor; then `V d` deleted one line.
 #[test]
 fn v_and_capital_v_stretch_every_cursor() {
     let mut e = Editor::new(Buffer::from_text("abc\ndef\nghi\n"));
-    e.feed_text(" cv");
+    e.fixture_add_cursor_below();
+    e.feed_text("v");
     assert_eq!(e.observation().mode, Mode::Visual.chip());
     assert_eq!(e.observation().selections.len(), 2);
     e.feed_text("l");
@@ -29,7 +30,8 @@ fn v_and_capital_v_stretch_every_cursor() {
     e.feed_text("d");
     assert_eq!(text(&e), "c\nf\nghi\n");
     let mut e = Editor::new(Buffer::from_text("abc\ndef\nghi\n"));
-    e.feed_text(" cVd");
+    e.fixture_add_cursor_below();
+    e.feed_text("Vd");
     assert_eq!(text(&e), "ghi\n");
 }
 
@@ -37,7 +39,8 @@ fn v_and_capital_v_stretch_every_cursor() {
 #[test]
 fn esc_leaves_visual_with_every_cursor_then_one() {
     let mut e = Editor::new(Buffer::from_text("abc\ndef\n"));
-    e.feed_text(" cvl<esc>");
+    e.fixture_add_cursor_below();
+    e.feed_text("vl<esc>");
     assert_eq!(e.observation().mode, Mode::Normal.chip());
     assert_eq!(sorted_heads(&e), vec![1, 5]);
     assert!(e.extra_selections().iter().all(|s| s.collapsed()));
@@ -62,25 +65,29 @@ fn insert_and_append_act_at_every_occurrence() {
 #[test]
 fn a_put_over_selections_gives_each_its_piece() {
     let mut e = Editor::new(Buffer::from_text("aa bb\ncc dd\n"));
-    e.feed_text(" cyiw");
+    e.fixture_add_cursor_below();
+    e.feed_text("yiw");
     e.feed_text("wviwp");
     assert_eq!(text(&e), "aa aa\ncc cc\n");
     // the replaced words are the unnamed register, one piece each
     assert_eq!(e.register(None).text, "bb\ndd");
 }
 
-/// `Space c yiw` on `aa` / `cc` put both words at both cursors.
+/// Two cursors, `yiw` on `aa` / `cc` put both words at both cursors.
 #[test]
 fn a_yank_from_n_cursors_puts_one_piece_back_at_each() {
     let mut e = Editor::new(Buffer::from_text("aa\ncc\n"));
-    e.feed_text(" cyiwP");
+    e.fixture_add_cursor_below();
+    e.feed_text("yiwP");
     assert_eq!(text(&e), "aaaa\ncccc\n");
     // read as one text it is the pieces joined by newlines, as before
     assert_eq!(e.register(None).text, "aa\ncc");
     // another count of cursors puts the whole text at each
     let mut e = Editor::new(Buffer::from_text("aa\ncc\nee\n"));
-    e.feed_text(" cyiw<esc>");
-    e.feed_text("G c");
+    e.fixture_add_cursor_below();
+    e.feed_text("yiw<esc>");
+    e.feed_text("G");
+    e.fixture_add_cursor_below();
     assert_eq!(
         e.observation().selections.len(),
         1,
@@ -90,10 +97,11 @@ fn a_yank_from_n_cursors_puts_one_piece_back_at_each() {
     assert_eq!(text(&e), "aa\ncc\naa\nccee\n");
 }
 
-/// Linewise pieces: `Space c yy` then `p` puts each line under its own.
+/// Linewise pieces: Two cursors, `yy` then `p` puts each line under its own.
 #[test]
 fn linewise_pieces_put_each_line_back() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\n"));
-    e.feed_text(" cyyp");
+    e.fixture_add_cursor_below();
+    e.feed_text("yyp");
     assert_eq!(text(&e), "one\none\ntwo\ntwo\n");
 }

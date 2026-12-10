@@ -18,10 +18,10 @@
 //! in `divergences::KNOWN` with a reason — the list is capped, and a
 //! listed case that agrees again fails the run.
 //!
-//! Two keys follow Helix (AGENTS.md doctrine 1), so a corpus names them
-//! and each side spells its own: `<mark>` is Neovim's `m` (set a mark) and
-//! strop's `gm`; `<match>` is Neovim's `%` and strop's `mm`. The mark cases
-//! keep diffing against Neovim instead of joining the divergence list.
+//! One key follows Helix (AGENTS.md doctrine 1), so a corpus names it and
+//! each side spells its own: `<mark>` is Neovim's `m` (set a mark) and
+//! strop's `gm`. The mark cases keep diffing against Neovim instead of
+//! joining the divergence list.
 //!
 //! Skips (with a notice) when nvim is absent; `STROP_REQUIRE_NVIM=1`
 //! turns that skip into a failure — the docker gate installs nvim and
@@ -286,10 +286,9 @@ fn is_crlf(text: &str) -> bool {
     text.contains("\r\n") && text.matches('\n').count() == text.matches("\r\n").count()
 }
 
-/// A corpus key sequence as strop spells it: marks are set with `gm`, and
-/// `mm` is the matching bracket (pending-key cards RFC §1).
+/// A corpus key sequence as strop spells it: marks are set with `gm`.
 fn strop_keys(keys: &str) -> String {
-    keys.replace("<mark>", "gm").replace("<match>", "mm")
+    keys.replace("<mark>", "gm")
 }
 
 fn strop_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Result<State, String> {

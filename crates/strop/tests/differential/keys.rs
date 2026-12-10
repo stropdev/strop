@@ -236,10 +236,9 @@ pub const CASES: &[Case] = &[
     ("a mark moves with the text", WORDS, "jw<mark>aggOnew<esc>`ax"),
     ("a mark on a deleted line is gone", WORDS, "j<mark>addgg'a"),
     ("a mark set in Visual", WORDS, "jwv<mark>a<esc>gg`a"),
-    // the matching bracket, spelled mm on strop's side
-    ("mm is the matching bracket", "fn f(x) { y }\n", "f(<match>"),
-    ("mm back from the close", "fn f(x) { y }\n", "f}<match>"),
-    ("mm extends Visual", "fn f(x) { y }\n", "f{v<match>d"),
+    ("% is the matching bracket", "fn f(x) { y }\n", "f(%"),
+    ("% back from the close", "fn f(x) { y }\n", "f}%"),
+    ("% extends Visual", "fn f(x) { y }\n", "f{v%d"),
     // Visual S is Vim's: change the selected lines
     ("visual S changes the lines", WORDS, "jvSnew<esc>"),
     ("visual line S", WORDS, "Vj<esc>gvSone<esc>"),

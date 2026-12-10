@@ -61,22 +61,20 @@ pub fn scan(
         }
         let row: Row =
             serde_json::from_slice(&bytes).map_err(|_| io::Error::other("invalid trace record"))?;
-        // Schemas 2 and 3 decode identically apart from chunk records, and
-        // a file never mixes versions.
+        // A file never mixes versions.
         if version.is_none() {
             version = Some(row.schema_version);
         }
-        let supported = row.schema_version == SCHEMA_VERSION || row.schema_version == 2;
-        if !supported || version != Some(row.schema_version) || row.seq != seq {
+        if row.schema_version != SCHEMA_VERSION
+            || version != Some(row.schema_version)
+            || row.seq != seq
+        {
             return Err(io::Error::other("unsupported schema or missing sequence"));
         }
         seq = seq
             .checked_add(1)
             .ok_or_else(|| io::Error::other("sequence overflow"))?;
         if row.event == EventKind::ReplayChunk {
-            if row.schema_version < 3 {
-                return Err(io::Error::other("chunk record in pre-chunk schema"));
-            }
             if let Some((first, event, fields)) = chunks.accept(row.seq, row.fields)? {
                 visit(Row {
                     schema_version: row.schema_version,

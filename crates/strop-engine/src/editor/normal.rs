@@ -33,14 +33,7 @@ impl Editor {
             if self.review.preparing.is_some() {
                 self.review_cancel_pub();
             }
-            if self.selecting.planting.is_some() {
-                // the first Esc ends planting; the cursors stay (#354)
-                super::selecting::end_planting(self);
-                let n = self.sels().count();
-                self.message = format!("{n} cursor{}", if n > 1 { "s" } else { "" });
-            } else {
-                self.collapse_cursors();
-            }
+            self.collapse_cursors();
             self.walker.clear();
             return;
         }
@@ -101,16 +94,6 @@ impl Editor {
     /// refuse there. The one grammar entrypoint — prompts, aliases and
     /// the Walker all land here.
     pub(crate) fn dispatch_grammar(&mut self, command: &grammar::Command) {
-        // while planting a motion moves only the primary; anything else
-        // ends planting and acts at every cursor (#354)
-        if self.selecting.planting.is_some() {
-            if command.op.is_none() && matches!(command.target, grammar::Target::Motion(_)) {
-                return super::selecting::planting_motion(self, |editor| {
-                    editor.move_cursor(command)
-                });
-            }
-            super::selecting::end_planting(self);
-        }
         match command.op {
             None if matches!(command.target, grammar::Target::Match { .. }) => {
                 self.select_match(command)
@@ -118,7 +101,7 @@ impl Editor {
             // `md` `mr` `ms`: pair edits, not operator ranges
             None if command.target.surround() && self.buf().readonly => self.refuse_readonly(),
             None if command.target.surround() => surround::surround(self, command),
-            // `mi` / `ma`: select the object in Visual, as `vi` / `va`
+            // Visual `i` / `a`: select the object
             None if matches!(command.target, grammar::Target::Object { .. }) => {
                 self.enter_visual_mode(super::Mode::Visual);
                 self.select_visual_object(command);
@@ -144,16 +127,6 @@ impl Editor {
         arg: Option<char>,
         key: char,
     ) {
-        // while planting a motion moves only the primary; anything else
-        // but `Q` ends planting and acts at every cursor (#354)
-        if self.selecting.planting.is_some() && row.id != "cursor-toggle" {
-            if super::selecting::PLANTING_MOTIONS.contains(&row.id) {
-                return super::selecting::planting_motion(self, |editor| {
-                    editor.run_row(row, count, register, arg, key)
-                });
-            }
-            super::selecting::end_planting(self);
-        }
         match crate::keymap::cursors::cursors(row.id) {
             Some(crate::keymap::cursors::Cursors::One(_)) => {
                 super::selecting::at_primary(self, |editor| {

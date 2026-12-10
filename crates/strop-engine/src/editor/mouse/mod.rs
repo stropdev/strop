@@ -107,12 +107,9 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     if visual(editor) {
         editor.mode = Mode::Normal;
     }
-    // a click is one cursor again (many-selections RFC, as built), except
-    // while `Q` plants cursors: then it moves the main one, as a motion
-    if editor.selecting.planting.is_none() {
-        editor.selecting.occurrence = None;
-        editor.sels_mut().collapse_extras();
-    }
+    // a click is one cursor again (many-selections RFC, as built)
+    editor.selecting.occurrence = None;
+    editor.sels_mut().collapse_extras();
     Some(hit)
 }
 
@@ -124,7 +121,6 @@ fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
     };
     editor.set_head(hit.byte);
     editor.clamp_cursor();
-    crate::editor::selecting::settle_planted(editor);
     if editor.mode == Mode::Insert {
         return;
     }
@@ -202,8 +198,7 @@ fn select_to(editor: &mut Editor, byte: usize) {
     let anchor = if visual(editor) {
         editor.anchor()
     } else {
-        // a drag selects one range: planting ends, the other cursors go
-        crate::editor::selecting::end_planting(editor);
+        // a drag selects one range: the other cursors go
         editor.sels_mut().collapse_extras();
         editor.mode = Mode::Visual;
         editor.head()

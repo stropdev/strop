@@ -446,15 +446,6 @@ mod tests {
     }
 
     #[test]
-    fn chunk_records_require_schema_three() {
-        // A homogeneous schema-2 file containing a chunk record: schema 2
-        // predates chunking, so this is corruption, not compatibility.
-        let text = valid(true).replace("\"schema_version\":3", "\"schema_version\":2");
-        let error = visited(&text).0.unwrap_err();
-        assert!(error.to_string().contains("schema"));
-    }
-
-    #[test]
     fn worst_case_escaping_stays_within_the_record_cap() {
         // Every source char escapable: serialized JSON nearly doubles again
         // inside each chunk record's string.

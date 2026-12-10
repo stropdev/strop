@@ -202,11 +202,7 @@ impl Modeline {
             name: printable(name),
             dirty: buf.is_dirty() || editor.collection_unsaved(editor.current()),
             readonly: buf.readonly && !terminal_input && !terminal,
-            multicursor: if editor.planting() {
-                Some("planting".into())
-            } else {
-                (cursors > 1).then(|| format!("{cursors}×"))
-            },
+            multicursor: (cursors > 1).then(|| format!("{cursors}×")),
             scope: help_section(editor).or_else(|| {
                 editor.scope_path().map(|path| {
                     let names = path.names().map(|name| printable(name.to_owned()));

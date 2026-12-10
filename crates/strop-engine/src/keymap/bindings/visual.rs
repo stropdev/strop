@@ -345,16 +345,6 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::TextLine,
     },
     Binding {
-        keys: "space y",
-        desc: "yank selection → clipboard",
-        labels: &[],
-        sections: &["visual"],
-        live: true,
-        readonly: false,
-        id: "visual-clip-yank",
-        handler: Handler::Selection(|e| e.clipboard_yank_selection()),
-    },
-    Binding {
         keys: "space m",
         desc: "selections…",
         labels: &[],

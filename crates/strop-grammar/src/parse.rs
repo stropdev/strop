@@ -43,8 +43,8 @@ fn find_pair(key: char) -> bool {
     key == 'm' || crate::tables::pair(key).is_some()
 }
 
-/// The keys after `m`: `m` (the matching bracket), `i` / `a` + object,
-/// `d` + pair, `r` + pair + pair, `s` + motion + pair, `ss` + pair.
+/// The keys after `m`: `d` + pair, `r` + pair + pair, `s` + motion + pair,
+/// `ss` + pair.
 fn match_form(tail: &str) -> MatchForm {
     let mut chars = tail.chars();
     let Some(verb) = chars.next() else {
@@ -53,18 +53,6 @@ fn match_form(tail: &str) -> MatchForm {
     let mut keys = chars.as_str().chars();
     let (first, second, third) = (keys.next(), keys.next(), keys.next());
     match verb {
-        'm' if first.is_none() => MatchForm::Complete(Target::Motion(Motion::MatchPair)),
-        'i' | 'a' => match (first, second) {
-            (None, _) => MatchForm::Incomplete,
-            (Some(key), None) => match crate::tables::object(key) {
-                Some(obj) => MatchForm::Complete(Target::Object {
-                    inner: verb == 'i',
-                    obj,
-                }),
-                None => MatchForm::Invalid,
-            },
-            _ => MatchForm::Invalid,
-        },
         'd' => match (first, second) {
             (None, _) => MatchForm::Incomplete,
             (Some(key), None) if find_pair(key) => MatchForm::Complete(Target::SurroundDelete(key)),
@@ -150,12 +138,6 @@ pub fn expects_pair(keys: &str) -> Option<PairSlot> {
         }
         _ => None,
     }
-}
-
-/// Whether the keys typed after the trie wait for a text object: `mi`,
-/// `ma` (the object card's question).
-pub fn expects_object(keys: &str) -> bool {
-    matches!(keys, "mi" | "ma")
 }
 
 /// The motions that are fixed key sequences. `None` for a sequence that
@@ -287,8 +269,8 @@ pub fn parse(keys: &str) -> Parse {
         return Parse::Incomplete;
     }
 
-    // The match prefix (pending-key cards RFC §1): mm, mi / ma, and the
-    // surround forms md / mr / ms.
+    // The match prefix (pending-key cards RFC §1): the surround forms
+    // md / mr / ms.
     if let (None, None, [b'm', ..]) = (op, force, rest) {
         return match match_form(&rest_str[1..]) {
             MatchForm::Incomplete => Parse::Incomplete,

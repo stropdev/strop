@@ -220,52 +220,27 @@ impl Editor {
         }
     }
 
-    /// `Q` is planting cursors (#354): motions move only the primary.
-    pub fn planting(&self) -> bool {
-        self.selecting.planting.is_some()
-    }
-
-    /// `Space c` / `Space C` (helix's `C` / `Alt-C`): a cursor on the same
-    /// column of the line below the lowest cursor, or above the highest —
-    /// how vertical cursor stacks are built; a count repeats it.
-    pub(crate) fn add_cursor_line(&mut self, below: bool) {
-        if self.buf().readonly {
-            self.message = "readonly buffer".into();
-            return;
-        }
-        let heads = self.sels().heads();
-        let base = if below {
-            heads.iter().copied().max()
-        } else {
-            heads.iter().copied().min()
-        }
-        .unwrap_or_else(|| self.head());
-        let line = self.buf().line_of(base);
+    /// Fixture hook (tests and benches only): a cursor on the same column of
+    /// the line below the lowest cursor, how a stack of cursors is built
+    /// without driving the multi-cursor commands.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_add_cursor_below(&mut self) {
+        let base = self
+            .sels()
+            .heads()
+            .into_iter()
+            .max()
+            .unwrap_or_else(|| self.head());
+        let next = self.buf().line_of(base) + 1;
         // the phantom line past a trailing newline is not a cursor home
-        let target = if below {
-            Some(line + 1).filter(|&next| {
-                next < self.buf().len_lines()
-                    && self.buf().line_start(next) < self.buf().len_bytes()
-            })
-        } else {
-            line.checked_sub(1)
-        };
-        let Some(target) = target else {
-            self.message = if below {
-                "no line below"
-            } else {
-                "no line above"
-            }
-            .into();
+        if next >= self.buf().len_lines() || self.buf().line_start(next) >= self.buf().len_bytes() {
             return;
-        };
+        }
         let col = self.buf().col_of(base);
-        let start = self.buf().line_start(target);
-        let end = self.buf().line_end(target);
+        let start = self.buf().line_start(next);
+        let end = self.buf().line_end(next);
         let pos = (start + col).min(end.saturating_sub(1).max(start));
         self.sels_mut().plant_extra(pos);
-        let n = self.sels().count();
-        self.message = format!("{n} cursors");
     }
 
     /// Normal-mode Esc: collapse to the primary cursor (0013 §3) and

@@ -69,8 +69,8 @@ pub fn pending_card(editor: &Editor) -> Option<Card> {
     if visual && matches!(prefix.as_str(), "i" | "a") {
         return Some(object_card(prefix == "i"));
     }
-    // a surround waits for its pair, `mi` / `ma` for an object; in
-    // Visual the keys after `m` are motion text, `ms` a Visual row
+    // a surround waits for its pair; in Visual the keys after `m` are
+    // motion text, `ms` a Visual row
     let typed = if walker.motion_text().is_empty() {
         prefix.as_str()
     } else {
@@ -81,9 +81,6 @@ pub fn pending_card(editor: &Editor) -> Option<Card> {
     }
     if let Some(slot) = strop_grammar::expects_pair(typed) {
         return Some(pair_card(slot));
-    }
-    if strop_grammar::expects_object(typed) {
-        return Some(object_card(typed == "mi"));
     }
     if prefix.is_empty() {
         return None;

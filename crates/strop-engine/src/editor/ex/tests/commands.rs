@@ -121,14 +121,14 @@ fn a_readonly_buffer_refuses_the_commands_that_edit() {
         ":1!cat<cr>",
     ] {
         let mut e = editor("one\ntwo\n");
-        e.feed_text(":set ro<cr>");
+        e.feed_text(":view<cr>");
         e.feed_text(keys);
         assert_eq!(text(&e), "one\ntwo\n", "{keys}");
         assert!(!e.message().is_empty(), "{keys}");
     }
     // a yank is not an edit
     let mut e = editor("one\ntwo\n");
-    e.feed_text(":set ro<cr>:2y<cr>");
+    e.feed_text(":view<cr>:2y<cr>");
     assert_eq!(e.register(None).text, "two\n");
 }
 

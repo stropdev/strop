@@ -161,7 +161,7 @@ impl SelectionSet {
     }
 
     /// Plant a real (stretched) extra selection — occurrence selection
-    /// (0049 §7) keeps anchor/head, unlike the collapsed `Space c`
+    /// (0049 §7) keeps anchor/head, unlike a collapsed
     /// cursor. Skips ranges already owned by the primary or an extra.
     pub fn plant_extra_selection(&mut self, anchor: usize, head: usize) {
         let selection = Selection { anchor, head };

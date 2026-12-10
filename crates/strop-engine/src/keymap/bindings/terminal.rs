@@ -1,5 +1,5 @@
 //! Terminal buffers (0090 §4, Neovim's model): open, escape, re-enter,
-//! close. `space t` / `space T` live in the leader table and list here too.
+//! close. `space t` lives in the leader table and list here too.
 use super::super::{Binding, Handler};
 
 pub(super) const ROWS: &[Binding] = &[

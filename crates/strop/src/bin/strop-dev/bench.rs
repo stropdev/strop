@@ -368,7 +368,7 @@ fn bench_cursors_1k() {
     let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&lines));
     let mut add = Op::new("add_cursor");
     for _ in 0..999 {
-        add.time(|| e.feed_text(" c"));
+        add.time(|| e.fixture_add_cursor_below());
     }
     let mut edit = Op::new("cascade_iZ");
     edit.time(|| {

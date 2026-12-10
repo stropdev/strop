@@ -5,20 +5,20 @@
    5  use std::path::Path;                                                      
    6                                                                            
    7  /// Gather the row.                                                       
-   8╭ space ──────────────────────────────────────────────────────────────╮     
-   9│  |  pipe line/selection through…    d  diagnostics picker           │     
-  10│  e  this file's folder, cursor …    k  hover docs                   │     
-  11│  f  file finder                     a  actions here (fixes and cod… │     
-  12│  o  open remote destination         s  document symbols picker      │     
-  13│  t  terminal in a split below (…    S  workspace symbols picker     │     
-  14│  T  terminal in this pane (= :t…    j  jumplist picker              │     
-  15│  b  buffers (MRU)                   u  undo-tree browser            │     
-  16│  /  Search the project (or retu…    c  cursor on next line too (mu… │     
-  17│  R  Search with replacement         C  cursor on the line above to… │     
-  18│  ?  help buffer                     m  selections…                  │     
-  19│  y  yank motion → system clipbo…    w  pane move / cycle / focus 1… │     
-  20│  p  paste clipboard after           g  git…                         │     
-~   │  P  paste clipboard before                                          │     
+   8  pub struct Modeline {                                                     
+   9  │   chip: String,                                                         
+  10  │   dirty: bool,                                                          
+  11╭ space ──────────────────────────────────────────────────────────────╮     
+  12│  |  pipe line/selection through…    k  hover docs                   │     
+  13│  e  this file's folder, cursor …    a  actions here (fixes and cod… │     
+  14│  f  file finder                     s  document symbols picker      │     
+  15│  o  open remote destination         S  workspace symbols picker     │     
+  16│  t  terminal in a split below (…    j  jumplist picker              │     
+  17│  b  buffers (MRU)                   u  undo-tree browser            │     
+  18│  /  Search the project (or retu…    m  selections…                  │     
+  19│  R  Search with replacement         w  focus pane 1-9               │     
+  20│  ?  help buffer                     g  git…                         │     
+~   │  d  diagnostics picker                                              │     
 ~   ╰─────────────────────────────────────────────────────────────────────╯     
 ~                                                                               
  PENDING    src/render/statusline.rs                      space       5%   1:1  
@@ -30,20 +30,20 @@
   4: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 3:#6f3aa8/#f6f2e9 1:#262a30/#f6f2e9 3:#1f6e5c/#f6f2e9 2:#656d7b/#f6f2e9 4:#262a30/#f6f2e9 2:#656d7b/#f6f2e9 4:#1f6e5c/#f6f2e9 1:#656d7b/#f6f2e9 53:reset/#f6f2e9 1:reset/reset
   5: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 73:reset/#f6f2e9 1:reset/reset
   6: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 19:#696d77/#f6f2e9+i 54:reset/#f6f2e9 1:reset/reset
-  7: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 7:#262a30/#fdfbf6+b 63:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
-  8: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 19:#262a30/#fdfbf6 11:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
-  9: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 11:#262a30/#fdfbf6 19:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 10: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 20:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 11: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 8:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 6:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 12: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 25:#262a30/#fdfbf6 5:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 13: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 16:#262a30/#fdfbf6 14:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 14: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 14:#262a30/#fdfbf6 18:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 18:#262a30/#fdfbf6 12:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 15: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 16: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 8:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 17: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 20:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 18:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 18: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 19: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 22:#262a30/#fdfbf6 10:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 5:#262a30/#fdfbf6 25:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
- 20: 1:#aeb3ba/#f6f2e9 3:reset/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 23:#262a30/#fdfbf6 42:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+  7: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 3:#6f3aa8/#f6f2e9 1:#262a30/#f6f2e9 6:#6f3aa8/#f6f2e9 1:#262a30/#f6f2e9 8:#1f6e5c/#f6f2e9 1:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 52:reset/#f6f2e9 1:reset/reset
+  8: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#d8d3c8/#f6f2e9 7:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 6:#1f6e5c/#f6f2e9 1:#656d7b/#f6f2e9 56:reset/#f6f2e9 1:reset/reset
+  9: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 1:#d8d3c8/#f6f2e9 8:#262a30/#f6f2e9 1:#656d7b/#f6f2e9 1:#262a30/#f6f2e9 4:#1f6e5c/#f6f2e9 1:#656d7b/#f6f2e9 57:reset/#f6f2e9 1:reset/reset
+ 10: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 7:#262a30/#fdfbf6+b 63:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 11: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 11:#262a30/#fdfbf6 19:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 12: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 13: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 20:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 6:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 14: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 8:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 25:#262a30/#fdfbf6 5:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 15: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 16:#262a30/#fdfbf6 14:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 16: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 14:#262a30/#fdfbf6 18:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 18:#262a30/#fdfbf6 12:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 17: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 29:#262a30/#fdfbf6 3:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 18:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 18: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 24:#262a30/#fdfbf6 8:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 15:#262a30/#fdfbf6 15:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 19: 1:#656d7b/#f6f2e9+b 3:#656d7b/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 12:#262a30/#fdfbf6 20:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 5:#262a30/#fdfbf6 25:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
+ 20: 1:#aeb3ba/#f6f2e9 3:reset/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 19:#262a30/#fdfbf6 46:reset/#fdfbf6 1:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
  21: 1:#aeb3ba/#f6f2e9 3:reset/#f6f2e9 71:#656d7b/#fdfbf6 4:reset/#f6f2e9 1:reset/reset
  22: 1:#aeb3ba/#f6f2e9 78:reset/#f6f2e9 1:reset/reset
  23: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 11:#4b525c/#fdfbf6 13:#262a30/#fdfbf6 22:reset/#fdfbf6 5:#8a510f/#fdfbf6 5:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6
