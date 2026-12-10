@@ -34,7 +34,7 @@ pub struct Token<'a> {
 }
 
 /// The names of keys that are not written as themselves.
-pub(crate) const NAMED: &[&str] = &[
+pub const NAMED: &[&str] = &[
     "space",
     "esc",
     "enter",
@@ -55,14 +55,14 @@ pub fn is_named(word: &str) -> bool {
 }
 
 /// A modified key: `ctrl-`, `alt-` or `s-` with a key after it.
-pub(crate) fn is_chord(word: &str) -> bool {
+pub fn is_chord(word: &str) -> bool {
     ["ctrl-", "alt-", "s-"]
         .iter()
         .any(|prefix| word.len() > prefix.len() && word.starts_with(prefix))
 }
 
 /// A word dispatch reads as one key, never split into characters.
-pub(crate) fn is_single_key(word: &str) -> bool {
+pub fn is_single_key(word: &str) -> bool {
     is_named(word) || is_chord(word)
 }
 
@@ -337,6 +337,3 @@ impl<'a> Iterator for Filter<'a> {
         })
     }
 }
-
-#[cfg(test)]
-mod tests;

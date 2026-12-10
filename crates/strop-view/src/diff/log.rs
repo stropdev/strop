@@ -6,8 +6,8 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
-use strop_engine::editor::LogColumns;
 use strop_git::log::{LogCommit, LogRow};
+use strop_paint::git::log::LogColumns;
 
 use super::super::clip;
 use super::super::style::Tokens;
@@ -186,7 +186,7 @@ fn graph_spans(t: &Tokens, graph: &str) -> Vec<Span<'static>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use strop_engine::editor::git_memory::log_text;
+    use strop_paint::git::log as log_text;
 
     fn joined(spans: &[Span<'static>]) -> String {
         spans.iter().map(|s| s.content.as_ref()).collect()

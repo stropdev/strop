@@ -233,7 +233,7 @@ struct RowStyle<'a> {
     /// ctrl-v rectangle (0013 §4): cell columns (0031 R6) — a grapheme
     /// selects when its nonzero absolute cell interval intersects the
     /// inclusive rectangle.
-    block: Option<crate::editor::BlockRect>,
+    block: Option<strop_paint::prepared::BlockRect>,
     /// Explicit match ranges (0031: never pattern-length assumptions).
     search_hits: &'a [strop_grammar::SearchMatch],
     /// Matching-delimiter overlay (0051 §7 R09): the pair's endpoints
@@ -241,7 +241,7 @@ struct RowStyle<'a> {
     /// viewed document (collection excerpt of the same source).
     pair_first: Option<usize>,
     pair_second: Option<usize>,
-    find: Option<crate::editor::FindPending>,
+    find: Option<strop_paint::overlays::FindPending>,
     /// Set on diff-surface rows: typed origin drives colors (0010 §4).
     diff_line: Option<&'a strop_git::DiffLine>,
     /// Intra-line changed range on a diff row (delta-style emphasis).

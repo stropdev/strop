@@ -11,8 +11,8 @@ use ratatui::text::Span;
 
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, diff_line, heading, Painted};
-use crate::editor::{StatusRow, StatusView};
 use strop_git::Change;
+use strop_paint::rows::status::{StatusRow, StatusView};
 
 use super::super::style::Tokens;
 

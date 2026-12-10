@@ -9,8 +9,8 @@ use std::borrow::Cow;
 use ratatui::style::Style;
 
 use crate::clip::{clip_end, width};
-use crate::editor::SEGMENT_CAP;
 use crate::style::Tokens;
+use strop_paint::SEGMENT_CAP;
 
 use super::Row;
 

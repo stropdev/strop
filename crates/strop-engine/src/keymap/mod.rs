@@ -137,7 +137,7 @@ pub struct Binding {
 }
 
 /// The widest a card label may be.
-pub const LABEL_CELLS: usize = 28;
+pub use strop_paint::LABEL_CELLS;
 
 /// A help/which-key group: the stable id rows name and the title the
 /// help buffer prints. Order here is the curated reading order.
@@ -210,7 +210,9 @@ impl Section {
 mod bindings;
 pub use bindings::BINDINGS;
 pub mod missing;
-pub mod notation;
+pub use strop_paint::notation;
+#[cfg(test)]
+mod notation_tests;
 
 pub(crate) mod lookup;
 

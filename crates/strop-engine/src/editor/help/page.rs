@@ -4,7 +4,6 @@
 //! fixed (§3.2): a 24-cell key column and a 76-cell measure, so nothing
 //! is cut at 80 columns and the text never depends on the pane.
 
-
 /// The key column's width in cells.
 pub(crate) const KEY_COLUMN: usize = 24;
 /// No line is wider than this.

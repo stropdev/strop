@@ -10,6 +10,7 @@ pub mod git;
 pub mod help;
 pub mod hunks;
 pub mod marks;
+pub mod notation;
 pub mod overlays;
 pub mod pane;
 pub mod picker;
@@ -415,3 +416,20 @@ impl CompletionView {
         self.rows.get(index.checked_sub(self.first)?)
     }
 }
+
+/// The widest a which-key card label may be, in cells.
+pub const LABEL_CELLS: usize = 28;
+
+/// The insert completion chords, shared by the keymap's binding rows and
+/// the completion card's footer so both always agree.
+pub mod chords {
+    /// Accept the chosen candidate.
+    pub const ACCEPT: &str = "ctrl-y";
+    /// Dismiss the card.
+    pub const DISMISS: &str = "ctrl-e";
+    /// Cycle candidates (indent/dedent with the menu closed).
+    pub const CYCLE: &str = "tab s-tab";
+}
+
+/// The widest one segment of the modeline's scope path, in cells.
+pub const SEGMENT_CAP: usize = 32;

@@ -43,7 +43,7 @@ pub(crate) const ARROWS: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub const ACCEPT: Binding = Binding {
-    keys: "ctrl-y",
+    keys: strop_paint::chords::ACCEPT,
     desc: "accept choice",
     labels: &[],
     sections: &["insert"],
@@ -53,7 +53,7 @@ pub const ACCEPT: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub const DISMISS: Binding = Binding {
-    keys: "ctrl-e",
+    keys: strop_paint::chords::DISMISS,
     desc: "dismiss",
     labels: &[],
     sections: &["insert"],
@@ -63,7 +63,7 @@ pub const DISMISS: Binding = Binding {
     handler: Handler::Contextual,
 };
 pub const CYCLE: Binding = Binding {
-    keys: "tab s-tab",
+    keys: strop_paint::chords::CYCLE,
     desc: "indent/dedent; with the menu open, cycle candidates with a live preview",
     labels: &[],
     sections: &["insert"],

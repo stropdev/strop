@@ -1,5 +1,7 @@
-use super::TokenKind::{Chord, Command, Key, Named, Placeholder, Separator, Space, Tail};
-use super::*;
+use strop_paint::notation::TokenKind::{
+    Chord, Command, Key, Named, Placeholder, Separator, Space, Tail,
+};
+use strop_paint::notation::*;
 
 fn joined<'a>(tokens: impl Iterator<Item = Token<'a>>) -> String {
     tokens.map(|token| token.text).collect()
