@@ -5,11 +5,17 @@
 
 use super::{tabs, Editor};
 
+mod status;
+pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
+
 /// Everything painted from a value rather than from the `Editor`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The tab line: one entry per tab page, and the current one.
     pub tab_line: TabLine,
+    /// The modeline; `None` when there is no pane or the command line has
+    /// the row.
+    pub status: Option<StatusLine>,
 }
 
 /// The tab pages as the row shows them.
@@ -34,6 +40,7 @@ impl View {
     pub fn of(editor: &Editor) -> Self {
         Self {
             tab_line: tab_line(editor),
+            status: status_line(editor),
         }
     }
 }

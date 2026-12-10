@@ -210,7 +210,8 @@ fn the_row_fits_every_width_with_a_43_cell_breadcrumb() {
     let mut e = outlined("feature/modeline-design");
     at_line(&mut e, DEEP);
     let t = tokens();
-    let line = Modeline::gather(&e, &t);
+    let status = strop_engine::editor::paint_view::status_line(&e).unwrap();
+    let line = Modeline::gather(&status, &t);
     assert_eq!(
         line.scope
             .as_ref()
