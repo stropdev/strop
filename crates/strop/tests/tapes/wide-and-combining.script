@@ -1,0 +1,7 @@
+buffer "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\ne\u0301xample \ud83d\ude42 ok\n"
+resize 40 10
+keys lll
+frame
+keys jvl
+frame
+state

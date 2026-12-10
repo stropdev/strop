@@ -28,7 +28,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 [dev-dependencies]
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
-strop-terminal = { path = "../strop-terminal", default-features = false }
+strop-terminal = { path = "../strop-terminal" }
 
 # Tier and layer checked by `cargo tauten check`.
 [package.metadata.tauten]

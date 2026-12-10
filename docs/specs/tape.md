@@ -37,7 +37,7 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 18;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 19;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
@@ -55,6 +55,8 @@ An event is recorded as it arrives, before the reducer decides whether it is sta
 **The frame observation is the bridge's cell type.** The cells are `Vec<Vec<strop_bridge::Run>>`, built by one function (`frame_observation`, `render/frame_capture.rs:24-52`). A change to `Run`, to that function or to its colour codes is a semantic version bump, and one golden test pins the observation of a fixed grid byte for byte.
 
 **Time.** A step reads time only from its action's tick. The live session samples the clock once per action; replay uses the recorded tick. Nothing else in the engine reads a clock ([scheduler.md](scheduler.md), `SCHED-9`).
+
+**The corpus.** `crates/strop/tests/tapes/` holds 21 golden tapes: each is a headless script (`NAME.script`), the tape it recorded (`NAME.jsonl`, at most 200 KB) and what `strop replay` prints for it (`NAME.out`). They cover edits and undo, Visual mode, search and replace, registers, marks and macros, text objects, windows and tabs, ex commands, paste, resize, wide and combining glyphs, and the mouse. Only tapes of the current semantic version are kept: raising the version records all of them again with `STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes`, and the diff of the `.out` files is what reviewers read.
 
 **The version rule.** A replay accepts a tape whose semantic version equals its own, and refuses any other with a message that says which version it wants and to record again. There is no migration. The semantic version is raised in the same pull request as any of:
 
@@ -89,16 +91,16 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 |---|---|---|
 | `TAPE-1` | A complete content tape of the current version replays with every check equal and ends in the recorded state | `test`: `crates/strop/tests/tracing.rs::full_trace_roundtrips_literal_keys_and_closes_cleanly`, `::deferred_grammar_keeps_typeahead_repeat_and_macro_order_in_full_replay`; `editor/trace/tests.rs::recorded_frames_replay_the_same_cell_observation` |
 | `TAPE-2` | Replay touches nothing outside the process | `test`: `tracing.rs::completion_payloads_obey_privacy_and_full_replay_needs_no_provider`, `::asynchronous_completion_macros_keep_vim_order_in_native_free_replay`; a scheduler whose ports panic, planned #499 |
-| `TAPE-3` | A replay whose reducer does something else fails at the first differing node | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key`; `editor/trace/tests.rs::changing_recorded_request_identity_fails_before_native_launch`; the corpus, planned #518 |
-| `TAPE-4` | A tape of another semantic version, or without one, is refused with a message that says to record again | `test`: `editor/trace/seed.rs::a_seed_without_a_semantics_version_is_refused`; the other-version case planned #518 |
-| `TAPE-5` | A change in what is recorded without a version bump fails CI | `test`: a golden tape per semantic version and the corpus under `tests/tapes/`, planned #518 |
-| `TAPE-6` | The frame observation of a fixed grid is the same bytes | `test`: planned #518 |
+| `TAPE-3` | A replay whose reducer does something else fails at the first differing node | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key`; `editor/trace/tests.rs::changing_recorded_request_identity_fails_before_native_launch`; `tapes.rs::golden_tapes_replay_to_the_recorded_state_twice`, `::a_changed_recording_fails_the_replay` over the 21 golden tapes in `crates/strop/tests/tapes/` |
+| `TAPE-4` | A tape of another semantic version, or without one, is refused with a message that says to record again | `test`: `editor/trace/seed.rs::a_seed_without_a_semantics_version_is_refused`; `tapes.rs::a_tape_of_another_semantic_version_is_refused` (a lower, a higher and a zero version) |
+| `TAPE-5` | A change in what is recorded without a version bump fails CI | `test`: `tapes.rs::golden_tapes_are_of_the_current_semantic_version`; a reducer change that moves a recorded step fails `golden_tapes_replay_to_the_recorded_state_twice` until the version is raised and the goldens are recorded again |
+| `TAPE-6` | The frame observation of a fixed grid is the same bytes | `test`: `frame_capture.rs::tests::the_observation_of_a_fixed_grid_is_pinned_byte_for_byte` |
 | `TAPE-7` | A recording grows linearly with the session: each check has constant size per document | `test`: `tracing.rs::full_recording_grows_linearly_replays_and_still_catches_a_changed_key` |
 | `TAPE-8` | A rejected or stale result replays as rejected, and a duplicate is applied once | `test`: `editor/trace/tests.rs::stale_picker_terminal_cannot_end_recorded_new_query`, `::duplicate_pipe_completion_is_applied_once_and_replay_undo_restores_original`, `::replay_preserves_rejected_filesystem_notification_status` |
 | `TAPE-9` | A truncated or incomplete tape is refused | `test`: `strop-trace/src/tests.rs::reader_rejects_sequence_gaps_duplicates_and_trailing_records`, `::event_cap_ends_with_explicit_incomplete_terminal_marker`, `::oversize_record_marks_capture_incomplete` |
 | `TAPE-10` | Without `--log-content` the log holds no file text and no paste; an existing log is never overwritten | `test`: `tracing.rs::metadata_does_not_disclose_paste_and_existing_log_is_not_truncated` |
 | `TAPE-11` | A frame can't be painted for a recording without its action being recorded first and its cells checked after | `test`: `frame_capture::tests` (#480) |
-| `TAPE-12` | The serialised form of every type on the tape is a declared persisted shape | `gate`: tauten R005, planned #518 |
+| `TAPE-12` | The serialised form of the types that name the tape (`Action`, `Event`, `Request`, `Completion`, `Notice`, the input types, `Seed`, `Run`) is a declared persisted shape | `gate`: tauten R005, the `tape` entry in `tauten-persisted.lock` (the types that name the tape; the types their fields reach are not followed, see the Cargo.toml comment) |
 | `TAPE-13` | A seed is taken once, before any event, and nothing is recorded after `Finish` has ended | `test`: `editor/trace/tests.rs::seed_refuses_mid_session_capture`, `::recording_after_finish_is_refused` |
 
 ## Errors
@@ -116,7 +118,7 @@ Raising it regenerates the golden tapes in the same pull request. The types in t
 
 | Today | Where | Becomes | Issue |
 |---|---|---|---|
-| 17 semantic versions and no golden tape | `editor/trace/seed.rs:18-32` | the golden and the corpus | #518 |
+| 17 semantic versions and no golden tape | `editor/trace/seed.rs:18-32` | **done:** `crates/strop/tests/tapes/` (21 tapes, one version: the current one; a raise records them again) | #518 |
 | `Action::Event` carries `AppEvent` | `editor/trace/drive.rs:34` | `Event`; a version bump | #498 |
 | Each launch site asks the tape itself | 35 `tape.request`, 27 `tape.call`, 10 `tape.observe_owned` | the scheduler ([scheduler.md](scheduler.md)) | #499 |
 | Work the tape does not see: a spawn reachable in replay; a clock, a file and the environment read on the reducer thread | `notify/reconcile.rs:384`; `recovery/mod.rs:292`, `recovery/surface.rs:137`, `ex/directory.rs:18` | jobs, the tick, startup values | #499, #500 |
