@@ -29,7 +29,9 @@ use crate::terminal::present;
 
 const COLUMNS: u16 = 160;
 const ROWS: u16 = 50;
-const FRAMES: usize = 300;
+fn frames() -> usize {
+    super::scaled(300, 10)
+}
 
 const FILE: Duration = Duration::from_micros(200);
 const FILE_INSERT: Duration = Duration::from_micros(300);
@@ -122,7 +124,7 @@ impl Live {
         self.frame()?;
         self.frame()?;
         let mut op = Op::new(name);
-        for _ in 0..FRAMES {
+        for _ in 0..frames() {
             op.try_time(|| self.frame())?;
         }
         Ok(op)
@@ -201,7 +203,7 @@ pub(super) fn run() -> io::Result<()> {
     ops.push(live.steady("file")?);
     live.keys("O")?;
     let mut insert = Op::new("file_insert");
-    for i in 0..FRAMES {
+    for i in 0..frames() {
         let c = (b'a' + (i % 26) as u8) as char;
         insert.try_time(|| {
             live.drive

@@ -20,7 +20,7 @@ const OPEN_LINE: Duration = Duration::from_millis(2);
 fn source() -> String {
     let mut text = String::with_capacity(10_100_000);
     let mut index = 0;
-    while text.len() < 10_000_000 {
+    while text.len() < super::scaled(10_000_000, 300_000) {
         text.push_str(&format!(
             "impl Thing{index} {{\n    pub fn total(&self, x: u32) -> u32 {{\n        \
              let mut sum = self.a;\n        for k in 0..x {{\n            \
