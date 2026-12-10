@@ -27,10 +27,10 @@
 //! - `#! gap DRIVER ISSUE WHY` lists a known difference: that driver must still
 //!   fail this scenario, and the test fails once it passes, so the gap is closed on purpose.
 //!
-//! Known config pin (#621): every run starts with `indent_guides = false` (`Scenario::fresh`).
-//! The live editor paints indent guides once its analysis worker answers; headless never does,
-//! so with them on the same scenario differs between the oracle and a live driver by timing.
-//! The pin hides that difference; it does not fix it.
+//! Known difference (#621): the live editor paints indent guides once its analysis worker
+//! answers; headless never does, and no setting turns them off any more (#467). A scenario
+//! therefore has no indented line in what it shows, or the oracle and a live driver differ
+//! by timing.
 //!
 //! The directives a live driver replays are `keys`, `key`, `input`, `paste`,
 //! `resize` and `frame` (a checkpoint that compares). `settle` and `wait`
@@ -308,14 +308,6 @@ impl Scenario {
         let env = base.join(format!("run-{run}"));
         for dir in ["home", "config", "state", "cache", "data"] {
             fs::create_dir_all(env.join(dir)).unwrap();
-        }
-        // Indent guides come from a worker that answers after the first paint in a live
-        // session; the headless oracle has none. Without them every runner paints the same
-        // cells (found as the paste_in_insert flake, #621).
-        // The terminal harness reads its configuration from the home directory's `config`.
-        for config in [env.join("config"), env.join("home/config")] {
-            fs::create_dir_all(config.join("strop")).unwrap();
-            fs::write(config.join("strop/config.toml"), "indent_guides = false\n").unwrap();
         }
         for (path, text) in &self.files {
             let at = work.join(path);
