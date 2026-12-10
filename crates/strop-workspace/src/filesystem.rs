@@ -43,3 +43,26 @@ impl Filesystem {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_is_the_default_and_names_no_endpoint() {
+        let local = Filesystem::default();
+        assert_eq!(local, Filesystem::Local);
+        assert!(!local.is_remote());
+        assert_eq!(local.endpoint(), None);
+        assert_eq!(local.label(), "local");
+    }
+
+    #[test]
+    fn a_remote_filesystem_is_its_endpoint() {
+        let endpoint = RemoteEndpoint::parse("ssh://dev@example.com:2222").unwrap();
+        let remote = Filesystem::Remote(endpoint.clone());
+        assert!(remote.is_remote());
+        assert_eq!(remote.endpoint(), Some(&endpoint));
+        assert_eq!(remote.label(), endpoint.to_string());
+    }
+}

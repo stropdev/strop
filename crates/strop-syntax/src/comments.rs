@@ -93,4 +93,53 @@ mod tests {
             .collect();
         assert_eq!(ranges, [(0, 3, ""), (8, 10, "")]);
     }
+
+    fn edits(text: &str) -> Vec<(usize, usize, String)> {
+        let buffer = Buffer::from_text(text);
+        toggle(
+            Some(Path::new("example.rs")),
+            &buffer,
+            Range::linewise(0, buffer.len_bytes()),
+        )
+        .unwrap()
+        .iter()
+        .map(|edit| {
+            (
+                edit.range.start.get(),
+                edit.range.end.get(),
+                edit.text.clone(),
+            )
+        })
+        .collect()
+    }
+
+    #[test]
+    fn commenting_goes_after_each_lines_indent_and_skips_blank_lines() {
+        assert_eq!(
+            edits("  one\n\n\ttwo\nthree\n"),
+            [
+                (2, 2, "// ".to_owned()),
+                (8, 8, "// ".to_owned()),
+                (12, 12, "// ".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn uncommenting_ignores_blank_lines_and_takes_one_space_at_most() {
+        assert_eq!(
+            edits("  // one\n\n\t//two\n// // three\n"),
+            [
+                (2, 5, String::new()),
+                (11, 13, String::new()),
+                (17, 20, String::new())
+            ]
+        );
+    }
+
+    #[test]
+    fn one_uncommented_line_makes_the_whole_selection_commented() {
+        let all = edits("// a\nb\n");
+        assert_eq!(all, [(0, 0, "// ".to_owned()), (5, 5, "// ".to_owned())]);
+    }
 }

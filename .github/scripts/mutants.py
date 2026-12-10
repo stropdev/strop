@@ -105,7 +105,7 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     # shared CARGO_TARGET_DIR gave a wrong count (#430).
     env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
     start = time.time()
-    status = subprocess.run(cmd, cwd=ROOT, env=env).returncode
+    status = subprocess.run(cmd, cwd=args.dir, env=env).returncode
     seconds = time.time() - start
     outcomes = os.path.join(out, "mutants.out", "outcomes.json")
     # 0 clean, 2 missed mutants, 3 timeouts: complete runs. Any other (4: the
@@ -133,6 +133,53 @@ def settle_timeouts(name, paths, args, outdir, outcomes, listed):
     by_name = {o["scenario"]["Mutant"]["name"]: o for o in again if o["scenario"] != "Baseline"}
     return [by_name.get(o["scenario"]["Mutant"]["name"], o) if unlisted(o) else o
             for o in outcomes], seconds
+
+
+def survivors(outcomes):
+    """{key: (kind, count)} of the missed and timed-out mutants of a run."""
+    found = {}
+    for o in outcomes:
+        if o["scenario"] == "Baseline" or o["summary"] not in ("MissedMutant", "Timeout"):
+            continue
+        kind = "timeout" if o["summary"] == "Timeout" else "survivor"
+        k = key_of(o["scenario"])
+        found[k] = (kind, found.get(k, (kind, 0))[1] + 1)
+    return found
+
+
+def write_list(path, entries):
+    """One entry per line, sorted by key, so a change reads as a diff."""
+    ordered = sorted(entries.values(), key=lambda e: (e["crate"], e["file"], e["function"], e["mutation"]))
+    lines = ",\n".join(" " + json.dumps(e, ensure_ascii=False) for e in ordered)
+    with open(path, "w") as out:
+        out.write('{"version": 1, "entries": [\n' + lines + "\n]}\n")
+
+
+def record(path, listed, runs, allow_increase):
+    """Rewrite the list so each judged crate holds exactly its survivors.
+    The list may only shrink: a survivor it does not hold is refused unless
+    `allow_increase` (a reviewed local change); it enters as `debt`."""
+    entries = dict(listed)
+    refused = []
+    for name, found in runs.items():
+        for k in [k for k in entries if k[0] == name]:
+            if k not in found:
+                del entries[k]
+        for k, (kind, n) in found.items():
+            have = entries.get(k)
+            if have is None or n > have["count"]:
+                if not allow_increase:
+                    refused.append(k)
+                    continue
+            if have is None:
+                entries[k] = {"crate": k[0], "file": k[1], "function": k[2], "mutation": k[3],
+                              "count": n, "kind": "timeout" if kind == "timeout" else "debt"}
+            elif n > have["count"]:
+                have["count"] = n
+            elif n < have["count"] and have["kind"] != "timeout":
+                have["count"] = n
+    write_list(path, entries)
+    return refused
 
 
 def judge(name, policy, outcomes, seconds, listed, full):
@@ -196,11 +243,18 @@ def main():
     ap.add_argument("--timeout", type=int, help="seconds per mutant, default cargo-mutants' own")
     ap.add_argument("--out", default=os.path.join(ROOT, "target", "mutants-lane"))
     ap.add_argument("--list", default=LIST)
+    ap.add_argument("--dir", default=ROOT,
+                    help="the cargo workspace to run (crates/strop-gui is its own, and needs the job that can build it)")
+    ap.add_argument("--record", action="store_true",
+                    help="after a full run, rewrite the list to the survivors; it only shrinks")
+    ap.add_argument("--allow-increase", action="store_true",
+                    help="with --record: let new survivors in, as debt (a reviewed local change)")
     ap.add_argument("--print-entries", action="store_true",
                     help="print the survivors as list entries (kind debt, no reason) for review")
     args = ap.parse_args()
 
-    opted = packages(ROOT)
+    args.dir = os.path.abspath(args.dir)
+    opted = packages(args.dir)
     chosen = args.package or sorted(opted)
     for n in chosen:
         if n not in opted:
@@ -218,6 +272,7 @@ def main():
     listed = load_list(args.list)
     full = not partial
     failed = False
+    runs = {}
     not_run = [n for n in opted if n not in chosen]
     if not_run and partial:
         print(f"mutants: partial run; not run: {', '.join(sorted(not_run))}")
@@ -227,6 +282,7 @@ def main():
         outcomes, seconds = run_crate(name, paths, args, args.out, timeout=args.timeout)
         outcomes, extra = settle_timeouts(name, paths, args, args.out, outcomes, listed)
         seconds += extra
+        runs[name] = survivors(outcomes)
         line, problems = judge(name, policy, outcomes, seconds, listed, full)
         print(line)
         if args.print_entries:
@@ -240,6 +296,13 @@ def main():
         for p in problems:
             print(f"  error: {p}")
         failed = failed or bool(problems)
+    if args.record:
+        if args.file or args.shard or args.in_diff or args.changed:
+            fail("--record needs whole crates: a partial run cannot tell a fixed survivor from an unrun one")
+        refused = record(args.list, listed, runs, args.allow_increase)
+        for k in refused:
+            print(f"  error: not recorded, a new survivor (use --allow-increase for a reviewed change): {k[1]}: {k[3]}")
+        return 1 if refused else 0
     return 1 if failed else 0
 
 

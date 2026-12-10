@@ -48,3 +48,34 @@ pub fn save_admitted(readonly: bool, force: bool) -> bool {
 pub fn save_ack_is_current(saved: u64, live: u64) -> bool {
     saved == live
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn readonly_is_refused_before_staleness() {
+        assert_eq!(classify_edit(true, 1, 1), EditAdmission::Readonly);
+        assert_eq!(classify_edit(true, 1, 2), EditAdmission::Readonly);
+        assert_eq!(classify_edit(false, 1, 2), EditAdmission::Stale);
+        assert_eq!(classify_edit(false, 2, 1), EditAdmission::Stale);
+        assert_eq!(classify_edit(false, 2, 2), EditAdmission::Admitted);
+    }
+
+    #[test]
+    fn a_save_needs_write_authority_or_force() {
+        assert!(writable(false));
+        assert!(!writable(true));
+        assert!(save_admitted(false, false));
+        assert!(save_admitted(false, true));
+        assert!(save_admitted(true, true));
+        assert!(!save_admitted(true, false));
+    }
+
+    #[test]
+    fn only_the_live_revision_is_acknowledged() {
+        assert!(save_ack_is_current(5, 5));
+        assert!(!save_ack_is_current(4, 5));
+        assert!(!save_ack_is_current(5, 4));
+    }
+}
