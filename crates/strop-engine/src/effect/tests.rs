@@ -259,3 +259,37 @@ fn a_ticket_is_published_once_whoever_gets_there_first() {
     ));
     assert_eq!(rx.try_iter().count(), 1);
 }
+
+/// A stream's ticket ends only on its `Finished`: chunks never end it, and a
+/// chunk for a ticket that is cancelled, ended or never issued is dropped and
+/// counted.
+#[test]
+fn a_stream_ends_only_on_finished_and_late_chunks_are_dropped() {
+    let mut f = Fixture::new();
+    let live = f.issue(Scope::Session, Class::Read);
+    let cancelled = f.issue(Scope::Session, Class::Read);
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.is_open(live.id), "chunks end nothing");
+    assert_eq!(f.table.unknown_completions(), 0);
+
+    f.table.cancel(cancelled.id);
+    assert!(!f.table.chunk(cancelled.id), "not applied after the cancel");
+    assert!(
+        f.table.is_open(cancelled.id),
+        "the cancel alone ends nothing"
+    );
+    assert_eq!(
+        f.table
+            .end(cancelled.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(
+        f.table.end(live.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Finished)
+    );
+    assert!(!f.table.chunk(live.id), "a chunk after Finished is dropped");
+    assert!(!f.table.chunk(cancelled.id));
+    assert_eq!(f.table.unknown_completions(), 3);
+    assert!(!f.table.pending());
+}

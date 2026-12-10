@@ -204,7 +204,8 @@ fn steady(editor: &mut Editor) -> Counts {
                 columns: area.width,
                 rows: area.height,
             });
-            panes = allocations(|| painter.paint_panes(editor, frame));
+            let view = strop_engine::editor::paint_view::view(editor);
+            panes = allocations(|| painter.paint_panes(editor, &view, frame));
         })
         .unwrap();
     Counts { panes, frame }

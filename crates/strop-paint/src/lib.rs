@@ -4,8 +4,10 @@
 //! sits below both, so a test can build a [`View`] by hand.
 
 pub mod geometry;
+pub mod pane;
 pub mod picker;
 
+pub use pane::{PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use strop_core::theme::ThemeId;
@@ -119,6 +121,8 @@ pub struct View<'a> {
     pub has_panes: bool,
     /// The open picker, borrowed.
     pub picker: Option<PickerView<'a>>,
+    /// The prepared panes, one per window, in layout order.
+    pub panes: Vec<PanePaint<'a>>,
 }
 
 /// The tab pages as the row shows them.
