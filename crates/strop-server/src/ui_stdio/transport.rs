@@ -219,13 +219,8 @@ impl Writer {
             )),
         }
     }
-<<<<<<< HEAD
-    pub fn finish(mut self, bye: Bye) -> io::Result<()> {
+    pub(crate) fn finish(mut self, bye: Bye) -> io::Result<()> {
         self.queue(&Server::Bye(bye))?;
-=======
-    pub(crate) fn finish(mut self, reason: String) -> io::Result<()> {
-        self.queue(&Server::Bye { reason })?;
->>>>>>> origin/main
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
             let left = deadline.saturating_duration_since(Instant::now());
