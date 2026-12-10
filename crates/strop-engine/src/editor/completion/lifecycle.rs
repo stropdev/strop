@@ -178,19 +178,15 @@ impl Editor {
                 return;
             }
         }
-        if !self.config.completion.enabled {
-            self.stop_completion();
-        } else {
-            self.completion_close(CancelReason::Superseded);
-            if let Some(invocation) = manual {
-                self.completion.intent = Some(RequestIntent {
-                    invocation,
-                    direction: None,
-                    trigger: strop_lsp::completion::CompletionTrigger::Invoked,
-                    cached_language: None,
-                    selection: None,
-                });
-            }
+        self.completion_close(CancelReason::Superseded);
+        if let Some(invocation) = manual {
+            self.completion.intent = Some(RequestIntent {
+                invocation,
+                direction: None,
+                trigger: strop_lsp::completion::CompletionTrigger::Invoked,
+                cached_language: None,
+                selection: None,
+            });
         }
     }
 

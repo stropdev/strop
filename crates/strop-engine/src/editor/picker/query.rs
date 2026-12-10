@@ -22,7 +22,7 @@ impl Editor {
     }
 
     fn query_policy(&self) -> strop_picker::SelectionPolicy {
-        modes::policy(&self.config, self.picker_ranking.modes)
+        modes::policy(self.picker_ranking.modes)
     }
 
     /// Parse the field for its surface (0109): one parse per revision,
@@ -68,7 +68,6 @@ impl Editor {
             elsewhere: root.filter(|root| {
                 root.filesystem != strop_workspace::Filesystem::Local || root.path != self.cwd
             }),
-            config: &self.config,
             modes: session,
             query: &query,
         });
@@ -480,7 +479,7 @@ impl Editor {
                 glue.picker.error = Some("Search has no captured workspace scope".into());
                 return;
             };
-            let session = modes::policy(&self.config, self.picker_ranking.modes);
+            let session = modes::policy(self.picker_ranking.modes);
             let query = glue.query.as_deref();
             let policy = (
                 query

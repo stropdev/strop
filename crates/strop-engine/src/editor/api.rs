@@ -277,12 +277,6 @@ impl Editor {
         self.last_search.as_ref()
     }
 
-    /// The cursor fade-in's start tick, while fading (readonly; AR02) —
-    /// progress itself is [`Editor::cursor_fade_progress`].
-    pub fn cursor_fade(&self) -> Option<strop_trace::replay::Tick> {
-        self.presentation.cursor_fade
-    }
-
     /// Fixture hook (tests only): admit an attach completion through its real
     /// owner/ticket transition without running discovery or spawning a server.
     #[cfg(any(test, feature = "test-support"))]
@@ -312,11 +306,5 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_set_hunks(&mut self, hunks: git_memory::HunkSet) {
         self.hunk_snapshot.get_or_insert_default().unstaged = hunks;
-    }
-
-    /// Fixture hook (tests only): plant the cursor fade-in clock.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_set_cursor_fade(&mut self, fade: Option<strop_trace::replay::Tick>) {
-        self.presentation.cursor_fade = fade;
     }
 }

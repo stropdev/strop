@@ -189,26 +189,20 @@ impl Editor {
             else {
                 continue;
             };
-            // 0056 AR14: the winning layer with its origin, per knob.
-            let layer = if session_theme.is_some() {
-                "session".to_string()
+            // The value's origin: this session's `:theme`, or the config.
+            let origin = if session_theme.is_some() {
+                "session"
             } else {
-                match self.config.knob_layer(knob.key) {
-                    crate::config::ConfigLayer::Default => "default".to_string(),
-                    crate::config::ConfigLayer::User => match self.config.user_layer_path() {
-                        Some(path) => format!("user {}", path.display()),
-                        None => "user config.toml".into(),
-                    },
-                }
+                "config"
             };
             let _ = writeln!(
                 text,
                 "  {} = {}  [{}]  — {}",
-                knob.key, value, layer, knob.desc
+                knob.key, value, origin, knob.desc
             );
         }
         text.push_str(
-            "  (user config.toml layers over embedded defaults; project layering is languages.toml under :trust)\n",
+            "  (config.toml over embedded defaults; project layering is languages.toml under :trust)\n",
         );
 
         // 0051 R08: the current document's effective indent with its
@@ -247,7 +241,7 @@ impl Editor {
             }
         }
         match doc.detection {
-            None => text.push_str("  detection: disabled (indent_detect = false)\n"),
+            None => text.push_str("  detection: none (this buffer has no file lines to read)\n"),
             Some(detection) => {
                 let _ = writeln!(text, "  detection: {}", detection.describe());
             }
@@ -440,10 +434,7 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("indent_style = spaces"), "{text}");
-        assert!(text.contains("indent_detect = true"), "{text}");
         assert!(text.contains("auto_format = true"), "{text}");
-        assert!(text.contains("search_show_hidden = true"), "{text}");
-        assert!(text.contains("search_respect_ignore = true"), "{text}");
         assert!(!text.contains("= ?"), "no placeholder values: {text}");
     }
     /// 0056 AR14: a file whose permissions report not writable opens
@@ -571,27 +562,6 @@ mod tests {
             text.contains("terminal session — the child program owns the output"),
             "{text}"
         );
-    }
-
-    /// 0056 AR14: config provenance shows the actual winning layer per
-    /// knob — the user file with its path where it won, default else.
-    #[test]
-    fn explain_shows_config_provenance_layers() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.toml");
-        std::fs::write(&path, "tab_size = 8\n").unwrap();
-        let (config, error) = crate::config::Config::load_from(&path);
-        assert!(error.is_none());
-        let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.config = config;
-        e.open_explain();
-        let text = e.buf().text().to_string();
-        assert!(
-            text.contains(&format!("tab_size = 8  [user {}]", path.display())),
-            "{text}"
-        );
-        assert!(text.contains("indent_guides = true  [default]"), "{text}");
-        assert!(text.contains("cursor_fade = true  [default]"), "{text}");
     }
 
     /// 0056 AR08: the effects section renders the classifier's actual

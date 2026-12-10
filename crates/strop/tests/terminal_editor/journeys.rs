@@ -47,14 +47,7 @@ fn quitting_on_scratch_forgets_closed_buffers_but_keeps_recent_visits() {
         std::fs::write(root.join(name), text).unwrap();
     }
 
-    let start = || {
-        Tui::spawn(
-            root,
-            &root.join("no-trace"),
-            std::path::Path::new(env!("CARGO_BIN_EXE_strop")),
-            false,
-        )
-    };
+    let start = || Tui::spawn(root, &root.join("no-trace"), &strop_binary(), false);
     let mut first = start();
     first.until(|screen| screen.contains("[scratch]"));
     first.send(b":e old.txt\r");

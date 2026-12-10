@@ -294,9 +294,12 @@ impl Editor {
                 self.collection_write_failed(document, "a source was closed");
                 return;
             };
+            // While the view's group is open the source's stays open with
+            // it, and closes with it (`collection_commit_sources`): one `u`
+            // in the view is one `u` in the source.
             let changes = crate::editor::transact::ChangeSet {
                 edits,
-                undo_open: false,
+                undo_open: self.doc(document).buf.history().stepping(),
             };
             self.collection_writing(document, true);
             let applied = self.apply(source, base, changes);
@@ -306,7 +309,12 @@ impl Editor {
                 return;
             }
         }
-        // No insert session follows a batch or a history move.
+        // Inside a step (an Insert session, a command) the check waits for
+        // the step to close: the empty line a session is about to fill is
+        // not yet a disagreement. Outside one nothing follows the batch.
+        if self.doc(document).buf.history().stepping() {
+            return;
+        }
         if !self.collection_terminators_agree(document) {
             if let Some(collection) = self.collections.get_mut(&document) {
                 collection.rerender = true;
