@@ -92,10 +92,11 @@ pub(crate) enum EditIntent {
     /// `cc` over several lines: the removed rows are several source entries
     /// and none of them continues as the fresh line.
     ChangeLines,
-    /// A put of yanked file rows: `prefix` bytes of the inserted text are
-    /// a break the put grew, then `count` copies of the register's rows.
+    /// A put of yanked file rows: at each `(offset, prefix)` of the batch,
+    /// `prefix` bytes of the inserted text are a break the put grew, then
+    /// `count` copies of the register's rows.
     Paste {
-        prefix: usize,
+        spots: Vec<(usize, usize)>,
         register: Arc<FileRegister>,
         count: usize,
     },

@@ -386,7 +386,7 @@ impl Editor {
             .collect();
         for (path, request) in stale {
             self.preview_loads.remove(&path);
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(CancelReason::Superseded);
             }
         }
@@ -434,11 +434,11 @@ impl Editor {
         }
         // a stale Running ticket (older instance) must not block
         if let Some(Load::Running(old)) = self.preview_loads.get(path).cloned() {
-            if let Some(handle) = self.worker_handles.remove(&old.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&old.request) {
                 handle.cancel(CancelReason::Superseded);
             }
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -529,7 +529,7 @@ impl Editor {
                 Outcome::failed(FailureKind::ThreadStart, error.to_string()),
             );
         }
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         false
     }
 }

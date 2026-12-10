@@ -31,7 +31,11 @@ use crate::editor::{Document, Editor, Pane};
 // Visual and undo act at every cursor; the mouse; detected indentation.
 // Version 18: the tape's event is `Event`, a `Request` or a `Completion`;
 // a paste is only `Input::Paste` and a frontend notice is a closed `Notice`.
-const SEMANTIC_VERSION: u32 = 18;
+// Version 19: the configuration in the seed has six keys, not twelve (#467); found by the
+// golden tapes (#518), since the change came without a raise.
+// Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
+// frame step is the server's (#480); found by the golden tapes, which no longer replayed.
+const SEMANTIC_VERSION: u32 = 21;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -125,7 +129,7 @@ impl Seed {
             git: editor.git.clone(),
             git_view: editor.git_view,
             git_discovery: editor.git_discovery.clone(),
-            worker_ids: editor.worker_ids.clone(),
+            worker_ids: editor.scheduler.ids.clone(),
             focus_epoch: editor.focus_epoch,
             completion_settings_generation,
             generation: editor.generation,
@@ -251,7 +255,7 @@ impl Seed {
         editor.git = self.git;
         editor.git_view = self.git_view;
         editor.git_discovery = self.git_discovery;
-        editor.worker_ids = self.worker_ids;
+        editor.scheduler.ids = self.worker_ids;
         editor.focus_epoch = self.focus_epoch;
         editor.completion = crate::editor::completion::CompletionState::from_seed(
             self.completion_settings_generation,

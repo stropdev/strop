@@ -126,26 +126,24 @@ impl Editor {
         }
     }
 
-    /// One insertion of the register's text; file rows carry their
-    /// provenance with it.
-    fn put_spot(
+    /// The register's text at each spot, one batch; file rows carry their
+    /// provenance, per spot, with it.
+    fn put_spots(
         &mut self,
-        spot: &Spot,
+        spots: &[&Spot],
         provenance: Option<&std::sync::Arc<crate::editor::filesystem::draft::FileRegister>>,
         count: usize,
     ) {
         let intent = provenance.map_or(EditIntent::Plain, |register| EditIntent::Paste {
-            prefix: spot.grown,
+            spots: spots.iter().map(|spot| (spot.at, spot.grown)).collect(),
             register: register.clone(),
             count,
         });
-        self.apply_placed(
-            vec![Replacement::new(
-                Range::charwise(spot.at, spot.at),
-                spot.text.clone(),
-            )],
-            intent,
-        );
+        let batch = spots
+            .iter()
+            .map(|spot| Replacement::new(Range::charwise(spot.at, spot.at), spot.text.clone()))
+            .collect();
+        self.apply_placed(batch, intent);
     }
 
     fn paste_text(
@@ -163,7 +161,7 @@ impl Editor {
         let cursors = self.all_cursors();
         if cursors.len() == 1 {
             let spot = self.paste_points(self.head(), &text, shape, before);
-            self.put_spot(&spot, provenance, count);
+            self.put_spots(&[&spot], provenance, count);
             self.set_head(spot.land);
             self.clamp_cursor();
             self.close_step(step);
@@ -194,9 +192,8 @@ impl Editor {
             spot.land += shift;
             shift += spot.text.len();
         }
-        for (spot, _) in jobs.iter().rev() {
-            self.put_spot(spot, provenance, count);
-        }
+        let spots: Vec<&Spot> = jobs.iter().map(|(spot, _)| spot).collect();
+        self.put_spots(&spots, provenance, count);
         self.sels_mut().set_extras(
             jobs.iter()
                 .filter(|(_, primary)| !primary)
@@ -313,9 +310,16 @@ impl Editor {
             edits.push((len, tail));
         }
         self.step(self.current(), |editor, _step| {
-            for (at, text) in edits.iter().rev() {
-                editor.buf_mut().insert(*at, text);
+            // one insertion per offset: rows that land at the same byte join
+            let mut batch: Vec<Replacement> = Vec::new();
+            edits.sort_by_key(|(at, _)| *at);
+            for (at, text) in &edits {
+                match batch.last_mut() {
+                    Some(last) if last.range.start.get() == *at => last.text.push_str(text),
+                    _ => batch.push(Replacement::new(Range::charwise(*at, *at), text.clone())),
+                }
             }
+            editor.apply_placed(batch, EditIntent::Plain);
             editor.set_head(row0_land);
             editor.clamp_cursor();
         });
