@@ -34,6 +34,36 @@ embed-resource = "3"
 [dev-dependencies]
 serde_json = "1"
 
+# The edge profile's errors (`cargo tauten profile edge`): no `unwrap` on input,
+# no ignored result, no stub. The `windows-gui` job's Clippy run enforces them (this
+# crate cannot be compiled where tauten runs); `.github/scripts/gui-lints.py` keeps
+# this list equal to the profile's deny list.
+[lints.rust]
+unfulfilled_lint_expectations = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+float_cmp = "deny"
+float_cmp_const = "deny"
+get_unwrap = "deny"
+large_futures = "deny"
+let_underscore_future = "deny"
+let_underscore_must_use = "deny"
+map_err_ignore = "deny"
+multiple_unsafe_ops_per_block = "deny"
+panic_in_result_fn = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unwrap_in_result = "deny"
+unwrap_used = "deny"
+
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 tier = "edge"

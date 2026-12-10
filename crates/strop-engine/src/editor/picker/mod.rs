@@ -24,7 +24,8 @@ mod lifecycle_traces;
 mod modes;
 mod open;
 mod preview;
-pub(crate) use preview::PreviewWatchdog;
+pub(crate) use preview::LocalPort;
+pub use preview::PreparedPreview;
 mod query;
 #[cfg(test)]
 mod query_tests;
@@ -75,9 +76,6 @@ pub struct PreviewKey {
     pub picker: PickerId,
     pub path: strop_workspace::ResourceLocation,
 }
-
-/// The terminal result of a preview request.
-pub type PreviewResult = strop_core::worker::Completion<PreviewKey, preview::PreparedPreview>;
 
 pub(crate) use status::ProjectStatus;
 
@@ -290,7 +288,7 @@ impl Editor {
     ) -> strop_picker::SourceSink {
         strop_picker::SourceSink::new(move |msg| {
             let blocking = matches!(msg, PickerMsg::Items(_));
-            let event = super::events::Completion::Picker(PickerEvent {
+            let event = super::events::Completion::Stream(PickerEvent {
                 ticket: ticket.clone(),
                 msg,
             });
@@ -326,7 +324,7 @@ impl Editor {
         if let Some(glue) = &mut self.picker {
             if let Some((ticket, rx)) = glue.rx.take() {
                 if let Err(error) = drain::forward_picker_stream(rx, ticket.clone(), tx.clone()) {
-                    let _ = tx.send(super::events::Completion::Picker(PickerEvent {
+                    let _ = tx.send(super::events::Completion::Stream(PickerEvent {
                         ticket,
                         msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
                             strop_core::worker::FailureKind::ThreadStart,
@@ -396,9 +394,7 @@ impl Editor {
             _ => true,
         });
         for request in cancelled {
-            if let Some(handle) = self.scheduler.handles.remove(&request) {
-                handle.cancel(CancelReason::OwnerClosed);
-            }
+            self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
         for path in forgotten {
             self.previews.remove(&path);

@@ -204,7 +204,7 @@ fn ticket_ids_are_never_reused() {
 /// A `Cancel` effect reaches the running job's handle once.
 #[test]
 fn a_cancel_effect_cancels_the_job_once() {
-    let mut scheduler = Scheduler::default();
+    let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
     let ticket = scheduler
         .table
         .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -215,10 +215,7 @@ fn a_cancel_effect_cancels_the_job_once() {
     scheduler.handles.insert(ticket.id, work.cancel_handle());
 
     for _ in 0..2 {
-        scheduler.launch(Effect::Cancel {
-            ticket: ticket.id,
-            reason: CancelReason::Superseded,
-        });
+        scheduler.cancel(ticket.id, CancelReason::Superseded);
     }
     assert_eq!(
         *delivered.lock().unwrap(),
@@ -226,4 +223,73 @@ fn a_cancel_effect_cancels_the_job_once() {
     );
     assert!(scheduler.handles.is_empty());
     drop(work);
+}
+
+/// `Tickets.tla` `EndKind`: a `Cancelled` outcome ends even a `Write` as cancelled (the job
+/// stopped before it did the write), and an outcome for a ticket not in the table is dropped.
+#[test]
+fn a_cancelled_outcome_ends_a_write_as_cancelled_and_a_late_one_is_dropped() {
+    let mut f = Fixture::new();
+    let write = f.issue(Scope::Session, Class::Write);
+    let cancelled = Outcome::<u8>::Cancelled(CancelReason::Shutdown);
+    assert_eq!(
+        f.table.end(write.id, &cancelled, |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(f.table.end(write.id, &success(), |_| true), None);
+    assert_eq!(f.table.unknown_completions(), 1);
+}
+
+/// `Tickets.tla` `Produce`: a job produces one outcome. When the watchdog gave up on a request
+/// the late result of the physical job is not delivered: one `Ended` per ticket.
+#[test]
+fn a_ticket_is_published_once_whoever_gets_there_first() {
+    use std::sync::{atomic::AtomicBool, mpsc::channel};
+    let mut f = Fixture::new();
+    let ticket = f.issue(Scope::Session, Class::Read);
+    let (tx, rx) = channel();
+    let terminal = AtomicBool::new(false);
+    let stalled = || Outcome::failed(FailureKind::Unavailable, watchdog::PREVIEW_STALLED);
+    assert!(watchdog::publish(&terminal, &tx, ticket.id, stalled()));
+    assert!(!watchdog::publish(
+        &terminal,
+        &tx,
+        ticket.id,
+        Outcome::Cancelled(CancelReason::Superseded)
+    ));
+    assert_eq!(rx.try_iter().count(), 1);
+}
+
+/// A stream's ticket ends only on its `Finished`: chunks never end it, and a
+/// chunk for a ticket that is cancelled, ended or never issued is dropped and
+/// counted.
+#[test]
+fn a_stream_ends_only_on_finished_and_late_chunks_are_dropped() {
+    let mut f = Fixture::new();
+    let live = f.issue(Scope::Session, Class::Read);
+    let cancelled = f.issue(Scope::Session, Class::Read);
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.chunk(live.id));
+    assert!(f.table.is_open(live.id), "chunks end nothing");
+    assert_eq!(f.table.unknown_completions(), 0);
+
+    f.table.cancel(cancelled.id);
+    assert!(!f.table.chunk(cancelled.id), "not applied after the cancel");
+    assert!(
+        f.table.is_open(cancelled.id),
+        "the cancel alone ends nothing"
+    );
+    assert_eq!(
+        f.table
+            .end(cancelled.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(
+        f.table.end(live.id, &Outcome::<()>::Success(()), |_| true),
+        Some(End::Finished)
+    );
+    assert!(!f.table.chunk(live.id), "a chunk after Finished is dropped");
+    assert!(!f.table.chunk(cancelled.id));
+    assert_eq!(f.table.unknown_completions(), 3);
+    assert!(!f.table.pending());
 }

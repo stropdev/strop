@@ -6,10 +6,12 @@ use std::sync::mpsc::Receiver;
 use strop_core::worker::{FailureKind, Load, Outcome, Ticket};
 use strop_picker::PickerMsg;
 
+use crate::effect::{Ended, Reply, TicketId};
+
 use super::super::events::Completion;
 use super::super::trace;
 use super::super::Editor;
-use super::{PickerEvent, PickerKey, PreviewEntry, PreviewResult};
+use super::{PickerEvent, PickerKey, PreparedPreview, PreviewEntry};
 
 /// Bridge one request's raw stream onto the app event channel, stamping
 /// every message with the ticket that produced it. A disconnect before
@@ -30,7 +32,7 @@ pub(crate) fn forward_picker_stream(
                 Ok(msg) => {
                     let terminal = matches!(msg, PickerMsg::Finished(_));
                     if tx
-                        .send_blocking(Completion::Picker(PickerEvent {
+                        .send_blocking(Completion::Stream(PickerEvent {
                             ticket: ticket.clone(),
                             msg,
                         }))
@@ -47,7 +49,7 @@ pub(crate) fn forward_picker_stream(
                     // event: synthesize one with the same ticket
                     let outcome =
                         Outcome::failed(FailureKind::Disconnected, "picker worker channel closed");
-                    let _ = tx.send_blocking(Completion::Picker(PickerEvent {
+                    let _ = tx.send_blocking(Completion::Stream(PickerEvent {
                         ticket: ticket.clone(),
                         msg: PickerMsg::Finished(outcome),
                     }));
@@ -64,6 +66,20 @@ impl Editor {
     /// the model; everything else is a trace-level rejection.
     pub(crate) fn handle_picker_event(&mut self, event: PickerEvent) {
         let mut event = event;
+        // The table first: a stream's ticket ends on its `Finished` and only
+        // there; a chunk for a ticket that is no longer open is dropped.
+        let open = if let PickerMsg::Finished(outcome) = &event.msg {
+            self.scheduler
+                .table
+                .end(event.ticket.request, outcome, |_| true)
+                .is_some()
+        } else {
+            self.scheduler.table.chunk(event.ticket.request)
+        };
+        if !open {
+            trace::services::rejected("picker", "stream message for a ticket that is not open");
+            return;
+        }
         let Some(glue) = self.picker.as_mut() else {
             return;
         };
@@ -168,32 +184,53 @@ impl Editor {
         self.finish_pending_picker_accept();
     }
 
-    /// One preview completion → cached entry. Only the exact registered
-    /// ticket for the path may publish; failures render blank (as
-    /// before) but stay owned — a reopen retries instead of caching
-    /// the miss forever.
-    pub(crate) fn handle_preview(&mut self, result: PreviewResult) {
-        let path = result.ticket.key.path.clone();
-        if !self
-            .preview_loads
-            .get(&path)
-            .is_some_and(|load| load.owns(&result.ticket))
-        {
-            trace::services::rejected("preview", "preview request superseded");
+    /// A scheduler job's one outcome. The table ends the ticket first, so a
+    /// ticket ends exactly once whatever the family does with the result;
+    /// a result for a ticket nothing waits on any more is dropped.
+    pub(crate) fn handle_ended(&mut self, ended: Ended) {
+        let Ended { ticket, outcome } = ended;
+        let end = self.scheduler.table.end(ticket, &outcome, |_| true);
+        self.scheduler.handles.remove(&ticket);
+        if end.is_none() {
+            trace::services::rejected("scheduler", "outcome for a ticket not in the table");
             return;
         }
-        self.scheduler.handles.remove(&result.ticket.request);
+        let outcome = match outcome {
+            Outcome::Success(Reply::Preview(prepared)) => Outcome::Success(prepared),
+            Outcome::Failed { failure, .. } => Outcome::Failed {
+                failure,
+                partial: None,
+            },
+            Outcome::Cancelled(reason) => Outcome::Cancelled(reason),
+        };
+        self.handle_preview(ticket, outcome);
+    }
+
+    /// One preview outcome → cached entry. Only the exact registered
+    /// ticket for a path may publish; failures render blank (as
+    /// before) but stay owned — a reopen retries instead of caching
+    /// the miss forever.
+    fn handle_preview(&mut self, request: TicketId, outcome: Outcome<PreparedPreview>) {
+        let Some((path, key)) = self.preview_loads.iter().find_map(|(path, load)| {
+            let Load::Running(ticket) = load else {
+                return None;
+            };
+            (ticket.request == request).then(|| (path.clone(), ticket.key.clone()))
+        }) else {
+            trace::services::rejected("preview", "preview request superseded");
+            return;
+        };
         self.preview_loads.remove(&path);
         if !self
             .picker
             .as_ref()
-            .is_some_and(|glue| glue.id == result.ticket.key.picker)
+            .is_some_and(|glue| glue.id == key.picker)
         {
             trace::services::rejected("preview", "picker closed");
             return;
         }
         strop_trace::record_with(strop_trace::EventKind::JobFinished, || {
-            let outcome = match &result.outcome {
+            let outcome = match &outcome {
                 Outcome::Success(text) => {
                     serde_json::json!({"result":"success","bytes":text.rope.len_bytes()})
                 }
@@ -204,12 +241,11 @@ impl Editor {
                     "result":"cancelled","reason":format!("{reason:?}")}),
             };
             serde_json::json!({
-                "service":"preview","request":result.ticket.request.get(),
+                "service":"preview","request":request.get(),
                 "location":path,"outcome":outcome,
             })
         });
-        let key = result.ticket.key;
-        match result.outcome {
+        match outcome {
             Outcome::Success(prepared) => {
                 const CACHED_PREVIEWS: usize = 32;
                 let selected = self.selected_preview_path();
