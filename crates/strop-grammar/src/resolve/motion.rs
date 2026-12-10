@@ -101,9 +101,14 @@ pub(crate) fn moved(
     let pending = op.is_some();
     let line = buf.line_of(cursor).min(buf.last_content_line());
     let (line_start, line_end) = (buf.line_start(line), buf.line_end(line));
-    let last_char = buf
-        .clamp_boundary(line_end.saturating_sub(1))
-        .max(line_start);
+    // the line's last character: a base with its composing marks is one
+    let last_char = if line_end > line_start {
+        let mut walk = Walk::new(buf, line_end);
+        walk.dec();
+        walk.pos.max(line_start)
+    } else {
+        line_start
+    };
     Ok(match motion {
         Motion::Left => {
             let mut walk = Walk::new(buf, cursor);
@@ -125,7 +130,7 @@ pub(crate) fn moved(
                     blocked = true;
                     break;
                 }
-                pos = buf.ceil_boundary(pos + 1);
+                pos = buf.cluster_end(pos);
             }
             if pending && blocked && line_end > line_start {
                 inclusive(pos)
