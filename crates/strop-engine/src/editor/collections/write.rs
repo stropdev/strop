@@ -12,7 +12,9 @@
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
-use crate::editor::transact::{Change, Committed, Origin, Travel};
+use crate::editor::transact::{
+    ApplyError, Change, ChangeSet, Committed, EditIntent, Origin, Travel,
+};
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
 
@@ -164,15 +166,28 @@ impl Editor {
             collection.recheck |= write.recheck;
         }
         self.collection_writing(document, true);
-        let result = {
-            let mut source = self.doc_mut(write.source);
-            let range = Range::charwise(write.start, write.end);
-            if write.terminate {
-                source.text_mut().edit().replace(range, &terminated(text))
-            } else {
-                source.text_mut().edit().replace(range, text)
-            }
+        let range = Range::charwise(write.start, write.end);
+        let placed = if write.terminate {
+            terminated(text)
+        } else {
+            text.to_string()
         };
+        let base = self.doc(write.source).buf.revision();
+        let result = self
+            .transact(
+                write.source,
+                base,
+                Change::Batch(
+                    ChangeSet {
+                        edits: vec![Replacement::new(range, &placed)],
+                        undo_open: true,
+                    },
+                    EditIntent::Plain,
+                ),
+                Origin::Service,
+            )
+            .map(|_| ())
+            .map_err(ApplyError::into_edit);
         self.collection_writing(document, false);
         if let Err(error) = result {
             self.collection_write_failed(document, &error.to_string());

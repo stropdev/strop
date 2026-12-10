@@ -24,8 +24,6 @@ ALLOWED = {
     # the lease `Editor::transact` and `Editor::apply` take
     "crates/strop-engine/src/editor/transact/capability.rs",
     "crates/strop-engine/src/editor/transact.rs",
-    # a collection view places its edit in the source it shows
-    "crates/strop-engine/src/editor/collections/write.rs",
     # the picker's own line editor (no document)
     "crates/strop-picker/src/line_edit.rs",
 }
