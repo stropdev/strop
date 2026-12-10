@@ -355,6 +355,14 @@
     },
     {
       "id": "TAU-A001",
+      "crate": "strop-git",
+      "file": "crates/strop-git/src/memory.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::time::SystemTime::now`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A001",
       "crate": "strop-git-io",
       "file": "crates/strop-git-io/src/exec.rs",
       "source": "clippy::disallowed_methods",
@@ -367,14 +375,6 @@
       "file": "crates/strop-git-io/src/gutter.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/memory.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::SystemTime::now`",
       "count": 1
     },
     {
@@ -4039,15 +4039,7 @@
       "file": "crates/strop-kernel/src/boundary.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/cache.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
+      "count": 1
     },
     {
       "id": "TAU-N001",
@@ -4055,7 +4047,7 @@
       "file": "crates/strop-kernel/src/coverage.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-N001",
@@ -4063,23 +4055,7 @@
       "file": "crates/strop-kernel/src/editmap.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 8
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/excerpt.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/generation.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
+      "count": 3
     },
     {
       "id": "TAU-N001",
@@ -4087,15 +4063,7 @@
       "file": "crates/strop-kernel/src/indent.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 11
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/indent.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 1
+      "count": 4
     },
     {
       "id": "TAU-N001",
@@ -4119,7 +4087,7 @@
       "file": "crates/strop-kernel/src/lines.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 19
+      "count": 4
     },
     {
       "id": "TAU-N001",
@@ -4132,26 +4100,10 @@
     {
       "id": "TAU-N001",
       "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/selections.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 9
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
       "file": "crates/strop-kernel/src/tabline.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 8
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/viewport.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 16
+      "count": 3
     },
     {
       "id": "TAU-N001",
@@ -8515,6 +8467,14 @@
     },
     {
       "id": "TAU-P003",
+      "crate": "strop-git",
+      "file": "crates/strop-git/src/numstat.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "slicing may panic",
+      "count": 3
+    },
+    {
+      "id": "TAU-P003",
       "crate": "strop-git-io",
       "file": "crates/strop-git-io/src/gutter.rs",
       "source": "clippy::indexing_slicing",
@@ -8528,14 +8488,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 2
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/numstat.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 3
     },
     {
       "id": "TAU-P003",
@@ -8655,15 +8607,7 @@
       "file": "crates/strop-kernel/src/boundary.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 3
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/cache.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 7
+      "count": 2
     },
     {
       "id": "TAU-P003",
@@ -8671,7 +8615,7 @@
       "file": "crates/strop-kernel/src/coverage.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-P003",
@@ -8679,7 +8623,7 @@
       "file": "crates/strop-kernel/src/editmap.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 6
+      "count": 3
     },
     {
       "id": "TAU-P003",
@@ -8687,7 +8631,7 @@
       "file": "crates/strop-kernel/src/indent.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 16
+      "count": 9
     },
     {
       "id": "TAU-P003",
@@ -8711,7 +8655,7 @@
       "file": "crates/strop-kernel/src/lines.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 5
+      "count": 1
     },
     {
       "id": "TAU-P003",
@@ -8724,26 +8668,10 @@
     {
       "id": "TAU-P003",
       "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/selections.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 8
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-kernel",
       "file": "crates/strop-kernel/src/tabline.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-kernel",
-      "file": "crates/strop-kernel/src/viewport.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 2
     },
     {
       "id": "TAU-P003",
