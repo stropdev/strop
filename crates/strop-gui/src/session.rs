@@ -7,7 +7,7 @@ use std::{
     sync::mpsc,
     thread,
 };
-use strop_bridge::{Client, ClipboardError, Frame, PROTOCOL, Server, codec};
+use strop_bridge::{codec, Client, ClipboardError, Frame, Server, PROTOCOL};
 
 pub enum Update {
     Frame(Frame),
