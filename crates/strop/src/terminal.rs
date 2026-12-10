@@ -80,7 +80,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
     );
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = Session::live(editor);
-    let mut host = session.host_outputs();
+    let host = session.host_outputs();
     capture_mouse(&mut output, host.mouse_capture, &mut effects.captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     if let Some(sink) = session.stdin_sink() {
