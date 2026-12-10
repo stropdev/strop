@@ -68,7 +68,7 @@ impl Editor {
             .collect();
         for request in requests {
             self.directories.filters.remove(&request);
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(CancelReason::Superseded);
             }
         }
@@ -79,7 +79,7 @@ impl Editor {
             return;
         }
         self.directories.filters.remove(&request);
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         if self.finishing
             || self.docs.get(key.document).is_none_or(|doc| {

@@ -305,7 +305,7 @@ mod tests {
             Outcome::Success(String::from("current").into())
         }));
         assert!(!editor.preview_loads.contains_key(&first));
-        assert!(!editor.worker_handles.contains_key(&first_ticket.request));
+        assert!(!editor.scheduler.handles.contains_key(&first_ticket.request));
         let cancelled = editor
             .preview_rx
             .as_ref()
