@@ -56,8 +56,28 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
+  # The differential's offset sweep (#681) runs a sample in pull requests;
+  # here it runs every position of every text (about 25k cases).
+  differential-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ci-env
+          load: true
+          tags: strop-ci-env
+          cache-from: type=gha,scope=ci-env
+          cache-to: type=gha,scope=ci-env,mode=max
+      - name: differential, full sweep
+        env:
+          DIFF_SWEEP_FULL: "1"
+        run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/differential" differential
+
   report:
-    needs: [model, deny, windows-gui]
+    needs: [model, deny, windows-gui, differential-sweep]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -71,16 +91,17 @@ jobs:
           MODEL: ${{ needs.model.result }}
           DENY: ${{ needs.deny.result }}
           GUI: ${{ needs.windows-gui.result }}
+          SWEEP: ${{ needs.differential-sweep.result }}
         run: |
           title="Nightly CI is red"
           open=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ "$MODEL" = success ] && [ "$DENY" = success ] && [ "$GUI" = success ]; then
+          if [ "$MODEL" = success ] && [ "$DENY" = success ] && [ "$GUI" = success ] && [ "$SWEEP" = success ]; then
               if [ -n "$open" ]; then
                   gh issue close "$open" --repo "$REPO" --comment "Green again: $RUN"
               fi
               exit 0
           fi
-          body="model: $MODEL, deny: $DENY, windows-gui: $GUI. Run: $RUN"
+          body="model: $MODEL, deny: $DENY, windows-gui: $GUI, differential-sweep: $SWEEP. Run: $RUN"
           if [ -n "$open" ]; then
               gh issue comment "$open" --repo "$REPO" --body "Still red. $body"
           else
