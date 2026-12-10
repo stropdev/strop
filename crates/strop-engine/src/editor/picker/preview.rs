@@ -4,7 +4,6 @@
 //! typed failure (never an empty success), and a failure never poisons
 //! the path forever.
 
-use std::io::Read;
 use std::path::Path;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -558,54 +557,24 @@ fn read_resource_preview(
 
 /// The bounded preview read: at most 512 KiB, real files only, valid
 /// UTF-8 — every miss is a typed failure, never an empty success. The
-/// read stays capped even if the file grows after metadata.
+/// read goes through the port, which keeps the cap even if the file grows
+/// after it was opened.
 pub(crate) fn read_preview(path: &Path, token: &worker::CancelToken) -> Outcome<PreparedPreview> {
-    const LIMIT: u64 = 512 * 1024;
-    if token.is_cancelled() {
-        return Outcome::Cancelled(CancelReason::Superseded);
-    }
-    let meta = match std::fs::metadata(path) {
-        Ok(meta) => meta,
-        Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
-    };
-    if !meta.is_file() {
-        return Outcome::failed(FailureKind::Unavailable, "preview target is not a file");
-    }
-    if meta.len() > LIMIT {
-        return Outcome::failed(FailureKind::Unavailable, "preview too large");
-    }
-    if token.is_cancelled() {
-        return Outcome::Cancelled(CancelReason::Superseded);
-    }
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
-    };
-    if token.is_cancelled() {
-        return Outcome::Cancelled(CancelReason::Superseded);
-    }
-    let mut file = file.take(LIMIT + 1);
-    let mut bytes = Vec::with_capacity(meta.len() as usize);
-    let mut chunk = [0; 16 * 1024];
-    loop {
-        if token.is_cancelled() {
-            return Outcome::Cancelled(CancelReason::Superseded);
+    let location = strop_workspace::ResourceLocation::local(path.to_path_buf());
+    let local = crate::editor::namespace::LocalFs::default();
+    match local.read(token, &location, strop_fs::Limits::PREVIEW) {
+        Ok(Some(read)) => Outcome::Success(PreparedPreview { rope: read.rope }),
+        // ENOENT: a path that vanished reads as the OS says it, as before
+        Ok(None) => Outcome::failed(
+            FailureKind::Io,
+            std::io::Error::from_raw_os_error(2).to_string(),
+        ),
+        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Cancelled => {
+            Outcome::Cancelled(CancelReason::Superseded)
         }
-        let read = match file.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(read) => read,
-            Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
-        };
-        bytes.extend_from_slice(&chunk[..read]);
-        if bytes.len() as u64 > LIMIT {
-            return Outcome::failed(FailureKind::Unavailable, "preview too large");
+        Err(error) if error.kind == strop_workspace::operation::FsFailureKind::Unsupported => {
+            Outcome::failed(FailureKind::Unavailable, error.detail)
         }
-    }
-    if token.is_cancelled() {
-        return Outcome::Cancelled(CancelReason::Superseded);
-    }
-    match String::from_utf8(bytes) {
-        Ok(text) => Outcome::Success(text.into()),
         Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
     }
 }
