@@ -197,16 +197,12 @@ impl Editor {
     /// before) but stay owned — a reopen retries instead of caching
     /// the miss forever.
     fn handle_preview(&mut self, request: TicketId, outcome: Outcome<PreparedPreview>) {
-        let Some((path, key)) = self
-            .preview_loads
-            .iter()
-            .find_map(|(path, load)| match load {
-                Load::Running(ticket) if ticket.request == request => {
-                    Some((path.clone(), ticket.key.clone()))
-                }
-                _ => None,
-            })
-        else {
+        let Some((path, key)) = self.preview_loads.iter().find_map(|(path, load)| {
+            let Load::Running(ticket) = load else {
+                return None;
+            };
+            (ticket.request == request).then(|| (path.clone(), ticket.key.clone()))
+        }) else {
             trace::services::rejected("preview", "preview request superseded");
             return;
         };
