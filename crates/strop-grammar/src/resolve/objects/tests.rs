@@ -113,8 +113,24 @@ fn objects_from_every_offset_match_the_golden_table() {
         )
         .unwrap();
     }
-    for (got, want) in out.lines().zip(include_str!("golden.txt").lines()) {
+    let golden: String = include_str!("golden.txt")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    for (got, want) in out.lines().zip(golden.lines()) {
         assert_eq!(got, want);
     }
-    assert_eq!(out, include_str!("golden.txt"));
+    assert_eq!(out, golden);
+}
+
+/// Vim 9.1 and Neovim: with the cursor on the closing quote of the first pair,
+/// `yi"` takes that pair's contents. Fails today (stropdev/strop#676).
+#[test]
+#[ignore = "stropdev/strop#676: quote pairing is not counted from the line start"]
+fn quote_object_on_a_closing_quote_takes_its_own_pair() {
+    let text = "say \"a b\"  and \"c\" end\n";
+    let buf = Buffer::from_text(text);
+    let r = resolve(&buf, 8, &cmd("yi\"")).unwrap().unwrap();
+    assert_eq!(&text[r.range.start.get()..r.range.end.get()], "a b");
 }
