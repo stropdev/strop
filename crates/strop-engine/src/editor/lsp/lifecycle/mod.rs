@@ -29,9 +29,6 @@ impl Editor {
         let Some(doc) = self.lsp_document_location(document) else {
             return;
         };
-        if doc.filesystem == Filesystem::Local && self.manifest_loading() {
-            return;
-        }
         // Extensionless/ambiguous headers keep a navigation-bound
         // context (0049 §4.4); without one there is nothing to attach.
         let Some(language) = self.lsp_doc_language(document, &doc.path) else {
@@ -108,15 +105,6 @@ impl Editor {
         language: &str,
         target: &Filesystem,
     ) -> Option<(ServerId, PathBuf)> {
-        if *target == Filesystem::Local && self.manifest_loading() {
-            // Existing independent bindings keep serving; no new local open
-            // can take the lexical-prefix shortcut while ownership is loading.
-            let binding = self.lsp_state.bindings.get(&document)?;
-            return (binding.target == *target
-                && binding.path == path
-                && binding.language == language)
-                .then(|| (binding.server, binding.root.clone()));
-        }
         // A boundary prefix doesn't authorize every file inside it. The cold
         // worker observes the file and resolves markers, config and trust.
         if let Some((observed, server)) = self.lsp_state.attach.members.documents.get(&document) {
@@ -125,9 +113,6 @@ impl Editor {
                     a.server == *server && a.language == language && &a.target == target
                 })?;
             return (observed == path).then(|| (*server, placement.root.clone()));
-        }
-        if self.lsp_declared_member(target, path).is_some() {
-            return None;
         }
         // The maps are the authority: `lsp_failed` drops a dead
         // server's bindings and carried contexts, so a present entry is
@@ -220,11 +205,6 @@ impl Editor {
     fn lsp_retire_server(&mut self, server: ServerId, reason: &str) {
         self.analysis.symbols.server_gone(server);
         self.lsp_state.attach.members.servers.remove(&server);
-        self.lsp_state
-            .attach
-            .members
-            .declaration_servers
-            .remove(&server);
         self.lsp_state
             .attach
             .members

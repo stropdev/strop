@@ -98,8 +98,6 @@ pub fn cursors(id: &str) -> Option<Cursors> {
         | "visual-objects"
         | "visual-git-prefix"
         | "visual-line-history"
-        | "visual-permalink-yank"
-        | "visual-permalink-open"
         | "visual-selections-prefix"
         | "visual-selection-drop" => NoEdit,
         _ => return None,

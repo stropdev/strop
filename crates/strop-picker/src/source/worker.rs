@@ -234,7 +234,7 @@ impl SourceWorker {
         self.shared.cache.lock().set_watching(root, watching);
     }
 
-    /// Capture the incarnation before dispatching a manifest read.
+    /// Capture the root incarnation before dispatching a read.
     pub fn inventory_root(&self, root: &std::path::Path) -> Option<super::InventoryRoot> {
         self.shared.cache.lock().root_ticket(root)
     }
@@ -246,19 +246,6 @@ impl SourceWorker {
         absolute: &std::path::Path,
     ) -> Option<Arc<crate::DiskShard>> {
         self.shared.cache.lock().disk_shard(root, absolute)
-    }
-
-    /// Replace boundary evidence for the current pinned root. Declarations
-    /// neither filter the selection walk nor authorize server commands.
-    pub fn set_declarations(
-        &self,
-        root: &super::InventoryRoot,
-        declarations: Arc<[crate::DeclaredBoundary]>,
-    ) -> bool {
-        self.shared
-            .cache
-            .lock()
-            .set_declarations(root, declarations)
     }
 
     /// A pinned root was explicitly left or rebound, even at the same path.

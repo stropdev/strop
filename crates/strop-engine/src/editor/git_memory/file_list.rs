@@ -1,6 +1,6 @@
 //! One worker-owned commit view: the commit's message, its files with
 //! their native identity, the buffer text and the typed rows that say
-//! what each line is (0100 §4.4), and the sidebar tree.
+//! what each line is (0100 §4.4).
 //!
 //! ```text
 //! commit 19b4e9aec5          heading: author and age are drawn
@@ -15,7 +15,6 @@ use std::ops::Deref;
 use std::path::Path;
 use std::sync::Arc;
 
-use super::sidebar::Sidebar;
 use ropey::Rope;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use strop_core::layout::printable_text;
@@ -45,7 +44,6 @@ struct FileList {
     by_path: Vec<usize>,
     rows: Vec<FilesRow>,
     text: Rope,
-    sidebar: Sidebar,
 }
 
 /// A file's row text: its status letter and path, `R old → new` for a
@@ -89,21 +87,16 @@ impl PreparedFiles {
         }
         let mut by_path: Vec<usize> = (0..files.len()).collect();
         by_path.sort_unstable_by(|&left, &right| files[left].path.cmp(&files[right].path));
-        let sidebar = Sidebar::build(&files);
         Self(Arc::new(FileList {
             summary,
             files,
             by_path,
             rows,
             text: Rope::from_str(&text),
-            sidebar,
         }))
     }
     pub(crate) fn text(&self) -> Rope {
         self.0.text.clone()
-    }
-    pub fn sidebar(&self) -> &Sidebar {
-        &self.0.sidebar
     }
     /// The commit: its sha, author, time, subject and body.
     pub fn summary(&self) -> &CommitSummary {

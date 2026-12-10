@@ -588,11 +588,6 @@ impl Editor {
         self.lsp_state
             .attach
             .members
-            .declaration_servers
-            .remove(&server);
-        self.lsp_state
-            .attach
-            .members
             .documents
             .retain(|_, (_, owner)| *owner != server);
         self.analysis.symbols.server_gone(server);

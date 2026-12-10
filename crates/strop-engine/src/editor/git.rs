@@ -290,10 +290,9 @@ impl Editor {
         }
     }
 
-    /// Hold `request` until the hunk snapshot of this revision lands.
-    pub(crate) fn hold_lines(&mut self, request: git_memory::HeadRequest, rows: (usize, usize)) {
+    /// Hold a line history until the hunk snapshot of this revision lands.
+    pub(crate) fn hold_lines(&mut self, rows: (usize, usize)) {
         self.git_work.held = Some(git_memory::HeldLines {
-            request,
             document: self.current(),
             revision: self.buf().revision(),
             rows,
@@ -307,16 +306,12 @@ impl Editor {
         let Some(held) = self.git_work.held else {
             return;
         };
-        let what = match held.request {
-            git_memory::HeadRequest::Permalink(_) => "permalink",
-            git_memory::HeadRequest::LineHistory => "line history",
-        };
         let same = !self.docs.is_empty()
             && self.current() == held.document
             && self.buf().revision() == held.revision;
         if !same {
             self.git_work.held = None;
-            self.message = format!("buffer changed — {what} dropped");
+            self.message = "buffer changed — line history dropped".into();
             return;
         }
         let lines = match self.head_lines(held.rows) {
@@ -329,12 +324,7 @@ impl Editor {
             git_memory::HeadLines::Ready(lines) => lines,
         };
         self.git_work.held = None;
-        match held.request {
-            git_memory::HeadRequest::Permalink(intent) => self.release_permalink(intent, lines),
-            git_memory::HeadRequest::LineHistory => {
-                git_memory::open_history_at(self, lines);
-            }
-        }
+        git_memory::open_history_at(self, lines);
     }
 
     /// `]c` / `[c`: jump to the next/previous changed line. An explicit

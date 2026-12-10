@@ -2,6 +2,12 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
+## Unreleased
+
+### Changed
+
+- **The release build traps on integer overflow** (`overflow-checks = true`), so the shipped binary and the tested one have the same arithmetic: an underflow ends the editor with a panic instead of wrapping silently. Measured cost on the budgeted benchmarks: a few percent, inside their margins ([#474](https://github.com/stropdev/strop/issues/474)).
+
 ## 0.81.0 — 2026-12-08
 
 ### Added

@@ -138,7 +138,7 @@ fn git(root: &Path, args: &[&str]) -> io::Result<()> {
         "commit.gpgsign=false",
     ];
     all.extend_from_slice(args);
-    super::history::git(root, &all, None)
+    super::git::git(root, &all, None)
 }
 
 /// Ten thousand lines of prose, about 120 cells each.
