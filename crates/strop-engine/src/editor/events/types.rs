@@ -69,7 +69,8 @@ pub enum Completion {
     Io(crate::editor::io::IoEvent),
     RemoteCompletion(Box<crate::editor::ex::complete::paths::RemoteCompletionEvent>),
     Git(Box<crate::editor::GitJob>),
-    Picker(crate::editor::picker::PickerEvent),
+    /// A search source's stream: chunks, then one `Finished` that ends the ticket.
+    Stream(crate::editor::picker::PickerEvent),
     PickerRanking(crate::editor::picker::ranking::Event),
     Analysis(crate::editor::analysis::AnalysisEvent),
     Resolution(crate::editor::resolution::ResolutionEvent),

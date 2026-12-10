@@ -140,7 +140,7 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Completion::Io(_) => semantic("io"),
             Completion::RemoteCompletion(_) => semantic("remote completion"),
             Completion::Git(_) => semantic("git"),
-            Completion::Picker(_) => semantic("picker"),
+            Completion::Stream(_) => semantic("picker"),
             Completion::PickerRanking(_) => semantic("picker ranking"),
             Completion::Analysis(_) => semantic("analysis"),
             Completion::Resolution(_) => semantic("resolution"),
@@ -258,7 +258,7 @@ fn lock(shared: &Shared) -> MutexGuard<'_, State> {
 fn terminal_fact(event: &Event) -> bool {
     matches!(
         event,
-        Event::Completion(Completion::Picker(crate::editor::picker::PickerEvent {
+        Event::Completion(Completion::Stream(crate::editor::picker::PickerEvent {
             msg: strop_picker::PickerMsg::Finished(_),
             ..
         }))
