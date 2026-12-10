@@ -224,3 +224,38 @@ fn a_cancel_effect_cancels_the_job_once() {
     assert!(scheduler.handles.is_empty());
     drop(work);
 }
+
+/// `Tickets.tla` `EndKind`: a `Cancelled` outcome ends even a `Write` as cancelled (the job
+/// stopped before it did the write), and an outcome for a ticket not in the table is dropped.
+#[test]
+fn a_cancelled_outcome_ends_a_write_as_cancelled_and_a_late_one_is_dropped() {
+    let mut f = Fixture::new();
+    let write = f.issue(Scope::Session, Class::Write);
+    let cancelled = Outcome::<u8>::Cancelled(CancelReason::Shutdown);
+    assert_eq!(
+        f.table.end(write.id, &cancelled, |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(f.table.end(write.id, &success(), |_| true), None);
+    assert_eq!(f.table.unknown_completions(), 1);
+}
+
+/// `Tickets.tla` `Produce`: a job produces one outcome. When the watchdog gave up on a request
+/// the late result of the physical job is not delivered: one `Ended` per ticket.
+#[test]
+fn a_ticket_is_published_once_whoever_gets_there_first() {
+    use std::sync::{atomic::AtomicBool, mpsc::channel};
+    let mut f = Fixture::new();
+    let ticket = f.issue(Scope::Session, Class::Read);
+    let (tx, rx) = channel();
+    let terminal = AtomicBool::new(false);
+    let stalled = || Outcome::failed(FailureKind::Unavailable, watchdog::PREVIEW_STALLED);
+    assert!(watchdog::publish(&terminal, &tx, ticket.id, stalled()));
+    assert!(!watchdog::publish(
+        &terminal,
+        &tx,
+        ticket.id,
+        Outcome::Cancelled(CancelReason::Superseded)
+    ));
+    assert_eq!(rx.try_iter().count(), 1);
+}
