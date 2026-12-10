@@ -1,33 +1,9 @@
 //! The echo row's data and the caret cell it steps around.
 
 use super::super::feedback::FeedbackSeverity;
-use super::super::prepare::CellRect;
 use super::super::Editor;
 use strop_core::id::{DisplayColumn, DocumentId};
-
-/// The one live message above the statusline: what it is, what it says.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EchoView {
-    pub kind: EchoKind,
-    pub text: String,
-    /// For retained feedback: whether it has actions (`space a`) rather
-    /// than an explanation (`:explain`).
-    pub actions: bool,
-}
-
-/// Which source the echo reads, which decides its glyph and ink.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EchoKind {
-    /// A command's response, failed.
-    Failed,
-    /// A command's response.
-    Message,
-    Failure,
-    Warning,
-    Info,
-    /// I/O activity.
-    Io,
-}
+use strop_paint::{CellRect, EchoKind, EchoView};
 
 /// The echo of `editor`; `None` while the picker owns the frame, a terminal
 /// owns the keys, or nothing is live.

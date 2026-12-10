@@ -24,6 +24,7 @@
 use std::hash::{Hash, Hasher};
 
 use strop_core::id::{BufferRevision, DisplayColumn, DocumentId};
+use strop_paint::{CellRect, ViewGeometry};
 
 use super::{Editor, Mode, Surface};
 
@@ -33,8 +34,8 @@ mod picker_tests;
 pub use geometry::{
     number_gutter, picker_card, picker_cleared, picker_field_split, picker_inner,
     picker_input_height, picker_owns_frame, picker_rows_per_result, picker_split,
-    preview_source_lines, preview_window, text_budget, CellRect, Gutter, PreparedPicker,
-    ViewGeometry, BLAME_GUTTER_WIDTH, LIST_GUTTER, NUMBER_GAP,
+    preview_source_lines, preview_window, text_budget, Gutter, PreparedPicker, BLAME_GUTTER_WIDTH,
+    LIST_GUTTER, NUMBER_GAP,
 };
 
 /// The identity of one accepted preparation: the generation bumps on

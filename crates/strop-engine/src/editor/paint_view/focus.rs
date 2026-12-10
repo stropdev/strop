@@ -1,38 +1,8 @@
 //! The facts the frame boundary decides from: what owns the keys, where the
 //! panes are, and how the caret is drawn.
 
-use strop_core::theme::ThemeId;
-
-use super::super::prepare::{CellRect, ViewGeometry};
 use super::super::{Editor, InputOwner, Mode};
-
-/// What `render` branches on before it paints any surface.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Focus {
-    /// The geometry the view was prepared for.
-    pub geometry: ViewGeometry,
-    pub theme: ThemeId,
-    /// A terminal owns every pane row.
-    pub terminal_input: bool,
-    /// The kind of picker that owns the frame, if one is open.
-    pub picker: Option<strop_picker::Kind>,
-    pub layout: PaneLayout,
-}
-
-/// Where the prepared panes and their dividers are, in cells.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct PaneLayout {
-    pub active: usize,
-    pub panes: Vec<CellRect>,
-    pub dividers: Vec<CellRect>,
-}
-
-impl PaneLayout {
-    /// The active pane's rect, if there is one.
-    pub fn active_rect(&self) -> Option<CellRect> {
-        self.panes.get(self.active).copied()
-    }
-}
+use strop_paint::{Focus, PaneLayout};
 
 /// Whether the host should treat the focused surface as text entry (an IME
 /// or soft keyboard shows): the command line, a terminal, a picker's query

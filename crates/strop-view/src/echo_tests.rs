@@ -140,7 +140,7 @@ fn the_echo_row_yields_to_an_open_picker() {
 /// that would fall under it: no `Editor` is built.
 #[test]
 fn the_row_paints_from_a_value_without_an_editor() {
-    use strop_engine::editor::paint_view::{EchoKind, EchoView};
+    use strop_paint::{EchoKind, EchoView};
     let view = EchoView {
         kind: EchoKind::Warning,
         text: "disk is nearly full".to_owned(),

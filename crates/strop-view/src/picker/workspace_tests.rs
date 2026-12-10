@@ -169,7 +169,7 @@ fn long_file_paths_keep_basename_and_preview_identity_visible() {
 /// The results-list track column for the open kind, read from the same
 /// layout the paint uses so both agree on the reserved column.
 fn track_column(editor: &mut Editor, width: u16, height: u16) -> (u16, std::ops::Range<u16>) {
-    editor.prepare_view(strop_engine::editor::prepare::ViewGeometry {
+    editor.prepare_view(strop_paint::ViewGeometry {
         columns: width,
         rows: height,
     });

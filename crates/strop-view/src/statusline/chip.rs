@@ -4,7 +4,7 @@
 //! label says which surface owns the keys.
 
 use ratatui::style::Color;
-use strop_engine::editor::paint_view::{Chip, ChipTone};
+use strop_paint::{Chip, ChipTone};
 
 use crate::style::Tokens;
 
@@ -20,7 +20,7 @@ pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Color) {
         ChipTone::Insert => t.mode_insert,
         ChipTone::Terminal => t.mode_terminal,
         ChipTone::Pending => t.mode_pending,
-        ChipTone::Mode(mode) => t.mode(mode),
+        ChipTone::Visual => t.mode_visual,
     };
     (pad(chip.label), color)
 }

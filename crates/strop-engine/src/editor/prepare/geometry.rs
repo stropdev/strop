@@ -8,24 +8,9 @@ use strop_core::id::{DisplayColumn, DocumentId};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+use strop_paint::{CellRect, ViewGeometry};
+
 use super::{Editor, Surface};
-
-/// Terminal-cell geometry: the explicit viewport input a view epoch owns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ViewGeometry {
-    pub columns: u16,
-    pub rows: u16,
-}
-
-/// One rectangle in terminal cells (engine domain; frontends convert to
-/// their toolkit's rect type at the boundary).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CellRect {
-    pub x: u16,
-    pub y: u16,
-    pub width: u16,
-    pub height: u16,
-}
 
 /// The blame column's reserved width (0011 §4): preparation's left inset
 /// and the margin paint agree on exactly this.
@@ -36,23 +21,6 @@ pub fn text_budget(rect: CellRect) -> CellRect {
     CellRect {
         width: rect.width.saturating_sub(1),
         ..rect
-    }
-}
-
-impl CellRect {
-    pub const fn new(x: u16, y: u16, width: u16, height: u16) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
-    }
-}
-
-impl From<ViewGeometry> for CellRect {
-    fn from(geometry: ViewGeometry) -> Self {
-        CellRect::new(0, 0, geometry.columns, geometry.rows)
     }
 }
 
