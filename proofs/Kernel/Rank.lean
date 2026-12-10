@@ -1,4 +1,5 @@
 import Extracted.StropKernel
+import Kernel.Roomy
 
 /-!
 # Ranking order (measured-performance RFC, 0.79 amendment)
@@ -247,12 +248,17 @@ theorem merge_loop2_spec (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) (j 
 every push (Aeneas models `Vec::push` as failing at `usize::MAX`); that list
 is a permutation of both runs, in `before` order when they are. -/
 theorem merge_spec (a b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
-    (hroom : out.val.length + a.val.length + b.val.length < Usize.max) :
+    (hroom : out.val.length < Usize.max / 8 ∧ a.val.length < Usize.max / 8 ∧
+      b.val.length < Usize.max / 8) :
     rank.merge a b out ⦃ r =>
       r.val = out.val ++ mergeModel a.val b.val ∧
       (mergeModel a.val b.val).Perm (a.val ++ b.val) ∧
       (Ordered a.val → Ordered b.val → Ordered (mergeModel a.val b.val)) ⦄ := by
+  obtain ⟨ h1, h2, h3 ⟩ := hroom
+  have hmax := usize_max_ge
   unfold rank.merge
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simpa using h1, by simpa using h2, by simpa using h3 ⟩ ?_
   apply WP.spec_bind (merge_loop0_spec a b out 0#usize 0#usize (by simp) (by simp)
     (by simp only [rank_zero_val, Nat.sub_zero]; omega))
   rintro ⟨ out1, i, j ⟩ ⟨ hend, hi, hj, hr, hinv ⟩
@@ -266,6 +272,22 @@ theorem merge_spec (a b : Slice rank.Key) (out : alloc.vec.Vec rank.Key)
   rw [← hinv]
   rcases hend with h | h <;> simp only [h, List.drop_length] at h2 h3 ⊢ <;>
     simp [h2, h3, mergeModel, mergeModel_nil_right]
+
+/-- `merge` fails on no input and keeps what `out` holds: a call whose sizes
+the guard refuses (none a real slice has) appends nothing. -/
+theorem merge_total (a b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) :
+    rank.merge a b out ⦃ r => out.val <+: r.val ⦄ := by
+  by_cases hg : out.val.length < Usize.max / 8 ∧ a.val.length < Usize.max / 8 ∧
+      b.val.length < Usize.max / 8
+  · apply WP.spec_mono (merge_spec a b out hg)
+    intro r ⟨ hr, _ ⟩
+    rw [hr]
+    exact List.prefix_append _ _
+  · unfold rank.merge
+    dsimp only
+    refine roomy_refuse _ _ _ _ _ _ (by simpa using hg) ?_
+    simp only [WP.spec_ok]
+    exact List.prefix_refl _
 
 /-! ## Ranking in chunks is ranking at once -/
 

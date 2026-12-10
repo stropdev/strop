@@ -1,6 +1,6 @@
 //! The ticket table: which tickets are open, and how each one ends
 //! (scheduler.md, "The life of a ticket"; SCHED-1 to SCHED-3, SCHED-6).
-use super::{Class, Scope, Ticket, TicketId};
+use super::{Class, PickerId, Scope, Ticket, TicketId};
 use std::collections::HashMap;
 use strop_core::worker::{Failure, FailureKind, Outcome, WorkerIds};
 
@@ -20,6 +20,8 @@ struct Entry {
     ticket: Ticket,
     /// The reducer cancelled it (`cancel`, or `finish` for a `Read`).
     cancelled: bool,
+    /// The picker whose ranking pass this ticket is.
+    ranking: Option<PickerId>,
 }
 
 /// Reducer state: a replay launches nothing yet must reject and settle
@@ -56,9 +58,24 @@ impl TicketTable {
             Entry {
                 ticket,
                 cancelled: false,
+                ranking: None,
             },
         );
         Ok(ticket)
+    }
+
+    /// Mark an open ticket as `picker`'s ranking pass.
+    pub fn mark_ranking(&mut self, id: TicketId, picker: PickerId) {
+        if let Some(entry) = self.open.get_mut(&id) {
+            entry.ranking = Some(picker);
+        }
+    }
+
+    /// Whether `picker` has a ranking pass out: the one fact settle waits on.
+    pub fn ranking_open(&self, picker: PickerId) -> bool {
+        self.open
+            .values()
+            .any(|entry| entry.ranking == Some(picker))
     }
 
     /// The reducer cancels a ticket. The cancel is delivered to the job; the

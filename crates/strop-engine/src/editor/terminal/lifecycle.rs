@@ -1,4 +1,5 @@
 use super::*;
+use crate::editor::transact::{Change, Origin};
 use crate::editor::{Document, DocumentSource, Mode};
 use strop_core::Buffer;
 use strop_terminal::{
@@ -334,15 +335,18 @@ impl Editor {
                 .collect::<Vec<_>>()
         };
         let origin = frame.origin;
-        let length = frame.projection.len_bytes();
-        let result =
-            self.doc_mut(document)
-                .replace_snapshot(frame.projection.clone(), |position| {
-                    old_origin
-                        .saturating_add(position as u64)
-                        .saturating_sub(origin)
-                        .min(length as u64) as usize
-                });
+        let base = self.doc(document).buf.revision();
+        let result = self.transact(
+            document,
+            base,
+            Change::Snapshot {
+                text: frame.projection.clone(),
+                map: strop_core::SnapshotMap::DroppedPrefix {
+                    dropped: origin.saturating_sub(old_origin),
+                },
+            },
+            Origin::Generated,
+        );
         if let Err(error) = result {
             self.message = format!("terminal projection failed: {error}");
             return;
