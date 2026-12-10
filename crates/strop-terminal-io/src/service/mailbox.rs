@@ -1,9 +1,9 @@
-use crate::model::{Effect, SessionId, Update};
 use parking_lot::Mutex;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
 };
+use strop_terminal::model::{Effect, SessionId, Update};
 
 pub(super) struct Mailbox {
     value: Mutex<Option<Update>>,

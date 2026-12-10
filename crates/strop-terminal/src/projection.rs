@@ -1,22 +1,16 @@
 //! Incremental immutable row/text publication. Old inspection snapshots remain
 //! valid while the worker trims history or replaces the live screen tail.
 use crate::model::Row;
-#[cfg(feature = "emulator")]
 use crate::model::{ProjectedRow, MAX_HISTORY_LINES, MAX_PROJECTION_BYTES};
-#[cfg(feature = "emulator")]
 use crate::Error;
-#[cfg(feature = "emulator")]
 use imbl::Vector;
-#[cfg(feature = "emulator")]
 use ropey::Rope;
-#[cfg(feature = "emulator")]
 use std::sync::Arc;
 
-pub(crate) const ROW_STORAGE_LIMIT: usize = 32 * 1024 * 1024;
+pub const ROW_STORAGE_LIMIT: usize = 32 * 1024 * 1024;
 
-#[cfg(feature = "emulator")]
 #[derive(Default)]
-pub(crate) struct Projection {
+pub struct Projection {
     pub rows: Vector<ProjectedRow>,
     pub rope: Rope,
     pub origin: u64,
@@ -24,9 +18,8 @@ pub(crate) struct Projection {
     storage: usize,
 }
 
-#[cfg(feature = "emulator")]
 impl Projection {
-    pub(crate) fn reset(&mut self) -> Result<(), Error> {
+    pub fn reset(&mut self) -> Result<(), Error> {
         self.origin = self
             .origin
             .checked_add(self.rope.len_bytes() as u64)
@@ -39,7 +32,7 @@ impl Projection {
         Ok(())
     }
 
-    pub(crate) fn replace(
+    pub fn replace(
         &mut self,
         drop_history: usize,
         added_history: impl IntoIterator<Item = Result<Arc<Row>, Error>>,
@@ -141,7 +134,7 @@ impl Projection {
     }
 }
 
-pub(crate) fn cost(row: &Row) -> usize {
+pub fn cost(row: &Row) -> usize {
     row.text.capacity()
         + row.cells.capacity() * std::mem::size_of::<crate::model::Cell>()
         + std::mem::size_of::<Row>()

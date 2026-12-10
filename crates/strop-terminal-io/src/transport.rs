@@ -2,36 +2,21 @@
 //! in-process PTY; a remote one is that PTY running `ssh -tt` on the
 //! endpoint's multiplexed connection, so Ctrl-C is a byte into the PTY
 //! and a resize is `TIOCSWINSZ`, which ssh forwards as a window change.
-#[cfg(feature = "emulator")]
-use crate::launch::Launch;
-#[cfg(feature = "emulator")]
-use crate::Error;
-#[cfg(feature = "emulator")]
 use std::ffi::{OsStr, OsString};
-#[cfg(feature = "emulator")]
 use std::path::PathBuf;
-use strop_remote::exec::ExecHost;
-
-/// The caller's choice of where the shell runs.
-#[derive(Debug, Clone)]
-pub enum Target {
-    /// This machine: the launch runs as given.
-    Local,
-    /// The endpoint behind `host`: the launch's program, arguments and
-    /// directory are the remote side's (see [`Launch::shell_remote`]).
-    Remote(ExecHost),
-}
+use strop_terminal::launch::Launch;
+use strop_terminal::port::Target;
+use strop_terminal::Error;
 
 /// What the local PTY runs for `launch` on `target`, and whether
 /// typeahead is held until the child first speaks.
-#[cfg(feature = "emulator")]
 pub(crate) fn local_launch(target: &Target, launch: &Launch) -> Result<(Launch, bool), Error> {
     let Target::Remote(host) = target else {
         return Ok((launch.clone(), false));
     };
     let argv = remote_argv(launch);
     let argv: Vec<&OsStr> = argv.iter().map(OsString::as_os_str).collect();
-    let ssh = host.terminal(&argv, Some(&launch.directory));
+    let (program, arguments) = host.command(&argv, &launch.directory);
     // ssh itself needs no particular directory; the editor's own keeps
     // any relative path in the user's ssh configuration meaningful.
     let directory = std::env::current_dir()
@@ -39,8 +24,8 @@ pub(crate) fn local_launch(target: &Target, launch: &Launch) -> Result<(Launch, 
         .filter(|directory| directory.is_absolute())
         .unwrap_or_else(|| PathBuf::from("/"));
     let local = Launch {
-        program: ssh.get_program().to_os_string(),
-        arguments: ssh.get_args().map(OsStr::to_os_string).collect(),
+        program,
+        arguments,
         directory,
         // ssh sends its own TERM in the PTY request.
         environment: vec![("TERM".into(), "xterm-256color".into())],
@@ -51,7 +36,6 @@ pub(crate) fn local_launch(target: &Target, launch: &Launch) -> Result<(Launch, 
 
 /// The remote argv: ssh forwards no environment beyond TERM, so the
 /// launch's variables travel as `env NAME=VALUE` words ahead of it.
-#[cfg(feature = "emulator")]
 fn remote_argv(launch: &Launch) -> Vec<OsString> {
     let mut argv = Vec::with_capacity(2 + launch.environment.len() + launch.arguments.len());
     argv.push(OsString::from("env"));
@@ -66,7 +50,7 @@ fn remote_argv(launch: &Launch) -> Vec<OsString> {
     argv
 }
 
-#[cfg(all(test, feature = "emulator"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
