@@ -181,6 +181,10 @@ impl NotifyQueue {
 pub struct ReloadKey {
     pub document: DocumentId,
     pub revision: BufferRevision,
+    /// The buffer's disk baseline when the reload was requested. A save
+    /// lands without a new revision, so a read that started before it is
+    /// older than the baseline and must not publish over it.
+    pub baseline: Option<strop_core::DiskStamp>,
     #[serde(with = "strop_core::path_serde")]
     pub path: std::path::PathBuf,
 }

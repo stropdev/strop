@@ -11,9 +11,8 @@ use strop_remote::exec::ExecHost;
 use strop_workspace::RemoteEndpoint;
 
 use crate::diff::FileDiff;
-use crate::exec::{run_program, GitExec, GitExecError, GitRun};
+use crate::exec::{GitExec, GitExecError, GitRun};
 use crate::repo::{gutter_from_contents, hunks_from_buffers};
-use crate::ssh::parse_effective_hostname;
 use crate::target::RepoTarget;
 use crate::{GitContext, Hunk};
 
@@ -39,8 +38,7 @@ fn backend<'a>(
 mod parsers;
 
 use parsers::{
-    parse_commit_parents, parse_index_entry, parse_remote_config, parse_sha, parse_toplevel,
-    parse_tree_entry,
+    parse_commit_parents, parse_index_entry, parse_sha, parse_toplevel, parse_tree_entry,
 };
 
 /// Why a remote Git query failed — typed at this
@@ -128,26 +126,6 @@ fn exit_or_bytes(op: &'static str, run: &GitRun) -> Result<Vec<u8>, RemoteGitErr
     }
 }
 
-fn remotes_from_run(config_run: &GitRun) -> Result<Vec<(String, String)>, RemoteGitError> {
-    const OP: &str = "config --get-regexp remote.*.url";
-    if config_run.code != Some(0) && config_run.code != Some(1) {
-        return Err(RemoteGitError::Exit {
-            op: OP,
-            code: config_run.code.unwrap_or(-1),
-            stderr: String::from_utf8_lossy(&config_run.stderr)
-                .trim_end()
-                .to_string(),
-        });
-    }
-    if config_run.stdout_dropped > 0 {
-        return Err(RemoteGitError::Truncated {
-            op: OP,
-            dropped: config_run.stdout_dropped,
-        });
-    }
-    parse_remote_config(&config_run.stdout)
-}
-
 /// Discover the repository containing a remote directory. `Ok(None)` is
 /// the honest "no repository here" — git's own not-a-repository fatal
 /// — while transport failures, missing tooling and corrupt
@@ -195,7 +173,7 @@ pub(crate) fn discover_from_run(run: &GitRun) -> Result<Option<PathBuf>, RemoteG
 }
 
 /// The pure cached context of a remote repository (R6): HEAD sha,
-/// branch and remotes captured once on a job. Unborn HEAD and
+/// branch captured once on a job. Unborn HEAD and
 /// detached HEAD are honest `None`/name states, distinguished by exit
 /// code — never by stderr text.
 pub fn context(
@@ -212,7 +190,7 @@ pub fn context(
     context_with(&exec, repo, cancel)
 }
 
-/// The exec-generic context core: the same three bounded runs on any
+/// The exec-generic context core: the same two bounded runs on any
 /// backend, assembled into the same [`GitContext`] shape — only the
 /// [`RepoTarget`] the caller hands in differs.
 pub(crate) fn context_with(
@@ -236,32 +214,20 @@ pub(crate) fn context_with(
         &["symbolic-ref".into(), "--short".into(), "HEAD".into()],
         cancel,
     )?;
-    // exit 0 or 1 (no remotes configured): both are data.
-    let config_run = exec.run(
-        &[
-            "config".into(),
-            "-z".into(),
-            "--get-regexp".into(),
-            "^remote\\.[^.]+\\.url$".into(),
-        ],
-        cancel,
-    )?;
-    context_from_runs(repo, &head_run, &branch_run, &config_run)
+    context_from_runs(repo, &head_run, &branch_run)
 }
 
-/// Assemble the cached context from the three runs — pure, so both
+/// Assemble the cached context from the two runs — pure, so both
 /// non-local backends share one mapping and its tests.
 pub(crate) fn context_from_runs(
     repo: RepoTarget,
     head_run: &GitRun,
     branch_run: &GitRun,
-    config_run: &GitRun,
 ) -> Result<GitContext, RemoteGitError> {
     Ok(GitContext {
         repo,
         head_sha: head_sha_from_run(head_run)?,
         head_branch: head_branch_from_run(branch_run)?,
-        remotes: remotes_from_run(config_run)?,
     })
 }
 
@@ -485,64 +451,6 @@ pub fn commit_file_diff(
     Ok(FileDiff::from_hunks(rel.to_path_buf(), hunks))
 }
 
-/// Resolve an SSH alias against OpenSSH's effective configuration *on
-/// the endpoint* (`ssh -G` run remotely): the alias belongs to the
-/// machine whose remote carries it, and evaluating it with the local
-/// user's config would answer for the wrong host. Owned job work,
-/// cancellable like every bounded remote run.
-pub fn effective_host(
-    endpoint: &RemoteEndpoint,
-    workdir: &Path,
-    remote: &crate::permalink::AliasRemote,
-    connection: &ExecHost,
-    cancel: &CancelToken,
-) -> Result<String, crate::ssh::EffectiveHostError> {
-    use crate::ssh::EffectiveHostError;
-    let host = remote.host();
-    if !crate::permalink::is_safe_host(host) {
-        return Err(EffectiveHostError::InvalidHost);
-    }
-    let mut args: Vec<OsString> = vec!["-G".into()];
-    if let Some(user) = &remote.user {
-        args.extend(["-l".into(), user.into()]);
-    }
-    if let Some(port) = remote.port {
-        args.extend(["-p".into(), port.to_string().into()]);
-    }
-    args.push(host.into());
-    if connection.endpoint() != endpoint {
-        return Err(EffectiveHostError::Unavailable(format!(
-            "SSH alias scope {endpoint} does not match the connection to {}",
-            connection.endpoint()
-        )));
-    }
-    let run = run_program(
-        connection,
-        "ssh",
-        workdir,
-        &args,
-        crate::exec::DEADLINE,
-        cancel,
-    )
-    .map_err(|error| EffectiveHostError::Spawn(error.to_string()))?;
-    if !run.success {
-        return Err(EffectiveHostError::Failed(
-            String::from_utf8_lossy(&run.stderr).trim().to_string(),
-        ));
-    }
-    if run.stdout_dropped > 0 {
-        return Err(EffectiveHostError::Failed(
-            "output truncated before a hostname line".into(),
-        ));
-    }
-    let stdout = String::from_utf8_lossy(&run.stdout);
-    let hostname = parse_effective_hostname(&stdout).ok_or(EffectiveHostError::NoHostname)?;
-    if hostname == host && !hostname.contains('.') {
-        return Err(EffectiveHostError::Unresolved);
-    }
-    Ok(hostname)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -568,30 +476,6 @@ mod tests {
             }
             other => panic!("expected Exit, got {other:?}"),
         }
-    }
-
-    #[test]
-    fn no_matching_remote_config_is_data_but_real_failure_is_not() {
-        let mut run = GitRun {
-            success: false,
-            code: Some(1),
-            stdout: Vec::new(),
-            stderr: Vec::new(),
-            stdout_dropped: 0,
-            stderr_dropped: 0,
-        };
-        assert!(remotes_from_run(&run).unwrap().is_empty());
-        run.code = Some(3);
-        assert!(matches!(
-            remotes_from_run(&run),
-            Err(RemoteGitError::Exit { code: 3, .. })
-        ));
-        run.code = Some(1);
-        run.stdout_dropped = 1;
-        assert!(matches!(
-            remotes_from_run(&run),
-            Err(RemoteGitError::Truncated { .. })
-        ));
     }
 
     /// Truncated stdout cannot pose as a complete record stream.

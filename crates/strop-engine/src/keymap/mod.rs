@@ -55,8 +55,8 @@ pub enum Handler {
     AbsorbRegister,
     /// A Visual-mode verb: it acts on the selection (0095 §2.3).
     Visual(VisualVerb),
-    /// A command that reads the Visual selection (`Space g y` copies
-    /// a permalink to the selected lines). It runs while the selection
+    /// A command that reads the Visual selection (`Space g h` opens the
+    /// history of the selected lines). It runs while the selection
     /// is live; the Visual dispatcher then returns to Normal, in one
     /// place, so no row can forget to leave Visual.
     Selection(fn(&mut crate::editor::Editor)),
