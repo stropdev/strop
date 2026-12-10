@@ -23,10 +23,8 @@ impl Tui {
         self.screen.set_size(rows, columns);
         // SAFETY: the owned PTY master is live and size is initialized. The
         // kernel's TIOCSWINSZ delivers the real terminal resize notification.
-        assert_eq!(
-            unsafe { libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ, &size) },
-            0
-        );
+        let resized = unsafe { libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ, &size) };
+        assert_eq!(resized, 0);
         self.send(b"\x0c");
         self.until(|screen| {
             screen.lines().count() == usize::from(rows)

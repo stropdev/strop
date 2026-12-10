@@ -141,16 +141,23 @@ fn rows_through(row: usize, cuts: &[Cut], text: &str) -> (usize, String) {
     (row, text)
 }
 
+/// Document slot plus (row, column).
+type SlotPoint = (usize, (usize, usize));
+/// Document slot, anchor (row, column), head (row, column).
+type SlotSpan = (usize, (usize, usize), (usize, usize));
+/// Document slot, caret, anchor, view top, one extra selection.
+type SlotJump = (usize, usize, usize, usize, (usize, usize));
+
 #[derive(Clone, Debug, PartialEq)]
 struct Holders {
     /// mark name, document slot, offset
     marks: Vec<(char, usize, usize)>,
     /// `gv`: document slot, anchor (row, column), head (row, column)
-    visual: Option<(usize, (usize, usize), (usize, usize))>,
+    visual: Option<SlotSpan>,
     /// `gi`: document slot, (row, column)
-    insert: Option<(usize, (usize, usize))>,
+    insert: Option<SlotPoint>,
     /// jump records: document slot, caret, anchor, view top, one extra selection
-    jumps: Vec<(usize, usize, usize, usize, (usize, usize))>,
+    jumps: Vec<SlotJump>,
 }
 
 #[derive(Clone, Debug)]
@@ -431,7 +438,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
         texts[*slot] = after;
         let expected = resolve(&raw_expected, &texts);
         let seen = observe(&editor, &ids, &texts);
-        if editor.docs.get(ids[*slot]).unwrap().buf.text().to_string() != texts[*slot] {
+        if editor.docs.get(ids[*slot]).unwrap().buf.text() != texts[*slot].as_str() {
             return Some(format!("seed {seed} op {index} {op:?}: the text differs"));
         }
         if seen != expected {

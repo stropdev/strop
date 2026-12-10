@@ -147,14 +147,13 @@ fn local_pty() -> (std::fs::File, std::fs::File) {
         )
     };
     assert_eq!(status, 0, "openpty: {}", std::io::Error::last_os_error());
-    // SAFETY: both descriptors were just returned by openpty and are
-    // owned by nothing else; each File takes sole ownership.
-    unsafe {
-        (
-            std::fs::File::from_raw_fd(controller),
-            std::fs::File::from_raw_fd(peer),
-        )
-    }
+    // SAFETY: the descriptor was just returned by openpty and is owned by
+    // nothing else; the File takes sole ownership.
+    let controller = unsafe { std::fs::File::from_raw_fd(controller) };
+    // SAFETY: the descriptor was just returned by openpty and is owned by
+    // nothing else; the File takes sole ownership.
+    let peer = unsafe { std::fs::File::from_raw_fd(peer) };
+    (controller, peer)
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
