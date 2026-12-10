@@ -24,11 +24,11 @@ mod tests;
 
 pub(crate) use supervisor::{Running, Settlement, StatusRecord};
 
-use crate::launch::Launch;
 use std::fs::File;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::time::Duration;
 use strop_core::worker::CancelToken;
+use strop_terminal::launch::Launch;
 
 /// TERM→KILL grace when a session is revoked.
 pub(crate) const DEFAULT_GRACE: Duration = Duration::from_millis(2_000);
@@ -157,37 +157,9 @@ pub(crate) fn spawn(
         .stderr(Stdio::from(slave));
     let handshake = handshake_write.as_raw_fd();
     // SAFETY: the hook runs in the forked child before exec and makes only
-    // async-signal-safe calls (signal, sigemptyset, pthread_sigmask,
-    // setsid, ioctl, chdir, write) on storage it owns; nothing allocates —
-    // the CString was built before the fork.
-    unsafe {
-        command.pre_exec(move || {
-            for signal in [libc::SIGHUP, libc::SIGINT, libc::SIGPIPE, libc::SIGTERM] {
-                libc::signal(signal, libc::SIG_DFL);
-            }
-            let mut set: libc::sigset_t = std::mem::zeroed();
-            libc::sigemptyset(&mut set);
-            libc::pthread_sigmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
-            // New session; stdin (the slave) becomes its controlling
-            // terminal, so job control and SIGHUP are the real ones.
-            if libc::setsid() == -1 {
-                return Err(std::io::Error::last_os_error());
-            }
-            if libc::ioctl(0, libc::TIOCSCTTY as _, 0) == -1 {
-                return Err(std::io::Error::last_os_error());
-            }
-            if libc::chdir(cwd.as_ptr()) == -1 {
-                let error = std::io::Error::last_os_error();
-                let mut record = [0_u8; 5];
-                record[0] = b'C';
-                record[1..]
-                    .copy_from_slice(&(error.raw_os_error().unwrap_or(0) as u32).to_le_bytes());
-                libc::write(handshake, record.as_ptr().cast(), record.len());
-                return Err(error);
-            }
-            Ok(())
-        });
-    }
+    // async-signal-safe calls on storage it owns (see `child_setup`);
+    // nothing allocates — the CString was built before the fork.
+    unsafe { command.pre_exec(move || child_setup(&cwd, handshake)) };
     let running = supervisor::spawn_with_handshake(
         command,
         launch,
@@ -218,4 +190,42 @@ fn classify_launch(handshake: &OwnedFd, error: std::io::Error, program: &[u8]) -
         _ => format!("os {error}"),
     };
     PtyError::Launch { diagnostics }
+}
+
+/// What the forked child does before exec: default signals, a new session
+/// whose controlling terminal is stdin (the slave), then the directory. A
+/// directory failure is reported to the parent on the handshake pipe.
+/// Everything here is async-signal-safe and allocates nothing.
+fn child_setup(cwd: &std::ffi::CStr, handshake: std::os::fd::RawFd) -> std::io::Result<()> {
+    for signal in [libc::SIGHUP, libc::SIGINT, libc::SIGPIPE, libc::SIGTERM] {
+        // SAFETY: signal(2) with SIG_DFL is async-signal-safe.
+        unsafe { libc::signal(signal, libc::SIG_DFL) };
+    }
+    // SAFETY: an all-zero `sigset_t` is a valid C value, initialised below.
+    let mut set: libc::sigset_t = unsafe { std::mem::zeroed() };
+    // SAFETY: `set` is a live, writable `sigset_t`.
+    unsafe { libc::sigemptyset(&mut set) };
+    // SAFETY: `set` is initialised; a null old-set pointer is allowed.
+    unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, &set, std::ptr::null_mut()) };
+    // New session; stdin (the slave) becomes its controlling
+    // terminal, so job control and SIGHUP are the real ones.
+    // SAFETY: setsid(2) takes no pointers.
+    if unsafe { libc::setsid() } == -1 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: TIOCSCTTY on fd 0 takes an integer argument.
+    if unsafe { libc::ioctl(0, libc::TIOCSCTTY as _, 0) } == -1 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: `cwd` is a valid NUL-terminated string.
+    if unsafe { libc::chdir(cwd.as_ptr()) } == -1 {
+        let error = std::io::Error::last_os_error();
+        let mut record = [0_u8; 5];
+        record[0] = b'C';
+        record[1..].copy_from_slice(&(error.raw_os_error().unwrap_or(0) as u32).to_le_bytes());
+        // SAFETY: `record` is a live buffer of the given length.
+        unsafe { libc::write(handshake, record.as_ptr().cast(), record.len()) };
+        return Err(error);
+    }
+    Ok(())
 }

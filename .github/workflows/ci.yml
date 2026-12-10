@@ -121,8 +121,9 @@ jobs:
           sudo chown -R "$USER" ~/ci-cache
           find ~/ci-cache -type d -name incremental -prune -exec rm -rf {} +
 
-  # The terminal is a Cargo feature (#468): everything else builds and tests
-  # with no Zig on the machine.
+  # The terminal is a Cargo feature of the binary (#468): the presentation
+  # crate builds and tests with no Zig on the machine. The engine's own tests
+  # run the real PTY host and need Zig, so the unit lane runs them.
   no-terminal:
     runs-on: ubuntu-latest
     steps:
@@ -132,7 +133,7 @@ jobs:
         run: |
           unset ZIG
           cargo build --locked -p strop-editor --no-default-features
-          cargo test --locked -p strop-engine -p strop-editor --no-default-features
+          cargo test --locked -p strop-editor --no-default-features
 
   windows-gui:
     needs: changes
@@ -154,7 +155,7 @@ jobs:
   # The tauten gate (#472, #475): layers, and every error-level finding held
   # by tauten-baseline.json, which can only shrink. Pinned cargo-tauten
   # release, digest checked by the script; the Clippy pass needs the Rust
-  # release cargo-tauten is built for and Zig for strop-terminal.
+  # release cargo-tauten is built for and Zig for strop-terminal-io.
   tauten:
     runs-on: ubuntu-latest
     steps:
