@@ -1,0 +1,5 @@
+buffer "base\n"
+resize 40 10
+keys iA<esc>uiB<esc>u
+keys g-g+
+state
