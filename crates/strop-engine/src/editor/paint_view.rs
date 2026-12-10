@@ -1,52 +1,39 @@
 //! The `View`: what painting reads, as one immutable value (#502, SESS-10).
-//! Built after preparation by [`View::of`], one surface at a time as
+//! Built after preparation by [`view`], one surface at a time as
 //! `strop-view` stops reading the `Editor`; a surface that is here is
 //! painted from this value alone.
 
+use strop_paint::{TabEntry, TabLine, View};
+
 use super::{tabs, Editor};
 
+mod cards;
 mod cmdline;
+mod echo;
+mod focus;
+mod keycards;
 mod status;
-pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
-pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
 
-/// Everything painted from a value rather than from the `Editor`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct View {
-    /// The tab line: one entry per tab page, and the current one.
-    pub tab_line: TabLine,
-    /// The modeline; `None` when there is no pane or the command line has
-    /// the row.
-    pub status: Option<StatusLine>,
-    /// The command line, while one is open; it has the bottom row.
-    pub cmdline: Option<CmdlineView>,
-}
+pub use cards::cards;
+pub use cmdline::cmdline_view;
+pub use echo::{active_caret, caret_cell, echo_view};
+pub use focus::text_input;
+pub use keycards::{completion_view, which_key};
+pub use status::{chip, status_line};
 
-/// The tab pages as the row shows them.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TabLine {
-    pub tabs: Vec<TabEntry>,
-    pub current: usize,
-}
-
-/// One tab page: the number, the last component of what its current pane
-/// shows, how many more panes it holds, and whether one has unsaved changes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TabEntry {
-    pub number: usize,
-    pub name: String,
-    pub more: usize,
-    pub unsaved: bool,
-}
-
-impl View {
-    /// The view of `editor` as it stands after preparation.
-    pub fn of(editor: &Editor) -> Self {
-        Self {
-            tab_line: tab_line(editor),
-            status: status_line(editor),
-            cmdline: cmdline_view(editor),
-        }
+/// The view of `editor` as it stands after preparation.
+pub fn view(editor: &Editor) -> View {
+    View {
+        tab_line: tab_line(editor),
+        status: status_line(editor),
+        cmdline: cmdline_view(editor),
+        echo: echo_view(editor),
+        caret: active_caret(editor),
+        cards: cards(editor),
+        focus: focus::focus(editor),
+        which_key: which_key(editor),
+        completion: completion_view(editor),
+        has_panes: !editor.panes().is_empty(),
     }
 }
 

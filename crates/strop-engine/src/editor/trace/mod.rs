@@ -10,7 +10,7 @@ mod snapshot;
 #[cfg(test)]
 mod generated;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use super::Editor;
 use serde::Serialize;

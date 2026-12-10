@@ -135,9 +135,7 @@ fn relative_path(editor: &Editor, path: &str) -> String {
         .map_or_else(|| path.to_owned(), str::to_owned)
 }
 
-use strop_engine::editor::prepare::{
-    number_gutter, preview_source_lines, preview_window, NUMBER_GAP,
-};
+use strop_paint::geometry::{number_gutter, preview_source_lines, preview_window, NUMBER_GAP};
 
 #[expect(
     clippy::too_many_arguments,

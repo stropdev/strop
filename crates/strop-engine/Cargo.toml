@@ -15,6 +15,7 @@ test-support = ["strop-trace/test-support", "strop-syntax/test-support"]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
+strop-paint = { path = "../strop-paint" }
 strop-terminal = { path = "../strop-terminal" }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }

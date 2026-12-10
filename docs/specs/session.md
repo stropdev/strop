@@ -10,7 +10,7 @@ A **session** is one running editor, and it is the only thing a presentation hol
 |---|---|---|
 | engine | `strop-engine`: `Engine`, `Request`, `Notice`, `HostOutputs`, `View` | `AppEvent` (`editor/events.rs:37-75`); `FrontendEffect` and polled getters (`editor/frontend.rs:8-13`); 69 `Editor` methods read during paint |
 | view | `strop-view`: `paint(&View, &mut Cells) -> Painted` | `crates/strop/src/render/`, called through `frame_capture::draw` (`render/frame_capture.rs:86`) |
-| server | `strop-server`: `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | four loops: `terminal.rs:84-115`, `ui_stdio/mod.rs:27-98`, `headless/driver.rs:52-58,181-186`, `bench.rs:162-167`; `Driver` and `Turn` in the engine |
+| server | `strop-server`: `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | `Session::{live, scripted, turn, idle, frame_due, painted, draw, shutdown}`; the terminal, `serve`, headless and the benchmark all drive it (#479). **today:** `Session` takes a configured `Editor` instead of a `Startup`; `draw` paints into a surface the caller owns and the tape's frame step is still `frame_capture` (#480); `Action`, `recorded_action` and `apply_recorded` are still in the engine |
 | presentation | the terminal program and `strop-gui`: depend on `strop-server` and `strop-bridge` only | the terminal program holds the editor, the renderer and the bridge server |
 
 ## Interface
@@ -115,7 +115,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 
 | ID | Statement | Held by |
 |---|---|---|
-| `SESS-1` | One function runs a turn for every driver: outside `strop-server` nothing calls `connect_events`, `recorded_action`, `handle_app_event`, `take_frontend_effects`, `async_pending` or `begin_shutdown`, and nothing builds an event channel | `gate`: the `grep` of #479's acceptance, planned #479 |
+| `SESS-1` | One function runs a turn for every driver: outside `strop-server` nothing calls `connect_events`, `recorded_action`, `handle_app_event`, `take_frontend_effects`, `async_pending` or `begin_shutdown`, and nothing builds an event channel | `gate`: `.github/scripts/session-gate.py` (production code and tools; tests drive the reducer directly) |
 | `SESS-2` | A presentation can send a `Request` and nothing else | `type`: `RequestSender::send(Request)`, planned #498; `gate`: the dependency rule below |
 | `SESS-3` | A presentation crate depends on no workspace crate but `strop-server` and `strop-bridge` | `gate`: the script of #521, planned #479 |
 | `SESS-4` | The same scenario gives the same frames and the same final state through the terminal, the pipe and headless | `test`: the conformance suite, `crates/strop/tests/conformance` (headless oracle and `--ui-stdio`) and `crates/strop/tests/terminal_editor/conformance.rs` (the terminal), 21 scenarios in `tests/conformance/scenarios/`; listed gaps carry their issue |
@@ -146,9 +146,6 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `FrontendNotice(String)` | `editor/events.rs:52`; sent at `ui_stdio/mod.rs:104-109` | `Request::Notice` | #498 |
 | A reader thread holds an `EventSender` that accepts any `AppEvent` | `terminal/reader.rs:20,66`; `ui_stdio/transport.rs:50` | `RequestSender` | #498 |
 | `FrontendEffect` plus polled `cursor_style`, `mouse_capture`, `should_quit` | `editor/frontend.rs:8-13`; `terminal.rs:82,93,101,133,177`; `ui_stdio/mod.rs:36,52,64,126` | `HostOutputs` | #526 |
-| Four loops that each build two channels and call `connect_events` | `terminal.rs:84-92`, `ui_stdio/mod.rs:27-30`, `headless/driver.rs:181-186`, `bench.rs:162-167` | `Session::start` | #479 |
-| `Driver`, `Turn`, `Delivery` in the engine | `editor/frontend.rs:52-205` | `Session` | #479 |
-| The renderer records the `Frame` action and checks the cells; replay calls it through `FrameDraw` | `render/frame_capture.rs:86-137`; `editor/mod.rs:156,352`; `editor/trace/drive.rs:108-121` | `Session::frame`; the hook is deleted | #480 |
 | The renderer reads `Editor` | `crates/strop/src/render/` | `paint(&View, ..)` | #478, #502 |
 | The clipboard read is a trait object the presentation installs; its reply bypasses the event queue | `ui_stdio/mod.rs:25-26`, `ui_stdio/clipboard.rs` | `Job::Clipboard`, `read_clipboard`, `Request::ClipboardReply` | #499 |
 | Input closing makes the editor quit | `editor/frontend.rs:86-89` | `Step::InputClosed`; the driver decides | #479, then #405 |

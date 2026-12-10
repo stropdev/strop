@@ -74,8 +74,7 @@ impl Editor {
 
     /// The forensic tape (0056 AR02 readonly borrow): the frontend
     /// samples ticks, seeds and seals recordings through [`Tape`]'s own
-    /// API; a recorder error surfaces through
-    /// [`Editor::note_tape_divergence`], never a direct message write.
+    /// API; a recorder error is the error of the step that met it.
     /// The flag a terminal's key reader raises on `Ctrl-C`.
     pub fn interrupt(&self) -> super::interrupt::Interrupt {
         self.cmdline.ex.interrupt.clone()
@@ -150,17 +149,10 @@ impl Editor {
         self.message = message.into();
     }
 
-    /// Tape divergence at the draw boundary (0056 AR02): a failed
-    /// `Frame` record or observation check is the one message paint may
-    /// raise, and only through here.
-    pub fn note_tape_divergence(&mut self, error: impl std::fmt::Display) {
-        self.message = error.to_string();
-    }
-
     /// Whether the editor is quitting (readonly; AR02): quit itself is
     /// an admitted action (`close_buffer`, GUI close request or
     /// [`Editor::request_quit`]).
-    pub(crate) fn should_quit(&self) -> bool {
+    pub fn should_quit(&self) -> bool {
         self.should_quit
     }
 
@@ -245,12 +237,6 @@ impl Editor {
     /// MRU document order, most recent first (readonly; AR02).
     pub fn mru(&self) -> &[strop_core::id::DocumentId] {
         &self.mru
-    }
-
-    /// Install the injected frame renderer (0046): the binary's
-    /// TestBackend draw used by headless mode and trace replay.
-    pub fn set_frame_draw(&mut self, frame_draw: Option<FrameDraw>) {
-        self.frame_draw = frame_draw;
     }
 
     /// Fixture hook (tests only): plant a git context without discovery.

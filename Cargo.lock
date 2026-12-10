@@ -1502,7 +1502,6 @@ version = "0.81.0"
 dependencies = [
  "crossterm",
  "libc",
- "loom",
  "mimalloc",
  "ratatui",
  "ropey",
@@ -1516,8 +1515,10 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
+ "strop-server",
  "strop-syntax",
  "strop-terminal",
  "strop-terminal-io",
@@ -1550,6 +1551,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-remote",
  "strop-syntax",
@@ -1635,6 +1637,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "strop-paint"
+version = "0.81.0"
+dependencies = [
+ "ropey",
+ "strop-core",
+ "strop-picker",
+ "strop-syntax",
+ "unicode-segmentation",
+ "unicode-width 0.2.0",
+]
+
+[[package]]
 name = "strop-picker"
 version = "0.81.0"
 dependencies = [
@@ -1673,6 +1687,22 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "strop-server"
+version = "0.81.0"
+dependencies = [
+ "loom",
+ "ratatui",
+ "serde_json",
+ "strop-bridge",
+ "strop-core",
+ "strop-engine",
+ "strop-git",
+ "strop-terminal",
+ "strop-trace",
+ "strop-view",
 ]
 
 [[package]]
@@ -1765,6 +1795,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-paint",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",

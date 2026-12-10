@@ -13,7 +13,7 @@ use crate::diff;
 use crate::editor::help::HelpPage;
 use crate::editor::{CollectionRowInfo, Directory, Editor, ReviewRow, StatusView, Surface};
 use crate::style::Tokens;
-use strop_engine::editor::prepare::Gutter;
+use strop_paint::geometry::Gutter;
 
 /// A block surface's row (0100 §3.1): drawn by its surface's adapter.
 pub(super) enum Block<'a> {

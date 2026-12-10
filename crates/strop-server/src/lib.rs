@@ -1,0 +1,34 @@
+//! strop-server: the session (`Session`), the one loop every driver runs,
+//! the bridge server (`--ui-stdio`) and the scripted drivers (headless,
+//! replay). A presentation depends on this crate and on `strop-bridge`
+//! (docs/specs/session.md).
+pub mod frame_capture;
+pub mod headless;
+pub mod replay;
+mod session;
+mod ui_stdio;
+
+pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError, FRAME_INTERVAL};
+pub use ui_stdio::{negotiate, serve, Transport};
+
+/// Seed the tape and record the start step: what a live driver does once
+/// the editor is configured, before it hands the editor to a session.
+pub fn start(
+    editor: &mut editor::Editor,
+    message: Option<String>,
+    open: Option<editor::trace::drive::StartupOpen>,
+) -> std::io::Result<()> {
+    editor.trace_state();
+    if let Some(message) = message {
+        editor.set_message(message);
+    }
+    if editor.tape().observes() {
+        editor
+            .tape()
+            .seed(&editor::trace::seed::Seed::capture(editor)?)?;
+    }
+    let tick = editor.tape().sample_tick();
+    editor.recorded_action(editor::trace::drive::Action::Start { open }, tick)
+}
+
+use strop_engine::{editor, session as engine_session};

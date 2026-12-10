@@ -19,10 +19,11 @@ use strop_remote::{HostCandidate, HostSources, RemoteClient, RemoteEntryKind};
 use strop_workspace::RemoteFile;
 
 use super::super::table::ExCommand;
-use super::{rank, MenuKind, Row, Text};
+use super::{rank, Row, Text};
 use crate::editor::cmdline::Context;
 use crate::editor::document::DocumentSource;
 use crate::editor::Editor;
+use strop_paint::MenuKind;
 
 mod directory;
 mod run;

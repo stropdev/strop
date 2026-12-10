@@ -24,7 +24,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ),
     // The binary's own inputs: a tape, a script, an update archive, the tty
     ("strop/src/lib.rs", "binary input"),
-    ("strop/src/replay.rs", "binary input"),
+    ("strop-server/src/replay.rs", "binary input"),
     ("strop/src/update.rs", "binary input"),
     ("strop/src/terminal/reader.rs", "binary input"),
     // Developer tooling and golden files

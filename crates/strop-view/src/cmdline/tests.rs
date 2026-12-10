@@ -243,8 +243,8 @@ fn an_invalid_substitute_says_so_in_error_ink() {
 /// The row and its menu paint from a `CmdlineView` alone: no `Editor`.
 #[test]
 fn the_line_and_menu_paint_from_a_value_without_an_editor() {
-    use strop_engine::editor::paint_view::{Chip, ChipTone, CmdlineView, MenuItem, MenuView};
-    use strop_engine::editor::MenuKind;
+    use strop_paint::MenuKind;
+    use strop_paint::{Chip, ChipTone, CmdlineView, MenuItem, MenuView};
     let item = |label: &str, doc: &str| MenuItem {
         label: label.to_owned(),
         abbrev: label.chars().take(1).collect(),

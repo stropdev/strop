@@ -5,6 +5,8 @@ use super::*;
 /// `start` is process-global; tests that open a session serialize on this.
 static SESSION: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
+#[path = "bounds_tests.rs"]
+mod bounds;
 #[path = "privacy/tests.rs"]
 mod content_privacy;
 #[test]
