@@ -59,6 +59,8 @@ pub(crate) struct PaneView<'a> {
     pub(crate) marks: &'a dyn strop_paint::marks::LineMarks,
     /// The frame's time in unix seconds.
     pub(crate) now: i64,
+    /// The pane's overlays: selections, flash, pair, secondary carets.
+    pub(crate) over: &'a strop_paint::overlays::Overlays<'a>,
 }
 
 /// Paint the prepared panes (AR03): the published windows preparation
@@ -95,6 +97,7 @@ pub(crate) fn render_panes(
             terminal: pane.terminal,
             marks: pane.marks,
             now: view.now,
+            over: &pane.overlays,
         };
         if w != 0 && h != 0 && pane.has_document {
             // 0064 §1: the scrollbar column is reserved before every
@@ -206,10 +209,7 @@ fn render_extra_cursors(
     area: Rect,
     view: &PaneView,
 ) {
-    if view.doc != editor.current() {
-        return;
-    }
-    for byte in editor.extra_selections().iter().map(|s| s.head) {
+    for &byte in &view.over.extra_carets {
         if let Some(at) = caret_position(editor, area, view.doc, byte, view.view_top, view.hscroll)
         {
             frame.buffer_mut()[at].set_bg(t.text);

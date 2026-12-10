@@ -95,16 +95,7 @@ pub(crate) struct SubstitutionPlan {
     pub scope: (usize, usize),
 }
 
-/// One source line as `Enter` will leave it: its text with the
-/// replacements made (a line break drawn `↵`), and where the new text is.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PreviewLine {
-    /// Zero-based source line.
-    pub line: usize,
-    pub text: String,
-    /// Byte ranges of `text` that are replacement text.
-    pub added: Vec<(usize, usize)>,
-}
+pub use strop_paint::overlays::PreviewLine;
 
 /// A ready, revision-stamped substitution preview. This borrows the prepared
 /// plan: rendering never rebuilds a diff or copies all of its changed text.
@@ -114,7 +105,7 @@ pub struct SubstitutionPreview<'a> {
     pub(crate) above: usize,
     pub(crate) below: usize,
 }
-impl SubstitutionPreview<'_> {
+impl<'a> SubstitutionPreview<'a> {
     pub fn ranges(&self) -> impl Iterator<Item = Range> + '_ {
         self.plan.edits.iter().map(|edit| edit.range)
     }
@@ -126,6 +117,10 @@ impl SubstitutionPreview<'_> {
             .binary_search_by_key(&line, |preview| preview.line)
             .ok()?;
         self.plan.lines.get(at)
+    }
+    /// Every changed line, sorted by line.
+    pub fn lines(&self) -> &'a [PreviewLine] {
+        &self.plan.lines
     }
     pub fn count(&self) -> usize {
         self.plan.edits.len()

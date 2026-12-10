@@ -68,30 +68,10 @@ pub(super) fn render_pane(
     } else {
         CollectionProjection::default()
     };
-    // matching delimiters (0051 §7 R09): the engine owns pairing
-    // (source-aware, cancellable, collection-projected); this frame
-    // only paints the endpoints that map into view bytes. Passive —
-    // never scrolls, never blocks, active pane only. A read of the pair
-    // that frame preparation already admitted (`&self`): a miss paints none.
-    let pair = if view.overlays {
-        editor.pair_highlight_cached(
-            view.doc,
-            view.cursor,
-            matches!(editor.mode(), crate::editor::Mode::Insert),
-        )
-    } else {
-        [None, None]
-    };
     let buf = &editor.doc(view.doc).buf();
     let surface = editor.doc(view.doc).surface_payload();
     let directory = editor.doc(view.doc).directory_metadata_ref();
-    let mut style = overlays::pane_style(editor, view, syn_spans, search_hits, pair);
-    // a `:s` being typed draws the lines it changes as they will read
-    let substitution = match view.overlays.then(|| editor.substitute_preview()).flatten() {
-        Some(crate::editor::SubstitutePreviewState::Ready(preview)) => Some(preview),
-        _ => None,
-    };
-
+    let mut style = overlays::pane_style(view, syn_spans, search_hits);
     // 0011 left-margin column: the blame gutter (file buffers) prepends to
     // every row; content width shrinks by what it takes.
     let blame = editor.blame_gutter_for(view.doc);
@@ -177,10 +157,7 @@ pub(super) fn render_pane(
                 },
                 cells,
             );
-            if let Some(line) = substitution
-                .as_ref()
-                .and_then(|preview| preview.line(line_idx))
-            {
+            if let Some(line) = view.over.substituted(line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
                 out.band(painted.gutter_bg);
                 out.gutter(&painted.gutter);

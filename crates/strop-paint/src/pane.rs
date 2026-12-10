@@ -41,6 +41,8 @@ pub struct PanePaint<'a> {
     /// The changed lines of the pane's document, when its hunks are live:
     /// only the current document's are, another pane shows the thumb alone.
     pub signs: Option<&'a dyn crate::hunks::SignLines>,
+    /// What the pane paints over its rows (only the driven pane has any).
+    pub overlays: crate::overlays::Overlays<'a>,
     /// Diagnostics and Git signs, line by line.
     pub marks: &'a dyn crate::marks::LineMarks,
     /// The document's published terminal frame, if it is a terminal: a

@@ -13,6 +13,7 @@ mod echo;
 mod focus;
 mod keycards;
 mod marks;
+mod overlays;
 mod panes;
 mod picker;
 mod status;

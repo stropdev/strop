@@ -150,6 +150,7 @@ fn a_window_is_the_whole_document_cropped() {
         let width = 1 + rng.below(40);
         let height = 1 + rng.below(12);
         let cursor = editor.buf().line_start(rng.below(lines));
+        let over = strop_paint::overlays::Overlays::default();
         let view = |top, origin| PaneView {
             doc,
             cursor,
@@ -159,6 +160,7 @@ fn a_window_is_the_whole_document_cropped() {
             terminal: None,
             marks: &strop_paint::marks::NoMarks,
             now: 0,
+            over: &over,
         };
         for theme in ThemeId::ALL {
             editor.set_theme(theme);
