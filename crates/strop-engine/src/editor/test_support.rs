@@ -322,12 +322,12 @@ impl Editor {
             .any(|load| matches!(load, Load::Running(_)))
         {
             let result = self
-                .preview_rx
-                .as_ref()
-                .expect("fixture retains the preview channel")
+                .scheduler
+                .rx()
+                .expect("fixture retains the scheduler channel")
                 .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("preview read settled");
-            self.handle_preview(result);
+            self.handle_ended(result);
         }
     }
 
@@ -336,15 +336,14 @@ impl Editor {
     /// an Event (0018).
     fn drain_previews(&mut self) {
         loop {
-            let received = self.preview_rx.as_ref().map(|rx| rx.try_recv());
+            let received = self.scheduler.rx().map(|rx| rx.try_recv());
             match received {
-                Some(Ok(result)) => self.handle_preview(result),
+                Some(Ok(result)) => self.handle_ended(result),
                 Some(Err(TryRecvError::Empty)) | None => return,
                 Some(Err(TryRecvError::Disconnected)) => {
                     // the editor keeps a sender: a disconnect is a
                     // wiring bug — surface it and stop draining
-                    trace::services::rejected("preview", "preview channel disconnected");
-                    self.preview_rx = None;
+                    trace::services::rejected("scheduler", "scheduler channel disconnected");
                     return;
                 }
             }

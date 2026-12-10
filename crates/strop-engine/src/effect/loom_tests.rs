@@ -2,7 +2,10 @@
 //! (SCHED-1): a job finishing races the reducer cancelling it. For every
 //! interleaving exactly one outcome reaches the reducer and its ticket ends
 //! exactly once; the table is empty after, with nothing counted unknown.
+//! Then the same over the real event channel (`Completion::Ended`): a result
+//! that arrives after its ticket was cancelled never ends another ticket.
 use super::*;
+use crate::editor::events::{channel, Completion, Event, TryRecvError};
 use loom::sync::{Arc, Mutex};
 use strop_core::worker::{prepare, Outcome};
 
@@ -10,7 +13,7 @@ fn campaign(owner_cancels: bool) {
     let mut builder = loom::model::Builder::new();
     builder.preemption_bound = Some(3);
     builder.check(move || {
-        let mut scheduler = Scheduler::default();
+        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
         let ticket = scheduler
             .table
             .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -22,10 +25,7 @@ fn campaign(owner_cancels: bool) {
         let job = loom::thread::spawn(move || work.run(|_| Outcome::Success(7)));
 
         if owner_cancels {
-            scheduler.launch(Effect::Cancel {
-                ticket: ticket.id,
-                reason: CancelReason::Superseded,
-            });
+            scheduler.cancel(ticket.id, CancelReason::Superseded);
         }
         job.join().unwrap();
 
@@ -49,4 +49,69 @@ fn loom_a_job_finishing_races_its_cancel_and_ends_once() {
 #[test]
 fn loom_an_uncancelled_job_ends_finished() {
     campaign(false);
+}
+
+/// A job's result crosses the real event channel after the reducer cancelled
+/// its ticket and issued a successor: each outcome ends only its own ticket,
+/// the stale one as cancelled, whatever the order (SCHED-1, SCHED-2).
+#[test]
+fn loom_a_result_after_cancel_ends_only_its_own_ticket() {
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(|| {
+        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let stale = scheduler
+            .table
+            .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+            .unwrap();
+        let (tx, rx) = channel();
+        let late = tx.clone();
+        let stale_id = stale.id;
+        let old_job = loom::thread::spawn(move || {
+            late.send(Completion::Ended(Ended {
+                ticket: stale_id,
+                outcome: Outcome::Success(Reply::Preview("old".to_owned().into())),
+            }))
+            .expect("lane has room");
+        });
+        scheduler.cancel(stale.id, CancelReason::Superseded);
+        let live = scheduler
+            .table
+            .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+            .unwrap();
+        let live_id = live.id;
+        let new_job = loom::thread::spawn(move || {
+            tx.send(Completion::Ended(Ended {
+                ticket: live_id,
+                outcome: Outcome::Success(Reply::Preview("new".to_owned().into())),
+            }))
+            .expect("lane has room");
+        });
+
+        let mut ends = Vec::new();
+        loop {
+            match rx.try_recv() {
+                Ok(Event::Completion(Completion::Ended(ended))) => {
+                    let end = scheduler.table.end(ended.ticket, &ended.outcome, |_| true);
+                    ends.push((ended.ticket, end));
+                }
+                Ok(_) => unreachable!("only outcomes are sent"),
+                Err(TryRecvError::Empty) => loom::thread::yield_now(),
+                Err(TryRecvError::Disconnected) => break,
+            }
+        }
+        old_job.join().unwrap();
+        new_job.join().unwrap();
+        assert_eq!(ends.len(), 2, "each ticket ends once");
+        for (ticket, end) in ends {
+            let expected = if ticket == stale_id {
+                End::Cancelled
+            } else {
+                End::Finished
+            };
+            assert_eq!(end, Some(expected), "{ticket:?}");
+        }
+        assert!(scheduler.table.is_empty());
+        assert_eq!(scheduler.table.unknown_completions(), 0);
+    });
 }

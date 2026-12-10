@@ -4,22 +4,24 @@
 //! and cancel that work, and the [`TicketTable`] decides how each ticket
 //! ends. Nothing here has authority: it is plain data and state.
 //!
-//! No job family is converted yet: [`Job`] has no variant, so the only
-//! effect that can be built is a [`Effect::Cancel`]. Each family's pull
-//! request adds its variant and moves its launch site here.
+//! Only the picker preview read is converted so far: a `Job` is plain data,
+//! the scheduler runs it through a [`Port`] and its one outcome comes back as
+//! an [`Ended`] on the event channel.
+//! Each further family adds its variant and moves its launch site here.
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
 mod scheduler;
 mod table;
 #[cfg(all(test, not(strop_loom)))]
 mod tests;
+mod watchdog;
 
 pub use scheduler::Scheduler;
 pub use table::{End, TicketTable};
 
 use strop_core::{
     id::{BufferRevision, DocumentId},
-    worker::{CancelReason, WorkerId},
+    worker::{CancelReason, CancelToken, Outcome, WorkerId},
 };
 
 /// A ticket's identity: issued from reducer state, never reused (today's
@@ -27,7 +29,7 @@ use strop_core::{
 pub type TicketId = WorkerId;
 
 /// What must still hold when a ticket's result arrives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Scope {
     /// Nothing.
     Session,
@@ -51,7 +53,7 @@ impl Scope {
 }
 
 /// Whether a result may be dropped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Class {
     /// Observes; a result whose scope no longer holds is rejected.
     Read,
@@ -59,7 +61,7 @@ pub enum Class {
     Write,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Ticket {
     pub id: TicketId,
     pub scope: Scope,
@@ -67,11 +69,64 @@ pub struct Ticket {
 }
 
 /// The closed list of jobs: one variant per port (scheduler.md, "The
-/// closed lists"). Empty until the first family is converted.
-#[derive(Debug)]
-pub enum Job {}
+/// closed lists"). A job is plain request data: the tape records it, a replay
+/// compares it with the recorded one and starts nothing.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Job {
+    Fs(FsJob),
+}
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum FsJob {
+    /// The bounded read of one picker preview (`Read`).
+    PreviewRead {
+        location: strop_workspace::ResourceLocation,
+    },
+}
+
+impl Job {
+    /// The operation name on the tape.
+    pub fn operation(&self) -> &'static str {
+        match self {
+            Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
+        }
+    }
+}
+
+/// What a job produces: one variant per [`Job`] family.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub enum Reply {
+    Preview(crate::editor::PreparedPreview),
+}
+
+impl Reply {
+    pub fn preview(outcome: Outcome<crate::editor::PreparedPreview>) -> Outcome<Reply> {
+        match outcome {
+            Outcome::Success(prepared) => Outcome::Success(Self::Preview(prepared)),
+            Outcome::Failed { failure, .. } => Outcome::Failed {
+                failure,
+                partial: None,
+            },
+            Outcome::Cancelled(reason) => Outcome::Cancelled(reason),
+        }
+    }
+}
+
+/// A job's one outcome, delivered on the event channel; it is what the
+/// ticket table ends the ticket with.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Ended {
+    pub ticket: TicketId,
+    pub outcome: Outcome<Reply>,
+}
+
+/// Where a job runs: the one place that turns a job into its outcome. Tests
+/// install their own.
+pub trait Port: Send + Sync {
+    fn run(&self, job: Job, token: &CancelToken) -> Outcome<Reply>;
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
 pub enum Effect {
     Launch {
         ticket: Ticket,
@@ -81,4 +136,14 @@ pub enum Effect {
         ticket: TicketId,
         reason: CancelReason,
     },
+}
+
+/// A port for tests of the table and the cancel path: it never runs a job.
+#[cfg(test)]
+pub(crate) struct Idle;
+#[cfg(test)]
+impl Port for Idle {
+    fn run(&self, _: Job, _: &CancelToken) -> Outcome<Reply> {
+        unreachable!("no job is launched")
+    }
 }
