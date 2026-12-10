@@ -49,7 +49,7 @@ COPY docs ./docs
 # of .github/scripts/gate.sh. LANES picks them: all four by default (local
 # qualification); CI builds this stage once per lane, in parallel jobs (#492).
 FROM builder AS test
-ARG LOOM_TESTS=18
+ARG LOOM_TESTS=19
 ARG LANES="lint unit differential loom"
 RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server python3
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate

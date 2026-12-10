@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc::Sender,
     Arc,
 };
 use std::thread::JoinHandle;
@@ -15,14 +14,17 @@ use parking_lot::{Condvar, Mutex};
 
 use strop_core::worker::{Failure, FailureKind, Outcome};
 
-use super::{Delivery, Ended, Reply, TicketId};
+use super::{Ended, Reply, TicketId};
+
+/// How an outcome reaches the scheduler's channel.
+pub(crate) type Emit = Arc<dyn Fn(Ended) + Send + Sync>;
 
 const PREVIEW_STALL_TIMEOUT: Duration = Duration::from_secs(20);
 pub(crate) const PREVIEW_STALLED: &str = "preview worker is unavailable after a filesystem stall";
 
 struct WatchEntry {
     ticket: TicketId,
-    tx: Sender<Delivery>,
+    emit: Emit,
     terminal: Arc<AtomicBool>,
     deadline: Instant,
 }
@@ -67,7 +69,7 @@ impl Watchdog {
     pub(crate) fn watch(
         &mut self,
         ticket: TicketId,
-        tx: Sender<Delivery>,
+        emit: Emit,
         terminal: Arc<AtomicBool>,
     ) -> Result<(), Failure> {
         {
@@ -99,7 +101,7 @@ impl Watchdog {
             ticket.get(),
             WatchEntry {
                 ticket,
-                tx,
+                emit,
                 terminal,
                 deadline: Instant::now() + self.timeout,
             },
@@ -128,7 +130,7 @@ pub(crate) fn physical_complete(shared: &WatchShared, request: u64) {
 
 pub(crate) fn publish(
     terminal: &AtomicBool,
-    tx: &Sender<Delivery>,
+    emit: &dyn Fn(Ended),
     ticket: TicketId,
     outcome: Outcome<Reply>,
 ) -> bool {
@@ -138,7 +140,7 @@ pub(crate) fn publish(
     {
         return false;
     }
-    strop_core::shutdown::send_or_shutdown(&tx, Delivery::Ended(Ended { ticket, outcome }));
+    emit(Ended { ticket, outcome });
     true
 }
 
@@ -164,7 +166,7 @@ fn run_watchdog(shared: Arc<WatchShared>) {
                 for entry in state.requests.values() {
                     publish(
                         &entry.terminal,
-                        &entry.tx,
+                        &*entry.emit,
                         entry.ticket,
                         Outcome::failed(FailureKind::Unavailable, PREVIEW_STALLED),
                     );

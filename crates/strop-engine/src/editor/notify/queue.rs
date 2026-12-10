@@ -165,6 +165,12 @@ impl NotifyQueue {
         }
     }
 
+    /// Nothing is waiting to be drained: a wake now would observe nothing.
+    pub(crate) fn is_idle(&self) -> bool {
+        let state = self.state.lock();
+        state.records.is_empty() && state.settlements.is_empty() && !state.rescan
+    }
+
     /// Drain everything recorded so far plus the rescan latch.
     pub(crate) fn drain(&self) -> (Vec<Record>, bool) {
         let mut state = self.state.lock();

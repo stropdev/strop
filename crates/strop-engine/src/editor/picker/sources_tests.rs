@@ -112,7 +112,7 @@ fn a_search_records_the_bytes_it_recorded_before_it_was_a_job() {
     assert_eq!(arguments.as_object().unwrap().len(), 3, "{arguments}");
 }
 
-fn launched(port: Hand) -> (Scheduler, crate::effect::TicketId, Arc<Hand>) {
+fn launched(port: Hand) -> (crate::effect::Scheduler, crate::effect::TicketId, Arc<Hand>) {
     let port = Arc::new(port);
     let mut scheduler = Scheduler::new(port.clone());
     let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
@@ -124,7 +124,7 @@ fn launched(port: Hand) -> (Scheduler, crate::effect::TicketId, Arc<Hand>) {
     (scheduler, ticket.id, port)
 }
 
-fn next(scheduler: &Scheduler) -> PickerEvent {
+fn next(scheduler: &crate::effect::Scheduler) -> PickerEvent {
     match scheduler
         .rx()
         .unwrap()
@@ -132,7 +132,9 @@ fn next(scheduler: &Scheduler) -> PickerEvent {
         .unwrap()
     {
         Delivery::Stream(event) => event,
-        Delivery::Ended(_) | Delivery::Rank(_) => panic!("a stream posts stream messages"),
+        Delivery::Ended(_) | Delivery::Rank(_) | Delivery::Engine(()) => {
+            panic!("a stream posts stream messages")
+        }
     }
 }
 
@@ -191,7 +193,7 @@ fn cancel_reaches_the_port_and_the_finished_ends_the_ticket() {
 #[test]
 fn a_launch_returns_the_inventory_the_stream_observes() {
     let port = Arc::new(Hand::default());
-    let mut scheduler = Scheduler::new(port);
+    let mut scheduler: crate::effect::Scheduler = Scheduler::new(port);
     let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
     let effect = Effect::Launch {
         ticket,
@@ -253,8 +255,12 @@ mod rank_tickets {
     use crate::effect::{RankJob, RankKey};
 
     fn editor() -> Editor {
+        editor_of(strop_picker::Listing::Search)
+    }
+
+    fn editor_of(listing: strop_picker::Listing) -> Editor {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
-        editor.open_picker(strop_picker::Listing::Search);
+        editor.open_picker(listing);
         let items = (0..2000)
             .map(|n| strop_picker::Item {
                 badge: None,
@@ -354,5 +360,163 @@ mod rank_tickets {
                 .expect("the actor stops");
             editor.handle_delivery(delivery);
         }
+    }
+
+    /// `Tickets.tla` rank lane (`RankSubmit`, `RankCancelPending`, `RankRetire`, `RankTake`,
+    /// `RankDone`, `RankApply`): a seeded walk of submits (which supersede), cancel_pending
+    /// revocations and a retire against the real actor and table, with deliveries handled at
+    /// random points. The model's checks: every ticket ends (the table drains, `EveryTicketEnds`),
+    /// once (a second `Completed` would count as an unknown completion, `ExactlyOnce`), and the
+    /// retired actor stops and leaves nothing behind (`StoppedIsEmpty`). What the picker installs
+    /// (`NoSupersededInstall`) is the glue's, not driven here.
+    #[test]
+    fn a_seeded_walk_of_rank_requests_keeps_the_model_checks() {
+        let seeds: u64 = std::env::var("STROP_RANK_SEEDS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(40);
+        for seed in 1..=seeds {
+            let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            let mut roll = move |bound: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state % bound as u64) as usize
+            };
+            let mut editor = editor();
+            let picker = editor.picker.as_ref().unwrap().id;
+            let mut issued = Vec::new();
+            let mut retired = false;
+            for _ in 0..24 {
+                match roll(6) {
+                    0..=2 if !retired => issued.push(launch(&mut editor)),
+                    3 if !retired => {
+                        editor.scheduler.port().rank_cancel_pending(picker);
+                        if let Some(id) = issued.last() {
+                            editor
+                                .scheduler
+                                .cancel(*id, worker::CancelReason::Superseded);
+                        }
+                    }
+                    4 if !retired && roll(4) == 0 => {
+                        editor.close_picker();
+                        retired = true;
+                    }
+                    _ => {
+                        while roll(2) == 0 {
+                            let Ok(delivery) = editor.scheduler.rx().unwrap().try_recv() else {
+                                break;
+                            };
+                            editor.handle_delivery(delivery);
+                        }
+                    }
+                }
+            }
+            if !retired {
+                editor.close_picker();
+            }
+            settle(&mut editor);
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
+            while !editor.picker_ranking.retiring.is_empty() {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                let delivery = editor
+                    .scheduler
+                    .rx()
+                    .unwrap()
+                    .recv_timeout(left)
+                    .unwrap_or_else(|_| panic!("seed {seed}: the actor stops"));
+                editor.handle_delivery(delivery);
+            }
+            assert!(
+                issued.iter().all(|id| !editor.scheduler.table.is_open(*id)),
+                "seed {seed}: every ticket ended"
+            );
+            assert_eq!(
+                editor.scheduler.table.unknown_completions(),
+                0,
+                "seed {seed}: one Completed per request"
+            );
+        }
+    }
+
+    fn shown(editor: &Editor) -> (Option<String>, Vec<usize>) {
+        let glue = editor.picker.as_ref().unwrap();
+        (
+            glue.ranked_query.clone(),
+            glue.picker.rows.iter().map(|row| row.item).collect(),
+        )
+    }
+
+    /// `Tickets.tla` `NoSupersededInstall`: A is asked for, the reducer moves on to B, and A's
+    /// `Completed` arrives late with a full `Success`. It ends A's ticket and installs nothing;
+    /// the picker shows only B's result.
+    #[test]
+    fn a_late_completed_for_a_superseded_request_installs_nothing() {
+        let mut editor = editor_of(strop_picker::Listing::Buffers);
+        let before = shown(&editor);
+        editor.picker.as_mut().unwrap().picker.push_char('9');
+        editor.request_picker_ranking();
+        let a = editor
+            .picker
+            .as_ref()
+            .unwrap()
+            .rank_pending
+            .clone()
+            .unwrap();
+        // A's result, held back (its pass finishes and posts before anything is handled)
+        let late = loop {
+            let delivery = editor
+                .scheduler
+                .rx()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20))
+                .expect("A's pass completes");
+            match &delivery {
+                Delivery::Rank(event) => match &event.update {
+                    strop_picker::RankingEvent::Completed(done)
+                        if done.ticket.request == a.request =>
+                    {
+                        assert!(
+                            matches!(done.outcome, Outcome::Success(_)),
+                            "A ranked in full"
+                        );
+                        break delivery;
+                    }
+                    _ => editor.handle_delivery(delivery),
+                },
+                _ => editor.handle_delivery(delivery),
+            }
+        };
+        // the reducer moved on: B is what it waits for now
+        editor.picker.as_mut().unwrap().rank_pending = None;
+        editor.picker.as_mut().unwrap().picker.push_char('8');
+        editor.request_picker_ranking();
+        let b = editor
+            .picker
+            .as_ref()
+            .unwrap()
+            .rank_pending
+            .clone()
+            .unwrap();
+        assert_ne!(a.request, b.request);
+        assert_eq!(b.key.query, "98");
+        // typing cleared the rows the old query had; A's late result must not bring any back
+        let cleared = shown(&editor);
+        assert!(cleared.1.is_empty() && cleared.0.as_deref() != Some("9"));
+        editor.handle_delivery(late);
+        assert!(
+            shown(&editor) == cleared,
+            "A's late result installed nothing"
+        );
+        assert_eq!(
+            editor.picker.as_ref().unwrap().rank_pending.as_ref(),
+            Some(&b),
+            "B is still what the picker waits for"
+        );
+        settle(&mut editor);
+        let (query, rows) = shown(&editor);
+        assert_eq!(query.as_deref(), Some("98"), "only B's result is shown");
+        assert!(!rows.is_empty() && rows != before.1, "B's rows are shown");
+        assert_eq!(editor.scheduler.table.unknown_completions(), 0);
     }
 }
