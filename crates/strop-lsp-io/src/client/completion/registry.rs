@@ -1,13 +1,13 @@
 //! Logical cancellation and physical request retirement are different states.
 //! A cancelled sent request keeps its slot until the peer answers or closes.
-use crate::completion::{
-    CompletionReply, CompletionResult, CompletionSink, CompletionTransportEvent,
-};
-use crate::{ReplyContext, RequestStamp};
 use parking_lot::{Condvar, Mutex};
 use std::sync::Arc;
 use std::task::{Context, Waker};
 use strop_core::worker::{CancelReason, FailureKind, Outcome};
+use strop_lsp::completion::{
+    CompletionReply, CompletionResult, CompletionSink, CompletionTransportEvent,
+};
+use strop_lsp::{ReplyContext, RequestStamp};
 use tokio::sync::oneshot;
 
 pub(super) const MAX_PHYSICAL_REQUESTS: usize = 2;
@@ -302,7 +302,7 @@ impl Registry {
         self.wake_available();
     }
 
-    pub(crate) fn wake_when_available(&self, wake: &crate::completion::CompletionWake) {
+    pub(crate) fn wake_when_available(&self, wake: &strop_lsp::completion::CompletionWake) {
         self.0.lock().waiter = Some(Arc::downgrade(wake));
     }
     pub(crate) fn wake_available(&self) {
@@ -312,9 +312,9 @@ impl Registry {
         }
     }
 
-    pub(crate) fn usage(&self) -> crate::completion::CompletionUsage {
+    pub(crate) fn usage(&self) -> strop_lsp::completion::CompletionUsage {
         let state = self.0.lock();
-        crate::completion::CompletionUsage {
+        strop_lsp::completion::CompletionUsage {
             physical_requests: state.slots.len(),
             captured_bytes: state.capture_bytes,
         }

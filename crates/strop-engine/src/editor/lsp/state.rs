@@ -5,9 +5,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
-use strop_lsp::{
-    Client, ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId,
-};
+use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
+use strop_lsp_io::Client;
 
 use super::super::Editor;
 use super::attach::AttachState;

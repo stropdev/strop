@@ -91,8 +91,8 @@ fn closing_or_aborting_never_attests_an_unwritten_notification() {
 fn stamp(request: u64) -> RequestStamp {
     let mut documents: Arena<DocumentKind, ()> = Arena::default();
     RequestStamp {
-        request: crate::RequestId::new(request),
-        server: crate::ServerId::new(7),
+        request: strop_lsp::RequestId::new(request),
+        server: strop_lsp::ServerId::new(7),
         document: documents.try_insert(()).unwrap(),
         revision: BufferRevision::new(1),
     }

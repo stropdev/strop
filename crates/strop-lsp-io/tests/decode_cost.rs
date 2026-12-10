@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use async_lsp::lsp_types::{DocumentSymbolResponse, NumberOrString};
 use async_lsp::{AnyNotification, AnyRequest, ResponseError};
-use strop_lsp::{structure_tokens, DECODE_BYTES_PER_TOKEN, MAX_DECODE_TOKENS};
+use strop_lsp_io::{structure_tokens, DECODE_BYTES_PER_TOKEN, MAX_DECODE_TOKENS};
 
 struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
