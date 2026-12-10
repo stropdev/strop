@@ -47,7 +47,7 @@ pub(crate) struct Vt {
 }
 
 impl Vt {
-    pub fn new(
+    pub(crate) fn new(
         session: SessionId,
         geometry: Geometry,
         palette: Option<&Palette>,
@@ -98,7 +98,7 @@ impl Vt {
 
     /// Update defaults only. Ghostty retains its OSC override mask and dynamic
     /// foreground/background overrides; OSC resets resolve to these defaults.
-    pub fn configure_palette(&self, palette: &Palette) -> Result<(), Error> {
+    pub(crate) fn configure_palette(&self, palette: &Palette) -> Result<(), Error> {
         if palette.colors.len() != 256 {
             return Err(Error::Capacity("terminal palette must hold 256 colors"));
         }
@@ -122,7 +122,7 @@ impl Vt {
         })
     }
 
-    pub fn feed(&mut self, bytes: &[u8]) -> Result<Emission, Error> {
+    pub(crate) fn feed(&mut self, bytes: &[u8]) -> Result<Emission, Error> {
         if bytes.len() > 64 * 1024 {
             return Err(Error::Capacity("VT input quantum"));
         }
@@ -133,7 +133,7 @@ impl Vt {
         self.take_events()
     }
 
-    pub fn resize(&mut self, geometry: Geometry) -> Result<(), Error> {
+    pub(crate) fn resize(&mut self, geometry: Geometry) -> Result<(), Error> {
         if !geometry.valid() {
             return Err(Error::Capacity("invalid terminal geometry"));
         }

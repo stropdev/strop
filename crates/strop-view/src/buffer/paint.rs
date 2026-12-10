@@ -26,7 +26,7 @@ use strop_paint::geometry::NUMBER_GAP;
 /// `(end byte, style)`. Kept between frames, so a steady frame allocates
 /// nothing for it.
 #[derive(Default)]
-pub struct Scratch {
+pub(crate) struct Scratch {
     pub text: String,
     pub runs: Vec<(usize, Style)>,
 }

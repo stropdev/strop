@@ -169,7 +169,7 @@ impl MutationOp {
     /// order; the first failure stops the batch and is reported.
     pub(crate) fn apply(
         &self,
-        repo: &strop_git::Repo,
+        repo: &strop_git_io::Repo,
         rel: &std::path::Path,
     ) -> Result<(), String> {
         let each =

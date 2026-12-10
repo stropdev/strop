@@ -125,9 +125,8 @@ fn objects_from_every_offset_match_the_golden_table() {
 }
 
 /// Vim 9.1 and Neovim: with the cursor on the closing quote of the first pair,
-/// `yi"` takes that pair's contents. Fails today (stropdev/strop#676).
+/// `yi"` takes that pair's contents (stropdev/strop#676).
 #[test]
-#[ignore = "stropdev/strop#676: quote pairing is not counted from the line start"]
 fn quote_object_on_a_closing_quote_takes_its_own_pair() {
     let text = "say \"a b\"  and \"c\" end\n";
     let buf = Buffer::from_text(text);

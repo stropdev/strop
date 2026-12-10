@@ -8,7 +8,8 @@ use strop_core::{id::BufferRevision, Buffer, Range};
 
 fn windowed(path: &str, source: &str, first: usize, last: usize) -> Vec<Span> {
     let rope = Rope::from_str(source);
-    let mut hl = Highlighter::for_path(Path::new(path), &rope).expect("language");
+    let mut hl =
+        Highlighter::for_path(Path::new(path), &rope, &crate::Queries::new()).expect("language");
     hl.highlight(&rope, BufferRevision::new(0), first, last)
         .expect("parse")
 }
@@ -61,7 +62,8 @@ fn typing_inside_a_fence_keeps_the_injected_tree() {
     let body: String = (0..200).map(|i| format!("fn f{i}() {{}}\n")).collect();
     let source = format!("# T\n\n```rust\n{body}```\n");
     let mut buf = Buffer::from_text(&source);
-    let mut hl = Highlighter::for_path(Path::new("a.md"), buf.text()).expect("markdown");
+    let mut hl = Highlighter::for_path(Path::new("a.md"), buf.text(), &crate::Queries::new())
+        .expect("markdown");
     hl.highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
         .expect("parse");
     let first_item = |hl: &Highlighter| {
@@ -85,7 +87,7 @@ fn typing_inside_a_fence_keeps_the_injected_tree() {
 fn a_journal_gap_discards_the_kept_tree() {
     let path = Path::new("x.rs");
     let mut buf = Buffer::from_text("fn a() { let s = 1; }\nfn b() {}\n");
-    let mut hl = Highlighter::for_path(path, buf.text()).expect("rust");
+    let mut hl = Highlighter::for_path(path, buf.text(), &crate::Queries::new()).expect("rust");
     hl.highlight(buf.text(), buf.revision(), 0, buf.len_bytes())
         .expect("parse");
     buf.edit()

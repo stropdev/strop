@@ -7,6 +7,7 @@ use crate::editor::{DocumentSource, Editor};
 pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
     let prepared = editor.prepared_view();
     let titled = prepared.panes.len() > 1;
+    let signs: &dyn strop_paint::hunks::SignLines = editor.hunks();
     prepared
         .panes
         .iter()
@@ -19,9 +20,12 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 .is_some_and(|pane| editor.terminal_view_input(pane));
             PanePaint {
                 rect: window.rect,
+                window: *window,
                 doc: window.doc,
                 active: index == prepared.active_pane,
                 has_document: document.is_some(),
+                lines: document.map_or(0, |document| document.buf.len_lines()),
+                signs: (window.doc == editor.current()).then_some(signs),
                 title: document
                     .filter(|_| titled)
                     .map(|document| title(editor, document)),

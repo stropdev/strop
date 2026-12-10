@@ -146,8 +146,14 @@ fn fixed_motion(keys: &[u8]) -> Option<Option<Motion>> {
     let window = |which| Motion::Window { which, line: None };
     Some(Some(match keys {
         b"h" => Motion::Left,
-        b"j" => Motion::Down,
-        b"k" => Motion::Up,
+        b"j" => Motion::Down {
+            column: None,
+            layout: Default::default(),
+        },
+        b"k" => Motion::Up {
+            column: None,
+            layout: Default::default(),
+        },
         b"l" => Motion::Right,
         b"w" => Motion::WordForward,
         b"b" => Motion::WordBackward,

@@ -21,7 +21,7 @@ pub struct LogColumns {
 impl LogColumns {
     /// Whether rows spelled at `self` read differently at `other`: the
     /// author is not in the text.
-    pub(crate) fn respells(self, other: Self) -> bool {
+    pub fn respells(self, other: Self) -> bool {
         (self.graph, self.sha) != (other.graph, other.sha)
     }
 
@@ -62,7 +62,7 @@ pub fn row_text(row: &LogRow, columns: LogColumns) -> String {
 }
 
 /// The rows' text, one line each.
-pub(crate) fn text(rows: &[LogRow], columns: LogColumns) -> String {
+pub fn text(rows: &[LogRow], columns: LogColumns) -> String {
     let mut text = String::new();
     for row in rows {
         text.push_str(&row_text(row, columns));

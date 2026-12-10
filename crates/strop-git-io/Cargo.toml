@@ -1,0 +1,26 @@
+[package]
+name = "strop-git-io"
+description = "strop git edge: libgit2 and the bounded git process, local and over SSH"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+git2 = { version = "0.21", default-features = false }
+serde = { version = "1", features = ["derive"] }
+strop-core = { path = "../strop-core" }
+strop-fs = { path = "../strop-fs" }
+strop-git = { path = "../strop-git" }
+strop-kernel = { path = "../strop-kernel" }
+strop-remote = { path = "../strop-remote" }
+strop-workspace = { path = "../strop-workspace" }
+
+[dev-dependencies]
+tempfile = "3"
+serde_json = "1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "services"

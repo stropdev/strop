@@ -5,6 +5,7 @@
 //! or failed capture can never be mistaken for a complete one. Forensic values
 //! over the per-record cap travel as ordered `replay_chunk` runs (schema 3)
 //! that the reader reassembles strictly — or refuses loudly.
+#![deny(unreachable_pub)]
 mod bounded;
 mod chunk;
 mod event;

@@ -3,6 +3,7 @@
 //! Every session's PTY runs in this process (0090 §4): a local shell
 //! directly, a remote one as `ssh -tt` on the endpoint's multiplexed
 //! connection. [`LocalHost`] is the [`Host`] the presentation installs.
+#![deny(unreachable_pub)]
 use std::ffi::OsString;
 use std::path::PathBuf;
 use strop_terminal::{

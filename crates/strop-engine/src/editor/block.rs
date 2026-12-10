@@ -137,8 +137,8 @@ impl Editor {
             return false;
         }
         let down = match command.target {
-            strop_grammar::Target::Motion(strop_grammar::Motion::Down) => true,
-            strop_grammar::Target::Motion(strop_grammar::Motion::Up) => false,
+            strop_grammar::Target::Motion(strop_grammar::Motion::Down { .. }) => true,
+            strop_grammar::Target::Motion(strop_grammar::Motion::Up { .. }) => false,
             _ => return false,
         };
         let desired = self.wanted_cell();

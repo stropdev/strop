@@ -23,7 +23,7 @@ mod walk;
 mod words;
 
 pub use find::find_character;
-pub use objects::match_pair;
+pub(crate) use objects::match_pair;
 pub use pairs::{delimiter_pair, matching_delimiter_at, MatchCancelled};
 pub use search::literal_from;
 pub use words::{is_keyword, word_run};

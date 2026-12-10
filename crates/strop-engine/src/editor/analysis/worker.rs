@@ -49,6 +49,7 @@ pub(crate) type SyntaxJob = Box<dyn FnOnce(&mut Trees<'_>) + Send>;
 /// The owner's trees, lent to a [`SyntaxJob`].
 pub(crate) struct Trees<'a> {
     slots: &'a mut HashMap<AnalysisTarget, Slot>,
+    queries: &'a strop_syntax::Queries,
 }
 impl Trees<'_> {
     /// Indent contexts on the document's kept tree, reparsed incrementally
@@ -64,6 +65,7 @@ impl Trees<'_> {
     ) -> Result<Vec<strop_syntax::IndentContext>, HighlightError> {
         let slot = slot_for(
             self.slots,
+            self.queries,
             &AnalysisTarget::Document(document),
             Some(language),
             false,
@@ -76,7 +78,7 @@ impl Trees<'_> {
                 .as_ref()
                 .is_none_or(|highlighter| highlighter.language() != language)
             {
-                slot.indentation = Highlighter::for_language(language);
+                slot.indentation = Highlighter::for_language(language, self.queries);
             }
             slot.indentation.as_mut()
         };
@@ -100,19 +102,21 @@ enum Message {
 /// slot but never rebinds the display's parser (`display: false`).
 fn slot_for<'a>(
     slots: &'a mut HashMap<AnalysisTarget, Slot>,
+    queries: &strop_syntax::Queries,
     target: &AnalysisTarget,
     language: Option<LanguageId>,
     display: bool,
 ) -> &'a mut Slot {
     let slot = slots.entry(target.clone()).or_insert_with(|| Slot {
-        highlighter: language.and_then(Highlighter::for_language),
+        highlighter: language.and_then(|language| Highlighter::for_language(language, queries)),
         language,
         indentation: None,
         guides: None,
         layouts: super::layouts::LayoutCache::default(),
     });
     if display && slot.language != language {
-        slot.highlighter = language.and_then(Highlighter::for_language);
+        slot.highlighter =
+            language.and_then(|language| Highlighter::for_language(language, queries));
         slot.language = language;
     }
     slot
@@ -121,7 +125,10 @@ pub(crate) struct Worker {
     sender: mpsc::Sender<Message>,
 }
 impl Worker {
-    pub(crate) fn start(events: mpsc::Sender<AnalysisEvent>) -> std::io::Result<Self> {
+    pub(crate) fn start(
+        events: mpsc::Sender<AnalysisEvent>,
+        queries: strop_syntax::Queries,
+    ) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel();
         std::thread::Builder::new()
             .name("display-analysis".into())
@@ -154,7 +161,10 @@ impl Worker {
                         Message::Forget(target) => {
                             slots.remove(&target);
                         }
-                        Message::Syntax(job) => job(&mut Trees { slots: &mut slots }),
+                        Message::Syntax(job) => job(&mut Trees {
+                            slots: &mut slots,
+                            queries: &queries,
+                        }),
                         Message::Analyze(work) => {
                             let key = &work.ticket.key;
                             let cancelled = || work.cancel.load(Ordering::Acquire);
@@ -163,8 +173,13 @@ impl Worker {
                                     if cancelled() {
                                         return Err(HighlightError::Cancelled);
                                     }
-                                    let slot =
-                                        slot_for(&mut slots, &key.target, key.language, true);
+                                    let slot = slot_for(
+                                        &mut slots,
+                                        &queries,
+                                        &key.target,
+                                        key.language,
+                                        true,
+                                    );
                                     let spans = match slot.highlighter.as_mut() {
                                         Some(highlighter) => highlighter.highlight_while(
                                             &work.rope,

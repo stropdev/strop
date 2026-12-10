@@ -6,24 +6,25 @@
 //! `git_memory::jobs` handlers which validate ownership first.
 
 pub(crate) mod bases;
-mod file_list;
 pub(crate) mod gutter;
 mod history;
 pub mod hunk_set;
 mod jobs;
 mod line_maps;
-pub mod log_text;
-mod presentation;
+/// The log's buffer text moved to `strop_paint::git::log` (#502); kept at this path.
+pub mod log_text {
+    pub use strop_paint::git::log::{row_text, text, LogColumns};
+}
 pub(crate) use bases::GutterBases;
-pub use file_list::{file_row_text, FilesRow, PreparedFiles};
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use history::publish_rows as publish_log_rows;
 pub(crate) use hunk_set::HunkSet;
 pub(crate) use jobs::{git_failure, repo_host, repo_or_unavailable};
 pub use line_maps::LineMaps;
 pub(crate) use line_maps::{HeadLines, HeldLines};
-pub(crate) use presentation::line_emphasis;
-pub use presentation::PreparedDiff;
+pub(crate) use strop_paint::git::diff::line_emphasis;
+pub use strop_paint::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
+pub use strop_paint::git::files::{file_row_text, FilesRow, PreparedFiles};
 mod types;
 pub use types::GitJob;
 #[cfg(test)]
@@ -40,7 +41,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::Ticket;
 use strop_git::memory::BlameLine;
-use strop_git::{Hunk, LineOrigin, RepoTarget};
+use strop_git::RepoTarget;
 
 use super::document::Surface;
 use super::Editor;
@@ -329,40 +330,6 @@ impl Editor {
             _ => None,
         }
     }
-}
-
-/// Added/deleted counts across hunks.
-pub(crate) fn hunk_stats(hunks: &[Hunk]) -> (usize, usize) {
-    hunks.iter().fold((0, 0), |(a, d), h| {
-        let adds = h
-            .lines
-            .iter()
-            .filter(|l| l.origin == LineOrigin::Addition)
-            .count();
-        let dels = h
-            .lines
-            .iter()
-            .filter(|l| l.origin == LineOrigin::Deletion)
-            .count();
-        (a + adds, d + dels)
-    })
-}
-
-/// The buffer text a diff surface shows: the heading row (its label, the
-/// file; the `+N -M` beside it is drawn, 0100 §3.8), then per hunk a
-/// header row and unprefixed content rows — exactly the rendered
-/// layout (0010 §2).
-pub(crate) fn diff_surface_text(label: &str, hunks: &[Hunk]) -> String {
-    let mut text = format!("{label}\n");
-    for hunk in hunks {
-        text.push_str(&hunk.header());
-        text.push('\n');
-        for line in &hunk.lines {
-            text.push_str(&line.text_str());
-            text.push('\n');
-        }
-    }
-    text
 }
 
 /// The git job channel ends (created once in `Editor::new`).

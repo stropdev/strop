@@ -87,10 +87,9 @@ impl Editor {
             // A replacement at the same root name is a new incarnation,
             // even if this batch also contains an overflow.
             self.retire_warm_discovery();
-            if let Some(source) = &self.picker_source {
-                source.retire_root(&self.cwd);
-                source.set_watching(&self.cwd, self.notify.push_coverage());
-            }
+            let port = self.scheduler.port();
+            port.retire_root(&self.cwd);
+            port.watching(&self.cwd, self.notify.push_coverage());
             rescan = true;
         }
         if rescan {
@@ -130,9 +129,9 @@ impl Editor {
             }
             Outcome::Cancelled(_) => {}
         }
-        if let Some(source) = self.picker_source.as_ref() {
-            source.set_watching(&self.cwd, self.notify.push_coverage());
-        }
+        self.scheduler
+            .port()
+            .watching(&self.cwd, self.notify.push_coverage());
     }
 
     /// Hints against open state: every named document is observed by the
@@ -239,9 +238,9 @@ impl Editor {
         }
         // any change under the root may be a change to the tree's status
         self.refresh_status_buffers();
-        if let Some(source) = self.picker_source.as_ref() {
-            source.invalidate(&self.cwd, &picker_paths, false);
-        }
+        self.scheduler
+            .port()
+            .invalidate(&self.cwd, &picker_paths, false);
     }
 
     /// The editor's own git verbs rewrote these files (a discard): each
@@ -273,9 +272,7 @@ impl Editor {
     /// replacement, lease loss): invalidate the whole affected baseline
     /// and reobserve before freshness is claimed again.
     pub(crate) fn notify_rescan(&mut self) {
-        if let Some(source) = self.picker_source.as_ref() {
-            source.invalidate(&self.cwd, &[], true);
-        }
+        self.scheduler.port().invalidate(&self.cwd, &[], true);
         self.cancel_hunk_owner();
         self.refresh_status_buffers();
         let documents: Vec<DocumentId> = self.docs.iter().map(|(id, _)| id).collect();

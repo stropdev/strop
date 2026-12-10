@@ -17,11 +17,11 @@ struct Tasks {
     retired: Vec<RetiredWork>,
     stats: CompletionWorkStats,
 }
-impl Default for Tasks {
-    fn default() -> Self {
+impl Tasks {
+    fn new(queries: strop_syntax::Queries) -> Self {
         Self {
             query: None,
-            documentation: DocumentationWorker::default(),
+            documentation: DocumentationWorker::new(queries),
             retired: Vec::with_capacity(MAX_RETIRED_WORK),
             stats: CompletionWorkStats::default(),
         }
@@ -224,7 +224,7 @@ fn maintenance(shared: &Shared, journal: &mut WordJournal) -> Option<Maintenance
 
 pub(super) fn run(shared: &Shared) {
     let mut index: Option<OwnedIndex> = None;
-    let mut tasks = Tasks::default();
+    let mut tasks = Tasks::new(shared.queries.clone());
     let mut journal = WordJournal::new(BufferRevision::new(0), 0);
     loop {
         {
