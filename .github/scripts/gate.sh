@@ -22,6 +22,7 @@ for lane in "$@"; do
         lint)
             cargo fmt --check
             python3 .github/scripts/session-gate.py
+            python3 .github/scripts/edit-gate.py
             cargo clippy --locked --workspace --all-targets -- -D warnings
             ;;
         unit)
