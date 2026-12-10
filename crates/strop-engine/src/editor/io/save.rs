@@ -418,6 +418,9 @@ fn store_document(
     }
     let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
     let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
+    // the object is the buffer's own file: a save to another name has no
+    // claim on whatever is already there
+    let baseline_object = baseline_object.filter(|_| !plan.new_name);
     let intent = OperationIntent {
         kind: OperationKind::Store,
         source: None,
