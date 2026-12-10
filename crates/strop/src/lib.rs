@@ -30,7 +30,7 @@ fn launch() -> Result<(), Box<dyn Error>> {
     let options = cli::parse(arguments.clone())?;
     match &options.command {
         cli::Command::ReplayFull { trace } => {
-            return strop_server::replay::run_full(trace, &mut io::stdout().lock())
+            return strop_server::run_full(trace, &mut io::stdout().lock())
                 .map_err(Into::into);
         }
         cli::Command::ExportMetadata { trace } => {
@@ -118,7 +118,7 @@ fn execute(
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
             // that is the reader being done, not an error.
-            match strop_server::replay::write_script(&trace, &mut io::stdout().lock()) {
+            match strop_server::write_script(&trace, &mut io::stdout().lock()) {
                 Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
                 other => other?,
             }
@@ -152,7 +152,7 @@ fn execute(
                 &mut editor,
                 path.as_ref().and_then(|location| location.line),
             );
-            strop_server::headless::run_script(
+            strop_server::run_script(
                 editor,
                 &script,
                 100,
