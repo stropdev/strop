@@ -300,12 +300,14 @@ def auditAxioms : CommandElabM Unit := do
       unless allowedAxioms.contains ax do
         throwError "axiom audit: {decl} depends on {ax}, which is not a standard Lean axiom"
   let mut stated : NameSet := {}
+  let mut statedBy : Array (Name × Array Name) := #[]
   for claim in claims do
     unless sorted.contains claim do
       throwError "axiom audit: required claim {claim} is missing or is not a theorem"
     let some info := env.find? claim | throwError "axiom audit: {claim} vanished"
     for used in info.type.getUsedConstants do
       stated := stated.insert used
+    statedBy := statedBy.push (claim, info.type.getUsedConstants)
     let deps := (kernelDeps env claim).toList.filter (!·.isInternal) |>.map toString
       |>.toArray.qsort (· < ·)
     logInfo m!"CLAIM_DEPS {claim}: {String.intercalate " " deps.toList}"
@@ -316,6 +318,18 @@ def auditAxioms : CommandElabM Unit := do
   unless unclaimed.isEmpty do
     throwError "claim audit: public kernel functions in no claim's statement: {unclaimed.toList}"
   auditTotality sorted functions
-  logInfo m!"AXIOM_AUDIT ok: {sorted.size} theorems, {claims.length} required claims, {functions.size} public functions claimed, axioms ⊆ {allowedAxioms}"
+  -- the function each claim states and where it lives, for proofs/claims.toml
+  -- (`proofs/claims_check.py` compares both against it)
+  for fn in functions do
+    let doc := (← liftIO (findDocString? env fn)).getD ""
+    let file := ((doc.splitOn "Source: '").getD 1 "").takeWhile (· != '\'')
+    logInfo m!"FUNCTION {fn} {file}"
+  for (claim, used) in statedBy do
+    let fns := functions.filter used.contains
+    logInfo m!"CLAIM_FUNCTIONS {claim}: {String.intercalate " " (fns.toList.map toString)}"
+  let equations := sorted.filter fun decl => match decl with
+    | .str _ part => part.startsWith "eq_"
+    | _ => false
+  logInfo m!"AXIOM_AUDIT ok: {sorted.size} theorems ({equations.size} equation lemmas), {claims.length} claims, {functions.size} public functions claimed, axioms ⊆ {allowedAxioms}"
 
 run_cmd auditAxioms
