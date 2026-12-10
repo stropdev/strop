@@ -6,7 +6,7 @@ use strop_core::id::LineIndex;
 
 use crate::protocol::{Diag, ServerColumn, Severity};
 
-pub(crate) fn hover_text(hover: &async_lsp::lsp_types::Hover) -> String {
+pub fn hover_text(hover: &async_lsp::lsp_types::Hover) -> String {
     use async_lsp::lsp_types::HoverContents;
     let marked = |s: &async_lsp::lsp_types::MarkedString| match s {
         async_lsp::lsp_types::MarkedString::String(s) => s.clone(),
@@ -21,7 +21,7 @@ pub(crate) fn hover_text(hover: &async_lsp::lsp_types::Hover) -> String {
 
 /// LSP diagnostic → wire-domain `Diag` (server columns; the editor
 /// resolves them through the rope at receipt).
-pub(crate) fn diag_from_lsp(d: &Diagnostic) -> Diag {
+pub fn diag_from_lsp(d: &Diagnostic) -> Diag {
     Diag {
         line: LineIndex::new(d.range.start.line as usize),
         col: ServerColumn::new(d.range.start.character as usize),

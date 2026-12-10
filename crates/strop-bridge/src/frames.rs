@@ -65,7 +65,7 @@ impl Frames {
             .iter()
             .enumerate()
             .filter(|(i, row)| base.and_then(|b| b.rows.get(*i)) != Some(*row))
-            .map(|(i, row)| (i as u16, row.clone()))
+            .filter_map(|(i, row)| Some((u16::try_from(i).ok()?, row.clone())))
             .collect();
         // Facts travel inside the frame, when they differ from the acknowledged frame's or the
         // frame is full; a side that agreed no capability sends none.

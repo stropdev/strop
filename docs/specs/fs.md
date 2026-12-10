@@ -101,7 +101,7 @@ A store never follows a link at the final name (`O_NOFOLLOW`, `strop-fs/src/loca
 |---|---|---|
 | Git: worktree and object reads | `strop-git/src/revision.rs:43`, `status.rs:377`, `graph.rs:102` | Git's own view; the result is a diff or a status, never a document's text. In the Git I/O crate |
 | Search: grep and the symbol scan | `strop-picker/src/source/grep/disk.rs`, `source/symbols.rs:175` | the walk reads many files through the searcher; a hit is a row, and opening it goes through the port. In the search I/O crate |
-| Language-server context lines | `strop-lsp/src/client/wire.rs:201` | bounded by file count and size; the result is a label |
+| Language-server context lines | `strop-lsp-io/src/client/wire.rs:201` | bounded by file count and size; the result is a label |
 | Private state: configuration, session, trust, recent files, recovery drafts, language settings | `config.rs:318`, `session/persistence.rs:13`, `editor/recovery/store.rs`, `strop-lsp/src/languages.rs:293` | not a user's file content; `Job::Persist` and startup values (#500) |
 | The binary's own inputs: a tape, a script, an update archive | `crates/strop/src/main.rs:45,131`, `replay.rs:18,176`, `update.rs` | read before or outside a session |
 

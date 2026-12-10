@@ -19,9 +19,9 @@ pub use decode::{decode_list, decode_resolved};
 pub use filter::CompletionFilter;
 
 pub(crate) const MAX_COMPLETION_ITEMS: usize = 128;
-pub(crate) const MAX_COMPLETION_ITEM_BYTES: usize = 64 * 1024;
+pub const MAX_COMPLETION_ITEM_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_COMPLETION_BYTES: usize = 512 * 1024;
-pub(crate) const MAX_COMPLETION_ITEM_NODES: usize = 4096;
+pub const MAX_COMPLETION_ITEM_NODES: usize = 4096;
 pub(crate) const MAX_COMPLETION_NODES: usize = 32 * 1024;
 pub const MAX_FILTER_BYTES: usize = 1024;
 
@@ -192,7 +192,7 @@ impl CompletionItem {
 /// Advertise only the supported operation/presentation contract. In particular,
 /// preselection cannot silently turn Enter/Tab into acceptance, and snippets or
 /// commit characters never masquerade as plain-text completion.
-pub(crate) fn client_capabilities() -> async_lsp::lsp_types::CompletionClientCapabilities {
+pub fn client_capabilities() -> async_lsp::lsp_types::CompletionClientCapabilities {
     use async_lsp::lsp_types as lt;
     use CompletionItemKind as Kind;
     lt::CompletionClientCapabilities {

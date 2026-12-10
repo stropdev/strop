@@ -13,7 +13,7 @@ use crate::id;
 use crate::range::Range;
 pub use mutation::{
     Change, ChangeOrigin, EditError, HistoryMove, PreparedReplacements, Replacement, SnapshotMap,
-    SystemEdit, UserEdit,
+    UserEdit,
 };
 use ropey::Rope;
 
@@ -477,7 +477,7 @@ mod safety_tests {
         );
         assert_eq!(b.rope.to_string(), "abc\n", "untouched");
         // the owner path still works (job-generated surfaces)
-        b.system_edit().replace_all("gen\n").unwrap();
+        b.replace_all("gen\n").unwrap();
         assert_eq!(b.rope.to_string(), "gen\n");
     }
     /// 0108 D1.9: a line break is `\n`, as in Vim and tree-sitter. CRLF

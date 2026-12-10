@@ -13,11 +13,11 @@ use async_lsp::router::Router;
 use super::queue::{self, WireEnv};
 use super::sync::{self, FlushError};
 use super::Client;
-use crate::caps::ServerCaps;
-use crate::convert::diag_from_lsp;
-use crate::protocol::*;
-use crate::registry;
-use crate::target::Workspace;
+use strop_lsp::diag_from_lsp;
+use strop_lsp::protocol::*;
+use strop_lsp::registry;
+use strop_lsp::target::Workspace;
+use strop_lsp::ServerCaps;
 
 pub(crate) struct ClientState {
     tx: Sender<LspEvent>,
@@ -323,7 +323,7 @@ impl Client {
                     publish_diagnostics: Some(Default::default()),
                     hover: Some(Default::default()),
                     definition: Some(Default::default()),
-                    completion: Some(crate::completion::client_capabilities()),
+                    completion: Some(strop_lsp::completion::client_capabilities()),
                     ..Default::default()
                 }),
                 // Servers that read settings pull them via

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-git-io", "crates/strop-lsp", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-terminal-io", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-git-io", "crates/strop-lsp", "crates/strop-lsp-io", "crates/strop-picker", "crates/strop-paint", "crates/strop-fs", "crates/strop-terminal", "crates/strop-terminal-io", "crates/strop-engine", "crates/strop-view", "crates/strop-server", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -27,7 +27,7 @@ order = [
     "strop-paint", "strop-view",
     "strop-core", "strop-trace",
     "strop-engine",
-    "strop-fs", "strop-git", "strop-git-io", "strop-lsp", "strop-terminal", "strop-terminal-io", "strop-picker",
+    "strop-fs", "strop-git", "strop-git-io", "strop-lsp", "strop-lsp-io", "strop-terminal", "strop-terminal-io", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
 clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-syntax", "strop-paint", "strop-view", "strop-server"]
@@ -40,7 +40,7 @@ edge_deps = ["strop-server", "strop-bridge"]
 # crate (git, lsp, fs, ...); the engine converts into it. strop-picker is
 # listed until its data moves out from under the picker's service deps
 # (picker exception: #532, the lsp and picker split).
-tiers = { strop-kernel = 0, strop-trace = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-workspace = 2, strop-terminal = 2, strop-fs = 3, strop-lsp = 3, strop-remote = 3, strop-terminal-io = 3, strop-picker = 4, strop-git = 3, strop-git-io = 4, strop-paint = 5, strop-engine = 6, strop-view = 7, strop-server = 8, strop-editor = 9 }
+tiers = { strop-kernel = 0, strop-trace = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-workspace = 2, strop-terminal = 2, strop-fs = 3, strop-lsp = 3, strop-lsp-io = 4, strop-remote = 3, strop-terminal-io = 3, strop-picker = 4, strop-git = 3, strop-git-io = 4, strop-paint = 5, strop-engine = 6, strop-view = 7, strop-server = 8, strop-editor = 9 }
 closed = { strop-paint = ["strop-core", "strop-kernel", "strop-workspace", "strop-syntax", "strop-terminal", "strop-picker", "strop-git"] }
 
 # Shapes that are written to a store that outlives one run (TAU-R005, #503).

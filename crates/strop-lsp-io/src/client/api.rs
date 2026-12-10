@@ -1,17 +1,17 @@
 //! Request admission and the common launcher. Every admitted request
 //! ends in exactly one terminal event (R9) — success, empty, error or
 //! cancellation — carrying its ORIGINAL stamp and negotiated encoding
-use crate::protocol::*;
 use std::path::PathBuf;
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
+use strop_lsp::protocol::*;
 use strop_workspace::ResourceLocation;
 
 use super::queue::{WireEnv, WireJob, RETRY_DELAY};
 use super::sync;
 use super::wire::{self, is_content_modified};
 use super::{Client, SwitchSourceHeader};
-use crate::convert::hover_text;
 use async_lsp::lsp_types as lt;
+use strop_lsp::hover_text;
 
 impl Client {
     /// Admit a request against the current open state without sending
@@ -151,7 +151,7 @@ impl Client {
             path,
             line: LineIndex::new(0),
             byte_col: ByteColumn::new(0),
-            line_text: crate::FrozenLine::from(""),
+            line_text: strop_lsp::FrozenLine::from(""),
             kind: RequestKind::Format,
             rename_to: None,
             rename_files: None,
@@ -198,7 +198,7 @@ impl Client {
 }
 
 pub(super) fn request_position(
-    workspace: &crate::target::Workspace,
+    workspace: &strop_lsp::target::Workspace,
     encoding: PositionEncoding,
     input: &RequestInput,
 ) -> Result<lt::TextDocumentPositionParams, &'static str> {
@@ -207,7 +207,8 @@ pub(super) fn request_position(
         .ok_or("cannot map the document path onto a file URI")?;
     let line =
         u32::try_from(input.line.get()).map_err(|_overflow| "line is out of protocol range")?;
-    let column = crate::to_server_col_slice(input.line_text.as_slice(), input.byte_col, encoding);
+    let column =
+        strop_lsp::to_server_col_slice(input.line_text.as_slice(), input.byte_col, encoding);
     let character =
         u32::try_from(column.get()).map_err(|_overflow| "column is out of protocol range")?;
     Ok(lt::TextDocumentPositionParams {

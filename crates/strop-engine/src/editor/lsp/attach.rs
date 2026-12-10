@@ -15,7 +15,8 @@ use std::sync::{Arc, Mutex};
 use strop_core::worker::{CancelToken, WorkerId};
 use strop_lsp::languages::LayerDiagnostic;
 use strop_lsp::registry::{self, ServerSpec};
-use strop_lsp::{Client, LspEvent, ServerId};
+use strop_lsp::{LspEvent, ServerId};
+use strop_lsp_io::Client;
 use strop_workspace::Filesystem;
 
 /// A live connection produced by discovery: the client handle plus the

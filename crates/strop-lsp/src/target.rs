@@ -43,7 +43,7 @@ impl Workspace {
         }
     }
 
-    pub(crate) fn endpoint(&self) -> Option<&RemoteEndpoint> {
+    pub fn endpoint(&self) -> Option<&RemoteEndpoint> {
         match self {
             Self::Remote { endpoint, .. } => Some(endpoint),
             Self::Local { .. } => None,
@@ -63,7 +63,7 @@ impl Workspace {
     /// host. Local paths use the OS-native mapping; a remote path is
     /// percent-encoded from its native bytes so the URI names exactly
     /// those bytes on the server's own filesystem — no local probe.
-    pub(crate) fn uri(&self, path: &Path) -> Option<async_lsp::lsp_types::Url> {
+    pub fn uri(&self, path: &Path) -> Option<async_lsp::lsp_types::Url> {
         match self {
             Self::Local { .. } => {
                 async_lsp::lsp_types::Url::from_file_path(self.absolute(path)).ok()
@@ -76,7 +76,7 @@ impl Workspace {
     /// for other schemes, host-bearing file URIs or broken escapes.
     /// Remote decoding is pure percent-decoding — the analogous local
     /// path is never consulted.
-    pub(crate) fn decode(&self, uri_: &async_lsp::lsp_types::Url) -> Option<PathBuf> {
+    pub fn decode(&self, uri_: &async_lsp::lsp_types::Url) -> Option<PathBuf> {
         if uri_.scheme() != "file" || !uri_.host_str().unwrap_or_default().is_empty() {
             return None;
         }

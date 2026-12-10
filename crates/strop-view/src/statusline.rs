@@ -54,7 +54,7 @@ pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame,
     if area.width == 0 || area.height == 0 {
         return; // a 0-sized resize must not underflow (0027 §2)
     }
-    let cells = area.width as usize;
+    let cells = usize::from(area.width);
     let row = Modeline::gather(status, t);
     let spans = match row.fit(cells) {
         Some(grants) => row.spans(t, &grants),
@@ -64,7 +64,7 @@ pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame,
         }
     };
     let rect = Rect {
-        y: area.bottom() - 1,
+        y: area.bottom().saturating_sub(1),
         height: 1,
         ..area
     };
@@ -117,9 +117,13 @@ impl<'s> Modeline<'s> {
             );
         }
         if let Some(cells) = grants.get(Part::Git) {
-            let marks = usize::from(self.worktree_dirty) + usize::from(self.staged_mark);
+            let marks =
+                usize::from(self.worktree_dirty).saturating_add(usize::from(self.staged_mark));
             row.group();
-            row.push(clip_end(&self.git_context, cells - marks), muted);
+            row.push(
+                clip_end(&self.git_context, cells.saturating_sub(marks)),
+                muted,
+            );
             if self.worktree_dirty {
                 row.push("*", warning);
             }
@@ -130,7 +134,7 @@ impl<'s> Modeline<'s> {
         if let Some(cells) = grants.get(Part::Name) {
             row.group();
             if let Some(cells) = grants.get(Part::Namespace) {
-                row.push(clip_end(&self.namespace, cells - 1), muted);
+                row.push(clip_end(&self.namespace, cells.saturating_sub(1)), muted);
                 row.pad(1);
             }
             // the file-name idiom (0088 §2 "File names"), row weight:
@@ -189,7 +193,7 @@ impl<'s> Modeline<'s> {
             let used: usize = spans.iter().skip(1).map(|span| width(&span.content)).sum();
             row.group();
             row.spans.extend(spans.into_iter().skip(1));
-            row.pad(cells - used);
+            row.pad(cells.saturating_sub(used));
         }
         if let Some(badge) = self
             .services
@@ -260,7 +264,7 @@ impl<'s> Modeline<'s> {
             // the leading cells carry the safety marks: cut, never elide
             let shown: String = unicode_segmentation::UnicodeSegmentation::graphemes(chip, true)
                 .scan(0usize, |used, grapheme| {
-                    *used += width(grapheme);
+                    *used = used.saturating_add(width(grapheme));
                     (*used <= chip_cells).then_some(grapheme)
                 })
                 .collect();

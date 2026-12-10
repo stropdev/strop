@@ -1,8 +1,8 @@
 //! Symbol replies: `textDocument/documentSymbol` and `workspace/symbol`,
 //! both reply shapes, flattened into [`ProtoSymbol`] rows (0047 §1, 0063
 //! §2). A row carries the lines its declaration spans (0107 §6.1).
-use crate::protocol::*;
 use strop_core::id::LineIndex;
+use strop_lsp::protocol::*;
 use strop_workspace::ResourceLocation;
 
 use super::api::note;

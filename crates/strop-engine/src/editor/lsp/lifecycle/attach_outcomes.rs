@@ -356,7 +356,8 @@ mod tests {
     use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
     use std::time::Duration;
     use strop_core::{worker::WorkerId, Buffer};
-    use strop_lsp::{registry::ServerSpec, Client, LspEvent, Workspace};
+    use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
+    use strop_lsp_io::Client;
 
     #[test]
     fn late_ready_and_failed_events_survive_a_full_semantic_lane() {
