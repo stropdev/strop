@@ -95,6 +95,27 @@ mod tests {
         .unwrap()
     }
 
+    /// A frame step that fails (a tape failure) is the error of the call,
+    /// and the synchronized update it opened is still closed, so the
+    /// terminal is not left mid-frame when the editor then restores it.
+    #[test]
+    fn a_failed_frame_step_is_the_error_of_present_and_closes_the_update() {
+        let writes = Writes::default();
+        let mut terminal = terminal(&writes);
+        let mut sent = None;
+        let error = present(
+            &mut terminal,
+            SetCursorStyle::SteadyBlock,
+            &mut sent,
+            false,
+            |_| -> io::Result<()> { Err(io::Error::other("recording finished")) },
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "recording finished");
+        let bytes = writes.0.borrow().concat();
+        assert!(bytes.ends_with(b"\x1b[?2026l"), "the update is closed");
+    }
+
     #[test]
     fn a_full_repaint_reaches_the_terminal_with_the_cursor_hidden_until_placed() {
         let writes = Writes::default();
