@@ -402,3 +402,81 @@ mod loom_tests {
         });
     }
 }
+
+#[cfg(all(test, not(strop_loom)))]
+mod read_loop_tests {
+    use super::*;
+    use crate::editor::events::channel;
+    use std::{cell::RefCell, io::Cursor};
+
+    /// What the loop made of `messages`: its result and the acknowledgements it passed on.
+    fn run(messages: &[Client]) -> (io::Result<()>, Vec<u64>, usize) {
+        let mut wire = Vec::new();
+        for message in messages {
+            wire.extend(codec::encode(message).unwrap());
+        }
+        let (tx, rx) = channel();
+        let acks = RefCell::new(Vec::new());
+        let result = read_loop(
+            Cursor::new(wire),
+            &WireLog::off(),
+            &tx.into_requests(),
+            &Clipboard::new(),
+            |seq| acks.borrow_mut().push(seq),
+        );
+        let mut events = 0;
+        while rx.try_recv().is_ok() {
+            events += 1;
+        }
+        (result, acks.into_inner(), events)
+    }
+
+    fn resized(cols: u16, rows: u16) -> bool {
+        run(&[Client::Resize { cols, rows }]).0.is_ok()
+    }
+
+    #[test]
+    fn a_resize_is_bounded_by_zero_and_by_the_cell_count() {
+        assert!(resized(80, 24));
+        assert!(!resized(0, 24));
+        assert!(!resized(80, 0));
+        assert!(!resized(0, 0));
+        // 131072 cells is the largest grid: exactly at it passes, one more does not
+        assert!(resized(512, 256));
+        assert!(!resized(513, 256));
+        assert!(!resized(1024, 129));
+        // a product past the limit whose sum is small
+        assert!(!resized(512, 512));
+        assert!(resized(1, 1));
+        assert!(resized(65535, 2));
+        assert!(!resized(65535, 3));
+    }
+
+    #[test]
+    fn a_frame_acknowledgement_is_passed_on_unless_it_is_zero() {
+        let (result, acks, events) = run(&[
+            Client::FrameAck { seq: 1 },
+            Client::FrameAck { seq: 9 },
+            Client::Close,
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(acks, vec![1, 9]);
+        assert_eq!(events, 0);
+        let (result, acks, _) = run(&[Client::FrameAck { seq: 0 }, Client::FrameAck { seq: 5 }]);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert!(acks.is_empty());
+    }
+
+    #[test]
+    fn the_loop_ends_at_close_and_refuses_a_handshake_mid_session() {
+        let (result, _, events) = run(&[
+            Client::Resize { cols: 80, rows: 24 },
+            Client::Close,
+            Client::Resize { cols: 90, rows: 30 },
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(events, 1);
+        let (result, _, _) = run(&[Client::Hello(Hello::local(&[]))]);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+    }
+}
