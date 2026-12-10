@@ -44,7 +44,7 @@ pub(super) fn spawn(
             } else if terminating {
                 // a second request while the orderly quit is still
                 // running ends the process the default way
-                let _ = signal_hook::low_level::emulate_default_handler(signal);
+                super::best_effort(signal_hook::low_level::emulate_default_handler(signal));
                 return;
             } else {
                 // SIGTERM/SIGHUP: the orderly quit — final checkpoint,
@@ -86,7 +86,7 @@ pub(super) fn spawn_stdin(sender: StdinSink) {
                 return;
             }
             if read == 0 {
-                let _ = sender.send(None);
+                super::best_effort(sender.send(None));
                 return;
             }
         }
