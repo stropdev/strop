@@ -47,3 +47,10 @@ ropey = { version = "1", default-features = false, features = ["simd"] }
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+# The kernel's proofs (proofs/) are stated over a model in which an overflow
+# is a failure, so its release build traps on one too (#509; the workspace-wide
+# choice is #474). Every public kernel function is proved total, so this never
+# fires on a proved path: it is the net under the unproved arithmetic.
+[profile.release.package.strop-kernel]
+overflow-checks = true

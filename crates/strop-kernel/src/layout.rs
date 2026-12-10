@@ -187,4 +187,22 @@ mod tests {
         tile(30, 1, 1, &[1, 1, 1], &mut out);
         assert_eq!(out[3], Span { at: 7, len: 7 });
     }
+
+    #[test]
+    fn nothing_wraps_or_traps_on_huge_inputs() {
+        assert_eq!(minimum(usize::MAX, 2, 1), usize::MAX);
+        assert_eq!(minimum(usize::MAX, 0, 0), 0);
+        assert_eq!(total(&[usize::MAX, 1, usize::MAX]), usize::MAX);
+        assert_eq!(share(usize::MAX, usize::MAX, 3), usize::MAX / 3);
+        assert_eq!(share(5, 2, 0), 0);
+        let mut out = [Span { at: 0, len: 0 }; 3];
+        tile(
+            10,
+            usize::MAX,
+            usize::MAX,
+            &[usize::MAX, usize::MAX, 1],
+            &mut out,
+        );
+        assert!(out.iter().all(|span| span.at <= 10 && span.len <= 10));
+    }
 }

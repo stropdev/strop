@@ -2686,8 +2686,19 @@ def intervals.most (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
   then ok b
   else ok a
 
+/-- [strop_kernel::roomy]:
+    Source: 'crates/strop-kernel/src/lib.rs', lines 37:0-40:1 -/
+def roomy
+  (out_len : Std.Usize) (a : Std.Usize) (b : Std.Usize) : Result Bool := do
+  let bound ← core.num.Usize.MAX / 8#usize
+  if out_len < bound
+  then if a < bound
+       then ok (b < bound)
+       else ok false
+  else ok false
+
 /-- [strop_kernel::intervals::project]: loop body 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 53:4-64:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 56:4-67:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.project_loop.body
@@ -2722,7 +2733,7 @@ def intervals.project_loop.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::project]: loop 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 53:4-64:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 56:4-67:5
     Visibility: public -/
 @[rust_loop]
 def intervals.project_loop
@@ -2737,19 +2748,23 @@ def intervals.project_loop
     (out, k)
 
 /-- [strop_kernel::intervals::project]:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 45:0-65:1
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 45:0-68:1
     Visibility: public -/
-@[reducible]
 def intervals.project
   (ranges : Slice (Std.Usize × Std.Usize)) (start : Std.Usize)
   (old_end : Std.Usize) (new_end : Std.Usize)
   (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
   := do
-  intervals.project_loop ranges start old_end new_end out 0#usize
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len ranges
+  let b ← roomy i i1 0#usize
+  if b
+  then intervals.project_loop ranges start old_end new_end out 0#usize
+  else ok out
 
 /-- [strop_kernel::intervals::cover]: loop body 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 77:8-80:9
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 83:8-86:9
     Visibility: public -/
 @[rust_loop_body]
 def intervals.cover_loop0.body
@@ -2768,7 +2783,7 @@ def intervals.cover_loop0.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::cover]: loop 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 77:8-80:9
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 83:8-86:9
     Visibility: public -/
 @[rust_loop]
 def intervals.cover_loop0
@@ -2781,7 +2796,7 @@ def intervals.cover_loop0
     (out, k)
 
 /-- [strop_kernel::intervals::cover]: loop body 1:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 85:4-94:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 91:4-100:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.cover_loop1.body
@@ -2817,7 +2832,7 @@ def intervals.cover_loop1.body
   else ok (done (out, low, high))
 
 /-- [strop_kernel::intervals::cover]: loop 1:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 85:4-94:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 91:4-100:5
     Visibility: public -/
 @[rust_loop]
 def intervals.cover_loop1
@@ -2832,7 +2847,7 @@ def intervals.cover_loop1
     (out, k, low, high)
 
 /-- [strop_kernel::intervals::cover]: loop body 2:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 97:4-103:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 103:4-109:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.cover_loop2.body
@@ -2853,7 +2868,7 @@ def intervals.cover_loop2.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::cover]: loop 2:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 97:4-103:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 103:4-109:5
     Visibility: public -/
 @[rust_loop]
 def intervals.cover_loop2
@@ -2866,23 +2881,29 @@ def intervals.cover_loop2
     (out, k)
 
 /-- [strop_kernel::intervals::cover]:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 69:0-104:1
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 72:0-110:1
     Visibility: public -/
 def intervals.cover
   (coverage : Slice (Std.Usize × Std.Usize)) (first : Std.Usize)
   (last : Std.Usize) (out : alloc.vec.Vec (Std.Usize × Std.Usize)) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize))
   := do
-  if first >= last
-  then intervals.cover_loop0 coverage out 0#usize
-  else
-    let (out1, low, high) ←
-      intervals.cover_loop1 coverage first last out 0#usize first last
-    let out2 ← alloc.vec.Vec.push out1 (low, high)
-    intervals.cover_loop2 coverage last out2 0#usize
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len coverage
+  let b ← roomy i i1 0#usize
+  if b
+  then
+    if first >= last
+    then intervals.cover_loop0 coverage out 0#usize
+    else
+      let (out1, low, high) ←
+        intervals.cover_loop1 coverage first last out 0#usize first last
+      let out2 ← alloc.vec.Vec.push out1 (low, high)
+      intervals.cover_loop2 coverage last out2 0#usize
+  else ok out
 
 /-- [strop_kernel::intervals::uncover]: loop body 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 115:4-126:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 124:4-135:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.uncover_loop.body
@@ -2911,7 +2932,7 @@ def intervals.uncover_loop.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::uncover]: loop 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 115:4-126:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 124:4-135:5
     Visibility: public -/
 @[rust_loop]
 def intervals.uncover_loop
@@ -2925,19 +2946,23 @@ def intervals.uncover_loop
     (out, k)
 
 /-- [strop_kernel::intervals::uncover]:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 108:0-127:1
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 114:0-136:1
     Visibility: public -/
-@[reducible]
 def intervals.uncover
   (coverage : Slice (Std.Usize × Std.Usize)) (first : Std.Usize)
   (last : Std.Usize)
   (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
   := do
-  intervals.uncover_loop coverage first last out 0#usize
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len coverage
+  let b ← roomy i i1 0#usize
+  if b
+  then intervals.uncover_loop coverage first last out 0#usize
+  else ok out
 
 /-- [strop_kernel::intervals::replace_window]: loop body 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 141:4-148:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 153:4-160:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.replace_window_loop0.body
@@ -2960,7 +2985,7 @@ def intervals.replace_window_loop0.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::replace_window]: loop 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 141:4-148:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 153:4-160:5
     Visibility: public -/
 @[rust_loop]
 def intervals.replace_window_loop0
@@ -2973,7 +2998,7 @@ def intervals.replace_window_loop0
     (out, k)
 
 /-- [strop_kernel::intervals::replace_window]: loop body 1:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 150:4-153:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 162:4-165:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.replace_window_loop1.body
@@ -2995,7 +3020,7 @@ def intervals.replace_window_loop1.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::replace_window]: loop 1:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 150:4-153:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 162:4-165:5
     Visibility: public -/
 @[rust_loop]
 def intervals.replace_window_loop1
@@ -3009,7 +3034,7 @@ def intervals.replace_window_loop1
     (out, k)
 
 /-- [strop_kernel::intervals::replace_window]: loop body 2:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 155:4-162:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 167:4-174:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.replace_window_loop2.body
@@ -3032,7 +3057,7 @@ def intervals.replace_window_loop2.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::replace_window]: loop 2:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 155:4-162:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 167:4-174:5
     Visibility: public -/
 @[rust_loop]
 def intervals.replace_window_loop2
@@ -3045,7 +3070,7 @@ def intervals.replace_window_loop2
     (out, k)
 
 /-- [strop_kernel::intervals::replace_window]:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 133:0-163:1
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 142:0-175:1
     Visibility: public -/
 def intervals.replace_window
   (spans : Slice (Std.Usize × Std.Usize)) (first : Std.Usize)
@@ -3053,12 +3078,19 @@ def intervals.replace_window
   (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
   := do
-  let out1 ← intervals.replace_window_loop0 spans first out 0#usize
-  let out2 ← intervals.replace_window_loop1 spans fresh out1 0#usize
-  intervals.replace_window_loop2 spans last out2 0#usize
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len spans
+  let i2 := Slice.len fresh
+  let b ← roomy i i1 i2
+  if b
+  then
+    let out1 ← intervals.replace_window_loop0 spans first out 0#usize
+    let out2 ← intervals.replace_window_loop1 spans fresh out1 0#usize
+    intervals.replace_window_loop2 spans last out2 0#usize
+  else ok out
 
 /-- [strop_kernel::intervals::clip]: loop body 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 175:4-183:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 190:4-198:5
     Visibility: public -/
 @[rust_loop_body]
 def intervals.clip_loop.body
@@ -3083,7 +3115,7 @@ def intervals.clip_loop.body
   else ok (done out)
 
 /-- [strop_kernel::intervals::clip]: loop 0:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 175:4-183:5
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 190:4-198:5
     Visibility: public -/
 @[rust_loop]
 def intervals.clip_loop
@@ -3097,16 +3129,20 @@ def intervals.clip_loop
     (out, k)
 
 /-- [strop_kernel::intervals::clip]:
-    Source: 'crates/strop-kernel/src/intervals.rs', lines 168:0-184:1
+    Source: 'crates/strop-kernel/src/intervals.rs', lines 180:0-199:1
     Visibility: public -/
-@[reducible]
 def intervals.clip
   (spans : Slice (Std.Usize × Std.Usize)) (first : Std.Usize)
   (last : Std.Usize)
   (out : alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize)) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize × Std.Usize))
   := do
-  intervals.clip_loop spans first last out 0#usize
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len spans
+  let b ← roomy i i1 0#usize
+  if b
+  then intervals.clip_loop spans first last out 0#usize
+  else ok out
 
 /-- [strop_kernel::layout::Span]
     Source: 'crates/strop-kernel/src/layout.rs', lines 28:0-31:1
@@ -3201,8 +3237,16 @@ def layout.least (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
   then ok a
   else ok b
 
+/-- [strop_kernel::layout::times]:
+    Source: 'crates/strop-kernel/src/layout.rs', lines 42:0-47:1 -/
+def layout.times (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  let o ← lift (Usize.checked_mul a b)
+  match o with
+  | none => ok core.num.Usize.MAX
+  | some product => ok product
+
 /-- [strop_kernel::layout::minimum]:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 43:0-49:1
+    Source: 'crates/strop-kernel/src/layout.rs', lines 52:0-58:1
     Visibility: public -/
 def layout.minimum
   (tracks : Std.Usize) (unit : Std.Usize) (gap : Std.Usize) :
@@ -3211,13 +3255,13 @@ def layout.minimum
   if tracks = 0#usize
   then ok 0#usize
   else
-    let i ← tracks * unit
+    let i ← layout.times tracks unit
     let i1 ← tracks - 1#usize
-    let i2 ← i1 * gap
-    i + i2
+    let i2 ← layout.times i1 gap
+    ok (core.num.Usize.saturating_add i i2)
 
 /-- [strop_kernel::layout::total]: loop body 0:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 55:4-58:5
+    Source: 'crates/strop-kernel/src/layout.rs', lines 64:4-67:5
     Visibility: public -/
 @[rust_loop_body]
 def layout.total_loop.body
@@ -3228,13 +3272,13 @@ def layout.total_loop.body
   if k < i
   then
     let i1 ← Slice.index_usize tracks k
-    let sum1 ← sum + i1
+    let sum1 ← lift (core.num.Usize.saturating_add sum i1)
     let k1 ← k + 1#usize
     ok (cont (sum1, k1))
   else ok (done sum)
 
 /-- [strop_kernel::layout::total]: loop 0:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 55:4-58:5
+    Source: 'crates/strop-kernel/src/layout.rs', lines 64:4-67:5
     Visibility: public -/
 @[rust_loop]
 def layout.total_loop
@@ -3246,25 +3290,25 @@ def layout.total_loop
     (sum, k)
 
 /-- [strop_kernel::layout::total]:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 52:0-60:1
+    Source: 'crates/strop-kernel/src/layout.rs', lines 61:0-69:1
     Visibility: public -/
 @[reducible]
 def layout.total (tracks : Slice Std.Usize) : Result Std.Usize := do
   layout.total_loop tracks 0#usize 0#usize
 
 /-- [strop_kernel::layout::share]:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 65:0-67:1
+    Source: 'crates/strop-kernel/src/layout.rs', lines 74:0-76:1
     Visibility: public -/
 def layout.share
   (room : Std.Usize) (tracks : Std.Usize) (weight : Std.Usize) :
   Result Std.Usize
   := do
-  let i ← tracks * room
+  let i ← layout.times tracks room
   let o ← lift (Usize.checked_div i weight)
   ok (core.option.Option.unwrap_or o 0#usize)
 
 /-- [strop_kernel::layout::tile]: loop body 0:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 78:4-91:5
+    Source: 'crates/strop-kernel/src/layout.rs', lines 87:4-100:5
     Visibility: public -/
 @[rust_loop_body]
 def layout.tile_loop.body
@@ -3280,7 +3324,7 @@ def layout.tile_loop.body
     let i1 := Slice.len out
     if k < i1
     then
-      let left ← cells - «at»
+      let left ← lift (core.num.Usize.saturating_sub cells «at»)
       let i2 ← k + 1#usize
       let i3 := Slice.len tracks
       let (weight1, room1, len) ←
@@ -3290,22 +3334,22 @@ def layout.tile_loop.body
           do
           let i4 ← Slice.index_usize tracks k
           let extra ← layout.share room i4 weight
-          let room2 ← room - extra
-          let weight2 ← weight - i4
+          let room2 ← lift (core.num.Usize.saturating_sub room extra)
+          let weight2 ← lift (core.num.Usize.saturating_sub weight i4)
           let i5 ← layout.minimum i4 unit gap
-          let i6 ← i5 + extra
+          let i6 ← lift (core.num.Usize.saturating_add i5 extra)
           let len1 ← layout.least i6 left
           ok (weight2, room2, len1)
       let s ← Slice.update out k ({ «at», len } : layout.Span)
-      let i4 ← «at» + len
-      let i5 ← i4 + gap
+      let i4 ← lift (core.num.Usize.saturating_add «at» len)
+      let i5 ← lift (core.num.Usize.saturating_add i4 gap)
       let at1 ← layout.least i5 cells
       ok (cont (s, weight1, room1, at1, i2))
     else ok (done out)
   else ok (done out)
 
 /-- [strop_kernel::layout::tile]: loop 0:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 78:4-91:5
+    Source: 'crates/strop-kernel/src/layout.rs', lines 87:4-100:5
     Visibility: public -/
 @[rust_loop]
 def layout.tile_loop
@@ -3320,7 +3364,7 @@ def layout.tile_loop
     (out, weight, room, «at», k)
 
 /-- [strop_kernel::layout::tile]:
-    Source: 'crates/strop-kernel/src/layout.rs', lines 72:0-92:1
+    Source: 'crates/strop-kernel/src/layout.rs', lines 81:0-101:1
     Visibility: public -/
 def layout.tile
   (cells : Std.Usize) (unit : Std.Usize) (gap : Std.Usize)
@@ -3523,7 +3567,7 @@ def lines.close
        else ok out
 
 /-- [strop_kernel::lines::runs]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 73:4-88:5
     Visibility: public -/
 @[rust_loop_body]
 def lines.runs_loop.body
@@ -3564,7 +3608,7 @@ def lines.runs_loop.body
   else ok (done (out, old_start, i, new_start, i1))
 
 /-- [strop_kernel::lines::runs]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 70:4-85:5
+    Source: 'crates/strop-kernel/src/lines.rs', lines 73:4-88:5
     Visibility: public -/
 @[rust_loop]
 def lines.runs_loop
@@ -3580,19 +3624,25 @@ def lines.runs_loop
     (out, old_start, i, new_start, i1, k)
 
 /-- [strop_kernel::lines::runs]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 62:0-87:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 62:0-90:1
     Visibility: public -/
 def lines.runs
   (old_start : Std.Usize) (new_start : Std.Usize) (body : Slice lines.Origin)
   (out : alloc.vec.Vec lines.Region) :
   Result (alloc.vec.Vec lines.Region)
   := do
-  let (out1, i, i1, i2, i3) ←
-    lines.runs_loop body out old_start 0#usize new_start 0#usize 0#usize
-  lines.close { old := i, old_len := i1, new := i2, new_len := i3 } out1
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len body
+  let b ← roomy i i1 0#usize
+  if b
+  then
+    let (out1, i2, i3, i4, i5) ←
+      lines.runs_loop body out old_start 0#usize new_start 0#usize 0#usize
+    lines.close { old := i2, old_len := i3, new := i4, new_len := i5 } out1
+  else ok out
 
 /-- [strop_kernel::lines::sign_row]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 92:0-99:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 95:0-102:1
     Visibility: public -/
 def lines.sign_row
   (line : Std.Usize) (rows : Std.Usize) : Result Std.Usize := do
@@ -3604,7 +3654,7 @@ def lines.sign_row
   else ok last
 
 /-- [strop_kernel::lines::coherent]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 111:4-130:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.coherent_loop.body
@@ -3660,7 +3710,7 @@ def lines.coherent_loop.body
   else ok (done true)
 
 /-- [strop_kernel::lines::coherent]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 108:4-127:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 111:4-130:1
     Visibility: public -/
 @[rust_loop]
 def lines.coherent_loop
@@ -3674,14 +3724,14 @@ def lines.coherent_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::coherent]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 104:0-127:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 107:0-130:1
     Visibility: public -/
 @[reducible]
 def lines.coherent (regions : Slice lines.Region) : Result Bool := do
   lines.coherent_loop regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 130:0-136:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 133:0-139:1
     Visibility: public -/
 def lines.span
   (anchor : Std.Usize) (head : Std.Usize) :
@@ -3692,7 +3742,7 @@ def lines.span
   else ok (head, anchor)
 
 /-- [strop_kernel::lines::shift]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 139:0-146:1 -/
+    Source: 'crates/strop-kernel/src/lines.rs', lines 142:0-149:1 -/
 def lines.shift
   (line : Std.Usize) («from» : Std.Usize) («to» : Std.Usize) :
   Result (Option Std.Usize)
@@ -3705,7 +3755,7 @@ def lines.shift
        ok (some i1)
 
 /-- [strop_kernel::lines::old_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 157:4-170:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_line_loop.body
@@ -3733,7 +3783,7 @@ def lines.old_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::old_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 154:4-167:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 157:4-170:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_line_loop
@@ -3747,7 +3797,7 @@ def lines.old_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 150:0-167:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 153:0-170:1
     Visibility: public -/
 @[reducible]
 def lines.old_line
@@ -3757,7 +3807,7 @@ def lines.old_line
   lines.old_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::new_line]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 178:4-191:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.new_line_loop.body
@@ -3785,7 +3835,7 @@ def lines.new_line_loop.body
        ok (done o)
 
 /-- [strop_kernel::lines::new_line]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 175:4-188:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 178:4-191:1
     Visibility: public -/
 @[rust_loop]
 def lines.new_line_loop
@@ -3799,7 +3849,7 @@ def lines.new_line_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::new_line]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 171:0-188:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 174:0-191:1
     Visibility: public -/
 @[reducible]
 def lines.new_line
@@ -3809,7 +3859,7 @@ def lines.new_line
   lines.new_line_loop line regions 0#usize 0#usize 0#usize
 
 /-- [strop_kernel::lines::old_span]: loop body 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 202:4-220:1
     Visibility: public -/
 @[rust_loop_body]
 def lines.old_span_loop.body
@@ -3854,7 +3904,7 @@ def lines.old_span_loop.body
       ok (done (some (i3, «end»)))
 
 /-- [strop_kernel::lines::old_span]: loop 0:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 199:4-217:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 202:4-220:1
     Visibility: public -/
 @[rust_loop]
 def lines.old_span_loop
@@ -3868,7 +3918,7 @@ def lines.old_span_loop
     (old_base, new_base, k)
 
 /-- [strop_kernel::lines::old_span]:
-    Source: 'crates/strop-kernel/src/lines.rs', lines 192:0-217:1
+    Source: 'crates/strop-kernel/src/lines.rs', lines 195:0-220:1
     Visibility: public -/
 def lines.old_span
   (first : Std.Usize) (last : Std.Usize) (regions : Slice lines.Region) :
@@ -3981,7 +4031,7 @@ def rank.before (a : rank.Key) (b : rank.Key) : Result Bool := do
     else ok (a.item < b.item)
 
 /-- [strop_kernel::rank::merge]: loop body 0:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 45:4-53:5
     Visibility: public -/
 @[rust_loop_body]
 def rank.merge_loop0.body
@@ -4012,7 +4062,7 @@ def rank.merge_loop0.body
   else ok (done (out, i, j))
 
 /-- [strop_kernel::rank::merge]: loop 0:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 42:4-50:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 45:4-53:5
     Visibility: public -/
 @[rust_loop]
 def rank.merge_loop0
@@ -4025,7 +4075,7 @@ def rank.merge_loop0
     (out, i, j)
 
 /-- [strop_kernel::rank::merge]: loop body 1:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 54:4-57:5
     Visibility: public -/
 @[rust_loop_body]
 def rank.merge_loop1.body
@@ -4043,7 +4093,7 @@ def rank.merge_loop1.body
   else ok (done out)
 
 /-- [strop_kernel::rank::merge]: loop 1:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 51:4-54:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 54:4-57:5
     Visibility: public -/
 @[rust_loop]
 def rank.merge_loop1
@@ -4055,7 +4105,7 @@ def rank.merge_loop1
     (out, i)
 
 /-- [strop_kernel::rank::merge]: loop body 2:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 58:4-61:5
     Visibility: public -/
 @[rust_loop_body]
 def rank.merge_loop2.body
@@ -4073,7 +4123,7 @@ def rank.merge_loop2.body
   else ok (done out)
 
 /-- [strop_kernel::rank::merge]: loop 2:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 55:4-58:5
+    Source: 'crates/strop-kernel/src/rank.rs', lines 58:4-61:5
     Visibility: public -/
 @[rust_loop]
 def rank.merge_loop2
@@ -4085,15 +4135,22 @@ def rank.merge_loop2
     (out, j)
 
 /-- [strop_kernel::rank::merge]:
-    Source: 'crates/strop-kernel/src/rank.rs', lines 39:0-59:1
+    Source: 'crates/strop-kernel/src/rank.rs', lines 39:0-62:1
     Visibility: public -/
 def rank.merge
   (a : Slice rank.Key) (b : Slice rank.Key) (out : alloc.vec.Vec rank.Key) :
   Result (alloc.vec.Vec rank.Key)
   := do
-  let (out1, i, j) ← rank.merge_loop0 a b out 0#usize 0#usize
-  let out2 ← rank.merge_loop1 a out1 i
-  rank.merge_loop2 b out2 j
+  let i := alloc.vec.Vec.len out
+  let i1 := Slice.len a
+  let i2 := Slice.len b
+  let b1 ← roomy i i1 i2
+  if b1
+  then
+    let (out1, i3, j) ← rank.merge_loop0 a b out 0#usize 0#usize
+    let out2 ← rank.merge_loop1 a out1 i3
+    rank.merge_loop2 b out2 j
+  else ok out
 
 /-- [strop_kernel::selections::merge]: loop body 0:
     Source: 'crates/strop-kernel/src/selections.rs', lines 46:4-70:5

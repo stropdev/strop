@@ -27,3 +27,31 @@ pub mod rank;
 pub mod selections;
 pub mod tabline;
 pub mod viewport;
+
+/// Whether a function that appends to a `Vec` may run: the vector holds
+/// `out_len` items and the inputs `a` and `b`. No slice or `Vec` holds an
+/// eighth of `usize::MAX` items (a larger one is larger than the address
+/// space), so on every real input this is `true`. It exists so the proofs can
+/// say these functions never fail: under it, no length sum or push can
+/// overflow, and a refused call appends nothing.
+pub(crate) fn roomy(out_len: usize, a: usize, b: usize) -> bool {
+    let bound = usize::MAX / 8;
+    out_len < bound && a < bound && b < bound
+}
+
+#[cfg(test)]
+mod tests {
+    use super::roomy;
+
+    #[test]
+    fn the_guard_refuses_only_sizes_no_slice_can_have() {
+        assert!(roomy(0, 0, 0));
+        assert!(roomy(1 << 20, 1 << 20, 1 << 20));
+        let bound = usize::MAX / 8;
+        assert!(roomy(bound - 1, bound - 1, bound - 1));
+        assert!(!roomy(bound, 0, 0));
+        assert!(!roomy(0, bound, 0));
+        assert!(!roomy(0, 0, bound));
+        assert!(!roomy(usize::MAX, usize::MAX, usize::MAX));
+    }
+}

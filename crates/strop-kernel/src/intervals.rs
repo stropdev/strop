@@ -49,6 +49,9 @@ pub fn project(
     new_end: usize,
     out: &mut Vec<(usize, usize, usize)>,
 ) {
+    if !crate::roomy(out.len(), ranges.len(), 0) {
+        return;
+    }
     let mut k = 0;
     while k < ranges.len() {
         let range = ranges[k];
@@ -72,6 +75,9 @@ pub fn cover(
     last: usize,
     out: &mut Vec<(usize, usize)>,
 ) {
+    if !crate::roomy(out.len(), coverage.len(), 0) {
+        return;
+    }
     let mut k = 0;
     if first >= last {
         while k < coverage.len() {
@@ -111,6 +117,9 @@ pub fn uncover(
     last: usize,
     out: &mut Vec<(usize, usize, usize)>,
 ) {
+    if !crate::roomy(out.len(), coverage.len(), 0) {
+        return;
+    }
     let mut k = 0;
     while k < coverage.len() {
         let interval = coverage[k];
@@ -137,6 +146,9 @@ pub fn replace_window(
     fresh: &[(usize, usize)],
     out: &mut Vec<(usize, usize, usize)>,
 ) {
+    if !crate::roomy(out.len(), spans.len(), fresh.len()) {
+        return;
+    }
     let mut k = 0;
     while k < spans.len() {
         let span = spans[k];
@@ -171,6 +183,9 @@ pub fn clip(
     last: usize,
     out: &mut Vec<(usize, usize, usize)>,
 ) {
+    if !crate::roomy(out.len(), spans.len(), 0) {
+        return;
+    }
     let mut k = 0;
     while k < spans.len() {
         let span = spans[k];
