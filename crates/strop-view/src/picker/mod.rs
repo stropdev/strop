@@ -32,8 +32,8 @@ use super::style::Tokens;
 /// Dim the backdrop: the editor stays readable under the card (0003 §2.1
 /// live backdrop), with fg colors pulled toward the base.
 pub fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
-    for y in area.y..area.y + area.height {
-        for x in area.x..area.x + area.width {
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
             let cell = &mut frame.buffer_mut()[(x, y)];
             cell.set_fg(t.dim(cell.fg));
             if cell.bg != t.base {
@@ -46,9 +46,13 @@ pub fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
 /// `2,311` — thousands grouped so a total reads at a glance.
 pub(super) fn grouped(value: usize) -> String {
     let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    let mut out = String::with_capacity(
+        digits
+            .len()
+            .saturating_add(digits.len().checked_div(3).unwrap_or(0)),
+    );
     for (index, ch) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+        if index > 0 && digits.len().saturating_sub(index).is_multiple_of(3) {
             out.push(',');
         }
         out.push(ch);
@@ -151,7 +155,7 @@ pub(crate) fn render_picker(
     let input_h = strop_paint::geometry::picker_input_height(kind, p.replacement_visible);
     // A tiny terminal spends its last row on the active editor, not results.
     // Do not rewrite the retained viewport while it cannot be displayed.
-    if inner.height < input_h + 1 {
+    if inner.height < input_h.saturating_add(1) {
         let with = replace_mode && p.field == strop_picker::Field::Replace;
         let projected = super::field::project(
             t,
@@ -173,7 +177,7 @@ pub(crate) fn render_picker(
         let cursor = projected.cursor;
         frame.render_widget(Paragraph::new(projected.line), inner);
         if let Some(column) = cursor.filter(|column| *column < inner.width && inner.height > 0) {
-            crate::place_cursor(frame, placed, (inner.x + column, inner.y));
+            crate::place_cursor(frame, placed, (inner.x.saturating_add(column), inner.y));
         }
         return;
     }
@@ -230,7 +234,7 @@ pub(crate) fn render_picker(
     // The status row (rule 4): only when the search differs from the
     // default — a toggle, an explicit qualifier, or a root other than the
     // working directory. The engine words it; an empty row is no row.
-    let status_y = field_area.y + input_h - 1;
+    let status_y = field_area.y.saturating_add(input_h).saturating_sub(1);
     let status_area = Rect {
         y: status_y,
         height: 1,
@@ -301,11 +305,11 @@ pub(crate) fn render_picker(
     let (results, theme_detail) = match selected_theme {
         Some(id) if results.height >= 6 && results.width >= 32 => {
             let results = Rect {
-                height: results.height - 3,
+                height: results.height.saturating_sub(3),
                 ..results
             };
             let detail = Rect {
-                y: results.y + results.height,
+                y: results.y.saturating_add(results.height),
                 height: 3,
                 width: results.width.saturating_sub(1),
                 ..results
@@ -343,11 +347,16 @@ pub(crate) fn render_picker(
     }
     // thumb-only results scrollbar (rule 4): nothing when the list fits
     let row_count = p.rows.len();
-    if !results.is_empty() && row_count > results.height as usize {
-        let track_x = results.x + results.width - 1;
-        let track_h = results.height as usize;
-        let thumb = p.selected * (track_h - 1) / (row_count - 1);
-        let cell = &mut frame.buffer_mut()[(track_x, results.y + thumb as u16)];
+    let track_h = usize::from(results.height);
+    if !results.is_empty() && row_count > track_h {
+        let track_x = results.x.saturating_add(results.width).saturating_sub(1);
+        let thumb = p
+            .selected
+            .saturating_mul(track_h.saturating_sub(1))
+            .checked_div(row_count.saturating_sub(1))
+            .unwrap_or(0);
+        let thumb = u16::try_from(thumb).unwrap_or(u16::MAX);
+        let cell = &mut frame.buffer_mut()[(track_x, results.y.saturating_add(thumb))];
         cell.set_symbol("▮");
         cell.set_fg(t.muted);
     }
@@ -378,24 +387,27 @@ pub(crate) fn render_picker(
     }
     // Manual suggestions own focus without resizing the underlying card.
     if let Some(list) = &glue.suggestions {
-        let available = frame.area().bottom().saturating_sub(field_area.y + input_h);
-        let show = (list.items.len().min(6) as u16).min(available.saturating_sub(2));
+        let below = field_area.y.saturating_add(input_h);
+        let available = frame.area().bottom().saturating_sub(below);
+        let show = u16::try_from(list.items.len().min(6))
+            .unwrap_or(6)
+            .min(available.saturating_sub(2));
         let area = Rect {
             x: field_area.x,
-            y: field_area.y + input_h,
+            y: below,
             width: field_area.width.min(40),
-            height: (show + 2).min(available),
+            height: show.saturating_add(2).min(available),
         };
-        let mut lines: Vec<Line> = Vec::with_capacity(show as usize);
+        let mut lines: Vec<Line> = Vec::with_capacity(usize::from(show));
         let first = list
             .selected
-            .saturating_sub(show.saturating_sub(1) as usize);
+            .saturating_sub(usize::from(show.saturating_sub(1)));
         for (i, suggestion) in list
             .items
             .iter()
             .enumerate()
             .skip(first)
-            .take(show as usize)
+            .take(usize::from(show))
         {
             let active = i == list.selected;
             let style = if active {
@@ -430,7 +442,14 @@ pub(crate) fn render_picker(
     }
     if let Some((column, row)) = field_caret {
         if column < field_area.width && row < field_area.height {
-            crate::place_cursor(frame, placed, (field_area.x + column, field_area.y + row));
+            crate::place_cursor(
+                frame,
+                placed,
+                (
+                    field_area.x.saturating_add(column),
+                    field_area.y.saturating_add(row),
+                ),
+            );
         }
     }
 }
