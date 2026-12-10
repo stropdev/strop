@@ -18,6 +18,16 @@ pub struct Edit {
     pub kind: EditKind,
 }
 
+impl Edit {
+    /// `(start, old_end, new_end)` as the edit was applied.
+    fn extent(&self) -> (usize, usize, usize) {
+        match self.kind {
+            EditKind::Insert => (self.at, self.at, self.at + self.text.len()),
+            EditKind::Delete => (self.at, self.at + self.text.len(), self.at),
+        }
+    }
+}
+
 /// A borrowed payload location in this buffer's immutable history tree (or its
 /// current pending node). It carries no mutation authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -407,18 +417,30 @@ impl History {
 
     /// The change list (vim g;/g,): positions of the ancestor chain's
     /// committed revisions, NEWEST first. Each revision contributes its
-    /// earliest edit position — where that change began.
+    /// earliest edit position — where that change began — followed
+    /// through the edits of the newer revisions, so it names the same text
+    /// now.
     pub fn change_positions(&self) -> Vec<usize> {
-        let mut out = Vec::new();
+        let mut chain = Vec::new();
         let mut i = self.current;
         while i != 0 {
             let rev = &self.revisions[i];
+            chain.push(rev);
+            i = rev.parent;
+        }
+        let mut out = Vec::with_capacity(chain.len());
+        for (index, rev) in chain.iter().enumerate() {
             // redo ops are in apply order; the first one's position is
             // where the change starts
-            if let Some(first) = rev.redo.first() {
-                out.push(first.at);
-            }
-            i = rev.parent;
+            let Some(first) = rev.redo.first() else {
+                continue;
+            };
+            let journal: Vec<(usize, usize, usize)> = chain[..index]
+                .iter()
+                .rev()
+                .flat_map(|newer| newer.redo.iter().map(Edit::extent))
+                .collect();
+            out.push(strop_kernel::editmap::map_through_edits(first.at, &journal));
         }
         out
     }

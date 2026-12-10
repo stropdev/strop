@@ -33,8 +33,10 @@ impl LinePos {
     }
 
     /// Follow one edit's rows (before its own line numbers shift).
-    pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize) {
-        self.row = if self.row > old_end {
+    /// `opens_lines`: the edit only inserted whole lines at column 0 of
+    /// row `old_end`, so the line that was there is now below them.
+    pub(crate) fn through_edit(&mut self, old_end: usize, new_end: usize, opens_lines: bool) {
+        self.row = if self.row > old_end || (opens_lines && self.row == old_end) {
             // `row > old_end`, so the difference is at least one.
             self.row.abs_diff(old_end).saturating_add(new_end)
         } else {
@@ -335,7 +337,7 @@ impl Editor {
                 .last()
                 .filter(|record| record.document == self.current())
                 .map(|record| clamp(record.offset)),
-            '.' => self.buf().history().change_positions().last().copied(),
+            '.' => self.buf().history().change_positions().first().copied(),
             '^' => self.last_insert_pos.map(|at| clamp(at.offset(self.buf()))),
             name => self
                 .marks

@@ -215,6 +215,14 @@ impl super::Editor {
             .iter()
             .map(|change| change.edit.start_point.1 == 0)
             .collect();
+        // ... and it must have taken whole lines: it ended at the start of a
+        // line too. `0dw` takes the start of a line and leaves the rest of it.
+        let whole_lines: Vec<bool> = document
+            .buf
+            .changes()
+            .iter()
+            .map(|change| change.edit.old_end_point.1 == 0)
+            .collect();
         let ends_in_break: Vec<bool> = (0..journal.len())
             .map(|index| {
                 document
@@ -229,7 +237,12 @@ impl super::Editor {
             }
             let mut at = *position;
             for (step, &(start, old_end, new_end)) in journal.iter().enumerate() {
-                if line_starts[step] && new_end == start && start <= at && at < old_end {
+                if line_starts[step]
+                    && whole_lines[step]
+                    && new_end == start
+                    && start <= at
+                    && at < old_end
+                {
                     return false;
                 }
                 at = position_through(at, &journal[step..=step]);
@@ -240,15 +253,18 @@ impl super::Editor {
         // `gv` and `gi` remember places in the current document; their
         // lines follow inserted and deleted lines as in Vim.
         if is_current {
-            for change in document.buf.changes() {
+            for (index, change) in document.buf.changes().iter().enumerate() {
                 let (old_end, new_end) = (change.edit.old_end_point.0, change.edit.new_end_point.0);
+                let opens_lines = change.edit.start_point.1 == 0
+                    && change.edit.start_byte == change.edit.old_end_byte
+                    && ends_in_break[index];
                 for place in self
                     .last_visual
                     .iter_mut()
                     .flat_map(|last| [&mut last.anchor, &mut last.head])
                     .chain(self.last_insert_pos.iter_mut())
                 {
-                    place.through_edit(old_end, new_end);
+                    place.through_edit(old_end, new_end, opens_lines);
                 }
             }
         }
