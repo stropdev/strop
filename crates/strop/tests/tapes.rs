@@ -1,0 +1,234 @@
+//! The tape's contract (docs/specs/tape.md, #518): golden tapes recorded by the current
+//! semantic version, which this version must replay to the byte, and the refusal of any other.
+//!
+//! `tapes/NAME.script` is a headless script, `tapes/NAME.jsonl` the tape it recorded and
+//! `tapes/NAME.out` what `strop replay` prints for it (the editor's final state). After a
+//! change that raises the semantic version, or that is meant to change what a tape holds,
+//! record them again and review the diff:
+//!
+//! ```sh
+//! STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes
+//! ```
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A tape is a bug-report attachment; a golden that grows past this is recording too much.
+const MAX_TAPE_BYTES: u64 = 200 * 1024;
+
+fn directory() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/tapes")
+}
+
+fn strop(work: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_strop"))
+        .current_dir(work)
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", work.join("home"))
+        .env("XDG_CONFIG_HOME", work.join("config"))
+        .env("XDG_STATE_HOME", work.join("state"))
+        .env("TERM", "xterm-256color")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn names(extension: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(directory())
+        .unwrap()
+        .filter_map(|entry| {
+            let path = entry.unwrap().path();
+            (path.extension()? == extension)
+                .then(|| path.file_stem().unwrap().to_string_lossy().into())
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+/// Record `script` in a fixed place so the tape does not depend on who recorded it.
+fn record(work: &Path, name: &str) -> (String, String) {
+    fs::copy(
+        directory().join(format!("{name}.script")),
+        work.join("script"),
+    )
+    .unwrap();
+    let tape = work.join("tape.jsonl");
+    let _ = fs::remove_file(&tape);
+    let run = strop(
+        work,
+        &["headless", "script", "--log=tape.jsonl", "--log-content"],
+    );
+    assert!(
+        run.status.success(),
+        "{name}: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let text = fs::read_to_string(&tape).unwrap();
+    let replay = strop(work, &["replay", "tape.jsonl"]);
+    assert!(
+        replay.status.success(),
+        "{name}: {}",
+        String::from_utf8_lossy(&replay.stderr)
+    );
+    (text, String::from_utf8(replay.stdout).unwrap())
+}
+
+fn work_directory() -> PathBuf {
+    let work = std::env::temp_dir().join("strop-tape-work");
+    fs::create_dir_all(&work).unwrap();
+    work
+}
+
+fn semantic_version(tape: &str) -> u64 {
+    let (_, rest) = tape
+        .split_once("\"semantic_version\":")
+        .expect("a tape holds the seed's semantic version");
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().unwrap()
+}
+
+/// The version this build records: a fresh one-line tape.
+fn current_version() -> u64 {
+    let directory = tempfile::tempdir().unwrap();
+    let work = directory.path();
+    fs::write(work.join("script"), "buffer \"x\\n\"\nstate\n").unwrap();
+    let run = strop(
+        work,
+        &["headless", "script", "--log=tape.jsonl", "--log-content"],
+    );
+    assert!(run.status.success());
+    semantic_version(&fs::read_to_string(work.join("tape.jsonl")).unwrap())
+}
+
+#[test]
+fn bless_the_golden_tapes() {
+    if std::env::var_os("STROP_BLESS_TAPES").is_none() {
+        return;
+    }
+    for name in names("script") {
+        // A recording in one fixed directory, so a tape names no one's home.
+        let fixed = work_directory();
+        let (tape, state) = record(&fixed, &name);
+        fs::write(directory().join(format!("{name}.jsonl")), tape).unwrap();
+        fs::write(directory().join(format!("{name}.out")), state).unwrap();
+    }
+}
+
+#[test]
+fn every_script_has_a_golden_tape_and_nothing_is_left_over() {
+    let scripts = names("script");
+    assert!(scripts.len() >= 20, "the corpus is at least twenty tapes");
+    assert_eq!(
+        scripts,
+        names("jsonl"),
+        "a script and its tape come as a pair; bless them"
+    );
+    assert_eq!(
+        scripts,
+        names("out"),
+        "a script and its replay output come as a pair; bless them"
+    );
+}
+
+#[test]
+fn golden_tapes_are_small() {
+    for name in names("jsonl") {
+        let size = fs::metadata(directory().join(format!("{name}.jsonl")))
+            .unwrap()
+            .len();
+        assert!(size <= MAX_TAPE_BYTES, "{name}.jsonl is {size} bytes");
+    }
+}
+
+/// TAPE-1, TAPE-3 and TAPE-5: the current version replays every golden with every check equal,
+/// and prints the same state each time. A reducer change that moves a recorded request, call or
+/// check fails here until the semantic version is raised and the goldens are recorded again.
+#[test]
+fn golden_tapes_replay_to_the_recorded_state_twice() {
+    let work = tempfile::tempdir().unwrap();
+    for name in names("jsonl") {
+        let tape = directory().join(format!("{name}.jsonl"));
+        let want = fs::read_to_string(directory().join(format!("{name}.out"))).unwrap();
+        for round in 1..=2 {
+            let run = strop(work.path(), &["replay", tape.to_str().unwrap()]);
+            assert!(
+                run.status.success(),
+                "{name} (replay {round}): {}\nIf the reducer changed on purpose, raise SEMANTIC_VERSION \
+                 and run STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes",
+                String::from_utf8_lossy(&run.stderr)
+            );
+            assert_eq!(
+                String::from_utf8(run.stdout).unwrap(),
+                want,
+                "{name} (replay {round})"
+            );
+        }
+    }
+}
+
+/// TAPE-5: the goldens are of the version this build records. Raising the version without
+/// recording them again, or recording them with an older build, fails here and says why.
+#[test]
+fn golden_tapes_are_of_the_current_semantic_version() {
+    let current = current_version();
+    for name in names("jsonl") {
+        let tape = fs::read_to_string(directory().join(format!("{name}.jsonl"))).unwrap();
+        assert_eq!(
+            semantic_version(&tape),
+            current,
+            "{name}.jsonl is not of semantic version {current}: run \
+             STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes and review the diff"
+        );
+    }
+}
+
+/// TAPE-4: a tape of another version is refused, and the message says to record again.
+#[test]
+fn a_tape_of_another_semantic_version_is_refused() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let current = current_version();
+    for other in [current - 1, current + 1, 0] {
+        let edited = tape.replacen(
+            &format!("\"semantic_version\":{}", semantic_version(&tape)),
+            &format!("\"semantic_version\":{other}"),
+            1,
+        );
+        fs::write(work.path().join("other.jsonl"), edited).unwrap();
+        let run = strop(work.path(), &["replay", "other.jsonl"]);
+        assert!(!run.status.success(), "version {other} was replayed");
+        let message = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            message.contains(&format!("unsupported editor semantics version {other}"))
+                && message.contains(&format!("expected {current}"))
+                && message.contains("re-record"),
+            "{message}"
+        );
+    }
+}
+
+/// The corpus is a real check: a recorded key that means something else is the first
+/// difference, and the replay stops there.
+#[test]
+fn a_changed_recording_fails_the_replay() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited: String = tape
+        .lines()
+        .map(|line| {
+            if line.contains("\"kind\":\"action\"") && line.contains("\"Char\":\"a\"") {
+                line.replacen("\"Char\":\"a\"", "\"Char\":\"z\"", 1)
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    assert_ne!(edited, tape, "the tape holds the key it is meant to change");
+    fs::write(work.path().join("changed.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "changed.jsonl"]);
+    assert!(!run.status.success());
+}

@@ -10,7 +10,7 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
+use strop_bridge::{codec, wirelog::WireLog, Bye, ByeKind, Client, Hello, Server};
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -24,28 +24,18 @@ impl Transport {
 pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
-    codec::send_logged(
-        &mut output,
-        &Server::Hello {
-            protocol: PROTOCOL,
-            strop_version: env!("CARGO_PKG_VERSION").into(),
-        },
-        &log,
-    )?;
-    let reason = match codec::receive_logged(&mut input, &log)? {
-        Some(Client::Hello { protocol }) => strop_bridge::mismatch(protocol),
-        Some(Client::Bye { reason }) => return Err(invalid(reason)),
-        _ => Some("expected client Hello".into()),
+    // Each side sends its Hello first, without waiting; no capability is spoken yet (#533).
+    let local = Hello::local(&[]);
+    codec::send_logged(&mut output, &Server::Hello(local.clone()), &log)?;
+    let refusal = match codec::receive_logged(&mut input, &log)? {
+        Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer).err(),
+        Some(Client::Bye(bye)) => return Err(invalid(bye.detail)),
+        _ => Some(Bye::new(ByeKind::Failed, "expected client Hello")),
     };
-    if let Some(reason) = reason {
-        codec::send_logged(
-            &mut output,
-            &Server::Bye {
-                reason: reason.clone(),
-            },
-            &log,
-        )?;
-        return Err(invalid(reason));
+    // A side that refuses sends one Bye and stops; it does not wait for the peer's.
+    if let Some(bye) = refusal {
+        codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
+        return Err(invalid(bye.detail));
     }
     Ok(Transport(input, log))
 }
@@ -149,9 +139,9 @@ fn read_loop(
                 continue;
             }
             Client::Close => break,
-            Client::Hello { .. } | Client::Bye { .. } => {
-                return Err(invalid("unexpected handshake message during session"))
-            }
+            // The client's last message: as for the end of its output.
+            Client::Bye(_) => break,
+            Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
         };
         if input.send_blocking(event).is_err() {
             break;
@@ -229,8 +219,8 @@ impl Writer {
             )),
         }
     }
-    pub(crate) fn finish(mut self, reason: String) -> io::Result<()> {
-        self.queue(&Server::Bye { reason })?;
+    pub(crate) fn finish(mut self, bye: Bye) -> io::Result<()> {
+        self.queue(&Server::Bye(bye))?;
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -398,5 +388,83 @@ mod loom_tests {
             stopped.unwrap();
             assert_eq!(*seam::lock(&sink), [1, 2, 3]);
         });
+    }
+}
+
+#[cfg(all(test, not(strop_loom)))]
+mod read_loop_tests {
+    use super::*;
+    use crate::editor::events::channel;
+    use std::{cell::RefCell, io::Cursor};
+
+    /// What the loop made of `messages`: its result and the acknowledgements it passed on.
+    fn run(messages: &[Client]) -> (io::Result<()>, Vec<u64>, usize) {
+        let mut wire = Vec::new();
+        for message in messages {
+            wire.extend(codec::encode(message).unwrap());
+        }
+        let (tx, rx) = channel();
+        let acks = RefCell::new(Vec::new());
+        let result = read_loop(
+            Cursor::new(wire),
+            &WireLog::off(),
+            &tx.into_requests(),
+            &Clipboard::new(),
+            |seq| acks.borrow_mut().push(seq),
+        );
+        let mut events = 0;
+        while rx.try_recv().is_ok() {
+            events += 1;
+        }
+        (result, acks.into_inner(), events)
+    }
+
+    fn resized(cols: u16, rows: u16) -> bool {
+        run(&[Client::Resize { cols, rows }]).0.is_ok()
+    }
+
+    #[test]
+    fn a_resize_is_bounded_by_zero_and_by_the_cell_count() {
+        assert!(resized(80, 24));
+        assert!(!resized(0, 24));
+        assert!(!resized(80, 0));
+        assert!(!resized(0, 0));
+        // 131072 cells is the largest grid: exactly at it passes, one more does not
+        assert!(resized(512, 256));
+        assert!(!resized(513, 256));
+        assert!(!resized(1024, 129));
+        // a product past the limit whose sum is small
+        assert!(!resized(512, 512));
+        assert!(resized(1, 1));
+        assert!(resized(65535, 2));
+        assert!(!resized(65535, 3));
+    }
+
+    #[test]
+    fn a_frame_acknowledgement_is_passed_on_unless_it_is_zero() {
+        let (result, acks, events) = run(&[
+            Client::FrameAck { seq: 1 },
+            Client::FrameAck { seq: 9 },
+            Client::Close,
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(acks, vec![1, 9]);
+        assert_eq!(events, 0);
+        let (result, acks, _) = run(&[Client::FrameAck { seq: 0 }, Client::FrameAck { seq: 5 }]);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert!(acks.is_empty());
+    }
+
+    #[test]
+    fn the_loop_ends_at_close_and_refuses_a_handshake_mid_session() {
+        let (result, _, events) = run(&[
+            Client::Resize { cols: 80, rows: 24 },
+            Client::Close,
+            Client::Resize { cols: 90, rows: 30 },
+        ]);
+        assert!(result.is_ok());
+        assert_eq!(events, 1);
+        let (result, _, _) = run(&[Client::Hello { protocol: PROTOCOL }]);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
     }
 }

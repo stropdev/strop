@@ -1,0 +1,7 @@
+buffer "a long line of text that wraps when the screen is small\nshort\n"
+resize 40 10
+resize 30 6
+frame
+resize 60 12
+frame
+state
