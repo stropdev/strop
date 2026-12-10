@@ -138,9 +138,10 @@ impl Editor {
         }
     }
 
-    /// Hints against open state: dirty documents gain external-change
-    /// state (never clobbered), clean documents reload through the
-    /// guarded job, Directory buffers reobserve, Git signs refresh
+    /// Hints against open state: every named document is observed by the
+    /// guarded job. A clean one reloads; a dirty one gains external-change
+    /// state only if the observation differs from its baseline (never
+    /// clobbered, and the echo of its own `:w` is no change, #571); Directory buffers reobserve, Git signs refresh
     /// lazily and the search baseline invalidates the hinted subtrees.
     ///
     /// No filesystem call runs here (plan 0108 H7): a drain can carry
@@ -237,8 +238,11 @@ impl Editor {
             picker_paths.push(relative);
         }
         let directories = listings;
+        // A dirty buffer is observed like a clean one: the hint may be the
+        // echo of this editor's own `:w` (#571), which only the fresh
+        // observation can tell from an outside change.
         for id in dirty {
-            self.notify_mark_external(id);
+            self.request_notify_reload(id);
         }
         for id in reload {
             self.request_notify_reload(id);
@@ -313,9 +317,10 @@ impl Editor {
             }
             if matches!(self.doc(id).source, DocumentSource::Directory(_)) {
                 let _ = self.start_directory_task(id, DirectoryTask::Reload, None);
-            } else if self.doc(id).buf.is_dirty() {
-                self.notify_mark_external(id);
             } else {
+                // A dirty buffer is observed too: the hint may be the
+                // echo of this editor's own `:w` (#571), which only the
+                // fresh observation can tell from an outside change.
                 self.request_notify_reload(id);
             }
         }
@@ -349,7 +354,7 @@ impl Editor {
         let Some(document_ref) = self.docs.get(document) else {
             return;
         };
-        if document_ref.buf.is_dirty() || !matches!(document_ref.source, DocumentSource::File) {
+        if !matches!(document_ref.source, DocumentSource::File) {
             return;
         }
         let Some(path) = document_ref.buf.path.clone().or_else(|| {
@@ -419,11 +424,19 @@ impl Editor {
             return; // the binding moved on (save-as, operation receipt)
         }
         if document.buf.revision() != key.revision || document.buf.is_dirty() {
-            // Edits landed while the job was in flight: the snapshot is
-            // stale and never publishes. A dirty buffer takes
-            // external-change state instead.
+            // Edits landed (or were already there): the snapshot never
+            // publishes. A dirty buffer takes external-change state
+            // unless the observation is the baseline itself, which is the
+            // echo of this editor's own write (#571).
             if document.buf.is_dirty() {
-                self.notify_mark_external(key.document);
+                let own_write = matches!(
+                    &completion.outcome,
+                    Outcome::Success(Some(opened))
+                        if opened.document.buf.disk_stamp() == document.buf.disk_stamp()
+                );
+                if !own_write {
+                    self.notify_mark_external(key.document);
+                }
             }
             return;
         }
