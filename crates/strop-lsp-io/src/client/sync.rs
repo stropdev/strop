@@ -12,7 +12,7 @@ use strop_core::id::{BufferRevision, DocumentId};
 
 use super::queue::{Admission, WireEnv, WireJob};
 use super::Client;
-use crate::protocol::*;
+use strop_lsp::protocol::*;
 
 #[derive(Default)]
 pub(super) struct SyncState {

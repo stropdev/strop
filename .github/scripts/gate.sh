@@ -46,13 +46,13 @@ for lane in "$@"; do
             ;;
         loom)
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"
-            found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-server --features strop-engine/test-support loom -- --list \
+            found=$(cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-lsp-io -p strop-server --features strop-engine/test-support loom -- --list \
                 | grep -c ': test$' || true)
             if [ "$found" -ne "$LOOM_TESTS" ]; then
                 echo "Loom lane matched $found tests, expected $LOOM_TESTS" >&2
                 exit 1
             fi
-            cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-server --features strop-engine/test-support loom
+            cargo test --locked -p strop-core -p strop-engine -p strop-lsp -p strop-lsp-io -p strop-server --features strop-engine/test-support loom
             ;;
         *)
             echo "unknown gate lane: $lane" >&2

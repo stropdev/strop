@@ -53,10 +53,10 @@ use async_lsp::lsp_types::notification::{
 use async_lsp::ServerSocket;
 use ropey::Rope;
 
-use crate::caps::ServerCaps;
-use crate::protocol::{LspEvent, PendingRequest, ServerId, WireVersion};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+use strop_lsp::caps::ServerCaps;
+use strop_lsp::protocol::{LspEvent, PendingRequest, ServerId, WireVersion};
 
 /// Bound on admitted-but-unsent wire jobs (AR06). One job per admitted
 /// lifecycle step; coalescing keeps ordinary typing far below this.
@@ -95,7 +95,7 @@ pub(crate) enum WireJob {
     },
     Request(PendingRequest),
     /// A small barrier only; bounded completion tasks own their captured input.
-    Completion(crate::RequestStamp),
+    Completion(strop_lsp::RequestStamp),
     /// `workspace/didRenameFiles` — the rename happened (notification).
     DidRenameFiles {
         files: Vec<(std::path::PathBuf, std::path::PathBuf)>,
@@ -332,7 +332,7 @@ pub(crate) struct WireEnv {
     pub(crate) caps: ServerCaps,
     /// Where the server runs: URI mapping and failure labels are
     /// target-aware (local root or remote endpoint+root).
-    pub(crate) workspace: crate::target::Workspace,
+    pub(crate) workspace: strop_lsp::target::Workspace,
     pub(crate) sync: Arc<Mutex<super::sync::SyncState>>,
     /// Set by `Client::shutdown`: an exit after this is not a crash.
     pub(crate) quitting: Arc<AtomicBool>,
@@ -402,7 +402,7 @@ pub(super) struct WireControl {
     shared: SharedArc,
 }
 impl WireControl {
-    pub(crate) fn cancel_completion(&self, stamp: crate::RequestStamp) {
+    pub(crate) fn cancel_completion(&self, stamp: strop_lsp::RequestStamp) {
         let mut state = lock_state(&self.shared);
         if let Some(index) = state
             .jobs
@@ -429,15 +429,15 @@ impl WireTx {
     /// or retained request is created when this admission is refused.
     pub(super) fn admit_completion<T>(
         &self,
-        stamp: crate::RequestStamp,
-        register: impl FnOnce() -> Result<T, crate::RequestRefusal>,
-    ) -> Result<T, crate::RequestRefusal> {
+        stamp: strop_lsp::RequestStamp,
+        register: impl FnOnce() -> Result<T, strop_lsp::RequestRefusal>,
+    ) -> Result<T, strop_lsp::RequestRefusal> {
         let mut state = lock_state(&self.shared);
         if !state.accepting {
-            return Err(crate::RequestRefusal::NotReady);
+            return Err(strop_lsp::RequestRefusal::NotReady);
         }
         if state.jobs.len() >= MAX_QUEUED_JOBS {
-            return Err(crate::RequestRefusal::Overloaded);
+            return Err(strop_lsp::RequestRefusal::Overloaded);
         }
         let registered = register()?;
         state.jobs.push_back(WireJob::Completion(stamp));

@@ -1,15 +1,14 @@
-//! strop-lsp: the LSP client. async-lsp transport (0009 §2.1), tokio on
-//! its own thread per client, the editor sees a channel of typed events — never an
-//! async type, never an await in the input path (0001 §5.6).
+//! strop-lsp: the LSP protocol model: typed events and requests, server
+//! capabilities, the registry, positions and completion decoding. The process
+//! and transport are `strop-lsp-io` (0009 §2.1, 0001 §5.6).
 #![deny(unreachable_pub)]
 
 pub mod completion;
 pub mod languages;
 pub mod target;
 
-mod caps;
-mod client;
-mod convert;
+pub mod caps;
+pub mod convert;
 mod frozen_line;
 pub use frozen_line::{to_byte_col_slice, to_server_col_slice, FrozenLine};
 mod positions;
@@ -18,10 +17,6 @@ pub mod protocol;
 pub mod registry;
 
 pub use caps::ServerCaps;
-pub use client::{
-    structure_tokens, Client, SpawnError, DECODE_BYTES_PER_TOKEN, MAX_DECODE_BYTES,
-    MAX_DECODE_TOKENS,
-};
 pub use protocol::*;
 pub use target::Workspace;
 #[cfg(test)]

@@ -1,0 +1,40 @@
+[package]
+name = "strop-lsp-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "strop lsp edge: the language-server process, wire queue and async-lsp transport"
+
+[dependencies]
+strop-core = { path = "../strop-core" }
+strop-lsp = { path = "../strop-lsp" }
+strop-workspace = { path = "../strop-workspace" }
+strop-trace = { path = "../strop-trace" }
+async-lsp = "0.2"
+tokio = { version = "1", features = ["rt", "io-util", "time", "sync", "process"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+parking_lot = "0.12"
+ropey.workspace = true
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
+
+# 0057 VF11: Loom-instrumented campaigns over the REAL bounded wire
+# queue (client/queue.rs). Runs as `RUSTFLAGS="--cfg strop_loom" cargo test
+# -p strop-lsp-io loom` — the dependency and the seam exist only under
+# cfg(strop_loom), never in release artifacts.
+[target.'cfg(strop_loom)'.dependencies]
+loom = "0.7"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "services"

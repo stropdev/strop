@@ -27,7 +27,7 @@ impl Severity {
     }
 
     /// Gutter/picker letter.
-    pub(crate) const fn char(self) -> char {
+    pub const fn char(self) -> char {
         match self {
             Self::Error => 'E',
             Self::Warning => 'W',
@@ -53,7 +53,7 @@ impl WireVersion {
     pub const fn get(self) -> i32 {
         self.0
     }
-    pub(crate) fn next(self) -> Option<Self> {
+    pub fn next(self) -> Option<Self> {
         self.0.checked_add(1).map(Self)
     }
 }
@@ -123,7 +123,7 @@ impl ServerId {
     pub const fn get(self) -> u64 {
         self.0
     }
-    pub(crate) fn allocate() -> Self {
+    pub fn allocate() -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         match NEXT.fetch_update(
             std::sync::atomic::Ordering::Relaxed,
@@ -164,20 +164,12 @@ pub enum PositionEncoding {
 
 #[cfg(test)]
 /// Byte column → server column for one line's text.
-pub(crate) fn to_server_col(
-    line: &str,
-    byte_col: ByteColumn,
-    enc: PositionEncoding,
-) -> ServerColumn {
+pub fn to_server_col(line: &str, byte_col: ByteColumn, enc: PositionEncoding) -> ServerColumn {
     crate::to_server_col_slice(line.into(), byte_col, enc)
 }
 
 /// Server column → byte column for one line's text.
-pub(crate) fn to_byte_col(
-    line: &str,
-    server_col: ServerColumn,
-    enc: PositionEncoding,
-) -> ByteColumn {
+pub fn to_byte_col(line: &str, server_col: ServerColumn, enc: PositionEncoding) -> ByteColumn {
     crate::to_byte_col_slice(line.into(), server_col, enc)
 }
 

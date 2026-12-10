@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use strop_core::id::LineIndex;
 
 use super::queue::WireEnv;
-use crate::protocol::{
+use strop_lsp::protocol::{
     LocKind, LspEvent, ReplyContext, ServerColumn, ServerEdit, ServerLocation, ServerPosition,
     WireVersion,
 };
@@ -140,7 +140,7 @@ pub(super) fn workspace_edits(
 /// paths — the analogous local path is never considered.
 pub(super) fn to_server_location(
     l: lt::Location,
-    workspace: &crate::target::Workspace,
+    workspace: &strop_lsp::target::Workspace,
 ) -> Result<ServerLocation, String> {
     match workspace.decode(&l.uri) {
         Some(path) => Ok(ServerLocation {
@@ -159,7 +159,7 @@ pub(super) fn to_server_location(
 
 fn locations(
     items: Vec<lt::Location>,
-    workspace: &crate::target::Workspace,
+    workspace: &strop_lsp::target::Workspace,
 ) -> (Vec<ServerLocation>, usize) {
     let mut dropped = 0;
     let items = items

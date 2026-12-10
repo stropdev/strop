@@ -25,7 +25,7 @@ use super::frame_limits::BoundedFrames;
 use super::outbound::{FramedWriter, Outbound};
 use super::spawn::ClientState;
 use super::trace_io::{Direction, Observed};
-use crate::protocol::{LspEvent, ServerId};
+use strop_lsp::protocol::{LspEvent, ServerId};
 
 /// Grace for the server to follow its stdin EOF out before it is killed.
 const EXIT_GRACE: Duration = Duration::from_secs(3);

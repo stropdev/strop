@@ -1,11 +1,6 @@
 use super::registry::{stopped_outcome, Control, Disposition, Reservation};
 use super::CompletionClient;
 use crate::client::outbound::Method;
-use crate::completion::{
-    CompletionCall, CompletionDecodeError, CompletionFilter, CompletionItem, CompletionResult,
-    CompletionTrigger, PendingCompletion,
-};
-use crate::{RequestStamp, ServerColumn};
 use async_lsp::lsp_types as lt;
 use serde_json::Value;
 use std::future::{poll_fn, Future};
@@ -14,6 +9,11 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 use strop_core::worker::{CancelReason, FailureKind, Outcome};
+use strop_lsp::completion::{
+    CompletionCall, CompletionDecodeError, CompletionFilter, CompletionItem, CompletionResult,
+    CompletionTrigger, PendingCompletion,
+};
+use strop_lsp::{RequestStamp, ServerColumn};
 use tokio::sync::oneshot;
 use tokio::time::Sleep;
 
@@ -162,7 +162,7 @@ pub(super) async fn request(
                             encoding,
                         )
                         .and_then(|filter| {
-                            crate::completion::decode_list(value, &filter, || {
+                            strop_lsp::completion::decode_list(value, &filter, || {
                                 if tokio::time::Instant::now() >= deadline.deadline() {
                                     control.expire();
                                 }
@@ -197,7 +197,7 @@ pub(super) async fn request(
                     if let Some(stopped) = stopped_outcome(control.disposition()) {
                         stopped
                     } else {
-                        match crate::completion::decode_resolved(value, item) {
+                        match strop_lsp::completion::decode_resolved(value, item) {
                             Ok(item) => Outcome::Success(CompletionResult::Resolved(item)),
                             Err(error) => Outcome::failed(FailureKind::Protocol, error.to_string()),
                         }

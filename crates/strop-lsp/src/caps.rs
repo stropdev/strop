@@ -17,7 +17,7 @@ mod tests;
 pub struct ServerCaps(Arc<Mutex<Option<ServerCapabilities>>>);
 
 impl ServerCaps {
-    pub(crate) fn set(&self, caps: ServerCapabilities) {
+    pub fn set(&self, caps: ServerCapabilities) {
         let Ok(mut guard) = self.0.lock() else { return };
         *guard = Some(caps);
     }
@@ -34,7 +34,7 @@ impl ServerCaps {
     pub fn hover(&self) -> bool {
         self.flag(|c| enabled(&c.hover_provider))
     }
-    pub(crate) fn goto_definition(&self) -> bool {
+    pub fn goto_definition(&self) -> bool {
         self.flag(|c| enabled(&c.definition_provider))
     }
     pub fn references(&self) -> bool {
@@ -43,7 +43,7 @@ impl ServerCaps {
     pub fn implementation(&self) -> bool {
         self.flag(|c| enabled(&c.implementation_provider))
     }
-    pub(crate) fn type_definition(&self) -> bool {
+    pub fn type_definition(&self) -> bool {
         self.flag(|c| enabled(&c.type_definition_provider))
     }
     pub fn declaration(&self) -> bool {
@@ -71,7 +71,7 @@ impl ServerCaps {
     pub fn rename(&self) -> bool {
         self.flag(|c| enabled(&c.rename_provider))
     }
-    pub(crate) fn code_action(&self) -> bool {
+    pub fn code_action(&self) -> bool {
         self.flag(|c| enabled(&c.code_action_provider))
     }
 
@@ -117,7 +117,7 @@ impl ServerCaps {
     /// Does the negotiated capability set admit this request kind?
     /// Unknown capabilities (pre-initialize) count as no — requests
     /// never race server startup.
-    pub(crate) fn supports(&self, kind: crate::protocol::RequestKind) -> bool {
+    pub fn supports(&self, kind: crate::protocol::RequestKind) -> bool {
         use crate::protocol::{LocKind, RequestKind};
         match kind {
             RequestKind::Hover => self.hover(),

@@ -35,7 +35,7 @@ pub struct LspServer {
     pub target: Filesystem,
     /// None for replayed servers: identity and replies come from the
     /// injected record/event stream — never a fake client.
-    pub client: Option<strop_lsp::Client>,
+    pub client: Option<strop_lsp_io::Client>,
     pub rx: Receiver<LspEvent>,
     pub ready: bool,
 }
