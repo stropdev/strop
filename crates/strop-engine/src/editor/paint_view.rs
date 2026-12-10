@@ -12,6 +12,7 @@ mod cmdline;
 mod echo;
 mod focus;
 mod keycards;
+mod marks;
 mod panes;
 mod picker;
 mod status;

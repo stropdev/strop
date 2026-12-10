@@ -81,17 +81,64 @@ fn extra_selections(editor: &Editor, view: &PaneView) -> Vec<strop_core::Range> 
 /// The cursor line's end-of-line diagnostic (scoped to the one line —
 /// you see what the dot means without leaving the buffer). The painter
 /// clips at the row's real width with an ellipsis (0068 B1).
-pub(super) fn cursor_note(
-    editor: &Editor,
-    t: &Tokens,
-    view: &PaneView,
-    line: usize,
-) -> Option<(String, Style)> {
-    let (severity, message) = editor.diag_message_at(view.doc, line + 1)?;
+pub(super) fn cursor_note(t: &Tokens, view: &PaneView, line: usize) -> Option<(String, Style)> {
+    let (severity, message) = view.marks.message(view.doc, line + 1)?;
     Some((
         format!("  ▍ {}", message.replace('\n', " · ")),
         Style::default()
             .fg(t.dim(t.severity(severity)))
             .add_modifier(Modifier::ITALIC),
     ))
+}
+
+#[cfg(test)]
+mod value_tests {
+    //! The cursor-line note from a hand-built `LineMarks`: no `Editor`.
+    use strop_core::id::{DisplayColumn, DocumentId};
+    use strop_paint::hunks::Sign;
+    use strop_paint::marks::LineMarks;
+    use strop_paint::rows::diagnostics::DiagnosticSeverity;
+
+    use super::*;
+    use crate::tokens;
+
+    struct OneError;
+
+    impl LineMarks for OneError {
+        fn severity(&self, _: DocumentId, line: usize) -> Option<DiagnosticSeverity> {
+            (line == 3).then_some(DiagnosticSeverity::Error)
+        }
+        fn message(&self, _: DocumentId, line: usize) -> Option<(DiagnosticSeverity, &str)> {
+            (line == 3).then_some((DiagnosticSeverity::Error, "expected `;`\nhere"))
+        }
+        fn sign(&self, _: DocumentId, _: usize) -> Option<Sign> {
+            None
+        }
+        fn staged(&self, _: DocumentId, _: usize) -> bool {
+            false
+        }
+    }
+
+    fn pane(marks: &dyn LineMarks) -> PaneView<'_> {
+        PaneView {
+            doc: strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
+                .try_insert(())
+                .unwrap(),
+            cursor: 0,
+            view_top: 0,
+            hscroll: DisplayColumn::new(0),
+            overlays: true,
+            terminal: None,
+            marks,
+        }
+    }
+
+    #[test]
+    fn the_note_joins_the_message_lines_and_only_shows_on_its_line() {
+        let marks = OneError;
+        let view = pane(&marks);
+        let (text, _) = cursor_note(&tokens(), &view, 2).unwrap();
+        assert_eq!(text, "  ▍ expected `;` · here");
+        assert!(cursor_note(&tokens(), &view, 0).is_none());
+    }
 }

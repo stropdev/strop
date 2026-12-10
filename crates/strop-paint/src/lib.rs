@@ -8,6 +8,7 @@ pub mod analysis;
 pub mod geometry;
 pub mod git;
 pub mod hunks;
+pub mod marks;
 pub mod pane;
 pub mod picker;
 pub mod prepared;

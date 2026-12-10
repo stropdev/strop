@@ -212,6 +212,7 @@ mod value_tests {
             title: None,
             lines,
             signs: signs.map(|signs| signs as &dyn SignLines),
+            marks: &strop_paint::marks::NoMarks,
             terminal: None,
             terminal_input: false,
         };
@@ -222,6 +223,7 @@ mod value_tests {
             hscroll: DisplayColumn::new(0),
             overlays: true,
             terminal: None,
+            marks: &strop_paint::marks::NoMarks,
         };
         let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
         terminal
