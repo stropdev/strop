@@ -52,7 +52,7 @@ mod batch;
 mod service;
 mod spine;
 mod traces;
-use batch::{gen_batch_stream, run_batch_stream, BatchOp};
+use batch::{gen_batch_stream, multi_replacement_batches, run_batch_stream, BatchOp};
 use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
@@ -298,7 +298,7 @@ pub fn replay(recipe: &str) {
         "batch" => {
             let ops: Vec<BatchOp> =
                 serde_json::from_value(value["ops"].clone()).expect("witness batch ops");
-            if let Some(message) = run_batch_stream(&ops) {
+            if let Some(message) = run_batch_stream(seed, &ops) {
                 panic!("replay seed {seed}: {message}");
             }
         }
@@ -337,8 +337,8 @@ fn land(
 fn batch_oracle_generated_streams_match_the_contract() {
     for seed in [1u64, 7, 42, 1337, 99991] {
         let ops = gen_batch_stream(seed, 120);
-        if let Some(message) = run_batch_stream(&ops) {
-            let minimal = shrink(&ops, &run_batch_stream);
+        if let Some(message) = run_batch_stream(seed, &ops) {
+            let minimal = shrink(&ops, &|ops: &[BatchOp]| run_batch_stream(seed, ops));
             panic!(
                 "batch oracle diverged (seed {seed}): {message}\n\
                  minimal ops: {minimal:?}\n\
@@ -379,6 +379,21 @@ fn the_service_runner_reports_a_model_that_is_wrong() {
             "seed {seed}: a skewed model went unnoticed"
         );
     }
+}
+
+/// The generator reaches what the batch rows are about: a stream the oracle runs holds many
+/// batches with two or more effective replacements (it held ten in 77 accepted before, because
+/// most anchors were unordered or mid-character), and the runner reports divergences.
+#[test]
+fn the_batch_generator_reaches_multi_replacement_batches() {
+    let multi: usize = [1u64, 7, 42, 1337, 99991]
+        .iter()
+        .map(|&seed| multi_replacement_batches(seed, &gen_batch_stream(seed, 120)))
+        .sum();
+    assert!(
+        multi >= 60,
+        "only {multi} multi-replacement batches in 600 steps"
+    );
 }
 
 #[test]

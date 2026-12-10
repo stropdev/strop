@@ -193,12 +193,26 @@ pub(super) fn gen_batch_stream(seed: u64, steps: usize) -> Vec<BatchOp> {
     let mut groups = UndoGroups::default();
     let mut ops = Vec::new();
     while ops.len() < steps {
-        let count = rng.below(3) + 1;
+        let count = rng.below(4) + 1;
         let overlap = rng.below(100) < 20;
         let mut anchors: Vec<(usize, usize)> = Vec::new();
         let mut snippets = Vec::new();
+        // Most batches are well formed: sorted, disjoint ranges on character boundaries, so that
+        // two or more effective replacements are accepted and reach the apply path. The rest
+        // keep the refusals (unordered, overlapping, off-bounds, mid-character) in play.
+        let well_formed = !overlap && rng.below(100) < 70;
+        let mut cuts: Vec<usize> = (0..=text.len()).filter(|at| boundary(&text, *at)).collect();
+        let mut picked = Vec::new();
+        if well_formed {
+            while picked.len() < 2 * count && !cuts.is_empty() {
+                picked.push(cuts.remove(rng.below(cuts.len())));
+            }
+            picked.sort_unstable();
+        }
         for index in 0..count {
-            let (start, end) = if overlap && index > 0 {
+            let (start, end) = if well_formed && picked.len() >= 2 * (index + 1) {
+                (picked[2 * index], picked[2 * index + 1])
+            } else if overlap && index > 0 {
                 let start = anchors[0].0;
                 (start, (start + 1 + rng.below(2)).min(text.len() + 1))
             } else {
@@ -239,18 +253,43 @@ pub(super) fn gen_batch_stream(seed: u64, steps: usize) -> Vec<BatchOp> {
     ops
 }
 
-pub(super) fn run_batch_stream(ops: &[BatchOp]) -> Option<String> {
-    let start = TEXTS[0];
+pub(super) fn run_batch_stream(seed: u64, ops: &[BatchOp]) -> Option<String> {
+    // the text the generator planned its anchors for
+    let start = TEXTS[(seed % TEXTS.len() as u64) as usize];
     let mut text = start.to_string();
     let mut revision = 0u64;
     let mut groups = UndoGroups::default();
     let mut buffer = Buffer::from_text(start);
     for (index, op) in ops.iter().enumerate() {
-        step_batch(op, &mut text, &mut revision, &mut groups, Some(&mut buffer))
-            .err()
-            .map(|message| format!("op {index} {op:?}: {message}"))
-            .map(Some)
-            .unwrap_or(None)?;
+        if let Err(message) =
+            step_batch(op, &mut text, &mut revision, &mut groups, Some(&mut buffer))
+        {
+            return Some(format!("op {index} {op:?}: {message}"));
+        }
     }
     None
+}
+
+/// How many batches of the stream the model accepts with two or more effective replacements:
+/// the cases `EDIT-6`, `EDIT-7` and `EDIT-8` are about.
+pub(super) fn multi_replacement_batches(seed: u64, ops: &[BatchOp]) -> usize {
+    let mut text = TEXTS[(seed % TEXTS.len() as u64) as usize].to_string();
+    let mut revision = 0u64;
+    let mut groups = UndoGroups::default();
+    let mut multi = 0;
+    for op in ops {
+        if let BatchOp::Batch {
+            base,
+            anchors,
+            snippets,
+            ..
+        } = op
+        {
+            let edits = resolve(anchors, snippets);
+            let accepted = expect_batch(&text, revision, base.concrete(revision), &edits, false);
+            multi += usize::from(accepted.is_ok_and(|prediction| prediction.entries.len() >= 2));
+        }
+        step_batch(op, &mut text, &mut revision, &mut groups, None).expect("the model steps");
+    }
+    multi
 }
