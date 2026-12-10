@@ -240,7 +240,7 @@ fn block(
 
 /// % — matching pair. On a bracket: its mate. Else: first bracket on the
 /// line right of cursor, then its mate (vim semantics).
-pub fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
+pub(crate) fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
     let end = buf.line_end(buf.line_of(pos));
     let from = (pos..end).find(|&at| super::pairs::delimiter_pair(buf.byte(at)).is_some())?;
     super::pairs::matching_delimiter_at(buf, from, || false)
@@ -320,6 +320,27 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
     let line = buf.line_of(pos);
     let start = buf.line_start(line);
     let end = buf.line_end(line);
+    if pos < end && buf.byte(pos) == q {
+        // On a quote it is not known whether it opens or closes a pair:
+        // pair the quotes from the line's start, as Vim does, and take the
+        // pair the cursor is in (a close quote escaped by a backslash does
+        // not close).
+        let next = |from: usize, escaped: bool| {
+            (from..end).find(|&i| {
+                buf.byte(i) == q
+                    && !(escaped && i > start && buf.byte(i.saturating_sub(1)) == b'\\')
+            })
+        };
+        let mut from = start;
+        loop {
+            let open = next(from, false).filter(|&open| open <= pos)?;
+            let close = next(open.saturating_add(1), true)?;
+            if pos <= close {
+                return Some((open, close));
+            }
+            from = close.saturating_add(1);
+        }
+    }
     let open = (start..=pos.min(end)).rev().find(|&i| buf.byte(i) == q);
     let open = match open {
         Some(o) => o,

@@ -7,7 +7,8 @@ mod context;
 
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Load, Outcome};
-use strop_git::{Hunk, Sign};
+use strop_git::Hunk;
+use strop_paint::hunks::Sign;
 
 use crate::files::FileTarget;
 
@@ -152,7 +153,7 @@ impl Editor {
                             )
                         }
                     };
-                    match strop_git::remote::gutter(
+                    match strop_git_io::remote::gutter(
                         &endpoint,
                         &workdir,
                         head_sha.as_deref(),
@@ -244,13 +245,15 @@ impl Editor {
     /// their gutter signs — the scrollbar's Git overview source
     /// (0064 §1). Empty when no diff is live.
     pub fn sign_lines(&self) -> impl Iterator<Item = (usize, Sign)> + '_ {
-        self.hunks().sign_lines()
+        self.hunks()
+            .sign_lines()
+            .map(|(line, sign)| (line, paint_sign(sign)))
     }
 
     /// Gutter sign for a 1-based buffer line: add, change, or deletion
     /// after (0001 pillar 3.1). Always on a reachable row (#240).
     pub fn sign_at(&self, line_1based: usize) -> Option<Sign> {
-        self.hunks().sign(line_1based)
+        self.hunks().sign(line_1based).map(paint_sign)
     }
 
     /// Staged sign (HEAD↔index edge, 0014 wave 4): the line sits inside
@@ -658,3 +661,12 @@ impl Editor {
 
 #[cfg(test)]
 mod tests;
+
+/// The git sign as the paint model spells it.
+pub(crate) fn paint_sign(sign: strop_git::Sign) -> Sign {
+    match sign {
+        strop_git::Sign::Add => Sign::Add,
+        strop_git::Sign::Change => Sign::Change,
+        strop_git::Sign::DeleteAfter => Sign::DeleteAfter,
+    }
+}

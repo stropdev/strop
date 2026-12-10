@@ -50,8 +50,8 @@ pub(crate) fn git_failure(op: &str, error: GitError) -> Failure {
 
 /// Rediscover the repository inside a worker, or fail typed — never an
 /// anonymous empty result.
-pub(crate) fn repo_or_unavailable(workdir: &Path) -> Result<strop_git::Repo, Failure> {
-    strop_git::Repo::discover(workdir).ok_or_else(|| {
+pub(crate) fn repo_or_unavailable(workdir: &Path) -> Result<strop_git_io::Repo, Failure> {
+    strop_git_io::Repo::discover(workdir).ok_or_else(|| {
         Failure::new(
             FailureKind::Unavailable,
             format!("git repository unavailable at {}", workdir.display()),

@@ -26,8 +26,8 @@ impl Editor {
         // shorter lines (Vim's curswant); `$` wants the line's end.
         let wanted = match &command.target {
             grammar::Target::Motion(
-                grammar::Motion::Down
-                | grammar::Motion::Up
+                grammar::Motion::Down { .. }
+                | grammar::Motion::Up { .. }
                 | grammar::Motion::FirstLine
                 | grammar::Motion::LastLine
                 | grammar::Motion::Window { .. },

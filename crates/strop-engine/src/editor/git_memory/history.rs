@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
-use strop_git::exec::GitExec;
-use strop_git::log::{self, HistoryRead, LogRow};
+use strop_git::log::LogRow;
+use strop_git_io::exec::GitExec;
+use strop_git_io::log::{self, HistoryRead};
 
 use super::log_text::{self, LogColumns};
 use super::types::{GitJob, LogDone, LogKey, LogRequest};

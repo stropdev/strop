@@ -11,6 +11,7 @@ fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
             blinking: true,
         },
         text_input: true,
+        facts: None,
         focus: Focus {
             pane: 0,
             document: 42,
@@ -32,7 +33,7 @@ fn mismatch_names_versions_and_sends_bye() {
     let mut bytes = output.as_slice();
     assert_eq!(
         codec::receive(&mut bytes).unwrap(),
-        Some(Client::Hello(Hello::local(&[])))
+        Some(Client::Hello(Hello::local(&[Capability::Title])))
     );
     assert!(matches!(
         codec::receive(&mut bytes).unwrap(),
@@ -60,7 +61,7 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
         assert_eq!(
             codec::receive(&mut from_client).unwrap(),
-            Some(Client::Hello(Hello::local(&[])))
+            Some(Client::Hello(Hello::local(&[Capability::Title])))
         );
         for f in [
             frame(

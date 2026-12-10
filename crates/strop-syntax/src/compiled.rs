@@ -2,13 +2,13 @@
 //! highlight query costs tens of milliseconds; every injected block of a
 //! language used to pay it again. A query is immutable once compiled and
 //! tree-sitter marks it `Send + Sync`, so each language compiles at most
-//! once per process and every highlighter — host or injected, on any
-//! thread — borrows the same `'static` copy. Highlighters own only their
-//! parser and tree.
+//! once per cache and every highlighter — host or injected, on any
+//! thread — shares the same copy. Highlighters own only their parser and
+//! tree.
 use crate::languages::{self, LanguageId};
 use crate::spans::{CaptureStyle, Emphasis};
 use crate::Class;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, PoisonError};
 use tree_sitter::{Language, Query};
 
 pub(crate) struct Compiled {
@@ -25,19 +25,42 @@ pub(crate) struct Compiled {
     pub combined: Option<Query>,
 }
 
-/// One slot per registry entry, filled on first use. A grammar whose
-/// query fails to compile stays `None` for the process: the failure is
-/// as deterministic as the vendored query text.
-fn table() -> &'static [OnceLock<Option<Compiled>>] {
-    static TABLE: OnceLock<Vec<OnceLock<Option<Compiled>>>> = OnceLock::new();
-    TABLE.get_or_init(|| (0..languages::count()).map(|_| OnceLock::new()).collect())
+/// The compiled-query cache, one slot per registry entry, filled on first
+/// use. A value, not a process global: the session owns one and hands it to
+/// every highlighter it builds, on any thread; clones share the slots. A
+/// grammar whose query fails to compile stays `None` for the cache's life:
+/// the failure is as deterministic as the vendored query text.
+/// One language's slot: empty until first use, then the compiled queries
+/// (`None` when the grammar's query does not compile).
+type Slot = Mutex<Option<Option<Arc<Compiled>>>>;
+
+#[derive(Clone)]
+pub struct Queries {
+    table: Arc<[Slot]>,
 }
 
-pub(crate) fn compiled(id: LanguageId) -> Option<&'static Compiled> {
-    table()
-        .get(languages::index(id))?
-        .get_or_init(|| compile(id))
-        .as_ref()
+impl Queries {
+    pub fn new() -> Self {
+        Self {
+            table: (0..languages::count()).map(|_| Mutex::new(None)).collect(),
+        }
+    }
+
+    pub(crate) fn compiled(&self, id: LanguageId) -> Option<Arc<Compiled>> {
+        let mut slot = self
+            .table
+            .get(languages::index(id))?
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        slot.get_or_insert_with(|| compile(id).map(Arc::new))
+            .clone()
+    }
+}
+
+impl Default for Queries {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn compile(id: LanguageId) -> Option<Compiled> {
