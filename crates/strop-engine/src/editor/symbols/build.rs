@@ -132,7 +132,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         .analysis
         .symbols
         .worker(&events)
-        .map(Clone::clone)
+        .cloned()
         .map_err(|error| error.to_string());
     let key = work.ticket.key.clone();
     let job = crate::effect::EngineJob::new("symbols.outline", &key, move |failure| {
