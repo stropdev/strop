@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome};
-use strop_git::exec::GitExec;
 use strop_git::{Branch, RepoTarget};
+use strop_git_io::exec::GitExec;
 use strop_picker::{BranchChoice, Item, Kind, Payload, Picker};
 
 use crate::editor::document::DocumentSource;
@@ -279,7 +279,8 @@ impl Editor {
                 }
                 Outcome::Success(PorcelainDone {
                     line: summary(&run.stdout, &run.stderr, false),
-                    context: strop_git::Repo::discover(repo.workdir()).map(|repo| repo.context()),
+                    context: strop_git_io::Repo::discover(repo.workdir())
+                        .map(|repo| repo.context()),
                 })
             },
         );

@@ -180,3 +180,76 @@ fn loom_a_chunk_after_cancel_is_dropped_and_finished_ends_the_ticket_once() {
         assert!(scheduler.table.is_empty());
     });
 }
+
+/// The forwarder moves the scheduler's deliveries onto a full event lane with
+/// a blocking send: the stream's chunks and its `Finished` all arrive, in
+/// order, whatever the interleaving, and the ticket ends once on the
+/// `Finished` (SCHED-1). A refused `Finished` would strand the ticket and
+/// settle would wait forever.
+#[test]
+fn loom_finished_survives_a_full_lane_and_ends_the_ticket() {
+    use crate::editor::events::{Request, MAX_SEMANTIC_EVENTS};
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(|| {
+        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let ticket = scheduler
+            .table
+            .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+            .unwrap();
+        let id = ticket.id;
+        let (tx, rx) = channel();
+        for _ in 0..MAX_SEMANTIC_EVENTS {
+            tx.send(Request::Quit).unwrap();
+        }
+        assert!(tx.send(Request::Quit).is_err(), "the lane is full");
+
+        let key = PickerKey {
+            picker: PickerId(id),
+            cwd: std::path::PathBuf::new(),
+        };
+        let forwarder = loom::thread::spawn(move || {
+            let stamp = |msg| {
+                Completion::from(Delivery::Stream(PickerEvent {
+                    ticket: strop_core::worker::Ticket {
+                        request: id,
+                        key: key.clone(),
+                    },
+                    msg,
+                }))
+            };
+            let chunk = tx
+                .send_blocking(stamp(PickerMsg::Warning("chunk".into())))
+                .is_ok();
+            let finished = tx
+                .send_blocking(stamp(PickerMsg::Finished(Outcome::Success(()))))
+                .is_ok();
+            (chunk, finished)
+        });
+
+        let (mut quits, mut chunks, mut ended) = (0usize, 0usize, 0usize);
+        loop {
+            match rx.try_recv() {
+                Ok(Event::Request(Request::Quit)) => quits += 1,
+                Ok(Event::Completion(Completion::Stream(event))) => match event.msg {
+                    PickerMsg::Finished(outcome) => {
+                        assert_eq!(chunks, 1, "the chunk came first");
+                        assert!(scheduler.table.end(id, &outcome, |_| true).is_some());
+                        ended += 1;
+                    }
+                    _ => {
+                        assert!(scheduler.table.chunk(id));
+                        chunks += 1;
+                    }
+                },
+                Ok(_) => unreachable!("only quits and the stream are sent"),
+                Err(TryRecvError::Empty) => loom::thread::yield_now(),
+                Err(TryRecvError::Disconnected) => break,
+            }
+        }
+        assert_eq!(forwarder.join().unwrap(), (true, true));
+        assert_eq!(quits, MAX_SEMANTIC_EVENTS);
+        assert_eq!(ended, 1, "the ticket ended on the Finished");
+        assert!(scheduler.table.is_empty());
+    });
+}

@@ -1,64 +1,14 @@
 //! Ticket-stamped picker deliveries. Live and headless drivers both
 //! forward worker messages through the shared Event channel.
 
-use std::sync::mpsc::Receiver;
-
-use strop_core::worker::{FailureKind, Load, Outcome, Ticket};
+use strop_core::worker::{Load, Outcome};
 use strop_picker::PickerMsg;
 
 use crate::effect::{Ended, Reply, TicketId};
 
-use super::super::events::Completion;
 use super::super::trace;
 use super::super::Editor;
-use super::{PickerEvent, PickerKey, PreparedPreview, PreviewEntry};
-
-/// Bridge one request's raw stream onto the app event channel, stamping
-/// every message with the ticket that produced it. A disconnect before
-/// the terminal event synthesizes one — streaming can never hang; after
-/// the terminal event nothing else is forwarded. Delivery backpressures
-/// on a full semantic lane (the Flow bound already caps the producer):
-/// the terminal `Finished` is a one-shot fact that a refusal must never
-/// strand (0057 VF19 — the same storm finding as `events::forward`).
-pub(crate) fn forward_picker_stream(
-    rx: Receiver<PickerMsg>,
-    ticket: Ticket<PickerKey>,
-    tx: super::super::events::EventSender,
-) -> std::io::Result<()> {
-    std::thread::Builder::new()
-        .name("picker-bridge".into())
-        .spawn(move || loop {
-            match rx.recv() {
-                Ok(msg) => {
-                    let terminal = matches!(msg, PickerMsg::Finished(_));
-                    if tx
-                        .send_blocking(Completion::Stream(PickerEvent {
-                            ticket: ticket.clone(),
-                            msg,
-                        }))
-                        .is_err()
-                    {
-                        return; // event loop gone
-                    }
-                    if terminal {
-                        return;
-                    }
-                }
-                Err(_) => {
-                    // the worker's channel died before any terminal
-                    // event: synthesize one with the same ticket
-                    let outcome =
-                        Outcome::failed(FailureKind::Disconnected, "picker worker channel closed");
-                    let _ = tx.send_blocking(Completion::Stream(PickerEvent {
-                        ticket: ticket.clone(),
-                        msg: PickerMsg::Finished(outcome),
-                    }));
-                    return;
-                }
-            }
-        })
-        .map(|_| ())
-}
+use super::{PickerEvent, PreparedPreview, PreviewEntry};
 
 impl Editor {
     /// One picker stream event: the TUI's Event deliveries and the
@@ -69,6 +19,7 @@ impl Editor {
         // The table first: a stream's ticket ends on its `Finished` and only
         // there; a chunk for a ticket that is no longer open is dropped.
         let open = if let PickerMsg::Finished(outcome) = &event.msg {
+            self.scheduler.handles.remove(&event.ticket.request);
             self.scheduler
                 .table
                 .end(event.ticket.request, outcome, |_| true)
@@ -156,9 +107,7 @@ impl Editor {
                 // whatever items already streamed — a failure never
                 // erases the useful partial results
                 glue.active = None;
-                glue.rx = None;
                 glue.picker.streaming = false;
-                glue.worker = None;
                 match outcome {
                     Outcome::Success(()) => {}
                     Outcome::Failed { failure, .. } => {
@@ -182,6 +131,16 @@ impl Editor {
         }
         self.finish_search_refresh();
         self.finish_pending_picker_accept();
+    }
+
+    /// One delivery from the scheduler's channel (the headless drains').
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn handle_delivery(&mut self, delivery: crate::effect::Delivery) {
+        match delivery {
+            crate::effect::Delivery::Ended(ended) => self.handle_ended(ended),
+            crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
+            crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
+        }
     }
 
     /// A scheduler job's one outcome. The table ends the ticket first, so a

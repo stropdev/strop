@@ -234,7 +234,6 @@ pub struct Editor {
     pub(crate) macro_depth: usize,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
-    pub(crate) picker_source: Option<strop_picker::SourceWorker>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) terminals: terminal::State,
@@ -354,16 +353,7 @@ pub struct FindPending {
     pub backward: bool,
 }
 
-/// The ctrl-v rectangle (0017): line span by buffer index, cell span
-/// by LineLayout columns — named fields, not a naked mixed-unit tuple.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BlockRect {
-    pub first_line: usize,
-    pub last_line: usize,
-    pub left_cell: strop_core::id::DisplayColumn,
-    /// Inclusive last cell, or each row's own end after `$`.
-    pub right_cell: Option<strop_core::id::DisplayColumn>,
-}
+pub use strop_paint::prepared::BlockRect;
 
 impl Editor {
     /// Test fixtures only: an editor rooted at a fixed, nonexistent
@@ -477,7 +467,6 @@ impl Editor {
             insert_open: None,
             picker: None,
             retained_search: None,
-            picker_source: None,
             workspaces: {
                 let mut registry = workspaces::WorkspaceRegistry::default();
                 let Ok(_) =

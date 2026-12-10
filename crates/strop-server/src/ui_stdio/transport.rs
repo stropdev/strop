@@ -10,13 +10,19 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, wirelog::WireLog, Bye, ByeKind, Client, Hello, Server};
+use strop_bridge::{
+    codec, wirelog::WireLog, Agreed, Bye, ByeKind, Capability, Client, Hello, Server,
+};
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
-pub struct Transport(BufReader<io::Stdin>, WireLog);
+pub struct Transport(BufReader<io::Stdin>, WireLog, Agreed);
 impl Transport {
+    /// What both sides agreed on at the handshake.
+    pub fn agreed(&self) -> &Agreed {
+        &self.2
+    }
     pub(super) fn log(&self) -> WireLog {
         self.1.clone()
     }
@@ -24,20 +30,26 @@ impl Transport {
 pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
-    // Each side sends its Hello first, without waiting; no capability is spoken yet (#533).
-    let local = Hello::local(&[]);
+    // Each side sends its Hello first, without waiting.
+    let local = Hello::local(&[
+        Capability::Title,
+        Capability::Theme,
+        Capability::MouseCapture,
+    ]);
     codec::send_logged(&mut output, &Server::Hello(local.clone()), &log)?;
-    let refusal = match codec::receive_logged(&mut input, &log)? {
-        Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer).err(),
+    let outcome = match codec::receive_logged(&mut input, &log)? {
+        Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer),
         Some(Client::Bye(bye)) => return Err(invalid(bye.detail)),
-        _ => Some(Bye::new(ByeKind::Failed, "expected client Hello")),
+        _ => Err(Bye::new(ByeKind::Failed, "expected client Hello")),
     };
     // A side that refuses sends one Bye and stops; it does not wait for the peer's.
-    if let Some(bye) = refusal {
-        codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
-        return Err(invalid(bye.detail));
+    match outcome {
+        Ok(agreed) => Ok(Transport(input, log, agreed)),
+        Err(bye) => {
+            codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
+            Err(invalid(bye.detail))
+        }
     }
-    Ok(Transport(input, log))
 }
 
 /// The newest frame acknowledgement the reader has seen, for the editor loop.

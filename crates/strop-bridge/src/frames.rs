@@ -1,6 +1,6 @@
 //! A frame carries whole changed rows. Only an acknowledgement establishes
 //! a diff base; a painted but superseded grid is never a base.
-use super::{CursorStyle, Focus, Frame, Run};
+use super::{CursorStyle, Facts, Focus, Frame, Run};
 use std::io;
 
 pub struct Grid {
@@ -10,6 +10,8 @@ pub struct Grid {
     pub cursor_style: CursorStyle,
     pub focus: Focus,
     pub text_input: bool,
+    /// Already limited to the agreed capabilities (`Facts::only`).
+    pub facts: Facts,
 }
 #[derive(Default)]
 pub struct Frames {
@@ -65,6 +67,10 @@ impl Frames {
             .filter(|(i, row)| base.and_then(|b| b.rows.get(*i)) != Some(*row))
             .map(|(i, row)| (i as u16, row.clone()))
             .collect();
+        // Facts travel inside the frame, when they differ from the acknowledged frame's or the
+        // frame is full; a side that agreed no capability sends none.
+        let facts = (!grid.facts.is_empty() && base.is_none_or(|base| base.facts != grid.facts))
+            .then(|| grid.facts.clone());
         let frame = Frame {
             seq,
             size: grid.size,
@@ -73,6 +79,7 @@ impl Frames {
             cursor_style: grid.cursor_style,
             focus: grid.focus,
             text_input: grid.text_input,
+            facts,
         };
         self.seq = seq;
         self.flight = Some(grid);

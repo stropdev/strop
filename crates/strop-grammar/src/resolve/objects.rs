@@ -117,17 +117,7 @@ pub(crate) fn extent(
             if !inner {
                 return Some(exclusive(element.open.0, element.close.1));
             }
-            let (start, end) = (element.open.1, element.close.0);
-            if start == end {
-                return Some(exclusive(start, end));
-            }
-            let mut last = Walk::new(buf, end);
-            last.dec();
-            Some(Extent {
-                start,
-                end: last.pos,
-                kind: Kind::Inclusive,
-            })
+            Some(exclusive(element.open.1, element.close.0))
         }
     }
 }
@@ -240,7 +230,7 @@ fn block(
 
 /// % — matching pair. On a bracket: its mate. Else: first bracket on the
 /// line right of cursor, then its mate (vim semantics).
-pub fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
+pub(crate) fn match_pair(buf: &Buffer, pos: usize) -> Option<usize> {
     let end = buf.line_end(buf.line_of(pos));
     let from = (pos..end).find(|&at| super::pairs::delimiter_pair(buf.byte(at)).is_some())?;
     super::pairs::matching_delimiter_at(buf, from, || false)

@@ -69,7 +69,6 @@ pub(crate) fn render_panes(
     area: Rect,
     cursor: &mut Option<(u16, u16)>,
 ) {
-    let prepared = editor.prepared_view();
     let n = view.panes.len();
     if n == 0 {
         return;
@@ -82,9 +81,7 @@ pub(crate) fn render_panes(
         if let (true, Some(title)) = (n > 1 && h > 0 && w > 0, pane.title.as_ref()) {
             chrome::render_title_rule(t, scratch, frame, rect, i, title, active);
         }
-        let Some(window) = prepared.panes.get(i) else {
-            continue;
-        };
+        let window = &pane.window;
         let pane_view = PaneView {
             doc: window.doc,
             cursor: window.cursor,
@@ -103,7 +100,7 @@ pub(crate) fn render_panes(
                 scrollbar::terminal(pane.terminal, t, frame, rect);
             } else {
                 render_pane(editor, t, scratch, frame, text_rect, &pane_view);
-                scrollbar::render(editor, t, frame, rect, &pane_view);
+                scrollbar::render(t, frame, rect, pane, &pane_view);
                 if active {
                     render_extra_cursors(editor, t, frame, text_rect, &pane_view);
                 } else {

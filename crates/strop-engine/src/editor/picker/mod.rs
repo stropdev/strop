@@ -5,10 +5,9 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver};
 
-use strop_core::worker::{CancelHandle, CancelReason, Load, Ticket, WorkerId};
-use strop_picker::{Item, Kind, Payload, Picker, PickerMsg};
+use strop_core::worker::{CancelReason, Load, Ticket, WorkerId};
+use strop_picker::{Item, Kind, Payload, Picker};
 
 use super::Editor;
 
@@ -25,6 +24,10 @@ mod modes;
 mod open;
 mod preview;
 pub(crate) use preview::LocalPort;
+mod rankers;
+mod sources;
+#[cfg(test)]
+mod sources_tests;
 pub use preview::PreparedPreview;
 mod query;
 #[cfg(test)]
@@ -43,31 +46,7 @@ mod search_tests;
 #[cfg(test)]
 mod tests;
 
-/// One picker instance's identity, allocated from the editor's worker
-/// id pool when the picker opens. Every streaming request and preview
-/// read binds to it — closing the picker invalidates them all at once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct PickerId(pub WorkerId);
-
-/// What one streaming picker request owns: which instance, against
-/// which captured project-root path. Namespace-qualified Search scopes also
-/// ride in the source request; request + picker identity reject stale replies.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PickerKey {
-    pub picker: PickerId,
-    #[serde(with = "strop_core::path_serde")]
-    pub cwd: PathBuf,
-}
-
-/// A worker message stamped with the request that produced it. Both
-/// the TUI's forwarded events and the headless drain deliver these;
-/// only the owning ticket may touch the model.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct PickerEvent {
-    pub ticket: Ticket<PickerKey>,
-    pub msg: PickerMsg,
-}
+pub use crate::effect::{PickerEvent, PickerId, PickerKey};
 
 /// One supervised preview read: the picker instance it serves and the
 /// namespace-qualified resource being read.
@@ -90,12 +69,7 @@ pub struct PickerGlue {
     pub(crate) active: Option<Ticket<PickerKey>>,
     pub(crate) inventory: strop_picker::InventoryGuard,
     pub(crate) partial_coverage: bool,
-    /// Headless only: the active request's raw stream (the TUI gets a
-    /// ticket-stamping bridge at launch instead).
-    pub(crate) rx: Option<(Ticket<PickerKey>, Receiver<PickerMsg>)>,
-    pub(crate) worker: Option<CancelHandle>,
     pub(crate) lsp_context: Option<strop_lsp::ReplyContext>,
-    pub(crate) rank_worker: Option<strop_picker::RankingWorker<ranking::Key>>,
     pub rank_pending: Option<Ticket<ranking::Key>>,
     /// Coalesce catalog/query changes while one rank snapshot is in flight.
     pub(crate) rank_dirty: bool,
@@ -166,10 +140,7 @@ impl PickerGlue {
             active: None,
             inventory: Default::default(),
             partial_coverage: false,
-            rx: None,
-            worker: None,
             lsp_context: None,
-            rank_worker: None,
             rank_pending: None,
             rank_dirty: false,
             ranked_query: None,
@@ -205,15 +176,12 @@ impl PickerGlue {
             .is_some_and(|query| query.state != strop_picker::query::QueryState::Ready)
     }
 
-    /// Revoke the active request without touching the model: cancel
-    /// the worker (a queued terminal event is rejected later — it
-    /// cannot regain authority) and drop the raw stream.
-    fn revoke(&mut self, reason: CancelReason) {
-        self.rx = None;
-        if self.active.take().is_some() {
-            if let Some(worker) = self.worker.take() {
-                worker.cancel(reason);
-            }
+    /// Revoke the active request without touching the model: cancel its
+    /// ticket (a queued terminal event is rejected later — it cannot regain
+    /// authority).
+    fn revoke(&mut self, scheduler: &mut crate::effect::Scheduler, reason: CancelReason) {
+        if let Some(ticket) = self.active.take() {
+            scheduler.cancel(ticket.request, reason);
         }
     }
 }
@@ -282,60 +250,6 @@ impl Editor {
         }
     }
 
-    fn app_source_sink(
-        app_tx: super::events::EventSender,
-        ticket: Ticket<PickerKey>,
-    ) -> strop_picker::SourceSink {
-        strop_picker::SourceSink::new(move |msg| {
-            let blocking = matches!(msg, PickerMsg::Items(_));
-            let event = super::events::Completion::Stream(PickerEvent {
-                ticket: ticket.clone(),
-                msg,
-            });
-            if blocking {
-                app_tx.send_blocking(event).is_ok()
-            } else {
-                app_tx.send(event).is_ok()
-            }
-        })
-    }
-
-    /// Register headless delivery before launch, or stamp directly onto the live
-    /// app queue. Source restarts never allocate per-request bridge threads.
-    fn picker_source_sink(&mut self, ticket: Ticket<PickerKey>) -> strop_picker::SourceSink {
-        let sink = if let Some(app_tx) = self.app_tx.clone() {
-            Self::app_source_sink(app_tx, ticket)
-        } else {
-            let (tx, rx) = channel();
-            if let Some(glue) = self.picker.as_mut() {
-                glue.rx = Some((ticket, rx));
-            }
-            tx.into()
-        };
-        if let Some(glue) = self.picker.as_mut() {
-            glue.inventory = sink.inventory_guard();
-        }
-        sink
-    }
-
-    /// Connect-time: hand any already-registered headless stream to
-    /// the app channel (normally requests attach at launch).
-    pub(crate) fn connect_picker_stream(&mut self, tx: &super::events::EventSender) {
-        if let Some(glue) = &mut self.picker {
-            if let Some((ticket, rx)) = glue.rx.take() {
-                if let Err(error) = drain::forward_picker_stream(rx, ticket.clone(), tx.clone()) {
-                    let _ = tx.send(super::events::Completion::Stream(PickerEvent {
-                        ticket,
-                        msg: PickerMsg::Finished(strop_core::worker::Outcome::failed(
-                            strop_core::worker::FailureKind::ThreadStart,
-                            format!("picker bridge: {error}"),
-                        )),
-                    }));
-                }
-            }
-        }
-    }
-
     /// Close the picker: revoke its active request, stop its worker,
     /// and cancel/forget the previews it owns (failed reads become
     /// retryable on reopen; retained successful bytes must be revalidated).
@@ -343,19 +257,17 @@ impl Editor {
         let Some(mut glue) = self.picker.take() else {
             return;
         };
-        glue.revoke(CancelReason::OwnerClosed);
+        glue.revoke(&mut self.scheduler, CancelReason::OwnerClosed);
         self.revoke_remote_chooser(glue.id);
         self.revoke_picker_previews(glue.id);
         if glue.rank_alive {
             self.picker_ranking.retiring.insert(glue.id);
         }
         if glue.picker.kind == Kind::Search {
-            drop(glue.rank_worker.take());
+            self.scheduler.port().rank_drop(glue.id);
             self.retain_search(glue);
-        } else if let Some(worker) = glue.rank_worker.take() {
-            if let Err(error) = worker.retire(glue.picker) {
-                self.message = format!("picker cleanup failed: {error}");
-            }
+        } else if let Err(error) = self.scheduler.port().rank_retire(glue.id, glue.picker) {
+            self.message = format!("picker cleanup failed: {error}");
         }
     }
 

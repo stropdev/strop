@@ -109,6 +109,16 @@ impl From<Request> for Event {
     }
 }
 
+impl From<crate::effect::Delivery> for Completion {
+    fn from(delivery: crate::effect::Delivery) -> Self {
+        match delivery {
+            crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
+            crate::effect::Delivery::Stream(event) => Self::Stream(event),
+            crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),
+        }
+    }
+}
+
 impl From<Completion> for Event {
     fn from(completion: Completion) -> Self {
         Self::Completion(completion)

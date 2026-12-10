@@ -125,9 +125,9 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         Err(error) => return failed(editor, ticket, FailureKind::Protocol, error.to_string()),
     }
     let shard = location.local_path().and_then(|path| {
-        let worker = editor.picker_source.as_ref()?;
-        let root = worker.inventory_root(&editor.cwd)?;
-        worker.disk_shard(&root, path)
+        let port = editor.scheduler.port();
+        let root = port.inventory_root(&editor.cwd)?;
+        port.disk_shard(&root, path)
     });
     let root = display_root(editor, document).0.to_owned();
     let work = Work {

@@ -21,6 +21,7 @@ use super::*;
 use std::rc::Rc;
 use strop_core::worker::Outcome;
 use strop_core::Buffer;
+use strop_picker::PickerMsg;
 use strop_trace::replay::Tape;
 
 #[derive(Debug, Clone, Copy)]

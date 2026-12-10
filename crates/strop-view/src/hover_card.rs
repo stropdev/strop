@@ -20,7 +20,7 @@ const HINTS: &[Hint<'static>] = &[
     },
 ];
 
-pub fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Frame) {
+pub(crate) fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Frame) {
     let Some(text) = text else {
         return;
     };

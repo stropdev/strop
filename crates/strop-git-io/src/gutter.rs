@@ -8,8 +8,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use crate::diff::Hunk;
-use crate::repo::{gutter_from_contents, GitError, Repo};
+use crate::repo::{gutter_from_contents, Repo};
+use strop_git::GitError;
+use strop_git::Hunk;
 
 /// Both gutter edges of one buffer: HEAD↔index (staged) and
 /// index↔live text (unstaged), keyed by the native index path.
