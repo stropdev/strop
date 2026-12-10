@@ -3863,7 +3863,7 @@
       "file": "crates/strop-grammar/src/query/parse/atoms.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 43
+      "count": 42
     },
     {
       "id": "TAU-N001",
@@ -5823,7 +5823,7 @@
       "file": "crates/strop-grammar/src/query/parse/atoms.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-N002",
@@ -5831,7 +5831,7 @@
       "file": "crates/strop-grammar/src/query/parse/classes.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
-      "count": 17
+      "count": 13
     },
     {
       "id": "TAU-N002",
