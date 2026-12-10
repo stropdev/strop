@@ -178,6 +178,19 @@ pub(super) fn compile(pattern: &str, whole_word: bool) -> Result<Program, QueryE
 }
 
 impl<'a> Parser<'a> {
+    /// Every loop of the parser consumes at least one byte per round; a
+    /// round that does not is a parser bug, and ends as an error instead of
+    /// spinning (a mutant that stops advancing fails fast).
+    fn progressed(&self, before: usize) -> Result<(), QueryError> {
+        if self.at > before {
+            Ok(())
+        } else {
+            Err(QueryError::Unsupported {
+                construct: "parser made no progress",
+                at: before,
+            })
+        }
+    }
     fn peek(&self) -> Option<u8> {
         self.pat.get(self.at).copied()
     }
@@ -212,7 +225,9 @@ impl<'a> Parser<'a> {
             if !self.starts_with(sep) {
                 break;
             }
+            let before = self.at;
             self.at += sep.len();
+            self.progressed(before)?;
             self.branch_start = true;
             branches.push(self.parse_seq()?);
         }
@@ -240,6 +255,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
+            let before = self.at;
             let atom = self.parse_atom()?;
             let empty_seq = matches!(&atom, Node::Seq(items) if items.is_empty());
             // `\c` and `\C` match nothing, so a `*` after one has nothing to
@@ -249,6 +265,7 @@ impl<'a> Parser<'a> {
             } else {
                 self.parse_quantifier(atom)?
             };
+            self.progressed(before)?;
             if !empty_seq {
                 self.branch_start = Self::is_break_atom(&atom);
             }
@@ -275,5 +292,43 @@ fn utf8_len(b: u8) -> usize {
         0xc0..=0xdf => 2,
         0xe0..=0xef => 3,
         _ => 4,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parser(at: usize) -> Parser<'static> {
+        Parser {
+            pat: b"abc",
+            at,
+            mode: Magic::Magic,
+            ngroups: 0,
+            fold: None,
+            depth: 0,
+            branch_start: true,
+        }
+    }
+
+    #[test]
+    fn a_round_that_does_not_advance_is_an_error() {
+        assert!(parser(2).progressed(1).is_ok());
+        assert!(matches!(
+            parser(1).progressed(1),
+            Err(QueryError::Unsupported {
+                construct: "parser made no progress",
+                at: 1
+            })
+        ));
+        assert!(parser(0).progressed(1).is_err());
+    }
+
+    #[test]
+    fn a_class_ending_in_a_dash_keeps_the_dash_as_a_member() {
+        assert!(compile("[a-]", false).is_ok());
+        assert!(compile("[a-", false).is_err());
+        assert!(compile("[a-z]", false).is_ok());
+        assert!(compile("[z-a]", false).is_err());
     }
 }

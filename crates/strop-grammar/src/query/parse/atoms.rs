@@ -241,8 +241,10 @@ impl Parser<'_> {
                     break;
                 }
                 _ => {
+                    let before = self.at;
                     let atom = self.parse_atom()?;
                     items.push(self.parse_quantifier(atom)?);
+                    self.progressed(before)?;
                 }
             }
         }
@@ -262,7 +264,7 @@ impl Parser<'_> {
         };
         let mut n = 0u32;
         let mut digits = 0usize;
-        while digits < most {
+        for _ in 0..most.min(self.pat.len()) {
             let Some(d) = self.peek().and_then(|c| (c as char).to_digit(radix)) else {
                 break;
             };

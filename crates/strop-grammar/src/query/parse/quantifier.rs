@@ -129,7 +129,9 @@ impl Parser<'_> {
             let Some(c) = self.peek() else {
                 return Err(QueryError::BadRepeat { at: start });
             };
+            let before = self.at;
             self.at += 1;
+            self.progressed(before)?;
             match c {
                 b'0'..=b'9' => cur.push(c as char),
                 b',' if stage == 0 => {
