@@ -23,10 +23,10 @@ pub fn start(
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let result = run(settings, operand, inputs, &events);
-        let _ = events.send_blocking(match result {
+        crate::shutdown::delivered(events.send_blocking(match result {
             Ok(()) => Update::Quit,
             Err(e) => Update::Error(e),
-        });
+        }));
     })
 }
 fn run(
@@ -85,7 +85,9 @@ fn drive(
         thread::spawn(move || {
             for msg in inputs {
                 if let Err(e) = codec::send(&mut writer, &msg) {
-                    let _ = errors.send_blocking(Update::Error(format!("WSL input: {e}")));
+                    crate::shutdown::delivered(
+                        errors.send_blocking(Update::Error(format!("WSL input: {e}"))),
+                    );
                     return;
                 }
                 if matches!(msg, Client::Close) {
@@ -96,10 +98,10 @@ fn drive(
         loop {
             match codec::receive(&mut reader).map_err(|e| e.to_string())? {
                 Some(Server::Frame(f)) => {
-                    let _ = events.send_blocking(Update::Frame(f));
+                    crate::shutdown::delivered(events.send_blocking(Update::Frame(f)));
                 }
                 Some(Server::ClipboardRead { id }) => {
-                    let _ = events.send_blocking(Update::ClipboardRead(id));
+                    crate::shutdown::delivered(events.send_blocking(Update::ClipboardRead(id)));
                 }
                 Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
                 // The kind decides, never the detail (BRIDGE-11).

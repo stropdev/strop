@@ -6,7 +6,7 @@ mod tests;
 use strop_core::history::Closed;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::selection::SelectionSet;
-use strop_core::{Change, EditError, Replacement};
+use strop_core::{Change as Journaled, EditError, Replacement};
 
 pub(crate) use super::filesystem::draft::EditIntent;
 
@@ -32,15 +32,45 @@ pub struct ChangeSet {
 pub enum ApplyError {
     #[error("no such document")]
     NoDocument,
+    #[error("a batch is a user change and a history move is history's")]
+    Origin,
     #[error(transparent)]
     Edit(#[from] EditError),
     #[error(transparent)]
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
+/// A history move: the edits come from the document's history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Travel {
+    Undo,
+    Redo,
+    /// Restore the revision with this index in the undo tree.
+    Jump(usize),
+}
+
+/// What a transaction lands: replacements stated against a base revision,
+/// or a walk of the document's history (`docs/specs/edit.md`).
+#[derive(Debug, Clone)]
+pub(crate) enum Change {
+    Batch(ChangeSet, EditIntent),
+    Travel(Travel),
+}
+
+/// Who asks, which decides how the change is recorded: a `Travel` replays
+/// recorded edits and is not itself recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    User,
+    History,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Committed {
     pub revision: BufferRevision,
+    /// The span a history move changed; `None` when it was at the end of
+    /// its history, and for a batch.
+    pub moved: Option<strop_core::Range>,
 }
 
 impl super::Editor {
@@ -62,6 +92,16 @@ impl super::Editor {
         changes: ChangeSet,
         intent: EditIntent,
     ) -> Result<Committed, ApplyError> {
+        self.transact(document, base, Change::Batch(changes, intent), Origin::User)
+    }
+
+    fn commit_batch(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        changes: ChangeSet,
+        intent: EditIntent,
+    ) -> Result<Committed, ApplyError> {
         let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
@@ -75,7 +115,10 @@ impl super::Editor {
         }
         let prepared = buffer.prepare_replacements(base, changes.edits)?;
         if prepared.is_empty() {
-            return Ok(Committed { revision: base });
+            return Ok(Committed {
+                revision: base,
+                moved: None,
+            });
         }
         if self
             .cmdline
@@ -89,7 +132,76 @@ impl super::Editor {
             .meaning(intent)
             .buf
             .apply_prepared(prepared, changes.undo_open)?;
-        Ok(Committed { revision })
+        Ok(Committed {
+            revision,
+            moved: None,
+        })
+    }
+
+    /// The one entry for a change of a document: a batch applies as it
+    /// does through `apply`; a history move replays recorded edits and
+    /// needs `Origin::History`. Both name the revision they were computed
+    /// against.
+    pub(crate) fn transact(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        change: Change,
+        origin: Origin,
+    ) -> Result<Committed, ApplyError> {
+        match (change, origin) {
+            (Change::Batch(changes, intent), Origin::User) => {
+                self.commit_batch(document, base, changes, intent)
+            }
+            (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
+            (Change::Batch(..), Origin::History) | (Change::Travel(_), Origin::User) => {
+                Err(ApplyError::Origin)
+            }
+        }
+    }
+
+    fn travel(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        travel: Travel,
+    ) -> Result<Committed, ApplyError> {
+        let current = self
+            .docs
+            .get(document)
+            .ok_or(ApplyError::NoDocument)?
+            .buf
+            .revision();
+        if current != base {
+            return Err(EditError::StaleRevision {
+                expected: current,
+                found: base,
+            }
+            .into());
+        }
+        let direction = match travel {
+            Travel::Undo => Some(true),
+            Travel::Redo => Some(false),
+            Travel::Jump(_) => None,
+        };
+        if direction.is_some() {
+            self.collection_history_move(document, direction);
+        }
+        let moved = {
+            let mut lease = self.doc_mut(document);
+            match travel {
+                Travel::Undo => lease.buf.undo(),
+                Travel::Redo => lease.buf.redo(),
+                Travel::Jump(revision) => lease.buf.restore_revision(revision),
+            }
+        };
+        if direction.is_some() {
+            self.collection_history_move(document, None);
+        }
+        Ok(Committed {
+            revision: self.doc(document).buf.revision(),
+            moved: moved?.map(|moved| strop_core::Range::charwise(moved.start, moved.end)),
+        })
     }
 
     /// `apply_here` for a command that places its own cursors: the active
@@ -221,7 +333,7 @@ impl super::Editor {
         self.collection_write_pending(id);
         let journal: Vec<(usize, usize, usize)> = match self.docs.get(id) {
             Some(doc) if !doc.buf.changes().is_empty() => {
-                doc.buf.changes().iter().map(Change::extent).collect()
+                doc.buf.changes().iter().map(Journaled::extent).collect()
             }
             _ => return,
         };

@@ -156,10 +156,12 @@ fn paint(
         blinking: style.blinking,
     };
     let text_input = strop_engine::editor::paint_view::text_input(editor);
+    let mut rows = frame_capture::frame_observation(drawn.buffer, drawn.area);
+    frame_capture::extend_covered_cells(&mut rows);
     let facts = facts(editor, host).only(agreed);
     Ok(Grid {
         size: (drawn.area.width, drawn.area.height),
-        rows: frame_capture::frame_observation(drawn.buffer, drawn.area),
+        rows,
         cursor,
         focus,
         cursor_style,

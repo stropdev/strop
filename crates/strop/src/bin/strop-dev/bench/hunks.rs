@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use strop_core::frontend_input::Key;
 
-use super::status::{open, repository, FILES};
+use super::status::{files, open, repository};
 use super::{Drive, Fixture, Op, SETTLE};
 
 const EDITS: usize = 40;
@@ -43,7 +43,8 @@ pub(super) fn run() -> io::Result<()> {
     }
 
     println!(
-        "hunks ({FILES} index entries, generated in {:.1} s)",
+        "hunks ({} index entries, generated in {:.1} s)",
+        files(),
         generated.as_secs_f64()
     );
     edit.report();

@@ -88,7 +88,7 @@ pub struct Agreed { pub protocol: u32, pub capabilities: BTreeSet<Capability> }
 
 The client paints the grid at the size the frame says, which after a resize can for a moment differ from the window's.
 
-**Cells.** A `Run` is the tape's cell observation ([tape.md](tape.md)); colours are its codes. A cell covered by the wide glyph on its left is a **continuation**: its symbol is the empty string and its colours are the glyph's cell's. A client paints the glyph's background and the cursor across the glyph's cells. **today:** a continuation arrives as a space with the default colours (#437).
+**Cells.** A `Run` is the tape's cell observation ([tape.md](tape.md)); colours are its codes. A cell covered by the wide glyph on its left is a **continuation**: its symbol is the empty string and its colours are the glyph's cell's. A client paints the glyph's background and the cursor across the glyph's cells. **today (protocol 1):** a continuation arrives as a space with the glyph's colours and attributes, made on the bridge's path only (`frame_capture::extend_covered_cells`); the symbol becomes empty, and the tape's observation changes, with #523.
 
 **Facts.** **today:** the editor fills the three and sends them behind their capabilities (`ui_stdio/mod.rs::facts`); the window advertises `title` and sets its title from it, and does not yet use `theme` (#443) or `mouse_capture` (#398), which it does not advertise. The cursor colour is the text colour. The session fills them at each frame: the title and the theme from the view, mouse capture from the last host outputs. The window sets its title, paints its margin and cursor from the theme, and sends mouse input only while `mouse_capture` is true.
 
@@ -123,7 +123,7 @@ The client paints the grid at the size the frame says, which after a resize can 
 | `BRIDGE-11` | No code compares a `Bye` detail | `test`: `strop-bridge/tests/protocol.rs::the_editor_quit_detail_is_formatted_once_and_compared_nowhere` |
 | `BRIDGE-12` | With both sides reading concurrently, every frame is eventually acknowledged and a `Close` eventually ends the session; with a client that does not, the model shows the deadlock | `tla`: `Bridge-live.cfg` (`AckedEventually`, `PaintShown`, `CloseEnds` under weak fairness) and `mutants/Bridge-client-does-not-read.cfg`, whose deadlock TLC must find |
 | `BRIDGE-13` | A message that does not fit never ends the session: a copy is refused with a notice; a frame always fits | `test`: `ui_stdio.rs::oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register`; the frame: `strop-bridge/tests/protocol.rs::a_cluster_with_many_marks_is_capped_not_refused`, `::a_frame_of_base_characters_fits_in_one_message` (the arithmetic), conformance scenario `frame-near-8-mib` |
-| `BRIDGE-14` | Every cell under a wide glyph carries that glyph's background | `test`: planned #437 |
+| `BRIDGE-14` | Every cell under a wide glyph carries that glyph's background | `test`: conformance scenario `selection-over-wide-glyph`; `strop-server/src/frame_capture.rs::tests::a_covered_cell_takes_its_glyphs_colours`; the cursor's width, `strop-gui/src/grid.rs::tests::a_cursor_on_a_wide_glyph_covers_both_cells` |
 | `BRIDGE-15` | The wire log holds no content, and every log of the integration and conformance runs is a behaviour of the model | `test`: `strop-bridge/tests/protocol.rs::the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content`; `models/trace-check.sh` validates the logs of `crates/strop/tests/ui_stdio.rs` (the conformance suite's, #486, and the packaged binary's, #520, are planned) |
 | `BRIDGE-16` | Input keeps every field across the wire | `test`: `crates/strop/src/ui_stdio/input.rs::input_preserves_variant_and_every_field` |
 
@@ -152,7 +152,7 @@ Every failure path still runs `Session::shutdown`, so an accepted save is finish
 | `Bye { reason }`, compared with `"editor quit"` | `ui_stdio/mod.rs:96-100`; `strop-gui/src/session.rs:105` | `Bye { kind, detail }` (done) | #523 |
 | `text_input` derived from `InputOwner` and `Mode`; `Focus.pane` is an index | `ui_stdio/mod.rs:119-122,135-139` | copied from the view | #533, #502 |
 | No title, theme or mouse capture on the wire; the window's palette is compiled in | `strop-gui/src/paint.rs:7-8,141` | `Facts` | #533 (#443, #450) |
-| A continuation cell is an ordinary cell | `render/frame_capture.rs:24-52` | the continuation rule; a tape version bump | #437 |
+| A continuation cell is a blank with the glyph's colours (bridge path only) | `frame_capture.rs` | the empty symbol (a tape version bump) | #523 |
 | The receiver's frame checks live in the window | `strop-gui/src/grid.rs:34-70` | `strop_bridge::frames::Mirror` | #514 |
 | The clipboard read is a trait object beside the event queue | `ui_stdio/clipboard.rs`; `ui_stdio/mod.rs:25-26` | `Job::Clipboard` and `HostOutputs` ([session.md](session.md)) | #499 |
 | The bridge server has its own loop | `ui_stdio/mod.rs:24-100` | `serve` over `Session` | #479 |

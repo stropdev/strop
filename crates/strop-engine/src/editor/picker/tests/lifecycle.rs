@@ -4,8 +4,9 @@
 
 use super::super::preview::read_preview;
 use super::super::*;
+use crate::effect::{Class, Ended, Reply, Scope};
 use std::path::PathBuf;
-use strop_core::worker::{CancelReason, Completion, FailureKind, Load, Outcome, Ticket};
+use strop_core::worker::{CancelReason, FailureKind, Load, Outcome, Ticket};
 use strop_core::Buffer;
 use strop_picker::{Item, Payload, PickerMsg};
 
@@ -35,7 +36,7 @@ fn rank_fixture(e: &mut Editor) {
 fn register_stream(e: &mut Editor) -> Ticket<PickerKey> {
     e.open_picker(strop_picker::Listing::Search);
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
         request,
         key: PickerKey {
@@ -56,7 +57,7 @@ fn register_preview(
 ) -> (Ticket<PreviewKey>, strop_workspace::ResourceLocation) {
     let path = strop_workspace::ResourceLocation::local(e.cwd.join(rel));
     let picker = e.picker.as_ref().map(|g| g.id).unwrap();
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e.scheduler.issue(Scope::Session, Class::Read).unwrap().id;
     let ticket = Ticket {
         request,
         key: PreviewKey {
@@ -149,7 +150,11 @@ fn superseded_requests_cannot_touch_the_new_owner() {
     // the next query's registration (no rg: emulated by hand)
     let fresh = {
         let picker = e.picker.as_ref().unwrap().id;
-        let request = e.scheduler.ids.allocate().unwrap();
+        let request = e
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
         let ticket = Ticket {
             request,
             key: PickerKey {
@@ -206,18 +211,18 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
             format!("cached-{index}.txt")
         };
         let (ticket, path) = register_preview(&mut e, &name);
-        e.handle_preview(Completion {
-            ticket,
-            outcome: Outcome::Success(String::from("body").into()),
+        e.handle_ended(Ended {
+            ticket: ticket.request,
+            outcome: Reply::preview(Outcome::Success(String::from("body").into())),
         });
         assert!(e.previews.contains_key(&path));
     }
     let selected = strop_workspace::ResourceLocation::local(e.cwd.join("selected.txt"));
     let oldest = strop_workspace::ResourceLocation::local(e.cwd.join("cached-1.txt"));
     let (ticket, _) = register_preview(&mut e, "new.txt");
-    e.handle_preview(Completion {
-        ticket,
-        outcome: Outcome::Success(String::from("new").into()),
+    e.handle_ended(Ended {
+        ticket: ticket.request,
+        outcome: Reply::preview(Outcome::Success(String::from("new").into())),
     });
     assert_eq!(e.previews.len(), 32);
     assert!(e.previews.contains_key(&selected));
@@ -236,9 +241,9 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         .append(vec![item("a.txt")]);
     rank_fixture(&mut e);
     let (ticket, path) = register_preview(&mut e, "a.txt");
-    e.handle_preview(Completion {
-        ticket: ticket.clone(),
-        outcome: Outcome::failed(FailureKind::Io, "no such file"),
+    e.handle_ended(Ended {
+        ticket: ticket.clone().request,
+        outcome: Reply::preview(Outcome::failed(FailureKind::Io, "no such file")),
     });
     assert!(
         matches!(e.preview_loads.get(&path), Some(Load::Failed { .. })),
@@ -275,18 +280,18 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         "a reopen allocates a new request"
     );
     // the old ticket's late success cannot touch the fresh request
-    e.handle_preview(Completion {
-        ticket: ticket.clone(),
-        outcome: Outcome::Success(String::from("late").into()),
+    e.handle_ended(Ended {
+        ticket: ticket.clone().request,
+        outcome: Reply::preview(Outcome::Success(String::from("late").into())),
     });
     assert!(
         matches!(e.preview_loads.get(&path), Some(Load::Running(t)) if *t == fresh),
         "stale preview results are rejected"
     );
     // the fresh one succeeds and its cache survives the next close
-    e.handle_preview(Completion {
-        ticket: fresh,
-        outcome: Outcome::Success(String::from("body").into()),
+    e.handle_ended(Ended {
+        ticket: fresh.request,
+        outcome: Reply::preview(Outcome::Success(String::from("body").into())),
     });
     let entry = e.previews.get(&path).unwrap();
     assert_eq!(entry.rope.to_string(), "body");
@@ -333,7 +338,7 @@ fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     .any(|event| {
         matches!(
             event,
-            crate::editor::events::Event::Completion(crate::editor::events::Completion::Picker(
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Stream(
                 PickerEvent {
                     msg: PickerMsg::Finished(_),
                     ..
@@ -356,9 +361,9 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
     rank_fixture(&mut e);
     let (ticket, path) = register_preview(&mut e, "empty.txt");
     // an empty file is a real success: cached Ready
-    e.handle_preview(Completion {
-        ticket,
-        outcome: Outcome::Success(String::new().into()),
+    e.handle_ended(Ended {
+        ticket: ticket.request,
+        outcome: Reply::preview(Outcome::Success(String::new().into())),
     });
     assert!(matches!(e.preview_loads.get(&path), Some(Load::Ready(_))));
     assert!(e.previews[&path].rope.to_string().is_empty());
@@ -366,9 +371,9 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
     // an explicit cancellation settles the load and frames do not
     // silently retry it
     let (ticket, path) = register_preview(&mut e, "cancelled.txt");
-    e.handle_preview(Completion {
-        ticket,
-        outcome: Outcome::Cancelled(CancelReason::Dismissed),
+    e.handle_ended(Ended {
+        ticket: ticket.request,
+        outcome: Reply::preview(Outcome::Cancelled(CancelReason::Dismissed)),
     });
     assert!(
         matches!(e.preview_loads.get(&path), Some(Load::Cancelled { .. })),

@@ -57,17 +57,22 @@ fn remove_lines(editor: &mut Editor, first: usize, last: usize) {
 fn insert_lines(editor: &mut Editor, index: usize, text: &str) {
     let buf = editor.buf();
     let len = buf.len_bytes();
-    if index <= buf.last_content_line() && len > 0 {
-        let at = buf.line_start(index);
-        editor.buf_mut().insert(at, text);
+    let (at, text) = if index <= buf.last_content_line() && len > 0 {
+        (buf.line_start(index), text.to_owned())
     } else if len == 0 || buf.byte_at(len - 1) == Some(b'\n') {
-        editor.buf_mut().insert(len, text);
+        (len, text.to_owned())
     } else {
         // Below a last line that has no line break: the break goes
         // in front, and the buffer still ends without one.
-        let text = format!("\n{}", text.strip_suffix('\n').unwrap_or(text));
-        editor.buf_mut().insert(len, &text);
-    }
+        (
+            len,
+            format!("\n{}", text.strip_suffix('\n').unwrap_or(text)),
+        )
+    };
+    editor.apply_placed(
+        vec![Replacement::new(Range::charwise(at, at), text)],
+        EditIntent::Plain,
+    );
 }
 
 /// `:[range]d [x] [count]`
@@ -219,8 +224,13 @@ pub(crate) fn ex_join(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     let start = editor.buf().line_start(first);
     let end = editor.buf().line_end(last);
     editor.step(editor.current(), |editor, _step| {
-        editor.buf_mut().delete(Range::charwise(start, end));
-        editor.buf_mut().insert(start, &joined);
+        editor.apply_placed(
+            vec![Replacement::new(
+                Range::charwise(start, end),
+                joined.clone(),
+            )],
+            EditIntent::Plain,
+        );
     });
     ex_land(editor, first);
     Ok(())
