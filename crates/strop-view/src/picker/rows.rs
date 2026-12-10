@@ -213,30 +213,30 @@ fn finish(t: &Tokens, mut spans: Vec<Span<'static>>, width: u16, active: bool) -
     }
     let total: usize = spans.iter().map(Span::width).sum();
     let clipped = total > usize::from(width);
-    let budget = usize::from(width) - usize::from(clipped);
-    let mut used = 0;
+    let budget = usize::from(width).saturating_sub(usize::from(clipped));
+    let mut used = 0usize;
     let mut output = Vec::new();
     for mut span in spans {
         if used >= budget {
             break;
         }
-        if span.width() > budget - used {
+        if span.width() > budget.saturating_sub(used) {
             let mut prefix = String::new();
             for grapheme in
                 unicode_segmentation::UnicodeSegmentation::graphemes(span.content.as_ref(), true)
             {
                 let cells = clip::width(grapheme);
-                if used + cells > budget {
+                if used.saturating_add(cells) > budget {
                     break;
                 }
                 prefix.push_str(grapheme);
-                used += cells;
+                used = used.saturating_add(cells);
             }
             span.content = prefix.into();
             output.push(span);
             break;
         }
-        used += span.width();
+        used = used.saturating_add(span.width());
         output.push(span);
     }
     if clipped {
@@ -249,7 +249,7 @@ fn finish(t: &Tokens, mut spans: Vec<Span<'static>>, width: u16, active: bool) -
 /// never background blocks (0001 §4). `cols` are char indices.
 fn emphasis(t: &Tokens, value: &str, cols: &[u32], base: Style) -> Vec<Span<'static>> {
     let mut spans = Vec::new();
-    let mut character = 0;
+    let mut character = 0usize;
     let mut run = String::new();
     let mut run_matched = false;
     let flush = |spans: &mut Vec<Span<'static>>, run: &mut String, matched: bool| {
@@ -264,10 +264,10 @@ fn emphasis(t: &Tokens, value: &str, cols: &[u32], base: Style) -> Vec<Span<'sta
         spans.push(Span::styled(std::mem::take(run), style));
     };
     for (glyph, grapheme) in strop_core::layout::RopeGraphemes::new(value.into(), 4) {
-        let end = character + grapheme.chars().count();
-        let matched = cols
-            .iter()
-            .any(|&column| character <= column as usize && (column as usize) < end);
+        let end = character.saturating_add(grapheme.chars().count());
+        let matched = cols.iter().any(|&column| {
+            usize::try_from(column).is_ok_and(|column| character <= column && column < end)
+        });
         character = end;
         if glyph.width == 0 {
             continue;
@@ -311,21 +311,27 @@ fn symbol_row(
     active: bool,
 ) -> Line<'static> {
     let (name, container, location) = symbol_fields(item);
-    let budget = (width as usize).saturating_sub(1 + CHIP_W);
+    let budget = usize::from(width).saturating_sub(CHIP_W.saturating_add(1));
     let loc_w = clip::width(&location);
     let name_w = if location.is_empty() {
         budget
     } else {
-        budget.saturating_sub(loc_w + 1)
+        budget.saturating_sub(loc_w.saturating_add(1))
     };
     let name_budget = name_w.saturating_sub(if container.is_empty() { 0 } else { 1 });
     let mut spans = vec![row_marker(active, t), chip(t, item.badge.as_deref())];
     let name_chars = clip::width(&name);
     if name_chars <= name_budget {
         spans.extend(emphasis(t, &name, match_cols, Style::default().fg(t.text)));
-        let used = 1 + CHIP_W + name_chars;
+        let used = CHIP_W.saturating_add(1).saturating_add(name_chars);
         // container sits after the name; pad between the fields
-        if !container.is_empty() && used + 1 + clip::width(&container) + loc_w < width as usize {
+        if !container.is_empty()
+            && used
+                .saturating_add(1)
+                .saturating_add(clip::width(&container))
+                .saturating_add(loc_w)
+                < usize::from(width)
+        {
             spans.push(plain(" ", Style::default()));
             spans.extend(emphasis(
                 t,
@@ -333,7 +339,7 @@ fn symbol_row(
                 &[],
                 Style::default().fg(t.secondary),
             ));
-        } else if used < width as usize {
+        } else if used < usize::from(width) {
             spans.push(plain(" ", Style::default()));
         }
     } else {
@@ -347,7 +353,7 @@ fn symbol_row(
     }
     if !location.is_empty() {
         let used: usize = spans.iter().map(Span::width).sum();
-        let pad = (width as usize).saturating_sub(used + loc_w + 1);
+        let pad = usize::from(width).saturating_sub(used.saturating_add(loc_w).saturating_add(1));
         spans.push(plain(" ".repeat(pad.max(1)), Style::default()));
         spans.push(plain(&location, Style::default().fg(t.secondary)));
     }
@@ -399,11 +405,11 @@ fn split_match_cols(match_cols: &[u32], dir_chars: usize, name_off: usize) -> (V
     let dir_cols = match_cols
         .iter()
         .copied()
-        .filter(|c| (*c as usize) < dir_chars)
+        .filter(|c| usize::try_from(*c).is_ok_and(|c| c < dir_chars))
         .collect();
     let name_cols = match_cols
         .iter()
-        .filter_map(|c| c.checked_sub(name_off as u32))
+        .filter_map(|c| c.checked_sub(u32::try_from(name_off).unwrap_or(u32::MAX)))
         .collect();
     (dir_cols, name_cols)
 }
@@ -421,7 +427,7 @@ fn buffer_row(
     width: u16,
     active: bool,
 ) -> Line<'static> {
-    let text = clip::clip_end(&item.text, width.saturating_sub(2) as usize);
+    let text = clip::clip_end(&item.text, usize::from(width.saturating_sub(2)));
     let (path, rest) = text.split_once(" · ").unwrap_or((&text, ""));
     let label = if item.badge.is_some() {
         Label::local(path)
@@ -488,9 +494,12 @@ fn theme_row(
     // A complete strip is right-aligned only after the whole label fits.
     // Narrow rows retain the selection, application mark and name instead.
     let used: usize = spans.iter().map(Span::width).sum();
-    let width = width as usize;
-    if width >= 24 && width >= used + 8 {
-        spans.push(plain(" ".repeat(width - used - 7), Style::default()));
+    let wide = usize::from(width);
+    if wide >= 24 && wide >= used.saturating_add(8) {
+        spans.push(plain(
+            " ".repeat(wide.saturating_sub(used).saturating_sub(7)),
+            Style::default(),
+        ));
         let palette = id.palette();
         for role in [
             palette.bg.base,
@@ -506,7 +515,7 @@ fn theme_row(
             ));
         }
     }
-    finish(t, spans, width as u16, active)
+    finish(t, spans, width, active)
 }
 
 // ---- diagnostics ------------------------------------------------------------
@@ -574,12 +583,14 @@ fn diagnostic_row(
     let line = format!(":{line}");
     // marker + ` ● ` = 4 cells before the message
     let budget = usize::from(width).saturating_sub(4);
-    let loc_w = location.width() + clip::width(&line);
-    let message_budget = budget.saturating_sub(loc_w + 2);
+    let loc_w = location.width().saturating_add(clip::width(&line));
+    let message_budget = budget.saturating_sub(loc_w.saturating_add(2));
     let message = message.replace('\n', " · ");
     let message = clip::clip_end(&message, message_budget.max(4));
-    let used = 4 + clip::width(&message);
-    let pad = usize::from(width).saturating_sub(used + loc_w).max(1);
+    let used = clip::width(&message).saturating_add(4);
+    let pad = usize::from(width)
+        .saturating_sub(used.saturating_add(loc_w))
+        .max(1);
     let mut spans = vec![
         row_marker(active, t),
         plain(format!(" {glyph} "), Style::default().fg(color)),
@@ -600,7 +611,7 @@ fn generic_row(
     width: u16,
     active: bool,
 ) -> Line<'static> {
-    let text = clip::clip_end(&item.text, width.saturating_sub(2) as usize);
+    let text = clip::clip_end(&item.text, usize::from(width.saturating_sub(2)));
     let dim_prefix = locator_prefix_chars(item);
     let base = Style::default().fg(if active { t.text } else { t.secondary });
     let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
@@ -609,7 +620,7 @@ fn generic_row(
     spans.extend(emphasis(t, locator, match_cols, base.fg(t.muted)));
     let rest_cols: Vec<u32> = match_cols
         .iter()
-        .filter_map(|c| c.checked_sub(dim_prefix as u32))
+        .filter_map(|c| c.checked_sub(u32::try_from(dim_prefix).unwrap_or(u32::MAX)))
         .collect();
     spans.extend(emphasis(t, rest, &rest_cols, base));
     finish(t, spans, width, active)
@@ -631,22 +642,28 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
         // file rows: dim the directory portion, the name stays bright
         Payload::File(path) => {
             let text = path.display().to_string();
-            text.rfind('/').map_or(0, |i| text[..i + 1].chars().count())
+            text.rfind('/')
+                .map_or(0, |i| text[..i.saturating_add(1)].chars().count())
         }
         // grep hits render "{path}:{line} · …": dim through the number
-        Payload::Grep { location, line, .. } => {
-            location.label().chars().count() + 1 + digits(*line)
-        }
+        Payload::Grep { location, line, .. } => location
+            .label()
+            .chars()
+            .count()
+            .saturating_add(1)
+            .saturating_add(digits(*line)),
         // jumplist rows carry a 2-char marker before "{name}:{line}"
         Payload::Jump { .. } => item
             .text
             .find(':')
             .map(|i| {
-                item.text[..i + 1].chars().count()
-                    + item.text[i + 1..]
+                let after = i.saturating_add(1);
+                item.text[..after].chars().count().saturating_add(
+                    item.text[after..]
                         .chars()
                         .take_while(|c| c.is_ascii_digit())
-                        .count()
+                        .count(),
+                )
             })
             .unwrap_or(0),
         // remote hits render "{endpoint}{path}:{line}"
@@ -655,12 +672,13 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
             path,
             line,
             ..
-        } => {
-            endpoint.to_string().chars().count()
-                + path.display().to_string().chars().count()
-                + 1
-                + digits(*line)
-        }
+        } => endpoint
+            .to_string()
+            .chars()
+            .count()
+            .saturating_add(path.display().to_string().chars().count())
+            .saturating_add(1)
+            .saturating_add(digits(*line)),
         Payload::Buffer(_)
         | Payload::Symbol { .. }
         | Payload::WorkspaceRoot(_)
@@ -675,10 +693,10 @@ fn locator_prefix_chars(item: &strop_picker::Item) -> usize {
 }
 
 fn digits(mut n: usize) -> usize {
-    let mut d = 1;
+    let mut d = 1usize;
     while n >= 10 {
-        n /= 10;
-        d += 1;
+        n = n.checked_div(10).unwrap_or(0);
+        d = usize::saturating_add(d, 1);
     }
     d
 }
