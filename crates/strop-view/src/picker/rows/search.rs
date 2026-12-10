@@ -60,7 +60,7 @@ pub(super) fn file_header(
 
 /// Match columns for the window's own char coordinates.
 fn match_cols_in_window((start, end): (usize, usize)) -> Vec<u32> {
-    (start as u32..end as u32).collect()
+    (u32::try_from(start).unwrap_or(u32::MAX)..u32::try_from(end).unwrap_or(u32::MAX)).collect()
 }
 
 /// One hit: `▌  22  …ot file identity. The modeline…` — line number
@@ -90,7 +90,7 @@ pub(super) fn search_rows(
     let (s, e) = strop_picker::replace_span(line_text, *col, *match_len);
     let numbers = format!(" {line:>4}  ");
     let numbers_w = clip::width(&numbers);
-    let code_budget = usize::from(width).saturating_sub(1 + numbers_w + 2);
+    let code_budget = usize::from(width).saturating_sub(numbers_w.saturating_add(3));
     // The hit's own replacement (captures expand per hit); a hit the term
     // no longer matches shows no delta, as the review will refuse it.
     let delta = replacer
