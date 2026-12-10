@@ -533,6 +533,16 @@ pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
 }
 
 pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
+    run_spine_stream_skewed(seed, ops, |_| {})
+}
+
+/// The runner with the model's belief tampered with after every step: the oracle's own check
+/// that it can fail. `skew` gets the model's revision.
+pub(super) fn run_spine_stream_skewed(
+    seed: u64,
+    ops: &[SpineOp],
+    mut skew: impl FnMut(&mut u64),
+) -> Option<String> {
     let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
     let mut editor = Editor::new(Buffer::from_text(text));
     let document = editor.current();
@@ -541,6 +551,7 @@ pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
         if let Err(message) = step_spine(op, &mut model, Some((&mut editor, document))) {
             return Some(format!("op {index} {op:?}: {message}"));
         }
+        skew(&mut model.revision);
     }
     None
 }
