@@ -6,8 +6,6 @@ use ratatui::style::Style;
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
-use crate::editor::Editor;
-
 use super::card::{card_width, Card, Hint};
 use super::style::Tokens;
 
@@ -22,11 +20,8 @@ const HINTS: &[Hint<'static>] = &[
     },
 ];
 
-pub fn render_hover_card(editor: &Editor, t: &Tokens, frame: &mut Frame) {
-    if editor.input_owner() != crate::editor::InputOwner::HoverCard {
-        return;
-    }
-    let Some(text) = editor.hover_card() else {
+pub fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Frame) {
+    let Some(text) = text else {
         return;
     };
     let area = frame.area();

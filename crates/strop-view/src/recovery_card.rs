@@ -9,7 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::editor::{Editor, InputOwner};
+use strop_engine::editor::recovery::RecoveryOffer;
 
 use super::card::{card_width, keycap, Card, Hint};
 use super::clip::{clip_start, width};
@@ -28,11 +28,8 @@ const HINTS: &[Hint<'static>] = &[Hint {
     desc: "edit anyway",
 }];
 
-pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame) {
-    if editor.input_owner() != InputOwner::RecoveryOffer {
-        return;
-    }
-    let Some(offer) = editor.recovery_offer() else {
+pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Frame) {
+    let Some(offer) = offer else {
         return;
     };
     let area = frame.area();
