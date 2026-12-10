@@ -17,9 +17,13 @@ use super::{Drive, Fixture, Op, SETTLE};
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 
-const DIRS: usize = 1_000;
+fn dirs() -> usize {
+    super::scaled(1_000, 20)
+}
 const PER_DIR: usize = 100;
-pub(super) const FILES: usize = DIRS * PER_DIR;
+pub(super) fn files() -> usize {
+    dirs() * PER_DIR
+}
 const CHANGED: usize = 10;
 const SAMPLES: usize = 10;
 
@@ -40,7 +44,7 @@ fn tree() -> Vec<u8> {
         message.len()
     )
     .into_bytes();
-    for n in 0..FILES {
+    for n in 0..files() {
         let body = format!("file {n}\nsecond line\nthird line\n");
         out.extend_from_slice(
             format!("M 100644 inline {}\ndata {}\n{body}\n", path(n), body.len()).as_bytes(),
@@ -93,7 +97,7 @@ fn measure(drive: &mut Drive, name: &'static str, rows: usize) -> io::Result<Op>
     Ok(op)
 }
 
-/// A repository of [`FILES`] committed files, checked out, its index
+/// A repository of [`files`] committed files, checked out, its index
 /// settled; returns its root and how long it took to write.
 pub(super) fn repository(fixture: &Fixture) -> io::Result<(PathBuf, Duration)> {
     let repo = fixture.dir.join("repo");
@@ -126,7 +130,7 @@ pub(super) fn run() -> io::Result<()> {
     let mut drive = open(&repo)?;
     let clean = measure(&mut drive, "clean", 0)?;
     for n in 0..CHANGED {
-        let file = repo.join(path(n * FILES / CHANGED));
+        let file = repo.join(path(n * files() / CHANGED));
         let mut text = std::fs::read_to_string(&file)?;
         text.push_str("one more line\n");
         std::fs::write(&file, text)?;
@@ -134,7 +138,8 @@ pub(super) fn run() -> io::Result<()> {
     let changed = measure(&mut drive, "ten_changed", CHANGED)?;
 
     println!(
-        "status ({FILES} files, generated in {:.1} s)",
+        "status ({} files, generated in {:.1} s)",
+        files(),
         generated.as_secs_f64()
     );
     clean.report();

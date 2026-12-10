@@ -1,0 +1,261 @@
+//! The ticket table's rules (scheduler.md, SCHED-1 to SCHED-3 and SCHED-6)
+//! and the scheduler's cancel.
+use super::*;
+use std::sync::{Arc, Mutex};
+use strop_core::{
+    id::{Arena, BufferRevision, DocumentKind},
+    worker::{prepare, FailureKind, Outcome, WorkerIds},
+};
+
+fn documents() -> (DocumentId, DocumentId) {
+    let mut arena: Arena<DocumentKind, ()> = Arena::default();
+    (arena.try_insert(()).unwrap(), arena.try_insert(()).unwrap())
+}
+
+fn rev(value: u64) -> BufferRevision {
+    BufferRevision::new(value)
+}
+
+fn success() -> Outcome<u8> {
+    Outcome::Success(1)
+}
+
+fn failed() -> Outcome<u8> {
+    Outcome::failed(FailureKind::Io, "boom")
+}
+
+struct Fixture {
+    ids: WorkerIds,
+    table: TicketTable,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        Self {
+            ids: WorkerIds::default(),
+            table: TicketTable::default(),
+        }
+    }
+    fn issue(&mut self, scope: Scope, class: Class) -> Ticket {
+        self.table.issue(&mut self.ids, scope, class).unwrap()
+    }
+}
+
+/// SCHED-1: a ticket ends exactly once, whatever the outcome.
+#[test]
+fn a_ticket_ends_exactly_once() {
+    for outcome in [
+        success(),
+        failed(),
+        Outcome::Cancelled(CancelReason::Superseded),
+    ] {
+        let mut f = Fixture::new();
+        let ticket = f.issue(Scope::Session, Class::Read);
+        assert!(f.table.is_open(ticket.id));
+        assert!(f.table.end(ticket.id, &outcome, |_| true).is_some());
+        assert!(!f.table.is_open(ticket.id));
+        assert_eq!(f.table.end(ticket.id, &outcome, |_| true), None);
+        assert_eq!(
+            f.table.unknown_completions(),
+            1,
+            "the second end is counted"
+        );
+    }
+}
+
+/// SCHED-1: the reducer's cancel does not end the ticket; the outcome does.
+#[test]
+fn cancel_marks_the_ticket_and_the_outcome_ends_it() {
+    let mut f = Fixture::new();
+    let ticket = f.issue(Scope::Session, Class::Read);
+    assert!(f.table.cancel(ticket.id));
+    assert!(f.table.is_open(ticket.id), "cancel alone ends nothing");
+    assert_eq!(
+        f.table.end(ticket.id, &success(), |_| true),
+        Some(End::Cancelled),
+        "a result that raced the cancel is dropped"
+    );
+    assert!(
+        !f.table.cancel(ticket.id),
+        "a closed ticket cannot be cancelled"
+    );
+}
+
+/// The table says how the outcome kinds end a `Read`.
+#[test]
+fn the_outcome_decides_the_end_of_a_read() {
+    let mut f = Fixture::new();
+    for (outcome, expected) in [
+        (success(), End::Finished),
+        (failed(), End::Finished),
+        (
+            Outcome::Cancelled(CancelReason::OwnerClosed),
+            End::Cancelled,
+        ),
+    ] {
+        let ticket = f.issue(Scope::Session, Class::Read);
+        assert_eq!(f.table.end(ticket.id, &outcome, |_| true), Some(expected));
+    }
+}
+
+/// SCHED-2: a `Read` result is applied only if its scope still holds.
+#[test]
+fn a_read_whose_scope_no_longer_holds_is_rejected() {
+    let (open, closed) = documents();
+    let revisions = |document| (document == open).then_some(rev(2));
+    for (scope, expected) in [
+        (Scope::Session, End::Finished),
+        (Scope::Document(open), End::Finished),
+        (Scope::Document(closed), End::Rejected),
+        (Scope::Revision(open, rev(2)), End::Finished),
+        (Scope::Revision(open, rev(1)), End::Rejected),
+        (Scope::Revision(closed, rev(2)), End::Rejected),
+    ] {
+        let mut f = Fixture::new();
+        let ticket = f.issue(scope, Class::Read);
+        let end = f
+            .table
+            .end(ticket.id, &success(), |scope| scope.holds(revisions));
+        assert_eq!(end, Some(expected), "{scope:?}");
+    }
+}
+
+/// SCHED-3: a `Write` is never rejected or replaced, even cancelled, even
+/// with its document gone.
+#[test]
+fn a_write_is_always_finished() {
+    let (_, closed) = documents();
+    for outcome in [success(), failed()] {
+        let mut f = Fixture::new();
+        let ticket = f.issue(Scope::Revision(closed, rev(9)), Class::Write);
+        f.table.cancel(ticket.id);
+        let end = f
+            .table
+            .end(ticket.id, &outcome, |scope| scope.holds(|_| None));
+        assert_eq!(end, Some(End::Finished));
+    }
+}
+
+/// SCHED-3 and SCHED-4: shutdown cancels the reads, leaves the writes, and
+/// the session waits until the table is empty.
+#[test]
+fn finish_cancels_reads_and_leaves_writes() {
+    let mut f = Fixture::new();
+    let read = f.issue(Scope::Session, Class::Read);
+    let write = f.issue(Scope::Session, Class::Write);
+    let other = f.issue(Scope::Session, Class::Read);
+    assert_eq!(f.table.finish(), [read.id, other.id]);
+    assert_eq!(f.table.finish(), [], "a read is cancelled once");
+    assert!(f
+        .table
+        .issue(&mut f.ids, Scope::Session, Class::Read)
+        .is_err());
+    let later = f.issue(Scope::Session, Class::Write);
+
+    assert_eq!(
+        f.table.end(read.id, &success(), |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(
+        f.table.end(
+            other.id,
+            &Outcome::<u8>::Cancelled(CancelReason::Shutdown),
+            |_| true
+        ),
+        Some(End::Cancelled)
+    );
+    assert!(f.table.pending(), "the writes still run");
+    assert_eq!(
+        f.table.end(write.id, &success(), |_| true),
+        Some(End::Finished)
+    );
+    assert_eq!(
+        f.table.end(later.id, &failed(), |_| true),
+        Some(End::Finished)
+    );
+    assert!(!f.table.pending());
+}
+
+/// SCHED-6: "pending" is "the table is not empty", and nothing else.
+#[test]
+fn pending_is_a_non_empty_table() {
+    let mut f = Fixture::new();
+    assert!(!f.table.pending() && f.table.is_empty());
+    let a = f.issue(Scope::Session, Class::Read);
+    let b = f.issue(Scope::Session, Class::Write);
+    assert!(f.table.pending());
+    assert_eq!(f.table.len(), 2);
+    f.table.end(a.id, &success(), |_| true);
+    assert!(f.table.pending());
+    f.table.end(b.id, &success(), |_| true);
+    assert!(!f.table.pending());
+}
+
+/// Ticket numbers come from one counter and are never reused.
+#[test]
+fn ticket_ids_are_never_reused() {
+    let mut f = Fixture::new();
+    let first = f.issue(Scope::Session, Class::Read);
+    f.table.end(first.id, &success(), |_| true);
+    let second = f.issue(Scope::Session, Class::Read);
+    assert_ne!(first.id, second.id);
+}
+
+/// A `Cancel` effect reaches the running job's handle once.
+#[test]
+fn a_cancel_effect_cancels_the_job_once() {
+    let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+    let ticket = scheduler
+        .table
+        .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+        .unwrap();
+    let delivered: Arc<Mutex<Vec<Outcome<u8>>>> = Arc::default();
+    let sink = delivered.clone();
+    let work = prepare(move |outcome| sink.lock().unwrap().push(outcome));
+    scheduler.handles.insert(ticket.id, work.cancel_handle());
+
+    for _ in 0..2 {
+        scheduler.cancel(ticket.id, CancelReason::Superseded);
+    }
+    assert_eq!(
+        *delivered.lock().unwrap(),
+        [Outcome::Cancelled(CancelReason::Superseded)]
+    );
+    assert!(scheduler.handles.is_empty());
+    drop(work);
+}
+
+/// `Tickets.tla` `EndKind`: a `Cancelled` outcome ends even a `Write` as cancelled (the job
+/// stopped before it did the write), and an outcome for a ticket not in the table is dropped.
+#[test]
+fn a_cancelled_outcome_ends_a_write_as_cancelled_and_a_late_one_is_dropped() {
+    let mut f = Fixture::new();
+    let write = f.issue(Scope::Session, Class::Write);
+    let cancelled = Outcome::<u8>::Cancelled(CancelReason::Shutdown);
+    assert_eq!(
+        f.table.end(write.id, &cancelled, |_| true),
+        Some(End::Cancelled)
+    );
+    assert_eq!(f.table.end(write.id, &success(), |_| true), None);
+    assert_eq!(f.table.unknown_completions(), 1);
+}
+
+/// `Tickets.tla` `Produce`: a job produces one outcome. When the watchdog gave up on a request
+/// the late result of the physical job is not delivered: one `Ended` per ticket.
+#[test]
+fn a_ticket_is_published_once_whoever_gets_there_first() {
+    use std::sync::{atomic::AtomicBool, mpsc::channel};
+    let mut f = Fixture::new();
+    let ticket = f.issue(Scope::Session, Class::Read);
+    let (tx, rx) = channel();
+    let terminal = AtomicBool::new(false);
+    let stalled = || Outcome::failed(FailureKind::Unavailable, watchdog::PREVIEW_STALLED);
+    assert!(watchdog::publish(&terminal, &tx, ticket.id, stalled()));
+    assert!(!watchdog::publish(
+        &terminal,
+        &tx,
+        ticket.id,
+        Outcome::Cancelled(CancelReason::Superseded)
+    ));
+    assert_eq!(rx.try_iter().count(), 1);
+}

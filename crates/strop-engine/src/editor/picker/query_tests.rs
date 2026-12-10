@@ -120,12 +120,12 @@ fn reopening_a_picker_revalidates_successful_disk_previews() {
             PreviewSource::Loading
         ));
         let result = editor
-            .preview_rx
-            .as_ref()
+            .scheduler
+            .rx()
             .unwrap()
             .recv_timeout(std::time::Duration::from_secs(5))
             .unwrap();
-        editor.handle_preview(result);
+        editor.handle_ended(result);
         let (_, _, preview) = editor.picker_preview().unwrap();
         let PreviewSource::Cached(path) = preview else {
             panic!("disk preview ready")
@@ -147,7 +147,7 @@ fn a_source_warning_keeps_results_acceptable() {
     editor.open_picker(strop_picker::Listing::Search);
     // register a stream by hand (the worker_lifecycle pattern: no real rg)
     let picker = editor.picker.as_ref().unwrap().id;
-    let request = editor.worker_ids.allocate().unwrap();
+    let request = editor.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: PickerKey {
