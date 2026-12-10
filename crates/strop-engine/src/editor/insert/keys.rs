@@ -233,13 +233,21 @@ pub(crate) fn replace_typed(editor: &mut Editor, c: char) {
     let head = editor.head();
     let line_end = editor.buf().line_end(editor.buf().line_of(head));
     let mut over = None;
+    let mut end = head;
     if head < line_end {
-        let end = editor.buf().ceil_boundary(head + 1);
-        let old = editor.buf_mut().delete(Range::charwise(head, end));
-        over = old.chars().next();
+        end = editor.buf().ceil_boundary(head + 1);
+        over = editor
+            .buf()
+            .slice_string(Range::charwise(head, end))
+            .chars()
+            .next();
     }
     let mut bytes = [0u8; 4];
-    editor.buf_mut().insert(head, c.encode_utf8(&mut bytes));
+    let typed =
+        strop_core::Replacement::new(Range::charwise(head, end), &*c.encode_utf8(&mut bytes));
+    if !editor.apply_here(vec![typed]) {
+        return;
+    }
     editor.set_head(head + c.len_utf8());
     if let Some(replaced) = &mut editor.insert_keys.replaced {
         replaced.push(over);
@@ -259,12 +267,11 @@ pub(crate) fn replace_backspace(editor: &mut Editor) {
     }
     let start = editor.buf().clamp_boundary(head - 1);
     if let Some(original) = editor.insert_keys.replaced.as_mut().and_then(Vec::pop) {
-        editor.buf_mut().delete(Range::charwise(start, head));
-        if let Some(original) = original {
-            let mut bytes = [0u8; 4];
-            editor
-                .buf_mut()
-                .insert(start, original.encode_utf8(&mut bytes));
+        let mut bytes = [0u8; 4];
+        let back = original.map_or("", |original| &*original.encode_utf8(&mut bytes));
+        let restored = strop_core::Replacement::new(Range::charwise(start, head), back);
+        if !editor.apply_here(vec![restored]) {
+            return;
         }
         if let Some(recording) = &mut editor.recording_insert {
             recording.pop();

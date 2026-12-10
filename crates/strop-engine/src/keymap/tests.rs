@@ -125,7 +125,7 @@ fn which_key_children() {
         "space j is the live jumplist picker (0047)"
     );
     let git = children_of(" g", Mode::Normal);
-    assert_eq!(git.len(), 12); // g c b l h B s u X p y o
+    assert_eq!(git.len(), 10); // g c b l h B s u X p
                                // one meaning per letter across the family (0096 §2.5): `u` unstages
                                // here as it does in the status buffer, `X` discards
     assert!(git
@@ -154,7 +154,7 @@ fn which_key_children() {
         .into_iter()
         .map(|h| h.key)
         .collect();
-    assert_eq!(git, ["h", "y", "o"]);
+    assert_eq!(git, ["h"]);
 }
 
 /// Rows sharing keys across modes resolve to the row each mode reaches.
@@ -165,9 +165,9 @@ fn shared_keys_resolve_per_mode() {
         (&["space", "g"][..], "git-prefix", "visual-git-prefix"),
         (&["space", "|"][..], "pipe-shell", "visual-pipe-shell"),
         (
-            &["space", "g", "y"][..],
-            "git-permalink-yank",
-            "visual-permalink-yank",
+            &["space", "g", "h"][..],
+            "git-file-history",
+            "visual-line-history",
         ),
     ] {
         assert_eq!(find_row(&path(keys)).map(|b| b.id), Some(normal));
@@ -261,8 +261,6 @@ const DISPATCHED: &[&str] = &[
     "space g h",
     "space g b",
     "space g B",
-    "space g y",
-    "space g o",
     "space u",
     // multicursor (0013)
     // search repeat (normal mode)
@@ -396,7 +394,7 @@ fn live_rows_dispatch_through_the_table() {
                 continue; // event-layer, ex-line, and CLI-flag rows
             }
             if matches!(b.handler, Handler::Soon | Handler::Contextual) {
-                continue; // surface-only verbs (]f/[f) dispatch in the
+                continue; // surface-only verbs dispatch in the
                           // readonly layer, not on plain buffers
             }
             // legal no-ops (motions at edges) say nothing; what must

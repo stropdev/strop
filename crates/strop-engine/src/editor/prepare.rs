@@ -486,7 +486,6 @@ impl Editor {
         self.focus_epoch.hash(&mut stamp);
         usize::from(matches!(self.mode, Mode::Insert)).hash(&mut stamp);
         self.config.tab_size.hash(&mut stamp);
-        self.config.indent_guides.hash(&mut stamp);
         for pane in &self.panes {
             (pane.doc.index(), pane.doc.generation()).hash(&mut stamp);
             let document = self.docs.get(pane.doc);

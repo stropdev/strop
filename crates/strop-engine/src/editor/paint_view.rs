@@ -5,11 +5,27 @@
 
 use super::{tabs, Editor};
 
+mod cmdline;
+mod echo;
+pub use echo::{active_caret, caret_cell, echo_view, EchoKind, EchoView};
+mod status;
+pub use cmdline::{cmdline_view, CmdlineView, MenuItem, MenuView};
+pub use status::{chip, status_line, Chip, ChipTone, ServiceBadge, StatusLine};
+
 /// Everything painted from a value rather than from the `Editor`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The tab line: one entry per tab page, and the current one.
     pub tab_line: TabLine,
+    /// The modeline; `None` when there is no pane or the command line has
+    /// the row.
+    pub status: Option<StatusLine>,
+    /// The command line, while one is open; it has the bottom row.
+    pub cmdline: Option<CmdlineView>,
+    /// The live message row above the statusline.
+    pub echo: Option<EchoView>,
+    /// The active pane's caret cell, if it is on screen.
+    pub caret: Option<(u16, u16)>,
 }
 
 /// The tab pages as the row shows them.
@@ -34,6 +50,10 @@ impl View {
     pub fn of(editor: &Editor) -> Self {
         Self {
             tab_line: tab_line(editor),
+            status: status_line(editor),
+            cmdline: cmdline_view(editor),
+            echo: echo_view(editor),
+            caret: active_caret(editor),
         }
     }
 }

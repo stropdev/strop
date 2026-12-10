@@ -409,28 +409,33 @@ impl Editor {
         })
     }
     pub(crate) fn apply_indentation(&mut self, edits: &[Edit]) {
-        // Apply back to front and journal what actually applied: a
-        // collection view may refuse an edit, and a refused edit moves
-        // nothing (0108 B5).
+        let replacements: Vec<strop_core::Replacement> = edits
+            .iter()
+            .map(|edit| {
+                strop_core::Replacement::new(
+                    strop_core::Range::charwise(edit.start, edit.end),
+                    edit.text.as_str(),
+                )
+            })
+            .collect();
+        // The command places its own cursors, from where they stood.
+        let before = self.sels().clone();
+        let applied = self.apply_here(replacements);
+        *self.sels_mut() = before;
+        if !applied {
+            return;
+        }
         let mut journal = Vec::with_capacity(edits.len() * 2);
-        let mut landed = vec![false; edits.len()];
-        for (index, edit) in edits.iter().enumerate().rev() {
+        for edit in edits.iter().rev() {
             let (start, end) = (edit.start.get(), edit.end.get());
-            let deleted = start == end || {
-                let revision = self.buf().revision();
-                self.buf_mut()
-                    .delete(strop_core::Range::charwise(edit.start, edit.end));
-                self.buf().revision() != revision
-            };
-            if deleted && start != end {
+            if start != end {
                 journal.push((start, end, start));
             }
-            let inserted = self.buf_mut().insert(edit.start, &edit.text);
-            if inserted && !edit.text.is_empty() {
+            if !edit.text.is_empty() {
                 journal.push((start, start, start + edit.text.len()));
             }
-            landed[index] = deleted && inserted;
         }
+        let landed = vec![true; edits.len()];
         // Positions are spans of width zero through the journal: the start
         // edge stays before text inserted at it, the end edge lands after
         // it — a position in (or at the start of) a re-indented prefix ends

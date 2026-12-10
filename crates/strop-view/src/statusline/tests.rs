@@ -24,7 +24,8 @@ fn grid(editor: &Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffer {
     terminal
         .draw(|frame| {
             let area = frame.area();
-            render(editor, &tokens(), frame, area)
+            let status = strop_engine::editor::paint_view::status_line(editor);
+            render(status.as_ref(), &tokens(), frame, area)
         })
         .unwrap();
     terminal.backend().buffer().clone()
@@ -93,7 +94,10 @@ fn the_chip_is_ten_cells_with_padding_in_every_mode() {
     e.feed(strop_core::frontend_input::Key::Esc);
     // the command line draws the same chip on its own row
     e.feed_text(":");
-    assert_eq!(super::chip::chip(&e, &tokens()).0, " COMMAND  ");
+    assert_eq!(
+        super::chip::chip(&strop_engine::editor::paint_view::chip(&e), &tokens()).0,
+        " COMMAND  "
+    );
     // the path starts at the same column whatever the mode
     e.feed(strop_core::frontend_input::Key::Esc);
     let normal = row(&e, 80, 4);
@@ -315,7 +319,6 @@ fn narrow_rows_keep_the_mode_chip_and_position() {
         },
         head_sha: None,
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.fixture_set_hunks_untracked(true);
     let row = row(&editor, 16, 4);
@@ -398,7 +401,6 @@ fn git_marks_and_flags_render_quietly() {
         },
         head_sha: Some("abc123".into()),
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.fixture_set_hunks_untracked(true);
     let row = row(&editor, 72, 4);
@@ -441,30 +443,18 @@ fn historical_delta_names_its_revision_and_file_not_the_worktree() {
         },
         head_sha: None,
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.open_delta(
         "delta",
         crate::editor::PreparedDiff::new("src/reader.rs".into(), Vec::new()),
         None,
-        Some(crate::editor::CommitFiles {
+        Some(crate::editor::CommitFile {
             repo: strop_git::RepoTarget::Local {
                 workdir: "/w".into(),
             },
             sha: "abcdef1234567890".into(),
-            files: crate::editor::PreparedFiles::new(
-                strop_git::memory::CommitSummary {
-                    sha: "abcdef1234567890".into(),
-                    ..Default::default()
-                },
-                vec![strop_git::memory::ChangedFile {
-                    path: "src/reader.rs".into(),
-                    added: 1,
-                    deleted: 0,
-                    ..Default::default()
-                }],
-            ),
             current: "src/reader.rs".into(),
+            binary: false,
         }),
     );
     let row = row(&editor, 80, 4);
@@ -596,9 +586,10 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
                 cell.set_symbol(".");
             }
             let t = tokens();
-            render(&editor, &t, frame, Rect::new(0, 0, 0, 4));
-            render(&editor, &t, frame, Rect::new(0, 0, 16, 0));
-            render(&editor, &t, frame, Rect::new(2, 1, 10, 2));
+            let status = strop_engine::editor::paint_view::status_line(&editor);
+            render(status.as_ref(), &t, frame, Rect::new(0, 0, 0, 4));
+            render(status.as_ref(), &t, frame, Rect::new(0, 0, 16, 0));
+            render(status.as_ref(), &t, frame, Rect::new(2, 1, 10, 2));
         })
         .unwrap();
     let grid = terminal.backend().buffer();
@@ -613,4 +604,50 @@ fn modeline_respects_its_rectangle_and_empty_areas() {
         position.contains("1:1"),
         "position stays inside the supplied rectangle"
     );
+}
+
+/// The row paints from a `StatusLine` alone: no `Editor` is built.
+#[test]
+fn the_row_paints_from_a_value_without_an_editor() {
+    use strop_engine::editor::paint_view::{Chip, ChipTone, StatusLine};
+    use strop_engine::editor::Mode;
+    let status = StatusLine {
+        mode_chip: Chip {
+            label: "NORMAL",
+            tone: ChipTone::Mode(Mode::Normal),
+        },
+        rec: String::new(),
+        git_context: "main".to_owned(),
+        worktree_dirty: true,
+        staged_mark: false,
+        namespace: String::new(),
+        dir: "src/".to_owned(),
+        name: "lib.rs".to_owned(),
+        dirty: true,
+        readonly: false,
+        multicursor: None,
+        scope: None,
+        spec: String::new(),
+        hints: Vec::new(),
+        attention: Vec::new(),
+        services: None,
+        errors: 1,
+        warnings: 0,
+        line: 12,
+        col: 3,
+        lines: 99,
+        percent: Some(12),
+        search: None,
+        indent: String::new(),
+    };
+    let mut terminal = Terminal::new(TestBackend::new(60, 1)).unwrap();
+    terminal
+        .draw(|frame| render(Some(&status), &tokens(), frame, frame.area()))
+        .unwrap();
+    let text = crate::grid_text(terminal.backend().buffer(), 1);
+    let text = text.trim_end();
+    assert!(text.starts_with("  NORMAL  "), "{text:?}");
+    for part in ["main*", "src/lib.rs ●", "●1", " 12%", "12:3"] {
+        assert!(text.contains(part), "{part:?} in {text:?}");
+    }
 }

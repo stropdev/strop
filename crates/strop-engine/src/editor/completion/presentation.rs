@@ -119,7 +119,6 @@ impl Editor {
             })
         });
         json!({
-            "enabled": self.config.completion.enabled,
             "auto_popup": self.config.completion.auto_popup,
             "settings_generation": self.completion.settings_generation,
             "worker": match self.completion.worker {

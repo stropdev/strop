@@ -30,7 +30,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::editor::Editor;
+use strop_engine::editor::paint_view::StatusLine;
 
 use super::card::{hint_spans, Hint};
 use super::clip::{clip_end, clip_start, width};
@@ -41,21 +41,21 @@ pub(super) mod chip;
 mod layout;
 mod scope;
 mod services;
-mod spec;
 #[cfg(test)]
 mod tests;
 
 use layout::{Grants, Part};
 
-pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect) {
-    if area.width == 0 || area.height == 0 || editor.panes().is_empty() {
+pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame, area: Rect) {
+    // no status: no pane, or the command line has the row (0110 §3.1)
+    let Some(status) = status else {
+        return;
+    };
+    if area.width == 0 || area.height == 0 {
         return; // a 0-sized resize must not underflow (0027 §2)
     }
-    if super::cmdline::open(editor) {
-        return; // the command line has the row (0110 §3.1)
-    }
     let cells = area.width as usize;
-    let row = Modeline::gather(editor, t);
+    let row = Modeline::gather(status, t);
     let spans = match row.fit(cells) {
         Some(grants) => row.spans(t, &grants),
         None => {
@@ -74,153 +74,30 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect)
     );
 }
 
-/// Everything the row can show. Strings are gathered (and sanitized)
-/// once; [`Modeline::fit`] then decides how many cells each part gets.
-/// Width fitting borrows the gathered fields; spans are allocated only
-/// for the final row.
-struct Modeline {
+/// The row to lay out: the engine's [`StatusLine`] (reached through
+/// `Deref`) and the chip as painted. Width fitting borrows the fields;
+/// spans are allocated only for the final row.
+struct Modeline<'s> {
+    status: &'s StatusLine,
     chip: String, // exactly `chip::WIDTH` cells
     chip_color: Color,
-    /// `REC` while a terminal captures, `REC @a` while a macro records.
-    rec: String,
-    git_context: String,         // branch or historical commit identity
-    worktree_dirty: bool,        // "*" — unstaged or untracked changes
-    staged_mark: bool,           // "+" — staged changes
-    namespace: String,           // source identity, not optional Git context
-    dir: String,                 // secondary context, trailing separator kept
-    name: String,                // the part that must survive truncation
-    dirty: bool,                 // " ●" after the name
-    readonly: bool,              // " [RO]"
-    multicursor: Option<String>, // "3×", without its leading pad
-    /// The breadcrumb's names, outermost first, and its slot's cells;
-    /// `None` where the buffer has no symbol list.
-    scope: Option<(Vec<String>, usize)>,
-    /// The grammar footer (pending operator, live preview spec, walker
-    /// state), in the pending slot.
-    spec: String,
-    /// Terminal keycap hints, whole chords only (rule 10).
-    hints: Vec<(String, &'static str)>,
-    /// Terminal attention badges (`out+`, `paste+`).
-    attention: Vec<&'static str>,
-    services: Option<services::Badge>,
-    errors: usize,
-    warnings: usize,
-    line: usize,
-    col: usize,
-    lines: usize, // the last line's number: the line field's width
-    percent: Option<usize>,
-    search: Option<(usize, usize)>, // current and total matches
-    indent: String,                 // "Spaces:2" — only when non-default (rule 4)
 }
 
-impl Modeline {
-    fn gather(editor: &Editor, t: &Tokens) -> Self {
-        let buf = editor.buf();
-        let (dir, name) = file_display(editor);
-        let terminal_input = editor.terminal_input_active();
-        let terminal = editor.terminal_document(editor.current()).is_some();
-        let (line, col) = if terminal_input {
-            editor
-                .terminal_frame(editor.current())
-                .map_or((1, 1), |frame| {
-                    (
-                        usize::from(frame.cursor.row) + 1,
-                        usize::from(frame.cursor.column) + 1,
-                    )
-                })
-        } else {
-            (
-                buf.line_of(editor.head()) + 1,
-                buf.col_of(editor.head()) + 1,
-            )
-        };
-        // The percentage's denominator is content lines: a trailing
-        // newline's phantom row is not somewhere you can be 75% down
-        // of — the last content row reports 100 (0032).
-        let content = buf.last_content_line() + 1;
-        let percent = if content <= 1 {
-            100
-        } else {
-            (line * 100 / content).min(100)
-        };
-        let (errors, warnings) = editor.diag_counts(editor.current());
-        let cursors = editor.sels().count();
-        let commit = historical_commit(editor);
-        // A terminal's `term://` name already carries its directory or
-        // endpoint: no separate namespace chip.
-        let namespace = if terminal {
-            String::new()
-        } else {
-            editor
-                .remote_endpoint()
-                .map(|endpoint| format!("ssh:{}", endpoint.host()))
-                .unwrap_or_default()
-        };
-        let git_context = match commit {
-            Some(sha) => format!("@{}", sha.get(..8).unwrap_or(sha)),
-            None if namespace.is_empty() => editor
-                .git()
-                .and_then(|git| git.head_branch.clone())
-                .unwrap_or_default(),
-            None => String::new(),
-        };
-        let (chip, chip_color) = chip::chip(editor, t);
-        let (hints, attention) = if terminal {
-            spec::terminal_hints(editor)
-        } else {
-            (Vec::new(), Vec::new())
-        };
-        let indent = editor.indentation_at(editor.current(), editor.head());
-        let config = editor.config();
-        // A folder has no indentation; its slot carries the listing's
-        // own readout (`27 items`, `3 of 9 · filter rs`).
-        let indent = if let Some(summary) = editor.directory_summary() {
-            summary
-        } else if terminal
-            || (indent.width == config.tab_size && indent.style == config.indent_style)
-        {
-            String::new()
-        } else {
-            indent.label()
-        };
-        let rec = match editor.recording() {
-            Some(register) => format!("REC @{register}"),
-            None if terminal && editor.terminal_capture_enabled() => "REC".to_owned(),
-            None => String::new(),
-        };
+impl std::ops::Deref for Modeline<'_> {
+    type Target = StatusLine;
+
+    fn deref(&self) -> &StatusLine {
+        self.status
+    }
+}
+
+impl<'s> Modeline<'s> {
+    fn gather(status: &'s StatusLine, t: &Tokens) -> Self {
+        let (chip, chip_color) = chip::chip(&status.mode_chip, t);
         Self {
+            status,
             chip,
             chip_color,
-            rec: printable(rec),
-            git_context: printable(git_context),
-            namespace: printable(namespace),
-            worktree_dirty: !terminal
-                && commit.is_none()
-                && (!editor.hunks().is_empty() || editor.hunks_untracked()),
-            staged_mark: !terminal && commit.is_none() && !editor.staged_hunks().is_empty(),
-            dir: printable(dir),
-            name: printable(name),
-            dirty: buf.is_dirty() || editor.collection_unsaved(editor.current()),
-            readonly: buf.readonly && !terminal_input && !terminal,
-            multicursor: (cursors > 1).then(|| format!("{cursors}×")),
-            scope: help_section(editor).or_else(|| {
-                editor.scope_path().map(|path| {
-                    let names = path.names().map(|name| printable(name.to_owned()));
-                    (names.collect(), path.slot)
-                })
-            }),
-            spec: printable(spec::spec(editor)),
-            hints,
-            attention,
-            services: services::Badge::gather(editor),
-            errors,
-            warnings,
-            line,
-            col,
-            lines: if terminal_input { line } else { content },
-            percent: (!terminal).then_some(percent),
-            search: (!terminal).then(|| editor.search_position()).flatten(),
-            indent,
         }
     }
 
@@ -320,7 +197,7 @@ impl Modeline {
             .filter(|_| grants.get(Part::Services).is_some())
         {
             row.group();
-            row.spans.push(badge.span(t));
+            row.spans.push(services::span(badge, t));
         }
         if grants.get(Part::Diag).is_some() {
             row.group();
@@ -434,108 +311,4 @@ impl<'a> Row<'a> {
     fn group(&mut self) {
         self.pad(layout::SEP);
     }
-}
-
-fn printable(text: String) -> String {
-    strop_core::layout::printable_text(text).into_owned()
-}
-
-/// In help the breadcrumb slot names the section the cursor is in
-/// (0112 §5, the 0107 slot), sized to the longest name so the row
-/// holds still while the cursor moves.
-fn help_section(editor: &Editor) -> Option<(Vec<String>, usize)> {
-    let page = editor.help_page(editor.current())?;
-    let buf = editor.buf();
-    let line = buf.line_of(editor.head());
-    let column = editor.head().saturating_sub(buf.line_start(line));
-    let tab = page.tabs.get(page.tab_at(line, column))?;
-    let slot = page.tabs.iter().map(|tab| width(tab.title)).max()?;
-    Some((vec![tab.title.to_owned()], slot))
-}
-
-/// A historical view names its captured commit, not today's worktree branch.
-fn historical_commit(editor: &Editor) -> Option<&str> {
-    match editor.surface() {
-        Some(crate::editor::Surface::ChangedFiles { files, .. }) => Some(files.sha()),
-        Some(crate::editor::Surface::Diff {
-            commit: Some(commit),
-            ..
-        }) => Some(&commit.sha),
-        _ => None,
-    }
-}
-
-/// The file group's text: the workspace-relative native path, split so
-/// the filename — the part that must survive truncation — can be
-/// emphasized over its directory. Paths are relativized against their selected
-/// project root; anything outside keeps its absolute form. Virtual buffers keep
-/// their display name; a pathless, nameless buffer is the scratch.
-fn file_display(editor: &Editor) -> (String, String) {
-    if editor.terminal_document(editor.current()).is_some() {
-        // `term://{cwd}//{N}:{program}` — the buffer's own name is the
-        // whole identity; the launch directory is inside it.
-        return (
-            String::new(),
-            editor
-                .doc(editor.current())
-                .label(editor.cwd())
-                .into_owned(),
-        );
-    }
-    if let Some(directory) = editor.directory() {
-        // `crates/strop-engine/` splits as `crates/` + `strop-engine/`.
-        let label = editor.folder_label(&directory.location);
-        let body = &label[..label.len() - 1];
-        let split = body.rfind('/').map_or(0, |slash| slash + 1);
-        return (label[..split].to_string(), label[split..].to_string());
-    }
-    if let Some(file) = editor.remote_file() {
-        let directory = file.path().parent().map_or_else(String::new, |parent| {
-            let mut directory = parent.display().to_string();
-            if !directory.ends_with('/') {
-                directory.push('/');
-            }
-            directory
-        });
-        let name = file
-            .path()
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-        return (directory, name);
-    }
-    let buf = editor.buf();
-    let path = match editor.surface() {
-        Some(crate::editor::Surface::Diff {
-            commit: Some(commit),
-            ..
-        }) => Some(commit.current.as_path()),
-        _ => buf.path.as_deref(),
-    };
-    let Some(path) = path else {
-        return (
-            String::new(),
-            buf.name.as_deref().unwrap_or("[scratch]").to_owned(),
-        );
-    };
-    let root = editor
-        .workspace_root_path(&strop_workspace::Filesystem::Local, path)
-        .unwrap_or(editor.cwd());
-    let relative = path
-        .strip_prefix(root)
-        .ok()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(path);
-    let Some(name) = relative.file_name() else {
-        return (String::new(), relative.to_string_lossy().into_owned());
-    };
-    let mut directory = relative
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .map_or_else(String::new, |parent| parent.to_string_lossy().into_owned());
-    if !directory.is_empty() {
-        directory.push(std::path::MAIN_SEPARATOR);
-    }
-    (directory, name.to_string_lossy().into_owned())
 }

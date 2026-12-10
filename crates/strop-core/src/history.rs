@@ -459,6 +459,12 @@ impl History {
         self.revisions.get(revision)?.selections.as_deref()
     }
 
+    /// A step holds the open group: nothing commits it until the outermost
+    /// step closes.
+    pub fn stepping(&self) -> bool {
+        self.steps > 0
+    }
+
     /// A step is open: begun or recorded into, and not yet committed.
     pub fn open(&self) -> bool {
         self.pending.is_some()

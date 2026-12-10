@@ -50,6 +50,9 @@ impl Frames {
             .seq
             .checked_add(1)
             .ok_or_else(|| io::Error::other("frame sequence exhausted"))?;
+        // The mutant repeats a frame number once a frame has been acknowledged.
+        #[cfg(feature = "mutant-frame-seq-stuck")]
+        let seq = if self.acked.is_some() { self.seq } else { seq };
         let base = self
             .acked
             .as_ref()
@@ -71,10 +74,7 @@ impl Frames {
             focus: grid.focus,
             text_input: grid.text_input,
         };
-        #[cfg(not(feature = "mutant-frame-seq-stuck"))]
-        {
-            self.seq = seq;
-        }
+        self.seq = seq;
         self.flight = Some(grid);
         self.full = false;
         Ok(Some(frame))

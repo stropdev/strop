@@ -324,7 +324,7 @@ fn discover_local(
     };
     let name = spec.name.to_string();
     // The actual selected configuration root owns the command, never the
-    // spelling of an enclosing manifest entry or a sibling with that name.
+    // spelling of an enclosing project or a sibling with that name.
     if let Some(outcome) = trust_refusal(&spec, state_dir.as_deref(), &root) {
         return refused(outcome, name, root);
     }
@@ -347,7 +347,7 @@ fn discover_local(
             return refused(decision, name, root);
         }
     }
-    let discovered = pin.is_some() && member.is_some_and(|r| r.index.is_none());
+    let discovered = pin.is_some() && member.is_some();
     if token.is_cancelled() {
         return refused(AttachDecision::Cancelled, name, root);
     }
@@ -366,7 +366,7 @@ fn discover_local(
                 }
                 return refused(AttachDecision::Reused(server), name, root);
             }
-            match pin.command(&spec, &root, request.retired.clone()) {
+            match pin.command(&spec, &root) {
                 Ok(command) => (command, Some(check)),
                 Err(error) => {
                     return refused(

@@ -8,6 +8,8 @@ use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::selection::SelectionSet;
 use strop_core::{Change, EditError, Replacement};
 
+pub(crate) use super::filesystem::draft::EditIntent;
+
 /// An open undo group on one document. Not `Clone`: closing consumes it,
 /// so a group is closed exactly once (`docs/specs/history.md`).
 #[must_use = "an open step is closed with `Editor::close_step`"]
@@ -48,6 +50,18 @@ impl super::Editor {
         base: BufferRevision,
         changes: ChangeSet,
     ) -> Result<Committed, ApplyError> {
+        self.apply_meaning(document, base, changes, EditIntent::Plain)
+    }
+
+    /// `apply` for a change whose meaning the journal alone does not carry:
+    /// the filename draft reconciles from the journal and this intent.
+    pub(crate) fn apply_meaning(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        changes: ChangeSet,
+        intent: EditIntent,
+    ) -> Result<Committed, ApplyError> {
         let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
@@ -72,9 +86,48 @@ impl super::Editor {
         }
         let revision = self
             .doc_mut(document)
+            .meaning(intent)
             .buf
             .apply_prepared(prepared, changes.undo_open)?;
         Ok(Committed { revision })
+    }
+
+    /// `apply_here` for a command that places its own cursors: the active
+    /// selections stay where they were when the batch landed, as they did
+    /// under per-edit leases.
+    pub(crate) fn apply_placed(&mut self, edits: Vec<Replacement>, intent: EditIntent) -> bool {
+        let before = self.sels().clone();
+        let applied = self.apply_here_meaning(edits, intent);
+        *self.sels_mut() = before;
+        applied
+    }
+
+    /// One batch against the current revision of the current document, as
+    /// part of the step that is open: what typing does. A refusal is shown
+    /// and tells the collection its command failed; nothing changed.
+    pub(crate) fn apply_here(&mut self, edits: Vec<Replacement>) -> bool {
+        self.apply_here_meaning(edits, EditIntent::Plain)
+    }
+
+    fn apply_here_meaning(&mut self, edits: Vec<Replacement>, intent: EditIntent) -> bool {
+        let document = self.current();
+        let base = self.buf().revision();
+        match self.apply_meaning(
+            document,
+            base,
+            ChangeSet {
+                edits,
+                undo_open: true,
+            },
+            intent,
+        ) {
+            Ok(_) => true,
+            Err(error) => {
+                self.collection_refused(document);
+                self.message = error.to_string();
+                false
+            }
+        }
     }
 
     pub(crate) fn replace_system(
@@ -146,8 +199,13 @@ impl super::Editor {
     /// Core records geometry BEFORE mutation; no post-edit reconstruction or
     /// cloning deleted text to reconstruct syntax/anchor effects. Points map
     /// through the whole journal with the proved kernel fold.
-    pub(super) fn sync_document(&mut self, id: DocumentId, map_active: bool) {
-        self.sync_document_positions(id, map_active, strop_kernel::editmap::map_through_edits);
+    pub(super) fn sync_document(&mut self, id: DocumentId, map_active: bool, intent: &EditIntent) {
+        self.sync_document_positions(
+            id,
+            map_active,
+            intent,
+            strop_kernel::editmap::map_through_edits,
+        );
     }
 
     /// `position` maps one offset through a journal slice of
@@ -156,9 +214,10 @@ impl super::Editor {
         &mut self,
         id: DocumentId,
         map_active: bool,
+        intent: &EditIntent,
         position_through: impl Fn(usize, &[(usize, usize, usize)]) -> usize,
     ) {
-        self.sync_filename_draft(id);
+        self.sync_filename_draft(id, intent);
         self.collection_write_pending(id);
         let journal: Vec<(usize, usize, usize)> = match self.docs.get(id) {
             Some(doc) if !doc.buf.changes().is_empty() => {
@@ -166,10 +225,6 @@ impl super::Editor {
             }
             _ => return,
         };
-        let map = |offset| position_through(offset, &journal);
-        // Return views live in other documents: remap them before
-        // borrowing the source mutably.
-        self.map_navigation_records(id, map);
         // Snapshot clean views before the mutable document borrow: source
         // refreshes never overwrite an in-flight system projection update.
         let clean_views: std::collections::HashSet<DocumentId> = self
@@ -196,138 +251,17 @@ impl super::Editor {
             }
         }
         let collection_updates = self.prepare_collection_updates(id, &clean_views);
-        let is_current = id == self.current();
-        let Some(document) = self.docs.get_mut(id) else {
+        let Some(document) = self.docs.get(id) else {
             return;
         };
         if document.buf.changes().is_empty() {
             return;
         }
-        let active = self.active_pane;
-        // Vim: a mark goes with its line. A deletion that starts in
-        // column 1 and covers the mark took the mark's line with it. Each
-        // edit is judged in the coordinates it addressed (its own start
-        // point, the mark followed through the edits before it), so a batch
-        // of several edits decides like the same edits made one by one.
-        let line_starts: Vec<bool> = document
-            .buf
-            .changes()
-            .iter()
-            .map(|change| change.edit.start_point.1 == 0)
-            .collect();
-        // ... and it must have taken whole lines: it ended at the start of a
-        // line too. `0dw` takes the start of a line and leaves the rest of it.
-        let whole_lines: Vec<bool> = document
-            .buf
-            .changes()
-            .iter()
-            .map(|change| change.edit.old_end_point.1 == 0)
-            .collect();
-        let ends_in_break: Vec<bool> = (0..journal.len())
-            .map(|index| {
-                document
-                    .buf
-                    .change_inserted(index)
-                    .is_some_and(|text| text.ends_with('\n'))
-            })
-            .collect();
-        self.marks.retain(|_, (owner, position)| {
-            if *owner != id {
-                return true;
-            }
-            let mut at = *position;
-            for (step, &(start, old_end, new_end)) in journal.iter().enumerate() {
-                if line_starts[step]
-                    && whole_lines.get(step).copied().unwrap_or(false)
-                    && new_end == start
-                    && start <= at
-                    && at < old_end
-                {
-                    return false;
-                }
-                at = position_through(at, &journal[step..=step]);
-            }
-            *position = at;
-            true
-        });
-        // `gv` and `gi` remember places in the current document; their
-        // lines follow inserted and deleted lines as in Vim.
-        if is_current {
-            for (index, change) in document.buf.changes().iter().enumerate() {
-                let (old_end, new_end) = (change.edit.old_end_point.0, change.edit.new_end_point.0);
-                let opens_lines = change.edit.start_point.1 == 0
-                    && change.edit.start_byte == change.edit.old_end_byte
-                    && ends_in_break.get(index).copied().unwrap_or(false);
-                for place in self
-                    .last_visual
-                    .iter_mut()
-                    .flat_map(|last| [&mut last.anchor, &mut last.head])
-                    .chain(self.last_insert_pos.iter_mut())
-                {
-                    place.through_edit(old_end, new_end, opens_lines);
-                }
-            }
-        }
-        for (index, pane) in self.panes.iter_mut().enumerate() {
-            if pane.doc == id && (map_active || index != active) {
-                pane.sels.map_positions(map);
-            }
-        }
-        // a parked pane is an inactive one
-        for pane in self.tabs.panes_mut() {
-            if pane.doc == id {
-                pane.sels.map_positions(map);
-            }
-        }
-        for collection in self.collections.values_mut() {
-            let writing = collection.writing;
-            for excerpt in &mut collection.excerpts {
-                if excerpt.source != id {
-                    continue;
-                }
-                for anchor in &mut excerpt.hit_anchors {
-                    *anchor = map(*anchor);
-                }
-                // Spans and matches are decided per edit, in the
-                // coordinates that edit addressed. An excerpt is whole
-                // source lines, so its end is column 1 of the line below:
-                // an edit there belongs to that line (0108 B4) — unless the
-                // view wrote it through this excerpt (a line opened, typed
-                // or restored by undo at the excerpt's end), or the end is
-                // in mid-line (a last line without a newline goes on).
-                for step in 0..journal.len() {
-                    let edit = &journal[step..=step];
-                    let (s, e, new_end) = edit[0];
-                    (excerpt.start, excerpt.end) = strop_kernel::editmap::map_span(
-                        excerpt.start,
-                        excerpt.end,
-                        s,
-                        e,
-                        new_end,
-                        writing || !line_starts[step],
-                    );
-                    let map = |offset| position_through(offset, edit);
-                    excerpt.matches.retain_mut(|(start, length)| {
-                        let finish = start.saturating_add(*length);
-                        if s < finish && e > *start {
-                            return false;
-                        }
-                        let mapped = map(*start);
-                        *length = map(finish).saturating_sub(mapped);
-                        *start = mapped;
-                        true
-                    });
-                }
-            }
-        }
-        let marked: Vec<(usize, usize, usize, bool)> = journal
-            .iter()
-            .enumerate()
-            .map(|(index, &(start, old_end, new_end))| {
-                (start, old_end, new_end, ends_in_break[index])
-            })
-            .collect();
-        self.cmdline.ex.marked.map_edits(id, &marked, &document.buf);
+        let applied = super::holders::Applied::of(&document.buf, &journal);
+        super::holders::remap(self, id, &applied, map_active, &position_through);
+        let Some(document) = self.docs.get_mut(id) else {
+            return;
+        };
         self.analysis.edits(id, document.buf.changes());
         if let Err(error) = self.completion.edits(
             &self.tape,
