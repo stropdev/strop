@@ -548,7 +548,7 @@ impl Editor {
             Outcome::Success(data) => {
                 if !self.docs.get_mut(key.document).is_some_and(|document| {
                     document
-                        .buf
+                        .meta()
                         .install_line_layouts(key.revision, &data.layouts)
                 }) {
                     self.message = "invalid layout publication".into();

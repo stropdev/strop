@@ -1,13 +1,17 @@
 //! Owned snapshot publication preserves source-relative views and saved anchors.
 use super::Document;
+use crate::editor::transact::{Change, Origin};
 use crate::editor::Editor;
 use ropey::Rope;
 use strop_core::id::DocumentId;
+use strop_core::SnapshotMap;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SnapshotError {
     #[error(transparent)]
     Edit(#[from] strop_core::EditError),
+    #[error(transparent)]
+    Transact(#[from] crate::editor::transact::ApplyError),
     #[error("filename draft source identity changed; draft retained; discard explicitly before rebinding")]
     DraftScopeChanged,
 }
@@ -60,34 +64,19 @@ impl Editor {
         let old_directory = self.doc(document).directory_metadata_ref().cloned();
         let new_directory = replacement.directory_metadata_ref().cloned();
         let after = replacement.buf.snapshot();
-        let content_tail = last_position(&after);
-        let position = |offset: usize| {
-            let offset = {
-                let offset = offset.min(before.len_bytes());
-                let line = before.byte_to_line(offset);
-                let column = offset - before.line_to_byte(line);
-                let line = if let (Some(old), Some(new)) = (&old_directory, &new_directory) {
-                    old.restoration_location(strop_core::id::LineIndex::new(line))
-                        .and_then(|location| new.line_for(&location))
-                        .map(|line| line.get())
-                        .unwrap_or(line)
-                } else {
-                    line
-                };
-                let line = line.min(after.len_lines().saturating_sub(1));
-                let start = after.line_to_byte(line);
-                let mut end = if line + 1 < after.len_lines() {
-                    after.line_to_byte(line + 1)
-                } else {
-                    after.len_bytes()
-                };
-                while end > start && matches!(after.byte(end - 1), b'\n' | b'\r') {
-                    end -= 1;
-                }
-                start.saturating_add(column).min(end)
-            };
-            after.char_to_byte(after.byte_to_char(offset.min(content_tail)))
+        let map = match (&old_directory, &new_directory) {
+            (Some(old), Some(new)) => strop_core::SnapshotMap::Lines(
+                (0..before.len_lines())
+                    .filter_map(|line| {
+                        old.restoration_location(strop_core::id::LineIndex::new(line))
+                            .and_then(|location| new.line_for(&location))
+                            .map(|new_line| (line, new_line.get()))
+                    })
+                    .collect(),
+            ),
+            _ => strop_core::SnapshotMap::SameLine,
         };
+        let position = |offset: usize| position(&map, &before, &after, offset);
         let views: Vec<_> = self
             .panes
             .iter()
@@ -105,8 +94,16 @@ impl Editor {
                 replacement.set_return_point(point);
             }
         }
-        self.doc_mut(document)
-            .replace_snapshot(after.clone(), position)?;
+        let base = self.doc(document).buf.revision();
+        self.transact(
+            document,
+            base,
+            Change::Snapshot {
+                text: after.clone(),
+                map: map.clone(),
+            },
+            Origin::Reload,
+        )?;
         if let Some(doc) = self.docs.get_mut(document) {
             if matches!(replacement.source, super::DocumentSource::File) {
                 doc.buf.adopt_file_binding(&replacement.buf);
@@ -136,6 +133,51 @@ impl Editor {
         Ok(())
     }
 }
+
+/// Where `offset` of the old text lands in the new one.
+pub(crate) fn position(map: &SnapshotMap, before: &Rope, after: &Rope, offset: usize) -> usize {
+    match map {
+        SnapshotMap::DroppedPrefix { dropped } => usize::try_from(
+            u64::try_from(offset)
+                .unwrap_or(u64::MAX)
+                .saturating_sub(*dropped)
+                .min(u64::try_from(after.len_bytes()).unwrap_or(u64::MAX)),
+        )
+        .unwrap_or(after.len_bytes()),
+        SnapshotMap::SameLine => same_line(before, after, offset, None),
+        SnapshotMap::Lines(rows) => same_line(before, after, offset, Some(rows)),
+    }
+}
+
+fn same_line(before: &Rope, after: &Rope, offset: usize, rows: Option<&[(usize, usize)]>) -> usize {
+    let content_tail = last_position(after);
+    let offset = {
+        let offset = offset.min(before.len_bytes());
+        let line = before.byte_to_line(offset);
+        let column = offset - before.line_to_byte(line);
+        let line = rows
+            .and_then(|rows| {
+                rows.binary_search_by_key(&line, |(old, _)| *old)
+                    .ok()
+                    .and_then(|found| rows.get(found))
+                    .map(|(_, new)| *new)
+            })
+            .unwrap_or(line);
+        let line = line.min(after.len_lines().saturating_sub(1));
+        let start = after.line_to_byte(line);
+        let mut end = if line + 1 < after.len_lines() {
+            after.line_to_byte(line + 1)
+        } else {
+            after.len_bytes()
+        };
+        while end > start && matches!(after.byte(end - 1), b'\n' | b'\r') {
+            end -= 1;
+        }
+        start.saturating_add(column).min(end)
+    };
+    after.char_to_byte(after.byte_to_char(offset.min(content_tail)))
+}
+
 fn last_position(rope: &Rope) -> usize {
     let mut line = rope.len_lines().saturating_sub(1);
     if line > 0 && rope.line_to_byte(line) == rope.len_bytes() {
@@ -169,5 +211,43 @@ fn last_position(rope: &Rope) -> usize {
             }
             Err(other) => unreachable!("backward grapheme traversal: {other:?}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ropey::Rope;
+
+    fn at(map: &SnapshotMap, before: &str, after: &str, offset: usize) -> usize {
+        position(map, &Rope::from_str(before), &Rope::from_str(after), offset)
+    }
+
+    #[test]
+    fn dropped_prefix_shifts_back_and_clamps_to_the_new_text() {
+        let map = SnapshotMap::DroppedPrefix { dropped: 4 };
+        assert_eq!(at(&map, "abcdefgh\n", "efgh\n", 6), 2);
+        assert_eq!(at(&map, "abcdefgh\n", "efgh\n", 2), 0);
+        assert_eq!(at(&map, "abcdefgh\n", "efgh\n", 9), 5);
+    }
+
+    #[test]
+    fn same_line_keeps_row_and_column_clamped_to_the_last_character() {
+        assert_eq!(
+            at(&SnapshotMap::SameLine, "abc\nlonger\n", "xy\nzz\n", 7),
+            4
+        );
+        assert_eq!(
+            at(&SnapshotMap::SameLine, "abc\nlonger\n", "xy\nzz\n", 2),
+            2
+        );
+    }
+
+    #[test]
+    fn listed_rows_move_and_the_others_stay() {
+        let map = SnapshotMap::Lines(vec![(0, 2)]);
+        let (before, after) = ("a\nb\n", "b\nc\na\n");
+        assert_eq!(at(&map, before, after, 1), 4);
+        assert_eq!(at(&map, before, after, 2), 2);
     }
 }

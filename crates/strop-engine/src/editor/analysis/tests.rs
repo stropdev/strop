@@ -230,3 +230,81 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
     let _ = e.document_analysis(doc, 0, len, 0, 100);
     assert_eq!(e.admissions.analysis, admitted + 1, "and asks for it");
 }
+
+/// What the analysis families asked the tape before their events rode the
+/// scheduler's channel: same operation names, same ticket bytes (`request`
+/// and `key`, nothing else).
+#[test]
+fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
+    use strop_trace::replay::{Node, Tape};
+    let mut e = Editor::new(Buffer::from_text("fn main() { (a) }\n"));
+    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+        "analysis.start" => Ok(serde_json::json!({"Ok": null})),
+        _ => Ok(serde_json::Value::Null),
+    }));
+    let doc = e.current();
+    let len = e.buf().len_bytes();
+    let _ = e.document_analysis(doc, 0, len, 0, 80);
+    let caret = e.buf().text().to_string().find('(').unwrap();
+    let _ = e.pair_highlight(doc, caret, false);
+    e.apply_recorded(crate::editor::trace::drive::Action::Event(
+        crate::editor::events::Completion::Notify.into(),
+    ))
+    .unwrap();
+    let operations: Vec<(String, serde_json::Value)> = e
+        .tape
+        .fixture_nodes()
+        .into_iter()
+        .filter_map(|node| match node {
+            Node::Request {
+                operation,
+                arguments,
+            } => Some((operation, arguments)),
+            _ => None,
+        })
+        .collect();
+    let names: Vec<&str> = operations.iter().map(|(name, _)| name.as_str()).collect();
+    for wanted in ["analysis.viewport", "analysis.match", "symbols.outline"] {
+        let (_, arguments) = operations
+            .iter()
+            .find(|(name, _)| name == wanted)
+            .unwrap_or_else(|| panic!("{wanted} was not asked: {names:?}"));
+        let ticket = arguments.as_object().expect("the ticket itself");
+        let mut keys: Vec<&str> = ticket.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["key", "request"], "{wanted}: {arguments}");
+    }
+}
+
+/// The journal reaches the worker before any job submitted after it: an edit
+/// followed at once by a `Match` pairs the delimiters of the edited text.
+#[test]
+fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    let doc = e.current();
+    let _ = e.analysis_fixture();
+    // the new `(` is the caret's delimiter only in the edited text
+    e.feed_text("ggi(x) <esc>");
+    let caret = 0;
+    assert_eq!(e.buf().text().to_string().as_bytes()[caret], b'(');
+    assert_eq!(e.pair_highlight(doc, caret, false), [None, None]);
+    let mut pair = [None, None];
+    for _ in 0..20 {
+        let Some(delivery) = e
+            .scheduler
+            .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+                matches!(delivery, crate::effect::Delivery::Engine(_))
+            })
+        else {
+            break;
+        };
+        e.handle_delivery(delivery);
+        pair = e.pair_highlight(doc, caret, false);
+        if pair != [None, None] {
+            break;
+        }
+    }
+    assert_eq!(pair, [Some(0), Some(2)], "the edited text was matched");
+}

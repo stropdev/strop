@@ -127,7 +127,7 @@ fn a_malformed_snippet_refuses_without_inserting() {
     );
     let refusal = acceptance::language(
         &captured,
-        editor.doc(primary.source).buf.text(),
+        editor.doc(primary.source).buf().text(),
         PositionEncoding::Utf8,
         &item,
         None,

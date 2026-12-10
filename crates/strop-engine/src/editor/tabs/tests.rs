@@ -34,7 +34,7 @@ fn order(e: &Editor) -> Vec<String> {
     (0..count(e))
         .map(|index| {
             let summary = summary(e, index).unwrap();
-            e.doc(summary.document).buf.text().to_string()
+            e.doc(summary.document).buf().text().to_string()
         })
         .collect()
 }
@@ -513,7 +513,9 @@ fn a_collection_refreshed_under_a_parked_pane_resets_it() {
     let origin = e
         .docs
         .iter()
-        .find_map(|(id, document)| (id != collection && document.buf.path.is_none()).then_some(id))
+        .find_map(|(id, document)| {
+            (id != collection && document.buf().path.is_none()).then_some(id)
+        })
         .unwrap();
     open(&mut e, Pane::fresh(origin, Default::default()));
     search(&mut e);

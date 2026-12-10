@@ -40,34 +40,82 @@ theorem layout_usize_max_ge : 4294967295 ≤ Usize.max := by
 /-- The fewest cells `t` windows side by side need. -/
 def minSpec (t unit gap : Nat) : Nat := if t = 0 then 0 else t * unit + (t - 1) * gap
 
-/-- `minimum` computes `minSpec` whenever the result fits a `usize`. -/
+theorem lay_sat_add_val (x y : Usize) :
+    (core.num.Usize.saturating_add x y).val = min (x.val + y.val) Usize.max := by
+  simp only [core.num.Usize.saturating_add, UScalar.saturating_add, UScalar.val,
+    BitVec.toNat_ofNat, UScalar.max_USize_eq]
+  have hmax : Usize.max < 2 ^ UScalarTy.Usize.numBits := by
+    simp [Usize.max, Usize.numBits]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.min_comm]
+
+theorem lay_sat_sub_val (x y : Usize) :
+    (core.num.Usize.saturating_sub x y).val = x.val - y.val := by
+  simp only [core.num.Usize.saturating_sub, UScalar.saturating_sub, UScalar.val,
+    BitVec.toNat_ofNat, Nat.zero_max]
+  have := x.hBounds
+  rw [Nat.mod_eq_of_lt (by simp only [UScalar.val] at this; omega)]
+
+/-- The saturating operations, as steps. -/
 @[step]
-theorem minimum_spec (t unit gap : Usize) (h : minSpec t.val unit.val gap.val ≤ Usize.max) :
-    layout.minimum t unit gap ⦃ r => r.val = minSpec t.val unit.val gap.val ⦄ := by
+theorem lift_sat_add (x y : Usize) :
+    lift (core.num.Usize.saturating_add x y) ⦃ r => r.val = min (x.val + y.val) Usize.max ⦄ := by
+  simp only [lift, WP.spec_ok]; exact lay_sat_add_val x y
+
+@[step]
+theorem lift_sat_sub (x y : Usize) :
+    lift (core.num.Usize.saturating_sub x y) ⦃ r => r.val = x.val - y.val ⦄ := by
+  simp only [lift, WP.spec_ok]; exact lay_sat_sub_val x y
+
+/-- `times` is the product, saturating at `usize::MAX`. -/
+@[step]
+theorem times_spec (a b : Usize) :
+    layout.times a b ⦃ r => r.val = min (a.val * b.val) Usize.max ⦄ := by
+  unfold layout.times
+  have h := Usize.checked_mul_bv_spec a b
+  simp only [lift, bind_ok]
+  split at h
+  next z hz =>
+    rw [hz]
+    simp only [WP.spec_ok]
+    omega
+  next hz =>
+    rw [hz]
+    simp [core.num.Usize.MAX]
+    omega
+
+/-- `minimum`, for every input: `minSpec`, saturated. -/
+@[step]
+theorem minimum_sat (t unit gap : Usize) :
+    layout.minimum t unit gap ⦃ r => r.val = min (minSpec t.val unit.val gap.val) Usize.max ⦄ := by
   unfold layout.minimum
-  unfold minSpec at h
   split_ifs with h0
-  · simp [minSpec, h0]
+  · simp [minSpec, show t.val = 0 by scalar_tac]
   · have h0' : t.val ≠ 0 := by scalar_tac
-    simp only [h0', ↓reduceIte] at h
     step as ⟨ i, hi ⟩
     step as ⟨ i1, hi1 ⟩
     step as ⟨ i2, hi2 ⟩
-    step as ⟨ r, hr ⟩
-    simp only [minSpec, h0', ↓reduceIte]
-    scalar_tac
+    simp only [WP.spec_ok, lay_sat_add_val, hi, hi2, minSpec, h0', ↓reduceIte, hi1]
+    omega
+
+/-- `minimum` computes `minSpec` whenever the result fits a `usize`. -/
+theorem minimum_spec (t unit gap : Usize) (h : minSpec t.val unit.val gap.val ≤ Usize.max) :
+    layout.minimum t unit gap ⦃ r => r.val = minSpec t.val unit.val gap.val ⦄ := by
+  apply WP.spec_mono (minimum_sat t unit gap)
+  intro r hr; omega
 
 /-- The values of a slice of `usize`. -/
 def vals (s : Slice Usize) : List Nat := s.val.map (·.val)
 
-theorem total_loop_spec (tracks : Slice Usize) (sum k : Usize)
-    (hk : k.val ≤ tracks.val.length) (hsum : sum.val = ((vals tracks).take k.val).sum)
-    (hfit : (vals tracks).sum ≤ Usize.max) :
-    layout.total_loop tracks sum k ⦃ r => r.val = (vals tracks).sum ⦄ := by
+/-- `total_loop` from child `k` on, for every input: the saturated sum. -/
+theorem total_loop_sat (tracks : Slice Usize) (sum k : Usize)
+    (hk : k.val ≤ tracks.val.length) :
+    layout.total_loop tracks sum k ⦃ r =>
+      r.val = min (sum.val + ((vals tracks).drop k.val).sum) Usize.max ⦄ := by
   unfold layout.total_loop
   apply loop.spec_decr_nat (fun s : Usize × Usize => tracks.val.length - s.2.val)
     (fun s : Usize × Usize => s.2.val ≤ tracks.val.length ∧
-      s.1.val = ((vals tracks).take s.2.val).sum)
+      min (s.1.val + ((vals tracks).drop s.2.val).sum) Usize.max =
+        min (sum.val + ((vals tracks).drop k.val).sum) Usize.max)
   · intro ⟨ s, j ⟩ ⟨ hj, hinv ⟩
     simp only at hj hinv
     unfold layout.total_loop.body
@@ -76,35 +124,54 @@ theorem total_loop_spec (tracks : Slice Usize) (sum k : Usize)
     next hlt =>
       have hlt' : j.val < tracks.val.length := by scalar_tac
       have hlen : j.val < (vals tracks).length := by simp [vals, hlt']
-      have hsplit := List.sum_take_add_sum_drop (vals tracks) j.val
-      rw [List.drop_eq_getElem_cons hlen, List.sum_cons] at hsplit
+      have hdrop := List.drop_eq_getElem_cons hlen (l := vals tracks)
       have hget : (vals tracks)[j.val] = tracks.val[j.val].val := by simp [vals]
       step as ⟨ x, hx ⟩
       step as ⟨ s1, hs1 ⟩
       step as ⟨ j1, hj1 ⟩
       refine ⟨ by scalar_tac, ?_, by scalar_tac ⟩
-      rw [hj1, List.sum_take_succ _ _ hlen, hs1, hinv, hget, hx]
+      rw [hj1, ← hinv, hdrop, List.sum_cons, hget, ← hx]
+      omega
     next hge =>
       have hend : j.val = tracks.val.length := by scalar_tac
       simp only [WP.spec_ok]
-      rw [hinv, hend, show (↑tracks : List Usize).length = (vals tracks).length by simp [vals],
-        List.take_length]
-  · exact ⟨ hk, hsum ⟩
+      have hlen : (vals tracks).length ≤ j.val := by simp [vals]; omega
+      rw [List.drop_of_length_le hlen, List.sum_nil] at hinv
+      have hs : s.val ≤ Usize.max := by scalar_tac
+      omega
+  · exact ⟨ hk, rfl ⟩
+
+theorem total_loop_spec (tracks : Slice Usize) (sum k : Usize)
+    (hk : k.val ≤ tracks.val.length) (hsum : sum.val = ((vals tracks).take k.val).sum)
+    (hfit : (vals tracks).sum ≤ Usize.max) :
+    layout.total_loop tracks sum k ⦃ r => r.val = (vals tracks).sum ⦄ := by
+  apply WP.spec_mono (total_loop_sat tracks sum k hk)
+  intro r hr
+  have hsplit := List.sum_take_add_sum_drop (vals tracks) k.val
+  omega
+
+/-- `total` is the saturated sum of the slice, for every input. -/
+@[step]
+theorem total_sat (tracks : Slice Usize) :
+    layout.total tracks ⦃ r => r.val = min (vals tracks).sum Usize.max ⦄ := by
+  unfold layout.total
+  apply WP.spec_mono (total_loop_sat tracks 0#usize 0#usize (by simp))
+  intro r hr
+  simpa using hr
 
 /-- `total` is the sum of the slice whenever the sum fits a `usize`. -/
-@[step]
 theorem total_spec (tracks : Slice Usize) (hfit : (vals tracks).sum ≤ Usize.max) :
     layout.total tracks ⦃ r => r.val = (vals tracks).sum ⦄ := by
-  unfold layout.total
-  exact total_loop_spec tracks 0#usize 0#usize (by simp) (by simp) hfit
+  apply WP.spec_mono (total_sat tracks)
+  intro r hr; omega
 
-/-- `share` is `tracks * room / weight` (0 when `weight` is 0) whenever the
-product fits a `usize`. -/
+/-- `share`, for every input: the saturated product over `weight` (0 when
+`weight` is 0). -/
 @[step]
-theorem share_spec (room t weight : Usize) (h : t.val * room.val ≤ Usize.max) :
-    layout.share room t weight ⦃ r => r.val = t.val * room.val / weight.val ⦄ := by
+theorem share_sat (room t weight : Usize) :
+    layout.share room t weight ⦃ r => r.val = min (t.val * room.val) Usize.max / weight.val ⦄ := by
   unfold layout.share
-  step as ⟨ i, hi ⟩
+  step with times_spec as ⟨ i, hi ⟩
   have hdiv := Usize.checked_div_bv_spec i weight
   simp only [lift]
   split at hdiv
@@ -114,6 +181,13 @@ theorem share_spec (room t weight : Usize) (h : t.val * room.val ≤ Usize.max) 
   next hz =>
     rw [hz]
     simp [core.option.Option.unwrap_or, hdiv]
+
+/-- `share` is `tracks * room / weight` (0 when `weight` is 0) whenever the
+product fits a `usize`. -/
+theorem share_spec (room t weight : Usize) (h : t.val * room.val ≤ Usize.max) :
+    layout.share room t weight ⦃ r => r.val = t.val * room.val / weight.val ⦄ := by
+  apply WP.spec_mono (share_sat room t weight)
+  intro r hr; rwa [Nat.min_eq_left h] at hr
 
 /-! ## The pure model of `tile` -/
 
@@ -196,6 +270,7 @@ def TileInv (cells unit gap : Usize) (tracks : Slice Usize) (out : Slice layout.
   (∀ j (h : j < out.val.length) (ho : j < st.1.val.length), st.2.2.2.2.val ≤ j →
     st.1.val[j] = out.val[j])
 
+set_option maxHeartbeats 1600000 in
 /-- One child: the loop writes the model's span and moves to the model's next
 state, or stops with `out` tiled. -/
 theorem tile_loop_body_spec (cells unit gap : Usize) (tracks : Slice Usize)
@@ -274,10 +349,12 @@ theorem tile_loop_body_spec (cells unit gap : Usize) (tracks : Slice Usize)
         step as ⟨ i8, hi8 ⟩
         step with least_spec as ⟨ at1, hat1 ⟩
         have hlenv : len1.val = min (minSpec i4.val unit.val gap.val + i4.val * r.val / w.val)
-            (cells.val - a.val) := by rw [hlen1, hi6, hi5, hextra, hleft]
+            (cells.val - a.val) := by rw [hlen1, hi6, hi5, hextra, hleft]; omega
+        have hat : at1.val = min (a.val + len1.val + gap.val) cells.val := by
+          rw [hat1, hi8, hi7]; omega
         refine ⟨ ⟨ by simp [hs, hlen], by scalar_tac, by scalar_tac, by scalar_tac, by scalar_tac,
           fun _ => by scalar_tac, ?_, ?_, ?_ ⟩, by scalar_tac ⟩
-        · rw [hk1, hdrop.2, hat1, hi8, hi7, hroom2, hweight2, hextra, hlenv]
+        · rw [hk1, hdrop.2, hat, hroom2, hweight2, hextra, hlenv]
         · intro j hm ho hj
           simp only [hs, Slice.set_val_eq, List.getElem_set]
           split_ifs with hkj
@@ -641,5 +718,66 @@ theorem tile_fair_leaves (cells unit gap : Usize) (tracks : Slice Usize) (out : 
   have := hfair j hj hrj
   simp only [h1 i hi, h1 j hj, Nat.one_mul] at *
   omega
+
+/-! ## `tile` fails on no input -/
+
+/-- `tile`'s loop never fails and keeps the length of `out`: it writes only
+in place, reads only below the slices' lengths and saturates every sum. -/
+theorem tile_loop_total (cells unit gap : Usize) (tracks : Slice Usize) (out : Slice layout.Span)
+    (weight room a k : Usize) :
+    layout.tile_loop cells unit gap tracks out weight room a k ⦃ r =>
+      r.val.length = out.val.length ⦄ := by
+  unfold layout.tile_loop
+  apply loop.spec_decr_nat
+    (fun (st : Slice layout.Span × Usize × Usize × Usize × Usize) =>
+      tracks.val.length - st.2.2.2.2.val)
+    (fun (st : Slice layout.Span × Usize × Usize × Usize × Usize) =>
+      st.1.val.length = out.val.length)
+  · intro ⟨ o, w, r, at', k' ⟩ hinv
+    simp only at hinv
+    unfold layout.tile_loop.body
+    try dsimp only
+    split
+    next hlt =>
+      split
+      next hlto =>
+        have hkt : k'.val < tracks.val.length := by scalar_tac
+        have hko : k'.val < o.val.length := by scalar_tac
+        step as ⟨ left, hleft ⟩
+        step as ⟨ k1, hk1 ⟩
+        split
+        next hlast =>
+          step as ⟨ s, hs ⟩
+          step as ⟨ i4, hi4 ⟩
+          step as ⟨ i5, hi5 ⟩
+          step with least_spec as ⟨ at1, hat1 ⟩
+          refine ⟨ by simp [hs, hinv], by scalar_tac ⟩
+        next hmid =>
+          step as ⟨ i4, hi4 ⟩
+          step as ⟨ extra, hextra ⟩
+          step as ⟨ room2, hroom2 ⟩
+          step as ⟨ weight2, hweight2 ⟩
+          step as ⟨ i5, hi5 ⟩
+          step as ⟨ i6, hi6 ⟩
+          step with least_spec as ⟨ len1, hlen1 ⟩
+          step as ⟨ s, hs ⟩
+          step as ⟨ i7, hi7 ⟩
+          step as ⟨ i8, hi8 ⟩
+          step with least_spec as ⟨ at1, hat1 ⟩
+          refine ⟨ by simp [hs, hinv], by scalar_tac ⟩
+      next hge =>
+        simp only [WP.spec_ok]; exact hinv
+    next hge =>
+      simp only [WP.spec_ok]; exact hinv
+  · rfl
+
+/-- `tile` fails on no input, and returns `out` at its length. -/
+theorem tile_total (cells unit gap : Usize) (tracks : Slice Usize) (out : Slice layout.Span) :
+    layout.tile cells unit gap tracks out ⦃ r => r.val.length = out.val.length ⦄ := by
+  unfold layout.tile
+  step with total_sat as ⟨ weight, hweight ⟩
+  step with minimum_sat as ⟨ need, hneed ⟩
+  step as ⟨ room, hroom ⟩
+  exact tile_loop_total cells unit gap tracks out weight room 0#usize 0#usize
 
 end Strop.Kernel

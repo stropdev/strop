@@ -89,8 +89,10 @@ def load_list(path):
     return entries
 
 
-def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
-    """One cargo-mutants run; `only` re-runs just those mutant names."""
+def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
+              skip_baseline=False):
+    """One cargo-mutants run; `only` re-runs just those mutant names.
+    `skip_baseline` is for a re-run whose unmutated tree already passed."""
     out = os.path.join(outdir, label or name)
     os.makedirs(out, exist_ok=True)
     cmd = ["cargo", "mutants", "--package", name, "--output", out,
@@ -107,13 +109,24 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     else:
         for n in only:
             cmd += ["-F", "^" + re.escape(n) + "$"]
+        # cargo-mutants 27.1.0 lists every `delete field` mutant whatever -F
+        # or -E say (a --file filter does apply), so scope the re-run to the
+        # same files or it reports unrelated mutants from other files.
+        for p in paths:
+            cmd += ["--file", p]
     if timeout:
         cmd += ["--timeout", str(timeout)]
+    if skip_baseline:
+        cmd += ["--baseline", "skip"]
     # Each parallel job must build in its own copy's target directory: a
     # shared CARGO_TARGET_DIR gave a wrong count (#430).
     env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
     # cargo-mutants copies the tree once per job into TMPDIR; /tmp is often a
     # small shared tmpfs, so default to a directory under the cache.
+    # strop-syntax's incremental-highlight property test runs 24 seeds a case
+    # (about 4 minutes); a mutation run repeats the suite per mutant, so it
+    # uses 2. `cargo test` keeps the full count.
+    env.setdefault("STROP_PROPERTY_SEEDS", "2")
     if "TMPDIR" not in env:
         env["TMPDIR"] = os.path.join(os.path.expanduser("~"), ".cache", "mutants-tmp")
     os.makedirs(env["TMPDIR"], exist_ok=True)
@@ -137,6 +150,17 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     return json.load(open(outcomes))["outcomes"], seconds
 
 
+def baseline_test_seconds(outcomes):
+    """Seconds the unmutated tree's tests took in this run, rounded up; 0 if
+    the run has no baseline outcome."""
+    for o in outcomes:
+        if o.get("scenario") == "Baseline":
+            for phase in o.get("phase_results", []):
+                if phase.get("phase") == "Test":
+                    return int(-(-phase.get("duration", 0) // 1))
+    return 0
+
+
 def settle_timeouts(name, paths, args, outdir, outcomes, listed):
     """Run every timeout the list does not accept once more, with a longer
     limit: on a loaded machine a slow test is not a mutant that cannot
@@ -147,10 +171,14 @@ def settle_timeouts(name, paths, args, outdir, outcomes, listed):
     names = [o["scenario"]["Mutant"]["name"] for o in outcomes if unlisted(o)]
     if not names:
         return outcomes, 0
-    print(f"mutants: {name}: re-running {len(names)} unlisted timeout(s) with a longer limit")
+    # The limit must clear the crate's own test time: the engine's unmutated
+    # tests alone took 68 s on a runner, so a flat 60 s timed out even the
+    # baseline (#727). The first run's baseline already passed, so skip it.
+    limit = max(60, 3 * (args.timeout or 20), 3 * baseline_test_seconds(outcomes))
+    print(f"mutants: {name}: re-running {len(names)} unlisted timeout(s) with a {limit} s limit")
     again, seconds = run_crate(name, paths, args, outdir, only=names,
-                               timeout=max(60, 3 * (args.timeout or 20)),
-                               label=name + "-retry")
+                               timeout=limit, label=name + "-retry",
+                               skip_baseline=True)
     by_name = {o["scenario"]["Mutant"]["name"]: o for o in again if o["scenario"] != "Baseline"}
     return [by_name.get(o["scenario"]["Mutant"]["name"], o) if unlisted(o) else o
             for o in outcomes], seconds

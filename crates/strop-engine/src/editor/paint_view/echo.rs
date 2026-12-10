@@ -55,7 +55,7 @@ pub fn caret_cell(
     top: usize,
     origin: DisplayColumn,
 ) -> Option<(u16, u16)> {
-    let row = editor.doc(doc).buf.line_of(byte).checked_sub(top)?;
+    let row = editor.doc(doc).buf().line_of(byte).checked_sub(top)?;
     if row >= usize::from(area.height) {
         return None;
     }

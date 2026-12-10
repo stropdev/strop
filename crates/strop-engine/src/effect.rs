@@ -18,7 +18,7 @@ mod table;
 mod tests;
 mod watchdog;
 
-pub use rank::{Event as RankEvent, Key as RankKey, RankSink};
+pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
 pub use table::{End, TicketTable};
@@ -81,6 +81,8 @@ pub enum Job {
     Fs(FsJob),
     /// A picker source run (`Read`): it streams, and ends on its `Finished`.
     Search(SearchJob),
+    /// One picker ranking pass (`Read`): ends on its `Completed`.
+    Rank(RankJob),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -97,6 +99,7 @@ impl Job {
         match self {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
             Self::Search(search) => search.operation(),
+            Self::Rank(_) => "picker.rank",
         }
     }
 
@@ -105,6 +108,7 @@ impl Job {
         match self {
             Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
             Self::Search(search) => search.request(ticket.id),
+            Self::Rank(rank) => rank.request(ticket.id),
         }
     }
 }
@@ -131,11 +135,29 @@ impl Reply {
 /// What the scheduler's one channel carries: a job's one outcome, or a
 /// stream's message. The table ends a ticket with the outcome, or with the
 /// stream's `Finished` (never on a chunk).
-pub enum Delivery {
+pub enum Delivery<X = ()> {
     Ended(Ended),
     Stream(PickerEvent),
     /// A picker's ranking actor.
     Rank(RankEvent),
+    /// What an engine family posts: the editor says what `X` is, so the
+    /// scheduler names no engine type.
+    Engine(X),
+}
+
+/// A worker's way onto the scheduler's channel for the engine's own events.
+pub struct EngineSender<X>(pub(super) std::sync::mpsc::Sender<Delivery<X>>);
+
+impl<X> Clone for EngineSender<X> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<X> strop_core::shutdown::ShutdownSender<X> for EngineSender<X> {
+    fn deliver(&self, event: X) -> bool {
+        self.0.send(Delivery::Engine(event)).is_ok()
+    }
 }
 
 /// A job's one outcome, delivered on the event channel; it is what the

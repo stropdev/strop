@@ -133,7 +133,7 @@ fn step_spine(
     // What the editor says now, to compare a refused change against.
     let observe = |editor: &Option<(&mut Editor, DocumentId)>| {
         editor.as_ref().map(|(editor, document)| {
-            let buf = &editor.doc(*document).buf;
+            let buf = &editor.doc(*document).buf();
             (
                 buf.text().to_string(),
                 buf.revision().get(),
@@ -171,7 +171,7 @@ fn step_spine(
                 );
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
-                        let buf = &editor.doc(*document).buf;
+                        let buf = &editor.doc(*document).buf();
                         must!(
                             *buf.text() == prediction.text.as_str(),
                             "batch text differs from the model"
@@ -231,7 +231,7 @@ fn step_spine(
                     refused(&Some((&mut **editor, *document)))?;
                 } else {
                     let committed = got.map_err(|error| format!("travel refused: {error}"))?;
-                    let buf = &editor.doc(*document).buf;
+                    let buf = &editor.doc(*document).buf();
                     let moves = target.is_some_and(|node| node != model.current);
                     let want = target.map_or(&model.text, |node| &model.nodes[node].text);
                     must!(
@@ -299,7 +299,7 @@ fn step_spine(
     // HIST-1 and HIST-3 after every operation, refused or not: the tree is well formed, every
     // revision's undo edits invert its redo edits, and the position's text is the buffer's.
     if let Some((editor, document)) = editor {
-        let buf = &editor.doc(document).buf;
+        let buf = &editor.doc(document).buf();
         buf.history()
             .validate_for(buf.text())
             .map_err(|error| format!("the history is not valid for its text: {error}"))?;

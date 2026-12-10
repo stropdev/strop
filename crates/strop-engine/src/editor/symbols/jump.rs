@@ -53,7 +53,7 @@ pub(crate) fn corroborates(
     if source(editor, document) != Some(producer) {
         return false;
     }
-    let revision = editor.doc(document).buf.revision();
+    let revision = editor.doc(document).buf().revision();
     editor
         .analysis
         .symbols
@@ -64,7 +64,7 @@ pub(crate) fn corroborates(
                 && list.rows.iter().any(|symbol| {
                     symbol.location.position == position
                         && label.ends_with(&symbol.name)
-                        && token_at(editor.doc(document).buf.text(), offset, &symbol.name)
+                        && token_at(editor.doc(document).buf().text(), offset, &symbol.name)
                 })
         })
 }

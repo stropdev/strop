@@ -33,6 +33,7 @@ use super::Editor;
 
 mod types;
 pub use types::{Completion, Event, Notice, Request};
+pub(crate) use types::{Delivery, EngineEvent};
 
 /// A forwarder: move every item of a job channel onto the app channel.
 /// Job-channel events are one-shot facts (completions, terminal stops),
@@ -84,9 +85,6 @@ impl Editor {
         }
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
-        }
-        if let Some(rx) = self.analysis.rx.take() {
-            forward(rx, tx.clone(), Completion::Analysis);
         }
         if let Some(rx) = self.resolution.rx.take() {
             forward(rx, tx.clone(), Completion::Resolution);
@@ -292,7 +290,8 @@ impl Editor {
     pub fn picker_settling(&self) -> bool {
         self.picker
             .as_ref()
-            .is_some_and(|glue| glue.picker.streaming || glue.rank_pending.is_some())
+            .is_some_and(|glue| glue.picker.streaming)
+            || self.ranking_open()
             || !self.picker_ranking.retiring.is_empty()
     }
     pub fn async_pending(&self) -> bool {
@@ -303,12 +302,12 @@ impl Editor {
             || self.clipboard.pending.is_some()
             || self.picker.as_ref().is_some_and(|glue| {
                 glue.picker.streaming
-                    || glue.rank_pending.is_some()
                     || (!self.finishing
                         && glue.wsources.iter().any(|(id, (_, pending))| {
                             *pending && self.lsp_servers.iter().any(|s| s.id == *id && s.ready)
                         }))
             })
+            || self.ranking_open()
             || !self.picker_ranking.retiring.is_empty()
             || self.analysis.pending()
             || self.completion.pending()

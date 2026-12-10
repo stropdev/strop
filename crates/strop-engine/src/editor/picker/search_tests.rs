@@ -164,10 +164,10 @@ fn included_same_line_matches_drive_both_collect_and_review() {
     let source = editor
         .docs
         .iter()
-        .find(|(_, doc)| doc.buf.path.as_deref() == Some(root.path().join("a.txt").as_path()))
+        .find(|(_, doc)| doc.buf().path.as_deref() == Some(root.path().join("a.txt").as_path()))
         .unwrap()
         .1;
-    assert_eq!(source.buf.text(), "needle new\nsecond new\n");
+    assert_eq!(source.buf().text(), "needle new\nsecond new\n");
     // Applying a review writes its files on a worker; the file is the
     // buffer's text once that write has landed, and not before.
     editor.wait_io().unwrap();
@@ -251,9 +251,9 @@ fn obsolete_review_completion_cannot_publish_after_search_reentry() {
     assert!(editor
         .docs
         .iter()
-        .all(|(_, doc)| doc.buf.name.as_deref() != Some("review: replace")));
+        .all(|(_, doc)| doc.buf().name.as_deref() != Some("review: replace")));
     editor.review_apply_pub();
-    assert!(editor.docs.iter().all(|(_, doc)| !doc.buf.is_dirty()));
+    assert!(editor.docs.iter().all(|(_, doc)| !doc.buf().is_dirty()));
 }
 
 #[test]
@@ -273,7 +273,7 @@ fn late_review_does_not_steal_typing_and_stale_collect_refuses() {
     assert!(editor
         .docs
         .iter()
-        .any(|(_, doc)| doc.buf.name.as_deref() == Some("review: replace")));
+        .any(|(_, doc)| doc.buf().name.as_deref() == Some("review: replace")));
     editor.review_cancel_pub();
     editor.wait_picker();
     editor.close_picker();
@@ -348,10 +348,10 @@ fn canonical_aliases_prepare_only_one_edit_plan_for_the_source() {
     let source = editor
         .docs
         .iter()
-        .find(|(_, doc)| doc.buf.path.as_deref() == Some(root.path().join("a.txt").as_path()))
+        .find(|(_, doc)| doc.buf().path.as_deref() == Some(root.path().join("a.txt").as_path()))
         .unwrap()
         .1;
-    assert_eq!(source.buf.text(), "new new\nsecond new\n");
+    assert_eq!(source.buf().text(), "new new\nsecond new\n");
 }
 
 #[test]
@@ -370,7 +370,7 @@ fn save_as_cannot_retarget_a_prepared_search_plan() {
     editor.request_save(Some(renamed.clone()), false, false);
     editor.wait_io().unwrap();
     editor.review_apply_pub();
-    assert_eq!(editor.doc(source).buf.text(), "needle other\n");
+    assert_eq!(editor.doc(source).buf().text(), "needle other\n");
     assert_eq!(std::fs::read_to_string(renamed).unwrap(), "needle other\n");
     assert_eq!(
         std::fs::read_to_string(root.path().join("b.txt")).unwrap(),
@@ -383,7 +383,7 @@ fn dirty_source_identity_survives_cwd_and_relative_display_spelling() {
     let (root, mut editor) = fixture();
     let source = editor.open_fixture(&root.path().join("a.txt")).unwrap();
     editor.feed_text("Iunsaved <esc>");
-    editor.doc_mut(source).buf.path = Some("a.txt".into());
+    editor.doc_mut(source).test_buf_mut().path = Some("a.txt".into());
     editor.open_search(false);
     editor.paste_bracketed("unsaved");
     editor.wait_picker();

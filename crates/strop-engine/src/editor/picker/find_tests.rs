@@ -186,7 +186,7 @@ fn the_empty_finder_leads_with_open_files_then_frecent_ones() {
     let old = editor
         .docs
         .iter()
-        .find(|(_, document)| document.buf.path.as_deref() == Some(root.join("old.rs").as_path()))
+        .find(|(_, document)| document.buf().path.as_deref() == Some(root.join("old.rs").as_path()))
         .map(|(id, _)| id)
         .unwrap();
     editor.switch_to(old);

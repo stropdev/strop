@@ -60,6 +60,9 @@ fn close(run: Region, out: &mut Vec<Region>) {
 /// `old_start` and new line `new_start`: one region per maximal stretch of
 /// non-context lines.
 pub fn runs(old_start: usize, new_start: usize, body: &[Origin], out: &mut Vec<Region>) {
+    if !crate::roomy(out.len(), body.len(), 0) {
+        return;
+    }
     let mut run = Region {
         old: old_start,
         old_len: 0,

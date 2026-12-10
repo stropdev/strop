@@ -158,7 +158,7 @@ impl Editor {
                     return;
                 };
                 PreparationOperation::Language {
-                    source: source.buf.snapshot(),
+                    source: source.buf().snapshot(),
                     original: entry.item.clone(),
                     resolved,
                     encoding: suggestions.origin.encoding,
@@ -401,7 +401,7 @@ impl Editor {
             };
             let mut shift: isize = 0;
             for edit in sorted {
-                let old_text = document_ref.buf.slice_string(edit.range);
+                let old_text = document_ref.buf().slice_string(edit.range);
                 let start = edit.range.start.get() as isize + shift;
                 let start = usize::try_from(start).unwrap_or(0);
                 inverse.push(strop_core::Replacement {

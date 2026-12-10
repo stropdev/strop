@@ -2,7 +2,7 @@
 //! and replay boundary as every other service. No scoring occurs on an input key.
 use super::{Editor, PickerId};
 use std::collections::HashSet;
-use strop_core::worker::{FailureKind, Outcome, Ticket};
+use strop_core::worker::{Outcome, Ticket};
 use strop_picker::RankingEvent;
 
 pub use crate::effect::{RankEvent as Event, RankKey as Key};
@@ -17,6 +17,14 @@ pub(crate) struct State {
     pub recent: super::RecentFiles,
 }
 impl Editor {
+    /// Whether the open picker has a ranking pass out. The ticket table
+    /// answers, not the picker's own idea of which pass it wants.
+    pub(crate) fn ranking_open(&self) -> bool {
+        self.picker
+            .as_ref()
+            .is_some_and(|glue| self.scheduler.table.ranking_open(glue.id))
+    }
+
     pub(super) fn start_picker_ranking(&mut self) {
         let Some(glue) = self.picker.as_mut() else {
             return;
@@ -76,13 +84,17 @@ impl Editor {
             return;
         }
         glue.rank_dirty = false;
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 glue.picker.error = Some(error.message);
                 return;
             }
         };
+        let request = issued.id;
         let filter = glue.picker.filter_request();
         let ticket = Ticket {
             request,
@@ -93,36 +105,29 @@ impl Editor {
             },
         };
         glue.rank_pending = Some(ticket.clone());
-        match self.tape.request("picker.rank", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_picker_ranking(Event {
-                    picker: ticket.key.picker,
-                    update: RankingEvent::Completed(strop_core::worker::Completion {
-                        ticket,
-                        outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                    }),
-                });
-                return;
-            }
-        }
-        let result = self
-            .scheduler
-            .port()
-            .rank_submit(glue.id, ticket.clone(), filter);
-        if let Err(error) = result {
-            self.handle_picker_ranking(Event {
-                picker: ticket.key.picker,
-                update: RankingEvent::Completed(strop_core::worker::Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Disconnected, error.to_string()),
-                }),
-            });
-        }
+        self.scheduler.table.mark_ranking(request, glue.id);
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Rank(crate::effect::RankJob::new(ticket.key, filter)),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     pub(crate) fn handle_picker_ranking(&mut self, event: Event) {
+        // The table first: a pass ends on its `Completed`, whoever is still
+        // looking at the picker.
+        if let RankingEvent::Completed(completion) = &event.update {
+            self.scheduler.handles.remove(&completion.ticket.request);
+            if self
+                .scheduler
+                .table
+                .end(completion.ticket.request, &completion.outcome, |_| true)
+                .is_none()
+            {
+                super::super::trace::services::rejected("picker", "ranking pass not in the table");
+                return;
+            }
+        }
         if matches!(&event.update, RankingEvent::Stopped) {
             self.picker_ranking.retiring.remove(&event.picker);
         }

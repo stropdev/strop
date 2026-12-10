@@ -86,7 +86,7 @@ impl Batch {
 
 fn request(document: &Document, trigger: Trigger) -> Request {
     let path = document.syntax_path();
-    let rope = document.buf.text();
+    let rope = document.buf().text();
     let first: Option<String> = (rope.get_byte(0) == Some(b'#') && rope.get_byte(1) == Some(b'!'))
         .then(|| {
             rope.chars()
@@ -120,9 +120,9 @@ fn request(document: &Document, trigger: Trigger) -> Request {
     } else {
         None
     };
-    let end = document.buf.line_end(0);
-    let newline = if document.buf.byte_at(end) == Some(b'\r')
-        && document.buf.byte_at(end + 1) == Some(b'\n')
+    let end = document.buf().line_end(0);
+    let newline = if document.buf().byte_at(end) == Some(b'\r')
+        && document.buf().byte_at(end + 1) == Some(b'\n')
     {
         "\r\n"
     } else {
@@ -153,21 +153,21 @@ impl Editor {
             let source = self.current();
             let at = view;
             let document = self.docs.get(source)?;
-            if document.buf.readonly {
+            if document.buf().readonly {
                 return None;
             }
             let mapping = Mapping {
                 source: ByteOffset::new(at),
                 view: ByteOffset::new(view),
                 first: ByteOffset::new(0),
-                last: ByteOffset::new(document.buf.len_bytes()),
+                last: ByteOffset::new(document.buf().len_bytes()),
             };
             if let Some(target) = sources.iter_mut().find(|target| target.document == source) {
                 target.mappings.push(mapping);
             } else {
                 sources.push(Source {
                     document: source,
-                    revision: document.buf.revision(),
+                    revision: document.buf().revision(),
                     request: request(document, trigger),
                     mappings: vec![mapping],
                 });

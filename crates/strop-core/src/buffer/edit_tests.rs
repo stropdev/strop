@@ -70,7 +70,7 @@ fn an_inserted_payload_is_borrowed_from_history_and_only_while_it_matches() {
     b.system_edit().replace(range(0, 0), "sys").unwrap();
     assert_eq!(b.change_inserted(3), None);
     // adopting a fresh history drops every reference
-    b.system_edit().forget_history();
+    b.forget_history();
     assert_eq!(b.change_inserted(0), None);
     assert_eq!(b.change_inserted(1), Some(""));
 }
@@ -298,7 +298,7 @@ fn a_user_edit_survives_a_system_edit_only_until_the_history_is_forgotten() {
     let mut b = Buffer::from_text("abc");
     step_edit(&mut b, 0, "u");
     assert!(b.history().can_undo());
-    b.system_edit().forget_history();
+    b.forget_history();
     assert!(!b.history().can_undo());
     assert!(b.is_dirty(), "forgetting history does not clean the text");
 }
@@ -380,6 +380,49 @@ fn selections_kept_for_a_revision_are_found_again() {
     assert_eq!(b.history().selections(1).unwrap().1.primary().head, 2);
     assert!(b.history().selections(0).is_none());
     let _ = BufferRevision::default();
+}
+
+#[test]
+fn a_generated_batch_returns_the_revision_it_published_and_leaves_no_history() {
+    let mut b = Buffer::from_text("abc\ndef\n");
+    b.readonly = true;
+    let base = b.revision();
+    let got = b
+        .apply_generated(base, vec![replacement(0, 1, "X"), replacement(4, 4, ">")])
+        .unwrap();
+    assert_eq!(text(&b), "Xbc\n>def\n");
+    assert_eq!(got, b.revision(), "the returned revision is the buffer's");
+    assert_eq!(got.get(), base.get() + 2, "one revision per replacement");
+    assert!(!b.is_dirty());
+    assert!(!b.history().can_undo());
+    assert!(b
+        .changes()
+        .iter()
+        .all(|change| change.origin == ChangeOrigin::System));
+}
+
+#[test]
+fn a_generated_batch_is_refused_unless_it_names_the_current_revision() {
+    let mut b = Buffer::from_text("abc");
+    let current = b.revision();
+    for stale in [
+        BufferRevision::new(current.get() + 1),
+        BufferRevision::new(current.get().wrapping_sub(1)),
+    ] {
+        assert_eq!(
+            b.apply_generated(stale, vec![replacement(0, 1, "X")]),
+            Err(EditError::StaleRevision {
+                expected: stale,
+                found: current,
+            })
+        );
+        assert_eq!(text(&b), "abc", "a refused batch changes nothing");
+        assert_eq!(b.revision(), current);
+    }
+    assert!(b
+        .apply_generated(current, vec![replacement(0, 1, "X")])
+        .is_ok());
+    assert_eq!(text(&b), "Xbc");
 }
 
 /// `HIST-12`: a history is adopted only if it validates against the text it is attached to; a

@@ -113,7 +113,7 @@ impl Editor {
                     revision: self
                         .docs
                         .get(pane.doc)
-                        .map(|document| document.buf.revision())
+                        .map(|document| document.buf().revision())
                         .unwrap_or(BufferRevision::new(0)),
                     rect: rects[index],
                     budget: text_budget(rects[index]),
@@ -175,7 +175,7 @@ impl Editor {
             // past EOF until it happens to regain focus.
             if !terminal_input && rect.height != 0 {
                 if let Some(document) = self.docs.get(pane_doc) {
-                    let content_rows = document.buf.last_content_line().saturating_add(1);
+                    let content_rows = document.buf().last_content_line().saturating_add(1);
                     self.panes[index].view_top = strop_kernel::viewport::clamp_top(
                         self.panes[index].view_top,
                         usize::from(rect.height),
@@ -222,7 +222,7 @@ impl Editor {
         if rows == 0 || self.docs.get(pane.doc).is_none() {
             return;
         }
-        let buf = &self.doc(pane.doc).buf;
+        let buf = &self.doc(pane.doc).buf();
         let (first_line, end_line) =
             strop_kernel::viewport::rows(pane.view_top, rows, buf.len_lines());
         let first = buf.line_start(first_line);
@@ -303,7 +303,7 @@ impl Editor {
         let width = usize::from(preview_area.width.saturating_sub(1));
         match source {
             super::PreviewSource::Buffer(document) => {
-                let rope = self.doc(document).buf.snapshot();
+                let rope = self.doc(document).buf().snapshot();
                 let window = preview_window(&rope, focus_line, visible);
                 self.document_analysis(
                     document,
@@ -337,7 +337,7 @@ impl Editor {
         let Some(document) = self.docs.get(pane.doc) else {
             return WindowBounds::Error;
         };
-        if pane.is_stale(document.buf.revision()) {
+        if pane.is_stale(document.buf().revision()) {
             return WindowBounds::Stale;
         }
         if self.window_analysis_pending(pane, document) {
@@ -368,9 +368,9 @@ impl Editor {
         let last_line = pane
             .view_top
             .saturating_add(rows)
-            .min(document.buf.len_lines());
-        let first = document.buf.line_start(pane.view_top);
-        let last = document.buf.line_end(last_line.saturating_sub(1));
+            .min(document.buf().len_lines());
+        let first = document.buf().line_start(pane.view_top);
+        let last = document.buf().line_end(last_line.saturating_sub(1));
         self.window_analysis_pending_for(
             pane.doc,
             first,
@@ -401,7 +401,7 @@ impl Editor {
             (pane.doc.index(), pane.doc.generation()).hash(&mut stamp);
             let document = self.docs.get(pane.doc);
             document
-                .map(|document| document.buf.revision().get())
+                .map(|document| document.buf().revision().get())
                 .unwrap_or(u64::MAX)
                 .hash(&mut stamp);
             // Hunk-key inputs: a rebind/rename with an unchanged revision
@@ -410,7 +410,7 @@ impl Editor {
                 .map(|document| std::mem::discriminant(&document.source))
                 .hash(&mut stamp);
             document
-                .and_then(|document| document.buf.path.as_deref())
+                .and_then(|document| document.buf().path.as_deref())
                 .hash(&mut stamp);
             pane.sels.primary().head.hash(&mut stamp);
             pane.view_top.hash(&mut stamp);
@@ -521,7 +521,7 @@ mod tests {
         let doc = e.current();
         let prepared_revision = e.prepared_view().panes[0].revision;
         e.feed_text("x");
-        let live = e.document(doc).map(|d| d.buf.revision()).unwrap();
+        let live = e.document(doc).map(|d| d.buf().revision()).unwrap();
         assert!(
             e.prepared_view().panes[0].is_stale(live),
             "an edit without preparation leaves the prepared window stale"

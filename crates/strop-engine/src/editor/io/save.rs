@@ -131,7 +131,7 @@ impl Editor {
         if self.io.store_attempts.contains_key(&document) {
             return self.request_store_verification(document).map(Some);
         }
-        let Some(buffer) = self.docs.get(document).map(|doc| &doc.buf) else {
+        let Some(buffer) = self.docs.get(document).map(|doc| doc.buf()) else {
             return Err("write refused: source buffer closed".into());
         };
         let revision = buffer.revision();
@@ -290,8 +290,8 @@ impl Editor {
             self.message = "snapshot written; source buffer closed".into();
             return;
         };
-        let previous_path = document.buf.path.clone();
-        let saved = document.buf.accept_save(receipt);
+        let previous_path = document.buf().path.clone();
+        let saved = document.meta().accept_save(receipt);
         document.redetect_syntax();
         if saved {
             // A confirmed save IS the fresh observation: external-change
@@ -299,7 +299,7 @@ impl Editor {
             // stale one.
             document.external_change = false;
         }
-        let renamed = previous_path != document.buf.path;
+        let renamed = previous_path != document.buf().path;
         if saved {
             self.git_work_saved(key.document);
         }

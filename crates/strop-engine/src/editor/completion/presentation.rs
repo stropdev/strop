@@ -53,13 +53,13 @@ impl Editor {
         let source = self.docs.get(primary.source)?;
         // The original context offsets can exceed the previewed buffer;
         // clamp to a valid empty prefix rather than hiding the menu.
-        let len = source.buf.len_bytes();
+        let len = source.buf().len_bytes();
         let (start, caret) = (primary.start.min(len), primary.caret.min(len));
         let prefix = source
-            .buf
+            .buf()
             .text()
             .get_byte_slice(start..caret)
-            .or_else(|| source.buf.text().get_byte_slice(0..0))?;
+            .or_else(|| source.buf().text().get_byte_slice(0..0))?;
         Some(CompletionMenu { session, prefix })
     }
 

@@ -22,7 +22,6 @@ pub(crate) use hunk_set::HunkSet;
 pub(crate) use jobs::{git_failure, repo_host, repo_or_unavailable};
 pub use line_maps::LineMaps;
 pub(crate) use line_maps::{HeadLines, HeldLines};
-pub(crate) use strop_paint::git::diff::line_emphasis;
 pub use strop_paint::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
 pub use strop_paint::git::files::{file_row_text, FilesRow, PreparedFiles};
 mod types;
@@ -319,7 +318,7 @@ impl Editor {
                 _ => None,
             },
             super::document::DocumentSource::File => {
-                let path = self.cur().buf.path.as_deref()?;
+                let path = self.cur().buf().path.as_deref()?;
                 let abs = if Path::new(path).is_absolute() {
                     PathBuf::from(path)
                 } else {

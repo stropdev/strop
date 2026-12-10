@@ -1,4 +1,5 @@
 import Kernel.EditMap
+import Kernel.Roomy
 
 /-!
 # Byte intervals of retained syntax (plans/0111 D9, K1 + K2)
@@ -278,7 +279,7 @@ loses one. -/
 theorem project_spec (ranges : Slice (Usize × Usize)) (s oe ne : Usize)
     (out : alloc.vec.Vec (Usize × Usize × Usize)) (hout : out.val = [])
     (hse : s.val ≤ oe.val) (hsn : s.val ≤ ne.val)
-    (hroom : 2 * ranges.val.length + 2 < Usize.max)
+    (hroom : ranges.val.length < Usize.max / 8)
     (hfit : ∀ p ∈ ranges.val, ne.val + (p.2.val - oe.val) ≤ Usize.max)
     (hsorted : Sorted (pairs ranges.val)) :
     intervals.project ranges s oe ne out ⦃ r =>
@@ -286,7 +287,10 @@ theorem project_spec (ranges : Slice (Usize × Usize)) (s oe ne : Usize)
       ∀ y i, HoldsBy ends3 src3 (r.val.map nat3) y i ↔
         (y < s.val ∧ InAt ranges.val i y) ∨
         (ne.val ≤ y ∧ InAt ranges.val i (y - ne.val + oe.val)) ⦄ := by
+  have hmax := usize_max_ge
   unfold intervals.project
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simp [hout]; omega, by simpa using hroom, by simp; omega ⟩ ?_
   apply WP.spec_mono (project_loop_spec ranges s oe ne out 0#usize (by simp)
     (by simp [hout]; omega))
   intro r hr
@@ -601,13 +605,16 @@ theorem sorted_three (A B : List (Nat × Nat)) (m : Nat × Nat) (hA : Sorted A) 
 empty `out`) is set union, and the result is sorted. -/
 theorem cover_spec (coverage : Slice (Usize × Usize)) (first last : Usize)
     (out : alloc.vec.Vec (Usize × Usize)) (hout : out.val = [])
-    (hroom : 2 * coverage.val.length + 2 < Usize.max) (hsorted : Sorted (pairs coverage.val)) :
+    (hroom : coverage.val.length < Usize.max / 8) (hsorted : Sorted (pairs coverage.val)) :
     intervals.cover coverage first last out ⦃ r =>
       Sorted (r.val.map nat2) ∧
       ∀ y, Covers (r.val.map nat2) y ↔
         Covers (pairs coverage.val) y ∨ (first.val ≤ y ∧ y < last.val) ⦄ := by
   have hz : ((0#usize : Usize) : Nat) = 0 := by simp
+  have hmax := usize_max_ge
   unfold intervals.cover
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simp [hout]; omega, by simpa using hroom, by simp; omega ⟩ ?_
   split
   · apply WP.spec_mono (cover_copy_spec coverage out 0#usize (by simp)
       (by simp [hout]; omega))
@@ -967,14 +974,17 @@ an empty `out`) is set difference — per source interval — and the result is
 sorted. -/
 theorem uncover_spec (coverage : Slice (Usize × Usize)) (first last : Usize)
     (out : alloc.vec.Vec (Usize × Usize × Usize)) (hout : out.val = [])
-    (hfl : first.val ≤ last.val) (hroom : 2 * coverage.val.length + 2 < Usize.max)
+    (hfl : first.val ≤ last.val) (hroom : coverage.val.length < Usize.max / 8)
     (hsorted : Sorted (pairs coverage.val)) :
     intervals.uncover coverage first last out ⦃ r =>
       Sorted ((r.val.map nat3).map ends3) ∧
       ∀ y i, HoldsBy ends3 src3 (r.val.map nat3) y i ↔
         InAt coverage.val i y ∧ ¬ (first.val ≤ y ∧ y < last.val) ⦄ := by
   have hz : ((0#usize : Usize) : Nat) = 0 := by simp
+  have hmax := usize_max_ge
   unfold intervals.uncover
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simp [hout]; omega, by simpa using hroom, by simp; omega ⟩ ?_
   apply WP.spec_mono (uncover_loop_spec coverage first last out 0#usize (by simp)
     (by simp [hout]; omega))
   intro r hr
@@ -1016,13 +1026,16 @@ theorem uncover_spec (coverage : Slice (Usize × Usize)) (first last : Usize)
 `out`) are exactly the intersection — per source span — and sorted. -/
 theorem clip_spec (spans : Slice (Usize × Usize)) (first last : Usize)
     (out : alloc.vec.Vec (Usize × Usize × Usize)) (hout : out.val = [])
-    (hroom : spans.val.length + 1 < Usize.max) (hsorted : Sorted (pairs spans.val)) :
+    (hroom : spans.val.length < Usize.max / 8) (hsorted : Sorted (pairs spans.val)) :
     intervals.clip spans first last out ⦃ r =>
       Sorted ((r.val.map nat3).map ends3) ∧
       ∀ y i, HoldsBy ends3 src3 (r.val.map nat3) y i ↔
         first.val ≤ y ∧ y < last.val ∧ InAt spans.val i y ⦄ := by
   have hz : ((0#usize : Usize) : Nat) = 0 := by simp
+  have hmax := usize_max_ge
   unfold intervals.clip
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simp [hout]; omega, by simpa using hroom, by simp; omega ⟩ ?_
   apply WP.spec_mono (clip_loop_spec spans first last out 0#usize (by simp)
     (by simp [hout]; omega))
   intro r hr
@@ -1068,7 +1081,7 @@ byte is exactly the fresh result's — source `spans.length + j` for fresh span
 theorem replace_window_spec (spans : Slice (Usize × Usize)) (first last : Usize)
     (fresh : Slice (Usize × Usize)) (out : alloc.vec.Vec (Usize × Usize × Usize))
     (hout : out.val = []) (hfl : first.val ≤ last.val)
-    (hroom : 2 * spans.val.length + fresh.val.length + 3 < Usize.max)
+    (hroom : spans.val.length < Usize.max / 8) (hroomf : fresh.val.length < Usize.max / 8)
     (hsorted : Sorted (pairs spans.val)) (hfresh : Sorted (pairs fresh.val))
     (hin : ∀ p ∈ fresh.val, first.val ≤ p.1.val ∧ p.2.val ≤ last.val) :
     intervals.replace_window spans first last fresh out ⦃ r =>
@@ -1085,7 +1098,10 @@ theorem replace_window_spec (spans : Slice (Usize × Usize)) (first last : Usize
     fun l n => by
       have := pushedFrom_length_le (freshAt n) 1 (fun _ _ => by simp [freshAt]) 0 l
       omega
+  have hmax := usize_max_ge
   unfold intervals.replace_window
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simp [hout]; omega, by simpa using hroom, by simpa using hroomf ⟩ ?_
   apply WP.spec_bind (replace_below_spec spans first out 0#usize (by simp) (by simp [hout]; omega))
   intro o1 h1
   simp only [hout, List.map_nil, List.nil_append, hz, List.drop_zero] at h1
@@ -1131,5 +1147,133 @@ theorem replace_window_spec (spans : Slice (Usize × Usize)) (first last : Usize
         by_cases hy : y < first.val
         · exact Or.inl (Or.inl ⟨ by omega, hy, hil, h3, h4 ⟩)
         · exact Or.inr ⟨ by omega, by omega, hil, h3, h4 ⟩
+
+/-! ## Every function here fails on no input (#509)
+
+Each guards on `roomy`: with the vector and the inputs below `usize::MAX / 8`
+no push and no index sum overflows, and a refused call appends nothing. So
+each is total with no hypothesis; what it does append is the same as the
+semantic theorems say, and it never changes what `out` already holds. -/
+
+theorem project_total (ranges : Slice (Usize × Usize)) (s oe ne : Usize)
+    (out : alloc.vec.Vec (Usize × Usize × Usize)) :
+    intervals.project ranges s oe ne out ⦃ r => out.val.map nat3 <+: r.val.map nat3 ⦄ := by
+  have hmax := usize_max_ge
+  unfold intervals.project
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, _ ⟩ => ?_) ?_
+  · apply WP.spec_mono (project_loop_spec ranges s oe ne out 0#usize (by simp)
+      (by simp at h1 h2 ⊢; omega))
+    intro r hr
+    simp only [hr]
+    exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
+
+theorem uncover_total (coverage : Slice (Usize × Usize)) (first last : Usize)
+    (out : alloc.vec.Vec (Usize × Usize × Usize)) :
+    intervals.uncover coverage first last out ⦃ r => out.val.map nat3 <+: r.val.map nat3 ⦄ := by
+  have hmax := usize_max_ge
+  unfold intervals.uncover
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, _ ⟩ => ?_) ?_
+  · apply WP.spec_mono (uncover_loop_spec coverage first last out 0#usize (by simp)
+      (by simp at h1 h2 ⊢; omega))
+    intro r hr
+    simp only [hr]
+    exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
+
+theorem clip_total (spans : Slice (Usize × Usize)) (first last : Usize)
+    (out : alloc.vec.Vec (Usize × Usize × Usize)) :
+    intervals.clip spans first last out ⦃ r => out.val.map nat3 <+: r.val.map nat3 ⦄ := by
+  have hmax := usize_max_ge
+  unfold intervals.clip
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, _ ⟩ => ?_) ?_
+  · apply WP.spec_mono (clip_loop_spec spans first last out 0#usize (by simp)
+      (by simp at h1 h2 ⊢; omega))
+    intro r hr
+    simp only [hr]
+    exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
+
+theorem cover_total (coverage : Slice (Usize × Usize)) (first last : Usize)
+    (out : alloc.vec.Vec (Usize × Usize)) :
+    intervals.cover coverage first last out ⦃ r => out.val.map nat2 <+: r.val.map nat2 ⦄ := by
+  have hmax := usize_max_ge
+  have hz : ((0#usize : Usize) : Nat) = 0 := by simp
+  unfold intervals.cover
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, _ ⟩ => ?_) ?_
+  · simp at h1 h2
+    split
+    · apply WP.spec_mono (cover_copy_spec coverage out 0#usize (by simp) (by simp; omega))
+      intro r hr
+      simp only [hr]
+      exact List.prefix_append _ _
+    · apply WP.spec_bind (cover_merge_spec coverage first last out 0#usize first last (by simp)
+        (le_refl _) (le_refl _) (by simp; omega))
+      rintro ⟨ o1, low, high ⟩ ⟨ ho1, _, _, _, _, _ ⟩
+      simp only [hz, List.drop_zero] at ho1
+      have hl1 : o1.val.length < Usize.max := by
+        have := congrArg List.length ho1
+        simp only [List.length_map, List.length_append] at this
+        have := List.length_filter_le (fun p : Usize × Usize => decide (p.2.val < first.val)) coverage.val
+        simp only [List.length_map] at *
+        omega
+      step as ⟨ o2, ho2 ⟩
+      apply WP.spec_mono (cover_after_spec coverage last o2 0#usize (by simp) (by
+        have := congrArg List.length ho1
+        simp only [List.length_map, List.length_append] at this
+        have := List.length_filter_le (fun p : Usize × Usize => decide (p.2.val < first.val)) coverage.val
+        simp only [ho2, List.length_append, List.length_singleton, hz]
+        omega))
+      intro r hr
+      simp only [ho2, List.map_append, ho1, hz, List.drop_zero, List.map_cons, List.map_nil] at hr
+      simp only [hr, List.append_assoc]
+      exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
+
+theorem replace_window_total (spans : Slice (Usize × Usize)) (first last : Usize)
+    (fresh : Slice (Usize × Usize)) (out : alloc.vec.Vec (Usize × Usize × Usize)) :
+    intervals.replace_window spans first last fresh out ⦃ r =>
+      out.val.map nat3 <+: r.val.map nat3 ⦄ := by
+  have hmax := usize_max_ge
+  have hz : ((0#usize : Usize) : Nat) = 0 := by simp
+  have hlenA : ∀ l : List (Usize × Usize), ∀ L H, (pushedFrom (cut L H) 0 l).length ≤ l.length :=
+    fun l L H => by
+      have := pushedFrom_length_le (cut L H) 1 (fun _ _ => by unfold cut; split_ifs <;> simp) 0 l
+      omega
+  have hlenF : ∀ l : List (Usize × Usize), ∀ n, (pushedFrom (freshAt n) 0 l).length ≤ l.length :=
+    fun l n => by
+      have := pushedFrom_length_le (freshAt n) 1 (fun _ _ => by simp [freshAt]) 0 l
+      omega
+  unfold intervals.replace_window
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, h3 ⟩ => ?_) ?_
+  · simp at h1 h2 h3
+    apply WP.spec_bind (replace_below_spec spans first out 0#usize (by simp) (by simp; omega))
+    intro o1 h1'
+    simp only [hz, List.drop_zero] at h1'
+    have hl1 : o1.val.length ≤ out.val.length + spans.val.length := by
+      have := congrArg List.length h1'; simp only [List.length_map, List.length_append] at this
+      have := hlenA spans.val 0 first.val; omega
+    apply WP.spec_bind (replace_fresh_spec spans fresh o1 0#usize (by simp) (by omega) (by simp; omega))
+    intro o2 h2'
+    simp only [h1', hz, List.drop_zero] at h2'
+    have hl2 : o2.val.length ≤ out.val.length + spans.val.length + fresh.val.length := by
+      have := congrArg List.length h2'; simp only [List.length_map, List.length_append] at this
+      have := hlenA spans.val 0 first.val; have := hlenF fresh.val spans.val.length; omega
+    apply WP.spec_mono (replace_above_spec spans last o2 0#usize (by simp) (by simp; omega))
+    intro r hr
+    simp only [h2', hz, List.drop_zero] at hr
+    simp only [hr, List.append_assoc]
+    exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
 
 end Strop.Kernel

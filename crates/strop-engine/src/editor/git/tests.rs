@@ -127,7 +127,7 @@ fn hunk_surface_moves_and_undoes() {
     assert_eq!(e.buf().line_of(e.head()), 2);
     // undo acts on the origin file buffer, not the surface
     e.feed_text(" gX");
-    let text = e.doc(e.first_doc()).buf.text().to_string();
+    let text = e.doc(e.first_doc()).buf().text().to_string();
     assert_eq!(text, "fn a() {}\nfn b() {}\n", "hunk restored: {text}");
     e.feed_text("q");
     assert_eq!(e.current(), e.first_doc());
@@ -162,7 +162,7 @@ fn stage_refuses_a_dirty_buffer() {
     // after an explicit save, staging works (the mutation settles
     // off the input path; the message reports the outcome)
     e.feed_text(":w\r");
-    settle(&mut e, |e| !e.doc(e.first_doc()).buf.is_dirty());
+    settle(&mut e, |e| !e.doc(e.first_doc()).buf().is_dirty());
     e.feed_text(" gs");
     settle(&mut e, |e| e.git_work.mutation.is_none());
     assert!(e.message.contains("staged"), "{}", e.message);
@@ -194,7 +194,7 @@ fn stale_hunk_surface_refuses() {
     });
     pump_hunks(&mut e);
     e.doc_mut(e.first_doc())
-        .buf
+        .test_buf_mut()
         .edit()
         .insert(0, "// touched\n")
         .unwrap();
@@ -214,7 +214,7 @@ fn stage_and_unstage_name_their_edges() {
     e.feed_text("Gofn c() {}");
     e.feed_text("<esc>");
     e.feed_text(":w\r");
-    settle(&mut e, |e| !e.doc(e.first_doc()).buf.is_dirty());
+    settle(&mut e, |e| !e.doc(e.first_doc()).buf().is_dirty());
     pump_hunks(&mut e);
     e.feed_text("]c gs");
     settle(&mut e, |e| e.git_work.mutation.is_none());

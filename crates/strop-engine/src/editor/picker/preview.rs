@@ -110,7 +110,8 @@ impl Editor {
         let item = self.picker.as_ref()?.picker.current()?;
         let document = |document: strop_core::id::DocumentId, offset: Option<usize>| {
             let doc = self.docs.get(document)?;
-            let line = offset.map(|offset| doc.buf.line_of(offset.min(doc.buf.len_bytes())) + 1);
+            let line =
+                offset.map(|offset| doc.buf().line_of(offset.min(doc.buf().len_bytes())) + 1);
             let title = document_title(doc, &self.cwd);
             Some((title, line, PreviewSource::Buffer(document)))
         };
@@ -289,7 +290,7 @@ impl Editor {
                 if !doc.matches_target(&target) {
                     return Err("preview source belongs to another resource");
                 }
-                (doc.buf.text(), Some((*id, doc.buf.revision())), None)
+                (doc.buf().text(), Some((*id, doc.buf().revision())), None)
             }
             PreviewSource::Cached(path) => {
                 if path != location {
@@ -354,7 +355,7 @@ fn document_title(doc: &crate::editor::Document, cwd: &Path) -> PreviewTitle {
     if let Some(remote) = doc.remote_metadata() {
         return PreviewTitle::remote(remote.file.endpoint(), remote.file.path());
     }
-    match doc.buf.path.as_deref() {
+    match doc.buf().path.as_deref() {
         Some(path) if matches!(&doc.source, crate::editor::DocumentSource::File) => {
             PreviewTitle::local(strop_workspace::directory::display_path(path))
         }
@@ -531,6 +532,10 @@ impl Port for LocalPort {
                 Reply::preview(read_resource_preview(&location, &self.client, token))
             }
             Job::Search(_) => Outcome::failed(FailureKind::Unavailable, "a search streams"),
+            Job::Rank(_) => Outcome::failed(
+                FailureKind::Unavailable,
+                "a ranking pass is an actor message",
+            ),
         }
     }
 }

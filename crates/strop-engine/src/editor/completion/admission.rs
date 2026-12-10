@@ -88,7 +88,7 @@ impl Editor {
             && context.primary().is_none_or(|target| {
                 self.docs.get(target.source).is_none_or(|source| {
                     source
-                        .buf
+                        .buf()
                         .text()
                         .byte_slice(target.start..target.caret)
                         .chars()

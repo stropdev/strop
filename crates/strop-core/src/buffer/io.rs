@@ -157,3 +157,152 @@ impl SaveRequest {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Range, ReadonlyReason};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    fn stamp(seconds: u64) -> DiskStamp {
+        DiskStamp {
+            modified: UNIX_EPOCH + Duration::from_secs(seconds),
+            object: Some((1, seconds)),
+        }
+    }
+
+    fn named(text: &str, path: &str) -> Buffer {
+        let mut buffer = Buffer::from_text(text);
+        buffer.path = Some(path.into());
+        buffer.file_identity = Some(path.into());
+        buffer.disk_stamp = Some(stamp(1));
+        buffer
+    }
+
+    fn receipt(buffer: &Buffer, target: &str, stamp: Option<DiskStamp>) -> SaveReceipt {
+        SaveReceipt::from_store(
+            buffer.path.clone(),
+            target.into(),
+            PathBuf::from(format!("/canon{target}")),
+            buffer.revision(),
+            stamp,
+        )
+    }
+
+    #[test]
+    fn a_file_binding_is_adopted_relocated_and_detached() {
+        let observed = named("x", "/seen");
+        let mut buffer = Buffer::from_text("abc");
+        buffer.adopt_file_binding(&observed);
+        assert_eq!(buffer.path, Some("/seen".into()));
+        assert_eq!(buffer.file_identity, Some("/seen".into()));
+        assert_eq!(buffer.disk_stamp, Some(stamp(1)));
+        assert_eq!(buffer.text().to_string(), "abc");
+        // a relocation without a new stamp keeps the old one, with one replaces it
+        buffer.relocate_file_binding("/moved".into(), None);
+        assert_eq!(buffer.path, Some("/moved".into()));
+        assert_eq!(buffer.file_identity, Some("/moved".into()));
+        assert_eq!(buffer.disk_stamp, Some(stamp(1)));
+        buffer.relocate_file_binding("/moved2".into(), Some(stamp(2)));
+        assert_eq!(buffer.disk_stamp, Some(stamp(2)));
+        buffer.detach_file_binding();
+        assert_eq!(
+            (buffer.path.clone(), buffer.file_identity.clone()),
+            (None, None)
+        );
+        assert_eq!(buffer.disk_stamp, None);
+    }
+
+    #[test]
+    fn a_save_is_prepared_from_the_snapshot_and_its_binding() {
+        let mut buffer = named("hello", "/a");
+        let plan = buffer.prepare_save(None, false).unwrap().into_plan();
+        assert_eq!(plan.text.to_string(), "hello");
+        assert_eq!(
+            (plan.origin.clone(), plan.target.clone()),
+            (Some("/a".into()), "/a".into())
+        );
+        assert_eq!(plan.revision, buffer.revision());
+        assert_eq!(plan.baseline, Some(stamp(1)));
+        assert!(!plan.new_name && !plan.force);
+        let plan = buffer
+            .prepare_save(Some("/b".into()), true)
+            .unwrap()
+            .into_plan();
+        assert_eq!(plan.target, PathBuf::from("/b"));
+        assert_eq!(plan.origin, Some("/a".into()));
+        assert!(plan.new_name && plan.force);
+        // no name anywhere
+        buffer.detach_file_binding();
+        let error = buffer.prepare_save(None, false).err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(buffer.prepare_save(Some("/c".into()), false).is_ok());
+        // readonly refuses unless forced
+        buffer.set_readonly(ReadonlyReason::Command);
+        let error = buffer.prepare_save(Some("/c".into()), false).err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert!(buffer.prepare_save(Some("/c".into()), true).is_ok());
+    }
+
+    #[test]
+    fn only_a_receipt_for_the_live_revision_cleans_and_renames() {
+        let mut buffer = named("abc", "/a");
+        buffer
+            .edit()
+            .replace(Range::charwise(0usize, 1usize), "X")
+            .unwrap();
+        assert!(buffer.is_dirty());
+        let live = receipt(&buffer, "/b", Some(stamp(5)));
+        assert!(buffer.accept_save(live));
+        assert!(!buffer.is_dirty());
+        assert_eq!(buffer.path, Some("/b".into()));
+        assert_eq!(buffer.disk_stamp, Some(stamp(5)));
+        assert_eq!(buffer.file_identity, Some("/canon/b".into()));
+    }
+
+    #[test]
+    fn an_older_receipt_updates_the_baseline_only_for_the_same_target() {
+        let mut buffer = named("abc", "/a");
+        let old = receipt(&buffer, "/a", Some(stamp(7)));
+        buffer
+            .edit()
+            .replace(Range::charwise(0usize, 1usize), "X")
+            .unwrap();
+        assert!(!buffer.accept_save(old));
+        assert!(buffer.is_dirty());
+        assert_eq!(buffer.disk_stamp, Some(stamp(7)));
+        assert_eq!(buffer.path, Some("/a".into()));
+        // an older write to another name does not touch the baseline or the name
+        let mut buffer = named("abc", "/a");
+        let other = receipt(&buffer, "/elsewhere", Some(stamp(9)));
+        buffer
+            .edit()
+            .replace(Range::charwise(0usize, 1usize), "X")
+            .unwrap();
+        assert!(!buffer.accept_save(other));
+        assert_eq!(buffer.disk_stamp, Some(stamp(1)));
+        assert_eq!(buffer.path, Some("/a".into()));
+        assert_eq!(buffer.file_identity, Some("/a".into()));
+        // a receipt for a different origin is ignored altogether
+        let mut buffer = named("abc", "/a");
+        let mut foreign = receipt(&buffer, "/a", Some(stamp(4)));
+        foreign.origin = Some("/not-a".into());
+        assert!(!buffer.accept_save(foreign));
+        assert_eq!(buffer.disk_stamp, Some(stamp(1)));
+        assert_eq!(buffer.revision(), buffer.revision());
+    }
+
+    #[test]
+    fn acknowledging_a_revision_cleans_only_the_live_one() {
+        let mut buffer = Buffer::from_text("abc");
+        let first = buffer.revision();
+        buffer
+            .edit()
+            .replace(Range::charwise(0usize, 1usize), "X")
+            .unwrap();
+        assert!(!buffer.acknowledge_saved_revision(first));
+        assert!(buffer.is_dirty());
+        assert!(buffer.acknowledge_saved_revision(buffer.revision()));
+        assert!(!buffer.is_dirty());
+    }
+}

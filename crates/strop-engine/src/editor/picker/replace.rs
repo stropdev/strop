@@ -24,15 +24,15 @@ impl Editor {
         hits: &[ReplacementHit],
         replacement: &str,
     ) -> (usize, usize, usize) {
-        if self.docs.get(bi).is_none() || self.doc(bi).buf.readonly {
+        if self.docs.get(bi).is_none() || self.doc(bi).buf().readonly {
             return (0, 0, hits.len());
         }
-        let (edits, stale) = verified_edits(&self.doc(bi).buf, hits, replacement);
+        let (edits, stale) = verified_edits(self.doc(bi).buf(), hits, replacement);
         let applied = edits.len();
         if edits.is_empty() {
             return (0, 0, stale);
         }
-        let base = self.doc(bi).buf.revision();
+        let base = self.doc(bi).buf().revision();
         match self.apply(
             bi,
             base,
@@ -163,7 +163,7 @@ mod tests {
     }
 
     fn text_of(e: &Editor, document: strop_core::id::DocumentId) -> String {
-        e.docs.get(document).unwrap().buf.text().to_string()
+        e.docs.get(document).unwrap().buf().text().to_string()
     }
 
     /// Space R against a temp tree: one open buffer, one unopened file.
@@ -211,7 +211,7 @@ mod tests {
         let b_doc = e
             .docs
             .iter()
-            .find_map(|(id, doc)| (doc.buf.path.as_deref() == Some(b.as_path())).then_some(id))
+            .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(b.as_path())).then_some(id))
             .expect("the unopened target loaded as a real buffer");
         assert_eq!(text_of(&e, b_doc), "foo one\n");
         assert!(!e.io_pending(), "the review schedules no saves");
@@ -225,10 +225,10 @@ mod tests {
             "alpha bar\nbeta bar\ngamma\n"
         );
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "bar one\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf.is_dirty());
-        assert!(!e.docs.get(b_doc).unwrap().buf.is_dirty());
+        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
+        assert!(!e.docs.get(b_doc).unwrap().buf().is_dirty());
         assert_eq!(std::fs::read_to_string(&c).unwrap(), "unrelated\n");
-        assert!(e.docs.get(c_doc).unwrap().buf.is_dirty());
+        assert!(e.docs.get(c_doc).unwrap().buf().is_dirty());
         assert_eq!(e.message, "replace: wrote 2 file(s)");
         let applied = text_of(&e, review);
         assert!(
@@ -245,8 +245,8 @@ mod tests {
             "alpha foo\nbeta foo\ngamma\n"
         );
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "foo one\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf.is_dirty());
-        assert!(!e.docs.get(b_doc).unwrap().buf.is_dirty());
+        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
+        assert!(!e.docs.get(b_doc).unwrap().buf().is_dirty());
     }
 
     /// A `regex:` term with groups expands `$1` and `\1` in With, per hit.
@@ -333,7 +333,7 @@ mod tests {
         std::fs::write(&a, "alpha foo\n").unwrap();
         let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
         let a_doc = e.open_fixture(&a).unwrap();
-        e.doc_mut(a_doc).buf.readonly = true;
+        e.doc_mut(a_doc).test_buf_mut().readonly = true;
         e.feed_text(" Rfoo");
         e.wait_picker();
         assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 1);
@@ -408,7 +408,7 @@ mod tests {
             .docs
             .iter()
             .find_map(|(id, doc)| {
-                (doc.buf.name.as_deref() == Some("review: replace")).then_some(id)
+                (doc.buf().name.as_deref() == Some("review: replace")).then_some(id)
             })
             .unwrap();
         let after = text_of(&e, review);
@@ -436,7 +436,7 @@ mod tests {
         assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
         e.feed_text("q");
         assert_eq!(text_of(&e, a_doc), "alpha foo\n");
-        assert!(!e.docs.get(a_doc).unwrap().buf.is_dirty());
+        assert!(!e.docs.get(a_doc).unwrap().buf().is_dirty());
         e.wait_picker();
         assert!(!e.io_pending(), "cancel schedules no saves");
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "alpha foo\n");
@@ -540,7 +540,7 @@ mod tests {
         let b_doc = e
             .docs
             .iter()
-            .find_map(|(id, doc)| (doc.buf.path.as_deref() == Some(b.as_path())).then_some(id))
+            .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(b.as_path())).then_some(id))
             .expect("unopened target loaded");
         assert_eq!(text_of(&e, b_doc), "blade alone\n");
     }

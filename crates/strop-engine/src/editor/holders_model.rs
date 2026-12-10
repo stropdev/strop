@@ -262,7 +262,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
         editor.marks.insert(name, (ids[slot], offset));
     }
     let linepos = |editor: &Editor, slot: usize, (row, col): (usize, usize)| {
-        let buf = &editor.docs.get(ids[slot]).unwrap().buf;
+        let buf = &editor.docs.get(ids[slot]).unwrap().buf();
         let at = buf.line_start(row).saturating_add(col);
         LinePos::at(buf, at.min(buf.len_bytes()))
     };
@@ -350,7 +350,7 @@ fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holde
     marks.sort_unstable();
     // rows are observed as the (row, column) of the offset they resolve to
     let place = |slot: usize, at: LinePos| {
-        let buf = &editor.docs.get(ids[slot]).unwrap().buf;
+        let buf = &editor.docs.get(ids[slot]).unwrap().buf();
         let offset = at.offset(buf);
         (row_of(&texts[slot], offset), offset)
     };
@@ -417,7 +417,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
     let mut model = holders.clone();
     for (index, op) in ops.iter().enumerate() {
         let Op::Land { slot, cuts } = op;
-        let base = editor.docs.get(ids[*slot]).unwrap().buf.revision();
+        let base = editor.docs.get(ids[*slot]).unwrap().buf().revision();
         let edits = cuts
             .iter()
             .map(|cut| Replacement::new(raw(cut.start, cut.end), cut.text))
@@ -438,7 +438,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
         texts[*slot] = after;
         let expected = resolve(&raw_expected, &texts);
         let seen = observe(&editor, &ids, &texts);
-        if editor.docs.get(ids[*slot]).unwrap().buf.text() != texts[*slot].as_str() {
+        if editor.docs.get(ids[*slot]).unwrap().buf().text() != texts[*slot].as_str() {
             return Some(format!("seed {seed} op {index} {op:?}: the text differs"));
         }
         if seen != expected {

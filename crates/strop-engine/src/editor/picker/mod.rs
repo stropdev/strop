@@ -179,7 +179,11 @@ impl PickerGlue {
     /// Revoke the active request without touching the model: cancel its
     /// ticket (a queued terminal event is rejected later — it cannot regain
     /// authority).
-    fn revoke(&mut self, scheduler: &mut crate::effect::Scheduler, reason: CancelReason) {
+    fn revoke(
+        &mut self,
+        scheduler: &mut crate::effect::Scheduler<super::events::EngineEvent>,
+        reason: CancelReason,
+    ) {
         if let Some(ticket) = self.active.take() {
             scheduler.cancel(ticket.request, reason);
         }
@@ -513,7 +517,7 @@ impl Editor {
                     (doc.file_target(&self.cwd)?
                         .resource_location()?
                         .eq(location))
-                    .then_some((id, doc.buf.revision()))
+                    .then_some((id, doc.buf().revision()))
                 });
                 if buffer != live {
                     self.message = "workspace symbol target changed — reopen the list".into();
