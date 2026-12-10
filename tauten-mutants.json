@@ -132,7 +132,6 @@
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "Group::signal", "mutation": "replace == with != in Group::signal", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "Group::signal", "mutation": "replace match guard error.kind() == io::ErrorKind::NotConnected with false in Group::signal", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "Group::signal", "mutation": "replace match guard error.kind() == io::ErrorKind::NotConnected with true in Group::signal", "count": 1, "kind": "debt"},
- {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "OwnedProcess::spawn_unix", "mutation": "delete field lease from struct Group expression in OwnedProcess::spawn_unix", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "OwnedProcess::spawn_unix", "mutation": "replace || with && in OwnedProcess::spawn_unix", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "OwnedProcess::take_stdin", "mutation": "replace OwnedProcess::take_stdin -> Option<ChildStdin> with None", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/process.rs", "function": "OwnedProcess::wait", "mutation": "delete ! in OwnedProcess::wait", "count": 1, "kind": "debt"},
