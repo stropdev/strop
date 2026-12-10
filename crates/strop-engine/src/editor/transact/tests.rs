@@ -197,7 +197,8 @@ fn a_step_keeps_its_selections_only_when_it_began_or_ended_with_several() {
     let none = |_: &mut Editor| {};
     let plant = |e: &mut Editor| e.sels_mut().plant_extra(2);
     let merge = |e: &mut Editor| e.sels_mut().set_extras([]);
-    let cases: [(&str, &dyn Fn(&mut Editor), &dyn Fn(&mut Editor), bool); 4] = [
+    type Cursors<'a> = &'a dyn Fn(&mut Editor);
+    let cases: [(&str, Cursors, Cursors, bool); 4] = [
         ("one before, one after", &none, &none, false),
         ("one before, two after", &none, &plant, true),
         ("two before, one after", &plant, &merge, true),
