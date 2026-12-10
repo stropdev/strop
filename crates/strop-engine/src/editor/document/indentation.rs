@@ -150,7 +150,7 @@ pub(crate) const SAMPLE_BYTES: usize = 256 * 1024;
 /// with no `*/` after it, through the line holding `*/`) are skipped.
 /// There is no lexer: a comment indented with the code is evidence like
 /// the code, and prose can move the verdict only through steps.
-pub fn sample(text: &ropey::Rope) -> Vec<Lead> {
+pub(crate) fn sample(text: &ropey::Rope) -> Vec<Lead> {
     let mut leads = Vec::new();
     let mut sampled = 0usize;
     let mut in_comment = false;
@@ -206,7 +206,7 @@ fn holds(line: ropey::RopeSlice<'_>, from: usize, pattern: &[u8]) -> bool {
 
 /// Detect a buffer's indent from its leading whitespace: the engine's
 /// sample, the kernel's counts and verdict.
-pub fn detect_indent(text: &ropey::Rope) -> Detection {
+pub(crate) fn detect_indent(text: &ropey::Rope) -> Detection {
     let tally = indent::tally(&sample(text));
     Detection {
         tally,

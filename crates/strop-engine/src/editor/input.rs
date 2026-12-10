@@ -150,7 +150,7 @@ impl Walker {
 
     /// Checked digit accumulation: counts cap instead of wrapping or
     /// panicking (0015 — adversarial input is "99999…" forever).
-    pub const MAX_COUNT: usize = 99_999;
+    pub(crate) const MAX_COUNT: usize = 99_999;
 
     fn push_digit(count: Option<usize>, c: char) -> usize {
         let d = c.to_digit(10).map(|d| d as usize).unwrap_or(0);
@@ -164,7 +164,7 @@ impl Walker {
 
     /// The pending operator + motion text, when mid-composition
     /// (the preview's window — 0020 §4).
-    pub fn op_motion(&self) -> Option<(Op, &str)> {
+    pub(crate) fn op_motion(&self) -> Option<(Op, &str)> {
         self.state.op.zip(if self.motion.is_empty() {
             None
         } else {
@@ -174,7 +174,7 @@ impl Walker {
 
     /// The pending motion text (grammar input) — `find_candidates`
     /// reads it to know an `f/F/t/T` awaits its char.
-    pub fn pending_motion(&self) -> &str {
+    pub(crate) fn pending_motion(&self) -> &str {
         if self.motion.is_empty() && self.path.len() == 1 {
             &self.path[0]
         } else {
@@ -183,18 +183,18 @@ impl Walker {
     }
 
     /// `"` is typed and the register's name is not yet.
-    pub fn register_pending(&self) -> bool {
+    pub(crate) fn register_pending(&self) -> bool {
         self.state.register == Some('\0')
     }
 
     /// The motion text collected so far: what follows a pending operator,
     /// or a Visual-mode object prefix (`i`, `a`).
-    pub fn motion_text(&self) -> &str {
+    pub(crate) fn motion_text(&self) -> &str {
         &self.motion
     }
 
     /// The trie position as a card title: `space g`, `ctrl-w`, `g`.
-    pub fn prefix_title(&self) -> String {
+    pub(crate) fn prefix_title(&self) -> String {
         // a named key is a word (`space g`); single keys run together (`gm`)
         let mut title = String::new();
         let mut named = false;
@@ -211,7 +211,7 @@ impl Walker {
 
     /// The trie position as the which-key renderer's prefix string
     /// (" g" style — the table's token vocabulary mapped back).
-    pub fn prefix_display(&self) -> String {
+    pub(crate) fn prefix_display(&self) -> String {
         let mut s = String::new();
         for t in &self.path {
             s.push_str(if t == "space" { " " } else { t });
@@ -266,7 +266,7 @@ impl Walker {
     }
 
     /// The walk sits exactly on these table tokens (e.g. ["ctrl-w"]).
-    pub fn at_prefix(&self, tokens: &[&str]) -> bool {
+    pub(crate) fn at_prefix(&self, tokens: &[&str]) -> bool {
         self.motion.is_empty()
             && self
                 .path
@@ -277,7 +277,7 @@ impl Walker {
 
     /// Enter operator composition from typed state (clipboard yank:
     /// `+` register + Yank, counts multiply through the grammar).
-    pub fn begin_operator(&mut self, op: Op, register: Option<char>, count: Option<usize>) {
+    pub(crate) fn begin_operator(&mut self, op: Op, register: Option<char>, count: Option<usize>) {
         self.clear();
         self.state.op = Some(op);
         self.state.register = register;
@@ -295,7 +295,7 @@ impl Walker {
     /// section, its leader rows included) come first; counts, registers
     /// and the text lines are the ordinary walk; everything else is a
     /// motion or a text object for the grammar.
-    pub fn feed_visual(&mut self, key: Key) -> Action {
+    pub(crate) fn feed_visual(&mut self, key: Key) -> Action {
         if key == Key::Esc {
             self.clear();
             return Action::Pending;

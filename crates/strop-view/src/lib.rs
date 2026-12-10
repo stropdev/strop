@@ -116,7 +116,7 @@ pub(crate) fn from_cells(cells: strop_paint::CellRect) -> Rect {
 /// ratatui cell buffer), never engine authority.
 pub(crate) fn render(
     editor: &Editor,
-    view: &View,
+    view: &View<'_>,
     scratch: &mut Scratch,
     frame: &mut Frame,
 ) -> Option<(u16, u16)> {
@@ -163,7 +163,7 @@ pub(crate) fn render(
     } else {
         None
     };
-    picker::render_picker(editor, &t, frame, &mut cursor);
+    picker::render_picker(view, &t, frame, &mut cursor);
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
@@ -277,7 +277,7 @@ pub(crate) fn place_cursor(frame: &mut Frame, cursor: &mut Option<(u16, u16)>, a
 }
 
 fn place_buffer_cursor(
-    view: &View,
+    view: &View<'_>,
     frame: &mut Frame,
     cursor: &mut Option<(u16, u16)>,
 ) -> Option<(u16, u16)> {

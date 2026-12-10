@@ -178,7 +178,7 @@ impl Editor {
     }
     /// `grn`: the rename prompt, filled with the name under the cursor so
     /// the new name is an edit of the old one.
-    pub fn rename_prompt(&mut self) {
+    pub(crate) fn rename_prompt(&mut self) {
         let line = self.buf().line_of(self.head());
         let text = self.buf().line_text(line);
         let column = self.head() - self.buf().line_start(line);
@@ -362,7 +362,7 @@ impl Editor {
     pub(crate) fn lsp_hover_pub(&mut self) {
         self.lsp_hover();
     }
-    pub fn lsp_document_symbols_pub(&mut self) {
+    pub(crate) fn lsp_document_symbols_pub(&mut self) {
         self.lsp_document_symbols();
     }
     /// The breadcrumb (0107): the names of the symbols containing the
@@ -380,10 +380,10 @@ impl Editor {
         }
         Some(scope.at(self.head()))
     }
-    pub fn lsp_locations_pub(&mut self, kind: strop_lsp::LocKind) {
+    pub(crate) fn lsp_locations_pub(&mut self, kind: strop_lsp::LocKind) {
         self.lsp_locations(kind);
     }
-    pub fn jump_diagnostic_pub(&mut self, forward: bool) {
+    pub(crate) fn jump_diagnostic_pub(&mut self, forward: bool) {
         self.jump_diagnostic(forward);
     }
 }

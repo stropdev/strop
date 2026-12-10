@@ -47,7 +47,7 @@ impl Editor {
     }
 
     /// The number gutter's width for a pane's buffer (see [`Self::gutter`]).
-    pub fn number_gutter_width(&self, doc: DocumentId) -> usize {
+    pub(crate) fn number_gutter_width(&self, doc: DocumentId) -> usize {
         self.gutter(doc).1
     }
 
@@ -66,7 +66,7 @@ impl Editor {
     /// The text cell `byte` shows on, with its document's tab width: the
     /// one byte-to-cell step the caret, a pane's cursor cell and the
     /// horizontal reveal share. `None` while its line's layout is cold.
-    pub fn text_cell(&self, doc: DocumentId, byte: usize) -> Option<DisplayColumn> {
+    pub(crate) fn text_cell(&self, doc: DocumentId, byte: usize) -> Option<DisplayColumn> {
         self.docs
             .get(doc)?
             .buf

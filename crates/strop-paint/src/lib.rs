@@ -4,6 +4,9 @@
 //! sits below both, so a test can build a [`View`] by hand.
 
 pub mod geometry;
+pub mod picker;
+
+pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use strop_core::theme::ThemeId;
 
@@ -91,8 +94,8 @@ pub enum MenuKind {
 }
 
 /// Everything painted from a value rather than from the `Editor`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct View {
+#[derive(Debug, Clone)]
+pub struct View<'a> {
     /// The tab line: one entry per tab page, and the current one.
     pub tab_line: TabLine,
     /// The modeline; `None` when there is no pane or the command line has
@@ -114,6 +117,8 @@ pub struct View {
     pub completion: Option<CompletionView>,
     /// Whether there is any pane to paint.
     pub has_panes: bool,
+    /// The open picker, borrowed.
+    pub picker: Option<PickerView<'a>>,
 }
 
 /// The tab pages as the row shows them.

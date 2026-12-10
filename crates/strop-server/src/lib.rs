@@ -2,13 +2,18 @@
 //! the bridge server (`--ui-stdio`) and the scripted drivers (headless,
 //! replay). A presentation depends on this crate and on `strop-bridge`
 //! (docs/specs/session.md).
-pub mod frame_capture;
-pub mod headless;
-pub mod replay;
+#![deny(unreachable_pub)]
+
+mod frame_capture;
+mod headless;
+mod replay;
 mod session;
 mod ui_stdio;
 
-pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError, FRAME_INTERVAL};
+pub use frame_capture::{extend_covered_cells, paint};
+pub use headless::run_script;
+pub use replay::{run_full, write_script};
+pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
 pub use ui_stdio::{negotiate, serve, Transport};
 
 /// Seed the tape and record the start step: what a live driver does once

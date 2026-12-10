@@ -45,7 +45,7 @@ impl LanguageSuggestions {
     /// Cache only complete, self-contained plain insertions. Explicit source
     /// ranges/imports and lazy edits require a fresh server operation rather
     /// than pretending an old range is valid after typing.
-    pub fn reusable(&self) -> bool {
+    pub(crate) fn reusable(&self) -> bool {
         !self.resolve_required
             && !self.items.server_incomplete
             && !self.items.client_truncated
@@ -110,7 +110,7 @@ pub(super) enum CompletionPayload {
 impl CompletionPayload {
     /// The `(state, explanation)` a settled provider reports. Only the two
     /// provider payloads settle a provider; the others say what they are.
-    pub fn provider_status(&self) -> (&'static str, &str) {
+    pub(crate) fn provider_status(&self) -> (&'static str, &str) {
         match self {
             Self::Words { outcome, .. } => match outcome {
                 Outcome::Success(words) if words.items.is_empty() => {
@@ -133,7 +133,7 @@ impl CompletionPayload {
             Self::Acceptance { .. } => ("ready", "acceptance prepared"),
         }
     }
-    pub fn slot(&self) -> usize {
+    pub(crate) fn slot(&self) -> usize {
         match self {
             Self::Words { .. } => 0,
             Self::Language(_) => 1,
@@ -145,7 +145,7 @@ impl CompletionPayload {
     /// Conservative admission charges, not an RSS estimate. Language values
     /// already passed the protocol's text/node limits; charging maximum node
     /// storage avoids traversing opaque server data on the interactive thread.
-    pub fn charged_bytes(&self) -> usize {
+    pub(crate) fn charged_bytes(&self) -> usize {
         let payload = match self {
             Self::Words { .. } => 40 * 1024,
             Self::Language(_) => 5 * 1024 * 1024,

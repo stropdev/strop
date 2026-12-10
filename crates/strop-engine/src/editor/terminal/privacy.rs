@@ -14,7 +14,7 @@ fn terminal_command(chars: impl Iterator<Item = char>) -> bool {
         .all(|expected| chars.next() == Some(expected))
 }
 impl Editor {
-    pub fn private_terminal_document(&self, document: DocumentId) -> bool {
+    pub(crate) fn private_terminal_document(&self, document: DocumentId) -> bool {
         !self.terminals.capture && self.terminal_document(document).is_some()
     }
     pub fn private_terminal_view(&self) -> bool {

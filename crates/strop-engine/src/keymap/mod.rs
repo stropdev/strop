@@ -146,7 +146,7 @@ pub struct Section {
     pub title: &'static str,
 }
 
-pub const SECTIONS: &[Section] = &[
+pub(crate) const SECTIONS: &[Section] = &[
     Section {
         id: "moving",
         title: "Moving",

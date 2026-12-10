@@ -250,7 +250,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
                 // The window's cells give a covered cell its glyph's colours (#437); the
                 // headless observation is the tape's and does not.
                 let mut want = oracle[*number - 1].clone();
-                strop_server::frame_capture::extend_covered_cells(&mut want.cells);
+                strop_server::extend_covered_cells(&mut want.cells);
                 let deadline = Instant::now() + Duration::from_secs(60);
                 while !peer.matches(&want, scenario.text_only) {
                     let left = deadline.saturating_duration_since(Instant::now());

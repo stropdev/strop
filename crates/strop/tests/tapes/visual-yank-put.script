@@ -1,0 +1,5 @@
+buffer "alpha beta\ndelta\n"
+resize 40 10
+keys wvey$p
+keys jVyP
+state

@@ -68,7 +68,7 @@ impl PreparedDiff {
     pub fn deleted(&self) -> usize {
         self.0.deleted
     }
-    pub fn gutter_width(&self) -> usize {
+    pub(crate) fn gutter_width(&self) -> usize {
         self.0.gutter_width
     }
     pub fn emphasis(&self, row: usize) -> Option<(usize, usize)> {
