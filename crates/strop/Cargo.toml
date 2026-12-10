@@ -11,6 +11,10 @@ publish = false
 # Zig and the terminal commands answer "built without terminal support".
 default = ["terminal"]
 terminal = ["strop-engine/terminal"]
+# Test-only: a bridge whose frame machine has one transition broken, for the
+# trace validator's "it must bite" test (models/validate_trace.py, #515).
+mutant-early-flight = ["strop-bridge/mutant-early-flight"]
+mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }

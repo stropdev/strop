@@ -6,6 +6,12 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# Test-only builds with one transition of `frames::Frames` broken, to show that
+# models/validate_trace.py rejects the log of a wrong server (#515). Never default.
+mutant-early-flight = []
+mutant-frame-seq-stuck = []
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

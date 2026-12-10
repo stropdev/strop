@@ -1,0 +1,118 @@
+//! The wire log (docs/specs/bridge.md, "The wire log"): one JSON line per
+//! message sent or received, in order, with its kind and the fields that make
+//! a session checkable (`seq`, `id`, sizes, counts). Never a symbol, a key, a
+//! text or a `Bye` detail. `models/validate_trace.py` replays it against
+//! `models/Bridge.tla`.
+use crate::{input::Input, Client, Server};
+use serde_json::{json, Map, Value};
+use std::{
+    io::{self, Write},
+    sync::{Arc, Mutex},
+};
+
+#[derive(Clone, Copy)]
+pub enum Dir {
+    Send,
+    Recv,
+}
+
+/// What a message shows in the log: its kind and nothing it carries.
+pub trait Describe {
+    fn describe(&self) -> Map<String, Value>;
+}
+
+struct Sink {
+    out: Box<dyn Write + Send>,
+    n: u64,
+}
+
+/// A handle that can be cloned across the reader and the writer. `off()` records nothing.
+#[derive(Clone, Default)]
+pub struct WireLog(Option<Arc<Mutex<Sink>>>);
+
+impl WireLog {
+    pub fn off() -> Self {
+        Self(None)
+    }
+    pub fn to_writer(out: impl Write + Send + 'static) -> Self {
+        Self(Some(Arc::new(Mutex::new(Sink {
+            out: Box::new(out),
+            n: 0,
+        }))))
+    }
+    pub fn record(&self, dir: Dir, message: &impl Describe) -> io::Result<()> {
+        self.line(Some(dir), message.describe())
+    }
+    /// The end of the peer's output.
+    pub fn record_eof(&self) -> io::Result<()> {
+        let mut fields = Map::new();
+        fields.insert("kind".into(), json!("Eof"));
+        self.line(None, fields)
+    }
+    fn line(&self, dir: Option<Dir>, mut fields: Map<String, Value>) -> io::Result<()> {
+        let Some(sink) = &self.0 else {
+            return Ok(());
+        };
+        let mut sink = sink.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        sink.n = sink.n.saturating_add(1);
+        fields.insert("n".into(), json!(sink.n));
+        if let Some(dir) = dir {
+            let dir = match dir {
+                Dir::Send => "send",
+                Dir::Recv => "recv",
+            };
+            fields.insert("dir".into(), json!(dir));
+        }
+        serde_json::to_writer(&mut sink.out, &fields)?;
+        sink.out.write_all(b"\n")?;
+        sink.out.flush()
+    }
+}
+
+fn kind(name: &str) -> Map<String, Value> {
+    let mut fields = Map::new();
+    fields.insert("kind".into(), json!(name));
+    fields
+}
+fn with(name: &str, extra: Value) -> Map<String, Value> {
+    let mut fields = kind(name);
+    if let Value::Object(extra) = extra {
+        fields.extend(extra);
+    }
+    fields
+}
+
+impl Describe for Server {
+    fn describe(&self) -> Map<String, Value> {
+        match self {
+            Server::Hello { protocol, .. } => with("Hello", json!({ "protocol": protocol })),
+            Server::Frame(frame) => with(
+                "Frame",
+                json!({ "seq": frame.seq, "size": [frame.size.0, frame.size.1],
+                        "rows": frame.rows.len() }),
+            ),
+            Server::SetClipboard { text } => with("SetClipboard", json!({ "bytes": text.len() })),
+            Server::ClipboardRead { id } => with("ClipboardRead", json!({ "id": id })),
+            // Protocol 1's Bye carries only a reason, which a log never holds. #523 types it.
+            Server::Bye { .. } => kind("Bye"),
+        }
+    }
+}
+
+impl Describe for Client {
+    fn describe(&self) -> Map<String, Value> {
+        match self {
+            Client::Hello { protocol } => with("Hello", json!({ "protocol": protocol })),
+            Client::Bye { .. } => kind("Bye"),
+            Client::Input(Input::Paste(text)) => with("Input", json!({ "bytes": text.len() })),
+            Client::Input(_) => kind("Input"),
+            Client::Resize { cols, rows } => with("Resize", json!({ "size": [cols, rows] })),
+            Client::Focus(_) => kind("Focus"),
+            Client::FrameAck { seq } => with("FrameAck", json!({ "seq": seq })),
+            Client::ClipboardReply { id, result } => {
+                with("ClipboardReply", json!({ "id": id, "ok": result.is_ok() }))
+            }
+            Client::Close => kind("Close"),
+        }
+    }
+}

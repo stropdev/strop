@@ -50,6 +50,8 @@ pub struct Options {
     pub trace_path: Option<PathBuf>,
     pub content: ContentPolicy,
     pub terminal_capture: bool,
+    /// `--bridge-log=FILE`: the wire log of `--ui-stdio` (docs/specs/bridge.md).
+    pub bridge_log: Option<PathBuf>,
     /// `--theme NAME`: session-start palette override over the
     /// config file's `theme` knob.
     pub theme: Option<strop_core::theme::ThemeId>,
@@ -67,6 +69,7 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
     let mut theme = None;
     let mut headless = false;
     let mut ui_stdio = false;
+    let mut bridge_log = None;
     let mut script = None;
     let mut replay = None;
     let mut operand = None;
@@ -80,6 +83,13 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
                     return Err("--log= requires a nonempty path".into());
                 }
                 trace_path = Some(OsStr::from_bytes(path).into());
+                continue;
+            }
+            if let Some(path) = argument.as_bytes().strip_prefix(b"--bridge-log=") {
+                if path.is_empty() {
+                    return Err("--bridge-log= requires a nonempty path".into());
+                }
+                bridge_log = Some(OsStr::from_bytes(path).into());
                 continue;
             }
             let text = argument.to_string_lossy();
@@ -308,6 +318,7 @@ pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
         trace_path,
         content,
         terminal_capture,
+        bridge_log,
         theme,
     })
 }

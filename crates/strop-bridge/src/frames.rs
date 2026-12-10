@@ -39,6 +39,7 @@ impl Frames {
         Ok(())
     }
     pub fn next_frame(&mut self) -> io::Result<Option<Frame>> {
+        #[cfg(not(feature = "mutant-early-flight"))]
         if self.flight.is_some() {
             return Ok(None);
         }
@@ -70,7 +71,10 @@ impl Frames {
             focus: grid.focus,
             text_input: grid.text_input,
         };
-        self.seq = seq;
+        #[cfg(not(feature = "mutant-frame-seq-stuck"))]
+        {
+            self.seq = seq;
+        }
         self.flight = Some(grid);
         self.full = false;
         Ok(Some(frame))

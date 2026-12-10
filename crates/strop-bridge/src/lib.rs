@@ -2,6 +2,7 @@
 pub mod codec;
 pub mod frames;
 pub mod input;
+pub mod wirelog;
 use input::Input;
 use serde::{Deserialize, Serialize};
 
