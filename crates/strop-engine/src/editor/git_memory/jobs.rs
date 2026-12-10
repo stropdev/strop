@@ -79,7 +79,7 @@ impl Editor {
     /// Allocate a request ticket for a git job. Identity exhaustion is
     /// reported, never unwrapped.
     pub(crate) fn git_ticket<K>(&mut self, key: K) -> Option<Ticket<K>> {
-        match self.worker_ids.allocate() {
+        match self.scheduler.ids.allocate() {
             Ok(request) => Some(Ticket { request, key }),
             Err(failure) => {
                 self.message = format!("git: {}", failure.message);
@@ -93,7 +93,7 @@ impl Editor {
     /// `Cancelled` may still arrive — handlers reject it once the
     /// owner is gone.
     pub(crate) fn cancel_git_worker(&mut self, request: WorkerId, reason: CancelReason) {
-        if let Some(handle) = self.worker_handles.remove(&request) {
+        if let Some(handle) = self.scheduler.handles.remove(&request) {
             handle.cancel(reason);
         }
     }
@@ -147,7 +147,7 @@ impl Editor {
             },
             work,
         );
-        self.worker_handles.insert(ticket.request, handle);
+        self.scheduler.handles.insert(ticket.request, handle);
     }
 
     /// The native half of a registered hunk request, queued on the
@@ -194,7 +194,7 @@ impl Editor {
             .gutter
             .as_ref()
             .map(|gutter| gutter.send(prepared, work));
-        self.worker_handles.insert(ticket.request, handle);
+        self.scheduler.handles.insert(ticket.request, handle);
         if let Some(Err(job)) = queued {
             // the worker's thread is gone: the request ends cancelled and
             // the next refresh starts a new worker
@@ -237,7 +237,7 @@ impl Editor {
         }
         self.hunk_load = Load::Idle;
         self.hunk_snapshot = None;
-        if let Ok(view) = self.worker_ids.allocate() {
+        if let Ok(view) = self.scheduler.ids.allocate() {
             self.git_view = view;
         }
     }
@@ -265,7 +265,7 @@ impl Editor {
             trace::services::rejected("git", "discovery superseded");
             return;
         }
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(context) => {
@@ -294,7 +294,7 @@ impl Editor {
             trace::services::rejected("git", "hunk request no longer owns the view");
             return;
         }
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         self.hunk_load = Load::Idle;
         let key = completion.ticket.key;
         // the snapshot applies only to the document that asked, at
@@ -421,7 +421,7 @@ impl Editor {
             trace::services::rejected("git", "mutation superseded");
             return;
         };
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the write already happened (or failed): it is reported while
         // the user is still on the buffer that asked. Its revision and the
@@ -492,7 +492,7 @@ impl Editor {
         self.blame_gutters
             .get_mut(&path)
             .and_then(|g| g.request.take());
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let valid = self.blame_matches_document(&key);
         match completion.outcome {
@@ -542,7 +542,7 @@ impl Editor {
             return;
         }
         self.card_request = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the card describes the cursor line of the document that
         // asked, at the revision it asked at
@@ -571,7 +571,7 @@ impl Editor {
         }
         let key = completion.ticket.key;
         self.dive_requests.remove(&doc);
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation

@@ -415,7 +415,7 @@ impl Editor {
             }
             self.resolution.started = true;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;

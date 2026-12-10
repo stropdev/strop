@@ -44,7 +44,7 @@ impl Editor {
             .is_some_and(|ticket| ticket.key.origin == document && ticket.key.draft.is_some())
         {
             if let Some(ticket) = self.filesystem.preparing.take() {
-                if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+                if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::Dismissed);
                 }
             }

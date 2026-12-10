@@ -355,13 +355,14 @@ impl Editor {
         self.request_session_save();
         self.recovery_on_finish();
         let cancel: Vec<_> = self
-            .worker_handles
+            .scheduler
+            .handles
             .keys()
             .copied()
             .filter(|id| !self.io_write_pending(*id))
             .collect();
         for request in cancel {
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(strop_core::worker::CancelReason::Shutdown);
             }
         }

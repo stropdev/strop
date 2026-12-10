@@ -125,7 +125,7 @@ impl Seed {
             git: editor.git.clone(),
             git_view: editor.git_view,
             git_discovery: editor.git_discovery.clone(),
-            worker_ids: editor.worker_ids.clone(),
+            worker_ids: editor.scheduler.ids.clone(),
             focus_epoch: editor.focus_epoch,
             completion_settings_generation,
             generation: editor.generation,
@@ -248,7 +248,7 @@ impl Seed {
         editor.git = self.git;
         editor.git_view = self.git_view;
         editor.git_discovery = self.git_discovery;
-        editor.worker_ids = self.worker_ids;
+        editor.scheduler.ids = self.worker_ids;
         editor.focus_epoch = self.focus_epoch;
         editor.completion = crate::editor::completion::CompletionState::from_seed(
             self.completion_settings_generation,

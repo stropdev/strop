@@ -78,7 +78,7 @@ impl Editor {
             self.finish_open(id, intent);
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -180,7 +180,7 @@ impl Editor {
                 outcome
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     fn open_fresh(&self, key: &OpenKey) -> bool {
@@ -421,7 +421,7 @@ impl Editor {
         let Some(key) = self.io.open.remove(&request) else {
             return;
         };
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         if self.io.navigation == Some(request) {
             self.io.navigation = None;
         }

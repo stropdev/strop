@@ -418,7 +418,7 @@ impl Editor {
         let Some(base) = self.state_dir.clone() else {
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -460,7 +460,7 @@ impl Editor {
                 }
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// Recovery store reads: explicit surface/restore/discard requests.
@@ -479,7 +479,7 @@ impl Editor {
             self.finish_recovery_load(None);
             return;
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -508,7 +508,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// The io-channel completion (0056 AR04 §5): durable watermarks move
@@ -520,7 +520,7 @@ impl Editor {
         }
         if self.recovery.loading == Some(request) {
             self.recovery.loading = None;
-            self.worker_handles.remove(&request);
+            self.scheduler.handles.remove(&request);
             match outcome {
                 Outcome::Success(RecoveryReport::Loaded(stored)) => {
                     self.finish_recovery_load(stored.map(|stored| *stored))
@@ -544,7 +544,7 @@ impl Editor {
 
     fn finish_publication(&mut self, request: WorkerId, outcome: Outcome<RecoveryReport>) {
         self.recovery.in_flight = None;
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         match outcome {
             Outcome::Success(RecoveryReport::Checkpoint(published)) => {
                 self.recovery.durable = published

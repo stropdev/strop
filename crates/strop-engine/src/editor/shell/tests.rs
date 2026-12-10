@@ -24,7 +24,7 @@ fn key(ch: char) -> Key {
 /// Register a display intent exactly as `shell_run` would (minus the
 /// spawn): ticketed, with the focus token = the request.
 fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
-    let request = e.worker_ids.allocate().unwrap();
+    let request = e.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: ShellKey::Display {
@@ -49,7 +49,7 @@ fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
 /// spawn): normalized range, captured original, current revision.
 fn register_pipe(e: &mut Editor, start: usize, end: usize) -> Ticket<ShellKey> {
     let original = e.buf().text().byte_slice(start..end).to_string();
-    let request = e.worker_ids.allocate().unwrap();
+    let request = e.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: ShellKey::Pipe {
@@ -189,7 +189,7 @@ fn display_cancellation_publishes_nothing() {
 fn unowned_result_is_rejected_without_side_effects() {
     let mut e = editor_with("keep\n");
     let ghost = Ticket {
-        request: e.worker_ids.allocate().unwrap(),
+        request: e.scheduler.ids.allocate().unwrap(),
         key: ShellKey::Pipe {
             document: e.current(),
             revision: e.buf().revision(),
@@ -250,7 +250,7 @@ fn pipe_revision_rejects_after_edit_and_undo_restores_bytes() {
 #[test]
 fn pipe_range_mismatch_rejects_at_same_revision() {
     let mut e = editor_with("ab\n");
-    let request = e.worker_ids.allocate().unwrap();
+    let request = e.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: ShellKey::Pipe {
@@ -431,7 +431,7 @@ fn cancellation_settles_promptly_then_next_command_progresses() {
     let mut e = editor_with("x\n");
     e.shell_run("sleep 10");
     let request = *e.shell_requests.keys().next().unwrap();
-    let handle = e.worker_handles.remove(&request).unwrap();
+    let handle = e.scheduler.handles.remove(&request).unwrap();
     handle.cancel(CancelReason::Dismissed);
     let result = next_shell_result(&e); // settle is synchronous — no wait needed
     e.handle_shell_result(result);

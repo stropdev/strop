@@ -153,7 +153,7 @@ impl Editor {
                 return Err(detail);
             }
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.note_save_failure(
@@ -208,7 +208,7 @@ impl Editor {
             },
             move |token| store_document(plan, &local, close, focus, &token),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(Some(request))
     }
 
@@ -225,7 +225,11 @@ impl Editor {
             .get(&document)
             .cloned()
             .ok_or("no unconfirmed write to verify")?;
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let ticket = Ticket {
             request,
             key: SaveKey {
@@ -261,7 +265,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(request)
     }
 

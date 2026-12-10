@@ -172,9 +172,9 @@ pub struct Editor {
     /// 0069 D05: the live snippet tabstop session (after a snippet
     /// acceptance; `None` otherwise).
     pub(crate) snippet: Option<snippet::SnippetSession>,
-    pub(crate) worker_ids: strop_core::worker::WorkerIds,
-    pub(crate) worker_handles:
-        HashMap<strop_core::worker::WorkerId, strop_core::worker::CancelHandle>,
+    /// Worker numbers, the cancel handles of running jobs and the ticket
+    /// table (#499).
+    pub(crate) scheduler: crate::effect::Scheduler,
     pub(crate) focus_epoch: u64,
     pub(crate) finishing: bool,
     pub(crate) tape: std::rc::Rc<strop_trace::replay::Tape>,
@@ -433,8 +433,7 @@ impl Editor {
             analysis: analysis::AnalysisState::default(),
             terminals: terminal::State::default(),
             resolution: resolution::ResolutionState::default(),
-            worker_ids: strop_core::worker::WorkerIds::default(),
-            worker_handles: HashMap::new(),
+            scheduler: crate::effect::Scheduler::default(),
             focus_epoch: 0,
             finishing: false,
             tape: std::rc::Rc::new(strop_trace::replay::Tape::new()),
@@ -676,9 +675,8 @@ mod transaction_conformance;
 impl Drop for Editor {
     fn drop(&mut self) {
         // One shutdown boundary, including headless errors and terminal failures.
-        for handle in std::mem::take(&mut self.worker_handles).into_values() {
-            handle.cancel(strop_core::worker::CancelReason::Shutdown);
-        }
+        self.scheduler
+            .cancel_all(strop_core::worker::CancelReason::Shutdown);
         for server in std::mem::take(&mut self.lsp_servers) {
             if let Some(client) = server.client {
                 client.shutdown();

@@ -247,7 +247,7 @@ impl Editor {
                 }
                 let key = completion.ticket.key;
                 self.io.saves.remove(&key.document);
-                self.worker_handles.remove(&request);
+                self.scheduler.handles.remove(&request);
                 let result = match completion.outcome {
                     Outcome::Success(SaveOutcome::Written(receipt)) => {
                         self.accept_store_receipt(&key, receipt);

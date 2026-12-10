@@ -72,7 +72,7 @@ impl Editor {
         if self.lsp_state.attach.pending.contains_key(&key) {
             return;
         }
-        let ticket = match self.worker_ids.allocate() {
+        let ticket = match self.scheduler.ids.allocate() {
             Ok(ticket) => ticket,
             Err(error) => {
                 self.message = error.message;

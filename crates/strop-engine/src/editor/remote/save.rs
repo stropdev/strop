@@ -130,7 +130,11 @@ impl Editor {
         for chunk in doc.buf.snapshot().chunks() {
             bytes.extend_from_slice(chunk.as_bytes());
         }
-        let request = self.worker_ids.allocate().map_err(|error| error.message)?;
+        let request = self
+            .scheduler
+            .ids
+            .allocate()
+            .map_err(|error| error.message)?;
         let ticket = Ticket {
             request,
             key: RemoteWriteKey {
@@ -175,7 +179,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
         Ok(request)
     }
 
@@ -189,7 +193,7 @@ impl Editor {
             return;
         }
         self.remote.writes.pending.remove(&document);
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let result = match completion.outcome {
             Outcome::Success(_) if key.copy => {
                 self.resolve_save_feedback(document, true);
@@ -254,7 +258,7 @@ impl Editor {
 
     pub(crate) fn cancel_remote_write(&mut self, document: DocumentId) {
         if let Some(ticket) = self.remote.writes.pending.get(&document) {
-            if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::Dismissed);
             }
         }
@@ -263,7 +267,7 @@ impl Editor {
     /// A closed document's save in flight is abandoned with it.
     pub(crate) fn drop_remote_write(&mut self, document: DocumentId) {
         if let Some(ticket) = self.remote.writes.pending.remove(&document) {
-            if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
             self.finish_batch_write(
