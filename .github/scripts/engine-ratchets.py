@@ -13,8 +13,9 @@ it. Each is a constant below that may only go down:
   Editor shape   fields of `pub struct Editor` and inherent `impl Editor` blocks
                  (moved here from `ratchet_tests.rs`: tests don't test source text)
 
-A number that grows fails. A number that shrank must be lowered in the same
-change (so the ratchet only turns one way). The cycle's line count is advisory:
+A number that grows fails. A number that shrank prints a note: the lead
+lowers the constant on main (as with the tauten baseline), so parallel pull
+requests that each remove a site don't fail against each other. The cycle's line count is advisory:
 it is printed and warned on when it grows, but never fails, because every edit
 inside the cycle moves it. Nothing here reduces a
 number: that is the work of milestone "Foundation 4: one path".
@@ -85,7 +86,7 @@ CYCLE_MEMBERS: list[str] = [
 LONG_FUNCTIONS = 134
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 19  # unwrap() / expect( / panic!
-UNREACHABLE_SITES = 16
+UNREACHABLE_SITES = 15
 EDITOR_FIELDS = 104
 EDITOR_IMPL_BLOCKS = 151
 # ---------------------------------------------------------------------------------
@@ -462,12 +463,13 @@ def measure(raw: dict[str, str]) -> dict:
 
 def check(m: dict) -> list[str]:
     errors = []
+    notes = []
 
     def ratchet(name, now, limit, hint):
         if now > limit:
             errors.append(f"{name} grew to {now} (ratchet {limit}): {hint}")
         elif now < limit:
-            errors.append(f"{name} shrank to {now}: lower its constant from {limit} to {now} in this change")
+            notes.append(f"{name} shrank to {now}: lower its constant from {limit} to {now} on main")
 
     ratchet("module cycle", len(m["scc"]), CYCLE_MODULES, "break the new dependency instead of raising the constant")
     joined = sorted(set(m["scc"]) - set(CYCLE_MEMBERS))
@@ -475,12 +477,14 @@ def check(m: dict) -> list[str]:
         errors.append(f"modules joined the cycle: {joined}")
     left = sorted(set(CYCLE_MEMBERS) - set(m["scc"]))
     if left:
-        errors.append(f"modules left the cycle: remove {left} from CYCLE_MEMBERS in this change")
+        notes.append(f"modules left the cycle: remove {left} from CYCLE_MEMBERS on main")
     ratchet("functions over %d lines" % LONG_FUNCTION_LINES, len(m["long"]), LONG_FUNCTIONS, "split the function instead of raising the constant")
     ratchet("production unwrap/expect/panic! sites", m["panics"], PANIC_SITES, "return an error instead")
     ratchet("production unreachable! sites", m["unreachable"], UNREACHABLE_SITES, "make the case unrepresentable or return an error")
     ratchet("Editor fields", m["fields"], EDITOR_FIELDS, "put the new state in an owned component (0087 A4)")
     ratchet("`impl Editor` blocks", m["impls"], EDITOR_IMPL_BLOCKS, "extend an owned component instead (0087 A4)")
+    for note in notes:
+        print(f"note: {note}", file=sys.stderr)
     return errors
 
 
