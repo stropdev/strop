@@ -10,10 +10,10 @@ use strop_core::{frontend_input::Input, theme::ThemeId};
 
 pub use crate::transport::Target;
 
-pub struct Service(Infallible);
+pub(crate) struct Service(Infallible);
 
 impl Service {
-    pub fn start(
+    pub(crate) fn start(
         _session: SessionId,
         _target: Target,
         _launch: Launch,
@@ -24,25 +24,25 @@ impl Service {
     ) -> Result<Self, Error> {
         Err(Error::Unavailable("built without terminal support".into()))
     }
-    pub fn input(&self, _value: Input) -> Result<(), Error> {
+    pub(crate) fn input(&self, _value: Input) -> Result<(), Error> {
         match self.0 {}
     }
-    pub fn resize(&self, _geometry: Geometry) -> Result<(), Error> {
+    pub(crate) fn resize(&self, _geometry: Geometry) -> Result<(), Error> {
         match self.0 {}
     }
-    pub fn focus(&self, _focused: bool) -> Result<(), Error> {
+    pub(crate) fn focus(&self, _focused: bool) -> Result<(), Error> {
         match self.0 {}
     }
-    pub fn set_theme(&self, _theme: ThemeId) -> Result<(), Error> {
+    pub(crate) fn set_theme(&self, _theme: ThemeId) -> Result<(), Error> {
         match self.0 {}
     }
-    pub fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         match self.0 {}
     }
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         match self.0 {}
     }
-    pub fn take_update(&self) -> Option<Update> {
+    pub(crate) fn take_update(&self) -> Option<Update> {
         match self.0 {}
     }
 }

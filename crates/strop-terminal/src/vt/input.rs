@@ -5,14 +5,14 @@ use std::ffi::CStr;
 use strop_core::frontend_input::{Input, KeyCode, KeyEvent, KeyKind, MediaKey, ModifierKey};
 
 impl Vt {
-    pub fn keyboard_capabilities(&mut self, flags: u8) -> Result<(), Error> {
+    pub(crate) fn keyboard_capabilities(&mut self, flags: u8) -> Result<(), Error> {
         // SAFETY: this worker exclusively owns the live native terminal.
         check("keyboard capabilities", unsafe {
             ffi::strop_vt_keyboard(self.handle.as_ptr(), flags)
         })
     }
 
-    pub fn focus(&mut self, focused: bool) -> Result<Emission, Error> {
+    pub(crate) fn focus(&mut self, focused: bool) -> Result<Emission, Error> {
         let mut bytes = [0; 16];
         let mut written = 0;
         // SAFETY: live unique VT owner and bounded writable output for this call.
@@ -34,7 +34,7 @@ impl Vt {
         })
     }
 
-    pub fn input(&mut self, input: &Input) -> Result<Emission, Error> {
+    pub(crate) fn input(&mut self, input: &Input) -> Result<Emission, Error> {
         match input {
             Input::Key(key) => self.key(*key),
             Input::Text(text) => {

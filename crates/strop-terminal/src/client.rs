@@ -35,7 +35,7 @@ struct Pending {
     mark: u64,
 }
 
-pub struct Client {
+pub(crate) struct Client {
     pty: LocalPty,
     token: CancelToken,
     vt: Vt,
@@ -95,7 +95,7 @@ impl Client {
         })
     }
 
-    pub fn phase(&self) -> &Phase {
+    pub(crate) fn phase(&self) -> &Phase {
         &self.phase
     }
 
@@ -105,7 +105,10 @@ impl Client {
         self.pty.wait(wake)
     }
 
-    pub fn input(&mut self, input: &strop_core::frontend_input::Input) -> Result<u64, Error> {
+    pub(crate) fn input(
+        &mut self,
+        input: &strop_core::frontend_input::Input,
+    ) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -115,7 +118,7 @@ impl Client {
         Ok(sequence)
     }
 
-    pub fn focus(&mut self, focused: bool) -> Result<u64, Error> {
+    pub(crate) fn focus(&mut self, focused: bool) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -142,7 +145,7 @@ impl Client {
         })
     }
 
-    pub fn resize(&mut self, geometry: Geometry) -> Result<u64, Error> {
+    pub(crate) fn resize(&mut self, geometry: Geometry) -> Result<u64, Error> {
         if self.phase != Phase::Running {
             return Err(Error::Closed);
         }
@@ -204,7 +207,7 @@ impl Client {
         Ok(sequence)
     }
 
-    pub fn stop(&mut self) -> Result<(), Error> {
+    pub(crate) fn stop(&mut self) -> Result<(), Error> {
         if !self.phase.live() {
             return Ok(());
         }
@@ -218,7 +221,7 @@ impl Client {
 
     /// Consume a bounded turn: retained input, output chunks and input
     /// acknowledgments, then settlement.
-    pub fn poll(&mut self) -> Result<Option<Update>, Error> {
+    pub(crate) fn poll(&mut self) -> Result<Option<Update>, Error> {
         if !self.phase.live() {
             return Ok(None);
         }

@@ -12,7 +12,10 @@ pub(super) struct Mailbox {
     notify: Arc<dyn Fn(SessionId) + Send + Sync>,
 }
 impl Mailbox {
-    pub fn new(session: SessionId, notify: impl Fn(SessionId) + Send + Sync + 'static) -> Self {
+    pub(crate) fn new(
+        session: SessionId,
+        notify: impl Fn(SessionId) + Send + Sync + 'static,
+    ) -> Self {
         Self {
             value: Mutex::new(None),
             notified: AtomicBool::new(false),
@@ -20,13 +23,13 @@ impl Mailbox {
             notify: Arc::new(notify),
         }
     }
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         self.notified.load(Ordering::Acquire)
     }
-    pub fn publish(&self, update: Update) {
+    pub(crate) fn publish(&self, update: Update) {
         self.publish_with(update, || {});
     }
-    pub fn publish_with(&self, mut update: Update, complete: impl FnOnce()) {
+    pub(crate) fn publish_with(&self, mut update: Update, complete: impl FnOnce()) {
         let mut slot = self.value.lock();
         if let Some(mut previous) = slot.take() {
             if update.frame.is_none() {
@@ -48,7 +51,7 @@ impl Mailbox {
             (self.notify)(self.session);
         }
     }
-    pub fn take(&self) -> Option<Update> {
+    pub(crate) fn take(&self) -> Option<Update> {
         let Some(mut slot) = self.value.try_lock() else {
             // The current notification was consumed but publication owns the
             // slot briefly. Requeue its one wake rather than block the UI.

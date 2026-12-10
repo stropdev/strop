@@ -26,7 +26,7 @@ pub(crate) struct Projection {
 
 #[cfg(feature = "emulator")]
 impl Projection {
-    pub fn reset(&mut self) -> Result<(), Error> {
+    pub(crate) fn reset(&mut self) -> Result<(), Error> {
         self.origin = self
             .origin
             .checked_add(self.rope.len_bytes() as u64)
@@ -39,7 +39,7 @@ impl Projection {
         Ok(())
     }
 
-    pub fn replace(
+    pub(crate) fn replace(
         &mut self,
         drop_history: usize,
         added_history: impl IntoIterator<Item = Result<Arc<Row>, Error>>,
