@@ -182,7 +182,6 @@ fn execute(
                 refusal,
             } = initial_editor(&path, readonly, false)?;
             editor.set_terminal_capture(terminal_capture);
-            editor.set_frame_draw(Some(strop_server::headless::frame_draw));
             if bridge.is_some() {
                 editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
             }

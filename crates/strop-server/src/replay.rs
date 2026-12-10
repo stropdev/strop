@@ -170,6 +170,33 @@ fn metadata_only(out: &mut dyn Write, path: Option<std::path::PathBuf>) -> io::R
 pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
     let source = io::BufReader::new(std::fs::File::open(path)?);
     let nodes = strop_trace::export::replay_nodes(source)?;
-    let editor = crate::editor::trace::drive::replay(nodes, crate::headless::frame_draw)?;
+    let editor = replay_nodes(nodes)?;
     writeln!(out, "{}", crate::editor::state_json(&editor))
+}
+
+/// The replay driver: every recorded action runs through the engine's shared
+/// body, and each recorded frame through the same frame step a live session
+/// paints with, which checks the recorded cells.
+pub fn replay_nodes(nodes: Vec<strop_trace::replay::Node>) -> io::Result<crate::editor::Editor> {
+    use crate::editor::trace::drive::Replayed;
+    let mut editor = crate::editor::Editor::replaying(nodes)?;
+    let mut painter = strop_view::Painter::new();
+    while let Some(step) = editor.replay_step()? {
+        if let Replayed::Frame {
+            columns,
+            rows,
+            paint: true,
+        } = step
+        {
+            let mut terminal =
+                ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows))?;
+            crate::frame_capture::paint(&mut terminal, |frame| {
+                crate::frame_capture::observe_frame(&mut editor, &mut painter, frame, false)
+            })?;
+        }
+        if matches!(step, Replayed::Frame { .. }) {
+            editor.frame_replayed()?;
+        }
+    }
+    Ok(editor)
 }

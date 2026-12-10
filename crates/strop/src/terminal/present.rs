@@ -26,12 +26,12 @@ pub fn output<W: Write>(out: W) -> BufWriter<W> {
 
 /// Paints one frame. `shape` is emitted only when it differs from the
 /// last one sent (`sent`); `repaint` clears the screen first.
-pub fn present<W: Write>(
+pub fn present<W: Write, T>(
     terminal: &mut Terminal<CrosstermBackend<W>>,
     shape: SetCursorStyle,
     sent: &mut Option<Discriminant<SetCursorStyle>>,
     repaint: bool,
-    paint: impl FnOnce(&mut Frame),
+    paint: impl FnOnce(&mut Frame) -> io::Result<T>,
 ) -> io::Result<()> {
     crossterm::queue!(terminal.backend_mut(), BeginSynchronizedUpdate, Hide)?;
     if *sent != Some(discriminant(&shape)) {
@@ -43,9 +43,10 @@ pub fn present<W: Write>(
     }
     // ratatui ends the frame with the cursor shown at its position (or
     // left hidden) and flushes
-    terminal.draw(paint)?;
+    let drawn = strop_server::frame_capture::paint(terminal, paint).map(drop);
     crossterm::queue!(terminal.backend_mut(), EndSynchronizedUpdate)?;
-    terminal.backend_mut().flush()
+    terminal.backend_mut().flush()?;
+    drawn
 }
 
 #[cfg(test)]
@@ -73,13 +74,14 @@ mod tests {
         haystack.windows(needle.len()).position(|w| w == needle)
     }
 
-    fn rows(frame: &mut Frame, label: &str) {
+    fn rows(frame: &mut Frame, label: &str) -> io::Result<()> {
         let area = frame.area();
         for y in 0..area.height {
             let text = format!("{label} row {y} {}", "x".repeat(usize::from(area.width)));
             frame.render_widget(Line::raw(text), Rect::new(0, y, area.width, 1));
         }
         frame.set_cursor_position((3, 2));
+        Ok(())
     }
 
     fn terminal(writes: &Writes) -> Terminal<CrosstermBackend<BufWriter<Writes>>> {
