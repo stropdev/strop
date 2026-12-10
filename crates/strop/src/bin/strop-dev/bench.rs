@@ -220,7 +220,10 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
+        // a leftover scratch directory is a temp-dir leak, not a measurement
+        match std::fs::remove_dir_all(&self.dir) {
+            Ok(()) | Err(_) => {}
+        }
     }
 }
 
@@ -480,7 +483,7 @@ fn bench_input_frame() -> io::Result<()> {
             let c = (b'a' + (i % 26) as u8) as char;
             frame.time(|| {
                 e.feed(Key::Char(c));
-                let _ = strop_view::frame_string(&mut e, 160, 50);
+                consume(strop_view::frame_string(&mut e, 160, 50));
             });
         }
         Ok(frame)
@@ -530,7 +533,7 @@ fn bench_line_1mb() {
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
-            let _ = strop_view::frame_string(&mut e, 120, 40);
+            consume(strop_view::frame_string(&mut e, 120, 40));
         });
         home.time(|| e.feed_text("0"));
         find.time(|| e.feed_text("fZ"));
@@ -863,5 +866,18 @@ fn run_scenarios(which: &str) -> io::Result<()> {
                 .collect::<Vec<_>>()
                 .join("\n"),
         )),
+    }
+}
+
+/// A frame built only to be timed: the value is kept from being optimised away,
+/// and a failed frame is as good as a built one for the measurement.
+pub(crate) fn consume<T, E>(frame: Result<T, E>) {
+    match frame {
+        Ok(frame) => {
+            std::hint::black_box(frame);
+        }
+        Err(error) => {
+            std::hint::black_box(error);
+        }
     }
 }
