@@ -340,7 +340,7 @@ impl super::Editor {
     ) -> Result<(), EditError> {
         let end = self.docs.get(document).map_or(0, |doc| doc.buf.len_bytes());
         self.generate(document, strop_core::Range::charwise(0, end), text)?;
-        self.doc_mut(document).buf.system_edit().forget_history();
+        self.doc_mut(document).buf.forget_history();
         Ok(())
     }
 
@@ -452,7 +452,7 @@ impl super::Editor {
                 .any(|excerpt| excerpt.source == id)
             {
                 if let Some(document) = self.docs.get_mut(*view) {
-                    document.buf.system_edit().forget_history();
+                    document.buf.forget_history();
                 }
             }
         }
