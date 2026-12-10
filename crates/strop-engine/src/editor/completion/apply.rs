@@ -27,7 +27,7 @@ impl Editor {
         {
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -167,7 +167,7 @@ impl Editor {
                 }
             }
         };
-        let work = match self.worker_ids.allocate() {
+        let work = match self.scheduler.ids.allocate() {
             Ok(work) => work,
             Err(error) => {
                 self.message = error.message;

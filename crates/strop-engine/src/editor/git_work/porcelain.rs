@@ -149,7 +149,7 @@ impl Editor {
             return;
         }
         self.git_work.draft = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(draft) => {
@@ -294,7 +294,7 @@ impl Editor {
             return;
         }
         self.git_work.porcelain = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(done) => {
@@ -393,7 +393,7 @@ impl Editor {
             return;
         }
         self.git_work.branches = None;
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         // the list belongs to the view that asked: a picker or a
         // command line opened since then keeps the keyboard
         let asked_here = !self.docs.is_empty()
