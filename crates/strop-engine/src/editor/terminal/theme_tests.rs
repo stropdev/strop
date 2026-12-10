@@ -1,6 +1,6 @@
 use super::*;
 use std::time::{Duration, Instant};
-use strop_core::{frontend_input::Input, theme::ThemeId, Buffer};
+use strop_core::{frontend_input::Input, theme::ThemeId};
 use strop_terminal::model::{Color, Palette, Rgb};
 
 fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool) {
@@ -23,7 +23,7 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
     // theme selection is changed by this test or its parallel neighbors.
     for capture in [false, true] {
         let directory = tempfile::tempdir().unwrap();
-        let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+        let mut editor = super::tests::real_editor(directory.path());
         editor.set_terminal_capture(capture);
         let command = r"stty -echo; printf '\033[31mI\033[38;2;1;2;3mT\033[mD\033]4;1;rgb:12/34/56\007\033]10;rgb:23/45/67\007\033]11;rgb:34/56/78\007'; read line; printf '\033]104\007\033]110\007\033]111\007'; read line";
         editor.launch_terminal(command, false);
@@ -140,7 +140,7 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
 #[test]
 fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     editor.launch_terminal(
         "stty -echo; printf READY; read line; printf RECEIVED; read line; printf SECOND; read line",
         false,

@@ -1,0 +1,5 @@
+buffer "x\ny\nz\n"
+resize 40 10
+keys :2<cr>
+keys :m0<cr>
+state

@@ -1,6 +1,7 @@
 //! strop-picker: the one picker component (0001 pillar 1, 0003 §2).
 //! Model + scoring + streaming sources. Rendering lives in the binary;
 //! this crate never draws.
+#![deny(unreachable_pub)]
 
 mod catalog;
 pub use catalog::Catalog;

@@ -1,0 +1,5 @@
+buffer "one\ntwo\n"
+resize 40 10
+keys Aab<esc>uu<c-r>
+frame
+state

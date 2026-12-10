@@ -27,6 +27,9 @@ CONSTANTS
     Docs,                   \* document ids
     MaxRev,                 \* revisions are 0..MaxRev
     MaxTickets,             \* tickets that may be issued (identifiers are never reused)
+    Targets,                \* analysis targets (empty: no admission; then plain tickets are issued)
+    MaxWin,                 \* the windows a target's view can ask for: 1..MaxWin
+    MaxMoves,               \* how often the view moves
     Mut                     \* "None", or the mutant's name
 
 Ids == 1..MaxTickets
@@ -47,9 +50,16 @@ VARIABLES
     produced,               \* the outcome each job produced
     endcount, endkind,      \* how often and how each ticket ended
     held,                   \* whether the scope held when the end was applied
-    phase                   \* "run", "begun" (finish was called), "done"
+    phase,                  \* "run", "begun" (finish was called), "done"
+    want, shown,            \* per target: the window the view needs, the window last answered
+    dirty,                  \* per target: a preparation is owed (the view stamp changed)
+    deferred,               \* per target: a preparation found its slot busy with another window
+    slot, twin,             \* per target: the ticket in flight (0 if none); per ticket: its window
+    moves                   \* how often the view has moved
 
-vars == <<live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+av == <<want, shown, dirty, deferred, slot, twin, moves>>
+
+vars == <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
           endcount, endkind, held, phase>>
 
 Holds(s) ==
@@ -63,6 +73,8 @@ TypeOK ==
     /\ inTable \subseteq Ids /\ cancelled \subseteq Ids /\ running \subseteq Ids
     /\ inbox \subseteq Ids \times Outcomes
     /\ phase \in {"run", "begun", "done"}
+    /\ want \in [Targets -> 1..MaxWin] /\ shown \in [Targets -> 0..MaxWin]
+    /\ slot \in [Targets -> 0..MaxTickets]
 
 Init ==
     /\ live = [d \in Docs |-> TRUE] /\ rev = [d \in Docs |-> 0]
@@ -73,17 +85,21 @@ Init ==
     /\ endcount = [i \in Ids |-> 0] /\ endkind = [i \in Ids |-> "none"]
     /\ held = [i \in Ids |-> FALSE]
     /\ phase = "run"
+    /\ want = [t \in Targets |-> 1] /\ shown = [t \in Targets |-> 0]
+    /\ dirty = [t \in Targets |-> TRUE] /\ deferred = [t \in Targets |-> FALSE]
+    /\ slot = [t \in Targets |-> 0] /\ twin = [i \in Ids |-> 0] /\ moves = 0
 
 (* ------------------------------------------------------------ the reducer *)
 \* Issue: the scope is what holds now. After finish only a Write is issued.
 Issue(sc, cl) ==
+    /\ Targets = {}          \* with targets, tickets come from admission
     /\ phase # "done" /\ next <= MaxTickets
     /\ cl = "Write" \/ phase = "run"
     /\ Holds(sc)
     /\ tscope' = [tscope EXCEPT ![next] = sc] /\ tclass' = [tclass EXCEPT ![next] = cl]
     /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
     /\ next' = next + 1
-    /\ UNCHANGED <<live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
 
 RecordEnd(id, kind) ==
     /\ endcount' = [endcount EXCEPT ![id] = @ + 1]
@@ -94,22 +110,23 @@ RecordEnd(id, kind) ==
 \* issues the new one). The cancel is delivered to the job; the end is the outcome's.
 Cancel(id) ==
     /\ id \in inTable /\ id \notin cancelled
+    /\ \A t \in Targets : slot[t] # id     \* an analysis ticket is replaced by admission, never cancelled
     /\ cancelled' = cancelled \cup {id}
     /\ IF Mut = "CancelEnds"      \* mutant: the cancel itself ends the ticket
        THEN /\ inTable' = inTable \ {id} /\ RecordEnd(id, "cancelled")
-       ELSE UNCHANGED <<inTable, endcount, endkind, held>>
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, running, inbox, produced, phase>>
+       ELSE UNCHANGED <<av, inTable, endcount, endkind, held>>
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, running, inbox, produced, phase>>
 
 Edit(d) ==
     /\ live[d] /\ rev[d] < MaxRev
     /\ rev' = [rev EXCEPT ![d] = @ + 1]
-    /\ UNCHANGED <<live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 Close(d) ==
     /\ live[d]
     /\ live' = [live EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 \* Finish: every Read ticket is cancelled (Shutdown), every Write is left running.
@@ -117,7 +134,7 @@ Finish ==
     /\ phase = "run"
     /\ phase' = "begun"
     /\ cancelled' = cancelled \cup {i \in inTable : tclass[i] = "Read" \/ Mut = "FinishCancelsWrite"}
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
                    endkind, held>>
 
 (* ------------------------------------------------------------- the jobs *)
@@ -129,7 +146,7 @@ Produce(id, o) ==
     /\ running' = running \ {id}
     /\ inbox' = inbox \cup {<<id, o>>}
     /\ produced' = [produced EXCEPT ![id] = o]
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
 
 (* -------------------------------------------------- applying an outcome *)
 EndKind(id, o) ==
@@ -143,6 +160,18 @@ EndKind(id, o) ==
        ELSE IF Mut = "FinishCancelsWrite" /\ id \in cancelled THEN "cancelled"
        ELSE "finished"
 
+\* The slot's ticket ended: the slot is free, the answered window is the ticket's (a cancelled
+\* ticket answers nothing), and a preparation that had to wait is owed again (the stamp reset).
+Landed(id, o) ==
+    IF \E t \in Targets : slot[t] = id
+    THEN LET t == CHOOSE u \in Targets : slot[u] = id IN
+         /\ slot' = [slot EXCEPT ![t] = 0]
+         /\ shown' = [shown EXCEPT ![t] = IF o = "Cancelled" THEN @ ELSE twin[id]]
+         /\ dirty' = [dirty EXCEPT ![t] = @ \/ deferred[t]]
+         /\ deferred' = [deferred EXCEPT ![t] = FALSE]
+         /\ want' = want
+    ELSE UNCHANGED <<want, shown, dirty, deferred, slot>>
+
 Apply(id, o) ==
     /\ <<id, o>> \in inbox
     /\ id \in inTable \/ Mut = "CancelEnds"     \* a completion for a ticket not in the table is dropped
@@ -150,14 +179,44 @@ Apply(id, o) ==
     /\ IF Mut = "DropCancelledOutcome" /\ o = "Cancelled"
        THEN UNCHANGED <<inTable, endcount, endkind, held>>     \* mutant: the end is never applied
        ELSE /\ inTable' = inTable \ {id} /\ RecordEnd(id, EndKind(id, o))
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, cancelled, running, produced, phase>>
+    /\ Landed(id, o)
+    /\ UNCHANGED <<live, rev, next, tscope, tclass, cancelled, running, produced, phase, twin, moves>>
 
 \* Shutdown ends when the table is empty.
 Done ==
     /\ phase = "begun" /\ inTable = {}
     /\ phase' = "done"
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held>>
+
+(* ------------------------------------------------------------ admission *)
+\* The view moves to another window: the view stamp changes, so a preparation is owed.
+View(t, w) ==
+    /\ phase = "run" /\ moves < MaxMoves /\ w # want[t]
+    /\ want' = [want EXCEPT ![t] = w] /\ dirty' = [dirty EXCEPT ![t] = TRUE]
+    /\ moves' = moves + 1
+    /\ UNCHANGED <<live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+                   endcount, endkind, held, phase, shown, deferred, slot, twin>>
+
+\* The preparation (it runs only when the stamp changed): an idle slot is asked for the window
+\* wanted; a busy slot with another window defers it, to be asked again when the pending result
+\* lands. Mutant DropDeferral forgets it: the stamp is already taken, so it is never asked.
+Prepare(t) ==
+    /\ phase = "run" /\ dirty[t]
+    /\ dirty' = [dirty EXCEPT ![t] = FALSE]
+    /\ IF slot[t] = 0
+       THEN IF want[t] # shown[t] /\ next <= MaxTickets
+            THEN /\ tscope' = [tscope EXCEPT ![next] = SessionScope]
+                 /\ tclass' = [tclass EXCEPT ![next] = "Read"]
+                 /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
+                 /\ slot' = [slot EXCEPT ![t] = next] /\ twin' = [twin EXCEPT ![next] = want[t]]
+                 /\ next' = next + 1
+            ELSE UNCHANGED <<tscope, tclass, inTable, running, slot, twin, next>>
+       ELSE /\ deferred' = [deferred EXCEPT ![t] = @ \/ (twin[slot[t]] # want[t] /\ Mut # "DropDeferral")]
+            /\ UNCHANGED <<tscope, tclass, inTable, running, slot, twin, next>>
+    /\ IF slot[t] = 0 THEN UNCHANGED deferred ELSE TRUE
+    /\ UNCHANGED <<live, rev, cancelled, inbox, produced, endcount, endkind, held, phase, want,
+                   shown, moves>>
 
 Quiet == phase = "done" /\ UNCHANGED vars
 
@@ -165,6 +224,7 @@ Next ==
     \/ \E sc \in Scopes, cl \in Classes : Issue(sc, cl)
     \/ \E id \in Ids : Cancel(id)
     \/ \E d \in Docs : Edit(d) \/ Close(d)
+    \/ \E t \in Targets : Prepare(t) \/ (\E w \in 1..MaxWin : View(t, w))
     \/ Finish
     \/ \E id \in Ids, o \in Outcomes : Produce(id, o) \/ Apply(id, o)
     \/ Done
@@ -175,6 +235,7 @@ Next ==
 Fair ==
     /\ \A id \in Ids : WF_vars(\E o \in Outcomes : Produce(id, o))
     /\ \A id \in Ids : WF_vars(\E o \in Outcomes : Apply(id, o))
+    /\ \A t \in Targets : WF_vars(Prepare(t))
     /\ WF_vars(Done)
 
 SafetySpec == Init /\ [][Next]_vars
@@ -201,4 +262,15 @@ ShutdownIsComplete == phase = "done" => inTable = {} /\ running = {} /\ inbox = 
 \* SCHED-1 and SCHED-4 under fair jobs: every launched job ends, and shutdown ends.
 EveryTicketEnds == \A id \in Ids : (id \in inTable) ~> (id \notin inTable)
 ShutdownTerminates == (phase = "begun") ~> (phase = "done")
+
+\* Admission (#672): an idle slot never keeps a window it was not asked for without a preparation
+\* owed. (A slot with a ticket in flight keeps its deferral for when it lands.)
+NoStrandedWant ==
+    \A t \in Targets : (phase = "run" /\ slot[t] = 0 /\ want[t] # shown[t] /\ next <= MaxTickets)
+                        => dirty[t]
+
+\* Under fair preparation and jobs, the window wanted is eventually answered.
+AdmissionConverges ==
+    \A t \in Targets : (phase = "run" /\ want[t] # shown[t] /\ next <= MaxTickets)
+        ~> (want[t] = shown[t] \/ phase # "run" \/ next > MaxTickets)
 =======================================================================

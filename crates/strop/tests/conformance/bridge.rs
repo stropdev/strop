@@ -8,7 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, Client, ClipboardError, Frame, Run, Server, PROTOCOL};
+use strop_bridge::{codec, Client, ClipboardError, Frame, Hello, Run, Server, PROTOCOL};
 
 struct Peer {
     child: Child,
@@ -72,11 +72,11 @@ impl Peer {
             reply: scenario.reply.clone(),
             ended: false,
         };
-        peer.send(Client::Hello { protocol: PROTOCOL });
+        peer.send(Client::Hello(Hello::local(&[])));
         match peer.next(Duration::from_secs(10)) {
-            Ok(Server::Hello {
+            Ok(Server::Hello(Hello {
                 protocol: PROTOCOL, ..
-            }) => {}
+            })) => {}
             other => panic!("expected the bridge hello, got {other:?}"),
         }
         peer
@@ -103,7 +103,7 @@ impl Peer {
                 self.send(Client::ClipboardReply { id, result });
             }
             Server::SetClipboard { text } => self.copied.push(text),
-            Server::Bye { reason } => {
+            Server::Bye(strop_bridge::Bye { detail: reason, .. }) => {
                 self.ended = true;
                 return Err(format!("the bridge ended the session: {reason}"));
             }
@@ -323,7 +323,7 @@ fn run(scenario: &Scenario) -> Result<(), String> {
     while !peer.ended {
         let left = deadline.saturating_duration_since(Instant::now());
         match peer.next(left) {
-            Ok(Server::Bye { .. }) => peer.ended = true,
+            Ok(Server::Bye(_)) => peer.ended = true,
             Ok(Server::Frame(frame)) => peer.apply(frame),
             Ok(Server::SetClipboard { text }) => peer.copied.push(text),
             Ok(_) => {}

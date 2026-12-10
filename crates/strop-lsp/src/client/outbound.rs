@@ -82,7 +82,10 @@ pub(super) struct Outbound {
     settled: Condvar,
 }
 impl Outbound {
-    pub fn set_close_wake(&self, wake: impl FnOnce() + Send + 'static) -> Result<(), WriteRefusal> {
+    pub(crate) fn set_close_wake(
+        &self,
+        wake: impl FnOnce() + Send + 'static,
+    ) -> Result<(), WriteRefusal> {
         let mut state = self.state.lock();
         if state.close_wake.is_some() {
             return Err(WriteRefusal::Pending);
@@ -96,7 +99,7 @@ impl Outbound {
         Ok(())
     }
 
-    pub fn begin_notification(&self, method: Method) -> Result<u64, WriteRefusal> {
+    pub(crate) fn begin_notification(&self, method: Method) -> Result<u64, WriteRefusal> {
         debug_assert!(matches!(
             method,
             Method::Open | Method::Change | Method::Close
@@ -119,7 +122,7 @@ impl Outbound {
 
     /// Wire-worker wait only. The input side still enqueues/coalesces under the
     /// existing count/byte bounds, and never waits for native pipe progress.
-    pub fn wait(&self, ticket: u64, mut retire: impl FnMut()) -> bool {
+    pub(crate) fn wait(&self, ticket: u64, mut retire: impl FnMut()) -> bool {
         let mut state = self.state.lock();
         while !state.closed
             && matches!(state.notification,
@@ -138,12 +141,12 @@ impl Outbound {
         state.written == ticket
     }
 
-    pub fn wake_retirement(&self) {
+    pub(crate) fn wake_retirement(&self) {
         self.state.lock().retirement_requested = true;
         self.settled.notify_all();
     }
 
-    pub fn abort(&self, ticket: u64) {
+    pub(crate) fn abort(&self, ticket: u64) {
         let mut state = self.state.lock();
         if matches!(state.notification,
             Notification::Queued { ticket: owner, .. } | Notification::Writing { ticket: owner }
@@ -155,7 +158,7 @@ impl Outbound {
         self.settled.notify_all();
     }
 
-    pub fn submitted(
+    pub(crate) fn submitted(
         &self,
         stamp: RequestStamp,
         method: Method,
@@ -177,7 +180,7 @@ impl Outbound {
         Ok(receiver)
     }
 
-    pub fn forget_request(&self, stamp: RequestStamp) {
+    pub(crate) fn forget_request(&self, stamp: RequestStamp) {
         let mut state = self.state.lock();
         let removed = state
             .requests
@@ -231,7 +234,7 @@ impl Outbound {
         self.settled.notify_all();
     }
 
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         let mut state = self.state.lock();
         state.closed = true;
         state.notification = Notification::Idle;
@@ -252,7 +255,7 @@ pub(super) struct FramedWriter<T> {
     frames: Frames,
 }
 impl<T> FramedWriter<T> {
-    pub fn new(inner: T, outbound: Arc<Outbound>) -> Self {
+    pub(crate) fn new(inner: T, outbound: Arc<Outbound>) -> Self {
         Self {
             inner,
             outbound,

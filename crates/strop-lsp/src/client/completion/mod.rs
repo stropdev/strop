@@ -30,7 +30,7 @@ pub(super) struct CompletionClient {
     environment: Environment,
 }
 impl CompletionClient {
-    pub fn new(registry: Arc<Registry>, environment: Environment) -> Self {
+    pub(crate) fn new(registry: Arc<Registry>, environment: Environment) -> Self {
         Self {
             registry,
             environment,

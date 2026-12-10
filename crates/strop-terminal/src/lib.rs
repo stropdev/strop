@@ -1,28 +1,12 @@
-//! Owned terminal emulation, PTY supervision and immutable text/cell
-//! projections. Every session's PTY runs in this process (0090 §4): a
-//! local shell directly, a remote one as `ssh -tt` on the endpoint's
-//! multiplexed connection. Frontend state never owns child handles — it
-//! enqueues intents on a service and takes immutable updates; emulation
-//! stays here.
-#[cfg(feature = "emulator")]
-pub mod client;
+//! The terminal model: sessions' frames and updates, immutable text/cell
+//! projections, the captured launch, and the [`port`] the engine starts
+//! sessions through. Every session's PTY runs in the I/O crate
+//! (`strop-terminal-io`, 0090 §4); frontend state never owns child handles,
+//! it enqueues intents on a session and takes immutable updates.
 pub mod launch;
-#[cfg(feature = "emulator")]
-mod local;
 pub mod model;
-mod projection;
-#[cfg(feature = "emulator")]
-mod pty;
-#[cfg(feature = "emulator")]
-pub mod service;
-/// Without the emulator no session can exist: the same `Service` surface,
-/// uninhabited, whose `start` refuses.
-#[cfg(not(feature = "emulator"))]
-#[path = "service_unavailable.rs"]
-pub mod service;
-mod transport;
-#[cfg(feature = "emulator")]
-mod vt;
+pub mod port;
+pub mod projection;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

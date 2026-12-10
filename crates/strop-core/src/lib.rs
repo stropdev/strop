@@ -1,5 +1,6 @@
 //! strop-core: the buffer. A rope, byte-offset positions, edit ops.
 //! No UI, no modes, no grammar — the thing everything else edits.
+#![deny(unreachable_pub)]
 
 mod buffer;
 pub mod cohortguard;
