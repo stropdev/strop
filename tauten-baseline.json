@@ -2275,14 +2275,6 @@
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/codec.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
       "crate": "strop-core",
       "file": "crates/strop-core/src/buffer.rs",
       "source": "clippy::arithmetic_side_effects",
@@ -4852,58 +4844,10 @@
     {
       "id": "TAU-N001",
       "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/file.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/location.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-workspace",
       "file": "crates/strop-workspace/src/addr/uri.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 7
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/codec.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/codec.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/frames.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/frames.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
-      "count": 1
     },
     {
       "id": "TAU-N002",
@@ -6655,14 +6599,6 @@
       "file": "crates/strop-lsp/src/protocol.rs",
       "source": "clippy::panic",
       "message": "`panic` should not be present in production code",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-bridge",
-      "file": "crates/strop-bridge/src/codec.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
       "count": 1
     },
     {
@@ -8720,22 +8656,6 @@
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 6
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/file.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/location.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 1
     },
     {
       "id": "TAU-P003",
