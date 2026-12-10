@@ -204,7 +204,7 @@ fn ticket_ids_are_never_reused() {
 /// A `Cancel` effect reaches the running job's handle once.
 #[test]
 fn a_cancel_effect_cancels_the_job_once() {
-    let mut scheduler = Scheduler::default();
+    let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
     let ticket = scheduler
         .table
         .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -215,10 +215,7 @@ fn a_cancel_effect_cancels_the_job_once() {
     scheduler.handles.insert(ticket.id, work.cancel_handle());
 
     for _ in 0..2 {
-        scheduler.launch(Effect::Cancel {
-            ticket: ticket.id,
-            reason: CancelReason::Superseded,
-        });
+        scheduler.cancel(ticket.id, CancelReason::Superseded);
     }
     assert_eq!(
         *delivered.lock().unwrap(),
