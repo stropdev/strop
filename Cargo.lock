@@ -1520,6 +1520,7 @@ dependencies = [
  "strop-remote",
  "strop-syntax",
  "strop-terminal",
+ "strop-terminal-io",
  "strop-trace",
  "strop-view",
  "strop-workspace",
@@ -1553,6 +1554,7 @@ dependencies = [
  "strop-remote",
  "strop-syntax",
  "strop-terminal",
+ "strop-terminal-io",
  "strop-trace",
  "strop-workspace",
  "tempfile",
@@ -1708,6 +1710,19 @@ dependencies = [
 name = "strop-terminal"
 version = "0.81.0"
 dependencies = [
+ "imbl",
+ "ropey",
+ "serde",
+ "serde_json",
+ "strop-core",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "strop-terminal-io"
+version = "0.81.0"
+dependencies = [
  "cc",
  "flate2",
  "imbl",
@@ -1719,7 +1734,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
- "strop-remote",
+ "strop-terminal",
  "tar",
  "tempfile",
  "thiserror",

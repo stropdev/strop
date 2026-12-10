@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-engine", "crates/strop-view", "crates/strop"]
+members = ["crates/strop-bridge", "crates/strop-workspace", "crates/strop-trace", "crates/strop-kernel", "crates/strop-core", "crates/strop-remote", "crates/strop-grammar", "crates/strop-syntax", "crates/strop-git", "crates/strop-lsp", "crates/strop-picker", "crates/strop-fs", "crates/strop-terminal", "crates/strop-terminal-io", "crates/strop-engine", "crates/strop-view", "crates/strop"]
 resolver = "2"
 
 [workspace.package]
@@ -27,7 +27,7 @@ order = [
     "strop-view",
     "strop-core", "strop-trace",
     "strop-engine",
-    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-picker",
+    "strop-fs", "strop-git", "strop-lsp", "strop-terminal", "strop-terminal-io", "strop-picker",
     "strop-server", "strop-editor", "strop-gui",
 ]
 clean = ["strop-kernel", "strop-bridge", "strop-grammar", "strop-workspace", "strop-view"]

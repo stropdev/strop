@@ -1,18 +1,14 @@
-#[cfg(feature = "emulator")]
 use std::{path::PathBuf, process::Command};
 
 /// The pointer every Zig refusal carries: the repo's pinned, checksummed installer.
-#[cfg(feature = "emulator")]
 const INSTALL_ZIG: &str = "install it with `sh .github/scripts/install-zig.sh DIR` and set ZIG=DIR/zig, or use a prebuilt strop release.";
 
-/// Only the `emulator` feature compiles native code, and so needs Zig.
+/// The native emulator is compiled here, so this build needs Zig.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    #[cfg(feature = "emulator")]
     build_emulator()?;
     Ok(())
 }
 
-#[cfg(feature = "emulator")]
 fn build_emulator() -> Result<(), Box<dyn std::error::Error>> {
     let target = match std::env::var("TARGET")?.as_str() {
         "x86_64-unknown-linux-gnu" => "x86_64-linux-gnu",

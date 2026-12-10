@@ -186,7 +186,9 @@ pub fn run_script(
         let message = editor.message().to_owned();
         let terminal_capture = editor.terminal_capture_enabled();
         let terminal_keyboard = editor.terminal_keyboard_flags();
+        let terminal_host = editor.terminal_host();
         *editor = Editor::new_in(strop_core::Buffer::from_text(&text), cwd);
+        editor.set_terminal_host(terminal_host);
         editor.set_config(configuration);
         editor.set_theme(theme);
         editor.set_state_dir(state_dir);

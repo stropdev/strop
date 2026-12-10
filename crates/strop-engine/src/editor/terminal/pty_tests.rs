@@ -2,7 +2,6 @@ use super::tests::drain_until;
 use super::*;
 use crate::editor::Mode;
 use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, Modifiers};
-use strop_core::Buffer;
 
 fn live_text(editor: &Editor, document: DocumentId) -> String {
     editor
@@ -61,7 +60,7 @@ fn open_gate(gate: &std::path::Path) {
 #[test]
 fn real_pty_normal_view_is_live_and_follows_from_the_last_line() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     editor.view_rows = 12;
     let document = running_sh(&mut editor);
     let delayed = directory.path().join("delayed");
@@ -138,7 +137,7 @@ fn real_pty_normal_view_is_live_and_follows_from_the_last_line() {
 #[test]
 fn real_pty_pastes_are_raw_or_bracketed_by_the_child_mode() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     let document = running_sh(&mut editor);
     editor.feed_terminal(Input::Paste("printf 'PASTED-%s\\n' RAW\n".into()));
     drain_until(
@@ -171,7 +170,7 @@ fn real_pty_pastes_are_raw_or_bracketed_by_the_child_mode() {
 #[test]
 fn real_pty_hidden_session_blocks_qa_with_one_notice_until_qa_bang() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     let origin = editor.current();
     let terminal = running_sh(&mut editor);
     assert!(editor.close_buffer(false));
@@ -198,7 +197,7 @@ fn real_pty_sessions_number_from_one_per_editor_in_term_names() {
     // 0088 U12: unrelated worker requests (opens, git, discovery) must not
     // leak into the user-facing number — the first terminal is #1.
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     for _ in 0..26 {
         editor.worker_ids.allocate().unwrap();
     }
@@ -218,7 +217,7 @@ fn real_pty_sessions_number_from_one_per_editor_in_term_names() {
 #[test]
 fn real_pty_nested_application_keys_stay_child_owned() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     editor.feed_text(":terminal stty raw -echo; printf 'READY\\n'; cat -v\r");
     let document = editor.current();
     drain_until(
@@ -251,7 +250,7 @@ fn real_pty_nested_application_keys_stay_child_owned() {
 #[test]
 fn real_pty_space_t_splits_below_in_terminal_mode_and_re_entry_is_normal() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = super::tests::real_editor(directory.path());
     let origin = editor.current();
     editor.feed_text(" t");
     assert_eq!(editor.panes.len(), 2);

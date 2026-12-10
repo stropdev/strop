@@ -15,7 +15,7 @@ strop-grammar = { path = "../strop-grammar" }
 strop-lsp = { path = "../strop-lsp" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
-strop-terminal = { path = "../strop-terminal", default-features = false }
+strop-terminal = { path = "../strop-terminal" }
 strop-workspace = { path = "../strop-workspace" }
 ratatui = "0.29"
 ropey.workspace = true

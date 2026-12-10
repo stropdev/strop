@@ -281,7 +281,16 @@ fn initial_editor(
 /// environment, so the binaries do.
 pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    editor::Editor::new_in(buffer, cwd)
+    let editor = editor::Editor::new_in(buffer, cwd);
+    // The terminal's PTYs and emulator live in the I/O crate; the engine only
+    // knows the port (#532).
+    #[cfg(feature = "terminal")]
+    let editor = {
+        let mut editor = editor;
+        editor.set_terminal_host(std::sync::Arc::new(strop_terminal_io::LocalHost));
+        editor
+    };
+    editor
 }
 
 /// What the command line opens before the editor starts.

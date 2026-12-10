@@ -1,13 +1,13 @@
 //! Process-group supervision of one PTY child, from spawn to the final
 //! group cleanup and reap.
 use super::{classify_launch, PtyError};
-use crate::launch::Launch;
 use parking_lot::Mutex;
 use std::os::fd::OwnedFd;
 use std::process::{Child, Command};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use strop_core::worker::CancelToken;
+use strop_terminal::launch::Launch;
 
 /// A recorded exit within this last-chance drain beats a racing cancel.
 const DRAIN: Duration = Duration::from_millis(300);
