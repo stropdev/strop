@@ -31,4 +31,3 @@ pub struct CursorStyle {
     pub shape: CursorShape,
     pub blinking: bool,
 }
-
