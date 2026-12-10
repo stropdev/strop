@@ -14,6 +14,9 @@ type Run = Box<dyn FnOnce(Option<Failure>) + Send>;
 pub struct EngineJob {
     operation: &'static str,
     key: serde_json::Value,
+    /// The tape records the key alone (no request id): a call that never
+    /// carried a ticket.
+    bare: bool,
     /// Non-recorded: the start, taken once. Not part of the job's identity
     /// (equality, the tape and `Debug` never see it), like `SearchJob`'s
     /// attachments.
@@ -29,7 +32,21 @@ impl EngineJob {
         Self {
             operation,
             key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
+            bare: false,
             attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(run)))),
+        }
+    }
+
+    /// A job whose tape request is `key` alone, as the call recorded before it
+    /// was a ticket.
+    pub fn bare<K: serde::Serialize>(
+        operation: &'static str,
+        key: &K,
+        run: impl FnOnce(Option<Failure>) + Send + 'static,
+    ) -> Self {
+        Self {
+            bare: true,
+            ..Self::new(operation, key, run)
         }
     }
 
@@ -39,6 +56,9 @@ impl EngineJob {
 
     /// The request the tape records: the legacy `{request, key}` ticket.
     pub fn request(&self, id: super::TicketId) -> serde_json::Value {
+        if self.bare {
+            return self.key.clone();
+        }
         serde_json::json!({"request": id, "key": self.key})
     }
 

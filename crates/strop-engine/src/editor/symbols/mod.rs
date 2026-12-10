@@ -57,6 +57,8 @@ pub(crate) struct SymbolState {
     extract: Option<outline::Extract>,
     /// The breadcrumb's index for the current document (0107 §6.2).
     pub(crate) scope: Option<Scopes>,
+    /// The scheduler ticket of each server list being prepared.
+    pub(crate) server_tickets: Vec<(strop_lsp::RequestStamp, crate::effect::TicketId)>,
 }
 
 impl Default for SymbolState {
@@ -80,6 +82,7 @@ impl SymbolState {
             settled: None,
             extract: Some(extract),
             scope: None,
+            server_tickets: Vec::new(),
         }
     }
 

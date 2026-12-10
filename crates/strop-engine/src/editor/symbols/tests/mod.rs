@@ -441,6 +441,11 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
             symbol("bar", "Foo", "Method", 1, 14),
         ],
     );
+    assert!(
+        !e.scheduler.table.pending(),
+        "the prepared list ended its ticket"
+    );
+    assert_eq!(e.scheduler.table.unknown_completions(), 0);
     let glue = e.picker.as_ref().expect("the symbols picker opened");
     assert_eq!(glue.picker.kind, Kind::Symbols);
     let items = &glue.picker.items;
@@ -459,6 +464,38 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
     assert_eq!(e.head(), 7, "landed on the struct identifier");
     e.feed(Key::CtrlO);
     assert_eq!(e.head(), origin, "ctrl-o returns to the pre-jump spot");
+}
+
+/// The tape records the reply context alone for the prepare call, as it did
+/// before the call held a ticket.
+#[test]
+fn preparing_a_server_list_records_the_context_it_always_recorded() {
+    use strop_trace::replay::{Node, Tape};
+    let mut e = editor("lib.rs", SOURCE);
+    serve(&mut e);
+    let context = request(&mut e, 0, false);
+    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+        "analysis.start" => Ok(serde_json::json!({"Ok": null})),
+        _ => Ok(serde_json::Value::Null),
+    }));
+    e.handle_lsp_event(LspEvent::Symbols {
+        context,
+        symbols: vec![symbol("alpha", "", "Function", 0, 3)],
+    });
+    let asked: Vec<_> = e
+        .tape
+        .fixture_nodes()
+        .into_iter()
+        .filter_map(|node| match node {
+            Node::Request {
+                operation,
+                arguments,
+            } if operation == "symbols.prepare_server" => Some(arguments),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, [serde_json::to_value(context).unwrap()]);
+    assert!(e.scheduler.table.pending(), "the call holds a ticket");
 }
 
 #[test]
