@@ -89,7 +89,9 @@ line in the [decision log](docs/specs/decisions.md). An RFC says why; a spec say
   ambient-authority, thread, global, panic or arithmetic site fails the
   `tauten` CI job (`.github/scripts/tauten-gate.sh`). Fix the site rather than
   growing the baseline. Removing sites needs no baseline edit in the same
-  pull request; the baseline is tightened on `main`. A new crate declares its tier and
+  pull request; the baseline is tightened on `main`, with
+  `.github/scripts/tauten-baseline.sh` (a bare `cargo tauten baseline` without Zig
+  silently drops strop-terminal-io's entries). A new crate declares its tier and
   layer in the same change.
 - **Gate levels.** `[workspace.metadata.strop.gate]` in the root `Cargo.toml`
   lists the crates that are *clean*: no baseline entry in a blocking tauten
