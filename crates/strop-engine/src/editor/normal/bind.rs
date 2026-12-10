@@ -61,6 +61,15 @@ pub(crate) fn bind_command<'a>(
                 Motion::ScreenUp { column, layout }
             })
         }
+        Target::Motion(motion @ (Motion::Down { .. } | Motion::Up { .. })) => {
+            let column = Some(editor.wanted_cell());
+            let layout = screen_layout();
+            Target::Motion(if matches!(motion, Motion::Down { .. }) {
+                Motion::Down { column, layout }
+            } else {
+                Motion::Up { column, layout }
+            })
+        }
         Target::Motion(Motion::RepeatFind { reverse }) => {
             let (ch, backward, till) = editor.last_find.ok_or("no previous find")?;
             let backward = backward ^ reverse;

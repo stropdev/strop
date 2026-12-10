@@ -102,7 +102,6 @@ fn table(name: &str, keys: &[&str]) -> String {
 /// Known divergences from Vim that the tables freeze: written as `#` lines at
 /// the top of each file, and ignored by the comparison.
 const NOTES: &str = "# Known divergences from Vim frozen below (fix them, then regenerate):\n\
-# - stropdev/strop#683: j/k keep the byte column over tabs (Vim keeps the display column)\n\
 # - stropdev/strop#684: dl/dvl split a base character from its combining mark\n";
 
 fn check(file: &str, golden: &str, got: &str) {
@@ -155,13 +154,13 @@ fn operator_ranges_match_the_golden_table() {
 }
 
 /// Vim 9.1: `j` from a tab goes to the display column, so it lands on the last
-/// `o` of `  foo`. Fails today (stropdev/strop#683).
+/// `o` of `  foo` (stropdev/strop#683).
 #[test]
-#[ignore = "stropdev/strop#683: j/k keep the byte column over tabs"]
 fn j_from_a_tab_keeps_the_display_column() {
     let text = "ab  \n\t\n  foo\n";
     let buf = Buffer::from_text(text);
     assert_eq!(answer(&buf, 5, "j"), "11");
+    assert_eq!(answer(&buf, 5, "dvj"), "5..11");
 }
 
 /// Vim 9.1: `dl` on `e` + U+0301 deletes both. Fails today (stropdev/strop#684).
