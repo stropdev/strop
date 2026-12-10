@@ -5615,15 +5615,7 @@
       "file": "crates/strop-view/src/statusline.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 12
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/statusline.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 1
+      "count": 6
     },
     {
       "id": "TAU-N001",
@@ -5664,14 +5656,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 5
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/statusline/services.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -10256,14 +10240,6 @@
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 7
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/statusline.rs",
-      "source": "clippy::string_slice",
-      "message": "indexing into a string may panic if the index is within a UTF-8 character",
-      "count": 3
     },
     {
       "id": "TAU-P003",

@@ -77,6 +77,29 @@ impl super::Editor {
         Ok(Committed { revision })
     }
 
+    /// One batch against the current revision of the current document, as
+    /// part of the step that is open: what typing does. A refusal is shown
+    /// and tells the collection its command failed; nothing changed.
+    pub(crate) fn apply_here(&mut self, edits: Vec<Replacement>) -> bool {
+        let document = self.current();
+        let base = self.buf().revision();
+        match self.apply(
+            document,
+            base,
+            ChangeSet {
+                edits,
+                undo_open: true,
+            },
+        ) {
+            Ok(_) => true,
+            Err(error) => {
+                self.collection_refused(document);
+                self.message = error.to_string();
+                false
+            }
+        }
+    }
+
     pub(crate) fn replace_system(
         &mut self,
         document: DocumentId,
