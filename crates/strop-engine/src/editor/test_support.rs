@@ -100,11 +100,7 @@ impl Editor {
             };
             self.handle_delivery(delivery);
         }
-        while self
-            .picker
-            .as_ref()
-            .is_some_and(|glue| glue.rank_pending.is_some())
-        {
+        while self.ranking_open() {
             let received = self
                 .scheduler
                 .rx()
