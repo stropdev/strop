@@ -127,12 +127,11 @@ pub(crate) fn moved(
     let line = buf.line_of(cursor).min(buf.last_content_line());
     let (line_start, line_end) = (buf.line_start(line), buf.line_end(line));
     // the line's last character: a base with its composing marks is one
-    let last_char = if line_end > line_start {
+    // (on an empty line the step back is bounded by the line's start)
+    let last_char = {
         let mut walk = Walk::new(buf, line_end);
         walk.dec();
         walk.pos.max(line_start)
-    } else {
-        line_start
     };
     Ok(match motion {
         Motion::Left => {

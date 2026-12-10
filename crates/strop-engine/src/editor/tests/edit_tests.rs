@@ -203,3 +203,12 @@ fn the_cursor_rests_on_the_base_of_a_combined_character() {
     e.feed_text("dl");
     assert_eq!(text(&e), "x y\n");
 }
+
+/// Insert mode may sit between a base and its mark; Normal mode may not.
+#[test]
+fn only_insert_mode_may_rest_inside_a_cluster() {
+    let mut e = editor_with("e\u{301}x\n");
+    assert_eq!(e.clamp_pos(1), 0);
+    e.feed_text("i");
+    assert_eq!(e.clamp_pos(1), 1);
+}

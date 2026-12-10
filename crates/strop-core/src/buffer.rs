@@ -367,9 +367,11 @@ impl Buffer {
         let offset = self.ceil_boundary(offset);
         let line_start = self.line_start(self.line_of(offset));
         let mut at = offset;
-        while at > line_start {
+        // each step goes back at least one byte, so a wrong comparison
+        // cannot keep the walk going
+        for _ in line_start..offset {
             let before = self.clamp_boundary(at.saturating_sub(1)).max(line_start);
-            if self.cluster_end(before) > offset {
+            if before < at && self.cluster_end(before) > offset {
                 at = before;
             } else {
                 break;
