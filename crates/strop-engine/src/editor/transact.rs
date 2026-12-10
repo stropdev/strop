@@ -79,6 +79,10 @@ pub(crate) enum Change {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Origin {
     User,
+    /// A service places a change on the user's behalf (a collection view
+    /// writing the edit it admitted into the source it shows). Recorded
+    /// like a user's.
+    Service,
     History,
     /// Text the editor owns: surfaces, views, output, the stdin stream. It
     /// lands on a readonly document, is not recorded in history and does
@@ -174,7 +178,7 @@ impl super::Editor {
         origin: Origin,
     ) -> Result<Committed, ApplyError> {
         match (change, origin) {
-            (Change::Batch(changes, intent), Origin::User) => {
+            (Change::Batch(changes, intent), Origin::User | Origin::Service) => {
                 self.commit_batch(document, base, changes, intent)
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
@@ -202,10 +206,11 @@ impl super::Editor {
                 self.commit_snapshot(document, base, text, &map)
             }
             (Change::Batch(..), Origin::History)
-            | (Change::Snapshot { .. }, Origin::User | Origin::History)
-            | (Change::Travel(_), Origin::User | Origin::Generated | Origin::Reload) => {
-                Err(ApplyError::Origin)
-            }
+            | (Change::Snapshot { .. }, Origin::User | Origin::Service | Origin::History)
+            | (
+                Change::Travel(_),
+                Origin::User | Origin::Service | Origin::Generated | Origin::Reload,
+            ) => Err(ApplyError::Origin),
         }
     }
 

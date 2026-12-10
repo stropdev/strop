@@ -182,7 +182,12 @@ fn step_spine(
                     *document,
                     BufferRevision::new(base),
                     Change::Batch(changes, EditIntent::Plain),
-                    Origin::User,
+                    // a service's batch is recorded like a user's
+                    if anchors.len() % 2 == 0 {
+                        Origin::User
+                    } else {
+                        Origin::Service
+                    },
                 );
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
