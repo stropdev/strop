@@ -58,7 +58,7 @@ impl LogRow {
 /// Splits git's history output into rows as the bytes arrive, whatever
 /// the chunk boundaries: a row is parsed once its newline is in.
 #[derive(Debug, Default)]
-pub struct LogRecords {
+pub(crate) struct LogRecords {
     pending: Vec<u8>,
     /// Line-range history prints patches between its commit rows; only
     /// lines that start with a record are rows there.
@@ -66,7 +66,7 @@ pub struct LogRecords {
 }
 
 impl LogRecords {
-    pub fn new(ranged: bool) -> Self {
+    pub(crate) fn new(ranged: bool) -> Self {
         Self {
             pending: Vec::new(),
             ranged,
@@ -74,7 +74,7 @@ impl LogRecords {
     }
 
     /// Feed bytes; returns the rows they completed.
-    pub fn push(&mut self, bytes: &[u8]) -> Vec<LogRow> {
+    pub(crate) fn push(&mut self, bytes: &[u8]) -> Vec<LogRow> {
         self.pending.extend_from_slice(bytes);
         let Some(last) = self.pending.iter().rposition(|byte| *byte == b'\n') else {
             return Vec::new();
@@ -89,7 +89,7 @@ impl LogRecords {
     }
 
     /// The end of the stream: a last row without its newline.
-    pub fn finish(mut self) -> Option<LogRow> {
+    pub(crate) fn finish(mut self) -> Option<LogRow> {
         let line = std::mem::take(&mut self.pending);
         (!line.is_empty()).then(|| self.row(&line)).flatten()
     }
