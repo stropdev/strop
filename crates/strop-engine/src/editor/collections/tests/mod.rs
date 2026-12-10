@@ -189,6 +189,28 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     assert_eq!(word_at(&e, extra), "two\n");
 }
 
+/// The rule a view is moved by lives only as long as the change that set it: a refused change
+/// (a stale base) leaves none behind.
+#[test]
+fn a_refused_projection_leaves_no_rule_set() {
+    let (mut e, ..) = fixture();
+    e.feed(strop_core::frontend_input::Key::CtrlO);
+    let view = e.current();
+    let stale = strop_core::id::BufferRevision::new(e.doc(view).buf.revision().get() + 5);
+    let change = || crate::editor::transact::Change::Snapshot {
+        text: ropey::Rope::from_str("x\n"),
+        map: strop_core::SnapshotMap::SameLine,
+    };
+    for projection in [
+        super::Projection::Splice,
+        super::Projection::Rebuild(super::view_positions::identity_rule(&e, view)),
+    ] {
+        let got = e.transact_projected(view, stale, change(), projection);
+        assert!(got.is_err(), "a stale base was accepted");
+        assert!(e.collections[&view].projecting.is_none());
+    }
+}
+
 #[test]
 fn stale_search_witness_is_not_projected() {
     let (mut e, a, _) = fixture();
