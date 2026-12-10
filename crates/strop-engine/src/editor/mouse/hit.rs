@@ -53,7 +53,7 @@ pub(crate) fn hit_in(
     let prepared = editor.prepared.panes.get(index)?;
     let pane = editor.panes.get(index)?;
     let document = editor.docs.get(prepared.doc)?;
-    if pane.doc != prepared.doc || prepared.is_stale(document.buf.revision()) {
+    if pane.doc != prepared.doc || prepared.is_stale(document.buf().revision()) {
         return None;
     }
     let budget = prepared.budget;
@@ -62,7 +62,7 @@ pub(crate) fn hit_in(
     }
     let x = column.clamp(budget.x, budget.x + budget.width - 1) - budget.x;
     let y = row.clamp(budget.y, budget.y + budget.height - 1) - budget.y;
-    let buf = &document.buf;
+    let buf = &document.buf();
     let line = viewport::line_at(
         top,
         usize::from(y),

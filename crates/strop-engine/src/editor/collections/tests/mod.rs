@@ -135,7 +135,7 @@ fn a_source_edited_elsewhere_refreshes_the_view() {
     let source_id = e
         .docs
         .iter()
-        .find_map(|(id, d)| (d.buf.path.as_ref() == Some(&a)).then_some(id))
+        .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     e.switch_to(source_id);
     e.feed_text("0rX"); // alpha -> Xlpha
@@ -156,7 +156,7 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     let find = |e: &Editor, path: &std::path::PathBuf| {
         e.docs
             .iter()
-            .find_map(|(id, d)| (d.buf.path.as_ref() == Some(path)).then_some(id))
+            .find_map(|(id, d)| (d.buf().path.as_ref() == Some(path)).then_some(id))
             .unwrap()
     };
     let (a_id, b_id) = (find(&e, &a), find(&e, &b));
@@ -179,7 +179,7 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
     assert_eq!(word_at(&e, e.head()), "pha ");
     // rebuild: text typed after the last line of an excerpt
-    let end = e.doc(b_id).buf.len_bytes();
+    let end = e.doc(b_id).buf().len_bytes();
     e.generate(b_id, strop_core::Range::charwise(end, end), "tail\n")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);
@@ -196,7 +196,7 @@ fn a_refused_projection_leaves_no_rule_set() {
     let (mut e, ..) = fixture();
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let view = e.current();
-    let stale = strop_core::id::BufferRevision::new(e.doc(view).buf.revision().get() + 5);
+    let stale = strop_core::id::BufferRevision::new(e.doc(view).buf().revision().get() + 5);
     let change = || crate::editor::transact::Change::Snapshot {
         text: ropey::Rope::from_str("x\n"),
         map: strop_core::SnapshotMap::SameLine,
@@ -217,7 +217,7 @@ fn stale_search_witness_is_not_projected() {
     let source = e
         .docs
         .iter()
-        .find_map(|(id, d)| (d.buf.path.as_ref() == Some(&a)).then_some(id))
+        .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     e.replace_system(source, "changed\n").unwrap();
     e.feed(strop_core::frontend_input::Key::CtrlO);
@@ -235,12 +235,12 @@ fn anchors_remap_when_the_source_grows() {
     let source_id = e
         .docs
         .iter()
-        .find_map(|(id, d)| (d.buf.path.as_ref() == Some(&a)).then_some(id))
+        .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     let other_id = e
         .docs
         .iter()
-        .find_map(|(id, d)| (d.buf.path.as_ref() == Some(&b)).then_some(id))
+        .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&b)).then_some(id))
         .unwrap();
     e.switch_to(source_id);
     e.feed_text("Oinserted first<esc>");
@@ -250,9 +250,9 @@ fn anchors_remap_when_the_source_grows() {
     e.set_head(at);
     assert_eq!(
         e.source_position(collection_id, at),
-        Some((other_id, e.doc(other_id).buf.line_start(1) + 7))
+        Some((other_id, e.doc(other_id).buf().line_start(1) + 7))
     );
-    assert_eq!(e.doc(other_id).buf.text(), "beta one\nbeta two\n");
+    assert_eq!(e.doc(other_id).buf().text(), "beta one\nbeta two\n");
 }
 
 /// Hits on a.txt:1 and b.txt:1 provide two source-backed excerpts.
@@ -340,11 +340,11 @@ fn remote_sources_join_collections() {
         text.contains("remote one"),
         "remote excerpt in view: {text}"
     );
-    let before = e.doc(e.current()).buf.text().to_string();
+    let before = e.doc(e.current()).buf().text().to_string();
     let at = before.find("remote one").unwrap() + 7;
     e.set_head(at);
     e.feed_text("x");
-    assert_eq!(e.doc(remote).buf.text().to_string(), "remote ne\n");
+    assert_eq!(e.doc(remote).buf().text().to_string(), "remote ne\n");
     assert!(current_text(&e).contains("remote ne"));
 }
 
@@ -405,16 +405,16 @@ fn collection_close_keeps_dirty_sources() {
     let source = e
         .docs
         .iter()
-        .find_map(|(id, d)| (d.buf.path.as_ref() == Some(&a)).then_some(id))
+        .find_map(|(id, d)| (d.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     e.switch_to(source);
     e.feed_text("0rX");
     e.switch_to(collection);
     e.feed_text(":q\r");
     assert!(e.docs.get(collection).is_none());
-    assert_eq!(e.doc(source).buf.text(), "Xlpha one\nalpha two\n");
+    assert_eq!(e.doc(source).buf().text(), "Xlpha one\nalpha two\n");
     assert!(
-        e.doc(source).buf.is_dirty(),
+        e.doc(source).buf().is_dirty(),
         "unsaved source edits are intact"
     );
 }

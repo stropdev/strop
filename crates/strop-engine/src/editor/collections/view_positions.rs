@@ -35,7 +35,7 @@ impl Editor {
         document: DocumentId,
         edit: Option<(DocumentId, &[Journaled])>,
     ) -> RebuildPositions {
-        let buffer = &self.doc(document).buf;
+        let buffer = &self.doc(document).buf();
         RebuildPositions {
             edit: edit.map(|(source, changes)| SourceEdit {
                 source,
@@ -83,9 +83,9 @@ impl Editor {
         };
         // Pane viewports are line numbers. Read each pane's own top against
         // the old rope, including panes whose tab is currently parked.
-        let old_text = doc.buf.snapshot();
-        let old_last = doc.buf.last_content_line();
-        let base = doc.buf.revision();
+        let old_text = doc.buf().snapshot();
+        let old_last = doc.buf().last_content_line();
+        let base = doc.buf().revision();
         let title_end = text.line_to_byte(1.min(text.len_lines().saturating_sub(1)));
         let rule = RebuildMap {
             previous,
@@ -177,7 +177,7 @@ pub(super) fn identity_rule(editor: &Editor, view: DocumentId) -> RebuildMap {
         previous: editor.capture_rebuild_positions(view, None),
         next: positions(collection),
         title_end: 0,
-        text: editor.doc(view).buf.snapshot(),
+        text: editor.doc(view).buf().snapshot(),
     }
 }
 

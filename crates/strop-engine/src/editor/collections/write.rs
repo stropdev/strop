@@ -99,7 +99,7 @@ impl Editor {
         if collection.voided {
             return Err(ExcerptRefusal::Chrome);
         }
-        let buffer = &self.doc(document).buf;
+        let buffer = &self.doc(document).buf();
         let line_start = start
             .checked_sub(1)
             .and_then(|at| buffer.byte_at(at))
@@ -108,7 +108,7 @@ impl Editor {
             .place(start, end, text, line_start)
             .ok_or(ExcerptRefusal::Chrome)?;
         match self.docs.get(write.source) {
-            Some(source) if !source.buf.readonly => Ok(Some(write)),
+            Some(source) if !source.buf().readonly => Ok(Some(write)),
             Some(source) => Err(ExcerptRefusal::ReadonlySource(
                 source.label(&self.cwd).into_owned(),
             )),
@@ -156,7 +156,7 @@ impl Editor {
         write: SourceWrite,
         text: &str,
     ) {
-        let Some(change) = self.doc(document).buf.changes().last().copied() else {
+        let Some(change) = self.doc(document).buf().changes().last().copied() else {
             return;
         };
         if let Some(collection) = self.collections.get_mut(&document) {
@@ -172,7 +172,7 @@ impl Editor {
         } else {
             text.to_string()
         };
-        let base = self.doc(write.source).buf.revision();
+        let base = self.doc(write.source).buf().revision();
         let result = self
             .transact(
                 write.source,
@@ -219,7 +219,7 @@ impl Editor {
             let Some(collection) = self.collections.get(&document) else {
                 return;
             };
-            let buffer = &self.doc(document).buf;
+            let buffer = &self.doc(document).buf();
             let journal = buffer.changes();
             let first = journal.partition_point(|change| change.revision <= collection.mapped);
             let pending = &journal[first..];
@@ -287,7 +287,7 @@ impl Editor {
             collection.recheck = true;
             for source in sources {
                 self.collection_writing(document, true);
-                let base = self.doc(source).buf.revision();
+                let base = self.doc(source).buf().revision();
                 let travel = if undo { Travel::Undo } else { Travel::Redo };
                 let moved = self.transact(source, base, Change::Travel(travel), Origin::History);
                 self.collection_writing(document, false);
@@ -317,7 +317,7 @@ impl Editor {
                 edits.push(writes[at].1.clone());
                 at += 1;
             }
-            let Some(base) = self.docs.get(source).map(|doc| doc.buf.revision()) else {
+            let Some(base) = self.docs.get(source).map(|doc| doc.buf().revision()) else {
                 self.collection_write_failed(document, "a source was closed");
                 return;
             };
@@ -326,7 +326,7 @@ impl Editor {
             // in the view is one `u` in the source.
             let changes = crate::editor::transact::ChangeSet {
                 edits,
-                undo_open: self.doc(document).buf.history().stepping(),
+                undo_open: self.doc(document).buf().history().stepping(),
             };
             self.collection_writing(document, true);
             let applied = self.apply(source, base, changes);
@@ -339,7 +339,7 @@ impl Editor {
         // Inside a step (an Insert session, a command) the check waits for
         // the step to close: the empty line a session is about to fill is
         // not yet a disagreement. Outside one nothing follows the batch.
-        if self.doc(document).buf.history().stepping() {
+        if self.doc(document).buf().history().stepping() {
             return;
         }
         if !self.collection_terminators_agree(document) {
@@ -366,7 +366,7 @@ impl Editor {
                 && self
                     .docs
                     .get(excerpt.source)
-                    .and_then(|source| source.buf.byte_at(excerpt.end - 1))
+                    .and_then(|source| source.buf().byte_at(excerpt.end - 1))
                     == Some(b'\n'))
         })
     }
@@ -390,9 +390,9 @@ impl Editor {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
-        collection.revision = doc.buf.revision();
+        collection.revision = doc.buf().revision();
         collection.mapped = collection.revision;
-        doc.buf.mark_clean();
+        doc.meta().mark_clean();
         if rerender {
             self.collection_render_view(document);
         }
@@ -426,7 +426,7 @@ impl Editor {
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
         for source in self.collection_source_documents(document) {
             if let Some(doc) = self.docs.get_mut(source) {
-                doc.buf.settle_group();
+                doc.meta().settle_group();
             }
         }
         self.collection_command_boundary(document);
@@ -438,7 +438,11 @@ impl Editor {
     /// `:w` in a collection: write every dirty source it shows.
     pub(crate) fn collection_save(&mut self, close: bool) {
         let mut sources = self.collection_source_documents(self.current());
-        sources.retain(|source| self.docs.get(*source).is_some_and(|doc| doc.buf.is_dirty()));
+        sources.retain(|source| {
+            self.docs
+                .get(*source)
+                .is_some_and(|doc| doc.buf().is_dirty())
+        });
         if sources.is_empty() {
             self.message = "collection: no changed files to write".into();
         } else {

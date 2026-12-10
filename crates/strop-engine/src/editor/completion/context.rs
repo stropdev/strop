@@ -44,9 +44,9 @@ impl SourceIdentity {
             DocumentSource::Scratch => Self::Scratch,
             DocumentSource::File => {
                 let path = document
-                    .buf
+                    .buf()
                     .file_identity()
-                    .or(document.buf.path.as_deref())
+                    .or(document.buf().path.as_deref())
                     .ok_or(ContextRefusal::SourceUnavailable)?;
                 if path.as_os_str().len() > MAX_IDENTITY_BYTES {
                     return Err(ContextRefusal::IdentityLimit);
@@ -67,9 +67,9 @@ impl SourceIdentity {
             (Self::Scratch, DocumentSource::Scratch) => true,
             (Self::Local { path }, DocumentSource::File) => {
                 document
-                    .buf
+                    .buf()
                     .file_identity()
-                    .or(document.buf.path.as_deref())
+                    .or(document.buf().path.as_deref())
                     == Some(path.as_path())
             }
             (Self::Remote(file), DocumentSource::Remote(source)) => *file == source.file,
@@ -93,7 +93,7 @@ impl SourceBinding {
 }
 
 fn writable_source(document: &Document) -> bool {
-    !document.buf.readonly
+    !document.buf().readonly
         && matches!(
             document.source,
             DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
@@ -267,7 +267,7 @@ impl CompletionContext {
                     && editor
                         .docs
                         .get(target.source)
-                        .is_some_and(|document| document.buf.revision() == target.revision)
+                        .is_some_and(|document| document.buf().revision() == target.revision)
                     && target.source == self.scope.view
                     && selection.head == target.caret
             })
@@ -340,7 +340,7 @@ pub(super) fn capture(
         if !writable_source(document) {
             return Err(ContextRefusal::ReadOnly);
         }
-        let (start, end) = keyword_span(document.buf.text(), caret)?;
+        let (start, end) = keyword_span(document.buf().text(), caret)?;
         let view_start = start;
         let view_end = end;
         if let Some(primary) = targets.first() {
@@ -348,17 +348,20 @@ pub(super) fn capture(
                 .docs
                 .get(primary.source)
                 .ok_or(ContextRefusal::SourceUnavailable)?;
-            if original.buf.text().byte_slice(primary.start..primary.caret)
-                != document.buf.text().byte_slice(start..caret)
-                || original.buf.text().byte_slice(primary.caret..primary.end)
-                    != document.buf.text().byte_slice(caret..end)
+            if original
+                .buf()
+                .text()
+                .byte_slice(primary.start..primary.caret)
+                != document.buf().text().byte_slice(start..caret)
+                || original.buf().text().byte_slice(primary.caret..primary.end)
+                    != document.buf().text().byte_slice(caret..end)
             {
                 return Err(ContextRefusal::MixedPrefixes);
             }
         }
         targets.push(CompletionTarget {
             source,
-            revision: document.buf.revision(),
+            revision: document.buf().revision(),
             selection,
             start,
             caret,

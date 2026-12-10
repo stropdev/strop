@@ -325,7 +325,7 @@ impl Editor {
                     && self
                         .docs
                         .get(origin)
-                        .is_some_and(|d| d.buf.revision() == revision);
+                        .is_some_and(|d| d.buf().revision() == revision);
                 if self.shell_focus == Some(focus) {
                     self.shell_focus = None;
                 }
@@ -374,14 +374,14 @@ impl Editor {
                     trace::services::rejected("shell", "pipe document closed");
                     return;
                 };
-                if doc.buf.revision() != revision {
+                if doc.buf().revision() != revision {
                     if self.current() == document {
                         self.message = "pipe: text changed under the job — skipped".into();
                     }
                     trace::services::rejected("shell", "pipe revision changed");
                     return;
                 }
-                if doc.buf.readonly {
+                if doc.buf().readonly {
                     if self.current() == document {
                         self.message = "pipe: readonly buffer".into();
                     }
@@ -411,7 +411,7 @@ impl Editor {
                     return;
                 };
                 // never clobber: the range must still hold what we piped
-                let buf = &doc.buf;
+                let buf = &doc.buf();
                 if end > buf.len_bytes()
                     || !buf.is_boundary(start)
                     || !buf.is_boundary(end)
@@ -462,7 +462,7 @@ impl Editor {
                     trace::services::rejected("shell", "read document closed");
                     return;
                 };
-                if doc.buf.revision() != revision {
+                if doc.buf().revision() != revision {
                     if self.current() == document {
                         self.message = ":r: text changed under the job — skipped".into();
                     }

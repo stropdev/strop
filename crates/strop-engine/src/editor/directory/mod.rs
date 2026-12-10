@@ -213,7 +213,7 @@ impl Editor {
                 };
                 let row = locate(saved.row);
                 let top = locate(saved.top);
-                let buffer = &self.doc(document).buf;
+                let buffer = &self.doc(document).buf();
                 view.document = document;
                 view.offset = buffer.clamp_boundary(
                     (buffer.line_start(row) + saved.column).min(buffer.line_end(row)),

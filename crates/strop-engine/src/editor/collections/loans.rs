@@ -84,8 +84,8 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
         let Some(loaned_at) = document.loan else {
             continue;
         };
-        let moved = document.buf.revision() != loaned_at;
-        let dirty = document.buf.is_dirty();
+        let moved = document.buf().revision() != loaned_at;
+        let dirty = document.buf().is_dirty();
         debug_assert!(
             !dirty || moved,
             "a dirty buffer has moved past the revision it was loaned at"
@@ -104,7 +104,7 @@ pub(crate) fn release_unheld(editor: &mut Editor) {
     }
     for id in &release {
         debug_assert!(
-            !editor.docs.get(*id).is_some_and(|d| d.buf.is_dirty()),
+            !editor.docs.get(*id).is_some_and(|d| d.buf().is_dirty()),
             "a dirty buffer is never released"
         );
         editor.release_document(*id);

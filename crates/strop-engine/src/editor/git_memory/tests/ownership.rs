@@ -307,7 +307,7 @@ fn log_results_need_the_registered_request() {
         }])),
     }));
     assert!(
-        !e.doc(doc).buf.text().to_string().contains("POISON"),
+        !e.doc(doc).buf().text().to_string().contains("POISON"),
         "superseded log result refused"
     );
     // the owner's rows land, focus positions the cursor
@@ -327,7 +327,7 @@ fn log_results_need_the_registered_request() {
             super::commit_row("f1d0", "row b"),
         ])),
     }));
-    let text = e.doc(doc).buf.text().to_string();
+    let text = e.doc(doc).buf().text().to_string();
     assert!(text.contains("row a") && text.contains("row b"), "{text}");
     assert!(!e.log_requests.contains_key(&doc), "request consumed");
     // a duplicate delivery cannot double-publish
@@ -615,7 +615,7 @@ fn failed_log_settles_the_surface() {
             partial: None,
         },
     }));
-    let text = e.doc(doc).buf.text().to_string();
+    let text = e.doc(doc).buf().text().to_string();
     assert!(text.contains("git log failed"), "{text}");
     assert!(
         !text.contains("loading"),
@@ -623,7 +623,7 @@ fn failed_log_settles_the_surface() {
     );
     // the log surface is current → its failure is reported; the
     // unrelated document's text is untouched
-    assert_eq!(e.doc(other).buf.text().to_string(), "other\n");
+    assert_eq!(e.doc(other).buf().text().to_string(), "other\n");
 }
 
 // helpers ---------------------------------------------------------------

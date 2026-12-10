@@ -247,7 +247,7 @@ pub(super) fn remap(
             Some(super::collections::Projection::Splice)
         ) {
             if let Some(document) = docs.get(id) {
-                collection.map_view_changes(document.buf.changes());
+                collection.map_view_changes(document.buf().changes());
             }
         }
     }
@@ -296,7 +296,7 @@ pub(super) fn remap(
             .iter()
             .map(|edit| (edit.start, edit.old_end, edit.new_end, edit.ends_in_break))
             .collect();
-        cmdline.ex.marked.map_edits(id, &marked, &document.buf);
+        cmdline.ex.marked.map_edits(id, &marked, document.buf());
     }
 }
 

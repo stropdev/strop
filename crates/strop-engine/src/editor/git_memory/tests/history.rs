@@ -171,7 +171,7 @@ fn stale_pages_are_dropped() {
         }],
     );
     for (_, document) in e.docs.iter() {
-        assert!(!document.buf.text().to_string().contains("POISON"));
+        assert!(!document.buf().text().to_string().contains("POISON"));
     }
     assert!(e.docs.get(doc).is_none());
     // superseded: a newer request owns the surface

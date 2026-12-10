@@ -31,7 +31,7 @@ impl<'a> DocumentEdit<'a> {
     /// mutably.
     pub(in crate::editor::transact) fn text_mut(&mut self) -> &mut Buffer {
         match self.editor.docs.get_mut(self.document) {
-            Some(document) => &mut document.buf,
+            Some(document) => document.text_mut(),
             None => unreachable!("exclusive mutation lease preserves its document"),
         }
     }
@@ -56,7 +56,7 @@ impl<'a> DocumentEdit<'a> {
         rope: ropey::Rope,
         position: impl Fn(usize) -> usize,
     ) -> Result<(), strop_core::EditError> {
-        debug_assert!(self.buf.changes().is_empty());
+        debug_assert!(self.buf().changes().is_empty());
         self.text_mut().replace_rope(rope)?;
         self.editor
             .sync_document_positions(self.document, true, &self.intent, |offset, _| {
@@ -149,7 +149,7 @@ impl<'a> BufferEdit<'a> {
 impl Deref for BufferEdit<'_> {
     type Target = Buffer;
     fn deref(&self) -> &Buffer {
-        &self.0.buf
+        self.0.buf()
     }
 }
 impl DerefMut for BufferEdit<'_> {

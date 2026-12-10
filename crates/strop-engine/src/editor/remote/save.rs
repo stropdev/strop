@@ -77,7 +77,7 @@ impl Editor {
                 let revision = self
                     .docs
                     .get(document)
-                    .map(|document| document.buf.revision())
+                    .map(|document| document.buf().revision())
                     .unwrap_or_default();
                 self.note_save_failure(
                     document,
@@ -109,7 +109,7 @@ impl Editor {
         let source = doc
             .remote_metadata()
             .ok_or("remote directories cannot be saved")?;
-        if doc.buf.readonly && !force {
+        if doc.buf().readonly && !force {
             return Err("readonly buffer; :w! writes anyway".into());
         }
         let (file, copy, expect) = match &target {
@@ -126,8 +126,8 @@ impl Editor {
             None if force => (source.file.clone(), false, Expect::Any),
             None => (source.file.clone(), false, Expect::Unchanged(source.stamp)),
         };
-        let mut bytes = Vec::with_capacity(doc.buf.len_bytes());
-        for chunk in doc.buf.snapshot().chunks() {
+        let mut bytes = Vec::with_capacity(doc.buf().len_bytes());
+        for chunk in doc.buf().snapshot().chunks() {
             bytes.extend_from_slice(chunk.as_bytes());
         }
         let request = self
@@ -139,7 +139,7 @@ impl Editor {
             request,
             key: RemoteWriteKey {
                 document,
-                revision: doc.buf.revision(),
+                revision: doc.buf().revision(),
                 file,
                 copy,
                 expect,
@@ -207,7 +207,7 @@ impl Editor {
                         DocumentSource::Remote(source) if source.file == key.file => {
                             source.stamp = stamp;
                             doc.external_change = false;
-                            let current = doc.buf.acknowledge_saved_revision(key.revision);
+                            let current = doc.meta().acknowledge_saved_revision(key.revision);
                             doc.redetect_syntax();
                             current
                         }

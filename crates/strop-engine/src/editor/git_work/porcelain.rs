@@ -73,7 +73,7 @@ impl Editor {
     fn commit_message_document(&self, path: &std::path::Path) -> Option<DocumentId> {
         self.docs.iter().find_map(|(id, document)| {
             (matches!(document.source, DocumentSource::File)
-                && document.buf.path.as_deref() == Some(path))
+                && document.buf().path.as_deref() == Some(path))
             .then_some(id)
         })
     }

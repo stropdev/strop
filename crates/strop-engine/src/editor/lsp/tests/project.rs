@@ -81,7 +81,7 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         });
         for document in [origin, library] {
             let location = e.lsp_document_location(document).unwrap();
-            let revision = e.docs.get(document).unwrap().buf.revision();
+            let revision = e.docs.get(document).unwrap().buf().revision();
             e.lsp_state.bindings.insert(
                 document,
                 state::Binding {

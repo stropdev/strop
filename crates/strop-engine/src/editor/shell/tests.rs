@@ -102,12 +102,12 @@ fn sh_outputs(e: &Editor) -> Vec<String> {
     e.docs
         .iter()
         .filter(|(_, d)| {
-            d.buf
+            d.buf()
                 .name
                 .as_deref()
                 .is_some_and(|name| name.starts_with("sh: "))
         })
-        .map(|(_, d)| d.buf.text().to_string())
+        .map(|(_, d)| d.buf().text().to_string())
         .collect()
 }
 

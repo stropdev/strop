@@ -40,7 +40,7 @@ impl Editor {
                 Some(largest) => (Gutter::Source, number_gutter(largest)),
                 None => (
                     Gutter::Lines,
-                    number_gutter(buffer.buf.last_content_line() + 1),
+                    number_gutter(buffer.buf().last_content_line() + 1),
                 ),
             },
         }
@@ -69,7 +69,7 @@ impl Editor {
     pub(crate) fn text_cell(&self, doc: DocumentId, byte: usize) -> Option<DisplayColumn> {
         self.docs
             .get(doc)?
-            .buf
+            .buf()
             .try_cell_col_with_tab(byte, self.indentation_at(doc, byte).tab)
     }
 

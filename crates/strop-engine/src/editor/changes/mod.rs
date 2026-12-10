@@ -137,7 +137,7 @@ impl Editor {
         edit: &ServerEdit,
         encoding: PositionEncoding,
     ) -> Option<strop_core::Replacement> {
-        let buf = &self.docs.get(document)?.buf;
+        let buf = &self.docs.get(document)?.buf();
         let start = strop_lsp::checked_byte_offset(buf.text(), edit.start, encoding).ok()?;
         let end = strop_lsp::checked_byte_offset(buf.text(), edit.end, encoding).ok()?;
         if start > end {
@@ -172,7 +172,7 @@ impl Editor {
                 refused.push((location, "the bound document is closed".into()));
                 continue;
             };
-            let base = doc.buf.revision();
+            let base = doc.buf().revision();
             let mut resolved = Vec::with_capacity(total);
             let mut invalid = 0;
             for edit in &server_edits {

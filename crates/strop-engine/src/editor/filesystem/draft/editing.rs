@@ -12,13 +12,10 @@ impl Editor {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
-        let super::super::super::DocumentSource::Directory(source) = &mut doc.source else {
+        let Some((draft, buffer)) = doc.draft_with_buffer() else {
             return;
         };
-        let Some(draft) = source.draft.as_mut() else {
-            return;
-        };
-        draft.sync(&doc.buf, intent);
+        draft.sync(buffer, intent);
     }
     pub(crate) fn discard_filename_draft(&mut self) -> Result<(), String> {
         let document = self.current();
@@ -56,9 +53,9 @@ impl Editor {
             {
                 draft.phase = Phase::Reloading;
             }
-            doc.buf
+            doc.meta()
                 .set_readonly(strop_core::ReadonlyReason::DirectoryOperation);
-            doc.buf.mark_clean();
+            doc.meta().mark_clean();
         }
         self.start_directory_task(document, DirectoryTask::Reload, None)
     }
@@ -85,7 +82,7 @@ impl Editor {
             if self
                 .docs
                 .iter()
-                .any(|(_, doc)| doc.matches_target(&target) && doc.buf.is_dirty())
+                .any(|(_, doc)| doc.matches_target(&target) && doc.buf().is_dirty())
             {
                 return Err(format!(
                     "{} has unsaved changes; write it first",
@@ -95,7 +92,7 @@ impl Editor {
         }
         let key = FsKey {
             origin: document,
-            revision: self.doc(document).buf.revision(),
+            revision: self.doc(document).buf().revision(),
             focus: self.focus_epoch,
             draft: Some(Stamp {
                 id: draft.id,
@@ -103,7 +100,7 @@ impl Editor {
                 root: draft.root.clone(),
             }),
         };
-        let text = self.doc(document).buf.snapshot();
+        let text = self.doc(document).buf().snapshot();
         let environment = self.filesystem.environment.clone();
         let local = self.filesystem.local().clone();
         let client = self.remote_client();
@@ -140,7 +137,7 @@ impl Editor {
         stamp: &Stamp,
     ) -> bool {
         self.docs.get(document).is_some_and(|doc| {
-            doc.buf.revision() == revision
+            doc.buf().revision() == revision
                 && doc.directory_metadata_ref().is_some_and(|source| {
                     source.location == stamp.root
                         && source.draft.as_ref().is_some_and(|draft| {
@@ -164,7 +161,7 @@ impl Editor {
                 .filter(|draft| draft.id == stamp.id)
             {
                 draft.phase = Phase::Applying(operation);
-                doc.buf
+                doc.meta()
                     .set_readonly(strop_core::ReadonlyReason::DirectoryOperation);
             }
         }
@@ -230,9 +227,9 @@ impl Editor {
                 published.contains(location) || originals.get(row) == Some(location)
             });
         }
-        doc.buf.readonly = unconfirmed || committed;
+        doc.meta().set_readonly_flag(unconfirmed || committed);
         if committed && !unconfirmed {
-            doc.buf.mark_clean();
+            doc.meta().mark_clean();
             if let Err(error) = self.start_directory_task(document, DirectoryTask::Reload, None) {
                 self.message = error;
             }

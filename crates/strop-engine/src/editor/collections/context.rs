@@ -29,13 +29,15 @@ impl Editor {
         // Shrinking can split an earlier merged excerpt back into disjoint
         // spans. Keep each original hit anchor, including same-line matches.
         for &anchor in &excerpt.hit_anchors {
-            let row = document.buf.line_of(anchor.min(document.buf.len_bytes()));
-            let start = document.buf.line_start(row.saturating_sub(context));
+            let row = document
+                .buf()
+                .line_of(anchor.min(document.buf().len_bytes()));
+            let start = document.buf().line_start(row.saturating_sub(context));
             let end_line = row.saturating_add(context).saturating_add(1);
-            let end = if end_line >= document.buf.len_lines() {
-                document.buf.len_bytes()
+            let end = if end_line >= document.buf().len_lines() {
+                document.buf().len_bytes()
             } else {
-                document.buf.line_start(end_line)
+                document.buf().line_start(end_line)
             };
             if let Some(previous) = resized.last_mut().filter(|e| e.end >= start) {
                 previous.end = previous.end.max(end);

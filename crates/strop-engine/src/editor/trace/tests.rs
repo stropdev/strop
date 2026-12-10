@@ -101,7 +101,7 @@ fn recorded_reordered_shell_outputs_keep_both_but_only_newest_focus() {
     assert_eq!(replayed.current(), focused);
     assert_eq!(replayed.buf().text().to_string(), displayed);
     assert!(replayed.docs.iter().any(|(_, document)| document
-        .buf
+        .buf()
         .text()
         .lines()
         .any(|line| line == "A\n")));

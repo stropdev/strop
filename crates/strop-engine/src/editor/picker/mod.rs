@@ -513,7 +513,7 @@ impl Editor {
                     (doc.file_target(&self.cwd)?
                         .resource_location()?
                         .eq(location))
-                    .then_some((id, doc.buf.revision()))
+                    .then_some((id, doc.buf().revision()))
                 });
                 if buffer != live {
                     self.message = "workspace symbol target changed — reopen the list".into();

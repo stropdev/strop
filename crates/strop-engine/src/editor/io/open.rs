@@ -143,7 +143,7 @@ fn open_file(path: std::path::PathBuf, limits: strop_fs::Limits) -> Result<Buffe
         Err(error) => observe_failed(error),
     };
     match outcome {
-        Outcome::Success(opened) => Ok(opened.document.buf),
+        Outcome::Success(opened) => Ok(opened.document.into_buffer()),
         Outcome::Failed { failure, .. } => {
             Err(format!("open {}: {}", path.display(), failure.message))
         }

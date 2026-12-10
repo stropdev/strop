@@ -40,7 +40,7 @@ fn open_second(e: &mut Editor, dir: &tempfile::TempDir, name: &str, text: &str) 
 fn bind(e: &mut Editor, document: DocumentId) {
     let (revision, path) = {
         let doc = e.docs.get(document).unwrap();
-        (doc.buf.revision(), doc.buf.path.clone().unwrap())
+        (doc.buf().revision(), doc.buf().path.clone().unwrap())
     };
     e.lsp_state.bindings.insert(
         document,
@@ -56,7 +56,7 @@ fn bind(e: &mut Editor, document: DocumentId) {
 }
 
 fn text_of(e: &Editor, document: DocumentId) -> String {
-    e.docs.get(document).unwrap().buf.text().to_string()
+    e.docs.get(document).unwrap().buf().text().to_string()
 }
 
 /// A two-document rename proposal with one unopened (refused) target.
@@ -134,8 +134,8 @@ fn enter_applies_and_writes_and_u_reverts_buffers_and_files() {
     e.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
     assert_eq!(disk(&dir, "b.txt"), "omega there\n");
-    assert!(!e.docs.get(first).unwrap().buf.is_dirty());
-    assert!(!e.docs.get(second).unwrap().buf.is_dirty());
+    assert!(!e.docs.get(first).unwrap().buf().is_dirty());
+    assert!(!e.docs.get(second).unwrap().buf().is_dirty());
     assert_eq!(e.message, "rename: wrote 2 file(s)");
     // The same buffer keeps the diff under a heading that says what happened.
     let after = text_of(&e, review);
@@ -152,8 +152,8 @@ fn enter_applies_and_writes_and_u_reverts_buffers_and_files() {
     e.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "alpha here\n");
     assert_eq!(disk(&dir, "b.txt"), "alpha there\n");
-    assert!(!e.docs.get(first).unwrap().buf.is_dirty());
-    assert!(!e.docs.get(second).unwrap().buf.is_dirty());
+    assert!(!e.docs.get(first).unwrap().buf().is_dirty());
+    assert!(!e.docs.get(second).unwrap().buf().is_dirty());
     let after = text_of(&e, review);
     assert!(
         after.starts_with("rename: reverted and wrote 2 file(s), 1 refused\nEnter applies again"),
@@ -223,8 +223,8 @@ fn batch_save_overlap_reports_the_refusal_only_to_the_collection() {
 
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
     assert_eq!(disk(&dir, "b.txt"), "omega there\n");
-    assert!(!e.doc(a).buf.is_dirty());
-    assert!(!e.doc(b).buf.is_dirty());
+    assert!(!e.doc(a).buf().is_dirty());
+    assert!(!e.doc(b).buf().is_dirty());
     let heading = text_of(&e, review);
     assert_eq!(
         collection_report,
@@ -247,9 +247,9 @@ fn batch_save_success_reports_the_snapshot_and_keeps_newer_edits_dirty() {
 
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
     assert_eq!(text_of(&e, a), "xmega here\n");
-    assert!(e.doc(a).buf.is_dirty());
+    assert!(e.doc(a).buf().is_dirty());
     assert_eq!(disk(&dir, "b.txt"), "omega there\n");
-    assert!(!e.doc(b).buf.is_dirty());
+    assert!(!e.doc(b).buf().is_dirty());
     assert_eq!(e.message, "rename: wrote 2 file(s)");
     assert!(text_of(&e, review)
         .starts_with("rename: changed and wrote 2 file(s), 1 refused\nu reverts"));
@@ -447,7 +447,7 @@ fn batch_save_failure_names_the_file_and_reason_and_keeps_it_dirty() {
     editor.review_apply_pub();
     editor.wait_io().unwrap();
     assert_eq!(disk(&dir, "a.txt"), "omega here\n");
-    assert!(editor.docs.get(second).unwrap().buf.is_dirty());
+    assert!(editor.docs.get(second).unwrap().buf().is_dirty());
     let after = text_of(&editor, review);
     assert!(
         after.contains("could not write b.txt (write failed:"),

@@ -261,7 +261,7 @@ fn discarding_reloads_the_open_buffer() {
     goto(&mut e, "M src/lib.rs");
     key(&mut e, "X");
     key(&mut e, "y");
-    assert_eq!(e.doc(file).buf.line_text(1), "line 2");
+    assert_eq!(e.doc(file).buf().line_text(1), "line 2");
 }
 
 #[test]
@@ -448,15 +448,15 @@ fn saving_a_file_updates_the_status_buffer() {
     e.feed(Key::Esc);
     key(&mut e, ":w\r");
     // (the saved file now has a lock beside it: that is not a change)
-    assert!(!e.doc(status).buf.text().to_string().contains("Untracked"));
+    assert!(!e.doc(status).buf().text().to_string().contains("Untracked"));
     assert!(
         e.doc(status)
-            .buf
+            .buf()
             .text()
             .to_string()
             .contains("Unstaged\nM src/lib.rs\n"),
         "{}",
-        e.doc(status).buf.text()
+        e.doc(status).buf().text()
     );
 }
 

@@ -136,11 +136,11 @@ impl Editor {
                 }
                 Some(Snapshot {
                     document,
-                    revision: doc.buf.revision(),
-                    path: self.cwd.join(doc.buf.path.as_ref()?),
-                    identity: doc.buf.file_identity().map(ToOwned::to_owned),
-                    text: doc.buf.text().clone(),
-                    readonly: doc.buf.readonly,
+                    revision: doc.buf().revision(),
+                    path: self.cwd.join(doc.buf().path.as_ref()?),
+                    identity: doc.buf().file_identity().map(ToOwned::to_owned),
+                    text: doc.buf().text().clone(),
+                    readonly: doc.buf().readonly,
                 })
             })
             .collect();
@@ -257,8 +257,8 @@ impl Editor {
             let document = match target.source {
                 Source::Existing { document, revision } => {
                     if self.docs.get(document).is_none_or(|doc| {
-                        doc.buf.revision() != revision
-                            || doc.buf.readonly
+                        doc.buf().revision() != revision
+                            || doc.buf().readonly
                             || !doc.matches_target(&FileTarget::Local(target.location.path.clone()))
                     }) {
                         plan.refused.push((
@@ -297,7 +297,7 @@ impl Editor {
                     id
                 }
             };
-            if self.doc(document).buf.is_dirty() {
+            if self.doc(document).buf().is_dirty() {
                 body.line(
                     &format!(
                         "{} — unsaved source buffer is authoritative",
@@ -308,7 +308,7 @@ impl Editor {
             }
             plan.documents.push(PlannedDocument {
                 document,
-                base: self.doc(document).buf.revision(),
+                base: self.doc(document).buf().revision(),
                 location: target.location,
                 edits: target.edits,
             });

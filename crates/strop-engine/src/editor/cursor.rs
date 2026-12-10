@@ -301,8 +301,8 @@ impl Editor {
             .iter()
             .filter_map(|(name, (document, offset))| {
                 let doc = self.docs.get(*document)?;
-                let line = doc.buf.line_of(*offset);
-                let text: String = doc.buf.line_text(line).trim().chars().take(48).collect();
+                let line = doc.buf().line_of(*offset);
+                let text: String = doc.buf().line_text(line).trim().chars().take(48).collect();
                 Some((*name, line + 1, text))
             })
             .collect();

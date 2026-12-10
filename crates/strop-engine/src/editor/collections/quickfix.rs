@@ -78,7 +78,7 @@ impl Editor {
             let Some(source) = self.docs.get(excerpt.source) else {
                 continue;
             };
-            for at in excerpt_hits(excerpt, &source.buf) {
+            for at in excerpt_hits(excerpt, source.buf()) {
                 let offset = at.saturating_sub(excerpt.start);
                 hits.push(Hit {
                     source: excerpt.source,
@@ -119,7 +119,7 @@ impl Editor {
             index + 1,
             hits.len(),
             source.label(&self.cwd),
-            source.buf.line_of(hit.at) + 1
+            source.buf().line_of(hit.at) + 1
         );
     }
 
@@ -310,7 +310,7 @@ impl Editor {
             let Some(source) = self.docs.get(hit.source) else {
                 continue;
             };
-            let line = (hit.source, source.buf.line_of(hit.at));
+            let line = (hit.source, source.buf().line_of(hit.at));
             if last != Some(line) {
                 lines.push((hit.source, hit.at));
                 last = Some(line);

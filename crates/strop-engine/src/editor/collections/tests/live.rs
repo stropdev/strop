@@ -78,7 +78,7 @@ fn context_expansion_preserves_marks_selections_and_return_points() {
     editor.feed(strop_core::frontend_input::Key::CtrlO);
     let collection = editor.current();
     let needle = current_text(&editor).find("needle here").unwrap();
-    let source_needle = editor.doc(source).buf.line_start(4);
+    let source_needle = editor.doc(source).buf().line_start(4);
     editor.set_head(needle + 6);
     editor.open_help();
     let help = editor.current();
@@ -118,7 +118,7 @@ fn closing_a_source_removes_only_its_excerpts_and_keeps_the_view_usable() {
     let source = editor
         .docs
         .iter()
-        .find_map(|(id, doc)| (doc.buf.path.as_ref() == Some(&path)).then_some(id))
+        .find_map(|(id, doc)| (doc.buf().path.as_ref() == Some(&path)).then_some(id))
         .unwrap();
     let survivor = current_text(&editor).find("beta two").unwrap() + 2;
     editor.set_head(survivor);
@@ -147,7 +147,7 @@ fn indentation_controls_capture_the_excerpt_source_not_the_projection() {
         editor
             .docs
             .iter()
-            .find_map(|(id, doc)| (doc.buf.path.as_deref() == Some(path)).then_some(id))
+            .find_map(|(id, doc)| (doc.buf().path.as_deref() == Some(path)).then_some(id))
             .unwrap()
     };
     let (a_id, b_id) = (source(&editor, &a), source(&editor, &b));
@@ -176,7 +176,7 @@ fn source_edits_preserve_collection_carets_and_jump_anchors() {
     let source = editor
         .docs
         .iter()
-        .find_map(|(id, doc)| (doc.buf.path.as_ref() == Some(&a)).then_some(id))
+        .find_map(|(id, doc)| (doc.buf().path.as_ref() == Some(&a)).then_some(id))
         .unwrap();
     let start = current_text(&editor).find("alpha one").unwrap();
     editor.set_head(start + 5);
@@ -266,8 +266,8 @@ fn gap_refresh_keeps_carets_and_history_on_their_own_sources() {
     editor.set_head(current_text(&editor).find("beta one").unwrap());
     editor.push_jump();
     editor.set_head(current_text(&editor).find("alpha 14").unwrap());
-    let expected = editor.doc(a_id).buf.line_start(14) + 6;
-    let gap = editor.doc(a_id).buf.line_start(6);
+    let expected = editor.doc(a_id).buf().line_start(14) + 6;
+    let gap = editor.doc(a_id).buf().line_start(6);
     editor
         .doc_mut(a_id)
         .test_buf_mut()
@@ -316,7 +316,7 @@ fn context_merge_and_split_follow_the_byte_not_the_excerpt_slot() {
     let (owner, byte) = editor
         .source_position(editor.current(), editor.head())
         .unwrap();
-    assert_eq!((owner, editor.doc(source).buf.line_of(byte)), (source, 6));
+    assert_eq!((owner, editor.doc(source).buf().line_of(byte)), (source, 6));
 }
 
 #[test]
@@ -346,7 +346,7 @@ fn structural_source_edit_preserves_parked_collection_viewport() {
     assert_eq!(editor.current(), collection);
     let top = editor.view().view_top;
     assert_ne!(top, old_top);
-    let source_line = editor.doc(source).buf.line_start(14 - 5);
+    let source_line = editor.doc(source).buf().line_start(14 - 5);
     assert_eq!(
         editor.source_position(collection, editor.buf().line_start(top)),
         Some((source, source_line))
