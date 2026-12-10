@@ -104,6 +104,9 @@ pub(crate) struct AnalysisState {
     pub(crate) symbols: crate::editor::symbols::SymbolState,
     started: bool,
     stopping: bool,
+    /// The compiled highlight queries every highlighter in the engine
+    /// shares (#594): one cache, compiled lazily once per language.
+    pub(crate) queries: strop_syntax::Queries,
 }
 impl Default for AnalysisState {
     fn default() -> Self {
@@ -122,6 +125,7 @@ impl Default for AnalysisState {
             symbols: Default::default(),
             started: false,
             stopping: false,
+            queries: strop_syntax::Queries::new(),
         }
     }
 }
@@ -132,17 +136,13 @@ impl AnalysisState {
             || self.symbols.pending()
             || self.stopping
     }
-    pub(crate) fn start(
-        &mut self,
-        tape: &strop_trace::replay::Tape,
-        queries: &strop_syntax::Queries,
-    ) -> Result<(), String> {
+    pub(crate) fn start(&mut self, tape: &strop_trace::replay::Tape) -> Result<(), String> {
         if self.started {
             return Ok(());
         }
         let result: Result<(), String> = tape
             .call("analysis.start", &(), || {
-                worker::Worker::start(self.tx.clone(), queries.clone())
+                worker::Worker::start(self.tx.clone(), self.queries.clone())
                     .map(|worker| self.worker = Some(worker))
                     .map_err(|error| error.to_string())
             })
@@ -494,7 +494,7 @@ impl Editor {
     }
 
     fn request_analysis(&mut self, key: AnalysisKey, rope: ropey::Rope) {
-        if let Err(error) = self.analysis.start(&self.tape, &self.syntax_queries) {
+        if let Err(error) = self.analysis.start(&self.tape) {
             self.message = format!("analysis: {error}");
             self.analysis.remember(key, None);
             return;

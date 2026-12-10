@@ -385,7 +385,7 @@ fn incremental_syntax_equals_fresh_parse() {
         let mut fresh = strop_syntax::Highlighter::for_path(
             std::path::Path::new("/tmp/demo.rs"),
             &rope,
-            &e.syntax_queries,
+            &e.analysis.queries,
         )
         .unwrap();
         let expected = fresh.highlight(&rope, revision, 0, len).unwrap();

@@ -166,7 +166,7 @@ fn the_worker_seam_settles_under_interleavings() {
             let rope = e.buf().snapshot();
             let mut fresh = strop_syntax::Highlighter::for_language(
                 strop_syntax::languages::LanguageId::Rust,
-                &e.syntax_queries,
+                &e.analysis.queries,
             )
             .expect("rust");
             let expected = fresh
