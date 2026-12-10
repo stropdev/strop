@@ -7,7 +7,7 @@ use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 fn char_floor(input: &str, at: usize) -> usize {
     let mut at = at.min(input.len());
     while !input.is_char_boundary(at) {
-        at -= 1;
+        at = at.saturating_sub(1);
     }
     at
 }
@@ -24,7 +24,7 @@ fn grapheme_floor(input: &str, at: usize) -> usize {
     }
 }
 fn before(input: &str, end: usize, cells: usize, tab: usize) -> usize {
-    let mut used = 0;
+    let mut used = 0usize;
     let mut start = end;
     for (at, grapheme) in input[..end].grapheme_indices(true).rev() {
         let width = if grapheme == "\t" {
@@ -32,10 +32,10 @@ fn before(input: &str, end: usize, cells: usize, tab: usize) -> usize {
         } else {
             clip::width(grapheme)
         };
-        if used + width > cells {
+        if used.saturating_add(width) > cells {
             break;
         }
-        used += width;
+        used = used.saturating_add(width);
         start = at;
     }
     start
@@ -43,10 +43,12 @@ fn before(input: &str, end: usize, cells: usize, tab: usize) -> usize {
 fn after(input: &str, start: usize, cells: usize, tab: usize) -> usize {
     let mut end = start;
     for (glyph, grapheme) in RopeGraphemes::new(input[start..].into(), tab) {
-        if glyph.cell.get() + glyph.width > cells {
+        if glyph.cell.get().saturating_add(glyph.width) > cells {
             break;
         }
-        end = start + glyph.byte + grapheme.len();
+        end = start
+            .saturating_add(glyph.byte)
+            .saturating_add(grapheme.len());
     }
     end
 }
@@ -70,11 +72,11 @@ pub(super) fn match_window(
     } else if after(line, match_start, budget.saturating_sub(2), tab) < end {
         match_start
     } else {
-        before(line, match_start, budget / 3, tab)
+        before(line, match_start, budget.checked_div(3).unwrap_or(0), tab)
     };
     let mut output = String::new();
-    let mut used = 0;
-    let mut chars = 0;
+    let mut used = 0usize;
+    let mut chars = 0usize;
     if from > 0 {
         output.push('…');
         used = 1;
@@ -84,10 +86,10 @@ pub(super) fn match_window(
     let mut match_hi = 0;
     let mut reached = from;
     for (glyph, grapheme) in RopeGraphemes::new(line[from..].into(), tab) {
-        let source_start = from + glyph.byte;
-        let source_end = source_start + grapheme.len();
+        let source_start = from.saturating_add(glyph.byte);
+        let source_end = source_start.saturating_add(grapheme.len());
         let tail = usize::from(source_end < line.len());
-        if used + glyph.width + tail > budget {
+        if used.saturating_add(glyph.width).saturating_add(tail) > budget {
             break;
         }
         let count = if grapheme == "\t" {
@@ -100,10 +102,10 @@ pub(super) fn match_window(
         };
         if source_start < end && start < source_end {
             match_lo.get_or_insert(chars);
-            match_hi = chars + count;
+            match_hi = chars.saturating_add(count);
         }
-        chars += count;
-        used += glyph.width;
+        chars = chars.saturating_add(count);
+        used = used.saturating_add(glyph.width);
         reached = source_end;
     }
     if reached < line.len() && used < budget {
