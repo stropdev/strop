@@ -306,7 +306,7 @@ impl RemoteError {
     }
 
     /// An actionable instruction, when one exists.
-    pub fn hint(&self) -> Option<&'static str> {
+    pub(crate) fn hint(&self) -> Option<&'static str> {
         match self.kind {
             RemoteFailureKind::Spawn => {
                 Some("install the OpenSSH client; strop runs ssh(1) found on PATH")
