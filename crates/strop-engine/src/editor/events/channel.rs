@@ -144,7 +144,7 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Completion::PickerRanking(_) => semantic("picker ranking"),
             Completion::Analysis(_) => semantic("analysis"),
             Completion::Resolution(_) => semantic("resolution"),
-            Completion::Preview(_) => semantic("preview"),
+            Completion::Ended(_) => semantic("ended"),
             Completion::Clipboard(_) => semantic("clipboard"),
             Completion::Stdin(_) => semantic("stdin"),
         },

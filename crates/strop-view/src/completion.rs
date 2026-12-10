@@ -17,6 +17,8 @@ const MENU_ROWS: u16 = 6;
 const DOC_WIDTH: u16 = 40;
 const KIND_W: usize = 6;
 const SOURCE_W: usize = 3;
+/// Cells around the label: marker, gaps, kind column and source tag.
+const CHROME_W: usize = 4 + 2 + KIND_W + 1 + 2 + SOURCE_W;
 
 #[cfg(test)]
 mod tests;
@@ -49,14 +51,12 @@ fn footer_width() -> usize {
         .take(2)
         .enumerate()
         .map(|(index, hint)| {
-            (if index == 0 { 1 } else { 2 })
-                + super::clip::width(hint.key)
-                + 2
-                + 1
-                + super::clip::width(hint.desc)
+            (if index == 0 { 1usize } else { 2 })
+                .saturating_add(super::clip::width(hint.key))
+                .saturating_add(3)
+                .saturating_add(super::clip::width(hint.desc))
         })
-        .sum::<usize>()
-        + 5
+        .fold(5usize, usize::saturating_add)
 }
 
 /// Width from the visible candidates (rule 9): marker, kind column,
@@ -64,7 +64,7 @@ fn footer_width() -> usize {
 /// card rule and the pane.
 fn menu_width(menu: &CompletionView, bounds: Rect) -> u16 {
     let widest = menu.widest.unwrap_or(16);
-    let content = (4 + 2 + KIND_W + 1 + widest + 2 + SOURCE_W).max(footer_width());
+    let content = CHROME_W.saturating_add(widest).max(footer_width());
     card_width(content, bounds.width).min(bounds.width)
 }
 
@@ -91,12 +91,15 @@ pub(super) fn render(
     let anchor = caret_x
         .saturating_sub(u16::try_from(prefix_cells).unwrap_or(u16::MAX))
         .max(bounds.x);
-    let below = bounds.bottom().saturating_sub(caret_y + 1);
+    let below = bounds.bottom().saturating_sub(caret_y.saturating_add(1));
     let above = caret_y.saturating_sub(bounds.y);
     let wanted = if menu.is_empty() {
         4
     } else {
-        (menu.len as u16).min(MENU_ROWS) + 2
+        u16::try_from(menu.len)
+            .unwrap_or(u16::MAX)
+            .min(MENU_ROWS)
+            .saturating_add(2)
     };
     let below_first = below >= wanted || below >= above;
     let height = wanted.min(if below_first { below } else { above });
@@ -105,11 +108,11 @@ pub(super) fn render(
     }
     let width = menu_width(menu, bounds);
     let card = Rect::new(
-        anchor.min(bounds.right() - width),
+        anchor.min(bounds.right().saturating_sub(width)),
         if below_first {
-            caret_y + 1
+            caret_y.saturating_add(1)
         } else {
-            caret_y - height
+            caret_y.saturating_sub(height)
         },
         width,
         height,
@@ -157,20 +160,30 @@ pub(super) fn render(
     let rows = usize::from(inner.height);
     let start = super::menu::first_visible(selected, menu.len, rows);
     for offset in 0..rows {
-        let index = start + offset;
-        let row = Rect::new(inner.x, inner.y + offset as u16, inner.width, 1);
+        let index = start.saturating_add(offset);
+        let row_y = inner
+            .y
+            .saturating_add(u16::try_from(offset).unwrap_or(u16::MAX));
+        let row = Rect::new(inner.x, row_y, inner.width, 1);
         render_row(t, menu, index, selected == Some(index), frame, row);
     }
     if menu.len > rows {
         let indicator = format!(
             " {}/{} ",
-            selected.map_or(start + 1, |index| index + 1),
+            selected.map_or(start.saturating_add(1), |index| index.saturating_add(1)),
             menu.len
         );
-        let cells = super::clip::width(&indicator).min(usize::from(width.saturating_sub(2))) as u16;
+        let cells =
+            u16::try_from(super::clip::width(&indicator).min(usize::from(width.saturating_sub(2))))
+                .unwrap_or(u16::MAX);
         frame.render_widget(
             Paragraph::new(indicator).style(Style::default().fg(t.muted).bg(t.surface)),
-            Rect::new(card.right() - cells - 1, card.y, cells, 1),
+            Rect::new(
+                card.right().saturating_sub(cells).saturating_sub(1),
+                card.y,
+                cells,
+                1,
+            ),
         );
     }
     if let Some(documentation) = menu.documentation.as_ref() {
@@ -194,9 +207,9 @@ fn render_row(
     let Some(row) = menu.row(index) else { return };
     let wide = area.width >= 24;
     let kind_width = if wide { KIND_W + 1 } else { 0 };
-    let available = usize::from(area.width).saturating_sub(2 + kind_width + SOURCE_W + 2);
+    let available = usize::from(area.width).saturating_sub(kind_width.saturating_add(SOURCE_W + 4));
     let label_width = if wide { available.min(27) } else { available };
-    let detail_width = available.saturating_sub(label_width + 1);
+    let detail_width = available.saturating_sub(label_width.saturating_add(1));
     let label = super::clip::clip_end(&row.label, label_width);
     let matched = prefix_end(&label, &menu.prefix);
     let mut spans = Vec::with_capacity(9);
@@ -235,7 +248,7 @@ fn render_row(
 
 fn prefix_end(label: &str, prefix: &str) -> usize {
     let mut label = label.char_indices();
-    let mut end = 0;
+    let mut end = 0usize;
     for wanted in prefix.chars() {
         let Some((byte, character)) = label.next() else {
             return 0;
@@ -243,7 +256,7 @@ fn prefix_end(label: &str, prefix: &str) -> usize {
         if !character.to_lowercase().eq(wanted.to_lowercase()) {
             return 0;
         }
-        end = byte + character.len_utf8();
+        end = byte.saturating_add(character.len_utf8());
     }
     end
 }
@@ -255,13 +268,18 @@ fn documentation_area(bounds: Rect, menu: Rect, caret_y: u16) -> Option<Rect> {
             menu.right(),
             menu.y,
             right.min(DOC_WIDTH),
-            menu.height.min(bounds.bottom() - menu.y),
+            menu.height.min(bounds.bottom().saturating_sub(menu.y)),
         ));
     }
     let left = menu.x.saturating_sub(bounds.x);
     if left >= 28 {
         let width = left.min(DOC_WIDTH);
-        return Some(Rect::new(menu.x - width, menu.y, width, menu.height));
+        return Some(Rect::new(
+            menu.x.saturating_sub(width),
+            menu.y,
+            width,
+            menu.height,
+        ));
     }
     let below = bounds.bottom().saturating_sub(menu.bottom());
     if menu.bottom() > caret_y && below >= 4 {
@@ -270,7 +288,12 @@ fn documentation_area(bounds: Rect, menu: Rect, caret_y: u16) -> Option<Rect> {
     let above = menu.y.saturating_sub(bounds.y);
     if menu.y < caret_y && above >= 4 {
         let height = above.min(8);
-        return Some(Rect::new(menu.x, menu.y - height, menu.width, height));
+        return Some(Rect::new(
+            menu.x,
+            menu.y.saturating_sub(height),
+            menu.width,
+            height,
+        ));
     }
     None
 }
@@ -286,10 +309,10 @@ fn render_documentation(
         .focused(false)
         .render(frame, area, t);
     let mut lines = Vec::new();
-    let mut byte = 0;
+    let mut byte = 0usize;
     for raw in documentation.text.split_inclusive('\n') {
         let text = raw.trim_end_matches(['\r', '\n']);
-        let end = byte + text.len();
+        let end = byte.saturating_add(text.len());
         let mut spans = Vec::new();
         let mut offset = byte;
         for syntax in documentation
@@ -318,7 +341,7 @@ fn render_documentation(
             )));
         }
         lines.push(Line::from(spans));
-        byte += raw.len();
+        byte = byte.saturating_add(raw.len());
     }
     frame.render_widget(
         Paragraph::new(lines)

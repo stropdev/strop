@@ -70,7 +70,7 @@ impl Editor {
     }
 
     fn request_native(&mut self, operation: Operation) {
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -144,7 +144,7 @@ impl Editor {
                 }
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(super) fn handle_native(&mut self, completion: Completion<NativeKey, NativeResult>) {
@@ -152,7 +152,7 @@ impl Editor {
             return;
         }
         self.io.native.remove(&completion.ticket.request);
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.docs.is_empty() || self.current() != key.document || self.focus_epoch != key.focus {
             return;

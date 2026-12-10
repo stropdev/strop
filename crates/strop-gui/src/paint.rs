@@ -130,7 +130,7 @@ pub fn draw(
         && (!style.blinking || blink)
     {
         let p = pos(x.into(), y.into());
-        let width = px(g.width as f32 / g.scale);
+        let width = px((g.width * grid.cells_at(x, y)) as f32 / g.scale);
         let rect = match style.shape {
             CursorShape::Block => Bounds::new(p, size(width, h)),
             CursorShape::Bar => Bounds::new(p, size(stroke * 2., h)),

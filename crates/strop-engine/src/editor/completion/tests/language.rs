@@ -49,11 +49,11 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
     )
     .unwrap();
     let query = Arc::new(model::CompletionQuery {
-        request: editor.worker_ids.allocate().unwrap(),
+        request: editor.scheduler.ids.allocate().unwrap(),
         context,
     });
-    let selection = editor.worker_ids.allocate().unwrap();
-    let work = editor.worker_ids.allocate().unwrap();
+    let selection = editor.scheduler.ids.allocate().unwrap();
+    let work = editor.scheduler.ids.allocate().unwrap();
     let candidate = model::CandidateKey::Language {
         request: stamp,
         ordinal: 0,
