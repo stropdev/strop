@@ -3855,15 +3855,7 @@
       "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 20
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 7
+      "count": 4
     },
     {
       "id": "TAU-N001",
@@ -6312,30 +6304,6 @@
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 5
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u32` to `u16` may truncate the value",
-      "count": 3
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
-      "count": 1
     },
     {
       "id": "TAU-N002",

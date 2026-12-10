@@ -117,35 +117,40 @@ pub fn picker_card(area: CellRect, kind: strop_picker::Kind) -> CellRect {
     if picker_owns_frame(kind) {
         let margin = if area.width >= 100 { 2 } else { 0 };
         CellRect {
-            x: area.x + margin,
+            x: area.x.saturating_add(margin),
             y: area.y,
-            width: area.width.saturating_sub(2 * margin),
+            width: area.width.saturating_sub(margin.saturating_mul(2)),
             height: area.height.saturating_sub(1),
         }
     } else {
-        let width = ((u32::from(area.width) * 84 / 100) as u16)
+        let width = percent_of(area.width, 84)
             .max(50)
             .min(area.width.saturating_sub(2));
         let height = if kind == strop_picker::Kind::RemoteAddress {
             8
         } else {
-            ((u32::from(area.height) * 70 / 100) as u16).max(12)
+            percent_of(area.height, 70).max(12)
         }
         .min(area.height.saturating_sub(2));
         CellRect {
-            x: (area.width - width) / 2,
-            y: (area.height - height) / 2,
+            x: area.width.saturating_sub(width).div_euclid(2),
+            y: area.height.saturating_sub(height).div_euclid(2),
             width,
             height,
         }
     }
 }
 
+/// `percent` percent of `value`, rounded down.
+fn percent_of(value: u16, percent: u32) -> u16 {
+    u16::try_from(u32::from(value).saturating_mul(percent).div_euclid(100)).unwrap_or(u16::MAX)
+}
+
 /// The card's content area: 1-cell border + 1-cell padding (0001 §4).
 pub fn picker_inner(card: CellRect) -> CellRect {
     CellRect {
-        x: card.x + 2,
-        y: card.y + 1,
+        x: card.x.saturating_add(2),
+        y: card.y.saturating_add(1),
         width: card.width.saturating_sub(4),
         height: card.height.saturating_sub(2),
     }
@@ -171,7 +176,7 @@ pub fn picker_field_split(inner: CellRect, input_h: u16) -> (CellRect, CellRect)
         ..inner
     };
     let content = CellRect {
-        y: inner.y + field_h,
+        y: inner.y.saturating_add(field_h),
         height: inner.height.saturating_sub(field_h),
         ..inner
     };
@@ -181,7 +186,13 @@ pub fn picker_field_split(inner: CellRect, input_h: u16) -> (CellRect, CellRect)
 /// Two-column percentage split: the first segment rounds half-up (the
 /// toolkit solver's behavior, pinned by test), the second takes the rest.
 fn percentage_pair(width: u16, first_pct: u16) -> (u16, u16) {
-    let first = ((u32::from(width) * u32::from(first_pct) + 50) / 100) as u16;
+    let first = u16::try_from(
+        u32::from(width)
+            .saturating_mul(u32::from(first_pct))
+            .saturating_add(50)
+            .div_euclid(100),
+    )
+    .unwrap_or(u16::MAX);
     (first, width.saturating_sub(first))
 }
 
@@ -205,6 +216,10 @@ const PICKER_MEASURE_GRAPHEMES: usize = 512;
 const PICKER_MIN_LIST_WIDTH: u16 = 28;
 const PICKER_MIN_PREVIEW_WIDTH: u16 = 24;
 const PICKER_WIDTH_QUANTUM: u16 = 4;
+/// Added before the division so that it rounds up.
+const PICKER_WIDTH_QUANTUM_ROUND: u16 = 3;
+/// The narrowest content that fits a useful list and a useful preview.
+const PICKER_MIN_TOTAL_WIDTH: u16 = 52;
 
 fn automatic_preview_kind(kind: strop_picker::Kind) -> bool {
     matches!(
@@ -240,9 +255,12 @@ fn measure_picker(picker: &strop_picker::Picker) -> u16 {
         .iter()
         .take(PICKER_MEASURE_ITEMS)
         .map(|item| {
-            printable_width(&item.text)
-                .saturating_add(decoration)
-                .min(usize::from(u16::MAX)) as u16
+            u16::try_from(
+                printable_width(&item.text)
+                    .saturating_add(decoration)
+                    .min(usize::from(u16::MAX)),
+            )
+            .unwrap_or(u16::MAX)
         })
         .max()
         .unwrap_or(0)
@@ -260,8 +278,10 @@ fn workspace_column_pair(width: u16, kind: strop_picker::Kind, measured: u16) ->
     let max_list = default_list.min(width.saturating_sub(PICKER_MIN_PREVIEW_WIDTH));
     let min_list = PICKER_MIN_LIST_WIDTH.min(max_list);
     let desired = measured.clamp(min_list, max_list);
-    let rounded = desired.saturating_add(PICKER_WIDTH_QUANTUM - 1) / PICKER_WIDTH_QUANTUM
-        * PICKER_WIDTH_QUANTUM;
+    let rounded = desired
+        .saturating_add(PICKER_WIDTH_QUANTUM_ROUND)
+        .div_euclid(PICKER_WIDTH_QUANTUM)
+        .saturating_mul(PICKER_WIDTH_QUANTUM);
     let list = rounded.clamp(min_list, max_list);
     (list, width.saturating_sub(list))
 }
@@ -275,7 +295,7 @@ fn picker_split_inner(
     let card = picker_card(area, kind);
     let inner = picker_inner(card);
     let input_h = picker_input_height(kind, replace_visible);
-    if inner.height < input_h + 1 {
+    if inner.height < input_h.saturating_add(1) {
         return None;
     }
     let (_, content) = picker_field_split(inner, input_h);
@@ -291,14 +311,14 @@ fn picker_split_inner(
         // historical `[Min(8), Length(8)]` solver split — the list keeps
         // at least 8 rows, the preview takes the bottom 8 when they fit.
         let preview_h = content.height.saturating_sub(8).min(8);
-        let list_h = content.height - preview_h;
+        let list_h = content.height.saturating_sub(preview_h);
         let list = CellRect {
             height: list_h,
             ..content
         };
         let preview = CellRect {
-            y: content.y + list_h,
-            height: content.height - list_h,
+            y: content.y.saturating_add(list_h),
+            height: content.height.saturating_sub(list_h),
             ..content
         };
         return Some((list, Some(preview)));
@@ -306,7 +326,7 @@ fn picker_split_inner(
     if card.width < 64 {
         return Some((content, None));
     }
-    if measured.is_some() && content.width < PICKER_MIN_LIST_WIDTH + PICKER_MIN_PREVIEW_WIDTH {
+    if measured.is_some() && content.width < PICKER_MIN_TOTAL_WIDTH {
         // A source pane narrower than a useful code window is deliberately
         // omitted rather than painted as a few broken columns.
         return Some((content, None));
@@ -327,7 +347,7 @@ fn picker_split_inner(
         ..content
     };
     let preview = CellRect {
-        x: content.x + list_w,
+        x: content.x.saturating_add(list_w),
         width: preview_w,
         ..content
     };
@@ -375,8 +395,10 @@ pub const NUMBER_GAP: usize = 2;
 
 /// Sign + `digits` + the number gap, with at least three digits.
 pub fn number_gutter(largest: usize) -> usize {
-    let digits = largest.max(1).ilog10() as usize + 1;
-    1 + digits.max(3) + NUMBER_GAP
+    let digits = usize::try_from(largest.max(1).ilog10())
+        .unwrap_or(usize::MAX)
+        .saturating_add(1);
+    digits.max(3).saturating_add(1).saturating_add(NUMBER_GAP)
 }
 
 /// Like an editor buffer, a trailing newline terminates the last source
@@ -384,7 +406,10 @@ pub fn number_gutter(largest: usize) -> usize {
 pub fn preview_source_lines(rope: &ropey::Rope) -> usize {
     rope.len_lines()
         .saturating_sub(usize::from(
-            rope.len_bytes() > 0 && rope.byte(rope.len_bytes() - 1) == b'\n',
+            rope.len_bytes() > 0
+                && rope
+                    .get_byte(rope.len_bytes().saturating_sub(1))
+                    .is_some_and(|byte| byte == b'\n'),
         ))
         .max(1)
 }
@@ -397,10 +422,65 @@ pub fn preview_window(
     visible: usize,
 ) -> std::ops::Range<usize> {
     let first = focus
-        .map_or(0, |line| line.saturating_sub(1).saturating_sub(visible / 3))
+        .map_or(0, |line| {
+            line.saturating_sub(1).saturating_sub(visible.div_euclid(3))
+        })
         .min(preview_source_lines(rope).saturating_sub(1));
     first
         ..first
             .saturating_add(visible)
             .min(preview_source_lines(rope))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strop_picker::Kind;
+
+    fn area(width: u16, height: u16) -> CellRect {
+        CellRect::new(0, 0, width, height)
+    }
+
+    #[test]
+    fn workspace_card_has_margin_from_one_hundred_columns() {
+        assert_eq!(
+            picker_card(area(100, 30), Kind::Files),
+            CellRect::new(2, 0, 96, 29)
+        );
+        assert_eq!(
+            picker_card(area(99, 30), Kind::Files),
+            CellRect::new(0, 0, 99, 29)
+        );
+    }
+
+    #[test]
+    fn floating_card_is_centred() {
+        let card = picker_card(area(100, 40), Kind::RemoteHosts);
+        assert_eq!((card.width, card.height), (84, 28));
+        assert_eq!((card.x, card.y), (8, 6));
+    }
+
+    #[test]
+    fn split_gives_the_preview_the_rest_of_the_card() {
+        let (list, preview) = picker_split(area(120, 40), Kind::Search, false).unwrap();
+        let preview = preview.unwrap();
+        assert_eq!(
+            list.width.saturating_add(preview.width),
+            list.width + preview.width
+        );
+        assert_eq!(preview.x, list.x + list.width);
+    }
+
+    #[test]
+    fn number_gutter_grows_past_three_digits() {
+        assert_eq!(number_gutter(1), 1 + 3 + NUMBER_GAP);
+        assert_eq!(number_gutter(1000), 1 + 4 + NUMBER_GAP);
+    }
+
+    #[test]
+    fn preview_window_ignores_the_trailing_newline() {
+        let rope = ropey::Rope::from_str("a\nb\nc\n");
+        assert_eq!(preview_source_lines(&rope), 3);
+        assert_eq!(preview_window(&rope, Some(3), 10), 0..3);
+    }
 }
