@@ -208,42 +208,19 @@ fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     assert_eq!(saved.len(), text.len() * 2);
     assert!(saved == text.repeat(2).as_bytes());
 }
+/// The cells themselves are scenario 1 of the conformance suite (tests/conformance,
+/// `edit-insert`); this keeps what a scenario cannot: a clipboard reply that pastes,
+/// and a recorded bridge session that replays.
 #[test]
-fn edits_match_headless_cells_and_clipboard_reply_pastes_and_replays() {
+fn clipboard_reply_pastes_and_the_recorded_session_replays() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::write(root.join("file"), "original\n").unwrap();
-    fs::write(root.join("script"), "resize 61 12\nkeys iZ\nframe\n").unwrap();
-    let status = strop(root)
-        .args([
-            "headless",
-            "script",
-            "file",
-            "--log=headless",
-            "--log-content",
-        ])
-        .stdout(Stdio::null())
-        .status()
-        .unwrap();
-    assert!(status.success());
-    let expected: Vec<Vec<Run>> = fs::read_to_string(root.join("headless"))
-        .unwrap()
-        .lines()
-        .filter_map(|line| {
-            let event: serde_json::Value = serde_json::from_str(line).unwrap();
-            event
-                .pointer("/fields/value/cells")
-                .cloned()
-                .map(|rows| serde_json::from_value(rows).unwrap())
-        })
-        .next_back()
-        .unwrap();
-    assert!(contains(&expected, "Zoriginal"));
     let mut peer = Peer::new(root, &["file", "--log=bridge", "--log-content"]);
     peer.send(Client::Hello { protocol: PROTOCOL });
     peer.send(Client::Resize { cols: 61, rows: 12 });
     peer.chars("iZ");
-    peer.until(|rows| rows == expected);
+    peer.until(|rows| contains(rows, "Zoriginal"));
     peer.key(KeyCode::Escape);
     peer.chars("\"+p");
     loop {
