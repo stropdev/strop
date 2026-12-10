@@ -151,7 +151,7 @@ fn read_with(
         | EntryKind::Unknown => {
             return Err(failure(
                 FsFailureKind::Unsupported,
-                "only regular files can be read",
+                "only regular files and directories can be opened",
             ))
         }
     }
