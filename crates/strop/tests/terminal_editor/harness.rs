@@ -50,6 +50,19 @@ impl Tui {
         home: &std::path::Path,
         path: &std::ffi::OsStr,
     ) -> Self {
+        Self::spawn_with_args(directory, trace, binary, capture, home, path, &[])
+    }
+
+    /// `spawn_with_env` that also passes `args` to the editor (a file to open).
+    pub(crate) fn spawn_with_args(
+        directory: &std::path::Path,
+        trace: &std::path::Path,
+        binary: &std::path::Path,
+        capture: bool,
+        home: &std::path::Path,
+        path: &std::ffi::OsStr,
+        args: &[&str],
+    ) -> Self {
         let (mut master, mut slave) = (-1, -1);
         let mut size = std::mem::MaybeUninit::new(libc::winsize {
             ws_row: 30,
@@ -108,6 +121,7 @@ impl Tui {
                 .arg(trace)
                 .arg("--log-terminal-content");
         }
+        command.args(args);
         // SAFETY: pre_exec performs only async-signal-safe session/tty syscalls;
         // stdin is the child-owned duplicate of this test's PTY slave.
         unsafe {

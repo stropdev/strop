@@ -132,6 +132,13 @@ tests, Loom, real sshd/Docker journeys, the Neovim differential harness.
   proof about shipped code, a test of behaviour a user can see, or a
   counterexample finder with a recorded catch. No evidence inventories,
   digest receipts, freezes or re-pin commits.
+- **Frontend conformance** (`crates/strop/tests/conformance/`, #486). A scenario is a
+  headless script in `scenarios/` with `#!` expectations (its header says which). `strop headless`
+  is the oracle; the bridge (`tests/conformance`) and the terminal
+  (`tests/terminal_editor/conformance.rs`, a PTY and `vt100`) must paint the same cells,
+  cursor and host effects. A new editor behaviour that a frontend shows gets a scenario;
+  a known difference is a `#! gap DRIVER ISSUE WHY` line, never a skipped test: the test
+  fails once the gap closes. List each file in both `scenarios!` macros.
 - **Models** (`models/`, TLA+ checked by TLC in a pinned image). A model stays
   only with a mutant configuration per property (a plausible bug TLC must reject,
   `models/mutants/*.cfg`), validation of real wire logs against it

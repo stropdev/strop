@@ -1,0 +1,9 @@
+# `:terminal CMD` runs CMD in a pane; its output is in the grid.
+#! file file "text\n"
+#! open file
+#! expect "conformance-marker"
+#! text-only
+resize 120 30
+keys :terminal echo conformance-marker<CR>
+wait 1500
+frame

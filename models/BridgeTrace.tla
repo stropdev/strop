@@ -37,8 +37,8 @@ TSrvWrite ==
 
 TServer ==
     \/ SrvHello \/ SrvHandshake \/ SrvRefuse \/ SrvExit
-    \/ SrvRead \/ SrvReadPushQuit
-    \/ SrvAck \/ SrvAnnounce \/ SrvPaint \/ SrvPop \/ SrvSendFrame
+    \/ SrvRead \/ SrvReadPushQuit \/ SrvReadEofLate
+    \/ SrvAck \/ SrvAnnounce \/ SrvPaint \/ SrvPop \/ SrvEditorQuit \/ SrvSendFrame
     \/ ClipRequest \/ ClipTimeout
     \/ SrvFinish \/ TSrvWrite \/ SrvDrained
 

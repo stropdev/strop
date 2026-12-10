@@ -2,8 +2,9 @@
 # Trace validation of the bridge (#515, RFC V5), from the repository root:
 #   models/trace-check.sh IMAGE      IMAGE is the TLC image: docker build -f models/Dockerfile --target tlc -t IMAGE models
 #
-# 1. The `--ui-stdio` integration tests run with STROP_BRIDGE_LOG_DIR set; every
-#    server writes its wire log. Each log must be a behaviour of models/Bridge.tla.
+# 1. The `--ui-stdio` integration tests and the conformance scenarios (#486,
+#    tests/conformance) run with STROP_BRIDGE_LOG_DIR set; every server writes its
+#    wire log. Each log must be a behaviour of models/Bridge.tla.
 # 2. The validator must bite: the same session against a server with one
 #    transition of `strop_bridge::frames::Frames` broken must write a log the
 #    model rejects (a second frame before the acknowledgement; a repeated number).
@@ -16,6 +17,7 @@ trap 'rm -rf "$logs"' EXIT HUP INT TERM
 
 mkdir "$logs/ok"
 STROP_BRIDGE_LOG_DIR=$logs/ok cargo test --locked -p strop-editor --test ui_stdio
+STROP_BRIDGE_LOG_DIR=$logs/ok cargo test --locked -p strop-editor --test conformance
 python3 models/validate_trace.py --image "$image" "$logs"/ok/*.jsonl
 
 for mutant in early-flight frame-seq-stuck; do
