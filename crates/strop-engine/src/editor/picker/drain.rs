@@ -135,9 +135,12 @@ impl Editor {
 
     /// One delivery from the scheduler's channel (the headless drains').
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn handle_delivery(&mut self, delivery: crate::effect::Delivery) {
+    pub(crate) fn handle_delivery(&mut self, delivery: super::super::events::Delivery) {
         match delivery {
             crate::effect::Delivery::Ended(ended) => self.handle_ended(ended),
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Analysis(event)) => {
+                self.handle_analysis(event)
+            }
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
             crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }

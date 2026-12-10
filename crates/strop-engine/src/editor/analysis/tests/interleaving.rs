@@ -26,12 +26,20 @@ impl Rng {
 }
 
 fn next_event(e: &Editor) -> AnalysisEvent {
-    e.analysis
-        .rx
-        .as_ref()
-        .expect("local analysis channel")
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("the worker answers every request")
+    loop {
+        let delivery = e
+            .scheduler
+            .rx()
+            .expect("the scheduler channel")
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the worker answers every request");
+        if let crate::effect::Delivery::Engine(crate::editor::events::EngineEvent::Analysis(
+            event,
+        )) = delivery
+        {
+            return event;
+        }
+    }
 }
 
 fn assert_well_formed(spans: &[Span], len: usize, context: &str) {
