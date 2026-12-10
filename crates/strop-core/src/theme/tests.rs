@@ -210,3 +210,30 @@ fn registry_names_round_trip_and_the_default_is_hone() {
         "hone, kiln, slate, carbide, vellum, paper, paper-dark"
     );
 }
+
+#[test]
+fn every_palette_has_its_own_label_and_description() {
+    let labels: Vec<_> = ThemeId::ALL.iter().map(|id| id.label()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Hone",
+            "Kiln",
+            "Slate",
+            "Carbide",
+            "Vellum",
+            "Paper",
+            "Paper Dark"
+        ]
+    );
+    let mut seen = std::collections::HashSet::new();
+    for id in ThemeId::ALL {
+        let text = id.description();
+        assert!(text.len() > 20, "{}: {text:?}", id.name());
+        assert!(seen.insert(text), "{}: repeated description", id.name());
+    }
+    assert_eq!(
+        ThemeId::Hone.description(),
+        "Graphite dark with the amber accent; the default"
+    );
+}

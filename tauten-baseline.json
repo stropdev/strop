@@ -2396,14 +2396,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-core",
-      "file": "crates/strop-core/src/symbol_kind.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-core",
       "file": "crates/strop-core/src/theme.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -6831,7 +6823,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on a `Result` value",
-      "count": 7
+      "count": 6
     },
     {
       "id": "TAU-P001",
@@ -7135,7 +7127,7 @@
       "file": "crates/strop-core/src/symbol_kind.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
-      "count": 3
+      "count": 1
     },
     {
       "id": "TAU-P003",
