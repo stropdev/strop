@@ -92,6 +92,24 @@ impl Surface {
         hunks.row(row)
     }
 
+    /// What painting reads of this surface: its content, borrowed.
+    #[must_use]
+    pub fn paint(&self) -> strop_paint::surface::SurfaceView<'_> {
+        use strop_paint::surface::SurfaceView;
+        match self {
+            Surface::CommitLog { rows, columns, .. } => SurfaceView::CommitLog {
+                rows,
+                columns: *columns,
+            },
+            Surface::ChangedFiles { files, .. } => SurfaceView::ChangedFiles { files },
+            Surface::Diff { hunks, commit, .. } => SurfaceView::Diff {
+                hunks,
+                binary: commit.as_ref().is_some_and(|commit| commit.binary),
+            },
+            Surface::Status { view, .. } => SurfaceView::Status { view },
+        }
+    }
+
     pub(crate) fn set_return_point(&mut self, ret: JumpRecord) {
         *self.return_slot() = Some(ret);
     }
