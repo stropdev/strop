@@ -17,7 +17,7 @@ impl Editor {
     /// attach, then attach for the current buffer. A pure state
     /// transition performed identically live and replayed — the tape
     /// gates native discovery inside `lsp_attach_document`.
-    pub fn lsp_start_services(&mut self) {
+    pub(crate) fn lsp_start_services(&mut self) {
         self.lsp_state.attach.enabled = true;
         self.lsp_attach_document(self.current());
     }

@@ -12,6 +12,7 @@ mod cmdline;
 mod echo;
 mod focus;
 mod keycards;
+mod picker;
 mod status;
 
 pub use cards::cards;
@@ -22,7 +23,7 @@ pub use keycards::{completion_view, which_key};
 pub use status::{chip, status_line};
 
 /// The view of `editor` as it stands after preparation.
-pub fn view(editor: &Editor) -> View {
+pub fn view(editor: &Editor) -> View<'_> {
     View {
         tab_line: tab_line(editor),
         status: status_line(editor),
@@ -34,6 +35,7 @@ pub fn view(editor: &Editor) -> View {
         which_key: which_key(editor),
         completion: completion_view(editor),
         has_panes: !editor.panes().is_empty(),
+        picker: picker::picker_view(editor),
     }
 }
 

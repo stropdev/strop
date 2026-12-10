@@ -45,7 +45,7 @@ impl InputOwner {
 
 impl Editor {
     /// The typed owner of the next key, computed from state.
-    pub fn input_owner(&self) -> InputOwner {
+    pub(crate) fn input_owner(&self) -> InputOwner {
         if self.cmdline.is_open() {
             return InputOwner::Cmdline;
         }

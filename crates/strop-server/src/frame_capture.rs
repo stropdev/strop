@@ -30,7 +30,7 @@ pub fn paint<B: Backend, T>(
 }
 
 /// Row runs retain every cell property without repeating the blank viewport.
-pub fn frame_observation(
+pub(crate) fn frame_observation(
     grid: &ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
 ) -> Vec<Vec<Run>> {
@@ -93,7 +93,7 @@ fn color_code(color: ratatui::style::Color) -> u32 {
 /// replay: the Frame action precedes the work requests preparation admits,
 /// matching replay's consumption order. Returns where the caret goes; a
 /// tape failure is an error of the step.
-pub fn observe_frame(
+pub(crate) fn observe_frame(
     editor: &mut Editor,
     painter: &mut strop_view::Painter,
     frame: &mut Frame,

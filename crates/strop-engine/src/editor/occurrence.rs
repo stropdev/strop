@@ -47,7 +47,7 @@ impl Editor {
     /// seed the literal visual selection); otherwise add the next
     /// unselected match in document order, wrapping at most once, and make
     /// it the primary.
-    pub fn occurrence_next_pub(&mut self) {
+    pub(crate) fn occurrence_next_pub(&mut self) {
         if self.buf().readonly && !self.collections.contains_key(&self.current()) {
             self.message = "readonly buffer".into();
             return;
@@ -82,7 +82,7 @@ impl Editor {
     /// `gB`: select every occurrence of the needle in the buffer. The
     /// seed stays the primary, so the view stays where the user is;
     /// dropped matches stay unselected.
-    pub fn occurrence_all_pub(&mut self) {
+    pub(crate) fn occurrence_all_pub(&mut self) {
         if self.buf().readonly && !self.collections.contains_key(&self.current()) {
             self.message = "readonly buffer".into();
             return;
@@ -132,7 +132,7 @@ impl Editor {
     /// the one added before it, and the dropped match is skipped: `gb`
     /// continues past it and never offers it again. Dropping the last
     /// selection of a session ends it.
-    pub fn drop_selection_pub(&mut self) {
+    pub(crate) fn drop_selection_pub(&mut self) {
         let session = self.occurrence_session();
         let primary = self.sels().primary();
         if self.sels().count() == 1 {

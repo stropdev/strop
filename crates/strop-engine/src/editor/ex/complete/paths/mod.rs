@@ -133,7 +133,7 @@ pub enum RemoteCompletionResult {
 }
 
 /// One worker delivery, ticket-stamped like every other service.
-pub type RemoteCompletionEvent = Completion<RemoteCompletionKey, RemoteCompletionResult>;
+pub(crate) type RemoteCompletionEvent = Completion<RemoteCompletionKey, RemoteCompletionResult>;
 
 /// A landed listing, refiltered as the user types in the same directory.
 #[derive(Debug, Clone)]

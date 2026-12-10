@@ -93,7 +93,9 @@ impl Editor {
     /// Preparation query: resolves like [`Self::picker_preview_cached`],
     /// supersedes other in-flight reads, and launches the bounded read a
     /// loading preview needs.
-    pub fn picker_preview(&mut self) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
+    pub(crate) fn picker_preview(
+        &mut self,
+    ) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
         let picker = self.picker.as_ref()?.id;
         let plan = self.preview_plan()?;
         self.cancel_other_previews(picker, plan.resource.as_ref());

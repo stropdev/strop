@@ -177,7 +177,9 @@ pub fn run_full(path: &Path, out: &mut dyn Write) -> io::Result<()> {
 /// The replay driver: every recorded action runs through the engine's shared
 /// body, and each recorded frame through the same frame step a live session
 /// paints with, which checks the recorded cells.
-pub fn replay_nodes(nodes: Vec<strop_trace::replay::Node>) -> io::Result<crate::editor::Editor> {
+pub(crate) fn replay_nodes(
+    nodes: Vec<strop_trace::replay::Node>,
+) -> io::Result<crate::editor::Editor> {
     use crate::editor::trace::drive::Replayed;
     let mut editor = crate::editor::Editor::replaying(nodes)?;
     let mut painter = strop_view::Painter::new();

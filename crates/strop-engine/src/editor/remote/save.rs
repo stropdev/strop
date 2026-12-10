@@ -285,7 +285,7 @@ impl Editor {
             .any(|ticket| ticket.request == request)
     }
 
-    pub fn remote_write_status(&self) -> Option<&'static str> {
+    pub(crate) fn remote_write_status(&self) -> Option<&'static str> {
         if self.docs.is_empty() {
             return None;
         }

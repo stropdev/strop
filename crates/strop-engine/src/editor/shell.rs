@@ -16,7 +16,7 @@ use strop_core::worker::{self, CancelReason, Outcome, Ticket};
 use super::trace;
 use super::{Document, Editor};
 #[cfg(test)]
-pub use jobs::ProcessOutput;
+pub(crate) use jobs::ProcessOutput;
 pub use jobs::{ShellIntent, ShellKey, ShellResult};
 
 impl Editor {

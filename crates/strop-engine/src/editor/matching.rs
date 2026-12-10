@@ -142,7 +142,7 @@ impl Editor {
     /// excerpt of the SAME source; never across files, gaps or chrome.
     /// Passive: a miss owns a cancellable worker job and this frame
     /// paints nothing; nothing here scrolls, blocks or interprets text.
-    pub fn pair_highlight(
+    pub(crate) fn pair_highlight(
         &mut self,
         doc: DocumentId,
         caret: usize,

@@ -183,7 +183,7 @@ pub enum IoEvent {
     },
 }
 
-pub struct IoState {
+pub(crate) struct IoState {
     pub tx: Sender<IoEvent>,
     pub rx: Option<Receiver<IoEvent>>,
     pub open: HashMap<WorkerId, OpenKey>,
@@ -222,7 +222,7 @@ impl Default for IoState {
 }
 
 impl Editor {
-    pub fn handle_io(&mut self, event: IoEvent) {
+    pub(crate) fn handle_io(&mut self, event: IoEvent) {
         let write = matches!(event, IoEvent::Save(_) | IoEvent::Remote(_));
         self.dispatch_io(event);
         if write {
@@ -305,7 +305,7 @@ impl Editor {
         }
     }
 
-    pub fn io_pending(&self) -> bool {
+    pub(crate) fn io_pending(&self) -> bool {
         !self.io.open.is_empty()
             || self.review.preparing.is_some()
             || !self.directories.filters.is_empty()
@@ -394,7 +394,7 @@ impl Editor {
                 .get(&request)
                 .is_some_and(|key| matches!(key.operation, native::Operation::Trust { .. }))
     }
-    pub fn io_status(&self) -> Option<&'static str> {
+    pub(crate) fn io_status(&self) -> Option<&'static str> {
         if let Some(status) = self.remote_write_status() {
             return Some(status);
         }

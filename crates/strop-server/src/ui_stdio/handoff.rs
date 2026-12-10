@@ -32,7 +32,7 @@ pub(super) fn slot<T>() -> (Sender<T>, Receiver<T>) {
 }
 
 impl<T> Sender<T> {
-    pub fn try_send(&self, value: T) -> Result<(), TrySend<T>> {
+    pub(crate) fn try_send(&self, value: T) -> Result<(), TrySend<T>> {
         let mut cell = lock(&self.0.cell);
         if cell.receiver_gone {
             return Err(TrySend::Disconnected);
@@ -53,7 +53,7 @@ impl<T> Drop for Sender<T> {
 }
 impl<T> Receiver<T> {
     /// The next value, or `None` once the sender is gone and the slot empty.
-    pub fn recv(&self) -> Option<T> {
+    pub(crate) fn recv(&self) -> Option<T> {
         let mut cell = lock(&self.0.cell);
         loop {
             if let Some(value) = cell.item.take() {

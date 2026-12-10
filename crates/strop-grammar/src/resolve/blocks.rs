@@ -370,3 +370,6 @@ pub(crate) fn paragraph_extend(
     }
     (line != from).then_some(line)
 }
+
+#[cfg(test)]
+mod tests;

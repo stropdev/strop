@@ -36,7 +36,7 @@ impl Editor {
         choices
     }
 
-    pub fn presented_feedback_has_actions(&self) -> bool {
+    pub(crate) fn presented_feedback_has_actions(&self) -> bool {
         let Some(record) = self.presented_feedback() else {
             return false;
         };

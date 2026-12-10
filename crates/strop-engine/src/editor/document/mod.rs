@@ -6,15 +6,15 @@ use strop_core::Buffer;
 
 mod indentation;
 pub(crate) mod remote;
-pub mod surfaces;
-pub use indentation::{detect_indent, Detection, Indent, IndentOverride, IndentSource};
+pub(crate) mod surfaces;
+pub(crate) use indentation::{detect_indent, Detection, Indent, IndentOverride, IndentSource};
 mod directory;
 pub use directory::Directory;
 pub use remote::RemoteDocument;
 mod close;
 mod snapshot;
 
-pub use super::jumps::JumpRecord;
+pub(crate) use super::jumps::JumpRecord;
 pub use surfaces::{DiffRow, DocumentSource, Surface};
 
 use super::Editor;
@@ -182,7 +182,7 @@ impl Document {
     /// The language analysis colours this document with: its syntax
     /// path's basename or extension, else the shebang recorded when the
     /// text last met the disk.
-    pub fn syntax_language(&self) -> Option<strop_syntax::languages::LanguageId> {
+    pub(crate) fn syntax_language(&self) -> Option<strop_syntax::languages::LanguageId> {
         let path = self.syntax_path()?;
         strop_syntax::languages::detect_id(path, None).or(self.shebang)
     }
@@ -201,7 +201,7 @@ impl Document {
     }
 
     /// Syntax identity is data; parsers live on the display-analysis worker.
-    pub fn syntax_path(&self) -> Option<&std::path::Path> {
+    pub(crate) fn syntax_path(&self) -> Option<&std::path::Path> {
         if let Some(path) = &self.syntax_hint {
             return Some(path);
         }
@@ -223,7 +223,7 @@ impl Document {
         }
     }
 
-    pub fn matches_target(&self, target: &crate::files::FileTarget) -> bool {
+    pub(crate) fn matches_target(&self, target: &crate::files::FileTarget) -> bool {
         match (&self.source, target) {
             (DocumentSource::Remote(source), crate::files::FileTarget::Remote(location)) => {
                 location.absolute_file() == Some(&source.file)
@@ -261,7 +261,7 @@ impl Document {
     }
 
     /// Mutable surface payload, when this document is one.
-    pub fn surface_payload_mut(&mut self) -> Option<&mut Surface> {
+    pub(crate) fn surface_payload_mut(&mut self) -> Option<&mut Surface> {
         match &mut self.source {
             DocumentSource::Surface(s) => Some(&mut s.content),
             _ => None,
@@ -474,7 +474,7 @@ impl Editor {
     }
 
     /// The active pane's text-area height in rows (render-loop fed).
-    pub fn view_rows(&self) -> usize {
+    pub(crate) fn view_rows(&self) -> usize {
         self.view_rows
     }
 
@@ -502,7 +502,7 @@ impl Editor {
 
     #[cfg(test)]
     /// Any path-backed or scratch document holding unsaved content.
-    pub fn any_dirty(&self) -> bool {
+    pub(crate) fn any_dirty(&self) -> bool {
         self.docs.iter().any(|(_, d)| d.buf.is_dirty())
     }
 

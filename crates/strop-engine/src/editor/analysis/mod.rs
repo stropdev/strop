@@ -126,7 +126,7 @@ impl Default for AnalysisState {
     }
 }
 impl AnalysisState {
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         !self.pending.is_empty()
             || !self.pair.pending_empty()
             || self.symbols.pending()
@@ -187,7 +187,7 @@ impl AnalysisState {
             .get(&document)
             .filter(|tree| tree.revision() == revision)
     }
-    pub fn edits(&mut self, document: DocumentId, changes: &[strop_core::Change]) {
+    pub(crate) fn edits(&mut self, document: DocumentId, changes: &[strop_core::Change]) {
         let target = AnalysisTarget::Document(document);
         // a queued match scan for text that just changed is unwanted
         // work (0051 §7 R09): its delivery would fail the revision
@@ -212,7 +212,7 @@ impl AnalysisState {
         }
     }
 
-    pub fn forget(&mut self, target: AnalysisTarget) {
+    pub(crate) fn forget(&mut self, target: AnalysisTarget) {
         if let Some(pending) = self.pending.remove(&target) {
             pending.cancel.store(true, Ordering::Release);
         }
@@ -232,7 +232,7 @@ impl AnalysisState {
         }
     }
 
-    pub fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         for pending in self.pending.values() {
             pending.cancel.store(true, Ordering::Release);
         }
@@ -357,7 +357,7 @@ impl Editor {
         self.interim_analysis(&key)
     }
 
-    pub fn document_analysis(
+    pub(crate) fn document_analysis(
         &mut self,
         document: DocumentId,
         first: usize,
@@ -427,7 +427,7 @@ impl Editor {
         }
     }
 
-    pub fn preview_analysis(
+    pub(crate) fn preview_analysis(
         &mut self,
         path: &strop_workspace::ResourceLocation,
         first: usize,
@@ -450,7 +450,7 @@ impl Editor {
         None
     }
 
-    pub fn search_summary(
+    pub(crate) fn search_summary(
         &self,
         query: &strop_grammar::CompiledQuery,
     ) -> Option<&Result<SearchSummary, String>> {
@@ -471,7 +471,7 @@ impl Editor {
 
     /// One-based current match and total, once the asynchronous search
     /// summary covering the caret has landed. Navigation never scans here.
-    pub fn search_position(&self) -> Option<(usize, usize)> {
+    pub(crate) fn search_position(&self) -> Option<(usize, usize)> {
         let query = self.current_search_query().ok().flatten()?;
         let summary = self.search_summary(&query)?.as_ref().ok()?;
         let head = self.head();

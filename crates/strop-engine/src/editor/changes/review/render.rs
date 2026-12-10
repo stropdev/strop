@@ -10,14 +10,14 @@ pub(crate) struct ReviewBuffer {
     pub rows: Vec<ReviewRow>,
 }
 impl ReviewBuffer {
-    pub fn line(&mut self, text: &str, role: ReviewRow) {
+    pub(crate) fn line(&mut self, text: &str, role: ReviewRow) {
         for line in text.split('\n') {
             self.text.push_str(line);
             self.text.push('\n');
             self.rows.push(role);
         }
     }
-    pub fn append(&mut self, other: Self) {
+    pub(crate) fn append(&mut self, other: Self) {
         self.text.push_str(&other.text);
         self.rows.extend(other.rows);
     }

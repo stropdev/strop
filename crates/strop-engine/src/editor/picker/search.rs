@@ -93,7 +93,7 @@ impl Editor {
         })
     }
 
-    pub fn picker_path(&self, path: &std::path::Path) -> PathBuf {
+    pub(crate) fn picker_path(&self, path: &std::path::Path) -> PathBuf {
         self.captured_picker_root()
             .map_or(&self.cwd, |root| &root.path)
             .join(path)
@@ -214,7 +214,7 @@ impl Editor {
         self.open_search_in(scope, replacement);
     }
 
-    pub fn open_search_in(&mut self, scope: SearchScope, replacement: bool) {
+    pub(crate) fn open_search_in(&mut self, scope: SearchScope, replacement: bool) {
         if !scope.root.path.is_absolute() {
             self.message = "Search requires an absolute workspace root".into();
             return;

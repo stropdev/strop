@@ -248,7 +248,7 @@ fn capture_jumps(editor: &Editor, buffers: &[BufferState]) -> JumpListState {
     }
 }
 
-pub fn capture_save(editor: &Editor) -> Option<SaveRequest> {
+pub(crate) fn capture_save(editor: &Editor) -> Option<SaveRequest> {
     // Closing the last document captures before teardown. Finish must not
     // replace that capture with the now-dismantled editor.
     if editor.session_policy == SessionPolicy::Disabled || editor.docs.is_empty() {

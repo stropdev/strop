@@ -155,9 +155,17 @@ package)
     # in the tarball: take it from the same image the tarball was built in.
     docker compose run --rm --no-deps -v "$WORK:/out" --entrypoint sh bench \
         -c 'install -m755 /app/target/release/strop-dev /out/strop-dev'
+    # The scenarios that run the shipped program over --ui-stdio (bridge,
+    # paste, cold_start; #519) measure the extracted binary. Every number is
+    # recorded beside the tarball and, when an earlier release on this host
+    # left its record, each p95 is also held to 1.5x the earlier one. The
+    # record is not part of the bundle id and nothing publishes it.
+    previous=$(ls -d "$ROOT"/dist/v*/*/bench-results.json 2>/dev/null | grep -v "^$CANDIDATE/" | sort -V | tail -n 1 || true)
     over=""
     bench() {
-        if ! TMPDIR="$WORK" "$WORK/strop-dev" bench "$1" 2> "$WORK/bench.err"; then
+        if ! STROP_BENCH_BINARY="$BINARY" STROP_BENCH_RECORD="$DIST/bench-results.json" \
+            STROP_BENCH_PREVIOUS="$previous" TMPDIR="$WORK" \
+            "$WORK/strop-dev" bench "$1" 2> "$WORK/bench.err"; then
             cat "$WORK/bench.err" >&2
             # Only a missed budget is advisory; any other failure stops.
             grep -q "is over its .* budget" "$WORK/bench.err" || exit 1
@@ -176,6 +184,10 @@ package)
     bench indent
     bench frame
     bench input_frame
+    # 0.81.0 fails the first two until #436 and #435 land: reported below.
+    bench bridge
+    bench paste
+    bench cold_start
     if [ -n "$over" ]; then
         echo "over budget (compare with the previous release):$over" >&2
     fi

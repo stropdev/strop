@@ -1,7 +1,7 @@
 use super::*;
 use crate::editor::directory::DirectoryTask;
 impl Editor {
-    pub fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
+    pub(crate) fn filename_draft(&self, document: DocumentId) -> Option<&Draft> {
         self.docs
             .get(document)?
             .directory_metadata_ref()?
