@@ -3,8 +3,10 @@
 # - Main workspace (#475): the full `cargo tauten check` (structure plus the
 #   Clippy pass) against `tauten-baseline.json`. Any error-level finding the
 #   baseline does not accept fails, so the count can only fall. Needs ZIG.
-# - `crates/strop-gui` (its own workspace, #472): the structure check; any
-#   TAU-T finding fails.
+# - `crates/strop-gui` (its own workspace, #472, #525): the structure check; any
+#   TAU-T finding fails. Its edge-profile errors are Clippy lints in its
+#   Cargo.toml (the windows-gui job runs them); gui-lints.py keeps them equal
+#   to tauten's profile.
 # A crate tauten reports unchecked fails either run (a silently partial run).
 #
 # usage: tauten-gate.sh [CARGO_TAUTEN]
@@ -69,4 +71,7 @@ elif unchecked "$scratch/gui.jsonl" "$scratch/gui.err" || grep '"id":"TAU-T' "$s
     echo "layer findings or an unchecked crate in $dir" >&2
     failed=1
 fi
+# strop-gui's edge-profile errors are the lints in its Cargo.toml, run by the
+# windows-gui job's Clippy; they must equal tauten's edge profile.
+python3 "$root/.github/scripts/gui-lints.py" "$tauten" || failed=1
 exit "$failed"

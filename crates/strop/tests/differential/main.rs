@@ -247,9 +247,9 @@ fn nvim_state(text: &str, keys: &str, vim: &str, dir: &std::path::Path) -> Resul
         .arg("fixture.txt");
     hermetic(&mut command, dir);
     let out = command.output().expect("nvim runs");
-    let dumped = std::fs::read_to_string(dir.join("dump.txt")).map_err(|_| {
+    let dumped = std::fs::read_to_string(dir.join("dump.txt")).map_err(|error| {
         format!(
-            "no dump (status {}): {}",
+            "no dump ({error}; status {}): {}",
             out.status,
             String::from_utf8_lossy(&out.stderr)
         )
