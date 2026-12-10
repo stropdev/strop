@@ -173,9 +173,15 @@ impl Editor {
             return;
         }
         let step = self.open_step(self.current());
-        for ((start, end), _) in spans.iter().rev() {
-            self.buf_mut().delete(Range::charwise(*start, *end));
-        }
+        self.apply_placed(
+            spans
+                .iter()
+                .map(|((start, end), _)| {
+                    strop_core::Replacement::new(Range::charwise(*start, *end), "")
+                })
+                .collect(),
+            super::transact::EditIntent::Delete { linewise: false },
+        );
         self.delete_register(named, register, false);
         // landings: each range start minus what lower deletes removed
         // (deletes applied bottom-up above)

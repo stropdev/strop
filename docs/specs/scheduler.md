@@ -152,6 +152,7 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 | `SCHED-10` | A presentation can't make a `Completion` | `type`: `RequestSender` sends `Request` only, planned #498; `gate`: a presentation can't name `strop-engine` (`SESS-3` in [session.md](session.md)) |
 | `SCHED-11` | A job never completes inside the step that launched it | `type`: effects leave `apply` in its return value, planned #501 |
 | `SCHED-12` | A completion is never lost by the channel, and a wake hint may be merged with an equal one | `test`: `events/channel.rs::loom_semantic_never_lost_hints_coalesce`, `events/tests.rs::forwarded_semantic_event_survives_a_full_lane` |
+| `SCHED-13` | A request deferred because its target's slot held another window is asked for when that slot's result lands: the window the view needs is eventually answered (#672) | `tla`: `Tickets.tla` with `Tickets-admission.cfg` (`NoStrandedWant`; mutant `drop-deferral`) and `Tickets-admission-live.cfg` (`AdmissionConverges`; mutant `drop-deferral-live`); `test`: `analysis/tests.rs::a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one`; the scheduler's per-target admission planned #499 |
 
 `SCHED-1` to `SCHED-4` are the properties `models/Tickets.tla` checks (#517); `SCHED-5` is the scheduling fact its model assumes.
 

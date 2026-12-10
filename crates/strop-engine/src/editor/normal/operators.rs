@@ -344,41 +344,37 @@ pub(crate) fn change_lines(
         })
         .collect();
     let step = editor.open_step(editor.current());
-    // apply bottom-up: each entry's range is still valid when it
-    // applies; record (primary?, landing, net byte delta) per entry
-    // and shift higher landings by the nets of the lower ones
+    // one batch over the pre-edit text: per operand its range, the fresh
+    // text, the landing (in pre-edit bytes) and the byte delta
+    let mut edits: Vec<Replacement> = Vec::with_capacity(operands.len());
     let mut entries: Vec<(bool, usize, isize)> = Vec::with_capacity(operands.len());
     for (operand, indent) in operands.iter().zip(indents.iter()).rev() {
         let r = operand.range;
         let first = editor.buf().line_of(r.start);
         let last = editor.buf().line_of(r.end.saturating_sub(1));
         let start = editor.buf().line_start(first);
-        let before = editor.buf().len_bytes() as isize;
-        if first == last {
+        let (end, fresh) = if first == last {
             // one line: clear content, keep the newline
-            let end = editor.buf().line_end(first);
-            editor.buf_mut().delete(Range::charwise(start, end));
-            editor.buf_mut().insert(start, indent);
+            (editor.buf().line_end(first), indent.clone())
         } else {
             // N lines collapse into one fresh line; through a last line
             // without its break, the fresh line has none either
             let end = past_line(editor.buf(), last);
             let unterminated = end == editor.buf().len_bytes()
                 && editor.buf().byte_at(end.saturating_sub(1)) != Some(b'\n');
-            editor.apply_placed(
-                vec![Replacement::new(Range::charwise(start, end), "")],
-                EditIntent::ChangeLines,
-            );
             let fresh = if unterminated {
                 indent.clone()
             } else {
                 format!("{indent}{newline}")
             };
-            editor.buf_mut().insert(start, &fresh);
-        }
-        let net = editor.buf().len_bytes() as isize - before;
+            (end, fresh)
+        };
+        let net = fresh.len() as isize - (end - start) as isize;
+        edits.push(Replacement::new(Range::charwise(start, end), fresh));
         entries.push((operand.cursor == editor.head(), start + indent.len(), net));
     }
+    edits.reverse();
+    editor.apply_placed(edits, EditIntent::ChangeLines);
     let landings: Vec<(bool, usize)> = entries
         .iter()
         .enumerate()

@@ -363,7 +363,7 @@ enum Work {
 }
 
 impl Caches {
-    pub fn set_watching(&mut self, root: &Path, watching: bool) {
+    pub(crate) fn set_watching(&mut self, root: &Path, watching: bool) {
         match self.pinned.as_mut() {
             Some((pinned, state)) if pinned.as_path() == root => {
                 if *state == watching {
@@ -480,7 +480,7 @@ impl Caches {
         }
     }
 
-    pub fn invalidate(&mut self, root: &Path, paths: &[PathBuf], rescan: bool) {
+    pub(crate) fn invalidate(&mut self, root: &Path, paths: &[PathBuf], rescan: bool) {
         for scope in self.scopes.iter_mut().filter(|s| !s.retired) {
             let Ok(folder) = scope.folder.strip_prefix(root) else {
                 continue;
