@@ -298,3 +298,57 @@ fn a_read_only_source_refuses_by_name() {
     assert!(e.message.contains("a.txt is read-only"), "{}", e.message);
     assert_eq!(text(&e, a), "alpha one\nalpha two\n");
 }
+
+/// A batch applied inside a step reaches the sources like the edits of a
+/// lease do: the empty line an insert session is about to fill is not yet
+/// a disagreement, and the source writes are one group, undone by one `u`.
+#[test]
+fn batches_in_one_step_write_one_source_group_and_defer_the_terminator_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.txt");
+    std::fs::write(&path, "one\nlast").unwrap();
+    let mut e = Editor::new_in(Buffer::from_text("scratch\n"), dir.path().to_path_buf());
+    let a = e.open_fixture(&path).unwrap();
+    e.open_picker(strop_picker::Listing::Search);
+    e.picker_items_fixture(vec![Item {
+        badge: None,
+        text: "a.txt:2".into(),
+        payload: Payload::Grep {
+            location: strop_workspace::ResourceLocation::local(path.clone()),
+            line: 2,
+            col: 1,
+            match_len: 4,
+            line_text: "last".into(),
+        },
+        facts: Default::default(),
+    }]);
+    e.feed(Key::CtrlO);
+    let view = e.current();
+    let batch = |e: &mut Editor, at: usize, text: &str| {
+        let revision = e.buf().revision();
+        e.apply(
+            view,
+            revision,
+            crate::editor::transact::ChangeSet {
+                edits: vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(at, at),
+                    text,
+                )],
+                undo_open: true,
+            },
+        )
+        .unwrap();
+    };
+    e.step(view, |e, _| {
+        let end = e.buf().len_bytes();
+        batch(e, end - 1, "\n"); // `o` on `last`: the view's own terminator moves
+        assert_eq!(text(e, a), "one\nlast\n");
+        let end = e.buf().len_bytes();
+        batch(e, end - 1, "more");
+    });
+    assert_eq!(text(&e, a), "one\nlast\nmore");
+    assert_view_is_its_sources(&e, view);
+    type_keys(&mut e, "u");
+    assert_eq!(text(&e, a), "one\nlast", "one `u` undoes the whole group");
+    assert_view_is_its_sources(&e, view);
+}
