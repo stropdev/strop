@@ -31,7 +31,14 @@ use crate::editor::{Document, Editor, Pane};
 // Visual and undo act at every cursor; the mouse; detected indentation.
 // Version 18: the tape's event is `Event`, a `Request` or a `Completion`;
 // a paste is only `Input::Paste` and a frontend notice is a closed `Notice`.
-const SEMANTIC_VERSION: u32 = 21;
+// Version 19: the configuration in the seed has six keys, not twelve (#467); found by the
+// golden tapes (#518), since the change came without a raise.
+// Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
+// frame step is the server's (#480); found by the golden tapes, which no longer replayed.
+// Version 21: the revision shape changed (#686).
+// Version 22: a picker preview read is a scheduler job; its outcome is `Completion::Ended`
+// where it was `Completion::Preview`, and the request is `fs.preview` (#499).
+const SEMANTIC_VERSION: u32 = 22;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
