@@ -1,5 +1,5 @@
 //! Filesystem proposal and mutation lifetime is independent of its originating view.
-pub mod draft;
+pub(crate) mod draft;
 mod lsp_rename;
 #[cfg(test)]
 mod lsp_rename_tests;

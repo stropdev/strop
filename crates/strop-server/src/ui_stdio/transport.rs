@@ -10,7 +10,7 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
-use strop_bridge::{codec, wirelog::WireLog, Client, Server, PROTOCOL};
+use strop_bridge::{codec, wirelog::WireLog, Bye, ByeKind, Client, Hello, Server};
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -24,28 +24,18 @@ impl Transport {
 pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     let mut input = BufReader::new(io::stdin());
     let mut output = io::stdout().lock();
-    codec::send_logged(
-        &mut output,
-        &Server::Hello {
-            protocol: PROTOCOL,
-            strop_version: env!("CARGO_PKG_VERSION").into(),
-        },
-        &log,
-    )?;
-    let reason = match codec::receive_logged(&mut input, &log)? {
-        Some(Client::Hello { protocol }) => strop_bridge::mismatch(protocol),
-        Some(Client::Bye { reason }) => return Err(invalid(reason)),
-        _ => Some("expected client Hello".into()),
+    // Each side sends its Hello first, without waiting; no capability is spoken yet (#533).
+    let local = Hello::local(&[]);
+    codec::send_logged(&mut output, &Server::Hello(local.clone()), &log)?;
+    let refusal = match codec::receive_logged(&mut input, &log)? {
+        Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer).err(),
+        Some(Client::Bye(bye)) => return Err(invalid(bye.detail)),
+        _ => Some(Bye::new(ByeKind::Failed, "expected client Hello")),
     };
-    if let Some(reason) = reason {
-        codec::send_logged(
-            &mut output,
-            &Server::Bye {
-                reason: reason.clone(),
-            },
-            &log,
-        )?;
-        return Err(invalid(reason));
+    // A side that refuses sends one Bye and stops; it does not wait for the peer's.
+    if let Some(bye) = refusal {
+        codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
+        return Err(invalid(bye.detail));
     }
     Ok(Transport(input, log))
 }
@@ -59,17 +49,17 @@ pub(super) struct AckSlot {
     owner: Thread,
 }
 impl AckSlot {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             seq: Arc::new(AtomicU64::new(0)),
             owner: seam::current(),
         }
     }
-    pub fn publish(&self, seq: u64) {
+    pub(crate) fn publish(&self, seq: u64) {
         self.seq.fetch_max(seq, Ordering::Release);
         self.owner.unpark();
     }
-    pub fn take(&self) -> Option<u64> {
+    pub(crate) fn take(&self) -> Option<u64> {
         let seq = self.seq.swap(0, Ordering::Acquire);
         (seq != 0).then_some(seq)
     }
@@ -80,7 +70,11 @@ pub(super) struct Reader {
     error: mpsc::Receiver<io::Error>,
 }
 impl Reader {
-    pub fn start(transport: Transport, input: RequestSender, clip: Clipboard) -> io::Result<Self> {
+    pub(crate) fn start(
+        transport: Transport,
+        input: RequestSender,
+        clip: Clipboard,
+    ) -> io::Result<Self> {
         let log = transport.log();
         Self::spawn(transport.0, log, input, clip)
     }
@@ -106,10 +100,10 @@ impl Reader {
             })?;
         Ok(Self { ack, error })
     }
-    pub fn take_ack(&self) -> Option<u64> {
+    pub(crate) fn take_ack(&self) -> Option<u64> {
         self.ack.take()
     }
-    pub fn error(&self) -> Option<io::Error> {
+    pub(crate) fn error(&self) -> Option<io::Error> {
         self.error.try_recv().ok()
     }
 }
@@ -145,9 +139,9 @@ fn read_loop(
                 continue;
             }
             Client::Close => break,
-            Client::Hello { .. } | Client::Bye { .. } => {
-                return Err(invalid("unexpected handshake message during session"))
-            }
+            // The client's last message: as for the end of its output.
+            Client::Bye(_) => break,
+            Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
         };
         if input.send_blocking(event).is_err() {
             break;
@@ -166,7 +160,7 @@ pub(super) struct Writer {
     done: mpsc::Receiver<io::Result<()>>,
 }
 impl Writer {
-    pub fn start(log: WireLog) -> io::Result<Self> {
+    pub(crate) fn start(log: WireLog) -> io::Result<Self> {
         Self::spawn(log, || io::stdout().lock())
     }
     /// The writer thread writes to the sink `open` makes on that thread.
@@ -201,11 +195,11 @@ impl Writer {
             done,
         })
     }
-    pub fn queue(&mut self, message: &Server) -> io::Result<()> {
+    pub(crate) fn queue(&mut self, message: &Server) -> io::Result<()> {
         self.pending.push(codec::encode_logged(message, &self.log)?);
         Ok(())
     }
-    pub fn flush(&mut self) -> io::Result<bool> {
+    pub(crate) fn flush(&mut self) -> io::Result<bool> {
         if let Ok(result) = self.done.try_recv() {
             result?;
             return Err(io::Error::other("bridge writer stopped"));
@@ -225,8 +219,8 @@ impl Writer {
             )),
         }
     }
-    pub fn finish(mut self, reason: String) -> io::Result<()> {
-        self.queue(&Server::Bye { reason })?;
+    pub(crate) fn finish(mut self, bye: Bye) -> io::Result<()> {
+        self.queue(&Server::Bye(bye))?;
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
             let left = deadline.saturating_duration_since(Instant::now());

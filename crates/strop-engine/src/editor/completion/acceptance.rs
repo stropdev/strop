@@ -23,12 +23,12 @@ pub(crate) enum AcceptanceTarget {
     },
 }
 impl AcceptanceTarget {
-    pub fn document(self) -> DocumentId {
+    pub(crate) fn document(self) -> DocumentId {
         match self {
             Self::View { document, .. } | Self::Source { document, .. } => document,
         }
     }
-    pub fn revision(self) -> BufferRevision {
+    pub(crate) fn revision(self) -> BufferRevision {
         match self {
             Self::View { revision, .. } | Self::Source { revision, .. } => revision,
         }

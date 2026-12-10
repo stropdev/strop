@@ -37,7 +37,7 @@ impl Editor {
     /// The highest-severity active record (latest wins ties). Dismissed and
     /// resolved records remain available to actions/`:explain` but are not
     /// presented as the current notice.
-    pub fn presented_feedback(&self) -> Option<&FeedbackRecord> {
+    pub(crate) fn presented_feedback(&self) -> Option<&FeedbackRecord> {
         self.feedback.presented()
     }
 

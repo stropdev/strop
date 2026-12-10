@@ -165,7 +165,7 @@ pub(crate) struct AttachState {
 }
 
 impl AttachState {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let (tx, rx) = channel();
         Self {
             enabled: false,
@@ -185,13 +185,13 @@ impl AttachState {
 
     /// Hand the completion channel to the event forwarder (TUI); the
     /// headless drains read `rx` directly.
-    pub fn take_rx(&mut self) -> Receiver<AttachRecord> {
+    pub(crate) fn take_rx(&mut self) -> Receiver<AttachRecord> {
         let (_, empty) = channel();
         std::mem::replace(&mut self.rx, empty)
     }
 
     /// A sender for one more discovery worker.
-    pub fn attach_channel(&self) -> Sender<AttachRecord> {
+    pub(crate) fn attach_channel(&self) -> Sender<AttachRecord> {
         self.tx.clone()
     }
 }

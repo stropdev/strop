@@ -99,7 +99,7 @@ impl Default for State {
     }
 }
 impl State {
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         self.entries.values().any(|entry| {
             matches!(entry.phase, Phase::Starting | Phase::Closing)
                 || entry
@@ -108,11 +108,11 @@ impl State {
                     .is_some_and(|service| service.pending())
         })
     }
-    pub fn live(&self) -> bool {
+    pub(crate) fn live(&self) -> bool {
         self.entries.values().any(|entry| entry.phase.live())
     }
     /// Live sessions, for the `:qa` notice.
-    pub fn live_count(&self) -> usize {
+    pub(crate) fn live_count(&self) -> usize {
         self.entries
             .values()
             .filter(|entry| entry.phase.live())
@@ -172,11 +172,11 @@ impl Editor {
     pub fn terminal_frame(&self, document: DocumentId) -> Option<&Arc<Frame>> {
         self.terminal_document(document)?.frame.as_ref()
     }
-    pub fn terminal_phase(&self, document: DocumentId) -> Option<&Phase> {
+    pub(crate) fn terminal_phase(&self, document: DocumentId) -> Option<&Phase> {
         let terminal = self.terminal_document(document)?;
         Some(&self.terminals.entries.get(&terminal.session)?.phase)
     }
-    pub fn terminal_launch_location(
+    pub(crate) fn terminal_launch_location(
         &self,
         document: DocumentId,
     ) -> Option<&strop_workspace::ResourceLocation> {

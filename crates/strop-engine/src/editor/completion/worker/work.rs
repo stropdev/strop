@@ -39,13 +39,13 @@ pub(in crate::editor::completion) enum PreparationOperation {
     },
 }
 impl Preparation {
-    pub fn scope(&self) -> DeliveryScope {
+    pub(crate) fn scope(&self) -> DeliveryScope {
         DeliveryScope::Preparation {
             selection: self.selection,
             work: self.work,
         }
     }
-    pub fn charged_bytes(&self) -> usize {
+    pub(crate) fn charged_bytes(&self) -> usize {
         let source = match &self.operation {
             PreparationOperation::Language { source, .. } => source.len_bytes(),
             _ => 0,
@@ -60,7 +60,7 @@ pub(super) struct DocumentationWorker {
     markdown: Option<strop_syntax::Highlighter>,
 }
 impl DocumentationWorker {
-    pub fn prepare(&mut self, work: Preparation, mailbox: &CompletionMailbox) {
+    pub(crate) fn prepare(&mut self, work: Preparation, mailbox: &CompletionMailbox) {
         let scope = work.scope();
         let cancelled = || !mailbox.owns(work.query.request, scope);
         if cancelled() {

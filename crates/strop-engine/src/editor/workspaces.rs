@@ -103,7 +103,7 @@ impl WorkspaceRegistry {
     }
 
     /// Borrowed hot-path form: no path/location allocation for labels.
-    pub fn resolve_path(
+    pub(crate) fn resolve_path(
         &self,
         filesystem: &Filesystem,
         path: &std::path::Path,
@@ -137,7 +137,7 @@ impl WorkspaceRegistry {
     /// A disconnect ends every project incarnation on that endpoint. If one
     /// counter is exhausted only that exact binding is retired; reconnect binds
     /// a fresh generational ID without disturbing sibling projects.
-    pub fn note_disconnect(&mut self, filesystem: &Filesystem) {
+    pub(crate) fn note_disconnect(&mut self, filesystem: &Filesystem) {
         let affected: Vec<_> = self
             .arena
             .iter()
@@ -178,7 +178,10 @@ impl super::Editor {
         self.workspaces.select_root(root)
     }
 
-    pub fn workspace_root_for(&self, resource: &ResourceLocation) -> Option<ResourceLocation> {
+    pub(crate) fn workspace_root_for(
+        &self,
+        resource: &ResourceLocation,
+    ) -> Option<ResourceLocation> {
         self.workspaces
             .resolve(resource)
             .map(|(_, context)| context.location())
@@ -201,7 +204,7 @@ impl super::Editor {
     /// as its scope; visiting it never re-roots the editor. Only a
     /// deliberately browsed Directory, a terminal's launch location or an
     /// unbound remote resource scopes to its own exact location.
-    pub fn current_workspace_root(&self) -> ResourceLocation {
+    pub(crate) fn current_workspace_root(&self) -> ResourceLocation {
         if let Some(launch) = self.terminal_launch_location(self.current()) {
             return self
                 .workspace_root_for(launch)

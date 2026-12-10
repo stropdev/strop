@@ -31,7 +31,11 @@ use crate::editor::{Document, Editor, Pane};
 // Visual and undo act at every cursor; the mouse; detected indentation.
 // Version 18: the tape's event is `Event`, a `Request` or a `Completion`;
 // a paste is only `Input::Paste` and a frontend notice is a closed `Notice`.
-const SEMANTIC_VERSION: u32 = 18;
+// Version 19: the configuration in the seed has six keys, not twelve (#467); found by the
+// golden tapes (#518), since the change came without a raise.
+// Version 20: the workspace manifest and its `workspace.declarations` request are gone, and the
+// frame step is the server's (#480); found by the golden tapes, which no longer replayed.
+const SEMANTIC_VERSION: u32 = 20;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -154,7 +158,10 @@ impl Seed {
 
     /// Rebuild the editor: same identities, same revisions, same history,
     /// pure `new_in` construction, the given tape installed.
-    pub fn into_editor(self, tape: std::rc::Rc<strop_trace::replay::Tape>) -> io::Result<Editor> {
+    pub(crate) fn into_editor(
+        self,
+        tape: std::rc::Rc<strop_trace::replay::Tape>,
+    ) -> io::Result<Editor> {
         self.validate_semantics()?;
         let mut slots = Vec::with_capacity(self.documents.slots.len());
         for (generation, value) in self.documents.slots {

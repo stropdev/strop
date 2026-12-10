@@ -43,7 +43,7 @@ pub fn present<W: Write, T>(
     }
     // ratatui ends the frame with the cursor shown at its position (or
     // left hidden) and flushes
-    let drawn = strop_server::frame_capture::paint(terminal, paint).map(drop);
+    let drawn = strop_server::paint(terminal, paint).map(drop);
     crossterm::queue!(terminal.backend_mut(), EndSynchronizedUpdate)?;
     terminal.backend_mut().flush()?;
     drawn

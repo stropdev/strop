@@ -147,7 +147,7 @@ impl Mode {
     }
 }
 
-pub const FLASH_FOR: Duration = Duration::from_millis(280);
+pub(crate) const FLASH_FOR: Duration = Duration::from_millis(280);
 
 pub struct Editor {
     /// Document arena (0056 AR02): frontends read through
@@ -635,7 +635,7 @@ impl Editor {
     /// The open command line's sigil (`: / ? |`) — the ONE authority;
     /// the renderer, the terminal's bar-cursor shape and dispatch all
     /// ask here (a `|sed s/a/b/` body is a pipe, not a search).
-    pub fn cmdline_sigil(&self) -> Option<char> {
+    pub(crate) fn cmdline_sigil(&self) -> Option<char> {
         self.cmdline.sigil()
     }
 

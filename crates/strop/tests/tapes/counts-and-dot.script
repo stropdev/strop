@@ -1,0 +1,5 @@
+buffer "a\nb\nc\nd\ne\nf\n"
+resize 40 10
+keys 2dd.
+keys 3x
+state

@@ -30,7 +30,7 @@ pub fn paint<B: Backend, T>(
 }
 
 /// Row runs retain every cell property without repeating the blank viewport.
-pub fn frame_observation(
+pub(crate) fn frame_observation(
     grid: &ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
 ) -> Vec<Vec<Run>> {
@@ -93,7 +93,7 @@ fn color_code(color: ratatui::style::Color) -> u32 {
 /// replay: the Frame action precedes the work requests preparation admits,
 /// matching replay's consumption order. Returns where the caret goes; a
 /// tape failure is an error of the step.
-pub fn observe_frame(
+pub(crate) fn observe_frame(
     editor: &mut Editor,
     painter: &mut strop_view::Painter,
     frame: &mut Frame,
@@ -197,5 +197,45 @@ mod tests {
             }
         }
         assert!(crate::replay::replay_nodes(changed).is_err());
+    }
+
+    use ratatui::buffer::Buffer;
+    use ratatui::layout::Rect;
+    use ratatui::style::{Color, Modifier, Style};
+
+    /// TAPE-6: the observation of a fixed grid is these bytes. A change here is a change to
+    /// every recorded frame check, so it comes with a semantic version bump and new goldens
+    /// (docs/specs/tape.md, "The version rule").
+    #[test]
+    fn the_observation_of_a_fixed_grid_is_pinned_byte_for_byte() {
+        let area = Rect::new(0, 0, 8, 3);
+        let mut grid = Buffer::empty(area);
+        grid.set_string(
+            0,
+            0,
+            "ab",
+            Style::default().fg(Color::Red).bg(Color::Indexed(7)),
+        );
+        grid.set_string(
+            2,
+            0,
+            "cd",
+            Style::default()
+                .fg(Color::Rgb(1, 2, 3))
+                .underline_color(Color::LightCyan)
+                .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+        );
+        grid.set_string(
+            0,
+            1,
+            "界e\u{301}",
+            Style::default().add_modifier(Modifier::ITALIC),
+        );
+        grid[(7, 1)].set_skip(true);
+        let observed = serde_json::to_string(&frame_observation(&grid, area)).unwrap();
+        assert_eq!(
+            observed,
+            "[[[1,\"a\",2,263,0,0,false],[1,\"b\",2,263,0,0,false],[1,\"c\",16843267,0,15,9,false],[1,\"d\",16843267,0,15,9,false],[4,\" \",0,0,0,0,false]],[[1,\"界\",0,0,0,4,false],[1,\" \",0,0,0,0,false],[1,\"e\u{301}\",0,0,0,4,false],[4,\" \",0,0,0,0,false],[1,\" \",0,0,0,0,true]],[[8,\" \",0,0,0,0,false]]]"
+        );
     }
 }

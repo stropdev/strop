@@ -1,7 +1,7 @@
 //! Editing-behavior contract tests (0003 §5, 0006 tier 1): state
 //! assertions drive the real Editor — no terminal, no timing.
 
-pub use super::*;
+pub(crate) use super::*;
 
 mod alignment_tests;
 mod decline_tests;

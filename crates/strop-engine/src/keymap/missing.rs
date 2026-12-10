@@ -42,7 +42,7 @@ const fn missing(place: Where, keys: &'static [&'static str], what: &'static str
     Missing { place, keys, what }
 }
 
-pub const MISSING: &[Missing] = &[
+pub(crate) const MISSING: &[Missing] = &[
     missing(
         Where::Normal,
         &["zfj", "zo", "zc", "za", "zR", "zM", "zj", "zk", "zd"],
@@ -151,7 +151,7 @@ const fn reassigned(
     }
 }
 
-pub const REASSIGNED: &[Reassigned] = &[
+pub(crate) const REASSIGNED: &[Reassigned] = &[
     reassigned(Where::Normal, "space", "move right", "the leader"),
     reassigned(
         Where::Normal,
@@ -211,13 +211,13 @@ pub const REASSIGNED: &[Reassigned] = &[
 
 /// A key that keeps its Neovim meaning and does one more thing, or a
 /// default that differs. Listed so "a difference is a bug" stays true.
-pub struct Difference {
+pub(crate) struct Difference {
     pub keys: &'static str,
     pub neovim: &'static str,
     pub strop: &'static str,
 }
 
-pub const DIFFERENCES: &[Difference] = &[
+pub(crate) const DIFFERENCES: &[Difference] = &[
     Difference {
         keys: "y",
         neovim: "yanks into the unnamed register only",
@@ -234,7 +234,7 @@ pub const DIFFERENCES: &[Difference] = &[
 /// on Rust's regex engine for speed (#320); this list is the whole of the
 /// exception to fidelity (AGENTS.md doctrine 1), and the grammar crate's
 /// corpus and differential pin each row.
-pub struct PatternDivergence {
+pub(crate) struct PatternDivergence {
     /// What is typed, in pattern syntax.
     pub pattern: &'static str,
     pub neovim: &'static str,
@@ -253,7 +253,7 @@ const fn pattern(
     }
 }
 
-pub const PATTERNS: &[PatternDivergence] = &[
+pub(crate) const PATTERNS: &[PatternDivergence] = &[
     pattern(
         "\\1 … \\9",
         "matches the text the group matched (a back-reference)",

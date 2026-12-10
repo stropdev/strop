@@ -18,13 +18,13 @@ pub(super) enum Invocation {
     ManualLanguage,
 }
 impl Invocation {
-    pub fn manual(self) -> bool {
+    pub(crate) fn manual(self) -> bool {
         self != Self::Automatic
     }
-    pub fn words(self) -> bool {
+    pub(crate) fn words(self) -> bool {
         self != Self::ManualLanguage
     }
-    pub fn language(self) -> bool {
+    pub(crate) fn language(self) -> bool {
         self != Self::ManualWords
     }
 }
@@ -84,7 +84,7 @@ pub(super) struct SourceBinding {
     identity: SourceIdentity,
 }
 impl SourceBinding {
-    pub fn matches(&self, editor: &Editor) -> bool {
+    pub(crate) fn matches(&self, editor: &Editor) -> bool {
         editor
             .docs
             .get(self.document)
@@ -113,7 +113,7 @@ pub(super) struct LanguageContext {
     target: strop_workspace::Filesystem,
 }
 impl LanguageContext {
-    pub fn capture(
+    pub(crate) fn capture(
         binding: &crate::editor::lsp::state::Binding,
         previous: Option<&Arc<Self>>,
     ) -> Result<Arc<Self>, ContextRefusal> {
@@ -144,7 +144,7 @@ impl LanguageContext {
             && self.target == binding.target
     }
 
-    pub fn owns(
+    pub(crate) fn owns(
         &self,
         editor: &Editor,
         context: &CompletionContext,
@@ -229,10 +229,10 @@ pub(super) struct CompletionContext {
 }
 
 impl CompletionContext {
-    pub fn primary(&self) -> Option<&CompletionTarget> {
+    pub(crate) fn primary(&self) -> Option<&CompletionTarget> {
         self.targets.first()
     }
-    pub fn primary_binding(&self) -> Option<&SourceBinding> {
+    pub(crate) fn primary_binding(&self) -> Option<&SourceBinding> {
         let source = self.primary()?.source;
         self.scope
             .sources
@@ -240,7 +240,7 @@ impl CompletionContext {
             .find(|binding| binding.document == source)
     }
 
-    pub fn still_owns(&self, editor: &Editor, settings_generation: u64) -> bool {
+    pub(crate) fn still_owns(&self, editor: &Editor, settings_generation: u64) -> bool {
         if self.targets.is_empty()
             || self.targets.len() > MAX_COMPLETION_SELECTIONS
             || self.scope.sources.is_empty()

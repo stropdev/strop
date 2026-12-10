@@ -7,7 +7,7 @@ use std::{
     sync::mpsc,
     thread,
 };
-use strop_bridge::{Client, ClipboardError, Frame, PROTOCOL, Server, codec};
+use strop_bridge::{ByeKind, Client, ClipboardError, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
@@ -102,9 +102,14 @@ fn drive(
                     let _ = events.send_blocking(Update::ClipboardRead(id));
                 }
                 Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
-                Some(Server::Bye { reason }) if reason == "editor quit" => return Ok(()),
-                Some(Server::Bye { reason }) => return Err(reason),
-                Some(Server::Hello { .. }) => return Err("unexpected second Hello".into()),
+                // The kind decides, never the detail (BRIDGE-11).
+                Some(Server::Bye(bye)) => {
+                    return match bye.kind {
+                        ByeKind::Quit | ByeKind::Detached => Ok(()),
+                        ByeKind::Mismatch | ByeKind::Failed => Err(bye.detail),
+                    };
+                }
+                Some(Server::Hello(_)) => return Err("unexpected second Hello".into()),
                 None => return Err("WSL exited without Bye".into()),
             }
         }
@@ -113,25 +118,19 @@ fn drive(
 #[cfg(test)]
 mod tests;
 fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
-    codec::send(w, &Client::Hello { protocol: PROTOCOL }).map_err(|e| e.to_string())?;
+    // No capability is spoken yet (#533).
+    let local = Hello::local(&[]);
+    codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
-        Some(Server::Hello { protocol, .. }) => {
-            if let Some(reason) = strop_bridge::mismatch(protocol) {
-                codec::send(
-                    w,
-                    &Client::Bye {
-                        reason: reason.clone(),
-                    },
-                )
-                .map_err(|e| e.to_string())?;
-                Err(format!(
-                    "{reason}; run install.sh inside WSL to update strop"
-                ))
-            } else {
-                Ok(())
+        Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
+            Ok(_) => Ok(()),
+            Err(bye) => {
+                // One Bye, then stop: the peer's own is not waited for.
+                codec::send(w, &Client::Bye(bye.clone())).map_err(|e| e.to_string())?;
+                Err(bye.detail)
             }
-        }
-        Some(Server::Bye { reason }) => Err(reason),
+        },
+        Some(Server::Bye(bye)) => Err(bye.detail),
         _ => Err("expected strop Hello; check the strop path in gui.toml".into()),
     }
 }
