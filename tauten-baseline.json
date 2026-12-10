@@ -9310,7 +9310,7 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/picker/preview.rs",
       "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
+      "message": "indexing may panic",
       "count": 1
     },
     {
