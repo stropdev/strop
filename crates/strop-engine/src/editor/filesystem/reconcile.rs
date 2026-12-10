@@ -305,7 +305,7 @@ impl Editor {
         for path in previews {
             self.previews.remove(&path);
             if let Some(worker::Load::Running(ticket)) = self.preview_loads.remove(&path) {
-                if let Some(handle) = self.worker_handles.remove(&ticket.request) {
+                if let Some(handle) = self.scheduler.handles.remove(&ticket.request) {
                     handle.cancel(worker::CancelReason::Superseded);
                 }
             }

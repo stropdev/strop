@@ -182,7 +182,7 @@ impl Editor {
             trace::services::rejected("preview", "preview request superseded");
             return;
         }
-        self.worker_handles.remove(&result.ticket.request);
+        self.scheduler.handles.remove(&result.ticket.request);
         self.preview_loads.remove(&path);
         if !self
             .picker

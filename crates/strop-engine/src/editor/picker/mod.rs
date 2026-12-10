@@ -243,7 +243,7 @@ impl Editor {
         }
         self.cancel_cmdline();
         self.close_picker();
-        let id = match self.worker_ids.allocate() {
+        let id = match self.scheduler.ids.allocate() {
             Ok(id) => id,
             Err(error) => {
                 self.message = error.message;
@@ -396,7 +396,7 @@ impl Editor {
             _ => true,
         });
         for request in cancelled {
-            if let Some(handle) = self.worker_handles.remove(&request) {
+            if let Some(handle) = self.scheduler.handles.remove(&request) {
                 handle.cancel(CancelReason::OwnerClosed);
             }
         }

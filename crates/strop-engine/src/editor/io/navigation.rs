@@ -43,7 +43,7 @@ impl Editor {
             return false;
         };
         self.io.open.remove(&request);
-        if let Some(handle) = self.worker_handles.remove(&request) {
+        if let Some(handle) = self.scheduler.handles.remove(&request) {
             handle.cancel(reason);
         }
         true

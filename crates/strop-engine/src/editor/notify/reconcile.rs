@@ -354,7 +354,7 @@ impl Editor {
             baseline: document_ref.buf.disk_stamp(),
             path,
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -380,7 +380,7 @@ impl Editor {
             },
             move |cancel| reload_run(&local, &path, &cancel),
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// Guarded publication (PUBLICATION): only a reload whose document,
@@ -394,7 +394,7 @@ impl Editor {
             return;
         }
         self.notify.reloads.remove(&request);
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         self.notify.reloading.remove(&key.document);
         let reobserve = self.notify.reload_again.remove(&key.document);
