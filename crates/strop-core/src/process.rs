@@ -251,4 +251,35 @@ mod tests {
         assert!(successful);
         assert_eq!(output, b"CLEANED");
     }
+
+    /// The group keeps the lease it was spawned with for as long as the process
+    /// is owned: the helper sees no EOF until the owner revokes it. A spawn that
+    /// dropped the lease would end the helper's lease at once.
+    #[test]
+    fn the_spawned_group_holds_its_lease_until_it_is_revoked() {
+        let (token, _handle) = CancelToken::standalone();
+        let (lease, helper_side) = UnixStream::pair().unwrap();
+        helper_side.set_nonblocking(true).unwrap();
+        let mut command = Command::new("/bin/sh");
+        command
+            .args(["-c", "exit 0"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut process = OwnedProcess::spawn_leased(&mut command, &token, lease).unwrap();
+        let mut byte = [0u8; 1];
+        let held = (&helper_side).read(&mut byte);
+        assert_eq!(
+            held.unwrap_err().kind(),
+            io::ErrorKind::WouldBlock,
+            "the owned process still holds the lease"
+        );
+        process.terminate().unwrap();
+        helper_side.set_nonblocking(false).unwrap();
+        assert_eq!(
+            (&helper_side).read(&mut byte).unwrap(),
+            0,
+            "revoking ends the lease"
+        );
+        process.wait().unwrap();
+    }
 }
