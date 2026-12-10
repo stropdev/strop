@@ -73,6 +73,10 @@ impl EditorWindow {
             Ok(Some(reply)) => {
                 self.send(reply, cx);
                 if frame {
+                    if let Some(title) = &self.grid.borrow().facts.title {
+                        let dirty = if title.dirty { " ●" } else { "" };
+                        w.set_window_title(&format!("{}{dirty} — strop", title.name));
+                    }
                     self.blink = true;
                     cx.notify()
                 }
@@ -84,9 +88,19 @@ impl EditorWindow {
                 }
             }
             Err(e) => {
+                // A frame that fails its checks ends the session with the client's last
+                // message, a `Bye(Failed)`; any other failure just closes (bridge spec).
+                let last = if frame {
+                    Client::Bye(strop_bridge::Bye::new(
+                        strop_bridge::ByeKind::Failed,
+                        e.clone(),
+                    ))
+                } else {
+                    Client::Close
+                };
                 self.fatal = Some(e);
                 if let Some(tx) = self.tx.take() {
-                    let _ = tx.send(Client::Close);
+                    let _ = tx.send(last);
                 }
                 cx.notify();
             }

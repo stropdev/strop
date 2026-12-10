@@ -46,6 +46,15 @@ fn last_component(label: &str) -> &str {
         .unwrap_or(label)
 }
 
+/// The name of the current tab's document and whether the tab has unsaved changes: the window's
+/// title (#533), from the same entry the tab line shows.
+pub fn window_title(editor: &Editor) -> (String, bool) {
+    let line = tab_line(editor);
+    line.tabs
+        .get(line.current)
+        .map_or_else(Default::default, |tab| (tab.name.clone(), tab.unsaved))
+}
+
 fn tab_line(editor: &Editor) -> TabLine {
     let count = tabs::count(editor);
     let tabs = (0..count)
