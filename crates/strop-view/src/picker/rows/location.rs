@@ -69,7 +69,7 @@ pub(super) fn location_row(
     let place_room = if source.is_empty() {
         budget
     } else {
-        budget * 2 / 3
+        budget.saturating_mul(2).checked_div(3).unwrap_or(0)
     }
     .saturating_sub(clip::width(&number))
     .max(PLACE_FLOOR);
@@ -94,12 +94,15 @@ pub(super) fn location_row(
     }
     spans.push(plain(number.clone(), Style::default().fg(t.secondary)));
     if !source.is_empty() {
-        let used = place.width() + clip::width(&number) + 2;
+        let used = place
+            .width()
+            .saturating_add(clip::width(&number))
+            .saturating_add(2);
         let shown = clip::clip_end(source, budget.saturating_sub(used));
         let source_at = (item.text.chars().count()).saturating_sub(source.chars().count());
         let source_cols: Vec<u32> = match_cols
             .iter()
-            .filter_map(|column| column.checked_sub(source_at as u32))
+            .filter_map(|column| column.checked_sub(u32::try_from(source_at).unwrap_or(u32::MAX)))
             .collect();
         spans.push(plain("  ", Style::default()));
         spans.extend(emphasis(

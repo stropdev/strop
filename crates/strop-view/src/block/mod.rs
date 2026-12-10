@@ -58,7 +58,7 @@ impl Painted<'_> {
 
     /// A heading laid across the gutter and the text column.
     pub(crate) fn heading(t: &Tokens, heading: &heading::Heading<'_>, text_cells: usize) -> Self {
-        let drawn = heading.draw(t, heading.gutter + text_cells);
+        let drawn = heading.draw(t, heading.gutter.saturating_add(text_cells));
         Self {
             gutter: gutter::Cells::Spans(drawn.gutter),
             text: drawn.text,
@@ -112,12 +112,14 @@ pub(crate) fn fact_row(
     cells: usize,
 ) -> Vec<Span<'static>> {
     let fact_cells = heading::spans_width(&fact);
-    if fact.is_empty() || cells < fact_cells + 2 + LEAD_FLOOR {
+    if fact.is_empty() || cells < fact_cells.saturating_add(2).saturating_add(LEAD_FLOOR) {
         return heading::clip_spans(lead, cells);
     }
-    let mut spans = heading::clip_spans(lead, cells - fact_cells - 2);
+    let mut spans = heading::clip_spans(lead, cells.saturating_sub(fact_cells).saturating_sub(2));
     let used = heading::spans_width(&spans);
-    spans.push(Span::raw(" ".repeat(cells - fact_cells - used)));
+    spans.push(Span::raw(
+        " ".repeat(cells.saturating_sub(fact_cells).saturating_sub(used)),
+    ));
     spans.extend(fact);
     spans
 }
