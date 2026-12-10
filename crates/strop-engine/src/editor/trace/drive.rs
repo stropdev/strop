@@ -70,7 +70,6 @@ impl Editor {
                 self.resolution.enabled = true;
                 let startup_message = self.message.clone();
                 self.recovery_read_prior();
-                self.reload_workspace_manifest();
                 if let Some(open) = open {
                     self.lsp_start_services();
                     self.request_target(open.target, open.intent);
