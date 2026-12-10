@@ -214,7 +214,7 @@ impl Twin {
 
 #[test]
 fn edits_through_a_collection_and_edits_to_its_sources_converge() {
-    for seed in 1..=6u64 {
+    for seed in 1..=24u64 {
         let mut twin = twin(seed);
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         twin.check(0, seed);
