@@ -3143,7 +3143,7 @@
       "file": "crates/strop-engine/src/editor/filesystem/draft/geometry.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 13
+      "count": 12
     },
     {
       "id": "TAU-N001",
@@ -3167,7 +3167,7 @@
       "file": "crates/strop-engine/src/editor/filesystem/draft/registers.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
+      "count": 2
     },
     {
       "id": "TAU-N001",
