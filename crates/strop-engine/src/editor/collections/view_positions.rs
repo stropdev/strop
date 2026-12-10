@@ -57,28 +57,28 @@ impl Editor {
         };
         // Pane viewports are line numbers. Read each pane's own top against
         // the old rope, including panes whose tab is currently parked.
-        let old_text = doc.buf.snapshot();
-        let old_last = doc.buf.last_content_line();
-        if let Err(error) = doc.buf.system_edit().replace_all(&text) {
+        let old_text = doc.buf().snapshot();
+        let old_last = doc.buf().last_content_line();
+        if let Err(error) = doc.text_mut().system_edit().replace_all(&text) {
             self.invalidate_collection_projection(document, error);
             return;
         }
-        self.analysis.edits(document, doc.buf.changes());
+        self.analysis.edits(document, doc.buf().changes());
         if let Err(error) = self.completion.edits(
             &self.tape,
             document,
-            doc.buf.revision(),
-            doc.buf.text(),
-            doc.buf.changes(),
+            doc.buf().revision(),
+            doc.buf().text(),
+            doc.buf().changes(),
         ) {
             self.message = error;
         }
-        doc.buf.clear_changes();
-        doc.buf.mark_clean();
-        collection.revision = doc.buf.revision();
+        doc.text_mut().clear_changes();
+        doc.text_mut().mark_clean();
+        collection.revision = doc.buf().revision();
         collection.mapped = collection.revision;
-        let title_end = doc.buf.line_start(1);
-        let text = doc.buf.snapshot();
+        let title_end = doc.buf().line_start(1);
+        let text = doc.buf().snapshot();
         let map = |position| {
             let byte = previous
                 .map(position, &next, title_end)

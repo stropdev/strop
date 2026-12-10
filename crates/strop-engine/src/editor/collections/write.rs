@@ -168,9 +168,9 @@ impl Editor {
             let mut source = self.doc_mut(write.source);
             let range = Range::charwise(write.start, write.end);
             if write.terminate {
-                source.buf.edit().replace(range, &terminated(text))
+                source.text_mut().edit().replace(range, &terminated(text))
             } else {
-                source.buf.edit().replace(range, text)
+                source.text_mut().edit().replace(range, text)
             }
         };
         self.collection_writing(document, false);

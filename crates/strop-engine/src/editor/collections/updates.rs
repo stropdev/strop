@@ -182,7 +182,7 @@ impl Editor {
             let mut failure = None;
             for edit in update.edits.into_iter().rev() {
                 if let Err(error) = document
-                    .buf
+                    .text_mut()
                     .system_edit()
                     .replace(edit.replacement.range, &edit.replacement.text)
                 {
@@ -194,10 +194,10 @@ impl Editor {
                 self.invalidate_collection_projection(id, error);
                 continue;
             }
-            let changes = document.buf.changes().to_vec();
+            let changes = document.buf().changes().to_vec();
             if let Some(collection) = self.collections.get_mut(&id) {
                 collection.map_view_changes(&changes);
-                collection.revision = document.buf.revision();
+                collection.revision = document.buf().revision();
                 collection.mapped = collection.revision;
             }
             self.sync_document(id, true, &EditIntent::Plain);
