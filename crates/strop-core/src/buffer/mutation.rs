@@ -278,10 +278,9 @@ impl Buffer {
             });
         }
         let replacements = self.admitted_batch(replacements)?;
-        self.epoch
-            .checked_add(
-                u64::try_from(replacements.len()).map_err(|_| EditError::RevisionExhausted)?,
-            )
+        u64::try_from(replacements.len())
+            .ok()
+            .and_then(|count| self.epoch.checked_add(count))
             .ok_or(EditError::RevisionExhausted)?;
         for replacement in replacements.into_iter().rev() {
             self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::System);
