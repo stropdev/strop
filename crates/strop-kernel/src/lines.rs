@@ -367,4 +367,38 @@ mod tests {
         assert_eq!(sign_row(0, 0), 0);
         assert_eq!(sign_row(5, 0), 0);
     }
+
+    #[test]
+    fn a_region_that_fills_the_last_bytes_of_usize_is_coherent() {
+        let top = usize::MAX;
+        assert!(coherent(&[region(top - 3, 3, top - 3, 3)]));
+        assert!(coherent(&[region(top - 3, 3, top - 3, 0)]));
+        assert!(coherent(&[region(top - 3, 0, top - 3, 3)]));
+        assert!(!coherent(&[region(top - 3, 4, top - 3, 0)]));
+        assert!(!coherent(&[region(top - 3, 0, top - 3, 4)]));
+    }
+
+    #[test]
+    fn the_last_line_of_usize_still_maps() {
+        assert_eq!(old_line(usize::MAX, &[]), Some(usize::MAX));
+        assert_eq!(new_line(usize::MAX, &[]), Some(usize::MAX));
+        // a deletion before it moves it back, so the old side overflows
+        assert_eq!(old_line(usize::MAX, &[region(0, 10, 0, 0)]), None);
+        assert_eq!(new_line(usize::MAX, &[region(0, 0, 0, 10)]), None);
+    }
+
+    #[test]
+    fn an_old_span_stops_at_an_added_line_it_starts_on() {
+        assert_eq!(old_span(5, 5, &[region(5, 0, 5, 1)]), None);
+        assert_eq!(old_span(4, 5, &[region(5, 0, 5, 1)]), None);
+        assert_eq!(old_span(4, 4, &[region(5, 0, 5, 1)]), Some((4, 4)));
+        assert_eq!(
+            old_span(usize::MAX, usize::MAX, &[]),
+            Some((usize::MAX, usize::MAX))
+        );
+        assert_eq!(
+            old_span(usize::MAX, usize::MAX, &[region(0, 10, 0, 0)]),
+            None
+        );
+    }
 }

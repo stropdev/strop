@@ -1,7 +1,7 @@
 #!/bin/sh
 # Local Linux/WSL release entrypoint (plans/0079, plans/0086 §8).
 # qualify: every blocking gate on the exact clean source, including the
-# GitHub ci run for HEAD and the local-only Lean proofs gate.
+# GitHub ci run for HEAD, the local-only Lean proofs gate and the mutation lane.
 # package: builds into a fresh directory and gives it its qualified name
 # only after the extracted bytes pass the gates. Promotion never rebuilds.
 set -eu
@@ -95,6 +95,8 @@ qualify() {
     sh tests/install.sh
     docker compose run --build --rm test
     docker compose run --build --rm proofs
+    # Interim mutation lane (#527): kernel and bridge, tauten's dev image.
+    docker compose run --build --rm mutants
     clean_source
 }
 

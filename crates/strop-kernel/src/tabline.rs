@@ -166,4 +166,140 @@ mod tests {
         let alone = super::fit(&labels, 4, 1);
         assert_eq!((alone.first, alone.end), (4, 5));
     }
+
+    fn row(labels: &[Label], current: usize, columns: usize) -> Fit {
+        fit(labels, current, columns)
+    }
+
+    /// The whole row is the first candidate that fits: names are cut one cell
+    /// at a time from 24 down to 6, then names drop off the other tabs.
+    #[test]
+    fn names_are_cut_one_cell_at_a_time_before_they_drop() {
+        let labels = [Label { base: 3, name: 40 }; 3];
+        // whole names: 3 * (3 + 1 + 40)
+        assert_eq!(row(&labels, 1, 132).cap, usize::MAX);
+        for columns in 30..132 {
+            let fit = row(&labels, 1, columns);
+            let cap = (columns / 3 - 4).min(24);
+            assert_eq!(
+                (fit.first, fit.end, fit.cap, fit.short),
+                (0, 3, cap, false),
+                "{columns}"
+            );
+        }
+        // below that the other tabs lose their names; the current keeps its
+        // name at the longest cap that fits: 6 + 4 + cap
+        for columns in 16..30 {
+            let fit = row(&labels, 1, columns);
+            let cap = columns - 10;
+            assert_eq!(
+                (fit.first, fit.end, fit.cap, fit.short),
+                (0, 3, cap, true),
+                "{columns}"
+            );
+        }
+    }
+
+    /// A row too narrow for every tab shows the current one and as many of
+    /// its neighbours as fit, right before left, never an empty row.
+    #[test]
+    fn a_run_around_the_current_tab_is_as_wide_as_it_fits() {
+        // short labels: the current one is 3 + 1 + 6 cells, each other one 3,
+        // and an arrow cell on each side that has more tabs beyond
+        let labels = [Label { base: 3, name: 40 }; 8];
+        for current in 0..8 {
+            for columns in 0..31 {
+                let fit = row(&labels, current, columns);
+                assert!(fit.first <= current && current < fit.end && fit.end <= 8);
+                assert!(fit.short && fit.cap == 6);
+                let cells = |first, end| cells(&labels, current, run(first, end));
+                if (fit.first, fit.end) != (current, current + 1) {
+                    assert!(cells(fit.first, fit.end) <= columns, "{current} {columns}");
+                }
+                if fit.end < 8 {
+                    assert!(
+                        cells(fit.first, fit.end + 1) > columns,
+                        "{current} {columns}"
+                    );
+                }
+                if fit.first > 0 {
+                    assert!(
+                        cells(fit.first - 1, fit.end) > columns,
+                        "{current} {columns}"
+                    );
+                }
+            }
+        }
+        // exact shapes: the current label is 10 cells, each other one 3,
+        // and an arrow is one
+        let at = |current, columns| {
+            let fit = row(&labels, current, columns);
+            (fit.first, fit.end)
+        };
+        assert_eq!(at(0, 17), (0, 3));
+        assert_eq!(at(0, 16), (0, 2));
+        assert_eq!(at(0, 13), (0, 1));
+        assert_eq!(at(7, 17), (5, 8));
+        assert_eq!(at(3, 19), (2, 5));
+        assert_eq!(at(3, 22), (2, 6));
+        assert_eq!(at(3, 5), (3, 4));
+        assert_eq!(at(3, 0), (3, 4));
+    }
+
+    #[test]
+    fn the_cells_of_a_row_count_what_it_shows() {
+        let labels = [Label { base: 3, name: 10 }; 4];
+        let all = Fit {
+            first: 0,
+            end: 4,
+            cap: usize::MAX,
+            short: false,
+        };
+        assert_eq!(cells(&labels, 0, all), 4 * (3 + 1 + 10));
+        let cut = Fit { cap: 6, ..all };
+        assert_eq!(cells(&labels, 0, cut), 4 * (3 + 1 + 6));
+        let short = Fit { short: true, ..all };
+        assert_eq!(cells(&labels, 2, short), 3 * 3 + (3 + 1 + 10));
+        // an arrow cell marks tabs hidden on either side
+        let middle = Fit {
+            first: 1,
+            end: 3,
+            ..all
+        };
+        assert_eq!(cells(&labels, 0, middle), 2 * 14 + 2);
+        let head = Fit {
+            first: 0,
+            end: 3,
+            ..all
+        };
+        assert_eq!(cells(&labels, 0, head), 3 * 14 + 1);
+        let tail = Fit {
+            first: 1,
+            end: 4,
+            ..all
+        };
+        assert_eq!(cells(&labels, 0, tail), 3 * 14 + 1);
+        // a row never counts labels the list does not have
+        let past = Fit { end: 9, ..all };
+        assert_eq!(cells(&labels, 0, past), 4 * 14);
+        let empty = Fit {
+            first: 2,
+            end: 2,
+            ..all
+        };
+        assert_eq!(cells(&labels, 0, empty), 2);
+    }
+
+    #[test]
+    fn a_candidate_row_is_whole_then_cut_then_short() {
+        let caps = |t| candidate(5, t).cap;
+        assert_eq!(caps(0), usize::MAX);
+        assert_eq!(caps(1), 24);
+        assert_eq!(caps(19), 6);
+        assert_eq!(caps(20), usize::MAX);
+        assert_eq!(caps(21), 24);
+        assert_eq!(caps(39), 6);
+        assert!(!candidate(5, 19).short && candidate(5, 20).short);
+        assert_eq!((candidate(5, 3).first, candidate(5, 3).end), (0, 5));
+    }
 }

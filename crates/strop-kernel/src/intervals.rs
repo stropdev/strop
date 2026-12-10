@@ -226,4 +226,63 @@ mod tests {
         clip(&[(0, 2), (3, 8), (9, 12)], 4, 10, &mut out);
         assert_eq!(out, vec![(4, 8, 1), (9, 10, 2)]);
     }
+
+    #[test]
+    fn a_fragment_that_would_be_empty_is_not_emitted() {
+        let mut out = Vec::new();
+        // a range starting at the edit has nothing before it
+        project(&[(4, 9)], 4, 6, 6, &mut out);
+        assert_eq!(out, vec![(6, 9, 0)]);
+        out.clear();
+        // a range ending at the edit's end has nothing after it
+        project(&[(1, 6)], 4, 6, 8, &mut out);
+        assert_eq!(out, vec![(1, 4, 0)]);
+    }
+
+    #[test]
+    fn a_window_takes_in_the_interval_that_touches_its_end() {
+        let mut out = Vec::new();
+        cover(&[(10, 12)], 6, 10, &mut out);
+        assert_eq!(out, vec![(6, 12)]);
+        out.clear();
+        cover(&[(11, 12)], 6, 10, &mut out);
+        assert_eq!(out, vec![(6, 10), (11, 12)]);
+    }
+
+    #[test]
+    fn uncovering_keeps_no_empty_part() {
+        let mut out = Vec::new();
+        uncover(&[(2, 6)], 2, 4, &mut out);
+        assert_eq!(out, vec![(4, 6, 0)]);
+        out.clear();
+        uncover(&[(2, 6)], 4, 6, &mut out);
+        assert_eq!(out, vec![(2, 4, 0)]);
+    }
+
+    #[test]
+    fn replacing_a_window_numbers_fresh_spans_after_the_old_ones() {
+        let mut out = Vec::new();
+        replace_window(
+            &[(0, 3), (3, 6), (9, 12)],
+            3,
+            9,
+            &[(4, 5), (7, 8)],
+            &mut out,
+        );
+        assert_eq!(out, vec![(0, 3, 0), (4, 5, 3), (7, 8, 4), (9, 12, 2)]);
+    }
+
+    #[test]
+    fn a_span_ending_at_the_window_end_leaves_nothing_above() {
+        let mut out = Vec::new();
+        replace_window(&[(4, 9)], 6, 9, &[], &mut out);
+        assert_eq!(out, vec![(4, 6, 0)]);
+    }
+
+    #[test]
+    fn clipping_keeps_no_span_that_only_touches_the_window() {
+        let mut out = Vec::new();
+        clip(&[(0, 4), (10, 14)], 4, 10, &mut out);
+        assert_eq!(out, vec![]);
+    }
 }

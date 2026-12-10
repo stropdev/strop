@@ -225,4 +225,47 @@ mod tests {
         assert_eq!(innermost(&pairs, 6, 5, false), None);
         assert_eq!(innermost(&[], 0, 0, false), None);
     }
+
+    #[test]
+    fn merging_reads_only_what_both_slices_hold() {
+        let sorted = [(0, 2), (2, 4), (3, 6)];
+        // an output longer than the input is not read past the input
+        let mut out = [(9, 9); 5];
+        assert_eq!(merge(&sorted, 2, &mut out), (2, 1));
+        assert_eq!(&out[..2], &[(0, 2), (2, 6)]);
+        assert_eq!(&out[2..], &[(9, 9); 3]);
+        // an output shorter than the input stops the merge there
+        let mut out = [(9, 9); 2];
+        assert_eq!(merge(&sorted, 0, &mut out), (2, 0));
+        assert_eq!(out, [(0, 2), (2, 4)]);
+    }
+
+    #[test]
+    fn offsets_read_only_what_both_slices_hold() {
+        let edits = [(0, 2, 5), (4, 4, 1), (8, 9, 0)];
+        let mut out = [99; 5];
+        offsets(&edits, &mut out);
+        assert_eq!(out, [0, 7, 12, 99, 99]);
+        let mut out = [99; 2];
+        offsets(&edits, &mut out);
+        assert_eq!(out, [0, 7]);
+    }
+
+    #[test]
+    fn a_strict_search_needs_a_range_longer_on_one_side() {
+        // the range starts at the span's start, ends past its end
+        assert_eq!(innermost(&[(4, 9)], 4, 8, true), Some(0));
+        // the range starts before the span's start, ends at its end
+        assert_eq!(innermost(&[(2, 8)], 4, 8, true), Some(0));
+        // exactly the span is not strictly longer
+        assert_eq!(innermost(&[(4, 8)], 4, 8, true), None);
+        assert_eq!(innermost(&[(4, 8)], 4, 8, false), Some(0));
+        // a range starting at the span's start holds it
+        assert_eq!(innermost(&[(4, 6)], 4, 6, false), Some(0));
+        assert_eq!(innermost(&[(5, 9)], 4, 8, false), None);
+        // an empty span is held by the range around it, not by a span start
+        assert_eq!(innermost(&[(2, 8), (4, 5)], 4, 4, false), Some(1));
+        assert_eq!(innermost(&[(2, 8)], 5, 5, true), Some(0));
+        assert_eq!(innermost(&[(2, 8)], 5, 4, false), None);
+    }
 }

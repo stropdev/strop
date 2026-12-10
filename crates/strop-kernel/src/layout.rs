@@ -160,4 +160,22 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn side_by_side_windows_need_their_cells_and_gaps() {
+        assert_eq!(minimum(0, 5, 2), 0);
+        assert_eq!(minimum(1, 5, 2), 5);
+        assert_eq!(minimum(3, 5, 2), 19);
+        assert_eq!(minimum(4, 2, 0), 8);
+    }
+
+    #[test]
+    fn children_past_the_output_are_not_placed() {
+        let mut out = [Span { at: 7, len: 7 }; 2];
+        tile(30, 1, 1, &[1, 1, 1], &mut out);
+        assert_eq!(out, [Span { at: 0, len: 9 }, Span { at: 10, len: 9 }]);
+        let mut out = [Span { at: 7, len: 7 }; 5];
+        tile(30, 1, 1, &[1, 1, 1], &mut out);
+        assert_eq!(out[3], Span { at: 7, len: 7 });
+    }
 }
