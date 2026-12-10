@@ -247,15 +247,13 @@ fn facts_arrive_with_the_frame_for_each_agreed_capability() {
     fs::write(dir.path().join("note.txt"), "text\n").unwrap();
     let mut peer = Peer::new(dir.path(), &["note.txt"]);
     peer.send(Client::Hello(Hello::local(&[Title, Theme, MouseCapture])));
-    let first = loop {
-        match peer.recv() {
-            Server::Frame(frame) => {
-                let facts = frame.facts.clone();
-                peer.apply(frame);
-                break facts.expect("the first frame carries the facts");
-            }
-            other => panic!("expected a frame, got {other:?}"),
+    let first = match peer.recv() {
+        Server::Frame(frame) => {
+            let facts = frame.facts.clone();
+            peer.apply(frame);
+            facts.expect("the first frame carries the facts")
         }
+        other => panic!("expected a frame, got {other:?}"),
     };
     let title = first.title.expect("title agreed");
     assert_eq!((title.name.as_str(), title.dirty), ("note.txt", false));

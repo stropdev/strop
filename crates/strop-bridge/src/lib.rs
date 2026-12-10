@@ -271,7 +271,7 @@ impl Title {
         let mut name: String = name.chars().filter(|c| !c.is_control()).collect();
         if let Some((end, _)) = name
             .char_indices()
-            .find(|(at, c)| at + c.len_utf8() > Self::MAX_NAME)
+            .find(|(at, c)| at.saturating_add(c.len_utf8()) > Self::MAX_NAME)
         {
             name.truncate(end);
         }
