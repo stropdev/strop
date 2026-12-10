@@ -6726,14 +6726,6 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/analysis/mod.rs",
       "source": "clippy::expect_used",
-      "message": "used `expect()` on a `Result` value",
-      "count": 1
-    },
-    {
-      "id": "TAU-P001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/analysis/mod.rs",
-      "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
       "count": 2
     },
@@ -6831,7 +6823,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on a `Result` value",
-      "count": 7
+      "count": 4
     },
     {
       "id": "TAU-P001",
@@ -6839,7 +6831,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
-      "count": 6
+      "count": 3
     },
     {
       "id": "TAU-P001",

@@ -26,7 +26,7 @@ pub(crate) mod store;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::CancelReason;
@@ -34,7 +34,6 @@ use strop_lsp::ServerId;
 use strop_syntax::languages::LanguageId;
 use strop_syntax::symbols::DeclExtractor;
 
-use super::analysis::AnalysisEvent;
 use super::{Editor, Mode};
 use build::{record_finish, show, start_outline, start_server};
 use scope::Scopes;
@@ -147,7 +146,7 @@ impl SymbolState {
 
     fn worker(
         &mut self,
-        events: &mpsc::Sender<AnalysisEvent>,
+        events: &crate::editor::analysis::AnalysisTx,
     ) -> std::io::Result<&outline::Worker> {
         if self.worker.is_none() {
             let extract = self

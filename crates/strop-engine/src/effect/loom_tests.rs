@@ -15,7 +15,7 @@ fn campaign(owner_cancels: bool) {
     let mut builder = loom::model::Builder::new();
     builder.preemption_bound = Some(3);
     builder.check(move || {
-        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
         let ticket = scheduler
             .table
             .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -61,7 +61,7 @@ fn loom_a_result_after_cancel_ends_only_its_own_ticket() {
     let mut builder = loom::model::Builder::new();
     builder.preemption_bound = Some(3);
     builder.check(|| {
-        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
         let stale = scheduler
             .table
             .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -126,7 +126,7 @@ fn loom_a_chunk_after_cancel_is_dropped_and_finished_ends_the_ticket_once() {
     let mut builder = loom::model::Builder::new();
     builder.preemption_bound = Some(3);
     builder.check(|| {
-        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
         let ticket = scheduler
             .table
             .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -192,7 +192,7 @@ fn loom_finished_survives_a_full_lane_and_ends_the_ticket() {
     let mut builder = loom::model::Builder::new();
     builder.preemption_bound = Some(3);
     builder.check(|| {
-        let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+        let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
         let ticket = scheduler
             .table
             .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -210,7 +210,7 @@ fn loom_finished_survives_a_full_lane_and_ends_the_ticket() {
         };
         let forwarder = loom::thread::spawn(move || {
             let stamp = |msg| {
-                Completion::from(Delivery::Stream(PickerEvent {
+                Completion::from(crate::editor::events::Delivery::Stream(PickerEvent {
                     ticket: strop_core::worker::Ticket {
                         request: id,
                         key: key.clone(),

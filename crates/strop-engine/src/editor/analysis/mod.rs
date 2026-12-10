@@ -8,7 +8,7 @@ use super::matching::{MatchKey, PairMatch, PairState};
 use super::{document::DocumentSource, Editor};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, Outcome, Ticket};
 
@@ -81,9 +81,22 @@ struct Cached {
     key: AnalysisKey,
     value: Option<Arc<FrameAnalysis>>,
 }
+/// The analysis workers' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct AnalysisTx(crate::effect::EngineSender<super::events::EngineEvent>);
+impl strop_core::shutdown::ShutdownSender<AnalysisEvent> for AnalysisTx {
+    fn deliver(&self, event: AnalysisEvent) -> bool {
+        self.0.deliver(super::events::EngineEvent::Analysis(event))
+    }
+}
+impl AnalysisTx {
+    pub(crate) fn deliver(&self, event: AnalysisEvent) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(self, event)
+    }
+}
+
 pub(crate) struct AnalysisState {
-    pub tx: mpsc::Sender<AnalysisEvent>,
-    pub rx: Option<mpsc::Receiver<AnalysisEvent>>,
+    pub tx: AnalysisTx,
     worker: Option<worker::Worker>,
     registered: HashSet<AnalysisTarget>,
     /// Targets the view asked another window of while a request was out: the one request per
@@ -111,12 +124,10 @@ pub(crate) struct AnalysisState {
     /// shares (#594): one cache, compiled lazily once per language.
     pub(crate) queries: strop_syntax::Queries,
 }
-impl Default for AnalysisState {
-    fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
+impl AnalysisState {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
-            tx,
-            rx: Some(rx),
+            tx: AnalysisTx(events),
             worker: None,
             registered: HashSet::new(),
             deferred: HashSet::new(),
@@ -694,14 +705,13 @@ impl Editor {
             {
                 return frame;
             }
-            let event = self
-                .analysis
-                .rx
-                .as_ref()
-                .expect("unforwarded analysis")
-                .recv_timeout(std::time::Duration::from_secs(5))
+            let delivery = self
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+                    matches!(delivery, crate::effect::Delivery::Engine(_))
+                })
                 .expect("analysis completion");
-            self.handle_analysis(event);
+            self.handle_delivery(delivery);
         }
     }
 }
