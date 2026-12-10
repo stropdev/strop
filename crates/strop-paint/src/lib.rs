@@ -4,6 +4,7 @@
 //! sits below both, so a test can build a [`View`] by hand.
 
 pub mod geometry;
+pub mod git;
 pub mod picker;
 
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};

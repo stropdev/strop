@@ -8,10 +8,12 @@ publish = false
 
 [dependencies]
 strop-core = { path = "../strop-core" }
+strop-git = { path = "../strop-git" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
 strop-workspace = { path = "../strop-workspace" }
 ropey.workspace = true
+serde = "1"
 unicode-segmentation = "1"
 unicode-width = "0.2"
 
