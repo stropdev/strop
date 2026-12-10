@@ -946,6 +946,14 @@
       "count": 2
     },
     {
+      "id": "TAU-E001",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/pty/mod.rs",
+      "source": "clippy::map_err_ignore",
+      "message": "`map_err(|_|...` wildcard pattern discards the original error",
+      "count": 1
+    },
+    {
       "id": "TAU-E003",
       "crate": "strop-core",
       "file": "crates/strop-core/src/buffer/seed.rs",
@@ -1216,6 +1224,30 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/local.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 1
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/pty/supervisor.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 4
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-terminal-io",
+      "file": "crates/strop-terminal-io/src/service/actor.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 2
     },
     {
       "id": "TAU-E003",
@@ -9376,6 +9408,30 @@
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 4
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "implementation of an `unsafe` method",
+      "count": 3
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "implementation of an `unsafe` trait",
+      "count": 1
+    },
+    {
+      "id": "TAU-U001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/ex/complete/tests/alloc.rs",
+      "source": "unsafe_code",
+      "message": "usage of an `unsafe` block",
+      "count": 3
     },
     {
       "id": "TAU-U001",
