@@ -229,6 +229,62 @@ pub struct Frame {
     pub cursor_style: CursorStyle,
     pub focus: Focus,
     pub text_input: bool,
+    /// Present when the facts differ from the acknowledged frame's, or the frame is full
+    /// (D-035). Absent from a peer that agreed no capability, and from every protocol 2
+    /// frame before this field existed.
+    #[serde(default)]
+    pub facts: Option<Facts>,
+}
+
+/// The typed facts a window cannot read off the cells (#533). A field is `Some` exactly
+/// when its capability was agreed: a side never sends what was not.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Facts {
+    pub title: Option<Title>,
+    pub theme: Option<Theme>,
+    pub mouse_capture: Option<bool>,
+}
+impl Facts {
+    /// No field set: nothing to send.
+    pub fn is_empty(&self) -> bool {
+        self.title.is_none() && self.theme.is_none() && self.mouse_capture.is_none()
+    }
+    /// Keep only the fields whose capability was agreed.
+    pub fn only(mut self, agreed: &Agreed) -> Self {
+        let has = |capability| agreed.capabilities.contains(&capability);
+        self.title = self.title.filter(|_| has(Capability::Title));
+        self.theme = self.theme.filter(|_| has(Capability::Theme));
+        self.mouse_capture = self.mouse_capture.filter(|_| has(Capability::MouseCapture));
+        self
+    }
+}
+/// The document the window shows: `name` at most `Title::MAX_NAME` bytes, no control
+/// characters.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Title {
+    pub name: String,
+    pub dirty: bool,
+}
+impl Title {
+    pub const MAX_NAME: usize = 256;
+    pub fn new(name: &str, dirty: bool) -> Self {
+        let mut name: String = name.chars().filter(|c| !c.is_control()).collect();
+        if let Some((end, _)) = name
+            .char_indices()
+            .find(|(at, c)| at.saturating_add(c.len_utf8()) > Self::MAX_NAME)
+        {
+            name.truncate(end);
+        }
+        Self { name, dirty }
+    }
+}
+/// The theme's base colours as `0xRRGGBB`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Theme {
+    pub base: u32,
+    pub text: u32,
+    pub accent: u32,
+    pub cursor: u32,
 }
 
 /// The scalar values a cell symbol keeps when a frame does not fit one message (#436).

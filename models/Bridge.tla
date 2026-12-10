@@ -98,7 +98,9 @@ Negotiate(me, peer, side) ==
     LET p == IF Mut = "NegotiateAsymmetric" /\ side = "client"
                  THEN Max(me.hi, peer.hi) ELSE Min(me.hi, peer.hi)
     IN IF p >= me.lo /\ p >= peer.lo
-          THEN [st |-> "ok", p |-> p, caps |-> me.caps \cap peer.caps]
+          THEN [st |-> "ok", p |-> p,
+                caps |-> IF Mut = "NegotiateCapsUnion" /\ side = "client"
+                         THEN me.caps \cup peer.caps ELSE me.caps \cap peer.caps]
           ELSE Refused
 
 NoEv == [d |-> "", k |-> "", a |-> 0]

@@ -30,6 +30,8 @@ CONSTANTS
     Targets,                \* analysis targets (empty: no admission; then plain tickets are issued)
     MaxWin,                 \* the windows a target's view can ask for: 1..MaxWin
     MaxMoves,               \* how often the view moves
+    Streams,                \* whether stream tickets are issued (a job that emits chunks, then finishes)
+    MaxChunks,              \* chunks a stream job may emit
     Mut                     \* "None", or the mutant's name
 
 Ids == 1..MaxTickets
@@ -55,11 +57,16 @@ VARIABLES
     dirty,                  \* per target: a preparation is owed (the view stamp changed)
     deferred,               \* per target: a preparation found its slot busy with another window
     slot, twin,             \* per target: the ticket in flight (0 if none); per ticket: its window
-    moves                   \* how often the view has moved
+    moves,                  \* how often the view has moved
+    tstream,                \* tickets that are streams
+    emitted,                \* chunks a stream's job has emitted
+    chunkbox,               \* chunks emitted and not yet applied or dropped: <<id, n>>
+    badChunk                \* a chunk was applied to a ticket that was cancelled
 
 av == <<want, shown, dirty, deferred, slot, twin, moves>>
+sv == <<tstream, emitted, chunkbox, badChunk>>
 
-vars == <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+vars == <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
           endcount, endkind, held, phase>>
 
 Holds(s) ==
@@ -75,6 +82,7 @@ TypeOK ==
     /\ phase \in {"run", "begun", "done"}
     /\ want \in [Targets -> 1..MaxWin] /\ shown \in [Targets -> 0..MaxWin]
     /\ slot \in [Targets -> 0..MaxTickets]
+    /\ tstream \subseteq Ids /\ chunkbox \subseteq Ids \times (1..MaxChunks)
 
 Init ==
     /\ live = [d \in Docs |-> TRUE] /\ rev = [d \in Docs |-> 0]
@@ -88,6 +96,7 @@ Init ==
     /\ want = [t \in Targets |-> 1] /\ shown = [t \in Targets |-> 0]
     /\ dirty = [t \in Targets |-> TRUE] /\ deferred = [t \in Targets |-> FALSE]
     /\ slot = [t \in Targets |-> 0] /\ twin = [i \in Ids |-> 0] /\ moves = 0
+    /\ tstream = {} /\ emitted = [i \in Ids |-> 0] /\ chunkbox = {} /\ badChunk = FALSE
 
 (* ------------------------------------------------------------ the reducer *)
 \* Issue: the scope is what holds now. After finish only a Write is issued.
@@ -99,7 +108,7 @@ Issue(sc, cl) ==
     /\ tscope' = [tscope EXCEPT ![next] = sc] /\ tclass' = [tclass EXCEPT ![next] = cl]
     /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
     /\ next' = next + 1
-    /\ UNCHANGED <<av, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, sv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
 
 RecordEnd(id, kind) ==
     /\ endcount' = [endcount EXCEPT ![id] = @ + 1]
@@ -114,19 +123,19 @@ Cancel(id) ==
     /\ cancelled' = cancelled \cup {id}
     /\ IF Mut = "CancelEnds"      \* mutant: the cancel itself ends the ticket
        THEN /\ inTable' = inTable \ {id} /\ RecordEnd(id, "cancelled")
-       ELSE UNCHANGED <<av, inTable, endcount, endkind, held>>
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, running, inbox, produced, phase>>
+       ELSE UNCHANGED <<av, sv, inTable, endcount, endkind, held>>
+    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, running, inbox, produced, phase>>
 
 Edit(d) ==
     /\ live[d] /\ rev[d] < MaxRev
     /\ rev' = [rev EXCEPT ![d] = @ + 1]
-    /\ UNCHANGED <<av, live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 Close(d) ==
     /\ live[d]
     /\ live' = [live EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<av, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 \* Finish: every Read ticket is cancelled (Shutdown), every Write is left running.
@@ -134,7 +143,7 @@ Finish ==
     /\ phase = "run"
     /\ phase' = "begun"
     /\ cancelled' = cancelled \cup {i \in inTable : tclass[i] = "Read" \/ Mut = "FinishCancelsWrite"}
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
+    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
                    endkind, held>>
 
 (* ------------------------------------------------------------- the jobs *)
@@ -146,7 +155,7 @@ Produce(id, o) ==
     /\ running' = running \ {id}
     /\ inbox' = inbox \cup {<<id, o>>}
     /\ produced' = [produced EXCEPT ![id] = o]
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
 
 (* -------------------------------------------------- applying an outcome *)
 EndKind(id, o) ==
@@ -180,13 +189,13 @@ Apply(id, o) ==
        THEN UNCHANGED <<inTable, endcount, endkind, held>>     \* mutant: the end is never applied
        ELSE /\ inTable' = inTable \ {id} /\ RecordEnd(id, EndKind(id, o))
     /\ Landed(id, o)
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, cancelled, running, produced, phase, twin, moves>>
+    /\ UNCHANGED <<sv, live, rev, next, tscope, tclass, cancelled, running, produced, phase, twin, moves>>
 
 \* Shutdown ends when the table is empty.
 Done ==
     /\ phase = "begun" /\ inTable = {}
     /\ phase' = "done"
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held>>
 
 (* ------------------------------------------------------------ admission *)
@@ -195,7 +204,7 @@ View(t, w) ==
     /\ phase = "run" /\ moves < MaxMoves /\ w # want[t]
     /\ want' = [want EXCEPT ![t] = w] /\ dirty' = [dirty EXCEPT ![t] = TRUE]
     /\ moves' = moves + 1
-    /\ UNCHANGED <<live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase, shown, deferred, slot, twin>>
 
 \* The preparation (it runs only when the stamp changed): an idle slot is asked for the window
@@ -215,8 +224,43 @@ Prepare(t) ==
        ELSE /\ deferred' = [deferred EXCEPT ![t] = @ \/ (twin[slot[t]] # want[t] /\ Mut # "DropDeferral")]
             /\ UNCHANGED <<tscope, tclass, inTable, running, slot, twin, next>>
     /\ IF slot[t] = 0 THEN UNCHANGED deferred ELSE TRUE
-    /\ UNCHANGED <<live, rev, cancelled, inbox, produced, endcount, endkind, held, phase, want,
+    /\ UNCHANGED <<sv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase, want,
                    shown, moves>>
+
+(* --------------------------------------------------------------- streams *)
+\* A stream ticket (a search, a rank, a reclaim): its job emits chunks, then one Finished
+\* (the outcome). The ticket ends only on Finished; a chunk of a ticket that is not open, or
+\* that was cancelled, is dropped.
+IssueStream ==
+    /\ Streams /\ Targets = {}
+    /\ phase = "run" /\ next <= MaxTickets
+    /\ tscope' = [tscope EXCEPT ![next] = SessionScope] /\ tclass' = [tclass EXCEPT ![next] = "Read"]
+    /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
+    /\ tstream' = tstream \cup {next}
+    /\ next' = next + 1
+    /\ UNCHANGED <<av, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase,
+                   emitted, chunkbox, badChunk>>
+
+Emit(id) ==
+    /\ id \in tstream /\ id \in running /\ emitted[id] < MaxChunks
+    /\ emitted' = [emitted EXCEPT ![id] = @ + 1]
+    /\ chunkbox' = chunkbox \cup {<<id, emitted[id] + 1>>}
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox,
+                   produced, endcount, endkind, held, phase, tstream, badChunk>>
+
+\* The reducer takes a chunk: applied only to an open, uncancelled ticket. Mutant
+\* ChunkAfterCancel applies it to a cancelled one; EndOnFirstChunk ends the ticket on it.
+ApplyChunk(id, n) ==
+    /\ <<id, n>> \in chunkbox
+    /\ chunkbox' = chunkbox \ {<<id, n>>}
+    /\ LET applies == IF Mut = "ChunkAfterCancel" THEN id \in inTable
+                       ELSE id \in inTable /\ id \notin cancelled
+       IN /\ badChunk' = (badChunk \/ (applies /\ id \in cancelled))
+          /\ IF Mut = "EndOnFirstChunk" /\ applies
+             THEN /\ inTable' = inTable \ {id} /\ RecordEnd(id, "finished")
+             ELSE UNCHANGED <<inTable, endcount, endkind, held>>
+    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, cancelled, running, inbox, produced,
+                   phase, tstream, emitted>>
 
 Quiet == phase = "done" /\ UNCHANGED vars
 
@@ -225,6 +269,8 @@ Next ==
     \/ \E id \in Ids : Cancel(id)
     \/ \E d \in Docs : Edit(d) \/ Close(d)
     \/ \E t \in Targets : Prepare(t) \/ (\E w \in 1..MaxWin : View(t, w))
+    \/ IssueStream
+    \/ \E id \in Ids : Emit(id) \/ (\E n \in 1..MaxChunks : ApplyChunk(id, n))
     \/ Finish
     \/ \E id \in Ids, o \in Outcomes : Produce(id, o) \/ Apply(id, o)
     \/ Done
@@ -273,4 +319,10 @@ NoStrandedWant ==
 AdmissionConverges ==
     \A t \in Targets : (phase = "run" /\ want[t] # shown[t] /\ next <= MaxTickets)
         ~> (want[t] = shown[t] \/ phase # "run" \/ next > MaxTickets)
+
+\* Streams (#499 step 2b): no chunk is applied to a ticket that was cancelled; a stream ends only
+\* with its Finished outcome; a cancelled stream ends.
+NoChunkAfterCancel == ~badChunk
+StreamEndsOnFinished == \A id \in tstream : endcount[id] > 0 => produced[id] # "none"
+CancelLeadsToFinished == \A id \in Ids : (id \in tstream /\ id \in cancelled) ~> (id \notin inTable)
 =======================================================================

@@ -356,22 +356,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-git",
-      "file": "crates/strop-git/src/exec.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::process::Command::new`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/gutter.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::metadata`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-git",
       "file": "crates/strop-git/src/memory.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::SystemTime::now`",
@@ -379,48 +363,64 @@
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/repo.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/exec.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::process::Command::new`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/gutter.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::fs::metadata`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/repo.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::path::Path::canonicalize`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::read`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::remove_dir_all`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::remove_file`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 3
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::write`",
       "count": 1
@@ -3867,24 +3867,24 @@
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/remote/parsers.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/remote/parsers.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/repo.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/repo.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 5
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 2
@@ -6035,8 +6035,8 @@
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/repo.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/repo.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 6
@@ -8460,22 +8460,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-git",
-      "file": "crates/strop-git/src/gutter.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/gutter.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 2
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-git",
       "file": "crates/strop-git/src/numstat.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
@@ -8483,24 +8467,40 @@
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/remote/parsers.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/gutter.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "indexing may panic",
+      "count": 1
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/gutter.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 2
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/repo.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/remote/parsers.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "slicing may panic",
+      "count": 2
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/repo.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 5
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-git",
-      "file": "crates/strop-git/src/status.rs",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/src/status.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 4

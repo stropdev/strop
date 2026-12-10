@@ -237,6 +237,71 @@ fn a_client_bye_mid_session_ends_it_with_one_quit() {
     assert!(peer.child.wait().unwrap().success());
 }
 
+/// #533, a scenario for each fact: the title, the theme and mouse capture arrive with the first
+/// frame when their capabilities were agreed, and mouse capture again when `:set mouse=` changes
+/// it. A peer that agreed none gets none (BRIDGE-4).
+#[test]
+fn facts_arrive_with_the_frame_for_each_agreed_capability() {
+    use strop_bridge::Capability::{MouseCapture, Theme, Title};
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[Title, Theme, MouseCapture])));
+    let first = match peer.recv() {
+        Server::Frame(frame) => {
+            let facts = frame.facts.clone();
+            peer.apply(frame);
+            facts.expect("the first frame carries the facts")
+        }
+        other => panic!("expected a frame, got {other:?}"),
+    };
+    let title = first.title.expect("title agreed");
+    assert_eq!((title.name.as_str(), title.dirty), ("note.txt", false));
+    let theme = first.theme.expect("theme agreed");
+    assert_ne!(theme.base, theme.text);
+    assert_eq!(first.mouse_capture, Some(true));
+    peer.chars(":set mouse=");
+    peer.key(KeyCode::Enter);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        assert!(
+            Instant::now() < deadline,
+            "no frame carried the new mouse capture"
+        );
+        let Server::Frame(frame) = peer.recv() else {
+            panic!("expected a frame")
+        };
+        let facts = frame.facts.clone();
+        peer.apply(frame);
+        if let Some(facts) = facts {
+            // The facts that changed come with the ones that did not.
+            assert_eq!(facts.mouse_capture, Some(false));
+            assert_eq!(facts.title.map(|t| t.name).as_deref(), Some("note.txt"));
+            break;
+        }
+    }
+    peer.close();
+}
+
+#[test]
+fn a_peer_that_agreed_no_capability_gets_no_facts() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    for key in [None, Some('i'), Some('x')] {
+        if let Some(key) = key {
+            peer.chars(&key.to_string());
+        }
+        let Server::Frame(frame) = peer.recv() else {
+            panic!("expected a frame")
+        };
+        assert_eq!(frame.facts, None);
+        peer.apply(frame);
+    }
+    peer.close();
+}
+
 #[test]
 fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     let dir = tempfile::tempdir().unwrap();

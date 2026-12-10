@@ -128,7 +128,7 @@ impl Editor {
                 }
                 let host = super::git_memory::repo_host(&client, &repo, &cancel);
                 let exec = match host.and_then(|host| {
-                    strop_git::GitExec::for_target(&repo, host.as_ref())
+                    strop_git_io::GitExec::for_target(&repo, host.as_ref())
                         .map_err(|error| error.to_string())
                 }) {
                     Ok(exec) => exec,
@@ -139,7 +139,7 @@ impl Editor {
                         );
                     }
                 };
-                match strop_git::memory::blame_file(&exec, &cancel, &rel) {
+                match strop_git_io::memory::blame_file(&exec, &cancel, &rel) {
                     Ok(lines) => Outcome::Success(lines),
                     Err(message) => Outcome::failed(strop_core::worker::FailureKind::Exit, message),
                 }
@@ -322,7 +322,7 @@ impl Editor {
                 }
                 let host = super::git_memory::repo_host(&client, &repo, &cancel);
                 let exec = match host.and_then(|host| {
-                    strop_git::GitExec::for_target(&repo, host.as_ref())
+                    strop_git_io::GitExec::for_target(&repo, host.as_ref())
                         .map_err(|error| error.to_string())
                 }) {
                     Ok(exec) => exec,
@@ -333,7 +333,7 @@ impl Editor {
                         );
                     }
                 };
-                match strop_git::memory::blame_line(&exec, &cancel, &rel, line) {
+                match strop_git_io::memory::blame_line(&exec, &cancel, &rel, line) {
                     Ok(card) => Outcome::Success(Box::new(card)),
                     Err(message) => Outcome::failed(strop_core::worker::FailureKind::Exit, message),
                 }

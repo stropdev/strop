@@ -34,7 +34,7 @@ use super::{trace, Editor};
 /// The working tree as the user means it: git's status without the
 /// editor's own lock and stage files, which sit beside open files and
 /// are never part of anyone's change.
-fn working_tree(repo: &strop_git::Repo) -> Result<strop_git::WorkingTree, strop_git::GitError> {
+fn working_tree(repo: &strop_git_io::Repo) -> Result<strop_git::WorkingTree, strop_git::GitError> {
     let mut tree = repo.status()?;
     tree.entries
         .retain(|entry| !strop_fs::is_protocol_path(&entry.rel));
