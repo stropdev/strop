@@ -132,7 +132,13 @@ impl Peer {
     }
 
     fn peak_resident(&self) -> Option<u64> {
-        let status = std::fs::read_to_string(format!("/proc/{}/status", self.child.id())).ok()?;
+        // The kernel's account of the child, not a user's file (a developer-tool exception, FS-1).
+        let mut status = String::new();
+        std::io::Read::read_to_string(
+            &mut std::fs::File::open(format!("/proc/{}/status", self.child.id())).ok()?,
+            &mut status,
+        )
+        .ok()?;
         let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
         let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
         Some(kib << 10)
