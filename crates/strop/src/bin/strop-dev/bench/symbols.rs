@@ -16,9 +16,9 @@ use strop_core::Buffer;
 use strop_picker::Kind;
 
 use super::{Drive, Fixture, Op, SETTLE};
-use crate::editor::frontend::Delivery;
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
+use strop_server::{Delivery, Session};
 
 const OPEN_KEPT: Duration = Duration::from_millis(10);
 const KEY_DURING_BUILD: Duration = Duration::from_millis(5);
@@ -55,10 +55,6 @@ fn pump(drive: &mut Drive, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
     drive.wait_until(SETTLE, done)
 }
 
-fn settled(editor: &Editor) -> bool {
-    !editor.async_pending()
-}
-
 fn ranked(editor: &Editor) -> bool {
     editor
         .picker()
@@ -82,10 +78,10 @@ pub(super) fn run() -> io::Result<()> {
         40,
     )?;
     drive
-        .editor
+        .editor_mut()
         .request_open(path, OpenIntent::Switch { readonly: false });
     drive.settle(SETTLE)?;
-    drive.delivery = Delivery::Recorded;
+    drive.session.set_delivery(Delivery::Recorded);
 
     let mut build = Op::new("build");
     let mut open_kept = Op::new("open_kept");
@@ -95,7 +91,7 @@ pub(super) fn run() -> io::Result<()> {
     // the first turn after the open starts the build
     build.try_time(|| {
         turn(&mut drive, Key::Esc)?;
-        pump(&mut drive, settled)
+        drive.settle(SETTLE)
     })?;
 
     for _ in 0..20 {
@@ -104,10 +100,10 @@ pub(super) fn run() -> io::Result<()> {
         turn(&mut drive, Key::Char('s'))?;
         pump(&mut drive, symbols_listed)?;
         open_kept.samples.push(started.elapsed());
-        pump(&mut drive, settled)?;
+        drive.settle(SETTLE)?;
         turn(&mut drive, Key::Esc)?;
         turn(&mut drive, Key::Esc)?;
-        if drive.editor.picker().is_some() {
+        if drive.editor_mut().picker().is_some() {
             return Err(io::Error::other("the symbols picker did not close"));
         }
     }
@@ -127,7 +123,7 @@ pub(super) fn run() -> io::Result<()> {
             pump(&mut drive, ranked)?;
         }
         if drive
-            .editor
+            .editor_mut()
             .picker()
             .is_none_or(|glue| glue.picker.rows.is_empty())
         {
@@ -143,10 +139,10 @@ pub(super) fn run() -> io::Result<()> {
         turn(&mut drive, Key::Char('x'))?;
         // (a key can be deferred behind path resolution; wait for the
         // build it causes rather than assuming the same turn)
-        pump(&mut drive, |editor| editor.async_pending())?;
+        drive.wait_session(SETTLE, Session::pending)?;
         // a key while that build runs must not wait for it
         key_during.try_time(|| turn(&mut drive, Key::Char('l')))?;
-        if !drive.editor.async_pending() {
+        if !drive.session.pending() {
             return Err(io::Error::other(
                 "the build ended before the key that was to overlap it",
             ));
@@ -157,7 +153,7 @@ pub(super) fn run() -> io::Result<()> {
         turn(&mut drive, Key::Char('s'))?;
         pump(&mut drive, symbols_listed)?;
         open_after_edit.samples.push(started.elapsed());
-        pump(&mut drive, settled)?;
+        drive.settle(SETTLE)?;
         turn(&mut drive, Key::Esc)?;
         turn(&mut drive, Key::Esc)?;
     }
@@ -168,11 +164,14 @@ pub(super) fn run() -> io::Result<()> {
     let mut lookup = Op::new("scope_lookup");
     let mut carried = Op::new("key_carried");
     let mut switch = Op::new("scope_switch");
-    pump(&mut drive, settled)?;
+    drive.settle(SETTLE)?;
     for _ in 0..300 {
         motion.try_time(|| turn(&mut drive, Key::Char('j')))?;
         let started = Instant::now();
-        let shown = drive.editor.scope_path().map(|path| path.names().count());
+        let shown = drive
+            .editor_mut()
+            .scope_path()
+            .map(|path| path.names().count());
         lookup.samples.push(started.elapsed());
         if shown.is_none() {
             return Err(io::Error::other("no breadcrumb for the outlined file"));
@@ -186,14 +185,14 @@ pub(super) fn run() -> io::Result<()> {
         carried.try_time(|| turn(&mut drive, Key::Char('y')))?;
     }
     turn(&mut drive, Key::Esc)?;
-    pump(&mut drive, settled)?;
+    drive.settle(SETTLE)?;
     // a buffer switch away and back: one index build on the way back
     for _ in 0..10 {
         turn(&mut drive, Key::CtrlCaret)?;
-        pump(&mut drive, settled)?;
+        drive.settle(SETTLE)?;
         switch.try_time(|| {
             turn(&mut drive, Key::CtrlCaret)?;
-            pump(&mut drive, settled)
+            drive.settle(SETTLE)
         })?;
     }
 

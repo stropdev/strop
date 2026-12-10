@@ -437,6 +437,12 @@ impl Buffer {
 }
 
 #[cfg(test)]
+mod basics_tests;
+
+#[cfg(test)]
+mod edit_tests;
+
+#[cfg(test)]
 mod safety_tests {
     use super::*;
 

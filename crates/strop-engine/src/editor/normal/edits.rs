@@ -5,6 +5,7 @@
 use strop_core::{Range, Replacement};
 
 use crate::editor::registers::RegisterShape;
+use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
 
 /// Comment leaders Neovim's default 'comments' removes from a joined
@@ -174,7 +175,7 @@ pub(crate) fn join_lines(editor: &mut Editor, count: Option<usize>, spaces: bool
             .iter()
             .map(|(range, space)| Replacement::new(*range, if *space { " " } else { "" }))
             .collect();
-        editor.apply_placed(joins);
+        editor.apply_placed(joins, EditIntent::Plain);
     });
     editor.set_head(start + column);
     editor.clamp_cursor();
@@ -238,10 +239,13 @@ pub(crate) fn toggle_case(editor: &mut Editor, count: usize) {
         .collect();
     editor.step(editor.current(), |editor, _step| {
         if toggled != text {
-            editor.apply_placed(vec![Replacement::new(
-                Range::charwise(start, end),
-                toggled.clone(),
-            )]);
+            editor.apply_placed(
+                vec![Replacement::new(
+                    Range::charwise(start, end),
+                    toggled.clone(),
+                )],
+                EditIntent::Plain,
+            );
         }
     });
     // past the toggled text, not one byte — a multibyte char would
@@ -323,7 +327,10 @@ pub(crate) fn add_to_number(editor: &mut Editor, delta: i64) {
         return;
     };
     editor.step(editor.current(), |editor, _step| {
-        editor.apply_placed(vec![Replacement::new(range, replacement.clone())]);
+        editor.apply_placed(
+            vec![Replacement::new(range, replacement.clone())],
+            EditIntent::Plain,
+        );
     });
     editor.set_head(range.start.get() + replacement.len() - 1);
     editor.flash(Range::charwise(editor.head(), editor.head()));

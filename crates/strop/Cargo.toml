@@ -20,6 +20,8 @@ mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
 strop-view = { path = "../strop-view" }
+strop-server = { path = "../strop-server" }
+strop-paint = { path = "../strop-paint" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
@@ -40,15 +42,6 @@ tempfile = "3"
 sha2 = "0.10"
 # musl's allocator made every keystroke 2–3× slower (RFC 2026-11-28 D1)
 mimalloc = { version = "0.1", default-features = false }
-
-# Loom campaigns over the `--ui-stdio` reader, writer and clipboard ticket
-# (ui_stdio/seam.rs, #516): `RUSTFLAGS="--cfg strop_loom" cargo test -p
-# strop-editor loom`. The dependency exists only under cfg(strop_loom).
-[target.'cfg(strop_loom)'.dependencies]
-loom = "0.7"
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 
 [[bin]]
 name = "strop"

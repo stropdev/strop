@@ -33,7 +33,7 @@ pub enum Action {
     /// filters or acceptance decisions, so rejected results replay too.
     Event(Event),
     /// One rendered frame: the dimensions are inputs, the canonical cell
-    /// observation is checked inside the shared draw.
+    /// observation is checked by the server's frame step.
     Frame { columns: u16, rows: u16 },
     /// Deliberate shutdown: session persistence is requested here and its
     /// terminal publication must land as an Event before the tape's `End`.
@@ -64,7 +64,6 @@ impl Editor {
     /// The one body both modes execute. Native side effects are confined
     /// to the tape-gated call sites inside these handlers.
     pub(crate) fn apply_recorded(&mut self, action: Action) -> io::Result<()> {
-        let frame = matches!(action, Action::Frame { .. });
         match action {
             Action::Start { open } => {
                 self.resolution.enabled = true;
@@ -98,20 +97,12 @@ impl Editor {
                     }
                 }
             }
-            Action::Frame { columns, rows } => {
-                if u32::from(columns) * u32::from(rows) > 1_000_000 {
-                    return Err(io::Error::other("invalid frame dimensions"));
-                }
-                if !self.should_quit && !self.docs.is_empty() {
-                    // Renders through the injected frame renderer: in
-                    // replay that draw consumes the recorded cell
-                    // observation. The binary installs the hook at its
-                    // composition roots (0046).
-                    let draw = self
-                        .frame_draw
-                        .ok_or_else(|| io::Error::other("frame draw hook not installed"))?;
-                    draw(self, columns, rows, false)?;
-                }
+            Action::Frame { .. } => {
+                // A frame needs a painter, which the engine does not have:
+                // the server's frame step records and checks it.
+                return Err(io::Error::other(
+                    "a frame is applied by the server's frame step",
+                ));
             }
             Action::Finish => {
                 self.finish_background_work();
@@ -119,9 +110,7 @@ impl Editor {
         }
         self.log_echo_message();
         self.tape.healthy()?;
-        if !frame && self.tape.observes() {
-            // Frames check the canonical cell grid instead; every other
-            // action checks the full logical observation.
+        if self.tape.observes() {
             self.tape.check(&self.witness())?;
         }
         Ok(())
@@ -157,23 +146,54 @@ impl Editor {
     }
 }
 
-/// Replay a recorded forensic node stream end to end. The seed is taken
-/// first, the pure editor is reconstructed, and every recorded action is
-/// consumed through the shared body until the deliberate `End`; any
-/// divergence, gap or unexpected residue is an error, never a warning.
-/// The frame renderer replay checks recorded cells against; installed by
-/// the caller since cell-grid production lives outside the engine.
-pub fn replay(
-    nodes: Vec<strop_trace::replay::Node>,
-    frame_draw: crate::editor::FrameDraw,
-) -> io::Result<Editor> {
-    let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(nodes));
-    let seed: super::seed::Seed = tape.take_seed()?;
-    let mut editor = seed.into_editor(tape)?;
-    editor.frame_draw = Some(frame_draw);
-    while let Some(action) = editor.tape.next::<Action>()? {
-        editor.apply_recorded(action)?;
+/// What one replayed action was.
+pub enum Replayed {
+    /// The action ran through the shared body.
+    Applied,
+    /// A recorded frame. The server paints it, checks the recorded cells
+    /// when `paint` is set, and calls [`Editor::frame_replayed`].
+    Frame {
+        columns: u16,
+        rows: u16,
+        paint: bool,
+    },
+}
+
+impl Editor {
+    /// The editor a recorded node stream starts from: the seed is taken
+    /// first and the pure editor is reconstructed. Every recorded action is
+    /// then consumed through [`Editor::replay_step`] until the deliberate
+    /// `End`; any divergence, gap or unexpected residue is an error, never
+    /// a warning.
+    pub fn replaying(nodes: Vec<strop_trace::replay::Node>) -> io::Result<Editor> {
+        let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(nodes));
+        let seed: super::seed::Seed = tape.take_seed()?;
+        seed.into_editor(tape)
     }
-    editor.tape.healthy()?;
-    Ok(editor)
+
+    /// Consume the next recorded action; `None` after the last one.
+    pub fn replay_step(&mut self) -> io::Result<Option<Replayed>> {
+        let Some(action) = self.tape.next::<Action>()? else {
+            self.tape.healthy()?;
+            return Ok(None);
+        };
+        if let Action::Frame { columns, rows } = action {
+            if u32::from(columns) * u32::from(rows) > 1_000_000 {
+                return Err(io::Error::other("invalid frame dimensions"));
+            }
+            return Ok(Some(Replayed::Frame {
+                columns,
+                rows,
+                paint: !self.should_quit && !self.docs.is_empty(),
+            }));
+        }
+        self.apply_recorded(action)?;
+        Ok(Some(Replayed::Applied))
+    }
+
+    /// The rest of a replayed frame, after the server painted and checked it.
+    pub fn frame_replayed(&mut self) -> io::Result<()> {
+        self.log_echo_message();
+        self.tape.healthy()
+    }
 }

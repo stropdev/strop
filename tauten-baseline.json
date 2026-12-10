@@ -60,14 +60,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/frontend.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/git_memory/history.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
@@ -996,14 +988,6 @@
     {
       "id": "TAU-E001",
       "crate": "strop-editor",
-      "file": "crates/strop/src/ui_stdio/clipboard.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
-      "crate": "strop-editor",
       "file": "crates/strop/tests/differential/main.rs",
       "source": "clippy::map_err_ignore",
       "message": "`map_err(|_|...` wildcard pattern discards the original error",
@@ -1088,14 +1072,6 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 2
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/ui_stdio/transport.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 3
     },
     {
       "id": "TAU-E003",
@@ -1495,14 +1471,6 @@
       "file": "crates/strop-trace/src/privacy.rs",
       "source": "clippy::disallowed_macros",
       "message": "use of a disallowed macro `std::thread_local`",
-      "count": 1
-    },
-    {
-      "id": "TAU-H001",
-      "crate": "workspace",
-      "file": "Cargo.toml",
-      "source": "tauten",
-      "message": "release builds do not check integer overflow: set `overflow-checks = true` under `[profile.release]` in the workspace Cargo.toml, with no override setting it to false",
       "count": 1
     },
     {
@@ -2063,7 +2031,7 @@
       "file": "crates/strop-engine/src/editor/picker/query.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 4
+      "count": 3
     },
     {
       "id": "TAU-M001",
@@ -3175,7 +3143,7 @@
       "file": "crates/strop-engine/src/editor/filesystem/draft/geometry.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 13
+      "count": 12
     },
     {
       "id": "TAU-N001",
@@ -3199,7 +3167,7 @@
       "file": "crates/strop-engine/src/editor/filesystem/draft/registers.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
+      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -3216,14 +3184,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/frontend.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
     },
     {
       "id": "TAU-N001",
@@ -3679,15 +3639,7 @@
       "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 19
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 7
+      "count": 3
     },
     {
       "id": "TAU-N001",
@@ -4615,7 +4567,7 @@
       "file": "crates/strop-picker/src/source/catalog.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 7
+      "count": 6
     },
     {
       "id": "TAU-N001",
@@ -5015,7 +4967,7 @@
       "file": "crates/strop-view/src/buffer.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
+      "count": 1
     },
     {
       "id": "TAU-N001",
@@ -5167,7 +5119,7 @@
       "file": "crates/strop-view/src/completion.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 21
+      "count": 20
     },
     {
       "id": "TAU-N001",
@@ -6108,30 +6060,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 5
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u32` to `u16` may truncate the value",
-      "count": 3
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/prepare/geometry.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/recovery/offer.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -7056,22 +6984,6 @@
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 16
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/buffer.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/buffer.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
-      "count": 2
     },
     {
       "id": "TAU-N002",
@@ -8616,22 +8528,6 @@
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 2
     },
     {
       "id": "TAU-P003",

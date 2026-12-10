@@ -3,78 +3,9 @@
 
 use strop_core::layout::printable_text;
 
+use strop_paint::{Chip, ChipTone, ServiceBadge, ServicePhase, StatusLine};
+
 use super::super::{Editor, LspPhase, Mode, Surface};
-
-/// Everything the status row can show. Text is already sanitized to
-/// printable cells; which part gives way under pressure is the painter's.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StatusLine {
-    /// Which surface owns the keys, as the chip names it.
-    pub mode_chip: Chip,
-    /// `REC` while a terminal captures, `REC @a` while a macro records.
-    pub rec: String,
-    /// Branch or historical commit identity.
-    pub git_context: String,
-    /// Unstaged or untracked changes (`*`).
-    pub worktree_dirty: bool,
-    /// Staged changes (`+`).
-    pub staged_mark: bool,
-    /// Source identity, not optional Git context.
-    pub namespace: String,
-    /// Secondary context, trailing separator kept.
-    pub dir: String,
-    /// The part that must survive truncation.
-    pub name: String,
-    pub dirty: bool,
-    pub readonly: bool,
-    /// `3×`, without its leading pad.
-    pub multicursor: Option<String>,
-    /// The breadcrumb's names, outermost first, and its slot's cells; `None`
-    /// where the buffer has no symbol list.
-    pub scope: Option<(Vec<String>, usize)>,
-    /// The grammar footer (pending operator, live preview spec, walker state).
-    pub spec: String,
-    /// Terminal keycap hints, whole chords only.
-    pub hints: Vec<(String, &'static str)>,
-    /// Terminal attention badges (`exited`, `failed`).
-    pub attention: Vec<&'static str>,
-    pub services: Option<ServiceBadge>,
-    pub errors: usize,
-    pub warnings: usize,
-    pub line: usize,
-    pub col: usize,
-    /// The last line's number: the line field's width.
-    pub lines: usize,
-    pub percent: Option<usize>,
-    /// Current and total matches.
-    pub search: Option<(usize, usize)>,
-    /// `Spaces:2`, only when it differs from the configured default.
-    pub indent: String,
-}
-
-/// The mode chip: its label and which colour family it takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Chip {
-    pub label: &'static str,
-    pub tone: ChipTone,
-}
-
-/// The colour family of a chip; the painter maps it to a token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChipTone {
-    Accent,
-    Insert,
-    Terminal,
-    Pending,
-    Mode(Mode),
-}
-
-/// The language-service badge: a failed or refused service, with its text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServiceBadge {
-    pub text: String,
-    pub phase: LspPhase,
-}
 
 /// The status row of `editor`; `None` when there is no pane or the command
 /// line has the row.
@@ -225,7 +156,14 @@ pub fn chip(editor: &Editor) -> Chip {
     {
         ("PENDING", ChipTone::Pending)
     } else {
-        (editor.mode().chip(), ChipTone::Mode(editor.mode()))
+        (
+            editor.mode().chip(),
+            match editor.mode() {
+                Mode::Normal => ChipTone::Accent,
+                Mode::Insert => ChipTone::Insert,
+                Mode::Visual | Mode::VisualLine | Mode::VisualBlock => ChipTone::Visual,
+            },
+        )
     };
     Chip { label, tone }
 }
@@ -322,9 +260,9 @@ fn service_badge(editor: &Editor) -> Option<ServiceBadge> {
         }
     }
     let (mark, count, phase) = if failed > 0 {
-        ("LSP!", failed, LspPhase::Failed)
+        ("LSP!", failed, ServicePhase::Failed)
     } else if refused > 0 {
-        ("LSP?", refused, LspPhase::Refused)
+        ("LSP?", refused, ServicePhase::Refused)
     } else {
         return None;
     };

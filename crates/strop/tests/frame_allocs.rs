@@ -200,7 +200,7 @@ fn steady(editor: &mut Editor) -> Counts {
     terminal
         .draw(|frame| {
             let area = frame.area();
-            editor.prepare_view(strop_engine::editor::prepare::ViewGeometry {
+            editor.prepare_view(strop_paint::ViewGeometry {
                 columns: area.width,
                 rows: area.height,
             });
