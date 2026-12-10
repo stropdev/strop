@@ -13,11 +13,13 @@ on:
 permissions:
   contents: read
 
-# A pull request cancels its superseded runs. Every commit on main runs to
-# completion: merges land minutes apart, and a cancelled main run neither
-# verifies main nor saves the dependency caches pull requests restore.
+# A pull request cancels its superseded runs. On main a started run always
+# finishes (it verifies main and saves the dependency caches pull requests
+# restore), but main shares one group: while a run is going, only the newest
+# merge waits, and the merges in between are skipped, since the newest run
+# verifies them all. A burst of merges then costs two runs, not one per merge.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'pr' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
