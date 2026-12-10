@@ -164,9 +164,11 @@ fn the_worker_seam_settles_under_interleavings() {
         assert_eq!(e.admissions.analysis, admitted, "re-request: {context}");
         if let Some(frame) = value {
             let rope = e.buf().snapshot();
-            let mut fresh =
-                strop_syntax::Highlighter::for_language(strop_syntax::languages::LanguageId::Rust)
-                    .expect("rust");
+            let mut fresh = strop_syntax::Highlighter::for_language(
+                strop_syntax::languages::LanguageId::Rust,
+                &e.syntax_queries,
+            )
+            .expect("rust");
             let expected = fresh
                 .highlight(&rope, e.buf().revision(), first, last)
                 .expect("fresh highlight");

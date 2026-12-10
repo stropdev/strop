@@ -382,9 +382,12 @@ fn incremental_syntax_equals_fresh_parse() {
         // incremental: the kept tree + lazy reparse
         let inc = e.analysis_fixture().spans.clone();
         // fresh: no old tree at all
-        let mut fresh =
-            strop_syntax::Highlighter::for_path(std::path::Path::new("/tmp/demo.rs"), &rope)
-                .unwrap();
+        let mut fresh = strop_syntax::Highlighter::for_path(
+            std::path::Path::new("/tmp/demo.rs"),
+            &rope,
+            &e.syntax_queries,
+        )
+        .unwrap();
         let expected = fresh.highlight(&rope, revision, 0, len).unwrap();
         assert_eq!(
             inc, expected,

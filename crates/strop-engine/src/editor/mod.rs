@@ -340,6 +340,9 @@ pub struct Editor {
     /// repeat the opened line too — `insert_open` carries it).
     pub(crate) insert_count: usize,
     pub(crate) insert_open: Option<String>,
+    /// The compiled syntax queries, shared by every highlighter this editor's
+    /// workers build.
+    pub(crate) syntax_queries: strop_syntax::Queries,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -476,6 +479,7 @@ impl Editor {
             last_insert_replay: Vec::new(),
             insert_count: 1,
             insert_open: None,
+            syntax_queries: strop_syntax::Queries::new(),
             picker: None,
             retained_search: None,
             picker_source: None,

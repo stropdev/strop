@@ -275,7 +275,7 @@ impl Editor {
         if self.analysis.pair.pending_covers(&key) {
             return; // the owned job already computes this key
         }
-        if let Err(error) = self.analysis.start(&self.tape) {
+        if let Err(error) = self.analysis.start(&self.tape, &self.syntax_queries) {
             self.message = format!("analysis: {error}");
             return;
         }

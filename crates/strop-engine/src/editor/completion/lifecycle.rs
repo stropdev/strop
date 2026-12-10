@@ -27,7 +27,7 @@ impl Editor {
         let started = self
             .tape
             .call("completion.start", &(), || {
-                Worker::start(mailbox.clone())
+                Worker::start(mailbox.clone(), self.syntax_queries.clone())
                     .map(|worker| native = Some(worker))
                     .map_err(|error| error.to_string())
             })

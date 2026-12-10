@@ -1395,14 +1395,6 @@
     },
     {
       "id": "TAU-G001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/compiled.rs",
-      "source": "clippy::disallowed_types",
-      "message": "use of a disallowed type `std::sync::OnceLock`",
-      "count": 6
-    },
-    {
-      "id": "TAU-G001",
       "crate": "strop-trace",
       "file": "crates/strop-trace/src/lib.rs",
       "source": "clippy::disallowed_types",

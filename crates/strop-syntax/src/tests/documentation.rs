@@ -171,7 +171,12 @@ fn independent_documentation_groups_do_not_share_unclosed_fences() {
 fn nested_documentation_ranges_preserve_offsets_and_viewport_context() {
     let source = "// Unicode outside: λ\n/// ```html\n/// <script>\n/// const nested = 42;\n/// </script>\n/// ```\nfn host() {}\n";
     let rope = Rope::from_str(source);
-    let mut highlighter = Highlighter::for_path(std::path::Path::new("doc.rs"), &rope).unwrap();
+    let mut highlighter = Highlighter::for_path(
+        std::path::Path::new("doc.rs"),
+        &rope,
+        &crate::Queries::new(),
+    )
+    .unwrap();
     let first = source.find("const nested").unwrap();
     let last = first + "const nested = 42;".len();
     // Start cold in the middle of a group: neither opening fence is visible.
@@ -218,7 +223,8 @@ fn incremental_documentation_edits_match_fresh_including_changed_fence_language(
     let path = std::path::Path::new("doc.rs");
     let source = "/// ```javascript\n/// const documented = 42;\n/// ```\nfn host() {}\n";
     let mut buffer = Buffer::from_text(source);
-    let mut highlighter = Highlighter::for_path(path, buffer.text()).unwrap();
+    let mut highlighter =
+        Highlighter::for_path(path, buffer.text(), &crate::Queries::new()).unwrap();
     highlighter
         .highlight(buffer.text(), buffer.revision(), 0, buffer.len_bytes())
         .unwrap();

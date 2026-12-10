@@ -132,13 +132,17 @@ impl AnalysisState {
             || self.symbols.pending()
             || self.stopping
     }
-    pub(crate) fn start(&mut self, tape: &strop_trace::replay::Tape) -> Result<(), String> {
+    pub(crate) fn start(
+        &mut self,
+        tape: &strop_trace::replay::Tape,
+        queries: &strop_syntax::Queries,
+    ) -> Result<(), String> {
         if self.started {
             return Ok(());
         }
         let result: Result<(), String> = tape
             .call("analysis.start", &(), || {
-                worker::Worker::start(self.tx.clone())
+                worker::Worker::start(self.tx.clone(), queries.clone())
                     .map(|worker| self.worker = Some(worker))
                     .map_err(|error| error.to_string())
             })
@@ -490,7 +494,7 @@ impl Editor {
     }
 
     fn request_analysis(&mut self, key: AnalysisKey, rope: ropey::Rope) {
-        if let Err(error) = self.analysis.start(&self.tape) {
+        if let Err(error) = self.analysis.start(&self.tape, &self.syntax_queries) {
             self.message = format!("analysis: {error}");
             self.analysis.remember(key, None);
             return;

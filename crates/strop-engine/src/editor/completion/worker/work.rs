@@ -55,11 +55,18 @@ impl Preparation {
     }
 }
 
-#[derive(Default)]
 pub(super) struct DocumentationWorker {
     markdown: Option<strop_syntax::Highlighter>,
+    queries: strop_syntax::Queries,
 }
 impl DocumentationWorker {
+    pub(super) fn new(queries: strop_syntax::Queries) -> Self {
+        Self {
+            markdown: None,
+            queries,
+        }
+    }
+
     pub(crate) fn prepare(&mut self, work: Preparation, mailbox: &CompletionMailbox) {
         let scope = work.scope();
         let cancelled = || !mailbox.owns(work.query.request, scope);
@@ -150,6 +157,7 @@ impl DocumentationWorker {
                 self.markdown = strop_syntax::Highlighter::for_path(
                     std::path::Path::new("completion.md"),
                     &rope,
+                    &self.queries,
                 );
             }
             let Some(highlighter) = &mut self.markdown else {
