@@ -114,7 +114,7 @@ fn a_search_records_the_bytes_it_recorded_before_it_was_a_job() {
 
 fn launched(port: Hand) -> (crate::effect::Scheduler, crate::effect::TicketId, Arc<Hand>) {
     let port = Arc::new(port);
-    let mut scheduler = Scheduler::new(port.clone());
+    let mut scheduler: crate::effect::Scheduler = Scheduler::new(port.clone());
     let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
     let effect = Effect::Launch {
         ticket,
@@ -174,6 +174,50 @@ fn a_stream_that_cannot_start_ends_with_a_finished_failure() {
             if failure.kind == FailureKind::ThreadStart
     ));
     assert!(!scheduler.handles.contains_key(&id));
+}
+
+/// `SCHED-7`: a replay launches nothing and asks no port: the tape holds the request, so the
+/// scheduler starts no job, keeps no handle and posts no event.
+#[test]
+fn a_replayed_launch_starts_nothing() {
+    let port = Arc::new(Hand::default());
+    let mut scheduler: crate::effect::Scheduler = Scheduler::new(port.clone());
+    let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
+    let job = Job::Search(job(SearchKind::Files));
+    let tape = Tape::replay(vec![Node::Request {
+        operation: job.operation().into(),
+        arguments: job.request(&ticket),
+    }]);
+    scheduler.launch(Effect::Launch { ticket, job }, &tape);
+    assert!(port.sink.lock().is_none(), "no port was asked");
+    assert!(scheduler.handles.is_empty());
+    assert!(
+        scheduler.rx().unwrap().try_recv().is_err(),
+        "nothing was posted"
+    );
+}
+
+/// `SCHED-8`: a replay that makes a different launch than the tape holds fails: the ticket ends
+/// with a `Finished` failure and no port is asked.
+#[test]
+fn a_replayed_launch_that_differs_from_the_tape_fails_the_ticket() {
+    let port = Arc::new(Hand::default());
+    let mut scheduler: crate::effect::Scheduler = Scheduler::new(port.clone());
+    let ticket = scheduler.issue(Scope::Session, Class::Read).unwrap();
+    let job = Job::Search(job(SearchKind::Files));
+    let tape = Tape::replay(vec![Node::Request {
+        operation: job.operation().into(),
+        arguments: serde_json::json!({"ticket": "another"}),
+    }]);
+    scheduler.launch(Effect::Launch { ticket, job }, &tape);
+    assert!(port.sink.lock().is_none(), "no port was asked");
+    let event = next(&scheduler);
+    assert_eq!(event.ticket.request, ticket.id);
+    assert!(matches!(
+        event.msg,
+        PickerMsg::Finished(Outcome::Failed { failure, .. })
+            if failure.kind == FailureKind::Protocol
+    ));
 }
 
 /// The reducer's cancel reaches the port's handle once, and a chunk that
