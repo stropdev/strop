@@ -549,6 +549,26 @@ fn a_fact_whose_capability_was_not_agreed_is_never_kept() {
     assert!(facts("a", true).only(&none).is_empty());
 }
 
+/// One fact set is not empty, whichever one it is.
+#[test]
+fn facts_with_a_single_field_are_not_empty() {
+    let full = facts("a", true);
+    assert!(Facts::default().is_empty());
+    let title = Facts {
+        title: full.title.clone(),
+        ..Facts::default()
+    };
+    let theme = Facts {
+        theme: full.theme.clone(),
+        ..Facts::default()
+    };
+    let mouse = Facts {
+        mouse_capture: Some(false),
+        ..Facts::default()
+    };
+    assert!(!title.is_empty() && !theme.is_empty() && !mouse.is_empty());
+}
+
 /// Facts ride in the frame when they differ from the acknowledged frame's, or the frame is full.
 #[test]
 fn facts_are_sent_with_the_first_frame_and_again_only_when_they_change() {
