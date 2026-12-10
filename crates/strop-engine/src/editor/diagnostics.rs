@@ -6,10 +6,7 @@ use strop_lsp::{ResolvedDiag, Severity};
 
 use super::{Editor, Mode};
 
-pub struct DocumentDiagnostics {
-    pub revision: strop_core::id::BufferRevision,
-    pub items: Vec<ResolvedDiag>,
-}
+pub use strop_paint::rows::diagnostics::DocumentDiagnostics;
 
 impl Editor {
     /// Publish one diagnostic set for a document. Insert-mode freeze

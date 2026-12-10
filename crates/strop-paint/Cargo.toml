@@ -9,12 +9,13 @@ publish = false
 [dependencies]
 strop-core = { path = "../strop-core" }
 strop-git = { path = "../strop-git" }
+strop-lsp = { path = "../strop-lsp" }
 strop-picker = { path = "../strop-picker" }
 strop-syntax = { path = "../strop-syntax" }
 strop-terminal = { path = "../strop-terminal" }
 strop-workspace = { path = "../strop-workspace" }
 ropey.workspace = true
-serde = "1"
+serde = { version = "1", features = ["derive"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"
 
