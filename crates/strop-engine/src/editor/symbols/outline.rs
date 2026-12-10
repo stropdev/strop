@@ -106,6 +106,7 @@ pub(crate) fn extract(
     )
 }
 
+#[derive(Clone)]
 pub(crate) struct Worker {
     sender: mpsc::Sender<Job>,
 }

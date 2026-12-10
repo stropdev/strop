@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
+use strop_core::worker::{Completion, Outcome, Ticket};
 use strop_core::Buffer;
 use strop_grammar::{delimiter_pair, matching_delimiter_at, MatchCancelled};
 
@@ -280,15 +280,18 @@ impl Editor {
             return;
         }
         self.analysis.pair.cancel_target(&key.target);
-        let request = match self.scheduler.ids.allocate() {
-            Ok(id) => id,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
         let ticket = Ticket {
-            request,
+            request: issued.id,
             key: key.clone(),
         };
         self.admissions.pairs += 1;
@@ -301,35 +304,35 @@ impl Editor {
                 cancel: cancel.clone(),
             },
         );
-        match self.tape.request("analysis.match", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_match(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
-        let work = worker::MatchWork {
-            ticket: ticket.clone(),
-            rope,
-            cancel,
-        };
-        let sent = match self.analysis.worker() {
-            Some(worker) => worker.match_work(work).is_ok(),
-            None => false,
-        };
-        if !sent {
-            self.handle_match(Completion {
-                ticket,
-                outcome: Outcome::failed(
-                    FailureKind::Disconnected,
-                    "display analysis worker stopped",
-                ),
+        let events = self.analysis.tx.clone();
+        let worker = self.analysis.worker().cloned();
+        let job = crate::effect::EngineJob::new("analysis.match", &key, move |failure| {
+            let work = worker::MatchWork {
+                ticket: ticket.clone(),
+                rope,
+                cancel,
+            };
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker
+                    .match_work(work)
+                    .err()
+                    .map(|_| super::analysis::stopped()),
+                None => Some(super::analysis::stopped()),
             });
-        }
+            if let Some(failure) = failure {
+                events.deliver(crate::editor::analysis::AnalysisEvent::Matched(Box::new(
+                    Completion {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    },
+                )));
+            }
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// Land a match completion (0051 §7): only the live request counts;
@@ -339,6 +342,9 @@ impl Editor {
     /// unmatched states cache None — they must not resubmit per frame
     /// and must never paint a stale previous pair.
     pub(crate) fn handle_match(&mut self, completion: Completion<MatchKey, Option<PairMatch>>) {
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         let key = completion.ticket.key;
         if !self
             .analysis

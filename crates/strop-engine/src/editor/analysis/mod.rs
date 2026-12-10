@@ -520,15 +520,18 @@ impl Editor {
             self.analysis.remember(key, None);
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(id) => id,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
         let ticket = Ticket {
-            request,
+            request: issued.id,
             key: key.clone(),
         };
         self.admissions.analysis += 1;
@@ -541,38 +544,49 @@ impl Editor {
                 cancel: cancel.clone(),
             },
         );
-        match self.tape.request("analysis.viewport", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
+        let events = self.analysis.tx.clone();
+        let worker = self.analysis.worker.clone();
+        let job = crate::effect::EngineJob::new("analysis.viewport", &key, move |failure| {
+            let work = worker::Work {
+                ticket: ticket.clone(),
+                rope,
+                cancel,
+            };
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker.analyze(work).err().map(|_| stopped()),
+                None => Some(stopped()),
+            });
+            if let Some(failure) = failure {
+                events.deliver(AnalysisEvent::Completed(Box::new(Completion {
                     ticket,
-                    outcome: Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    ),
+                    outcome: Outcome::failed(failure.kind, failure.message),
                 })));
-                return;
             }
-        }
-        let work = worker::Work {
-            ticket: ticket.clone(),
-            rope,
-            cancel,
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
         };
-        let sent = match &self.analysis.worker {
-            Some(worker) => worker.analyze(work).is_ok(),
-            None => false,
-        };
-        if !sent {
-            self.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
-                ticket,
-                outcome: Outcome::failed(
-                    strop_core::worker::FailureKind::Disconnected,
-                    "display analysis worker stopped",
-                ),
-            })));
+        self.scheduler.launch(effect, &self.tape);
+    }
+
+    /// A display worker's one answer ends its table ticket first, whoever
+    /// still wants the result.
+    pub(crate) fn end_engine_ticket<T>(
+        &mut self,
+        request: strop_core::worker::WorkerId,
+        outcome: &Outcome<T>,
+    ) -> bool {
+        if self
+            .scheduler
+            .table
+            .end(request, outcome, |_| true)
+            .is_none()
+        {
+            super::trace::services::rejected("analysis", "worker ticket not in the table");
+            return false;
         }
+        true
     }
 
     pub(crate) fn handle_analysis(&mut self, event: AnalysisEvent) {
@@ -596,6 +610,9 @@ impl Editor {
             }
             AnalysisEvent::Completed(completion) => completion,
         };
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         let key = completion.ticket.key;
         if !self
             .analysis
@@ -718,3 +735,11 @@ impl Editor {
 
 #[cfg(test)]
 mod tests;
+
+/// The failure a launch reports when the display worker is gone.
+pub(crate) fn stopped() -> strop_core::worker::Failure {
+    strop_core::worker::Failure::new(
+        strop_core::worker::FailureKind::Disconnected,
+        "display analysis worker stopped",
+    )
+}
