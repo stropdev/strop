@@ -22,3 +22,31 @@ pub fn revision_is_current(extracted_rev: u64, observed_rev: u64) -> bool {
 pub fn warm_slot_free(in_flight: usize, limit: usize) -> bool {
     in_flight < limit
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_live_generation_publishes() {
+        assert!(generation_is_live(3, 3));
+        assert!(!generation_is_live(2, 3));
+        assert!(!generation_is_live(4, 3));
+    }
+
+    #[test]
+    fn a_row_is_current_only_at_its_own_revision() {
+        assert!(revision_is_current(5, 5));
+        assert!(!revision_is_current(4, 5));
+        assert!(!revision_is_current(6, 5));
+    }
+
+    #[test]
+    fn a_warm_slot_is_free_strictly_below_the_limit() {
+        assert!(warm_slot_free(0, 1));
+        assert!(warm_slot_free(2, 3));
+        assert!(!warm_slot_free(3, 3));
+        assert!(!warm_slot_free(4, 3));
+        assert!(!warm_slot_free(0, 0));
+    }
+}
