@@ -121,8 +121,10 @@ impl Editor {
             return end == self.buf().len_bytes();
         };
         collection.excerpts.iter().any(|excerpt| {
-            excerpt.view_end - excerpt.view_start > excerpt.end - excerpt.start
-                && end + 1 == excerpt.view_end
+            // (saturating: both are spans of ordered offsets)
+            excerpt.view_end.saturating_sub(excerpt.view_start)
+                > excerpt.end.saturating_sub(excerpt.start)
+                && end.checked_add(1) == Some(excerpt.view_end)
         })
     }
 
