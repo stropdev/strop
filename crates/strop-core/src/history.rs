@@ -718,13 +718,13 @@ mod tests {
                     0 | 1 => {
                         let at = next(text.len() + 1);
                         let piece = ["a", "bc", "d"][next(3)];
-                        h.begin();
+                        h.ensure_open();
                         h.record(
                             edit(at, piece, EditKind::Delete),
                             edit(at, piece, EditKind::Insert),
                         );
                         text.insert_str(at, piece);
-                        h.commit();
+                        h.commit_unless_stepping();
                         texts.push(text.clone());
                         assert_eq!(h.committed_position(), Some(texts.len() - 1));
                     }

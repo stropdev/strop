@@ -100,7 +100,11 @@ pub fn links(
             out[n] = (parent[node], node);
             n += 1;
         }
-        fork = if node < parent.len() { parent[node] } else { fork };
+        fork = if node < parent.len() {
+            parent[node]
+        } else {
+            fork
+        };
         k += 1;
     }
     let mut above = fork;
