@@ -63,7 +63,7 @@ pub(super) fn render_pane(
     };
     let (gutter_kind, number_width) = editor.gutter(view.doc);
     // only a collection's rows have sources to project
-    let collection = if gutter_kind == strop_engine::editor::prepare::Gutter::Source {
+    let collection = if gutter_kind == strop_paint::geometry::Gutter::Source {
         CollectionProjection::gather(editor, view, rows, area.width as usize)
     } else {
         CollectionProjection::default()
@@ -111,9 +111,8 @@ pub(super) fn render_pane(
         .as_ref()
         .map_or(0, |(tree, _, _)| tree.outer_width());
     let blame = editor.blame_gutter_for(view.doc);
-    let inset = sidebar_w
-        + blame.map_or(0, |_| strop_engine::editor::prepare::BLAME_GUTTER_WIDTH)
-        + number_width;
+    let inset =
+        sidebar_w + blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
     let cells = Cells {
         gutter: number_width,
@@ -322,7 +321,7 @@ impl Margins<'_> {
             out.fixed(scratch, sidebar.width, self.tab);
         }
         if let Some(gutter) = self.blame {
-            let width = strop_engine::editor::prepare::BLAME_GUTTER_WIDTH;
+            let width = strop_paint::geometry::BLAME_GUTTER_WIDTH;
             scratch.clear();
             if let Some(blamed) = gutter.lines.get(line) {
                 // rootle rule: a commit's cell prints only on the first

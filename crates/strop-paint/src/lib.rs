@@ -3,6 +3,8 @@
 //! preparation; `strop-view` paints it and reads nothing else. This crate
 //! sits below both, so a test can build a [`View`] by hand.
 
+pub mod geometry;
+
 use strop_core::theme::ThemeId;
 
 /// Terminal-cell geometry: the explicit viewport input a view epoch owns.
