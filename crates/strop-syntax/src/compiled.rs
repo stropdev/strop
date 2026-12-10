@@ -109,3 +109,38 @@ fn compile(id: LanguageId) -> Option<Compiled> {
         combined,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_markdown_has_combined_injections() {
+        let queries = Queries::new();
+        for id in languages::all() {
+            let Some(compiled) = queries.compiled(id) else {
+                continue;
+            };
+            let combined = matches!(
+                id,
+                LanguageId::Markdown | LanguageId::MarkdownInline | LanguageId::MarkdownRustdoc
+            );
+            assert_eq!(compiled.combined.is_some(), combined, "{id:?}");
+            let injects = combined
+                || matches!(
+                    id,
+                    LanguageId::Rust
+                        | LanguageId::Python
+                        | LanguageId::JavaScript
+                        | LanguageId::TypeScript
+                        | LanguageId::Tsx
+                        | LanguageId::Go
+                        | LanguageId::C
+                        | LanguageId::Cpp
+                        | LanguageId::Java
+                        | LanguageId::Html
+                );
+            assert_eq!(compiled.windowed.is_some(), injects, "{id:?}");
+        }
+    }
+}

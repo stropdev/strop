@@ -92,19 +92,19 @@ pub(crate) fn numbered(
 /// number column (`columns`, in cells from the gutter's start).
 pub(crate) fn jump(t: &Tokens, width: usize, columns: &[usize]) -> Vec<Span<'static>> {
     let mut spans = Vec::new();
-    let mut at = 0;
+    let mut at = 0usize;
     for &column in columns {
         if column < at || column >= width {
             continue;
         }
         if column > at {
-            spans.push(Span::raw(" ".repeat(column - at)));
+            spans.push(Span::raw(" ".repeat(column.saturating_sub(at))));
         }
         spans.push(Span::styled("⋮", Style::default().fg(t.faint)));
-        at = column + 1;
+        at = column.saturating_add(1);
     }
     if width > at {
-        spans.push(Span::raw(" ".repeat(width - at)));
+        spans.push(Span::raw(" ".repeat(width.saturating_sub(at))));
     }
     spans
 }
@@ -117,12 +117,15 @@ pub(crate) fn source_jump(width: usize) -> [usize; 1] {
 /// The pair gutter's two number columns: `[sign][old] [new]` + the gap.
 pub(crate) fn pair_jump(width: usize) -> [usize; 2] {
     let digits = pair_digits(width);
-    [digits, 2 * digits + 1]
+    [digits, digits.saturating_mul(2).saturating_add(1)]
 }
 
 /// Digits per side of a pair gutter `width` cells wide.
 pub(crate) fn pair_digits(width: usize) -> usize {
-    width.saturating_sub(2 + NUMBER_GAP) / 2
+    width
+        .saturating_sub(2 + NUMBER_GAP)
+        .checked_div(2)
+        .unwrap_or(0)
 }
 
 /// The pair gutter for one diff line: origin sign + both sides' numbers,

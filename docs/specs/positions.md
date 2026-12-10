@@ -71,7 +71,7 @@ Every holder on `main` at `51adeb18`. "In sync" means `sync_document_positions`;
 | Excerpt source span | `editor/collections/mod.rs:50-51` | `Span { grow_at_end }`: true when the view wrote the edit or the edit does not start a line | in sync `:249-261` |
 | Excerpt hit anchors | `collections/mod.rs:55` | `Point` | in sync `:241-243` |
 | Excerpt match spans | `collections/mod.rs:65` | `FragileSpan` | in sync `:263-272` |
-| Excerpt geometry inside the view document, and the view's row counters | `collections/mod.rs:57-62,99` | `Span { grow_at_end: true }`; counters shift by the edit's row change | `collections/updates.rs:19-57` |
+| Excerpt geometry inside the view document, and the view's row counters | `collections/mod.rs:57-62,99` | `Span { grow_at_end: true }`; counters shift by the edit's row change | in `remap`, while a projected splice lands (`Collection::projecting`) |
 | `:g` lines still to visit | `editor/ex/global.rs:34` | `LineSet` | `ex/global.rs:83-175` from sync `:283` |
 | Snippet tab stops | `editor/snippet.rs:20` | `Point` per end | `snippet.rs:117` from `cursor.rs:219`, `structural_indent.rs:454`, `snippet.rs:208`; not in sync |
 | Symbol scopes (the breadcrumb index) | `editor/symbols/scope.rs:44-53` | `ClosedSpan`; the index is dropped on a revision gap or past its work bound | `symbols/scope.rs:222-253` |
@@ -118,7 +118,7 @@ A new cache follows this pattern. Remapping is for places the user chose.
 |---|---|---|
 | The hand-written list in `sync_document_positions`, and `map_navigation_records` | `editor/transact.rs:124-297`, `jumps.rs:49-88` | the body of `remap`, behaviour unchanged (first pull request of #495) |
 | Selections and snippet stops are also moved by the command that edits | `cursor.rs:198-221`, `structural_indent.rs:410-456`, `snippet.rs:203-210` | `remap` moves them; the command places its cursors afterwards (D-009). The indentation site's zero-width `Span` becomes `Point` plus an explicit landing |
-| The collection rebuild moves a view's marks, jumps, selections and first line itself, and skips the others | `collections/view_positions.rs:45-105` | a `Change::Snapshot` through `transact` |
+| The collection rebuild publishes through `transact` as a `Change::Snapshot`; the view is a holder whose rule is its excerpt table (the old table, the source's journal, the new table), carried by `Collection::projecting` for the duration of the change. A view's own marks, jumps, selections and first line follow it, parked tabs included | `collections/view_positions.rs`, `transact.rs` (`commit_snapshot`) | done in #497 step 4; the first visible line of a pane is still read by the caller |
 | A reload publishes one whole-file entry: points use the closure, excerpt spans use the entry and widen to the whole file, matches are dropped | `transact/capability.rs:28-38`, `editor/transact.rs:249-272` | every rule goes through the `SnapshotMap` (#497 step 4) |
 | `gv`, `gi`, snippet stops, block insert state, the Insert origin and the planted cursor carry no document | declarations above | each stores its `DocumentId` (`POS-2`) |
 | A `LineMark` on the row where a whole line is inserted at column 0 stays on that row, so the mark is one line above its text | `cursor.rs:36-43` | fixed to `POS-6`, with a comparison case |

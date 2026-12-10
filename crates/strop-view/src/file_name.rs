@@ -32,7 +32,7 @@ pub(crate) enum Role {
 /// spans concatenate back into the path; a path with no `/` is all name.
 pub(crate) fn split(path: &str) -> (&str, &str) {
     match path.rfind('/') {
-        Some(at) => path.split_at(at + 1),
+        Some(at) => path.split_at(at.saturating_add(1)),
         None => ("", path),
     }
 }
@@ -112,11 +112,13 @@ impl<'a> Label<'a> {
 
     /// Cells the label occupies: authority, one space, path.
     pub(crate) fn width(&self) -> usize {
-        self.authority_width() + width(&self.path)
+        self.authority_width().saturating_add(width(&self.path))
     }
 
     fn authority_width(&self) -> usize {
-        self.authority.as_deref().map_or(0, |a| width(a) + 1)
+        self.authority
+            .as_deref()
+            .map_or(0, |a| width(a).saturating_add(1))
     }
 
     /// Fit `cells`: the path yields from its start (parents nearest the
@@ -132,7 +134,7 @@ impl<'a> Label<'a> {
         }
         let room = cells.saturating_sub(self.authority_width()).max(1);
         let path = match self.path.strip_prefix('/') {
-            Some(rest) if room > 2 => format!("/{}", clip_start(rest, room - 1)),
+            Some(rest) if room > 2 => format!("/{}", clip_start(rest, room.saturating_sub(1))),
             _ => clip_start(&self.path, room).into_owned(),
         };
         Label {
