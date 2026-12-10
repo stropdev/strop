@@ -14,7 +14,7 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 use strop_engine::editor::paint_view::View;
-use strop_engine::editor::{self, Editor, Mode};
+use strop_engine::editor::{self, Editor};
 use strop_engine::keymap;
 
 use buffer::paint::Scratch;
@@ -157,7 +157,7 @@ pub(crate) fn render(
     statusline::render(editor, &t, frame, area);
     cmdline::render(editor, &t, frame, area, &mut cursor);
     let caret = if !cmdline::open(editor) && !editor.terminal_input_active() {
-        place_buffer_cursor(editor, &t, frame, pane_area, &mut cursor)
+        place_buffer_cursor(editor, frame, pane_area, &mut cursor)
     } else {
         None
     };
@@ -276,7 +276,6 @@ pub(crate) fn place_cursor(frame: &mut Frame, cursor: &mut Option<(u16, u16)>, a
 
 fn place_buffer_cursor(
     editor: &Editor,
-    t: &Tokens,
     frame: &mut Frame,
     area: Rect,
     cursor: &mut Option<(u16, u16)>,
