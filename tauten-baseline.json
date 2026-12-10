@@ -5215,7 +5215,7 @@
       "file": "crates/strop-view/src/cmdline/mod.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 15
+      "count": 11
     },
     {
       "id": "TAU-N001",
