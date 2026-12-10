@@ -65,6 +65,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             applied_theme: strop_core::theme::ThemeId::Hone,
             preview,
         }),
+        panes: Vec::new(),
     };
     let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
     let mut cursor = None;

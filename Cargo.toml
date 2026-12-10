@@ -38,9 +38,10 @@ edge_deps = ["strop-server", "strop-bridge"]
 # crate's workspace dependencies to an explicit list, for crates that must
 # stay data-only: strop-paint is the paint model and may not reach a service
 # crate (git, lsp, fs, ...); the engine converts into it. strop-picker is
-# listed until its data moves out from under the picker's service deps.
+# listed until its data moves out from under the picker's service deps
+# (picker exception: #532, the lsp and picker split).
 tiers = { strop-kernel = 0, strop-trace = 0, strop-bridge = 0, strop-core = 1, strop-grammar = 2, strop-syntax = 2, strop-workspace = 2, strop-terminal = 2, strop-fs = 3, strop-lsp = 3, strop-remote = 3, strop-terminal-io = 3, strop-picker = 4, strop-git = 4, strop-paint = 5, strop-engine = 6, strop-view = 7, strop-server = 8, strop-editor = 9 }
-closed = { strop-paint = ["strop-core", "strop-kernel", "strop-workspace", "strop-syntax", "strop-picker"] }
+closed = { strop-paint = ["strop-core", "strop-kernel", "strop-workspace", "strop-syntax", "strop-terminal", "strop-picker"] }
 
 # Shapes that are written to a store that outlives one run (TAU-R005, #503).
 # A change to one of these types fails `cargo tauten check` until

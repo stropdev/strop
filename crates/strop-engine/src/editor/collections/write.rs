@@ -113,6 +113,21 @@ impl Editor {
         }
     }
 
+    /// Whether the line content ending at `end` in the current buffer is
+    /// an unterminated last line: the buffer's, or an excerpt's in a
+    /// collection view whose body got a terminator from the view.
+    pub(crate) fn line_is_unterminated_last(&self, end: usize) -> bool {
+        let Some(collection) = self.collections.get(&self.current()) else {
+            return end == self.buf().len_bytes();
+        };
+        collection.excerpts.iter().any(|excerpt| {
+            // (saturating: both are spans of ordered offsets)
+            excerpt.view_end.saturating_sub(excerpt.view_start)
+                > excerpt.end.saturating_sub(excerpt.start)
+                && end.checked_add(1) == Some(excerpt.view_end)
+        })
+    }
+
     /// An edit was refused. When it was the first thing its command tried,
     /// the rest of the command is refused with it: `J` on a last line must
     /// not keep the space it adds after the join it could not make.

@@ -229,7 +229,7 @@ impl Editor {
             Completion::Io(event) => self.handle_io(event),
             Completion::RemoteCompletion(event) => self.handle_remote_completion(*event),
             Completion::Git(job) => self.handle_git_job(*job),
-            Completion::Picker(event) => self.handle_picker_event(event),
+            Completion::Stream(event) => self.handle_picker_event(event),
             Completion::PickerRanking(event) => self.handle_picker_ranking(event),
             Completion::Analysis(event) => self.handle_analysis(event),
             Completion::Resolution(event) => self.handle_resolution(event),

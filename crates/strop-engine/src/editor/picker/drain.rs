@@ -32,7 +32,7 @@ pub(crate) fn forward_picker_stream(
                 Ok(msg) => {
                     let terminal = matches!(msg, PickerMsg::Finished(_));
                     if tx
-                        .send_blocking(Completion::Picker(PickerEvent {
+                        .send_blocking(Completion::Stream(PickerEvent {
                             ticket: ticket.clone(),
                             msg,
                         }))
@@ -49,7 +49,7 @@ pub(crate) fn forward_picker_stream(
                     // event: synthesize one with the same ticket
                     let outcome =
                         Outcome::failed(FailureKind::Disconnected, "picker worker channel closed");
-                    let _ = tx.send_blocking(Completion::Picker(PickerEvent {
+                    let _ = tx.send_blocking(Completion::Stream(PickerEvent {
                         ticket: ticket.clone(),
                         msg: PickerMsg::Finished(outcome),
                     }));
@@ -66,6 +66,20 @@ impl Editor {
     /// the model; everything else is a trace-level rejection.
     pub(crate) fn handle_picker_event(&mut self, event: PickerEvent) {
         let mut event = event;
+        // The table first: a stream's ticket ends on its `Finished` and only
+        // there; a chunk for a ticket that is no longer open is dropped.
+        let open = if let PickerMsg::Finished(outcome) = &event.msg {
+            self.scheduler
+                .table
+                .end(event.ticket.request, outcome, |_| true)
+                .is_some()
+        } else {
+            self.scheduler.table.chunk(event.ticket.request)
+        };
+        if !open {
+            trace::services::rejected("picker", "stream message for a ticket that is not open");
+            return;
+        }
         let Some(glue) = self.picker.as_mut() else {
             return;
         };

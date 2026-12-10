@@ -931,14 +931,6 @@
     },
     {
       "id": "TAU-E001",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/differential/main.rs",
-      "source": "clippy::map_err_ignore",
-      "message": "`map_err(|_|...` wildcard pattern discards the original error",
-      "count": 1
-    },
-    {
-      "id": "TAU-E001",
       "crate": "strop-fs",
       "file": "crates/strop-fs/src/trash.rs",
       "source": "clippy::map_err_ignore",
@@ -984,38 +976,6 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/bin/strop-dev/bench.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 3
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/bin/strop-dev/bench/cmdline.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 2
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/terminal.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 4
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-editor",
-      "file": "crates/strop/src/terminal/reader.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 2
     },
     {
       "id": "TAU-E003",
@@ -9260,14 +9220,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/buffer.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/buffer/chrome.rs",
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
@@ -9520,46 +9472,6 @@
       "source": "unsafe_code",
       "message": "implementation of an `unsafe` trait",
       "count": 1
-    },
-    {
-      "id": "TAU-U002",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/ssh_exec/bench.rs",
-      "source": "clippy::multiple_unsafe_ops_per_block",
-      "message": "this `unsafe` block contains 2 unsafe operations, expected only one",
-      "count": 1
-    },
-    {
-      "id": "TAU-U002",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/terminal_editor/completion.rs",
-      "source": "clippy::undocumented_unsafe_blocks",
-      "message": "unsafe block missing a safety comment",
-      "count": 1
-    },
-    {
-      "id": "TAU-U002",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/terminal_editor/harness.rs",
-      "source": "clippy::multiple_unsafe_ops_per_block",
-      "message": "this `unsafe` block contains 2 unsafe operations, expected only one",
-      "count": 1
-    },
-    {
-      "id": "TAU-U002",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/terminal_editor/harness.rs",
-      "source": "clippy::multiple_unsafe_ops_per_block",
-      "message": "this `unsafe` block contains 3 unsafe operations, expected only one",
-      "count": 1
-    },
-    {
-      "id": "TAU-U002",
-      "crate": "strop-editor",
-      "file": "crates/strop/tests/terminal_editor/harness.rs",
-      "source": "clippy::undocumented_unsafe_blocks",
-      "message": "unsafe block missing a safety comment",
-      "count": 3
     },
     {
       "id": "TAU-X001",

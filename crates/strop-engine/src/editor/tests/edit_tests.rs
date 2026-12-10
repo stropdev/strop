@@ -169,3 +169,21 @@ const PUT: crate::editor::registers::PasteDestination =
         before: false,
         count: 1,
     };
+
+/// #706: emptying an unterminated last line leaves it as an empty line, as
+/// Neovim does; the break before it is not taken.
+#[test]
+fn emptying_an_unterminated_last_line_keeps_it() {
+    for keys in ["2G0d$", "2G0d}", "2G0dg_", "2G$dv0"] {
+        let mut e = editor_with("short\nno newline");
+        e.feed_text(keys);
+        assert_eq!(text(&e), "short\n\n", "{keys}");
+    }
+    // not a last line, and not emptied: unchanged behaviour
+    let mut e = editor_with("short\nno newline");
+    e.feed_text("2G$dw");
+    assert_eq!(text(&e), "short\nno newlin");
+    let mut e = editor_with("short");
+    e.feed_text("d$");
+    assert_eq!(text(&e), "");
+}
