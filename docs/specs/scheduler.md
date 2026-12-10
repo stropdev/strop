@@ -176,7 +176,7 @@ Writing the clipboard is not a job: it is a host output (`HostOutputs`, #526). T
 | Today | Where | Becomes | Issue |
 |---|---|---|---|
 | `tape.request` then `worker::spawn` | 35 calls; e.g. `io/admission.rs:102,155` | `Effect::Launch` | #499, one family per pull request |
-| `tape.call` and `tape.observe_owned` | 27 and 10 calls; e.g. `terminal/lifecycle.rs`, `notify/reconcile.rs:30` | `Calls::call`; fewer with each service (#532) | #499 |
+| `tape.call` and `tape.observe_owned` | 27 and 10 calls; e.g. `terminal/lifecycle.rs`, `notify/reconcile.rs:30` | `Calls::call`; fewer with each service (#532). The worker starts (`analysis.start`, `grammar.start`) stay `tape.call`: they start a service, they are not jobs | #499 |
 | `Ticket<K>`, `Load<K>::owns`, the key comparison in each handler | `strop-core/src/worker.rs:115-150` | `Ticket` with a `Scope`; the table decides | #499 |
 | `io_write_pending`, eight terms that say which requests are writes | `editor/io.rs:385-402` | `Class::Write` | #499 |
 | `async_pending`, about two dozen terms | `editor/events.rs:292-334` | `Engine::pending` | #499, last pull request |
