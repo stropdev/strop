@@ -253,4 +253,192 @@ mod tests {
             assert!(!name.display().contains('\n'));
         }
     }
+
+    fn observed(kind: EntryKind) -> Observation {
+        Observation {
+            identity: Some(ObjectId {
+                device: 1,
+                inode: 2,
+            }),
+            size: Some(3),
+            modified: Some(FileTime {
+                seconds: 4,
+                nanos: 5,
+            }),
+            changed: Some(FileTime {
+                seconds: 6,
+                nanos: 7,
+            }),
+            permissions: Some(Permissions::from_mode(0o644)),
+            uid: Some(8),
+            gid: Some(9),
+            links: Some(10),
+            ..Observation::unknown(kind)
+        }
+    }
+
+    #[test]
+    fn display_keeps_text_and_spells_everything_else() {
+        assert_eq!(display_path(Path::new("plain é 界")), "plain é 界");
+        assert_eq!(display_path(Path::new("a\\b")), "a\\\\b");
+        assert_eq!(display_path(Path::new("a\nb\rc\td")), "a\\nb\\rc\\td");
+        assert_eq!(display_path(Path::new("a\u{1}b")), "a\\u{1}b");
+        assert_eq!(display_path(Path::new("a\u{7f}b")), "a\\u{7F}b");
+        // bidirectional overrides and isolates are not controls but never print raw
+        assert_eq!(display_path(Path::new("a\u{202e}b")), "a\\u{202E}b");
+        assert_eq!(display_path(Path::new("a\u{2066}b")), "a\\u{2066}b");
+        assert_eq!(display_path(Path::new("a\u{2069}b")), "a\\u{2069}b");
+        assert_eq!(
+            display_path(Path::new("a\u{202d}\u{2065}")),
+            "a\\u{202D}\u{2065}"
+        );
+        use std::os::unix::ffi::OsStrExt;
+        let invalid = Path::new(std::ffi::OsStr::from_bytes(b"a\xffb\xc3"));
+        assert_eq!(display_path(invalid), "a\\xFFb\\xC3");
+        assert_eq!(EntryName::new("x y".into()).unwrap().display(), "x y");
+    }
+
+    #[test]
+    fn permissions_keep_the_twelve_mode_bits() {
+        assert_eq!(Permissions::new(0o7777).unwrap().bits(), 0o7777);
+        assert_eq!(Permissions::new(0).unwrap().bits(), 0);
+        assert_eq!(Permissions::new(0o10000), Err(PermissionBitsError));
+        assert_eq!(Permissions::new(0x8000), Err(PermissionBitsError));
+        assert_eq!(Permissions::from_mode(0o100644).bits(), 0o644);
+        assert_eq!(Permissions::from_mode(0o170000 | 0o7777).bits(), 0o7777);
+        assert_eq!(Permissions::from_mode(0o10000).bits(), 0);
+        assert_eq!(u16::from(Permissions::from_mode(0o640)), 0o640);
+        assert_eq!(Permissions::try_from(0o640).unwrap().bits(), 0o640);
+    }
+
+    #[test]
+    fn permissions_display_as_ls_does() {
+        let show = |mode: u32| Permissions::from_mode(mode).to_string();
+        assert_eq!(show(0o000), "---------");
+        assert_eq!(show(0o755), "rwxr-xr-x");
+        assert_eq!(show(0o640), "rw-r-----");
+        assert_eq!(show(0o421), "r---w---x");
+        assert_eq!(show(0o4755), "rwsr-xr-x");
+        assert_eq!(show(0o4644), "rwSr--r--");
+        assert_eq!(show(0o2755), "rwxr-sr-x");
+        assert_eq!(show(0o2745), "rwxr-Sr-x");
+        assert_eq!(show(0o1777), "rwxrwxrwt");
+        assert_eq!(show(0o1666), "rw-rw-rwT");
+    }
+
+    #[test]
+    fn entry_kinds_have_distinct_markers() {
+        let kinds = [
+            (EntryKind::File, '-'),
+            (EntryKind::Directory, 'd'),
+            (EntryKind::SymbolicLink, 'l'),
+            (EntryKind::Fifo, 'p'),
+            (EntryKind::Socket, 's'),
+            (EntryKind::BlockDevice, 'b'),
+            (EntryKind::CharacterDevice, 'c'),
+            (EntryKind::Unknown, '?'),
+        ];
+        for (kind, marker) in kinds {
+            assert_eq!(kind.marker(), marker);
+        }
+    }
+
+    #[test]
+    fn an_object_is_the_same_only_with_a_known_identity_and_kind() {
+        let file = observed(EntryKind::File);
+        assert!(file.same_object(&file.clone()));
+        // a different size or time is still the same object
+        let grown = Observation {
+            size: Some(99),
+            ..file.clone()
+        };
+        assert!(file.same_object(&grown));
+        // an unknown identity is never the same object, even as itself
+        let nameless = Observation::unknown(EntryKind::File);
+        assert!(!nameless.same_object(&nameless.clone()));
+        // another inode, or the same inode as another kind, is another object
+        let moved = Observation {
+            identity: Some(ObjectId {
+                device: 1,
+                inode: 3,
+            }),
+            ..file.clone()
+        };
+        assert!(!file.same_object(&moved));
+        let other_kind = Observation {
+            kind: EntryKind::Directory,
+            ..file.clone()
+        };
+        assert!(!file.same_object(&other_kind));
+        let unknown_other = Observation {
+            identity: None,
+            ..file.clone()
+        };
+        assert!(!file.same_object(&unknown_other));
+    }
+
+    #[test]
+    fn metadata_is_the_same_only_when_every_fact_is() {
+        let file = observed(EntryKind::File);
+        assert!(file.same_metadata(&file.clone()));
+        let time = |seconds| Some(FileTime { seconds, nanos: 0 });
+        let changes: [Observation; 9] = [
+            Observation {
+                kind: EntryKind::Directory,
+                ..file.clone()
+            },
+            Observation {
+                identity: None,
+                ..file.clone()
+            },
+            Observation {
+                size: Some(30),
+                ..file.clone()
+            },
+            Observation {
+                modified: time(40),
+                ..file.clone()
+            },
+            Observation {
+                changed: time(60),
+                ..file.clone()
+            },
+            Observation {
+                permissions: Some(Permissions::from_mode(0o600)),
+                ..file.clone()
+            },
+            Observation {
+                uid: Some(80),
+                ..file.clone()
+            },
+            Observation {
+                gid: Some(90),
+                ..file.clone()
+            },
+            Observation {
+                links: Some(100),
+                ..file.clone()
+            },
+        ];
+        for changed in &changes {
+            assert!(!file.same_metadata(changed), "{changed:?}");
+            assert!(!changed.same_metadata(&file), "{changed:?}");
+        }
+        // a content digest is a separate observation
+        let digested = Observation {
+            digest: Some([7; 32]),
+            ..file.clone()
+        };
+        assert!(file.same_metadata(&digested));
+    }
+
+    #[test]
+    fn only_a_complete_listing_is_complete() {
+        assert!(ListingState::Complete.is_complete());
+        assert!(!ListingState::Limited { limit: 10 }.is_complete());
+        assert!(!ListingState::Failed {
+            message: "gone".into()
+        }
+        .is_complete());
+    }
 }

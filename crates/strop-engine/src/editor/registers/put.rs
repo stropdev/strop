@@ -5,7 +5,9 @@ use strop_core::id::DisplayColumn;
 use strop_core::layout::LineLayout;
 
 use super::{Register, RegisterShape};
+use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
+use strop_core::{Range, Replacement};
 
 /// The shapes that paste as text; a block pastes as its rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +126,28 @@ impl Editor {
         }
     }
 
+    /// One insertion of the register's text; file rows carry their
+    /// provenance with it.
+    fn put_spot(
+        &mut self,
+        spot: &Spot,
+        provenance: Option<&std::sync::Arc<crate::editor::filesystem::draft::FileRegister>>,
+        count: usize,
+    ) {
+        let intent = provenance.map_or(EditIntent::Plain, |register| EditIntent::Paste {
+            prefix: spot.grown,
+            register: register.clone(),
+            count,
+        });
+        self.apply_placed(
+            vec![Replacement::new(
+                Range::charwise(spot.at, spot.at),
+                spot.text.clone(),
+            )],
+            intent,
+        );
+    }
+
     fn paste_text(
         &mut self,
         text: String,
@@ -139,9 +163,7 @@ impl Editor {
         let cursors = self.all_cursors();
         if cursors.len() == 1 {
             let spot = self.paste_points(self.head(), &text, shape, before);
-            self.filename_paste_hint(spot.at, &spot.text, spot.grown, provenance, count);
-            self.buf_mut().insert(spot.at, &spot.text);
-            self.clear_filename_hint();
+            self.put_spot(&spot, provenance, count);
             self.set_head(spot.land);
             self.clamp_cursor();
             self.close_step(step);
@@ -173,9 +195,7 @@ impl Editor {
             shift += spot.text.len();
         }
         for (spot, _) in jobs.iter().rev() {
-            self.filename_paste_hint(spot.at, &spot.text, spot.grown, provenance, count);
-            self.buf_mut().insert(spot.at, &spot.text);
-            self.clear_filename_hint();
+            self.put_spot(spot, provenance, count);
         }
         self.sels_mut().set_extras(
             jobs.iter()

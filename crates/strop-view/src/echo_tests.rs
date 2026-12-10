@@ -135,3 +135,31 @@ fn the_echo_row_yields_to_an_open_picker() {
     let text: String = (0..30).map(|y| row(&frame, y)).collect();
     assert!(!text.contains("must not leak"), "{text}");
 }
+
+/// The row paints from an `EchoView` alone, and steps up above a caret
+/// that would fall under it: no `Editor` is built.
+#[test]
+fn the_row_paints_from_a_value_without_an_editor() {
+    use strop_engine::editor::paint_view::{EchoKind, EchoView};
+    let view = EchoView {
+        kind: EchoKind::Warning,
+        text: "disk is nearly full".to_owned(),
+        actions: true,
+    };
+    let paint = |caret| {
+        let mut terminal = Terminal::new(TestBackend::new(60, 6)).unwrap();
+        terminal
+            .draw(|frame| {
+                super::echo::render(Some(&view), caret, &tokens(), frame, frame.area());
+            })
+            .unwrap();
+        terminal.backend().buffer().clone()
+    };
+    let at_bottom = paint(None);
+    let echo = row(&at_bottom, 4);
+    assert!(echo.contains("▲ disk is nearly full"), "{echo:?}");
+    assert!(echo.contains("space a  actions"), "{echo:?}");
+    let stepped = paint(Some((2, 4)));
+    assert!(!row(&stepped, 4).contains("disk"), "{:?}", row(&stepped, 4));
+    assert!(row(&stepped, 3).contains("disk"), "{:?}", row(&stepped, 3));
+}
