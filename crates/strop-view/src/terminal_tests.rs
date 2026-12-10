@@ -68,9 +68,7 @@ fn crlf_shrinking_and_deleted_rows_clear_the_physical_terminal() {
 #[test]
 fn text_and_metadata_cannot_inject_terminal_escape_sequences() {
     let mut editor = Editor::new(Buffer::from_text("a\x1b[2Jb\x07c\n"));
-    editor
-        .fixture_meta()
-        .set_name(Some("name\x1b]52;c;clipboard\x07".into()));
+    editor.fixture_name(Some("name\x1b]52;c;clipboard\x07".into()));
     let mut screen = Screen::new(70, 10);
     screen.draw(&mut editor);
     assert!(screen.physical.screen().contents().contains("a�[2Jb�c"));

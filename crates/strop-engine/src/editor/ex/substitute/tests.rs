@@ -159,10 +159,9 @@ fn incomplete_invalid_and_stale_input_never_reuses_valid_output() {
     editor.feed_text(":%s/alpha/omega/g");
     assert_eq!(ready(&editor).count(), 2);
     editor.fixture_insert(0, "external");
-    assert!(matches!(
-        editor.substitute_preview(),
-        Some(SubstitutePreviewState::Unavailable(_))
-    ));
+    // Any edit of the line's document closes the line, so no stale preview
+    // survives to be accepted.
+    assert!(editor.substitute_preview().is_none());
     editor.feed(Key::Enter);
     assert!(!editor.buf().text().to_string().contains("omega"));
 }

@@ -4,7 +4,7 @@ use super::*;
 fn cursor_line_shows_eol_diagnostic() {
     let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
     let rel = "strop-eol-diag-test.rs";
-    *e.fixture_meta().path_mut() = Some(rel.into());
+    e.fixture_path(Some(rel.into()));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {
@@ -27,7 +27,7 @@ fn cursor_line_shows_eol_diagnostic() {
 #[test]
 fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
-    *e.fixture_meta().path_mut() = Some("strop-quiet-diag-test.rs".into());
+    e.fixture_path(Some("strop-quiet-diag-test.rs".into()));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {

@@ -110,7 +110,7 @@ fn manual_external_open_names_the_context_route() {
     // the language there is no single context — the message says so
     // and names the way in, no install red herring, no arbitrary pick.
     let mut e = Editor::new_in(Buffer::from_text("int main() {}\n"), PathBuf::from("/proj"));
-    *e.fixture_meta().path_mut() = Some(PathBuf::from("/usr/include/lonely.hpp"));
+    e.fixture_path(Some(PathBuf::from("/usr/include/lonely.hpp")));
     for (server, root) in [(7, "/proj/a"), (8, "/proj/b")] {
         e.lsp_state.attach.attached.push(super::attach::Attachment {
             language: "cpp".into(),
@@ -127,7 +127,7 @@ fn manual_external_open_names_the_context_route() {
     );
     // And with no server at all, the install advice is the honest one.
     let mut e = Editor::new_in(Buffer::from_text("int main() {}\n"), PathBuf::from("/proj"));
-    *e.fixture_meta().path_mut() = Some(PathBuf::from("/usr/include/lonely.hpp"));
+    e.fixture_path(Some(PathBuf::from("/usr/include/lonely.hpp")));
     e.lsp_request(RequestKind::Goto);
     assert!(
         e.message.contains("no language server"),
@@ -269,7 +269,7 @@ fn document_symbols_flat_qualifiers_narrow_like_file_find() {
     // 0063 §3 consistency: a lone flat filter — no operators, no
     // content — narrows the kept rows exactly as file find narrows.
     let mut e = editor("struct Foo;\n");
-    *e.fixture_meta().path_mut() = Some("/workspace/origin.rs".into());
+    e.fixture_path(Some("/workspace/origin.rs".into()));
     let at = |path: &str, name: &str, kind: &str, line: usize| strop_lsp::protocol::ProtoSymbol {
         name: name.into(),
         container: String::new(),
