@@ -506,3 +506,66 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
     assert!(restored.contains("replacement"), "{restored}");
     assert_eq!(editor.picker().unwrap().picker.selected, 20);
 }
+
+/// The frame's focus facts decide the layer bounds and the caret from a
+/// hand-built `View`: no `Editor` is built.
+#[test]
+fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::Terminal;
+    use strop_engine::editor::paint_view::{Cards, Focus, PaneLayout, TabLine, View};
+    use strop_engine::editor::prepare::{CellRect, ViewGeometry};
+    let cell = |x, y, width, height| CellRect {
+        x,
+        y,
+        width,
+        height,
+    };
+    let layout = PaneLayout {
+        active: 1,
+        panes: vec![cell(0, 1, 10, 8), cell(11, 1, 9, 8)],
+        dividers: vec![cell(10, 1, 1, 8)],
+    };
+    let area = Rect::new(0, 0, 20, 10);
+    assert_eq!(
+        crate::buffer::active_area(&layout, area),
+        Rect::new(11, 1, 9, 8)
+    );
+    assert_eq!(
+        crate::buffer::layer_bounds(&layout, area),
+        Rect::new(0, 0, 20, 9)
+    );
+    assert_eq!(
+        crate::buffer::active_area(&PaneLayout::default(), area),
+        Rect::new(0, 0, 0, 0)
+    );
+    let view = View {
+        tab_line: TabLine::default(),
+        status: None,
+        cmdline: None,
+        echo: None,
+        caret: Some((3, 2)),
+        cards: Cards::default(),
+        focus: Focus {
+            geometry: ViewGeometry {
+                columns: 20,
+                rows: 10,
+            },
+            theme: strop_core::theme::ThemeId::Hone,
+            terminal_input: false,
+            picker: None,
+            layout,
+        },
+        has_panes: true,
+    };
+    let mut terminal = Terminal::new(TestBackend::new(20, 10)).unwrap();
+    let mut cursor = None;
+    let mut at = None;
+    terminal
+        .draw(|frame| at = crate::place_buffer_cursor(&view, frame, &mut cursor))
+        .unwrap();
+    assert_eq!(at, Some((3, 2)));
+    // the native cursor goes where the caret cell is
+    assert_eq!(cursor, Some((3, 2)));
+}

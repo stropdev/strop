@@ -122,13 +122,13 @@ pub(crate) fn render(
 ) -> Option<(u16, u16)> {
     let mut cursor = None;
     let area = frame.area();
-    if editor.panes().is_empty() {
+    if !view.has_panes {
         return cursor;
     }
     // A frontend that skipped preparation paints a stale-revision view:
     // loud in tests, and never an engine mutation in any build.
     debug_assert_eq!(
-        editor.view_epoch().geometry,
+        view.focus.geometry,
         strop_engine::editor::prepare::ViewGeometry {
             columns: area.width,
             rows: area.height,
@@ -136,14 +136,14 @@ pub(crate) fn render(
         "paint without prepare_view for this geometry"
     );
     // One style table per frame (0088 §2): built here, borrowed below.
-    let t = Tokens::new(editor.theme());
+    let t = Tokens::new(view.focus.theme);
 
-    let pane_area = buffer::active_area(editor, area);
+    let pane_area = buffer::active_area(&view.focus.layout, area);
     // A picker that owns the frame clears every cell of the pane layer:
     // painting it would be erased unseen (RFC 2026-11-28 D8).
-    let covered = editor.picker().is_some_and(|glue| {
-        picker::cleared(area, glue.picker.kind)
-            .is_some_and(|cleared| covers(cleared, buffer::layer_bounds(editor, area)))
+    let covered = view.focus.picker.is_some_and(|kind| {
+        picker::cleared(area, kind)
+            .is_some_and(|cleared| covers(cleared, buffer::layer_bounds(&view.focus.layout, area)))
     });
     if !covered {
         // pane geometry (heights feed the vertical viewport, widths the
@@ -158,8 +158,8 @@ pub(crate) fn render(
     }
     statusline::render(view.status.as_ref(), &t, frame, area);
     cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
-    let caret = if view.cmdline.is_none() && !editor.terminal_input_active() {
-        place_buffer_cursor(editor, frame, pane_area, &mut cursor)
+    let caret = if view.cmdline.is_none() && !view.focus.terminal_input {
+        place_buffer_cursor(view, frame, &mut cursor)
     } else {
         None
     };
@@ -277,21 +277,13 @@ pub(crate) fn place_cursor(frame: &mut Frame, cursor: &mut Option<(u16, u16)>, a
 }
 
 fn place_buffer_cursor(
-    editor: &Editor,
+    view: &View,
     frame: &mut Frame,
-    area: Rect,
     cursor: &mut Option<(u16, u16)>,
 ) -> Option<(u16, u16)> {
     // one projection shared with every painted caret: vertical top +
     // horizontal origin + fixed inset, checked, narrowed once
-    let at = buffer::caret_position(
-        editor,
-        area,
-        editor.current(),
-        editor.head(),
-        editor.view_top(),
-        editor.view().hscroll,
-    )?;
+    let at = view.caret?;
     place_cursor(frame, cursor, at);
     Some(at)
 }
