@@ -52,7 +52,9 @@ mod batch;
 mod service;
 mod spine;
 mod traces;
-use batch::{gen_batch_stream, multi_replacement_batches, run_batch_stream, BatchOp};
+use batch::{
+    gen_batch_stream, multi_replacement_batches, run_batch_stream, run_batch_stream_skewed, BatchOp,
+};
 use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
@@ -394,6 +396,19 @@ fn the_batch_generator_reaches_multi_replacement_batches() {
         multi >= 60,
         "only {multi} multi-replacement batches in 600 steps"
     );
+}
+
+/// The oracle can fail: against a model whose revision is off by one after every step, the
+/// runner reports a divergence. A runner that cannot fail would be a red test here, not silence.
+#[test]
+fn the_batch_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_batch_stream(seed, 120);
+        assert!(
+            run_batch_stream_skewed(seed, &ops, |revision| *revision += 1).is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
+    }
 }
 
 #[test]

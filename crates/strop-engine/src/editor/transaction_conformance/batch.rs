@@ -254,6 +254,16 @@ pub(super) fn gen_batch_stream(seed: u64, steps: usize) -> Vec<BatchOp> {
 }
 
 pub(super) fn run_batch_stream(seed: u64, ops: &[BatchOp]) -> Option<String> {
+    run_batch_stream_skewed(seed, ops, |_| {})
+}
+
+/// The runner with the model's belief tampered with after every step: the oracle's own check
+/// that it can fail. `skew` gets the model's revision.
+pub(super) fn run_batch_stream_skewed(
+    seed: u64,
+    ops: &[BatchOp],
+    mut skew: impl FnMut(&mut u64),
+) -> Option<String> {
     // the text the generator planned its anchors for
     let start = TEXTS[(seed % TEXTS.len() as u64) as usize];
     let mut text = start.to_string();
@@ -266,6 +276,7 @@ pub(super) fn run_batch_stream(seed: u64, ops: &[BatchOp]) -> Option<String> {
         {
             return Some(format!("op {index} {op:?}: {message}"));
         }
+        skew(&mut revision);
     }
     None
 }
