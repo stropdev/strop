@@ -296,6 +296,14 @@ fn step_spine(
         }
     }
     let _ = before_revision;
+    // HIST-1 and HIST-3 after every operation, refused or not: the tree is well formed, every
+    // revision's undo edits invert its redo edits, and the position's text is the buffer's.
+    if let Some((editor, document)) = editor {
+        let buf = &editor.doc(document).buf;
+        buf.history()
+            .validate_for(buf.text())
+            .map_err(|error| format!("the history is not valid for its text: {error}"))?;
+    }
     Ok(())
 }
 
