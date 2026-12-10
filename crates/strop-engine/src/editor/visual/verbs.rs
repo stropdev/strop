@@ -2,8 +2,9 @@
 //! does with the selection. Operators run through the one operator
 //! engine (`normal/operators.rs`); the rest are here.
 
+use crate::editor::transact::EditIntent;
 use strop_core::selection::Selection;
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 use strop_grammar::{self as grammar, Op};
 
 use super::repeat::VisualRepeat;
@@ -342,8 +343,10 @@ fn visual_put(editor: &mut Editor, name: Option<char>, count: usize, keep: bool)
     let register_lines = register.shape == RegisterShape::Linewise;
     let (text, land) = put_text(newline, body, linewise, register_lines);
     editor.step(editor.current(), |editor, _step| {
-        editor.buf_mut().delete(range);
-        editor.buf_mut().insert(range.start, &text);
+        editor.apply_placed(
+            vec![Replacement::new(range, text.clone())],
+            EditIntent::Plain,
+        );
     });
     if !keep {
         let replaced = if linewise {
@@ -407,9 +410,7 @@ fn visual_replace(editor: &mut Editor, c: char) {
                 .chars()
                 .map(|old| if matches!(old, '\n' | '\r') { old } else { c })
                 .collect();
-            let start = range.start;
-            editor.buf_mut().delete(*range);
-            editor.buf_mut().insert(start, &replaced);
+            editor.apply_placed(vec![Replacement::new(*range, replaced)], EditIntent::Plain);
         }
     });
     editor.mode = Mode::Normal;
@@ -517,8 +518,10 @@ pub(super) fn add_on_lines(
         if let Some((range, replacement)) =
             crate::editor::normal::edits::number_edit(editor, start, delta)
         {
-            editor.buf_mut().delete(range);
-            editor.buf_mut().insert(range.start, &replacement);
+            editor.apply_placed(
+                vec![Replacement::new(range, replacement)],
+                EditIntent::Plain,
+            );
         }
     }
 }

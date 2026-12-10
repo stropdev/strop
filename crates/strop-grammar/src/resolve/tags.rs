@@ -93,3 +93,6 @@ pub(crate) fn element(buf: &Buffer, cursor: usize, count: usize) -> Option<Eleme
     }
     found
 }
+
+#[cfg(test)]
+mod tests;

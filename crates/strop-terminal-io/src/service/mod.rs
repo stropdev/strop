@@ -6,12 +6,6 @@ mod actor;
 mod mailbox;
 #[cfg(test)]
 mod tests;
-pub use crate::transport::Target;
-use crate::{
-    launch::Launch,
-    model::{Geometry, Phase, SessionId, Update, MAX_INPUT_BYTES},
-    Error,
-};
 use mailbox::Mailbox;
 use std::{
     io,
@@ -25,6 +19,12 @@ use std::{
 use strop_core::{
     frontend_input::Input,
     worker::{CancelHandle, CancelReason, Outcome},
+};
+use strop_terminal::port::{Session, Target};
+use strop_terminal::{
+    launch::Launch,
+    model::{Geometry, Phase, SessionId, Update, MAX_INPUT_BYTES},
+    Error,
 };
 
 const MAX_COMMANDS: usize = 64;
@@ -109,14 +109,14 @@ impl Service {
         launch: Launch,
         geometry: Geometry,
         keyboard: u8,
-        palette: Option<crate::model::Palette>,
+        palette: Option<strop_terminal::model::Palette>,
         notify: impl Fn(SessionId) + Send + Sync + 'static,
     ) -> Result<Self, Error> {
         launch.validate()?;
         if !geometry.valid() {
             return Err(Error::Capacity("terminal geometry"));
         }
-        if keyboard & !crate::model::SUPPORTED_KEYBOARD_FLAGS != 0 {
+        if keyboard & !strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS != 0 {
             return Err(Error::Unavailable(
                 "unsupported frontend keyboard capabilities".into(),
             ));
@@ -279,5 +279,29 @@ fn io_error(operation: &'static str, error: io::Error) -> Error {
     Error::Io {
         operation,
         detail: error.to_string(),
+    }
+}
+
+impl Session for Service {
+    fn input(&self, value: Input) -> Result<(), Error> {
+        Service::input(self, value)
+    }
+    fn resize(&self, geometry: Geometry) -> Result<(), Error> {
+        Service::resize(self, geometry)
+    }
+    fn focus(&self, focused: bool) -> Result<(), Error> {
+        Service::focus(self, focused)
+    }
+    fn set_theme(&self, theme: strop_core::theme::ThemeId) -> Result<(), Error> {
+        Service::set_theme(self, theme)
+    }
+    fn stop(&mut self) {
+        Service::stop(self);
+    }
+    fn pending(&self) -> bool {
+        Service::pending(self)
+    }
+    fn take_update(&self) -> Option<Update> {
+        Service::take_update(self)
     }
 }
