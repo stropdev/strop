@@ -472,10 +472,11 @@ impl Editor {
         self.switch_to(offer.document);
         let current = self.current();
         self.step(current, |editor, _step| {
-            let mut buf = editor.buf_mut();
-            let end = buf.len_bytes();
-            buf.delete(strop_core::Range::charwise(0, end));
-            buf.insert(0, &text.to_string());
+            let end = editor.buf().len_bytes();
+            editor.apply_here(vec![strop_core::Replacement::new(
+                strop_core::Range::charwise(0, end),
+                &text.to_string(),
+            )]);
         });
         self.set_head(0);
         self.clamp_cursor();
