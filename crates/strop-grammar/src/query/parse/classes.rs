@@ -10,7 +10,12 @@ impl Parser<'_> {
             self.at += 1;
         }
         let mut first = true;
+        let mut last = self.at;
         loop {
+            if !first {
+                self.progressed(last)?;
+            }
+            last = self.at;
             let c = self.peek().ok_or(QueryError::UnclosedClass { at })?;
             if c == b']' && !first {
                 self.at += 1;
@@ -20,7 +25,8 @@ impl Parser<'_> {
             // POSIX class [:name:]
             if c == b'[' && self.pat[self.at..].starts_with(b"[:") {
                 let rest = &self.pat[self.at..];
-                let Some(end) = find_sub(rest, b":]") else {
+                // the name starts after `[:`; a `:]` overlapping the `[:` is no end
+                let Some(end) = find_sub(&rest[2..], b":]").map(|i| i + 2) else {
                     return Err(QueryError::BadClass { at });
                 };
                 let mask = posix_mask(&rest[2..end]).ok_or(QueryError::BadClass { at })?;
@@ -30,7 +36,12 @@ impl Parser<'_> {
                 continue;
             }
             // `&&` intersection: typed refusal (vim-only, rare)
-            if c == b'&' && self.pat[self.at..].starts_with(b"&&") {
+            if c == b'&'
+                && self
+                    .pat
+                    .get(self.at..)
+                    .is_some_and(|rest| rest.starts_with(b"&&"))
+            {
                 return Err(QueryError::Unsupported {
                     construct: "[a&&b] class intersection",
                     at,
@@ -68,21 +79,62 @@ impl Parser<'_> {
         let c = self.peek().ok_or(QueryError::UnclosedClass { at })?;
         if c == b'\\' {
             let n = self.peek2().ok_or(QueryError::TrailingBackslash { at })?;
-            self.at += 2;
-            return Ok(match n {
-                b'n' => b'\n' as u32,
-                b'r' => b'\r' as u32,
-                b't' => b'\t' as u32,
-                b'e' => 0x1b,
-                b'b' => 0x08,
-                b'f' => 0x0c,
-                other => other as u32,
-            });
+            let plain = match n {
+                b'\\' | b']' | b'^' | b'-' => Some(n as u32),
+                b'n' => Some(b'\n' as u32),
+                b'r' => Some(b'\r' as u32),
+                b't' => Some(b'\t' as u32),
+                b'e' => Some(0x1b),
+                b'b' => Some(0x08),
+                _ => None,
+            };
+            if let Some(code) = plain {
+                self.at += 2;
+                return Ok(code);
+            }
+            // a character code (`\d65`, `\o101`, `\x41`, `\u20ac`, `\U0001f600`)
+            // (vim's `coll_get_char`); without digits the backslash is itself a
+            // member and the letter is the next one
+            let (radix, most) = match n {
+                b'd' => (10, usize::MAX),
+                b'o' => (8, 3),
+                b'x' => (16, 2),
+                b'u' => (16, 4),
+                b'U' => (16, 8),
+                _ => (0, 0),
+            };
+            if radix != 0 {
+                let mut at = self.at.saturating_add(2);
+                let mut code = 0u32;
+                let mut digits = 0usize;
+                for _ in 0..most.min(self.pat.len()) {
+                    let Some(d) = self.pat.get(at).and_then(|&b| (b as char).to_digit(radix))
+                    else {
+                        break;
+                    };
+                    // octal stops once the value no longer fits a byte
+                    if radix == 8 && code >= 0o40 {
+                        break;
+                    }
+                    code = code
+                        .checked_mul(radix)
+                        .and_then(|c| c.checked_add(d))
+                        .ok_or(QueryError::BadClass { at: self.at })?;
+                    digits = digits.saturating_add(1);
+                    at = at.saturating_add(1);
+                }
+                if digits > 0 {
+                    self.at = at;
+                    return Ok(code);
+                }
+            }
+            self.at = self.at.saturating_add(1);
+            return Ok(b'\\' as u32);
         }
         let ch = self
             .char_at(self.at)
             .map_err(|InvalidUtf8 { .. }| QueryError::BadClass { at })?;
-        self.at += ch.len_utf8();
+        self.at = self.at.saturating_add(ch.len_utf8());
         Ok(ch as u32)
     }
 }
@@ -179,7 +231,7 @@ fn negate(mut s: CharSet) -> CharSet {
 fn range_set(lo: u8, hi: u8) -> CharSet {
     let mut s = CharSet::new();
     for b in lo..=hi {
-        s.ascii |= 1u128 << (b as u32);
+        s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
     }
     s.empty = false;
     s
@@ -194,7 +246,7 @@ fn posix_mask(name: &[u8]) -> Option<u128> {
         b"space" => {
             let mut s = set_space();
             for b in [b'\n', b'\r', 0x0b, 0x0c] {
-                s.ascii |= 1u128 << (b as u32);
+                s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
             }
             s
         }
@@ -207,7 +259,7 @@ fn posix_mask(name: &[u8]) -> Option<u128> {
             let mut s = CharSet::new();
             for b in 0x21u8..=0x7e {
                 if !b.is_ascii_alphanumeric() {
-                    s.ascii |= 1u128 << (b as u32);
+                    s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
                 }
             }
             s
@@ -217,7 +269,7 @@ fn posix_mask(name: &[u8]) -> Option<u128> {
         b"cntrl" => {
             let mut s = CharSet::new();
             for b in 0u8..=0x1f {
-                s.ascii |= 1u128 << (b as u32);
+                s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
             }
             s.ascii |= 1u128 << 0x7f;
             s
@@ -225,18 +277,17 @@ fn posix_mask(name: &[u8]) -> Option<u128> {
         b"graph" => {
             let mut s = CharSet::new();
             for b in 0x21u8..=0x7e {
-                s.ascii |= 1u128 << (b as u32);
+                s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
             }
             s
         }
         b"print" => {
             let mut s = CharSet::new();
             for b in 0x20u8..=0x7e {
-                s.ascii |= 1u128 << (b as u32);
+                s.ascii |= 1u128.checked_shl(u32::from(b)).unwrap_or(0);
             }
             s
         }
-        b"word" => set_word(),
         _ => return None,
     };
     Some(s.ascii)

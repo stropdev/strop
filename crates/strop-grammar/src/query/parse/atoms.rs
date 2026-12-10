@@ -147,7 +147,12 @@ impl Parser<'_> {
                 at,
             }),
             '%' => self.parse_percent(at),
-            '*' | '+' | '=' | '?' | '{' => Err(QueryError::BadRepeat { at }),
+            '*' => {
+                // a star with nothing to repeat is a literal (vim)
+                self.at += 1;
+                Ok(Node::Literal(b"*".to_vec()))
+            }
+            '+' | '=' | '?' | '{' => Err(QueryError::BadRepeat { at }),
             _ => {
                 self.at += ch.len_utf8();
                 Ok(Node::Literal(ch.to_string().into_bytes()))
@@ -192,7 +197,7 @@ impl Parser<'_> {
                 self.at = at + lead_len + 1;
                 Ok(Node::BufEnd)
             }
-            Some(k @ (b'd' | b'x' | b'u' | b'U')) => {
+            Some(k @ (b'd' | b'o' | b'x' | b'u' | b'U')) => {
                 self.at = at + lead_len;
                 self.parse_char_code(at, k)
             }
@@ -236,55 +241,47 @@ impl Parser<'_> {
                     break;
                 }
                 _ => {
+                    let before = self.at;
                     let atom = self.parse_atom()?;
                     items.push(self.parse_quantifier(atom)?);
+                    self.progressed(before)?;
                 }
             }
         }
         Ok(items)
     }
 
-    /// `\%d123` / `\%x2a` / `\%u20ac` / `\%U0001f600`. `self.at` is on
-    /// the type letter.
+    /// `\%d123` / `\%o40` / `\%x2a` / `\%u20ac` / `\%U0001f600`: at least one
+    /// digit, at most as many as vim reads. `self.at` is on the type letter.
     pub(super) fn parse_char_code(&mut self, at: usize, kind: u8) -> Result<Node, QueryError> {
         self.at += 1; // the type letter
-        let n: u32 = match kind {
-            b'd' => {
-                let mut v = 0u32;
-                let mut any = false;
-                while let Some(c @ b'0'..=b'9') = self.peek() {
-                    v = v
-                        .checked_mul(10)
-                        .and_then(|x| x.checked_add((c - b'0') as u32))
-                        .ok_or(QueryError::BadCharCode { at })?;
-                    self.at += 1;
-                    any = true;
-                }
-                if !any {
-                    return Err(QueryError::BadCharCode { at });
-                }
-                v
-            }
-            b'x' | b'u' | b'U' => {
-                let width = match kind {
-                    b'x' => 2,
-                    b'u' => 4,
-                    _ => 8,
-                };
-                let mut v = 0u32;
-                for _ in 0..width {
-                    let c = self.peek().ok_or(QueryError::BadCharCode { at })?;
-                    let d = (c as char)
-                        .to_digit(16)
-                        .ok_or(QueryError::BadCharCode { at })?;
-                    v = v * 16 + d;
-                    self.at += 1;
-                }
-                v
-            }
-            // The caller passes only the four type letters above.
-            _ => return Err(QueryError::BadCharCode { at }),
+        let (radix, most) = match kind {
+            b'd' => (10, usize::MAX),
+            b'o' => (8, 3),
+            b'x' => (16, 2),
+            b'u' => (16, 4),
+            _ => (16, 8),
         };
+        let mut n = 0u32;
+        let mut digits = 0usize;
+        for _ in 0..most.min(self.pat.len()) {
+            let Some(d) = self.peek().and_then(|c| (c as char).to_digit(radix)) else {
+                break;
+            };
+            // octal stops before a value past a byte
+            if radix == 8 && n >= 0o40 {
+                break;
+            }
+            n = n
+                .checked_mul(radix)
+                .and_then(|n| n.checked_add(d))
+                .ok_or(QueryError::BadCharCode { at })?;
+            digits += 1;
+            self.at += 1;
+        }
+        if digits == 0 {
+            return Err(QueryError::BadCharCode { at });
+        }
         let ch = char::from_u32(n).ok_or(QueryError::BadCharCode { at })?;
         Ok(Node::Literal(ch.to_string().into_bytes()))
     }
@@ -301,20 +298,7 @@ impl Parser<'_> {
         let literal_escape = match self.mode {
             Magic::Magic => matches!(
                 c,
-                b'.' | b'*'
-                    | b'+'
-                    | b'='
-                    | b'?'
-                    | b'['
-                    | b']'
-                    | b'^'
-                    | b'$'
-                    | b'~'
-                    | b'&'
-                    | b'\\'
-                    | b'/'
-                    | b'#'
-                    | b'"'
+                b'.' | b'*' | b'[' | b']' | b'^' | b'$' | b'~' | b'\\' | b'/' | b'#' | b'"'
             ),
             Magic::VeryMagic => matches!(
                 c,
@@ -343,6 +327,18 @@ impl Parser<'_> {
         if literal_escape {
             self.at += 2;
             return Ok(Node::Literal(vec![c]));
+        }
+        if self.mode == Magic::Magic {
+            // `\+ \= \? \{` with nothing before them to repeat: vim's E64
+            if matches!(c, b'+' | b'=' | b'?' | b'{') {
+                return Err(QueryError::BadRepeat { at });
+            }
+            if c == b'&' {
+                return Err(QueryError::Unsupported {
+                    construct: "\\& (branch conjunction)",
+                    at,
+                });
+            }
         }
         // magic groups open with \( — very magic uses the bare `(`
         // handled in parse_atom_very, so an escaped \( here is magic's
@@ -398,7 +394,6 @@ impl Parser<'_> {
             b't' => return Ok(Node::Literal(vec![b'\t'])),
             b'e' => return Ok(Node::Literal(vec![0x1b])),
             b'b' => return Ok(Node::Literal(vec![0x08])),
-            b'f' => return Ok(Node::Literal(vec![0x0c])),
             _ => {}
         }
         // \zs / \ze: strict — anything else after \z is a refusal
@@ -463,6 +458,13 @@ impl Parser<'_> {
                 }
                 None => Err(QueryError::TrailingBackslash { at }),
             };
+        }
+        // classes defined by options (identifier, keyword, filename, printable)
+        if matches!(c, b'i' | b'I' | b'k' | b'K' | b'f' | b'F' | b'p' | b'P') {
+            return Err(QueryError::Unsupported {
+                construct: "\\i \\k \\f \\p (option-defined class)",
+                at,
+            });
         }
         // letter classes (\d \s \w …)
         if let Some(f) = letter_class(c) {

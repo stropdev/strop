@@ -60,7 +60,9 @@ impl<'a> Walker<'a> {
             self.caps.get_match().map(|m| {
                 let start = self.marker(self.prog.zs);
                 let end = self.marker(self.prog.ze).or(self.marker(self.prog.dollar));
-                (start.unwrap_or(m.start()), end.unwrap_or(m.end()))
+                // `\ze` before `\zs` leaves an empty span at the start (vim)
+                let start = start.unwrap_or(m.start());
+                (start, end.unwrap_or(m.end()).max(start))
             })
         } else {
             self.prog.regex.search(input).map(|m| (m.start(), m.end()))

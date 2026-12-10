@@ -215,6 +215,213 @@ fn a_cancelled_search_is_an_error_never_a_partial_answer() {
     assert_eq!(forward(&buf, 0, &query), Ok(want));
 }
 
+mod vim_corpus {
+    use super::*;
+
+    const CORPUS: &str = include_str!("../../../corpora/vim-search.txt");
+
+    fn unescape(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            match chars.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        }
+        out
+    }
+
+    fn compile(pat: &str) -> CompiledQuery {
+        let source = pat
+            .strip_prefix("\\v")
+            .map_or_else(|| format!("\\C{pat}"), |rest| format!("\\v\\C{rest}"));
+        CompiledQuery::compile(&source, false).expect("compiles")
+    }
+
+    /// Every match of each pattern, against vim's `matchbufline`. Vim's rules
+    /// for an empty match differ from a walk's (it reports one on the empty
+    /// line after a final line break, and stops after one in a line), and a
+    /// forward search in vim starts from the line start, so only patterns
+    /// whose matches are all non-empty are compared here.
+    #[test]
+    fn every_match_agrees_with_vim() {
+        let (mut rows, mut compared, mut wrong) = (0usize, 0usize, Vec::new());
+        for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
+            let [pat, text, all_vim, forward_vim, backward_vim] =
+                line.split('\t').collect::<Vec<_>>()[..]
+            else {
+                panic!("row {line:?}");
+            };
+            let (pat, text) = (unescape(pat), unescape(text));
+            rows += 1;
+            let has_empty = all_vim
+                .split(',')
+                .any(|s| s.split_once('-').is_some_and(|(a, b)| a == b));
+            if all_vim == "?" || has_empty {
+                continue;
+            }
+            let buf = Buffer::from_text(&text);
+            let got: Vec<String> = all(&buf, &compile(&pat))
+                .unwrap()
+                .iter()
+                .map(|m| format!("{}-{}", m.start.get(), m.end.get()))
+                .collect();
+            // a pattern that can match empty text does so in a walk too
+            if got
+                .iter()
+                .any(|s| s.split_once('-').is_some_and(|(a, b)| a == b))
+            {
+                continue;
+            }
+            compared += 1;
+            // and from every offset: the first match at or after it, the last
+            // before it (vim's `searchpos` with `cnW` and `bnW`)
+            let query = compile(&pat);
+            for (what, cells) in [("forward", forward_vim), ("backward", backward_vim)] {
+                for cell in cells.split(',').filter(|c| !c.is_empty()) {
+                    let (at, want) = cell.split_once(':').unwrap();
+                    let at: usize = at.parse().unwrap();
+                    let hit = if what == "forward" {
+                        forward(&buf, at, &query).unwrap()
+                    } else {
+                        backward(&buf, at, &query).unwrap()
+                    };
+                    let got = hit.map_or("-".to_string(), |m| m.start.get().to_string());
+                    if got != want {
+                        wrong.push(format!(
+                            "{pat:?} on {text:?}: {what} from {at}: {got} vs vim {want}"
+                        ));
+                    }
+                }
+            }
+            if got.join(",") != all_vim {
+                wrong.push(format!(
+                    "{pat:?} on {text:?}: {} vs vim {all_vim}",
+                    got.join(",")
+                ));
+            }
+        }
+        assert!(
+            rows > 250 && compared > 100,
+            "corpus must load ({rows}, {compared})"
+        );
+        assert!(
+            wrong.is_empty(),
+            "{} differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    /// `backward` is the last match of the walk that starts before the
+    /// cursor, `forward` the first that starts at or after it (an overlapping
+    /// match inside an earlier one included).
+    #[test]
+    fn backward_and_forward_follow_the_walk() {
+        for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
+            let [pat, text, ..] = line.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("row {line:?}");
+            };
+            let (pat, text) = (unescape(pat), unescape(text));
+            let buf = Buffer::from_text(&text);
+            let query = compile(&pat);
+            let walk = all(&buf, &query).unwrap();
+            for from in (0..=text.len()).filter(|&b| text.is_char_boundary(b)) {
+                let last_before = walk.iter().rev().find(|m| m.start.get() < from).copied();
+                assert_eq!(
+                    backward(&buf, from, &query).unwrap(),
+                    last_before,
+                    "{pat:?} on {text:?} backward from {from}"
+                );
+                if let Some(first) = forward(&buf, from, &query).unwrap() {
+                    assert!(first.start.get() >= from, "{pat:?} forward from {from}");
+                }
+            }
+        }
+    }
+}
+
+mod walk_edges {
+    use super::*;
+
+    #[test]
+    fn an_empty_match_advances_a_whole_character_of_any_width() {
+        // 1, 2, 3 and 4-byte characters: boundaries 0 1 3 6 10, and the end
+        let text = "a\u{e9}\u{65e5}\u{1f600}";
+        let buf = Buffer::from_text(text);
+        assert_eq!(hits(&buf, "x*"), [(0, 0), (1, 1), (3, 3), (6, 6)]);
+        assert_eq!(hits(&buf, "\\zs"), [(0, 0), (1, 1), (3, 3), (6, 6)]);
+    }
+
+    #[test]
+    fn a_literal_search_finds_a_needle_wherever_it_sits() {
+        let text = format!("{}needle{}", "x".repeat(5000), "y".repeat(5000));
+        let buf = Buffer::from_text(&text);
+        assert_eq!(literal_from(&buf, 0, b"needle"), Some((5000, 5006)));
+        assert_eq!(literal_from(&buf, 5000, b"needle"), Some((5000, 5006)));
+        assert_eq!(literal_from(&buf, 5001, b"needle"), None);
+        assert_eq!(literal_from(&buf, 4999, b"ed"), Some((5002, 5004)));
+        // every split of the needle across chunk edges is whole in the window
+        for at in (0..text.len() - 6).step_by(331) {
+            let mut text = "x".repeat(10_000);
+            text.replace_range(at..at + 6, "needle");
+            let buf = Buffer::from_text(&text);
+            assert_eq!(
+                literal_from(&buf, 0, b"needle"),
+                Some((at, at + 6)),
+                "at {at}"
+            );
+        }
+        // nothing to find, or no room to find it
+        assert_eq!(literal_from(&buf, 0, b""), None);
+        assert_eq!(literal_from(&buf, text.len(), b"y"), None);
+        assert_eq!(
+            literal_from(&buf, text.len() - 1, b"y"),
+            Some((text.len() - 1, text.len()))
+        );
+        assert_eq!(literal_from(&buf, text.len() - 1, b"yy"), None);
+        assert_eq!(literal_from(&buf, 1 << 40, b"y"), None);
+        // a start inside a character moves up to the next boundary
+        let buf = Buffer::from_text("\u{e9}e\u{e9}");
+        assert_eq!(literal_from(&buf, 1, "\u{e9}".as_bytes()), Some((3, 5)));
+    }
+
+    #[test]
+    fn groups_stop_where_a_final_dollar_held() {
+        let buf = Buffer::from_text("ab\r\ncd\r\n");
+        let query = CompiledQuery::compile("\\(b\\)$", false).unwrap();
+        let mut seen = Vec::new();
+        visit_captures(&buf, &query, 0, |m, groups| {
+            seen.push((m.start.get(), m.end.get(), groups.to_vec()));
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!((seen[0].0, seen[0].1), (1, 2));
+        assert_eq!(seen[0].2, [Some(hit(1, 2))]);
+    }
+
+    #[test]
+    fn a_walk_from_the_middle_keeps_the_text_before_it_as_context() {
+        let buf = Buffer::from_text("xab ab");
+        let query = CompiledQuery::compile("\\<ab", false).unwrap();
+        let mut seen = Vec::new();
+        visit_captures(&buf, &query, 1, |m, _| {
+            seen.push((m.start.get(), m.end.get()));
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(seen, [(4, 6)]);
+    }
+}
+
 fn compile(pat: &str) -> CompiledQuery {
     CompiledQuery::compile(pat, false).unwrap()
 }

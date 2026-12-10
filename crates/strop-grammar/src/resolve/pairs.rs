@@ -71,6 +71,22 @@ fn quotes(
     Ok(regions)
 }
 
+/// Where the scan of a line starts: just after the probe going forward, at
+/// the probe going back; elsewhere at the line's own near end.
+fn scan_start(
+    forward: bool,
+    on_probe_line: bool,
+    probe_column: usize,
+    line: ropey::RopeSlice<'_>,
+) -> usize {
+    match (forward, on_probe_line) {
+        (true, true) => probe_column + 1,
+        (true, false) => 0,
+        (false, true) => probe_column,
+        (false, false) => line.len_bytes(),
+    }
+}
+
 /// Match exactly the delimiter at `from`, without `%`'s initial line search.
 /// Cancellation is checked during quote classification as well as scanning.
 pub fn matching_delimiter_at(
@@ -108,17 +124,7 @@ pub fn matching_delimiter_at(
         } else {
             quotes(line, &cancelled)?
         };
-        let mut column = if forward {
-            if line_number == probe_line {
-                probe_column + 1
-            } else {
-                0
-            }
-        } else if line_number == probe_line {
-            probe_column
-        } else {
-            line.len_bytes()
-        };
+        let mut column = scan_start(forward, line_number == probe_line, probe_column, line);
         loop {
             if forward {
                 if column >= line.len_bytes() {
@@ -130,15 +136,21 @@ pub fn matching_delimiter_at(
                 };
                 column = previous;
             }
-            if column % 1024 == 0 && cancelled() {
+            if column.is_multiple_of(1024) && cancelled() {
                 return Err(MatchCancelled);
             }
             let candidate = line.byte(column);
             if candidate == open || candidate == close {
                 let region = quoted.partition_point(|range| range.end <= column);
                 let inside = quoted.get(region).filter(|range| range.contains(&column));
+                // text in double quotes pairs with other quoted text on its own line
+                // (vim does not tell the strings apart); outside, with the outside
                 let same_scope = match &scope {
-                    Some(scope) => line_number == probe_line && inside == Some(scope),
+                    // (a bracket in a character literal has no scope: see above)
+                    Some(_) => {
+                        line_number == probe_line
+                            && inside.is_some_and(|range| line.byte(range.start) == b'"')
+                    }
                     None => inside.is_none(),
                 };
                 if same_scope && escaped(line, column) == parity {
@@ -203,6 +215,89 @@ mod tests {
                 );
             }
         }
+    }
+
+    const CORPUS: &str = include_str!("../../corpora/vim-pairs.txt");
+
+    fn unescape(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            match chars.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        }
+        out
+    }
+
+    /// `%` from every bracket of each corpus text, against Neovim.
+    #[test]
+    fn matching_agrees_with_vim_from_every_bracket() {
+        let mut buffer = Buffer::from_text("");
+        let mut text = String::new();
+        let (mut rows, mut wrong) = (0usize, Vec::new());
+        for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
+            if let Some(t) = line.strip_prefix("T\t") {
+                text = unescape(t);
+                buffer = Buffer::from_text(&text);
+                continue;
+            }
+            let (from, vim) = line.split_once(' ').expect("offset and result");
+            let from: usize = from.parse().unwrap();
+            let got = matching_delimiter_at(&buffer, from, || false)
+                .unwrap()
+                .map_or(-1, |at| at as isize);
+            rows += 1;
+            let vim: isize = vim.parse().unwrap();
+            if got != vim {
+                wrong.push(format!("{text:?} at {from}: strop {got}, vim {vim}"));
+            }
+        }
+        assert!(rows > 90, "corpus must load (got {rows} rows)");
+        assert!(
+            wrong.is_empty(),
+            "{} rows differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    #[test]
+    fn a_cancelled_match_is_an_error_at_every_stage() {
+        let buffer = Buffer::from_text("( \"a\" )\n(\n)\n");
+        // cancelled before it starts
+        assert!(matching_delimiter_at(&buffer, 0, || true).is_err());
+        // cancelled only after some checks have passed
+        let calls = std::cell::Cell::new(0);
+        let late = || {
+            calls.set(calls.get() + 1);
+            calls.get() > 1
+        };
+        assert!(matching_delimiter_at(&buffer, 0, late).is_err());
+        // a long line is checked as it is scanned
+        let long = format!("({})", "x".repeat(5000));
+        let buffer = Buffer::from_text(&long);
+        let calls = std::cell::Cell::new(0);
+        let at_the_end = || {
+            calls.set(calls.get() + 1);
+            calls.get() > 3
+        };
+        assert!(matching_delimiter_at(&buffer, 0, at_the_end).is_err());
+        assert_eq!(
+            matching_delimiter_at(&buffer, 0, || false).unwrap(),
+            Some(5001)
+        );
+        assert_eq!(
+            matching_delimiter_at(&buffer, 5001, || false).unwrap(),
+            Some(0)
+        );
     }
 
     /// stropdev/strop#751: a bracket in a character literal pairs outside it
