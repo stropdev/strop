@@ -654,6 +654,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod holders_model;
 /// Local-channel delivery and fixture helpers for engine-consumer tests;
 /// live drivers use the shared Event channel.
 #[cfg(any(test, feature = "test-support"))]
