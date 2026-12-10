@@ -495,7 +495,7 @@ impl Editor {
             self.analysis.remember(key, None);
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(id) => id,
             Err(error) => {
                 self.message = error.message;

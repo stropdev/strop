@@ -147,7 +147,7 @@ fn a_source_warning_keeps_results_acceptable() {
     editor.open_picker(strop_picker::Listing::Search);
     // register a stream by hand (the worker_lifecycle pattern: no real rg)
     let picker = editor.picker.as_ref().unwrap().id;
-    let request = editor.worker_ids.allocate().unwrap();
+    let request = editor.scheduler.ids.allocate().unwrap();
     let ticket = Ticket {
         request,
         key: PickerKey {

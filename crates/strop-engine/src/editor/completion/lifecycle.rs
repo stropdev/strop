@@ -170,7 +170,7 @@ impl Editor {
             .as_ref()
             .map(|session| session.query.context.invocation)
             .filter(|invocation| invocation.manual());
-        match self.worker_ids.allocate() {
+        match self.scheduler.ids.allocate() {
             Ok(generation) => self.completion.settings_generation = generation.get(),
             Err(error) => {
                 self.stop_completion();
@@ -203,7 +203,7 @@ impl Editor {
             .as_ref()
             .is_none_or(|source| source.binding != *binding)
         {
-            let generation = self.worker_ids.allocate().map_err(|error| {
+            let generation = self.scheduler.ids.allocate().map_err(|error| {
                 self.message = error.message;
                 WorkRefusal::Closed
             })?;
