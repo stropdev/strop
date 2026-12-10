@@ -12,7 +12,7 @@ mod directory;
 pub use directory::Directory;
 pub use remote::RemoteDocument;
 mod close;
-mod snapshot;
+pub(crate) mod snapshot;
 
 pub(crate) use super::jumps::JumpRecord;
 pub use surfaces::{DiffRow, DocumentSource, Surface};

@@ -204,7 +204,7 @@ fn ticket_ids_are_never_reused() {
 /// A `Cancel` effect reaches the running job's handle once.
 #[test]
 fn a_cancel_effect_cancels_the_job_once() {
-    let mut scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+    let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
     let ticket = scheduler
         .table
         .issue(&mut scheduler.ids, Scope::Session, Class::Read)
@@ -248,12 +248,15 @@ fn a_ticket_is_published_once_whoever_gets_there_first() {
     let mut f = Fixture::new();
     let ticket = f.issue(Scope::Session, Class::Read);
     let (tx, rx) = channel();
+    let emit = move |ended| {
+        let _ = tx.send(ended);
+    };
     let terminal = AtomicBool::new(false);
     let stalled = || Outcome::failed(FailureKind::Unavailable, watchdog::PREVIEW_STALLED);
-    assert!(watchdog::publish(&terminal, &tx, ticket.id, stalled()));
+    assert!(watchdog::publish(&terminal, &emit, ticket.id, stalled()));
     assert!(!watchdog::publish(
         &terminal,
-        &tx,
+        &emit,
         ticket.id,
         Outcome::Cancelled(CancelReason::Superseded)
     ));

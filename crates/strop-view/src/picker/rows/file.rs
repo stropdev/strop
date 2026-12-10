@@ -28,7 +28,9 @@ pub(super) fn file_name_column(picker: &strop_picker::Picker, width: u16) -> usi
         .max()
         .unwrap_or(0);
     let w = usize::from(width);
-    (widest + 2).clamp(w / 3, w / 2)
+    widest
+        .saturating_add(2)
+        .clamp(w.checked_div(3).unwrap_or(0), w.checked_div(2).unwrap_or(0))
 }
 
 /// The name bright (query matches on it emphasized), the folder in
@@ -44,10 +46,13 @@ pub(super) fn file_row(
     active: bool,
 ) -> Line<'static> {
     let (dir, name) = match value.rfind('/') {
-        Some(i) => (&value[..i], &value[i + 1..]),
+        Some(i) => (&value[..i], &value[i.saturating_add(1)..]),
         None => ("", value),
     };
-    let name_off = dir.chars().count() + usize::from(!dir.is_empty());
+    let name_off = dir
+        .chars()
+        .count()
+        .saturating_add(usize::from(!dir.is_empty()));
     let (dir_cols, name_cols) = split_match_cols(match_cols, dir.chars().count(), name_off);
     let budget = usize::from(width).saturating_sub(2);
     let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
@@ -59,8 +64,11 @@ pub(super) fn file_row(
         file_name::name_style(Role::Row, t),
     ));
     let room = budget.saturating_sub(name_column);
-    if !dir.is_empty() && name_w + 2 <= name_column && room >= 4 {
-        spans.push(plain(" ".repeat(name_column - name_w), Style::default()));
+    if !dir.is_empty() && name_w.saturating_add(2) <= name_column && room >= 4 {
+        spans.push(plain(
+            " ".repeat(name_column.saturating_sub(name_w)),
+            Style::default(),
+        ));
         let shown_dir = format!("{dir}/");
         let shown_dir = if clip::width(&shown_dir) > room {
             clip::clip_start(&shown_dir, room).into_owned()

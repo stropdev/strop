@@ -67,7 +67,7 @@ impl<'a> Card<'a> {
             .border_style(Style::default().fg(border))
             .style(Style::default().bg(t.surface));
         let room = usize::from(area.width.saturating_sub(4));
-        let note_cells = self.note.map_or(0, |note| width(note) + 2);
+        let note_cells = self.note.map_or(0, |note| width(note).saturating_add(2));
         if !self.title.is_empty() {
             let title = clip_end(self.title, room.saturating_sub(note_cells).max(1));
             block = block.title_top(Line::from(Span::styled(
@@ -76,7 +76,11 @@ impl<'a> Card<'a> {
             )));
         }
         if let Some(note) = self.note.filter(|note| !note.is_empty()) {
-            let note = clip_end(note, room.saturating_sub(width(self.title) + 2).max(1));
+            let note = clip_end(
+                note,
+                room.saturating_sub(width(self.title).saturating_add(2))
+                    .max(1),
+            );
             block = block.title_top(
                 Line::from(Span::styled(
                     format!(" {note} "),
@@ -119,8 +123,11 @@ pub(crate) fn hint_spans(hints: &[Hint<'_>], cells: usize, t: &Tokens) -> Vec<Sp
     let mut used = 0usize;
     for (index, hint) in hints.iter().enumerate() {
         let gap = if index == 0 { 1 } else { 2 };
-        let cost = gap + width(hint.key) + 2 + 1 + width(hint.desc);
-        if used + cost + 1 > cells {
+        let cost = width(hint.key)
+            .saturating_add(width(hint.desc))
+            .saturating_add(gap)
+            .saturating_add(3);
+        if used.saturating_add(cost).saturating_add(1) > cells {
             break;
         }
         spans.push(Span::raw(" ".repeat(gap)));
@@ -129,7 +136,7 @@ pub(crate) fn hint_spans(hints: &[Hint<'_>], cells: usize, t: &Tokens) -> Vec<Sp
             format!(" {}", hint.desc),
             Style::default().fg(t.muted),
         ));
-        used += cost;
+        used = used.saturating_add(cost);
     }
     if !spans.is_empty() {
         spans.push(Span::raw(" "));
@@ -140,7 +147,13 @@ pub(crate) fn hint_spans(hints: &[Hint<'_>], cells: usize, t: &Tokens) -> Vec<Sp
 /// Width from content (rule 9): capped at 60 % of the columns, never
 /// narrower than 32 — unless the terminal itself is narrower.
 pub(crate) fn card_width(content: usize, columns: u16) -> u16 {
-    let cap = (u32::from(columns) * 60 / 100) as u16;
+    let cap = u16::try_from(
+        u32::from(columns)
+            .saturating_mul(60)
+            .checked_div(100)
+            .unwrap_or(0),
+    )
+    .unwrap_or(u16::MAX);
     let wanted = u16::try_from(content).unwrap_or(u16::MAX);
     wanted.min(cap).max(32).min(columns.saturating_sub(2))
 }

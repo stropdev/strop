@@ -26,18 +26,23 @@ pub(crate) fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Fram
     };
     let area = frame.area();
     let longest = text.lines().map(super::clip::width).max().unwrap_or(0);
-    let width = card_width(longest + 4, area.width).max(40.min(area.width.saturating_sub(4)));
+    let width =
+        card_width(longest.saturating_add(4), area.width).max(40.min(area.width.saturating_sub(4)));
     // 0068 C3: size from the WRAPPED row count — counting source lines
     // while Wrap is on silently cut wrapped content at the bottom border.
     let inner_width = width.saturating_sub(4).max(1);
-    let lines = wrapped_rows(text, inner_width) as u16;
+    let lines = u16::try_from(wrapped_rows(text, inner_width)).unwrap_or(u16::MAX);
     let height = lines
         .saturating_add(2)
         .max(5)
         .min(area.height.saturating_sub(4));
     let card = Rect {
-        x: (area.width - width) / 2,
-        y: (area.height / 4).min(area.height.saturating_sub(height)),
+        x: area.width.saturating_sub(width).checked_div(2).unwrap_or(0),
+        y: area
+            .height
+            .checked_div(4)
+            .unwrap_or(0)
+            .min(area.height.saturating_sub(height)),
         width,
         height,
     };
@@ -64,29 +69,32 @@ fn wrapped_rows(text: &str, width: u16) -> usize {
             let mut last_space = 0usize; // `used` before the last space
             for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(line, true) {
                 let w = super::clip::width(grapheme);
-                if used + w > width {
-                    rows += 1;
+                if used.saturating_add(w) > width {
+                    rows = rows.saturating_add(1);
                     if grapheme.trim().is_empty() {
                         // the space stays trailing on the previous row
                         used = 0;
                     } else if last_space > 0 {
                         // break at the space: the next row starts with
                         // the content after it plus this grapheme
-                        used = used - last_space - 1 + w;
+                        used = used
+                            .saturating_sub(last_space)
+                            .saturating_sub(1)
+                            .saturating_add(w);
                         last_space = 0;
                     } else {
                         used = w;
                     }
                     while used > width {
-                        rows += 1;
-                        used -= width;
+                        rows = rows.saturating_add(1);
+                        used = used.saturating_sub(width);
                     }
                     continue;
                 }
                 if grapheme.trim().is_empty() {
                     last_space = used;
                 }
-                used += w;
+                used = used.saturating_add(w);
             }
             rows
         })

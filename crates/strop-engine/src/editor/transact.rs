@@ -54,6 +54,12 @@ pub(crate) enum Travel {
 #[derive(Debug, Clone)]
 pub(crate) enum Change {
     Batch(ChangeSet, EditIntent),
+    /// A whole new text built off the reducer thread, with the
+    /// correspondence from old positions to new ones as data.
+    Snapshot {
+        text: ropey::Rope,
+        map: strop_core::SnapshotMap,
+    },
     Travel(Travel),
 }
 
@@ -63,6 +69,13 @@ pub(crate) enum Change {
 pub(crate) enum Origin {
     User,
     History,
+    /// Text the editor owns: surfaces, views, output, the stdin stream. It
+    /// lands on a readonly document, is not recorded in history and does
+    /// not dirty the buffer.
+    Generated,
+    /// The file's content was read again: watcher reload, `:e!`. Like
+    /// `Generated` it is not recorded and does not dirty the buffer.
+    Reload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,10 +167,61 @@ impl super::Editor {
                 self.commit_batch(document, base, changes, intent)
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
-            (Change::Batch(..), Origin::History) | (Change::Travel(_), Origin::User) => {
+            (Change::Batch(changes, _), Origin::Generated) => {
+                let revision = self
+                    .doc_mut(document)
+                    .buf
+                    .apply_generated(base, changes.edits)?;
+                Ok(Committed {
+                    revision,
+                    moved: None,
+                })
+            }
+            (Change::Batch(changes, _), Origin::Reload) => {
+                let revision = self
+                    .doc_mut(document)
+                    .buf
+                    .apply_generated(base, changes.edits)?;
+                Ok(Committed {
+                    revision,
+                    moved: None,
+                })
+            }
+            (Change::Snapshot { text, map }, Origin::Generated | Origin::Reload) => {
+                self.commit_snapshot(document, base, text, &map)
+            }
+            (Change::Batch(..), Origin::History)
+            | (Change::Snapshot { .. }, Origin::User | Origin::History)
+            | (Change::Travel(_), Origin::User | Origin::Generated | Origin::Reload) => {
                 Err(ApplyError::Origin)
             }
         }
+    }
+
+    fn commit_snapshot(
+        &mut self,
+        document: DocumentId,
+        base: BufferRevision,
+        text: ropey::Rope,
+        map: &strop_core::SnapshotMap,
+    ) -> Result<Committed, ApplyError> {
+        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf;
+        if buffer.revision() != base {
+            return Err(EditError::StaleRevision {
+                expected: buffer.revision(),
+                found: base,
+            }
+            .into());
+        }
+        let before = buffer.snapshot();
+        let after = text.clone();
+        self.doc_mut(document).replace_snapshot(text, |offset| {
+            crate::editor::document::snapshot::position(map, &before, &after, offset)
+        })?;
+        Ok(Committed {
+            revision: self.doc(document).buf.revision(),
+            moved: None,
+        })
     }
 
     fn travel(
@@ -242,12 +306,42 @@ impl super::Editor {
         }
     }
 
+    /// Generated text landing at `range` of the document's current text.
+    pub(crate) fn generate(
+        &mut self,
+        document: DocumentId,
+        range: strop_core::Range,
+        text: &str,
+    ) -> Result<(), EditError> {
+        let base = self
+            .docs
+            .get(document)
+            .map_or(BufferRevision::new(0), |doc| doc.buf.revision());
+        let change = Change::Batch(
+            ChangeSet {
+                edits: vec![Replacement::new(range, text)],
+                undo_open: false,
+            },
+            EditIntent::Plain,
+        );
+        match self.transact(document, base, change, Origin::Generated) {
+            Ok(_) => Ok(()),
+            Err(ApplyError::Edit(error)) => Err(error),
+            Err(_) => Err(EditError::WrongBuffer),
+        }
+    }
+
+    /// A generated surface is a new text: the whole of it is replaced and
+    /// the history starts over.
     pub(crate) fn replace_system(
         &mut self,
         document: DocumentId,
         text: &str,
     ) -> Result<(), EditError> {
-        self.doc_mut(document).buf.system_edit().replace_all(text)
+        let end = self.docs.get(document).map_or(0, |doc| doc.buf.len_bytes());
+        self.generate(document, strop_core::Range::charwise(0, end), text)?;
+        self.doc_mut(document).buf.system_edit().forget_history();
+        Ok(())
     }
 
     /// Run `body` as one undo step on `document`: the step closes when

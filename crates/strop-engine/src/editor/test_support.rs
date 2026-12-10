@@ -1,6 +1,5 @@
 //! Local-channel delivery for tests; live drivers use the shared Event channel.
 use super::{trace, Editor};
-use std::sync::mpsc::TryRecvError;
 use strop_core::worker::Load;
 
 /// A file opened as the startup read opens it (the shipping local read:
@@ -91,26 +90,18 @@ impl Editor {
         {
             let received = self
                 .scheduler
-                .rx()
-                .expect("fixture retains the scheduler channel")
-                .recv_timeout(std::time::Duration::from_secs(60));
-            let Ok(delivery) = received else {
+                .recv_matching(std::time::Duration::from_secs(60), is_not_engine);
+            let Some(delivery) = received else {
                 self.message = "the picker stream did not settle".into();
                 return;
             };
             self.handle_delivery(delivery);
         }
-        while self
-            .picker
-            .as_ref()
-            .is_some_and(|glue| glue.rank_pending.is_some())
-        {
+        while self.ranking_open() {
             let received = self
                 .scheduler
-                .rx()
-                .expect("fixture retains the scheduler channel")
-                .recv_timeout(std::time::Duration::from_secs(60));
-            let Ok(delivery) = received else {
+                .recv_matching(std::time::Duration::from_secs(60), is_not_engine);
+            let Some(delivery) = received else {
                 self.message = "the picker ranking did not settle".into();
                 return;
             };
@@ -170,14 +161,14 @@ impl Editor {
 
     pub fn wait_analysis(&mut self) {
         while self.analysis.pending() {
-            let event = self
-                .analysis
-                .rx
-                .as_ref()
-                .expect("local analysis channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .expect("analysis settles");
-            self.handle_analysis(event);
+            let received = self
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(60), is_engine);
+            let Some(delivery) = received else {
+                self.message = "analysis did not settle".into();
+                return;
+            };
+            self.handle_delivery(delivery);
         }
     }
 
@@ -213,14 +204,14 @@ impl Editor {
         };
         turn(self, super::events::Completion::Notify.into());
         while self.analysis.pending() {
-            let event = self
-                .analysis
-                .rx
-                .as_ref()
-                .expect("local analysis channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .expect("analysis settles");
-            turn(self, super::events::Completion::Analysis(event).into());
+            let received = self
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(60), is_engine);
+            let Some(delivery) = received else {
+                self.message = "analysis did not settle".into();
+                return;
+            };
+            turn(self, super::events::Completion::from(delivery).into());
         }
     }
 
@@ -281,9 +272,7 @@ impl Editor {
         {
             let result = self
                 .scheduler
-                .rx()
-                .expect("fixture retains the scheduler channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
+                .recv_matching(std::time::Duration::from_secs(60), is_not_engine)
                 .expect("preview read settled");
             self.handle_delivery(result);
         }
@@ -293,18 +282,11 @@ impl Editor {
     /// path — 0001 §3). Headless path; the TUI forwards each result as
     /// an Event (0018).
     fn drain_previews(&mut self) {
-        loop {
-            let received = self.scheduler.rx().map(|rx| rx.try_recv());
-            match received {
-                Some(Ok(result)) => self.handle_delivery(result),
-                Some(Err(TryRecvError::Empty)) | None => return,
-                Some(Err(TryRecvError::Disconnected)) => {
-                    // the editor keeps a sender: a disconnect is a
-                    // wiring bug — surface it and stop draining
-                    trace::services::rejected("scheduler", "scheduler channel disconnected");
-                    return;
-                }
-            }
+        while let Some(result) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_not_engine)
+        {
+            self.handle_delivery(result);
         }
     }
 }
@@ -603,4 +585,14 @@ pub mod remote {
         let ticket = ticket(editor);
         deliver(editor, ticket, text);
     }
+}
+
+/// Fixture barriers wait on one family at a time; the other's deliveries stay
+/// parked for its own barrier.
+fn is_engine(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(_))
+}
+
+fn is_not_engine(delivery: &super::events::Delivery) -> bool {
+    !is_engine(delivery)
 }
