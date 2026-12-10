@@ -21,7 +21,7 @@
 (* Mutants: a configuration under models/mutants sets `Mut` to switch one  *)
 (* rule to a plausible bug; TLC must reject it (models/check.sh).          *)
 (***************************************************************************)
-EXTENDS Naturals, FiniteSets
+EXTENDS Naturals, FiniteSets, Sequences
 
 CONSTANTS
     Docs,                   \* document ids
@@ -32,6 +32,7 @@ CONSTANTS
     MaxMoves,               \* how often the view moves
     Streams,                \* whether stream tickets are issued (a job that emits chunks, then finishes)
     MaxChunks,              \* chunks a stream job may emit
+    Ranks,                  \* whether a picker's rank actor runs (#499 2c: submit, cancel_pending, retire)
     Mut                     \* "None", or the mutant's name
 
 Ids == 1..MaxTickets
@@ -61,12 +62,23 @@ VARIABLES
     tstream,                \* tickets that are streams
     emitted,                \* chunks a stream's job has emitted
     chunkbox,               \* chunks emitted and not yet applied or dropped: <<id, n>>
-    badChunk                \* a chunk was applied to a ticket that was cancelled
+    badChunk,               \* a chunk was applied to a ticket that was cancelled
+    trank,                  \* tickets that are rank requests
+    rcur,                   \* the rank ticket the reducer is waiting on (0 none)
+    rqueue,                 \* the actor's mailbox: a request id, or 0 for Retire
+    rrun,                   \* the request the actor is ranking (0 none)
+    rlatest,                \* the request whose pass is not revoked (0 none)
+    ractor,                 \* "live", "retired" (Retire sent), "stopped"
+    rinbox,                 \* Completed events not yet applied: <<id, outcome>>
+    rsup,                   \* requests the reducer superseded (newer submit, cancel_pending) or orphaned (retire)
+    rinst,                  \* requests whose result the picker installed
+    rdrop                   \* late Completed events dropped
 
 av == <<want, shown, dirty, deferred, slot, twin, moves>>
 sv == <<tstream, emitted, chunkbox, badChunk>>
+rv == <<trank, rcur, rqueue, rrun, rlatest, ractor, rinbox, rsup, rinst, rdrop>>
 
-vars == <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+vars == <<av, sv, rv, rv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
           endcount, endkind, held, phase>>
 
 Holds(s) ==
@@ -83,6 +95,9 @@ TypeOK ==
     /\ want \in [Targets -> 1..MaxWin] /\ shown \in [Targets -> 0..MaxWin]
     /\ slot \in [Targets -> 0..MaxTickets]
     /\ tstream \subseteq Ids /\ chunkbox \subseteq Ids \times (1..MaxChunks)
+    /\ trank \subseteq Ids /\ rcur \in 0..MaxTickets /\ rrun \in 0..MaxTickets
+    /\ rqueue \in Seq(0..MaxTickets) /\ Len(rqueue) <= MaxTickets + 1
+    /\ ractor \in {"live", "retired", "stopped"} /\ rinbox \subseteq Ids \times {"Success", "Cancelled"}
 
 Init ==
     /\ live = [d \in Docs |-> TRUE] /\ rev = [d \in Docs |-> 0]
@@ -97,6 +112,8 @@ Init ==
     /\ dirty = [t \in Targets |-> TRUE] /\ deferred = [t \in Targets |-> FALSE]
     /\ slot = [t \in Targets |-> 0] /\ twin = [i \in Ids |-> 0] /\ moves = 0
     /\ tstream = {} /\ emitted = [i \in Ids |-> 0] /\ chunkbox = {} /\ badChunk = FALSE
+    /\ trank = {} /\ rcur = 0 /\ rqueue = <<>> /\ rrun = 0 /\ rlatest = 0 /\ ractor = "live"
+    /\ rinbox = {} /\ rsup = {} /\ rinst = {} /\ rdrop = 0
 
 (* ------------------------------------------------------------ the reducer *)
 \* Issue: the scope is what holds now. After finish only a Write is issued.
@@ -108,7 +125,7 @@ Issue(sc, cl) ==
     /\ tscope' = [tscope EXCEPT ![next] = sc] /\ tclass' = [tclass EXCEPT ![next] = cl]
     /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
     /\ next' = next + 1
-    /\ UNCHANGED <<av, sv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, sv, rv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase>>
 
 RecordEnd(id, kind) ==
     /\ endcount' = [endcount EXCEPT ![id] = @ + 1]
@@ -118,24 +135,24 @@ RecordEnd(id, kind) ==
 \* The reducer cancels a ticket (a family that keeps one request per slot does this when it
 \* issues the new one). The cancel is delivered to the job; the end is the outcome's.
 Cancel(id) ==
-    /\ id \in inTable /\ id \notin cancelled
+    /\ id \in inTable /\ id \notin cancelled /\ id \notin trank
     /\ \A t \in Targets : slot[t] # id     \* an analysis ticket is replaced by admission, never cancelled
     /\ cancelled' = cancelled \cup {id}
     /\ IF Mut = "CancelEnds"      \* mutant: the cancel itself ends the ticket
        THEN /\ inTable' = inTable \ {id} /\ RecordEnd(id, "cancelled")
-       ELSE UNCHANGED <<av, sv, inTable, endcount, endkind, held>>
-    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, running, inbox, produced, phase>>
+       ELSE UNCHANGED <<av, sv, rv, inTable, endcount, endkind, held>>
+    /\ UNCHANGED <<av, sv, rv, live, rev, next, tscope, tclass, running, inbox, produced, phase>>
 
 Edit(d) ==
     /\ live[d] /\ rev[d] < MaxRev
     /\ rev' = [rev EXCEPT ![d] = @ + 1]
-    /\ UNCHANGED <<av, sv, live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, rv, live, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 Close(d) ==
     /\ live[d]
     /\ live' = [live EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<av, sv, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, rv, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase>>
 
 \* Finish: every Read ticket is cancelled (Shutdown), every Write is left running.
@@ -143,7 +160,7 @@ Finish ==
     /\ phase = "run"
     /\ phase' = "begun"
     /\ cancelled' = cancelled \cup {i \in inTable : tclass[i] = "Read" \/ Mut = "FinishCancelsWrite"}
-    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
+    /\ UNCHANGED <<av, sv, rv, live, rev, next, tscope, tclass, inTable, running, inbox, produced, endcount,
                    endkind, held>>
 
 (* ------------------------------------------------------------- the jobs *)
@@ -155,7 +172,7 @@ Produce(id, o) ==
     /\ running' = running \ {id}
     /\ inbox' = inbox \cup {<<id, o>>}
     /\ produced' = [produced EXCEPT ![id] = o]
-    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
+    /\ UNCHANGED <<av, sv, rv, live, rev, next, tscope, tclass, inTable, cancelled, endcount, endkind, held, phase>>
 
 (* -------------------------------------------------- applying an outcome *)
 EndKind(id, o) ==
@@ -189,13 +206,13 @@ Apply(id, o) ==
        THEN UNCHANGED <<inTable, endcount, endkind, held>>     \* mutant: the end is never applied
        ELSE /\ inTable' = inTable \ {id} /\ RecordEnd(id, EndKind(id, o))
     /\ Landed(id, o)
-    /\ UNCHANGED <<sv, live, rev, next, tscope, tclass, cancelled, running, produced, phase, twin, moves>>
+    /\ UNCHANGED <<sv, rv, live, rev, next, tscope, tclass, cancelled, running, produced, phase, twin, moves>>
 
 \* Shutdown ends when the table is empty.
 Done ==
     /\ phase = "begun" /\ inTable = {}
     /\ phase' = "done"
-    /\ UNCHANGED <<av, sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, sv, rv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held>>
 
 (* ------------------------------------------------------------ admission *)
@@ -204,7 +221,7 @@ View(t, w) ==
     /\ phase = "run" /\ moves < MaxMoves /\ w # want[t]
     /\ want' = [want EXCEPT ![t] = w] /\ dirty' = [dirty EXCEPT ![t] = TRUE]
     /\ moves' = moves + 1
-    /\ UNCHANGED <<sv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<sv, rv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox, produced,
                    endcount, endkind, held, phase, shown, deferred, slot, twin>>
 
 \* The preparation (it runs only when the stamp changed): an idle slot is asked for the window
@@ -224,7 +241,7 @@ Prepare(t) ==
        ELSE /\ deferred' = [deferred EXCEPT ![t] = @ \/ (twin[slot[t]] # want[t] /\ Mut # "DropDeferral")]
             /\ UNCHANGED <<tscope, tclass, inTable, running, slot, twin, next>>
     /\ IF slot[t] = 0 THEN UNCHANGED deferred ELSE TRUE
-    /\ UNCHANGED <<sv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase, want,
+    /\ UNCHANGED <<sv, rv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase, want,
                    shown, moves>>
 
 (* --------------------------------------------------------------- streams *)
@@ -238,14 +255,14 @@ IssueStream ==
     /\ inTable' = inTable \cup {next} /\ running' = running \cup {next}
     /\ tstream' = tstream \cup {next}
     /\ next' = next + 1
-    /\ UNCHANGED <<av, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase,
+    /\ UNCHANGED <<av, rv, live, rev, cancelled, inbox, produced, endcount, endkind, held, phase,
                    emitted, chunkbox, badChunk>>
 
 Emit(id) ==
     /\ id \in tstream /\ id \in running /\ emitted[id] < MaxChunks
     /\ emitted' = [emitted EXCEPT ![id] = @ + 1]
     /\ chunkbox' = chunkbox \cup {<<id, emitted[id] + 1>>}
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox,
+    /\ UNCHANGED <<av, rv, live, rev, next, tscope, tclass, inTable, cancelled, running, inbox,
                    produced, endcount, endkind, held, phase, tstream, badChunk>>
 
 \* The reducer takes a chunk: applied only to an open, uncancelled ticket. Mutant
@@ -259,8 +276,102 @@ ApplyChunk(id, n) ==
           /\ IF Mut = "EndOnFirstChunk" /\ applies
              THEN /\ inTable' = inTable \ {id} /\ RecordEnd(id, "finished")
              ELSE UNCHANGED <<inTable, endcount, endkind, held>>
-    /\ UNCHANGED <<av, live, rev, next, tscope, tclass, cancelled, running, inbox, produced,
+    /\ UNCHANGED <<av, rv, live, rev, next, tscope, tclass, cancelled, running, inbox, produced,
                    phase, tstream, emitted>>
+
+
+(* ------------------------------------------------------------ rank lane *)
+\* A picker's rank actor (#499 2c part 2). The reducer submits rank requests; a newer submit or
+\* cancel_pending revokes the pass in flight and retire orphans the pending request, but none of
+\* them ends a ticket: the actor posts exactly one Completed for every request it accepted, and
+\* the table ends the ticket on it. The actor takes its mailbox head: a request with another
+\* behind it is emitted Cancelled, a request alone is ranked (Success, or Cancelled if it noticed
+\* a revocation), Retire stops the actor, which then holds nothing. The picker installs a result
+\* only for the request it is still waiting on and has not superseded.
+RankOthers ==
+    UNCHANGED <<av, sv, live, rev, cancelled, running, inbox, produced, phase>>
+
+RankSubmit ==
+    /\ Ranks /\ phase = "run" /\ ractor = "live" /\ next <= MaxTickets
+    /\ tscope' = [tscope EXCEPT ![next] = SessionScope] /\ tclass' = [tclass EXCEPT ![next] = "Read"]
+    /\ inTable' = inTable \cup {next} /\ trank' = trank \cup {next}
+    /\ rsup' = rsup \cup (IF rcur # 0 THEN {rcur} ELSE {})
+    /\ rcur' = next /\ rlatest' = next
+    /\ rqueue' = Append(rqueue, next) /\ next' = next + 1
+    /\ RankOthers
+    /\ UNCHANGED <<endcount, endkind, held, rrun, ractor, rinbox, rinst, rdrop>>
+
+\* cancel_pending: the running pass is revoked; the pending request stays pending, superseded.
+RankCancelPending ==
+    /\ Ranks /\ ractor = "live" /\ rcur # 0
+    /\ rlatest' = 0 /\ rsup' = rsup \cup {rcur}
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, inTable, endcount, endkind, held, trank, rcur, rqueue, rrun,
+                   ractor, rinbox, rinst, rdrop>>
+
+\* retire: the picker is gone; its pending request is orphaned, the actor gets Retire.
+RankRetire ==
+    /\ Ranks /\ ractor = "live"
+    /\ rsup' = rsup \cup (IF rcur # 0 THEN {rcur} ELSE {})
+    /\ rcur' = 0 /\ ractor' = "retired" /\ rqueue' = Append(rqueue, 0)
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, inTable, endcount, endkind, held, trank, rrun, rlatest, rinbox,
+                   rinst, rdrop>>
+
+\* The actor takes its mailbox head while it ranks nothing. Mutant RankDrainLoses drops a
+\* superseded request without a Completed; RankRetireLosesWork does so when Retire is next.
+RankTake ==
+    /\ Ranks /\ ractor # "stopped" /\ rrun = 0 /\ rqueue # <<>>
+    /\ LET h == Head(rqueue) t == Tail(rqueue) IN
+       IF h = 0
+       THEN /\ ractor' = "stopped" /\ rqueue' = t
+            /\ UNCHANGED <<rrun, rinbox>>
+       ELSE IF t # <<>>
+            THEN /\ rinbox' = IF Mut = "RankDrainLoses" \/ (Mut = "RankRetireLosesWork" /\ Head(t) = 0)
+                              THEN rinbox ELSE rinbox \cup {<<h, "Cancelled">>}
+                 /\ rqueue' = t
+                 /\ UNCHANGED <<rrun, ractor>>
+            ELSE /\ rrun' = h /\ rqueue' = t
+                 /\ UNCHANGED <<rinbox, ractor>>
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, inTable, endcount, endkind, held, trank, rcur, rlatest, rsup,
+                   rinst, rdrop>>
+
+\* Mutant RankStopsMidPass: Retire is acted on while a pass runs, which is abandoned.
+RankStopMidPass ==
+    /\ Ranks /\ Mut = "RankStopsMidPass" /\ ractor = "retired" /\ rrun # 0
+    /\ Head(rqueue) = 0
+    /\ ractor' = "stopped" /\ rqueue' = Tail(rqueue)
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, inTable, endcount, endkind, held, trank, rcur, rrun, rlatest, rinbox,
+                   rsup, rinst, rdrop>>
+
+\* The pass ends: Success, or Cancelled when it noticed the revocation (it may finish first).
+RankDone(o) ==
+    /\ Ranks /\ rrun # 0
+    /\ o \in IF rlatest = rrun THEN {"Success"} ELSE {"Success", "Cancelled"}
+    /\ rinbox' = rinbox \cup {<<rrun, o>>} /\ rrun' = 0
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, inTable, endcount, endkind, held, trank, rcur, rqueue, rlatest, ractor,
+                   rsup, rinst, rdrop>>
+
+\* The table ends the ticket on its Completed; one not in the table is dropped and counted. The
+\* picker installs a Success only for the request it still waits on, unless superseded (mutant
+\* RankSupersedeInstalls installs it anyway).
+RankApply(id, o) ==
+    /\ <<id, o>> \in rinbox
+    /\ rinbox' = rinbox \ {<<id, o>>}
+    /\ IF id \in inTable
+       THEN /\ inTable' = inTable \ {id}
+            /\ RecordEnd(id, IF o = "Success" THEN "finished" ELSE "cancelled")
+            /\ UNCHANGED rdrop
+       ELSE /\ rdrop' = rdrop + 1
+            /\ UNCHANGED <<inTable, endcount, endkind, held>>
+    /\ rinst' = IF o = "Success" /\ id = rcur /\ (id \notin rsup \/ Mut = "RankSupersedeInstalls")
+                THEN rinst \cup {id} ELSE rinst
+    /\ rcur' = IF rcur = id THEN 0 ELSE rcur
+    /\ RankOthers
+    /\ UNCHANGED <<next, tscope, tclass, trank, rqueue, rrun, rlatest, ractor, rsup>>
 
 Quiet == phase = "done" /\ UNCHANGED vars
 
@@ -271,6 +382,9 @@ Next ==
     \/ \E t \in Targets : Prepare(t) \/ (\E w \in 1..MaxWin : View(t, w))
     \/ IssueStream
     \/ \E id \in Ids : Emit(id) \/ (\E n \in 1..MaxChunks : ApplyChunk(id, n))
+    \/ RankSubmit \/ RankCancelPending \/ RankRetire \/ RankTake \/ RankStopMidPass
+    \/ \E o \in {"Success", "Cancelled"} : RankDone(o)
+    \/ \E id \in Ids, o \in {"Success", "Cancelled"} : RankApply(id, o)
     \/ Finish
     \/ \E id \in Ids, o \in Outcomes : Produce(id, o) \/ Apply(id, o)
     \/ Done
@@ -282,6 +396,9 @@ Fair ==
     /\ \A id \in Ids : WF_vars(\E o \in Outcomes : Produce(id, o))
     /\ \A id \in Ids : WF_vars(\E o \in Outcomes : Apply(id, o))
     /\ \A t \in Targets : WF_vars(Prepare(t))
+    /\ WF_vars(RankTake)
+    /\ WF_vars(\E o \in {"Success", "Cancelled"} : RankDone(o))
+    /\ \A id \in Ids : WF_vars(\E o \in {"Success", "Cancelled"} : RankApply(id, o))
     /\ WF_vars(Done)
 
 SafetySpec == Init /\ [][Next]_vars
@@ -325,4 +442,13 @@ AdmissionConverges ==
 NoChunkAfterCancel == ~badChunk
 StreamEndsOnFinished == \A id \in tstream : endcount[id] > 0 => produced[id] # "none"
 CancelLeadsToFinished == \A id \in Ids : (id \in tstream /\ id \in cancelled) ~> (id \notin inTable)
-=======================================================================
+
+\* Rank lane (#499 2c part 2): a request that was revoked, superseded or orphaned never has its result
+\* installed (a late Completed for it ends its ticket and nothing else); Stopped leaves the actor
+\* empty; every ticket ends (the actor posts one Completed per request) and, with no more
+\* issuing, the table, the mailbox and the actor drain.
+NoSupersededInstall == rinst \cap rsup = {}
+StoppedIsEmpty == ractor = "stopped" => rqueue = <<>> /\ rrun = 0
+RankDrains == <>[](inTable = {} /\ rinbox = {} /\ rqueue = <<>> /\ rrun = 0)
+
+=============================================================================

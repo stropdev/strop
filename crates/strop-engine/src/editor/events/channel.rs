@@ -599,6 +599,54 @@ mod loom_tests {
         }
     }
 
+    /// The empty-wake drop (#729) never loses an item. The loop sees a `Notify`, finds the
+    /// queue idle and drops the wake; the watcher pushes after that check. The push is followed
+    /// by its own `send(Notify)`, and the channel's `notify` flag was cleared when the dropped
+    /// wake was popped, so that send queues a new wake and the item is drained. (The queue here
+    /// is a plain mutexed list: `NotifyQueue` uses the same push-then-send order, one lock around
+    /// each side.)
+    #[test]
+    fn loom_a_dropped_idle_wake_never_loses_a_later_push() {
+        let mut builder = loom::model::Builder::new();
+        builder.preemption_bound = Some(3);
+        builder.check(|| {
+            let (tx, rx) = channel();
+            let queue = loom::sync::Arc::new(loom::sync::Mutex::new(Vec::<u8>::new()));
+            let done = loom::sync::Arc::new(loom::sync::atomic::AtomicBool::new(false));
+            // a wake from an earlier drain, still queued: the loop may find the queue idle
+            tx.send(Completion::Notify).expect("hint");
+            let producer = {
+                let (queue, done) = (queue.clone(), done.clone());
+                loom::thread::spawn(move || {
+                    queue.lock().unwrap().push(1);
+                    tx.send(Completion::Notify).expect("hint");
+                    done.store(true, loom::sync::atomic::Ordering::Release);
+                    tx
+                })
+            };
+            let mut drained = 0usize;
+            loop {
+                let finished = done.load(loom::sync::atomic::Ordering::Acquire);
+                match rx.try_recv() {
+                    Ok(Event::Completion(Completion::Notify)) => {
+                        let mut queue = queue.lock().unwrap();
+                        if queue.is_empty() {
+                            continue; // idle: the wake is dropped
+                        }
+                        drained += queue.drain(..).count();
+                    }
+                    Ok(_) => unreachable!("only wakes are sent"),
+                    Err(TryRecvError::Empty) if finished => break,
+                    Err(_) => loom::thread::yield_now(),
+                }
+            }
+            let tx = producer.join().unwrap();
+            drop(tx);
+            assert_eq!(drained, 1, "the pushed item was drained exactly once");
+            assert!(queue.lock().unwrap().is_empty());
+        });
+    }
+
     #[test]
     fn loom_receiver_close_wakes_blocking_sender() {
         {

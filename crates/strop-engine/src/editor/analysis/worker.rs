@@ -126,7 +126,7 @@ pub(crate) struct Worker {
 }
 impl Worker {
     pub(crate) fn start(
-        events: mpsc::Sender<AnalysisEvent>,
+        events: super::AnalysisTx,
         queries: strop_syntax::Queries,
     ) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel();
@@ -277,13 +277,10 @@ impl Worker {
                                     Outcome::failed(FailureKind::Panic, "display analysis failed")
                                 }
                             };
-                            if events
-                                .send(AnalysisEvent::Completed(Box::new(Completion {
-                                    ticket: work.ticket,
-                                    outcome,
-                                })))
-                                .is_err()
-                            {
+                            if !events.deliver(AnalysisEvent::Completed(Box::new(Completion {
+                                ticket: work.ticket,
+                                outcome,
+                            }))) {
                                 return;
                             }
                         }
@@ -319,20 +316,17 @@ impl Worker {
                                     Outcome::failed(FailureKind::Panic, "display analysis failed")
                                 }
                             };
-                            if events
-                                .send(AnalysisEvent::Matched(Box::new(Completion {
-                                    ticket: work.ticket,
-                                    outcome,
-                                })))
-                                .is_err()
-                            {
+                            if !events.deliver(AnalysisEvent::Matched(Box::new(Completion {
+                                ticket: work.ticket,
+                                outcome,
+                            }))) {
                                 return;
                             }
                         }
                     }
                 }
                 drop(slots);
-                strop_core::shutdown::send_or_shutdown(&events, AnalysisEvent::Stopped);
+                events.deliver(AnalysisEvent::Stopped);
             })?;
         Ok(Self { sender })
     }

@@ -170,7 +170,7 @@ pub struct Editor {
     pub(crate) snippet: Option<snippet::SnippetSession>,
     /// Worker numbers, the cancel handles of running jobs and the ticket
     /// table (#499).
-    pub(crate) scheduler: crate::effect::Scheduler,
+    pub(crate) scheduler: crate::effect::Scheduler<events::EngineEvent>,
     pub(crate) focus_epoch: u64,
     pub(crate) finishing: bool,
     pub(crate) tape: std::rc::Rc<strop_trace::replay::Tape>,
@@ -412,7 +412,7 @@ impl Editor {
             snippet: None,
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
-            analysis: analysis::AnalysisState::default(),
+            analysis: analysis::AnalysisState::new(scheduler.engine_sender()),
             terminals: terminal::State::default(),
             resolution: resolution::ResolutionState::default(),
             scheduler,

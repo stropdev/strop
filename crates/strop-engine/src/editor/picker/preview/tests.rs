@@ -55,7 +55,7 @@ fn next(editor: &Editor) -> Ended {
     }
 }
 
-fn none_waiting(rx: &Receiver<Delivery>) -> bool {
+fn none_waiting(rx: &Receiver<crate::editor::events::Delivery>) -> bool {
     matches!(rx.try_recv(), Err(TryRecvError::Empty))
 }
 
