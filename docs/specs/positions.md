@@ -95,8 +95,8 @@ A new cache follows this pattern. Remapping is for places the user chose.
 
 | ID | Statement | Held by |
 |---|---|---|
-| `POS-1` | Every holder is moved by `remap`, and nothing else moves a holder | `type`: `remap` destructures without `..`, planned #495; `test`: the reachability test, planned #495; `gate`: a `grep` for the per-holder mapping calls listed under Holders is empty, planned #495 |
-| `POS-2` | Every holder names the document its positions refer to, and is moved only by that document's edits | `test`: planned #495 (edit document B while A holds each kind; A's holders do not move, B's do) |
+| `POS-1` | Every holder is moved by `remap`, and nothing else moves a holder | `type`: `remap` destructures `Editor` without `..`, so a new field fails to compile until it is moved or declared not to hold a position (`editor/holders.rs::remap`); `test`: `holders.rs::only_remap_and_the_listed_sites_move_holders` (the reachability test; the listed sites only shrink) |
+| `POS-2` | Every holder names the document its positions refer to, and is moved only by that document's edits | `test`: `editor/holders.rs::a_holder_moves_with_its_own_documents_edits_and_no_other` (a mark, a Visual area, an Insert caret and jump records of A do not move when B is edited, and do when A is) |
 | `POS-3` | A `Point` follows its byte: outside every replaced range it is at the same byte afterwards; inside one it is at the range's start; it never leaves the text, and two points keep their order | `lean`: `map_position_spec`, `mapSpec_monotone`, `mapSpec_in_bounds`, `map_through_edits_monotone`; the byte half planned #510 (`EDIT-7`) |
 | `POS-4` | A `Span` stays ordered and inside the text; an edit inside it changes its length by the edit's length change, and an edit outside it does not; text at its end joins it only when the holder says so | `lean`: `map_span_spec`, `map_span_keeps_order`, `map_span_closed_spec`, `map_span_closed_keeps_order` |
 | `POS-5` | A `Mark` follows its byte, collapses to the start of a replaced range, and is removed with a wholly deleted line and in no other case | `lean`: planned #512; `test`: `editor/tests/keys_tests.rs::a_mark_follows_its_text`, `::a_mark_on_a_deleted_line_is_not_set_any_more`; the Neovim comparison's mark cases |
@@ -105,7 +105,7 @@ A new cache follows this pattern. Remapping is for places the user chose.
 | `POS-8` | A `FragileSpan` that survives covers the same bytes as before | `lean`: planned #512 |
 | `POS-9` | The row counters of a collection view equal the rows of its excerpts after every edit | `lean`: planned #512 (`collections/updates.rs:46,48`); `test`: the collection goldens |
 | `POS-10` | After any change a selection set is sorted, disjoint and in bounds, and its primary is one of its members | `lean`: `merge_sorted`, `merge_apart`, `merge_covers`, `merge_primary`; the remap glue planned #513 |
-| `POS-11` | A holder with the rule `Dropped` is never read after an edit it did not make | `test`: planned #495 (one case per holder in that row) |
+| `POS-11` | A holder with the rule `Dropped` is never read after an edit it did not make | `test`: `editor/holders.rs::a_prompt_a_confirmation_and_an_occurrence_session_end_with_a_foreign_edit` |
 | `POS-12` | The word-completion journal's original positions invert its windows: a position outside every window maps back to the byte it came from | `lean`: planned #512 (`words/journal.rs:156-179`) |
 
 `POS-5` to `POS-9` and `POS-12` are the sentences #512 proves; `POS-10` is #513's.
