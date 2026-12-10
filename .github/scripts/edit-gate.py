@@ -25,8 +25,6 @@ ALLOWED = {
     "crates/strop-engine/src/editor/transact.rs",
     # a collection view places its edit in the source it shows
     "crates/strop-engine/src/editor/collections/write.rs",
-    # one insert per cursor, each refused or placed alone (0108 B5)
-    "crates/strop-engine/src/editor/cursor.rs",
     # the picker's own line editor (no document)
     "crates/strop-picker/src/line_edit.rs",
 }
