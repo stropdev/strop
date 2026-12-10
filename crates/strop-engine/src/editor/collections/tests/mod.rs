@@ -145,6 +145,50 @@ fn a_source_edited_elsewhere_refreshes_the_view() {
     assert!(!view.contains("alpha one"), "no stale text remains: {view}");
 }
 
+/// The view is a holder: a mark, the caret and a second cursor follow their text through a
+/// splice (an edit inside an excerpt) and through a rebuild (an edit that ends an excerpt),
+/// both published as `transact` changes with the collection's own rule.
+#[test]
+fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
+    let (mut e, a, b) = fixture();
+    e.feed(strop_core::frontend_input::Key::CtrlO);
+    let view = e.current();
+    let find = |e: &Editor, path: &std::path::PathBuf| {
+        e.docs
+            .iter()
+            .find_map(|(id, d)| (d.buf.path.as_ref() == Some(path)).then_some(id))
+            .unwrap()
+    };
+    let (a_id, b_id) = (find(&e, &a), find(&e, &b));
+    let word_at = |e: &Editor, at: usize| {
+        let text = current_text(e);
+        text[at..(at + 4).min(text.len())].to_string()
+    };
+    let alpha = current_text(&e).find("alpha one").unwrap();
+    let beta = current_text(&e).find("beta two").unwrap();
+    e.set_head(beta + 1);
+    e.feed_text("gmb");
+    e.set_head(alpha + 2);
+    e.feed_text("gma");
+    e.view_mut().sels.plant_extra(beta + 5);
+    // splice: change the first byte of the line above the mark's
+    e.generate(a_id, strop_core::Range::charwise(0, 1), "X")
+        .unwrap();
+    write::assert_view_is_its_sources(&e, view);
+    assert_eq!(word_at(&e, e.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
+    assert_eq!(word_at(&e, e.head()), "pha ");
+    // rebuild: text typed after the last line of an excerpt
+    let end = e.doc(b_id).buf.len_bytes();
+    e.generate(b_id, strop_core::Range::charwise(end, end), "tail\n")
+        .unwrap();
+    write::assert_view_is_its_sources(&e, view);
+    assert_eq!(word_at(&e, e.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
+    let extra = e.view().sels.extra_heads()[0].head;
+    assert_eq!(word_at(&e, extra), "two\n");
+}
+
 #[test]
 fn stale_search_witness_is_not_projected() {
     let (mut e, a, _) = fixture();
