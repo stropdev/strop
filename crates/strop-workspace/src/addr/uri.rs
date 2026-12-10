@@ -16,16 +16,15 @@ const HEX: &[u8; 16] = b"0123456789ABCDEF";
 pub fn decode_path(text: &str) -> Result<PathBuf, AddressError> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let byte = bytes[i];
+    let mut i = 0_usize;
+    while let Some(&byte) = bytes.get(i) {
         if byte == b'%' {
-            let high = bytes.get(i + 1).copied().and_then(hex_value);
-            let low = bytes.get(i + 2).copied().and_then(hex_value);
+            let high = bytes.get(i.saturating_add(1)).copied().and_then(hex_value);
+            let low = bytes.get(i.saturating_add(2)).copied().and_then(hex_value);
             match (high, low) {
                 (Some(high), Some(low)) => {
                     out.push((high << 4) | low);
-                    i += 3;
+                    i = i.saturating_add(3);
                 }
                 _ => return Err(AddressError::MalformedPercentEscape),
             }
@@ -33,7 +32,7 @@ pub fn decode_path(text: &str) -> Result<PathBuf, AddressError> {
             return Err(AddressError::NulInPath);
         } else if is_raw_path_byte(byte) || byte >= 0x80 {
             out.push(byte);
-            i += 1;
+            i = i.saturating_add(1);
         } else {
             return Err(AddressError::UnencodedPathByte);
         }
@@ -49,12 +48,19 @@ pub fn decode_path(text: &str) -> Result<PathBuf, AddressError> {
 pub(crate) fn push_escaped(out: &mut String, bytes: &[u8]) {
     for &byte in bytes {
         if is_raw_path_byte(byte) {
-            out.push(byte as char);
+            out.push(char::from(byte));
         } else {
             out.push('%');
-            out.push(HEX[(byte >> 4) as usize] as char);
-            out.push(HEX[(byte & 0x0F) as usize] as char);
+            push_hex_digit(out, byte >> 4);
+            push_hex_digit(out, byte & 0x0F);
         }
+    }
+}
+
+/// One uppercase hex digit of the low four bits of `nibble`.
+fn push_hex_digit(out: &mut String, nibble: u8) {
+    if let Some(&digit) = HEX.get(usize::from(nibble)) {
+        out.push(char::from(digit));
     }
 }
 
@@ -69,9 +75,9 @@ pub fn encode_path(path: &std::path::Path) -> String {
 /// The value of one hex digit, `None` for any other byte.
 pub(super) fn hex_value(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
+        b'0'..=b'9' => Some(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Some(byte.saturating_sub(b'a').saturating_add(10)),
+        b'A'..=b'F' => Some(byte.saturating_sub(b'A').saturating_add(10)),
         _ => None,
     }
 }
