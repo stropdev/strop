@@ -1,12 +1,7 @@
 use super::{
     empty_update, mailbox::Mailbox, Budget, Intent, Permit, Request, CLOSING, RUNNING, STARTING,
 };
-use crate::{
-    client::Client,
-    launch::Launch,
-    model::{Geometry, Phase, SessionId, Update},
-    Error,
-};
+use crate::client::Client;
 use std::{
     collections::VecDeque,
     io,
@@ -18,16 +13,21 @@ use std::{
     },
 };
 use strop_core::worker::CancelToken;
+use strop_terminal::{
+    launch::Launch,
+    model::{Geometry, Phase, SessionId, Update},
+    Error,
+};
 
 pub(super) struct Start {
     pub session: SessionId,
-    pub target: crate::transport::Target,
+    pub target: strop_terminal::port::Target,
     pub launch: Launch,
     pub geometry: Geometry,
     pub keyboard: u8,
     /// Embedder-owned default palette (0065 D3); `None` keeps the native
     /// engine's compiled-in defaults.
-    pub palette: Option<crate::model::Palette>,
+    pub palette: Option<strop_terminal::model::Palette>,
     pub receiver: Receiver<Request>,
     pub wake: UnixDatagram,
     /// Send-side wake clone the PTY's reader and waiter nudge on output

@@ -1,9 +1,9 @@
 use super::{check, ffi, Emission, Vt};
-use crate::model::*;
-use crate::Error;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
+use strop_terminal::model::*;
+use strop_terminal::Error;
 
 impl Vt {
     pub(crate) fn snapshot(&mut self) -> Result<(Arc<Frame>, Emission), Error> {

@@ -7,13 +7,13 @@ mod input;
 #[cfg(test)]
 mod tests;
 
-use crate::model::*;
-use crate::projection::Projection;
-use crate::Error;
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
+use strop_terminal::model::*;
+use strop_terminal::projection::Projection;
+use strop_terminal::Error;
 
 #[derive(Default)]
 struct Events {
