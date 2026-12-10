@@ -49,6 +49,47 @@ fn a_join_in_a_batch_keeps_the_mark_on_the_joined_line() {
     assert_eq!(e.marks.get(&'a'), Some(&(document, 2)));
 }
 
+/// `HIST-6`: a step closes when its body returns, however it returns: an early return inside
+/// it leaves no open group, and the edits it made undo as one unit.
+#[test]
+fn an_early_return_inside_a_step_still_closes_it() {
+    let mut e = Editor::new(Buffer::from_text("abc\n"));
+    let document = e.current();
+    let outcome: Result<(), &str> = e.step(document, |e, step| {
+        let _ = step;
+        let base = e.doc(document).buf.revision();
+        e.apply(
+            document,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
+                undo_open: true,
+            },
+        )
+        .unwrap();
+        let base = e.doc(document).buf.revision();
+        e.apply(
+            document,
+            base,
+            ChangeSet {
+                edits: vec![Replacement::new(Range::charwise(1, 1), "y")],
+                undo_open: true,
+            },
+        )
+        .unwrap();
+        Err("stop here")
+    });
+    assert!(outcome.is_err());
+    assert!(!e.doc(document).buf.history().open(), "the group is closed");
+    assert_eq!(e.doc(document).buf.text().to_string(), "xyabc\n");
+    e.doc_mut(document).buf.undo().unwrap();
+    assert_eq!(
+        e.doc(document).buf.text().to_string(),
+        "abc\n",
+        "both edits undo as one unit"
+    );
+}
+
 /// `EDIT-3`, the holders' half: a refused change moves no mark and records nothing.
 #[test]
 fn a_refused_change_moves_no_holder_and_records_nothing() {

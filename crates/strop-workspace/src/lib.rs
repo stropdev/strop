@@ -9,6 +9,7 @@
 //!   unresolved user location, and the strict percent-codec.
 //! - [`Filesystem`]: the namespace a path names (local disk or one endpoint).
 //! - [`ResourceLocation`]: one resolved path on one filesystem.
+#![deny(unreachable_pub)]
 
 pub mod addr;
 

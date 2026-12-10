@@ -23,7 +23,7 @@ const HINTS: &[Hint<'static>] = &[
     },
 ];
 
-pub fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mut Frame) {
+pub(crate) fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mut Frame) {
     let Some(card) = card else {
         return;
     };

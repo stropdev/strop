@@ -23,8 +23,9 @@
 
 use std::hash::{Hash, Hasher};
 
-use strop_core::id::{BufferRevision, DisplayColumn, DocumentId};
+use strop_core::id::{BufferRevision, DocumentId};
 use strop_paint::geometry::{picker_rows_per_result, preview_window, text_budget, PreparedPicker};
+pub use strop_paint::prepared::{PreparedPane, PreparedView, WindowBounds};
 use strop_paint::{CellRect, ViewGeometry};
 
 use super::{Editor, Mode, Surface};
@@ -40,92 +41,6 @@ mod picker_tests;
 pub struct ViewEpoch {
     pub generation: u64,
     pub geometry: ViewGeometry,
-}
-
-/// Declared bounds of a prepared pane window (AR03): a consumer can tell
-/// a complete window from a partial remote window, decorations still in
-/// flight, a revision the document has moved past, or a vanished source.
-/// There is no empty-success fallback — every state is explicit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowBounds {
-    /// Full source window available; decorations (if any) cached.
-    Complete,
-    /// Visible-window analysis admitted but not yet cached.
-    Loading,
-    /// The document's revision moved past this prepared window.
-    Stale,
-    /// The document vanished since preparation (defensive; panes are
-    /// rebound before documents close, so this should never paint).
-    Error,
-}
-
-/// One pane's prepared presentation window, keyed by document identity +
-/// revision and the owning view generation.
-#[derive(Debug, Clone, Copy)]
-pub struct PreparedPane {
-    pub doc: DocumentId,
-    /// The document revision this window was prepared against.
-    pub revision: BufferRevision,
-    /// The pane's cell rectangle (identity title row already subtracted).
-    pub rect: CellRect,
-    /// The text budget: `rect` minus the reserved scrollbar track column
-    /// (0064 §1) — the SAME budget preparation clamps against and paint
-    /// draws into, so viewport geometry and cells can never diverge.
-    pub budget: CellRect,
-    pub cursor: usize,
-    pub view_top: usize,
-    pub hscroll: DisplayColumn,
-    pub terminal_input: bool,
-    /// Preview/search/selection/flash overlays belong to the driven pane.
-    pub overlays: bool,
-    /// Declared bounds, refreshed on every preparation pass.
-    pub bounds: WindowBounds,
-}
-
-impl PreparedPane {
-    /// True when the live document revision moved past this window —
-    /// a stale-revision window must not drive coordinate conversions or
-    /// viewport decisions.
-    pub fn is_stale(&self, current: BufferRevision) -> bool {
-        // The verified re-key rule (0057 VF18, strop_core::viewguard).
-        strop_core::viewguard::revision_is_stale(self.revision.get(), current.get())
-    }
-}
-
-/// The published result of one accepted preparation (AR03). Borrowed by
-/// the TUI per frame; process clients (0056 AR09/AR10) serialize bounded
-/// windows keyed by generation + pane revisions, never a whole-Editor
-/// clone.
-#[derive(Debug, Clone)]
-pub struct PreparedView {
-    pub generation: u64,
-    pub geometry: ViewGeometry,
-    pub active_pane: usize,
-    pub panes: Vec<PreparedPane>,
-    /// The divider columns between side-by-side panes (plans/0104 §5.1).
-    pub dividers: Vec<CellRect>,
-    pub picker: Option<PreparedPicker>,
-}
-
-impl PreparedView {
-    pub(crate) fn empty() -> Self {
-        Self {
-            generation: 0,
-            geometry: ViewGeometry {
-                columns: 0,
-                rows: 0,
-            },
-            active_pane: 0,
-            panes: Vec::new(),
-            dividers: Vec::new(),
-            picker: None,
-        }
-    }
-
-    /// The prepared window for one pane index.
-    pub fn pane(&self, index: usize) -> Option<&PreparedPane> {
-        self.panes.get(index)
-    }
 }
 
 /// Worker-ticket admissions since startup (AR01 evidence): a repaint

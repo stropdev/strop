@@ -5,6 +5,7 @@ use crate::editor::Editor;
 use strop_core::frontend_input::{Key, KeyCode, KeyEvent, Modifiers};
 use strop_core::worker::Outcome;
 use strop_core::Buffer;
+use strop_picker::PickerMsg;
 
 fn file(path: &str) -> Item {
     Item {
@@ -37,7 +38,7 @@ fn own_files_stream(editor: &mut Editor) -> Ticket<PickerKey> {
         .unwrap()
         .id;
     let glue = editor.picker.as_mut().unwrap();
-    glue.revoke(CancelReason::Superseded);
+    glue.revoke(&mut editor.scheduler, CancelReason::Superseded);
     glue.picker.clear_items();
     let ticket = Ticket {
         request,

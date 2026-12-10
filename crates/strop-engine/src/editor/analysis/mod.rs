@@ -107,6 +107,9 @@ pub(crate) struct AnalysisState {
     pub(crate) symbols: crate::editor::symbols::SymbolState,
     started: bool,
     stopping: bool,
+    /// The compiled highlight queries every highlighter in the engine
+    /// shares (#594): one cache, compiled lazily once per language.
+    pub(crate) queries: strop_syntax::Queries,
 }
 impl Default for AnalysisState {
     fn default() -> Self {
@@ -126,6 +129,7 @@ impl Default for AnalysisState {
             symbols: Default::default(),
             started: false,
             stopping: false,
+            queries: strop_syntax::Queries::new(),
         }
     }
 }
@@ -142,7 +146,7 @@ impl AnalysisState {
         }
         let result: Result<(), String> = tape
             .call("analysis.start", &(), || {
-                worker::Worker::start(self.tx.clone())
+                worker::Worker::start(self.tx.clone(), self.queries.clone())
                     .map(|worker| self.worker = Some(worker))
                     .map_err(|error| error.to_string())
             })

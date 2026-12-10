@@ -11,14 +11,17 @@
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
 mod scheduler;
+mod search;
 mod table;
 #[cfg(all(test, not(strop_loom)))]
 mod tests;
 mod watchdog;
 
-pub use scheduler::Scheduler;
+pub use scheduler::{Launched, Scheduler};
+pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
 pub use table::{End, TicketTable};
 
+use std::sync::Arc;
 use strop_core::{
     id::{BufferRevision, DocumentId},
     worker::{CancelReason, CancelToken, Outcome, WorkerId},
@@ -71,9 +74,11 @@ pub struct Ticket {
 /// The closed list of jobs: one variant per port (scheduler.md, "The
 /// closed lists"). A job is plain request data: the tape records it, a replay
 /// compares it with the recorded one and starts nothing.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub enum Job {
     Fs(FsJob),
+    /// A picker source run (`Read`): it streams, and ends on its `Finished`.
+    Search(SearchJob),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -89,6 +94,15 @@ impl Job {
     pub fn operation(&self) -> &'static str {
         match self {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
+            Self::Search(search) => search.operation(),
+        }
+    }
+
+    /// The request the tape records for this job under `ticket`.
+    pub fn request(&self, ticket: &Ticket) -> serde_json::Value {
+        match self {
+            Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
+            Self::Search(search) => search.request(ticket.id),
         }
     }
 }
@@ -112,6 +126,15 @@ impl Reply {
     }
 }
 
+/// What the scheduler's one channel carries: a job's one outcome, or a
+/// stream's message. The table ends a ticket with the outcome, or with the
+/// stream's `Finished` (never on a chunk).
+#[derive(Debug)]
+pub enum Delivery {
+    Ended(Ended),
+    Stream(PickerEvent),
+}
+
 /// A job's one outcome, delivered on the event channel; it is what the
 /// ticket table ends the ticket with.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -124,6 +147,42 @@ pub struct Ended {
 /// install their own.
 pub trait Port: Send + Sync {
     fn run(&self, job: Job, token: &CancelToken) -> Outcome<Reply>;
+
+    /// Start a streaming job: its messages go to `sink`, its last message is
+    /// the `Finished`. A newer run may supersede an older one inside the
+    /// port; the older one then ends `Finished(Cancelled)`.
+    fn stream(
+        &self,
+        _job: Job,
+        _sink: strop_picker::SourceSink,
+    ) -> Result<strop_core::worker::CancelHandle, strop_core::worker::Failure> {
+        Err(strop_core::worker::Failure::new(
+            strop_core::worker::FailureKind::Unavailable,
+            "this port streams nothing",
+        ))
+    }
+
+    /// Push coverage for a root changed: the notify subscription was
+    /// established (`true`) or lost.
+    fn watching(&self, _root: &std::path::Path, _watching: bool) {}
+    /// A root was left or rebound: its retained inventory may not publish.
+    fn retire_root(&self, _root: &std::path::Path) {}
+    /// Notification hints for a covered root.
+    fn invalidate(&self, _root: &std::path::Path, _paths: &[std::path::PathBuf], _rescan: bool) {}
+    /// The root's current inventory incarnation, if a run has built one.
+    fn inventory_root(&self, _root: &std::path::Path) -> Option<strop_picker::InventoryRoot> {
+        None
+    }
+    /// The retained candidate for one file under an inventory root.
+    fn disk_shard(
+        &self,
+        _root: &strop_picker::InventoryRoot,
+        _path: &std::path::Path,
+    ) -> Option<Arc<strop_picker::DiskShard>> {
+        None
+    }
+    /// Shutdown: stop accepting runs and cancel what runs.
+    fn close(&self) {}
 }
 
 #[derive(Debug, Clone, serde::Serialize)]

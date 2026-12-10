@@ -1,12 +1,12 @@
 //! Contract tests: the grammar's observable behavior, pinned.
 
-pub mod contract {
+pub(crate) mod contract {
     use crate::*;
     use strop_core::Buffer;
 
     const SRC: &str = "fn f(xs: &[Item]) -> Edge {\n    let edge = hone(xs);\n}\n";
 
-    pub fn cmd(keys: &str) -> Command {
+    pub(crate) fn cmd(keys: &str) -> Command {
         match parse(keys) {
             Parse::Complete(c) => c,
             other => panic!("{keys} parsed as {other:?}"),

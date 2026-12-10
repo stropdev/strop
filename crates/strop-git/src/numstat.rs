@@ -26,7 +26,7 @@ use crate::memory::{ChangedFile, FileStatus};
 /// Parse a whole `--raw --numstat -z` stream. Malformed output is an
 /// error: a dropped row here would silently hide a file from the dive
 /// view, and a misaligned parse could promote garbage to a path identity.
-pub(crate) fn parse_show(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
+pub fn parse_show(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
     let (statuses, numstat) = parse_raw(buf)?;
     let mut rows = parse_numstat(numstat)?;
     for row in &mut rows {
@@ -63,7 +63,7 @@ fn parse_raw(mut rest: &[u8]) -> Result<(HashMap<&Path, FileStatus>, &[u8]), Str
 }
 
 /// Parse a whole `--numstat -z` stream.
-pub(crate) fn parse_numstat(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
+pub fn parse_numstat(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
     let mut rows = Vec::new();
     let mut rest = buf;
     while !rest.is_empty() {

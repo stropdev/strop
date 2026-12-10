@@ -146,7 +146,7 @@ impl Editor {
                         // numstat is one bounded run on either backend
                         let host = super::git_memory::repo_host(&client, &repo, &cancel);
                         let exec = match host.and_then(|host| {
-                            strop_git::GitExec::for_target(&repo, host.as_ref())
+                            strop_git_io::GitExec::for_target(&repo, host.as_ref())
                                 .map_err(|error| error.to_string())
                         }) {
                             Ok(exec) => exec,
@@ -157,7 +157,7 @@ impl Editor {
                                 );
                             }
                         };
-                        match strop_git::memory::show_commit(&exec, &cancel, sha) {
+                        match strop_git_io::memory::show_commit(&exec, &cancel, sha) {
                             Ok(detail) => Outcome::Success(DiveData::Files(PreparedFiles::new(
                                 detail.summary,
                                 detail.files,
@@ -200,7 +200,7 @@ impl Editor {
                                     )
                                 }
                             };
-                            match strop_git::remote::commit_file_diff(
+                            match strop_git_io::remote::commit_file_diff(
                                 endpoint, workdir, sha, path, &host, &cancel,
                             ) {
                                 Ok(diff) => Outcome::Success(DiveData::Delta(PreparedDiff::new(
