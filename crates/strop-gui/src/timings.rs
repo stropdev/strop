@@ -28,7 +28,7 @@ impl Timings {
     }
     pub fn down(&self, at: Instant, focus: Focus) {
         if self.pending.replace(Some((at, focus))).is_some() {
-            strop_core::shutdown::send_or_shutdown(&self.output, "overlapping keys: invalid run".into());
+            let _ = self.output.send("overlapping keys: invalid run".into());
         }
     }
     pub fn painted(&self, focus: Focus, w: &Window) {
@@ -47,13 +47,13 @@ impl Timings {
                 match event {
                     FrameEvent::Draw(t) => drawn = Some(t.window_id),
                     FrameEvent::Present(t) if drawn == Some(t.window_id) => {
-                        strop_core::shutdown::send_or_shutdown(&tx, t.present_end.duration_since(at).as_micros().to_string());
+                        let _ = tx.send(t.present_end.duration_since(at).as_micros().to_string());
                         return;
                     }
                     _ => {}
                 }
             }
-            strop_core::shutdown::send_or_shutdown(&tx, "missing Present: invalid run".into());
+            let _ = tx.send("missing Present: invalid run".into());
         });
     }
 }
