@@ -132,6 +132,13 @@ running any command, and prints the state it ends in. It needs a complete
 log made with `--log-content`, and the strop version that made it; a
 version that records differently refuses the log and asks you to record
 again (logs made by 0.81 or earlier are refused as an unsupported editor semantics version).
+A log is a bug-report attachment for the version that made it, not a file format
+strop keeps reading: there is no migration, and a release that changes what a
+recorded step means (a key, a command, the cells of a frame) raises the
+semantic version. Replay does not promise that another version can read the
+log, that running the same keys again gives the same result (a language server
+or the file system may answer differently), how long anything took, or anything
+about state the log does not check or content it did not record.
 `strop replay --script` is different. It gives you the keys as a
 script. Running that script really does run the commands again, and a
 language server may answer differently, so read it first. From a log made

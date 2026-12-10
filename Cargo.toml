@@ -37,7 +37,7 @@ edge_deps = ["strop-server", "strop-bridge"]
 # Shapes that are written to a store that outlives one run (TAU-R005, #503).
 # A change to one of these types fails `cargo tauten check` until
 # `cargo tauten persisted --accept` records what becomes of the old bytes.
-# The tape and the bridge's wire types are declared by #518 and #523.
+# The bridge's wire types are declared by #523.
 [[workspace.metadata.tauten.persisted]]
 name = "session"
 items = [
@@ -77,6 +77,40 @@ items = [
     "crates/strop-engine/src/editor/recovery/store.rs::PublishedRecord",
     "crates/strop-engine/src/editor/recovery/store.rs::Published",
     "crates/strop-engine/src/editor/recovery/store.rs::StoredCohort",
+]
+codec = ["serde_json"]
+
+# The tape (docs/specs/tape.md, TAPE-12, #518): what a recording holds, as far as the types
+# that name it. A change to the serialised form of one is a change to what a tape means, so
+# it comes with a raise of SEMANTIC_VERSION and new golden tapes (`crates/strop/tests/tapes`);
+# it is then accepted here as `retired`, since an old tape is refused, never read. Types a
+# payload reaches through these (the seed's configuration, panes and undo history; the
+# requests' payloads) are not listed yet: tauten does not follow a field's type.
+[[workspace.metadata.tauten.persisted]]
+name = "tape"
+items = [
+    "crates/strop-engine/src/editor/events/types.rs::Event",
+    "crates/strop-engine/src/editor/events/types.rs::Request",
+    "crates/strop-engine/src/editor/events/types.rs::Notice",
+    "crates/strop-engine/src/editor/events/types.rs::Completion",
+    "crates/strop-core/src/frontend_input.rs::Key",
+    "crates/strop-core/src/frontend_input.rs::KeyCode",
+    "crates/strop-core/src/frontend_input.rs::MediaKey",
+    "crates/strop-core/src/frontend_input.rs::ModifierKey",
+    "crates/strop-core/src/frontend_input.rs::Modifiers",
+    "crates/strop-core/src/frontend_input.rs::KeyKind",
+    "crates/strop-core/src/frontend_input.rs::KeyState",
+    "crates/strop-core/src/frontend_input.rs::KeyEvent",
+    "crates/strop-core/src/frontend_input.rs::MouseButton",
+    "crates/strop-core/src/frontend_input.rs::Wheel",
+    "crates/strop-core/src/frontend_input.rs::MouseKind",
+    "crates/strop-core/src/frontend_input.rs::MouseEvent",
+    "crates/strop-core/src/frontend_input.rs::Input",
+    "crates/strop-engine/src/editor/trace/drive.rs::Action",
+    "crates/strop-engine/src/editor/trace/drive.rs::StartupOpen",
+    "crates/strop-engine/src/editor/trace/seed.rs::Seed",
+    "crates/strop-engine/src/editor/trace/seed.rs::DocSeed",
+    "crates/strop-bridge/src/lib.rs::Run",
 ]
 codec = ["serde_json"]
 
