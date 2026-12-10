@@ -27,7 +27,7 @@ fn a_read_buffer_carries_the_evidence_of_its_read() {
     let b = Buffer::from_read(
         "/x/a.txt".into(),
         Rope::from_str("hi"),
-        Some(stamp.clone()),
+        Some(stamp),
         "/real/a.txt".into(),
         true,
     );
