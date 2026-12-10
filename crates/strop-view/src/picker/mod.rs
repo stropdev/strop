@@ -101,8 +101,7 @@ fn diagnostic_line(t: &Tokens, column: u16, width: u16, message: &str) -> Line<'
 
 /// The rows a picker of `kind` clears over `area` before its card.
 pub(super) fn cleared(area: Rect, kind: strop_picker::Kind) -> Option<Rect> {
-    strop_engine::editor::prepare::picker_cleared(super::to_cells(area), kind)
-        .map(super::from_cells)
+    strop_paint::geometry::picker_cleared(super::to_cells(area), kind).map(super::from_cells)
 }
 
 pub(crate) fn render_picker(
@@ -131,7 +130,7 @@ pub(crate) fn render_picker(
 
     // Search, files and symbols own one stable near-full-frame workspace;
     // the smaller floating card remains for transient pickers.
-    let card = super::from_cells(strop_engine::editor::prepare::picker_card(
+    let card = super::from_cells(strop_paint::geometry::picker_card(
         super::to_cells(area),
         kind,
     ));
@@ -146,12 +145,10 @@ pub(crate) fn render_picker(
     // The engine's inner geometry — 1-cell border + 1-cell padding (0001
     // §4: floating panes breathe) — is the card primitive's too; paint
     // reads the engine's so it agrees with preparation to the cell.
-    let inner = super::from_cells(strop_engine::editor::prepare::picker_inner(
-        super::to_cells(card),
-    ));
+    let inner = super::from_cells(strop_paint::geometry::picker_inner(super::to_cells(card)));
 
     // input row(s) + content split; replace mode adds a second field
-    let input_h = strop_engine::editor::prepare::picker_input_height(kind, p.replacement_visible);
+    let input_h = strop_paint::geometry::picker_input_height(kind, p.replacement_visible);
     // A tiny terminal spends its last row on the active editor, not results.
     // Do not rewrite the retained viewport while it cannot be displayed.
     if inner.height < input_h + 1 {
@@ -182,7 +179,7 @@ pub(crate) fn render_picker(
     }
     let (field_area, content_area) = {
         let (fields, content) =
-            strop_engine::editor::prepare::picker_field_split(super::to_cells(inner), input_h);
+            strop_paint::geometry::picker_field_split(super::to_cells(inner), input_h);
         (super::from_cells(fields), super::from_cells(content))
     };
     let glyph = if p.input_normal() { "▮" } else { "❯" };

@@ -80,32 +80,42 @@ pub fn run(editor: Editor) -> io::Result<()> {
     );
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = Session::live(editor);
-    let mut host = session.host_outputs();
+    let host = session.host_outputs();
     capture_mouse(&mut output, host.mouse_capture, &mut effects.captured)?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     if let Some(sink) = session.stdin_sink() {
         reader::spawn_stdin(sink);
     }
     reader::spawn(requests, session.interrupt())?;
+    // A failed step (a tape failure in the frame step included) still ends
+    // the session the way a quit does, so accepted writes settle; the first
+    // failure is the one reported, after the lease has restored the screen.
+    let ended = drive(&mut session, &mut terminal, &mut effects, host);
+    ended.and(session.shutdown())
+}
+
+/// Turns and frames until the editor quits or its input ends.
+fn drive<W: Write>(
+    session: &mut Session,
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
+    effects: &mut TerminalEffects,
+    mut host: HostOutputs,
+) -> io::Result<()> {
     while !host.quit {
-        let Turn { step, host: last } = run_turn(
-            &mut session,
-            terminal.backend_mut(),
-            &mut effects,
-            Instant::now,
-        )?;
+        let Turn { step, host: last } =
+            run_turn(session, terminal.backend_mut(), effects, Instant::now)?;
         host = last;
         if host.quit || step == Step::InputClosed {
             break;
         }
         if let Some(frame) = session.frame_due(Instant::now()) {
-            effects.paint(&mut session, &mut terminal, host.cursor_style)?;
+            effects.paint(session, terminal, host.cursor_style)?;
             session.painted(frame, Instant::now());
         }
         if step == Step::Idle {
             let idle = session.idle(Instant::now())?;
             if let Some(woken) = idle.woken {
-                event_output(terminal.backend_mut(), woken, &mut effects)?;
+                event_output(terminal.backend_mut(), woken, effects)?;
             }
             match idle.wait {
                 Some(wait) => std::thread::park_timeout(wait),
@@ -113,7 +123,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
             }
         }
     }
-    session.shutdown()
+    Ok(())
 }
 
 #[derive(Default)]

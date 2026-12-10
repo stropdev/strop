@@ -56,6 +56,7 @@ enum WaitTarget {
     Delay,
     Jobs,
     Analysis,
+    Picker,
     Input,
 }
 impl WaitTarget {
@@ -64,6 +65,7 @@ impl WaitTarget {
             Self::Delay => true,
             Self::Jobs => editor.async_pending(),
             Self::Analysis => editor.analysis_owed(),
+            Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution().pending(),
         }
     }
@@ -91,7 +93,9 @@ impl Driver {
             if std::mem::take(&mut self.seen.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal.draw(|frame| self.session.draw(frame, true))?;
+            crate::frame_capture::paint(&mut self.terminal, |frame| {
+                self.session.draw(frame, true)
+            })?;
         }
         self.session.editor().tape().healthy()
     }
@@ -175,7 +179,6 @@ pub fn run_script(
         steps.next();
     }
     editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
-    editor.set_frame_draw(Some(crate::headless::frame_draw));
     if editor.tape().observes() {
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }
@@ -274,6 +277,8 @@ pub fn run_script(
                 // The analysis worker answers after the first paint in a live session; the
                 // picture is the settled one (#621).
                 driver.wait(jobs_budget(), WaitTarget::Analysis, true)?;
+                // A frame is what a person would see: the picker has ranked what it was given.
+                driver.wait(jobs_budget(), WaitTarget::Picker, true)?;
                 driver.drain()?;
                 driver.draw()?;
                 let buffer = driver.terminal.backend().buffer();

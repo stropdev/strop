@@ -1638,9 +1638,12 @@ dependencies = [
 name = "strop-paint"
 version = "0.81.0"
 dependencies = [
+ "ropey",
  "strop-core",
  "strop-picker",
  "strop-syntax",
+ "unicode-segmentation",
+ "unicode-width 0.2.0",
 ]
 
 [[package]]

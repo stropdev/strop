@@ -218,8 +218,8 @@ impl Drive {
             if std::mem::take(&mut self.repaint) {
                 self.terminal.clear()?;
             }
-            self.terminal.draw(|frame| {
-                self.session.draw(frame, false);
+            strop_server::frame_capture::paint(&mut self.terminal, |frame| {
+                self.session.draw(frame, false)
             })?;
         }
         Ok(())
