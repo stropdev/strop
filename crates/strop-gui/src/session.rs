@@ -85,7 +85,9 @@ fn drive(
         thread::spawn(move || {
             for msg in inputs {
                 if let Err(e) = codec::send(&mut writer, &msg) {
-                    crate::shutdown::delivered(errors.send_blocking(Update::Error(format!("WSL input: {e}"))));
+                    crate::shutdown::delivered(
+                        errors.send_blocking(Update::Error(format!("WSL input: {e}"))),
+                    );
                     return;
                 }
                 if matches!(msg, Client::Close) {
