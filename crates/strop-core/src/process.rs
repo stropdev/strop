@@ -291,4 +291,133 @@ mod tests {
         );
         assert_eq!(revoked, Ok(0), "revoking ends the lease");
     }
+
+    fn standalone_process(script: &str, piped_stdin: bool) -> (OwnedProcess, worker::CancelHandle) {
+        let (token, handle) = CancelToken::standalone();
+        let mut command = Command::new("/bin/sh");
+        command
+            .args(["-c", script])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if piped_stdin {
+            command.stdin(Stdio::piped());
+        }
+        (OwnedProcess::spawn(&mut command, &token).unwrap(), handle)
+    }
+
+    /// Whether the process is gone: absent, or a zombie waiting to be reaped.
+    fn is_dead(pid: u32) -> bool {
+        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Err(_) => true,
+            Ok(stat) => stat
+                .rsplit(')')
+                .next()
+                .is_some_and(|rest| rest.trim_start().starts_with('Z')),
+        }
+    }
+
+    #[test]
+    fn terminating_kills_the_whole_process_group() {
+        let (mut process, _handle) = standalone_process("sleep 30 & echo $!; wait", false);
+        let mut stdout = process.take_stdout().unwrap();
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(&mut stdout), &mut line).unwrap();
+        let grandchild: u32 = line.trim().parse().unwrap();
+        assert!(!is_dead(grandchild));
+        process.terminate().unwrap();
+        let status = process.wait().unwrap();
+        assert!(!status.success());
+        for _ in 0..100 {
+            if is_dead(grandchild) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // do not leave it behind
+        unsafe { libc::kill(grandchild as libc::pid_t, libc::SIGKILL) };
+        panic!("the group's other member survived the signal");
+    }
+
+    #[test]
+    fn signalling_a_group_that_is_gone_is_not_an_error() {
+        let group = Group {
+            pid: Some(i32::MAX as u32 - 1),
+            ..Group::default()
+        };
+        assert!(group.signal().is_ok());
+        assert!(Group::default().signal().is_ok());
+    }
+
+    #[test]
+    fn a_lease_that_cannot_be_shut_down_is_an_error_but_an_unconnected_one_is_not() {
+        use std::os::fd::FromRawFd;
+        // a pipe end is not a socket: shutdown fails for a reason that matters
+        let mut fds = [0 as libc::c_int; 2];
+        assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+        let (read, write) = unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) };
+        drop(write);
+        let group = Group {
+            lease: Some(UnixStream::from(read)),
+            ..Group::default()
+        };
+        let error = group.signal().unwrap_err();
+        assert_eq!(error.kind, FailureKind::Io);
+        assert!(error.message.starts_with("close process lease"));
+        // a socket that was never connected has nothing to shut down
+        let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM, 0) };
+        assert!(fd >= 0);
+        let group = Group {
+            lease: Some(UnixStream::from(unsafe { OwnedFd::from_raw_fd(fd) })),
+            ..Group::default()
+        };
+        assert!(group.signal().is_ok());
+    }
+
+    #[test]
+    fn stdin_is_taken_once_and_the_exit_status_is_the_childs() {
+        let (mut process, _handle) = standalone_process("exit 3", true);
+        assert!(process.take_stdin().is_some());
+        assert!(process.take_stdin().is_none());
+        assert!(process.take_stdout().is_some());
+        assert!(process.take_stderr().is_none(), "stderr was not piped");
+        let status = process.wait().unwrap();
+        assert_eq!(status.code(), Some(3));
+        // a reaped child cannot be observed any more
+        assert!(process.has_exited().is_err());
+    }
+
+    #[test]
+    fn cancelling_during_a_wait_still_kills_the_child() {
+        let (answers, answered) = mpsc::channel();
+        let (handles, handle_rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut process, handle) = standalone_process("sleep 30", false);
+            handles.send(handle).unwrap();
+            let status = process.wait().unwrap();
+            answers.send(status.success()).unwrap();
+        });
+        let handle = handle_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        handle.cancel(CancelReason::Shutdown);
+        assert_eq!(answered.recv_timeout(Duration::from_secs(5)), Ok(false));
+    }
+
+    #[test]
+    fn observing_a_child_that_cannot_be_observed_is_an_error() {
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", "exit 0"])
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        let (answers, answered) = mpsc::channel();
+        std::thread::spawn(move || {
+            answers
+                .send(child_has_exited(&child).map_err(|f| f.kind))
+                .unwrap();
+        });
+        assert_eq!(
+            answered.recv_timeout(Duration::from_secs(5)),
+            Ok(Err(FailureKind::Wait))
+        );
+    }
 }
