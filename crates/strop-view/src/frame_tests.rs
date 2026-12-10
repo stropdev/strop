@@ -201,14 +201,10 @@ fn blame_gutter_refuses_unsaved_shifted_lines() {
     assert!(!frame.contains(&sha), "{frame}");
 }
 
-/// Golden shape: the blame column renders per line; the commit
-/// sidebar renders beside the delta with the current file marked.
+/// Golden shape: the blame column renders per line.
 #[test]
-fn gutters_and_sidebar_render() {
-    use strop_engine::editor::test_support::git::{
-        fixture, git_out, multi_file_fixture, pump, pump_ready, settle,
-    };
-    use strop_engine::editor::Surface;
+fn blame_gutter_renders() {
+    use strop_engine::editor::test_support::git::{fixture, git_out, pump_ready, settle};
 
     let (dir, mut e) = fixture();
     let root = dir.path().to_path_buf();
@@ -225,34 +221,6 @@ fn gutters_and_sidebar_render() {
         frame.contains("fn a() {}"),
         "content still renders right of the gutter: {frame}"
     );
-
-    let (_d, mut e) = multi_file_fixture();
-    e.open_log(false);
-    pump(&mut e);
-    e.feed(Key::Enter);
-    settle(&mut e, |e| {
-        matches!(e.surface(), Some(Surface::ChangedFiles { .. }))
-    });
-    e.feed(Key::Enter); // the view opens on a.rs → its delta
-    settle(&mut e, |e| {
-        matches!(
-            e.surface(),
-            Some(Surface::Diff {
-                commit: Some(_),
-                ..
-            })
-        )
-    });
-    let frame = crate::frame_string(&mut e, 100, 12).unwrap();
-    assert!(frame.contains("▌a.rs"), "current file marked: {frame}");
-    assert!(frame.contains(" b.rs"), "sibling files listed: {frame}");
-    e.feed_text("]f");
-    settle(
-        &mut e,
-        |e| matches!(e.surface(), Some(Surface::Diff { hunks, .. }) if hunks.label() == "b.rs"),
-    );
-    let frame = crate::frame_string(&mut e, 100, 12).unwrap();
-    assert!(frame.contains("▌b.rs"), "marker follows ]f: {frame}");
 }
 
 /// A remote file's search, yank, edit and readonly commands use the real

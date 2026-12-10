@@ -51,23 +51,14 @@ impl Editor {
         self.gutter(doc).1
     }
 
-    /// Total left inset before a pane's content: file sidebar + blame
-    /// column + the surface's number gutter. Cursor placement and the
-    /// inactive-pane caret both derive from here — one composition, no
-    /// per-surface drift. The sidebar contributes exactly what its
-    /// emission draws (`Sidebar::outer_width`), so the caret and the tree
-    /// can never disagree (0032 §3).
+    /// Total left inset before a pane's content: blame column + the
+    /// surface's number gutter. Cursor placement and the inactive-pane
+    /// caret both derive from here — one composition, no per-surface
+    /// drift.
     pub fn left_inset(&self, buffer: DocumentId) -> usize {
-        let surface = self.document(buffer).and_then(|d| d.surface_payload());
         let mut inset = self.number_gutter_width(buffer);
         if self.blame_gutter_for(buffer).is_some() {
             inset += BLAME_GUTTER_WIDTH;
-        }
-        if let Some(Surface::Diff {
-            commit: Some(cf), ..
-        }) = surface
-        {
-            inset += cf.files.sidebar().outer_width();
         }
         inset
     }

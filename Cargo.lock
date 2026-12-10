@@ -1578,7 +1578,6 @@ dependencies = [
  "strop-workspace",
  "tempfile",
  "thiserror",
- "toml",
  "unicode-normalization",
 ]
 

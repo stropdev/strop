@@ -77,6 +77,16 @@ impl super::Editor {
         Ok(Committed { revision })
     }
 
+    /// `apply_here` for a command that places its own cursors: the active
+    /// selections stay where they were when the batch landed, as they did
+    /// under per-edit leases.
+    pub(crate) fn apply_placed(&mut self, edits: Vec<Replacement>) -> bool {
+        let before = self.sels().clone();
+        let applied = self.apply_here(edits);
+        *self.sels_mut() = before;
+        applied
+    }
+
     /// One batch against the current revision of the current document, as
     /// part of the step that is open: what typing does. A refusal is shown
     /// and tells the collection its command failed; nothing changed.

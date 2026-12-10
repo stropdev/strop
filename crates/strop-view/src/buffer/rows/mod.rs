@@ -92,27 +92,10 @@ pub(super) fn render_pane(
         _ => None,
     };
 
-    // 0011 left-margin columns: the commit file sidebar (Diff surfaces
-    // from the dive chain) and the blame gutter (file buffers) prepend
-    // to every row; content width shrinks by what they take. The tree
-    // was prepared by the worker; selection retains native path identity.
-    let (sidebar, sidebar_focused) = match surface {
-        Some(crate::editor::Surface::Diff {
-            commit: Some(cf),
-            sidebar_focus,
-            ..
-        }) => (
-            Some((cf.files.sidebar(), &cf.files[..], cf.current.as_path())),
-            *sidebar_focus,
-        ),
-        _ => (None, false),
-    };
-    let sidebar_w = sidebar
-        .as_ref()
-        .map_or(0, |(tree, _, _)| tree.outer_width());
+    // 0011 left-margin column: the blame gutter (file buffers) prepends to
+    // every row; content width shrinks by what it takes.
     let blame = editor.blame_gutter_for(view.doc);
-    let inset =
-        sidebar_w + blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
+    let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
     let cells = Cells {
         gutter: number_width,
@@ -141,13 +124,6 @@ pub(super) fn render_pane(
     };
     let now = editor.tape().now().unix_seconds;
     let margins = Margins {
-        sidebar: sidebar.as_ref().map(|(tree, files, current)| Sidebar {
-            tree,
-            files,
-            current,
-            width: sidebar_w,
-            focused: sidebar_focused,
-        }),
         blame,
         now,
         tab: margin_tab,
@@ -286,21 +262,10 @@ pub(super) fn render_pane(
     }
 }
 
-/// The commit file sidebar beside a commit's diff.
-struct Sidebar<'a> {
-    tree: &'a strop_engine::editor::Sidebar,
-    files: &'a [strop_git::memory::ChangedFile],
-    current: &'a std::path::Path,
-    width: usize,
-    focused: bool,
-}
-
-/// The fixed left margins every row of a pane starts with: the sidebar
-/// cell (or blank), then the blame cell (or blank past the buffer's
-/// lines), each fitted to its width so wide or control text cannot move
-/// the inset.
+/// The fixed left margin every row of a pane starts with: the blame cell
+/// (or blank past the buffer's lines), fitted to its width so wide or
+/// control text cannot move the inset.
 struct Margins<'a> {
-    sidebar: Option<Sidebar<'a>>,
     blame: Option<&'a strop_engine::editor::BlameGutter>,
     now: i64,
     tab: usize,
@@ -308,18 +273,6 @@ struct Margins<'a> {
 
 impl Margins<'_> {
     fn paint(&self, out: &mut RowPainter<'_>, scratch: &mut Scratch, t: &Tokens, line: usize) {
-        if let Some(sidebar) = &self.sidebar {
-            scratch.clear();
-            scratch.push_spans(&diff::sidebar_row_spans(
-                t,
-                sidebar.tree,
-                sidebar.files,
-                sidebar.current,
-                line,
-                sidebar.focused,
-            ));
-            out.fixed(scratch, sidebar.width, self.tab);
-        }
         if let Some(gutter) = self.blame {
             let width = strop_paint::geometry::BLAME_GUTTER_WIDTH;
             scratch.clear();
