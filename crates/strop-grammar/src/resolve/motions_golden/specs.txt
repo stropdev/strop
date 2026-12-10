@@ -1,0 +1,413 @@
+# Known divergences from Vim frozen below (fix them, then regenerate):
+# - stropdev/strop#683: j/k keep the byte column over tabs (Vim keeps the display column)
+# - stropdev/strop#684: dl/dvl split a base character from its combining mark
+h@1|left · exclusive
+h@12|left · exclusive
+l@1|right · exclusive
+l@12|right · exclusive
+j@1|down · exclusive
+j@12|down · exclusive
+k@1|-
+k@12|-
+w@1|word forward · exclusive
+w@12|word forward · exclusive
+b@1|word backward · exclusive
+b@12|word backward · exclusive
+e@1|word end · inclusive
+e@12|word end · inclusive
+W@1|WORD forward · exclusive
+W@12|WORD forward · exclusive
+B@1|WORD backward · exclusive
+B@12|WORD backward · exclusive
+E@1|WORD end · inclusive
+E@12|WORD end · inclusive
+ge@1|word end backward · inclusive
+ge@12|word end backward · inclusive
+gE@1|WORD end backward · inclusive
+gE@12|WORD end backward · inclusive
+0@1|line start · exclusive
+0@12|line start · exclusive
+^@1|first non-blank · exclusive
+^@12|first non-blank · exclusive
+$@1|line end · inclusive
+$@12|line end · inclusive
+g_@1|last non-blank · inclusive
+g_@12|last non-blank · inclusive
+_@1|first non-blank · exclusive
+_@12|first non-blank · exclusive
+|@1|column · exclusive
+|@12|column · exclusive
+-@1|-
+-@12|-
++@1|line down · exclusive
++@12|line down · exclusive
+{@1|paragraph backward · exclusive
+{@12|paragraph backward · exclusive
+}@1|paragraph forward · exclusive
+}@12|paragraph forward · exclusive
+(@1|sentence backward · exclusive
+(@12|sentence backward · exclusive
+)@1|sentence forward · exclusive
+)@12|sentence forward · exclusive
+%@1|match pair % · inclusive
+%@12|match pair % · inclusive
+[(@1|-
+[(@12|-
+[{@1|-
+[{@12|-
+])@1|-
+])@12|-
+]}@1|-
+]}@12|-
+gg@1|gg · exclusive
+gg@12|gg · exclusive
+G@1|G · exclusive
+G@12|G · exclusive
+H@1|-
+H@12|-
+M@1|-
+M@12|-
+L@1|-
+L@12|-
+fa@1|find 'a' · inclusive
+fa@12|find 'a' · inclusive
+Fa@1|-
+Fa@12|find 'a' · exclusive
+ta@1|till 'a' · inclusive
+ta@12|till 'a' · inclusive
+Ta@1|-
+Ta@12|till 'a' · exclusive
+f,@1|-
+f,@12|-
+F,@1|-
+F,@12|-
+t,@1|-
+t,@12|-
+T,@1|-
+T,@12|-
+fé@1|-
+fé@12|-
+gj@1|down · exclusive
+gj@12|down · exclusive
+gk@1|-
+gk@12|-
+g0@1|line start · exclusive
+g0@12|line start · exclusive
+g$@1|line end · inclusive
+g$@12|line end · inclusive
+g^@1|first non-blank · exclusive
+g^@12|first non-blank · exclusive
+101%@1|-
+101%@12|-
+100%@1|match pair % · exclusive
+100%@12|match pair % · exclusive
+1%@1|match pair % · exclusive
+1%@12|match pair % · exclusive
+2h@1|left · exclusive
+2h@12|left · exclusive
+3l@1|right · exclusive
+3l@12|right · exclusive
+2j@1|down · exclusive
+2j@12|down · exclusive
+2k@1|-
+2k@12|-
+2w@1|word forward · exclusive
+2w@12|word forward · exclusive
+3w@1|word forward · exclusive
+3w@12|word forward · exclusive
+2b@1|word backward · exclusive
+2b@12|word backward · exclusive
+3b@1|word backward · exclusive
+3b@12|word backward · exclusive
+2e@1|word end · inclusive
+2e@12|word end · inclusive
+3e@1|word end · inclusive
+3e@12|word end · inclusive
+2W@1|WORD forward · exclusive
+2W@12|WORD forward · exclusive
+2B@1|WORD backward · exclusive
+2B@12|WORD backward · exclusive
+2E@1|WORD end · inclusive
+2E@12|WORD end · inclusive
+2ge@1|word end backward · inclusive
+2ge@12|word end backward · inclusive
+2gE@1|WORD end backward · inclusive
+2gE@12|WORD end backward · inclusive
+3|@1|column · exclusive
+3|@12|column · exclusive
+9|@1|column · exclusive
+9|@12|column · exclusive
+2-@1|-
+2-@12|-
+2+@1|line down · exclusive
+2+@12|line down · exclusive
+2{@1|-
+2{@12|-
+2}@1|paragraph forward · inclusive
+2}@12|paragraph forward · inclusive
+2(@1|-
+2(@12|-
+2)@1|sentence forward · exclusive
+2)@12|sentence forward · exclusive
+2%@1|match pair % · exclusive
+2%@12|match pair % · exclusive
+50%@1|match pair % · exclusive
+50%@12|match pair % · exclusive
+2[(@1|-
+2[(@12|-
+2])@1|-
+2])@12|-
+1G@1|G · exclusive
+1G@12|G · exclusive
+2G@1|G · exclusive
+2G@12|G · exclusive
+3G@1|G · exclusive
+3G@12|G · exclusive
+9G@1|G · exclusive
+9G@12|G · exclusive
+3gg@1|gg · exclusive
+3gg@12|gg · exclusive
+2H@1|-
+2H@12|-
+2L@1|-
+2L@12|-
+2fa@1|find 'a' · inclusive
+2fa@12|-
+2Fa@1|-
+2Fa@12|find 'a' · exclusive
+2ta@1|till 'a' · inclusive
+2ta@12|-
+2Ta@1|-
+2Ta@12|till 'a' · exclusive
+2f,@1|-
+2f,@12|-
+3f,@1|-
+3f,@12|-
+2t,@1|-
+2t,@12|-
+2_@1|first non-blank · exclusive
+2_@12|first non-blank · exclusive
+2$@1|line end · inclusive
+2$@12|line end · inclusive
+3$@1|line end · inclusive
+3$@12|line end · inclusive
+3gj@1|down · exclusive
+3gj@12|down · exclusive
+3gk@1|-
+3gk@12|-
+9gj@1|down · exclusive
+9gj@12|down · exclusive
+9gk@1|-
+9gk@12|-
+dw@1|delete, word forward, 3 bytes · exclusive
+dw@12|delete, word forward, 1 bytes · exclusive
+cw@1|change, word forward (change=end), 2 bytes · inclusive
+cw@12|change, word forward (change=end), 1 bytes · exclusive
+dW@1|delete, WORD forward, 3 bytes · exclusive
+dW@12|delete, WORD forward, 1 bytes · exclusive
+cW@1|change, WORD forward (change=end), 2 bytes · inclusive
+cW@12|change, WORD forward (change=end), 1 bytes · exclusive
+d2w@1|delete, word forward, 12 bytes · exclusive
+d2w@12|delete, word forward, 4 bytes · exclusive
+c2w@1|change, word forward (change=end), 10 bytes · inclusive
+c2w@12|change, word forward (change=end), 4 bytes · exclusive
+db@1|delete, word backward, 1 bytes · exclusive
+db@12|delete, word backward, 8 bytes · exclusive
+cb@1|change, word backward, 1 bytes · exclusive
+cb@12|change, word backward, 8 bytes · exclusive
+de@1|delete, word end, 2 bytes · inclusive
+de@12|delete, word end, 4 bytes · inclusive
+ce@1|change, word end, 2 bytes · inclusive
+ce@12|change, word end, 4 bytes · inclusive
+dE@1|delete, WORD end, 2 bytes · inclusive
+dE@12|delete, WORD end, 9 bytes · inclusive
+dB@1|delete, WORD backward, 1 bytes · exclusive
+dB@12|delete, WORD backward, 8 bytes · exclusive
+dge@1|delete, word end backward, 2 bytes · inclusive
+dge@12|delete, word end backward, 3 bytes · inclusive
+dgE@1|delete, WORD end backward, 2 bytes · inclusive
+dgE@12|delete, WORD end backward, 3 bytes · inclusive
+dh@1|delete, left, 1 bytes · exclusive
+dh@12|delete, left, 1 bytes · exclusive
+dl@1|delete, right, 1 bytes · exclusive
+dl@12|delete, right, 1 bytes · exclusive
+dj@1|delete, down, 40 bytes · inclusive
+dj@12|delete, down, 40 bytes · inclusive
+dk@1|-
+dk@12|-
+d$@1|delete, line end, 26 bytes · inclusive
+d$@12|delete, line end, 15 bytes · inclusive
+d0@1|delete, line start, 1 bytes · exclusive
+d0@12|delete, line start, 12 bytes · exclusive
+d^@1|delete, first non-blank, 1 bytes · exclusive
+d^@12|delete, first non-blank, 12 bytes · exclusive
+dg_@1|delete, last non-blank, 26 bytes · inclusive
+dg_@12|delete, last non-blank, 15 bytes · inclusive
+d_@1|delete, first non-blank, 28 bytes · inclusive
+d_@12|delete, first non-blank, 28 bytes · inclusive
+d2_@1|delete, first non-blank, 40 bytes · inclusive
+d2_@12|delete, first non-blank, 40 bytes · inclusive
+d|@1|delete, column, 1 bytes · exclusive
+d|@12|delete, column, 12 bytes · exclusive
+d-@1|-
+d-@12|-
+d+@1|delete, line down, 40 bytes · inclusive
+d+@12|delete, line down, 40 bytes · inclusive
+d{@1|delete, paragraph backward, 1 bytes · exclusive
+d{@12|delete, paragraph backward, 12 bytes · exclusive
+d}@1|delete, paragraph forward, 38 bytes · inclusive
+d}@12|delete, paragraph forward, 27 bytes · inclusive
+d(@1|delete, sentence backward, 1 bytes · exclusive
+d(@12|delete, sentence backward, 12 bytes · exclusive
+d)@1|delete, sentence forward, 38 bytes · inclusive
+d)@12|delete, sentence forward, 27 bytes · inclusive
+d2}@1|delete, paragraph forward, 48 bytes · inclusive
+d2}@12|delete, paragraph forward, 37 bytes · inclusive
+d%@1|delete, match pair %, 24 bytes · inclusive
+d%@12|delete, match pair %, 13 bytes · inclusive
+d[(@1|-
+d[(@12|-
+d])@1|-
+d])@12|-
+d[{@1|-
+d[{@12|-
+d]}@1|-
+d]}@12|-
+dgg@1|delete, gg, 28 bytes · inclusive
+dgg@12|delete, gg, 28 bytes · inclusive
+dG@1|delete, G, 50 bytes · inclusive
+dG@12|delete, G, 50 bytes · inclusive
+d2G@1|delete, G, 40 bytes · inclusive
+d2G@12|delete, G, 40 bytes · inclusive
+dH@1|-
+dH@12|-
+dL@1|-
+dL@12|-
+dM@1|-
+dM@12|-
+dfa@1|delete, find 'a', 5 bytes · inclusive
+dfa@12|delete, find 'a', 12 bytes · inclusive
+dFa@1|-
+dFa@12|delete, find 'a', 3 bytes · exclusive
+dta@1|delete, till 'a', 4 bytes · inclusive
+dta@12|delete, till 'a', 11 bytes · inclusive
+dTa@1|-
+dTa@12|delete, till 'a', 2 bytes · exclusive
+d2fa@1|delete, find 'a', 9 bytes · inclusive
+d2fa@12|-
+d;@1|-
+d;@12|-
+d,@1|-
+d,@12|-
+dvw@1|delete, word forward, 4 bytes · inclusive
+dvw@12|delete, word forward, 2 bytes · inclusive
+dvj@1|delete, down, 28 bytes · exclusive
+dvj@12|delete, down, 26 bytes · exclusive
+dvb@1|delete, word backward, 2 bytes · inclusive
+dvb@12|delete, word backward, 9 bytes · inclusive
+dve@1|delete, word end, 1 bytes · exclusive
+dve@12|delete, word end, 3 bytes · exclusive
+dVw@1|delete, word forward, 28 bytes · inclusive
+dVw@12|delete, word forward, 28 bytes · inclusive
+dVe@1|delete, word end, 28 bytes · inclusive
+dVe@12|delete, word end, 28 bytes · inclusive
+dvl@1|delete, right, 2 bytes · inclusive
+dvl@12|delete, right, 2 bytes · inclusive
+dvh@1|delete, left, 2 bytes · inclusive
+dvh@12|delete, left, 2 bytes · inclusive
+dvk@1|-
+dvk@12|-
+dv$@1|delete, line end, 25 bytes · exclusive
+dv$@12|delete, line end, 14 bytes · exclusive
+dv0@1|delete, line start, 2 bytes · inclusive
+dv0@12|delete, line start, 13 bytes · inclusive
+dvfa@1|delete, find 'a', 4 bytes · exclusive
+dvfa@12|delete, find 'a', 11 bytes · exclusive
+dvta@1|delete, till 'a', 3 bytes · exclusive
+dvta@12|delete, till 'a', 10 bytes · exclusive
+dv}@1|delete, paragraph forward, 39 bytes · inclusive
+dv}@12|delete, paragraph forward, 28 bytes · inclusive
+dv%@1|delete, match pair %, 23 bytes · exclusive
+dv%@12|delete, match pair %, 12 bytes · exclusive
+dvG@1|delete, G, 41 bytes · exclusive
+dvG@12|delete, G, 36 bytes · exclusive
+dgj@1|delete, down, 28 bytes · exclusive
+dgj@12|delete, down, 26 bytes · exclusive
+dgk@1|-
+dgk@12|-
+d2gj@1|delete, down, 38 bytes · inclusive
+d2gj@12|delete, down, 27 bytes · inclusive
+d2gk@1|-
+d2gk@12|-
+d9gj@1|-
+d9gj@12|-
+d50%@1|delete, match pair %, 40 bytes · inclusive
+d50%@12|delete, match pair %, 40 bytes · inclusive
+d101%@1|-
+d101%@12|-
+d1%@1|delete, match pair %, 28 bytes · inclusive
+d1%@12|delete, match pair %, 28 bytes · inclusive
+y2gj@1|yank, down, 38 bytes · inclusive
+y2gj@12|yank, down, 27 bytes · inclusive
+cgj@1|change, down, 28 bytes · exclusive
+cgj@12|change, down, 26 bytes · exclusive
+yw@1|yank, word forward, 3 bytes · exclusive
+yw@12|yank, word forward, 1 bytes · exclusive
+yb@1|yank, word backward, 1 bytes · exclusive
+yb@12|yank, word backward, 8 bytes · exclusive
+ye@1|yank, word end, 2 bytes · inclusive
+ye@12|yank, word end, 4 bytes · inclusive
+yj@1|yank, down, 40 bytes · inclusive
+yj@12|yank, down, 40 bytes · inclusive
+yk@1|-
+yk@12|-
+y$@1|yank, line end, 26 bytes · inclusive
+y$@12|yank, line end, 15 bytes · inclusive
+y0@1|yank, line start, 1 bytes · exclusive
+y0@12|yank, line start, 12 bytes · exclusive
+y^@1|yank, first non-blank, 1 bytes · exclusive
+y^@12|yank, first non-blank, 12 bytes · exclusive
+yG@1|yank, G, 50 bytes · inclusive
+yG@12|yank, G, 50 bytes · inclusive
+ygg@1|yank, gg, 28 bytes · inclusive
+ygg@12|yank, gg, 28 bytes · inclusive
+y}@1|yank, paragraph forward, 38 bytes · inclusive
+y}@12|yank, paragraph forward, 27 bytes · inclusive
+y{@1|yank, paragraph backward, 1 bytes · exclusive
+y{@12|yank, paragraph backward, 12 bytes · exclusive
+y)@1|yank, sentence forward, 38 bytes · inclusive
+y)@12|yank, sentence forward, 27 bytes · inclusive
+y(@1|yank, sentence backward, 1 bytes · exclusive
+y(@12|yank, sentence backward, 12 bytes · exclusive
+yfa@1|yank, find 'a', 5 bytes · inclusive
+yfa@12|yank, find 'a', 12 bytes · inclusive
+yta@1|yank, till 'a', 4 bytes · inclusive
+yta@12|yank, till 'a', 11 bytes · inclusive
+cc@1|change, 1 line, 28 bytes · inclusive
+cc@12|change, 1 line, 28 bytes · inclusive
+dd@1|delete, 1 line, 28 bytes · inclusive
+dd@12|delete, 1 line, 28 bytes · inclusive
+d2d@1|delete, 2 lines, 40 bytes · inclusive
+d2d@12|delete, 2 lines, 40 bytes · inclusive
+d3d@1|delete, 3 lines, 41 bytes · inclusive
+d3d@12|delete, 3 lines, 41 bytes · inclusive
+yy@1|yank, 1 line, 28 bytes · inclusive
+yy@12|yank, 1 line, 28 bytes · inclusive
+y2y@1|yank, 2 lines, 40 bytes · inclusive
+y2y@12|yank, 2 lines, 40 bytes · inclusive
+>>@1|indent, 1 line, 28 bytes · inclusive
+>>@12|indent, 1 line, 28 bytes · inclusive
+2>>@1|indent, 2 lines, 40 bytes · inclusive
+2>>@12|indent, 2 lines, 40 bytes · inclusive
+>j@1|indent, down, 40 bytes · inclusive
+>j@12|indent, down, 40 bytes · inclusive
+<k@1|-
+<k@12|-
+gUw@1|uppercase, word forward, 3 bytes · exclusive
+gUw@12|uppercase, word forward, 1 bytes · exclusive
+g~e@1|toggle case, word end, 2 bytes · inclusive
+g~e@12|toggle case, word end, 4 bytes · inclusive
+gUU@1|uppercase, 1 line, 28 bytes · inclusive
+gUU@12|uppercase, 1 line, 28 bytes · inclusive
+g?w@1|rot13, word forward, 3 bytes · exclusive
+g?w@12|rot13, word forward, 1 bytes · exclusive

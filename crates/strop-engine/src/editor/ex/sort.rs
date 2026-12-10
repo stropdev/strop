@@ -5,10 +5,11 @@
 
 use std::cmp::Ordering;
 
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 
 use super::{ExCall, ExResult};
 use crate::editor::ex::*;
+use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
 
 /// The first decimal number on the line, with a `-` directly before it.
@@ -69,8 +70,13 @@ pub(crate) fn ex_sort(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
         let start = editor.buf().line_start(first);
         let end = editor.buf().line_end(last);
         editor.step(editor.current(), |editor, _step| {
-            editor.buf_mut().delete(Range::charwise(start, end));
-            editor.buf_mut().insert(start, &sorted.join("\n"));
+            editor.apply_placed(
+                vec![Replacement::new(
+                    Range::charwise(start, end),
+                    sorted.join("\n"),
+                )],
+                EditIntent::Plain,
+            );
         });
     }
     ex_land(editor, first);

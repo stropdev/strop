@@ -4237,6 +4237,7 @@ dependencies = [
  "serde_json",
  "strop-bridge",
  "toml 0.8.23",
+ "unicode-width",
  "windows-sys 0.61.2",
 ]
 
