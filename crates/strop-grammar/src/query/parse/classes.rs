@@ -20,7 +20,8 @@ impl Parser<'_> {
             // POSIX class [:name:]
             if c == b'[' && self.pat[self.at..].starts_with(b"[:") {
                 let rest = &self.pat[self.at..];
-                let Some(end) = find_sub(rest, b":]") else {
+                // the name starts after `[:`; a `:]` overlapping the `[:` is no end
+                let Some(end) = find_sub(&rest[2..], b":]").map(|i| i + 2) else {
                     return Err(QueryError::BadClass { at });
                 };
                 let mask = posix_mask(&rest[2..end]).ok_or(QueryError::BadClass { at })?;
@@ -68,16 +69,56 @@ impl Parser<'_> {
         let c = self.peek().ok_or(QueryError::UnclosedClass { at })?;
         if c == b'\\' {
             let n = self.peek2().ok_or(QueryError::TrailingBackslash { at })?;
-            self.at += 2;
-            return Ok(match n {
-                b'n' => b'\n' as u32,
-                b'r' => b'\r' as u32,
-                b't' => b'\t' as u32,
-                b'e' => 0x1b,
-                b'b' => 0x08,
-                b'f' => 0x0c,
-                other => other as u32,
-            });
+            let plain = match n {
+                b'\\' | b']' | b'^' | b'-' => Some(n as u32),
+                b'n' => Some(b'\n' as u32),
+                b'r' => Some(b'\r' as u32),
+                b't' => Some(b'\t' as u32),
+                b'e' => Some(0x1b),
+                b'b' => Some(0x08),
+                _ => None,
+            };
+            if let Some(code) = plain {
+                self.at += 2;
+                return Ok(code);
+            }
+            // a character code (`\d65`, `\o101`, `\x41`, `\u20ac`, `\U0001f600`)
+            // (vim's `coll_get_char`); without digits the backslash is itself a
+            // member and the letter is the next one
+            let (radix, most) = match n {
+                b'd' => (10, usize::MAX),
+                b'o' => (8, 3),
+                b'x' => (16, 2),
+                b'u' => (16, 4),
+                b'U' => (16, 8),
+                _ => (0, 0),
+            };
+            if radix != 0 {
+                let mut at = self.at + 2;
+                let mut code = 0u32;
+                let mut digits = 0usize;
+                while digits < most {
+                    let Some(d) = self.pat.get(at).and_then(|&b| (b as char).to_digit(radix)) else {
+                        break;
+                    };
+                    // octal stops once the value no longer fits a byte
+                    if radix == 8 && code >= 0o40 {
+                        break;
+                    }
+                    code = code
+                        .checked_mul(radix)
+                        .and_then(|c| c.checked_add(d))
+                        .ok_or(QueryError::BadClass { at: self.at })?;
+                    digits += 1;
+                    at += 1;
+                }
+                if digits > 0 {
+                    self.at = at;
+                    return Ok(code);
+                }
+            }
+            self.at += 1;
+            return Ok(b'\\' as u32);
         }
         let ch = self
             .char_at(self.at)

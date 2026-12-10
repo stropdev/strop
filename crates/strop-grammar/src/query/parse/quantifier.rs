@@ -142,8 +142,8 @@ impl Parser<'_> {
                     stage = 1;
                 }
                 b'}' => break,
-                b'\\' if self.mode == Magic::Magic && self.peek() == Some(b'}') => {
-                    self.at += 1; // tolerated escaped close
+                b'\\' if self.peek() == Some(b'}') => {
+                    self.at += 1; // the escaped close, in either magic level
                     break;
                 }
                 _ => return Err(QueryError::BadRepeat { at: start }),

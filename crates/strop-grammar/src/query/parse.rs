@@ -241,11 +241,13 @@ impl<'a> Parser<'a> {
                 }
             }
             let atom = self.parse_atom()?;
-            let atom = self.parse_quantifier(atom)?;
-            let empty_seq = if let Node::Seq(items) = &atom {
-                items.is_empty()
+            let empty_seq = matches!(&atom, Node::Seq(items) if items.is_empty());
+            // `\c` and `\C` match nothing, so a `*` after one has nothing to
+            // repeat and is a literal (vim)
+            let atom = if empty_seq {
+                atom
             } else {
-                false
+                self.parse_quantifier(atom)?
             };
             if !empty_seq {
                 self.branch_start = Self::is_break_atom(&atom);

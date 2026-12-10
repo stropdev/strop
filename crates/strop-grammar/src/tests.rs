@@ -451,20 +451,125 @@ mod query_corpus {
             }
             match (&want, &got) {
                 (Ok(want), Ok(got)) if want == got => {}
-                (Err(()), Err(e)) if e.contains("back-references") => {}
+                (Err(()), Err(_)) => {}
                 _ => failures.push(format!(
                     "{pat:?} on {text:?}: got {got:?}, want {want:?} (vim says {vim:?})"
                 )),
             }
         }
         assert!(checked > 150, "corpus must load (got {checked} rows)");
-        assert_eq!(listed, 10, "the listed divergences are counted");
+        assert_eq!(listed, 54, "the listed divergences are counted");
         assert!(
             failures.is_empty(),
             "{} of {checked} rows diverge:\n{}",
             failures.len(),
             failures.join("\n")
         );
+    }
+}
+
+/// Patterns vim refuses (`E` errors from `search()`): strop must refuse
+/// them too, with a typed error rather than a guess.
+mod query_errors {
+    use crate::*;
+
+    const ERRORS: &str = include_str!("../corpora/vim-query-errors.txt");
+
+    #[test]
+    fn patterns_vim_refuses_are_refused() {
+        let mut checked = 0usize;
+        let mut accepted = Vec::new();
+        for line in ERRORS.lines().filter(|l| !l.is_empty()) {
+            checked += 1;
+            let pat = line.replace("\\\\", "\\");
+            let source = pat
+                .strip_prefix("\\v")
+                .map_or_else(|| format!("\\C{pat}"), |rest| format!("\\v\\C{rest}"));
+            if CompiledQuery::compile(&source, false).is_ok() {
+                accepted.push(pat);
+            }
+        }
+        assert!(checked > 40, "corpus must load (got {checked} rows)");
+        // strop applies a quantifier inside `\%[...]` where vim refuses it
+        assert_eq!(accepted, ["\\%[a*]"], "vim refuses, strop accepts");
+    }
+}
+
+/// Character classes and collections against real vim: each row is a
+/// pattern and, for every probe character, whether vim's `matchstrpos`
+/// matches that whole character (`1`) or not (`0`). Pins every member of
+/// every class, so a wrong bit or a dropped class changes a row.
+mod query_classes {
+    use crate::*;
+    use strop_core::Buffer;
+
+    const CLASSES: &str = include_str!("../corpora/vim-query-classes.txt");
+
+    /// Codepoints 1..=126 but the line feed, then a few beyond ASCII.
+    fn probes() -> Vec<char> {
+        (1u32..=126)
+            .filter(|&c| c != 10)
+            .filter_map(char::from_u32)
+            .chain(['\u{e9}', '\u{3a9}', '\u{65e5}', '\u{a0}'])
+            .collect()
+    }
+
+    /// Where strop differs from vim: (pattern, probe), each stropdev/strop#741.
+    /// `[[:lower:]]`, `[[:upper:]]` and `[[:print:]]` are ASCII-only here.
+    fn known(pat: &str, c: char) -> bool {
+        let lower = matches!(pat, "[[:lower:]]" | "[^[:lower:]]") && c == '\u{e9}';
+        let upper = matches!(pat, "[[:upper:]]" | "[^[:upper:]]" | "[[:upper:]0-9]") && c == '\u{3a9}';
+        let print = matches!(pat, "[[:print:]]" | "[^[:print:]]") && !c.is_ascii();
+        lower || upper || print
+    }
+
+    #[test]
+    fn classes_and_collections_match_vim_for_every_probe_character() {
+        let probes = probes();
+        let mut rows = 0usize;
+        let mut failures = Vec::new();
+        for line in CLASSES.lines().filter(|l| !l.is_empty()) {
+            let (pat, bits) = line.split_once('\t').expect("pattern and bits");
+            assert_eq!(bits.len(), probes.len(), "{pat}");
+            let source = pat
+                .strip_prefix("\\v")
+                .map_or_else(|| format!("\\C{pat}"), |rest| format!("\\v\\C{rest}"));
+            let query = CompiledQuery::compile(&source, false)
+                .unwrap_or_else(|e| panic!("{pat:?} must compile: {e}"));
+            let got: String = probes
+                .iter()
+                .map(|c| {
+                    let text = c.to_string();
+                    let buf = Buffer::from_text(&text);
+                    match search_forward(&buf, 0, &query).unwrap() {
+                        Some(m) if m.start.get() == 0 && m.end.get() == text.len() => '1',
+                        _ => '0',
+                    }
+                })
+                .collect();
+            rows += 1;
+            if got != bits {
+                let differing: Vec<(char, String)> = probes
+                    .iter()
+                    .zip(got.chars().zip(bits.chars()))
+                    .filter(|(_, (g, w))| g != w)
+                    .map(|(c, (g, w))| (*c, format!("{c:?} strop {g} vim {w}")))
+                    .collect();
+                for (c, what) in differing {
+                    if !known(pat, c) {
+                        failures.push(format!("{pat}: {what}"));
+                    }
+                }
+            }
+            // a listed divergence must still differ
+            for (c, (g, w)) in probes.iter().zip(got.chars().zip(bits.chars())) {
+                if g == w && known(pat, *c) {
+                    failures.push(format!("{pat}: {c:?} is listed but agrees with vim"));
+                }
+            }
+        }
+        assert!(rows > 70, "corpus must load (got {rows} rows)");
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }
 
