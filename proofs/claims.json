@@ -3,8 +3,8 @@
   "generated_by": "cargo tauten proofs",
   "tool": {
     "name": "cargo-tauten",
-    "version": "0.10.0",
-    "revision": "0d2586d27f11"
+    "version": "0.9.1",
+    "revision": "01bc4d373eb3"
   },
   "level": "ship",
   "claims": [
@@ -12371,5 +12371,5 @@
       ]
     }
   ],
-  "commit": "aa671d9b75e250a5785c3ab9f223a325752da898"
+  "commit": "20707a9b98003c203a30a1a12037638be0f695c4"
 }
