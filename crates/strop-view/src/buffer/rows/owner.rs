@@ -10,7 +10,7 @@ use super::{collection, commit_message, directory, PaneView};
 use crate::block::gutter;
 use crate::block::{diff_line, Painted};
 use crate::diff;
-use crate::editor::help::HelpPage;
+use strop_paint::help::HelpPage;
 use crate::editor::{CollectionRowInfo, Directory, Editor, ReviewRow, StatusView, Surface};
 use crate::style::Tokens;
 use strop_paint::geometry::Gutter;

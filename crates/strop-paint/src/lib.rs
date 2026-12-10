@@ -7,6 +7,7 @@
 pub mod analysis;
 pub mod geometry;
 pub mod git;
+pub mod help;
 pub mod hunks;
 pub mod marks;
 pub mod overlays;

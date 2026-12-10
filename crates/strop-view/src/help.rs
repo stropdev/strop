@@ -11,7 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
 use super::style::Tokens;
-use crate::editor::help::{Cell, HelpPage, LineKind};
+use strop_paint::help::{Cell, HelpPage, LineKind};
 use crate::keymap::notation::{self, Token, TokenKind};
 
 /// A token's style (§4.1).
