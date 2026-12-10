@@ -2,6 +2,15 @@
  "version": 1,
  "entries": [
   {
+   "crate": "strop-bridge",
+   "file": "crates/strop-bridge/src/wirelog.rs",
+   "function": "WireLog::off",
+   "mutation": "replace WireLog::off -> Self with Default::default()",
+   "count": 1,
+   "kind": "equivalent",
+   "reason": "`WireLog` derives `Default` over an `Option` that defaults to `None`, which is exactly what `off()` returns; the two are the same value"
+  },
+  {
    "crate": "strop-kernel",
    "file": "crates/strop-kernel/src/boundary.rs",
    "function": "deepest",
