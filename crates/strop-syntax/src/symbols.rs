@@ -290,3 +290,50 @@ fn kind_of(capture: &str) -> SymbolKind {
         _ => SymbolKind::Constant,
     }
 }
+
+#[cfg(test)]
+mod line_tests {
+    use super::*;
+
+    fn declaration(enclosing: [(u32, u32); 2]) -> Declaration {
+        Declaration {
+            kind: SymbolKind::Function,
+            name: "f".into(),
+            enclosing,
+            selection: enclosing,
+        }
+    }
+
+    #[test]
+    fn a_range_ending_at_a_line_start_stops_on_the_line_before() {
+        // lines are zero-based half-open in the grammar, one-based inclusive here
+        assert_eq!(declaration([(2, 0), (5, 0)]).lines(), (3, 5));
+        assert_eq!(declaration([(2, 4), (5, 1)]).lines(), (3, 6));
+        assert_eq!(declaration([(2, 0), (5, 7)]).lines(), (3, 6));
+        // a range that starts and ends on the same line stays on it
+        assert_eq!(declaration([(3, 0), (3, 0)]).lines(), (4, 4));
+        assert_eq!(declaration([(3, 2), (3, 9)]).lines(), (4, 4));
+        assert_eq!(declaration([(3, 0), (4, 0)]).lines(), (4, 4));
+        assert_eq!(declaration([(0, 0), (1, 0)]).lines(), (1, 1));
+    }
+
+    #[test]
+    fn only_languages_with_a_symbols_query_are_supported() {
+        for language in [
+            LanguageId::Rust,
+            LanguageId::Python,
+            LanguageId::Go,
+            LanguageId::Tsx,
+        ] {
+            assert!(DeclExtractor::supports(language), "{language:?}");
+        }
+        for language in [
+            LanguageId::Json,
+            LanguageId::Markdown,
+            LanguageId::Lean,
+            LanguageId::Css,
+        ] {
+            assert!(!DeclExtractor::supports(language), "{language:?}");
+        }
+    }
+}

@@ -86,7 +86,12 @@ pub(crate) fn change_directory(editor: &mut Editor, directory: PathBuf) {
         if !matches!(document.source, DocumentSource::File) {
             continue;
         }
-        if let Some(path) = document.buf.path.as_mut().filter(|path| path.is_relative()) {
+        if let Some(path) = document
+            .meta()
+            .path_mut()
+            .as_mut()
+            .filter(|path| path.is_relative())
+        {
             *path = old.join(&*path);
         }
     }

@@ -38,11 +38,11 @@ impl Editor {
                 crate::editor::document::DocumentSource::File
             ) {
                 for path in document
-                    .buf
+                    .buf()
                     .path
                     .as_deref()
                     .into_iter()
-                    .chain(document.buf.file_identity())
+                    .chain(document.buf().file_identity())
                 {
                     sources.insert(
                         strop_workspace::ResourceLocation::local(self.cwd.join(path)),
@@ -243,7 +243,7 @@ impl Editor {
             && self
                 .docs
                 .get(build.origin)
-                .is_some_and(|document| document.buf.revision() == build.revision);
+                .is_some_and(|document| document.buf().revision() == build.revision);
         let CollectionBuild {
             title,
             hits,
@@ -265,7 +265,7 @@ impl Editor {
                 continue;
             };
             if witness.as_ref().is_some_and(|witness| {
-                crate::editor::picker::checked_hit_range(self.doc(document).buf.text(), witness)
+                crate::editor::picker::checked_hit_range(self.doc(document).buf().text(), witness)
                     .is_none()
             }) {
                 skipped += 1;
@@ -288,7 +288,7 @@ impl Editor {
         for (source, mut hits) in by_doc {
             hits.sort_unstable();
             hits.dedup();
-            let buf = &self.docs.get(source).unwrap().buf;
+            let buf = &self.docs.get(source).unwrap().buf();
             for SourceHit { line, span: hit } in hits {
                 if line >= buf.len_lines() {
                     continue;
@@ -343,16 +343,16 @@ impl Editor {
         let existing = self.collections.keys().copied().find(|id| {
             self.docs
                 .get(*id)
-                .is_some_and(|document| document.buf.name.as_deref() == Some(name.as_str()))
+                .is_some_and(|document| document.buf().name.as_deref() == Some(name.as_str()))
         });
         let id = match existing {
             Some(id) => id,
             None => {
                 let mut document = Document::output(Buffer::from_text(""));
                 // Writable: `write.rs` admits each edit against the excerpts.
-                document.buf.clear_readonly();
+                document.meta().clear_readonly();
                 // The modeline names the collection, never [scratch] (0049 §6).
-                document.buf.name = Some(name);
+                document.meta().set_name(Some(name));
                 let Ok(id) = self.docs.try_insert(document) else {
                     self.message = "document identity space exhausted".into();
                     return;
@@ -377,8 +377,10 @@ impl Editor {
         };
         let text = render(&self.docs, &self.cwd, &mut collection);
         self.collections.insert(id, collection);
-        let _ = self.doc_mut(id).buf.system_edit().replace_all(&text);
-        let Some(revision) = self.docs.get(id).map(|document| document.buf.revision()) else {
+        // A failed publication leaves the view as it was; the revision read
+        // below is whatever the document holds.
+        let _ = self.replace_system(id, &text);
+        let Some(revision) = self.docs.get(id).map(|document| document.buf().revision()) else {
             return; // the id was minted above; a miss is impossible
         };
         if let Some(collection) = self.collections.get_mut(&id) {
@@ -407,7 +409,7 @@ impl Editor {
         let landing = picked
             .and_then(|(location, line, column)| {
                 let source = *open_sources.get(&location)?;
-                let buffer = &self.docs.get(source)?.buf;
+                let buffer = &self.docs.get(source)?.buf();
                 let line_start = buffer.line_start(line.min(buffer.last_content_line()));
                 let at = line_start + column.unwrap_or(0);
                 hits.iter()

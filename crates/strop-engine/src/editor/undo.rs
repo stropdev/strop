@@ -77,7 +77,7 @@ impl Editor {
             self.message = "undo origin is closed".into();
             return;
         }
-        let base = self.doc(origin).buf.revision();
+        let base = self.doc(origin).buf().revision();
         let moved = match self.transact(
             origin,
             base,
@@ -115,7 +115,7 @@ impl Editor {
         let alive = self
             .docs
             .get(ub.browser)
-            .is_some_and(|d| d.buf.name.as_deref() == Some("undo tree"));
+            .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"));
         if !alive {
             self.undo_browser = None;
             return false;

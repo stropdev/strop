@@ -25,10 +25,10 @@ fn open_line(editor: &Editor, location: &ServerLocation) -> Option<String> {
     }
     let (_, document) = editor.docs.iter().find(|(_, document)| {
         document.remote_metadata().is_none()
-            && document.buf.path.as_deref() == Some(location.doc.path.as_path())
+            && document.buf().path.as_deref() == Some(location.doc.path.as_path())
     })?;
     let line = location.position.line.get();
-    (line < document.buf.len_lines()).then(|| shown(&document.buf.line_text(line)))
+    (line < document.buf().len_lines()).then(|| shown(&document.buf().line_text(line)))
 }
 
 /// One row per location. `sources` carries the line each location points

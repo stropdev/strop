@@ -77,7 +77,7 @@ impl Editor {
                     && entry
                         .directory_metadata_ref()
                         .and_then(|source| source.draft.as_ref())
-                        .is_some_and(|draft| entry.buf.is_dirty() || !draft.editable())
+                        .is_some_and(|draft| entry.buf().is_dirty() || !draft.editable())
                 {
                     return Err(format!(
                         "{} has pending edits; write (:w) or drop (:e!) them first",
@@ -184,20 +184,19 @@ impl Editor {
                 if directory {
                     // A folder that moved lists again at its new path. Its
                     // rows named the old one, so pending edits go with it.
-                    let dropped = {
-                        let mut entry = self.doc_mut(*document);
-                        let dropped = entry.buf.is_dirty();
+                    let dropped = self.docs.get_mut(*document).is_some_and(|entry| {
+                        let dropped = entry.buf().is_dirty();
                         if let Some(source) = entry.directory_metadata_mut() {
                             source.location = destination.clone();
                             source.draft = None;
                         }
-                        entry.buf.name = Some(destination.label());
+                        entry.meta().set_name(Some(destination.label()));
                         entry
-                            .buf
+                            .meta()
                             .set_readonly(strop_core::ReadonlyReason::DirectoryOperation);
-                        entry.buf.mark_clean();
+                        entry.meta().mark_clean();
                         dropped
-                    };
+                    });
                     if dropped {
                         self.message = format!(
                             "{} moved; its pending edits were dropped",
@@ -226,7 +225,7 @@ impl Editor {
                     };
                     if let Some(entry) = self.docs.get_mut(*document) {
                         entry
-                            .buf
+                            .meta()
                             .relocate_file_binding(destination.path.clone(), stamp);
                     }
                 } else if let Filesystem::Remote(endpoint) = &destination.filesystem {
@@ -239,9 +238,10 @@ impl Editor {
                     );
                     match (file, self.docs.get_mut(*document)) {
                         (Ok(file), Some(entry)) => {
+                            let name = file.to_string();
                             if let DocumentSource::Remote(source) = &mut entry.source {
-                                entry.buf.name = Some(file.to_string());
                                 source.file = file;
+                                entry.meta().set_name(Some(name));
                             }
                         }
                         (Err(error), _) => {
@@ -253,10 +253,12 @@ impl Editor {
             } else {
                 self.drop_remote_write(*document);
                 if let Some(entry) = self.docs.get_mut(*document) {
-                    entry.buf.detach_file_binding();
-                    entry.buf.name = Some(format!("detached {} — original removed", old.label()));
-                    entry.buf.clear_readonly();
-                    entry.buf.mark_dirty();
+                    entry.meta().detach_file_binding();
+                    entry
+                        .meta()
+                        .set_name(Some(format!("detached {} — original removed", old.label())));
+                    entry.meta().clear_readonly();
+                    entry.meta().mark_dirty();
                     entry.syntax_hint = Some(old.path.clone());
                     entry.source = DocumentSource::Scratch;
                 }

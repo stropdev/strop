@@ -215,10 +215,10 @@ impl Editor {
                 {
                     return None;
                 }
-                buffers.insert(location.path.clone(), (id, doc.buf.revision()));
-                doc.buf.is_dirty().then(|| strop_picker::SourceSnapshot {
+                buffers.insert(location.path.clone(), (id, doc.buf().revision()));
+                doc.buf().is_dirty().then(|| strop_picker::SourceSnapshot {
                     path: location.path,
-                    text: doc.buf.snapshot(),
+                    text: doc.buf().snapshot(),
                 })
             })
             .collect();
@@ -468,7 +468,7 @@ impl Editor {
             .docs
             .iter()
             .filter_map(|(_, document)| {
-                if !document.buf.is_dirty() {
+                if !document.buf().is_dirty() {
                     return None;
                 }
                 let location = document.file_target(&self.cwd)?.resource_location()?;
@@ -478,7 +478,7 @@ impl Editor {
                 }
                 Some(strop_picker::SourceSnapshot {
                     path: location.path,
-                    text: document.buf.text().clone(),
+                    text: document.buf().text().clone(),
                 })
             })
             .collect();

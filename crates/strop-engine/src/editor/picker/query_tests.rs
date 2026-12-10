@@ -81,7 +81,7 @@ fn dirty_source_search_and_cancelled_replace_preserve_working_context() {
     editor.feed(Key::Enter);
     assert!(!editor.picker_open());
     assert_eq!(
-        editor.docs.get(source).unwrap().buf.text().to_string(),
+        editor.docs.get(source).unwrap().buf().text().to_string(),
         "unsaved disk old\n"
     );
     editor.feed(Key::Esc);
@@ -97,13 +97,16 @@ fn relative_spelling_keeps_the_dirty_live_preview() {
     std::fs::write(dir.path().join("a.txt"), "disk\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), dir.path().to_path_buf());
     let source = editor.open_fixture(&dir.path().join("a.txt")).unwrap();
-    editor.doc_mut(source).buf.path = Some("a.txt".into());
+    editor.doc_mut(source).test_buf_mut().path = Some("a.txt".into());
     editor.feed_text("iunsaved <esc>");
     editor.open_picker(strop_picker::Listing::Files);
     editor.wait_picker();
     let (_, _, preview) = editor.picker_preview().unwrap();
     assert!(matches!(preview, PreviewSource::Buffer(document) if document == source));
-    assert_eq!(editor.doc(source).buf.text().to_string(), "unsaved disk\n");
+    assert_eq!(
+        editor.doc(source).buf().text().to_string(),
+        "unsaved disk\n"
+    );
 }
 
 #[test]

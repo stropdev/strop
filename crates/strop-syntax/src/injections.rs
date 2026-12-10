@@ -473,3 +473,189 @@ fn intersect(ranges: &[Range], parent: &[Range]) -> Vec<Range> {
     }
     result
 }
+
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
+    use tree_sitter::Point;
+
+    fn range(start: usize, end: usize) -> Range {
+        Range {
+            start_byte: start,
+            end_byte: end,
+            start_point: Point {
+                row: 0,
+                column: start,
+            },
+            end_point: Point {
+                row: 0,
+                column: end,
+            },
+        }
+    }
+
+    fn bytes(ranges: &[Range]) -> Vec<(usize, usize)> {
+        ranges.iter().map(|r| (r.start_byte, r.end_byte)).collect()
+    }
+
+    #[test]
+    fn canonicalize_sorts_merges_touching_ranges_and_drops_empty_ones() {
+        let mut ranges = vec![
+            range(6, 8),
+            range(3, 3),
+            range(0, 2),
+            range(2, 4),
+            range(10, 12),
+        ];
+        canonicalize(&mut ranges);
+        assert_eq!(bytes(&ranges), [(0, 4), (6, 8), (10, 12)]);
+        assert_eq!(ranges[0].end_point.column, 4);
+        // empty ranges are dropped even where nothing absorbs them
+        let mut ranges = vec![range(0, 2), range(5, 5)];
+        canonicalize(&mut ranges);
+        assert_eq!(bytes(&ranges), [(0, 2)]);
+        // a gap of one byte is kept
+        let mut ranges = vec![range(0, 2), range(3, 5)];
+        canonicalize(&mut ranges);
+        assert_eq!(bytes(&ranges), [(0, 2), (3, 5)]);
+        // a contained range leaves the outer one, points included
+        let mut inner = range(1, 4);
+        inner.end_point = Point { row: 7, column: 7 };
+        let mut ranges = vec![range(0, 4), inner];
+        canonicalize(&mut ranges);
+        assert_eq!(bytes(&ranges), [(0, 4)]);
+        assert_eq!(ranges[0].end_point, Point { row: 0, column: 4 });
+        // an overlapping one extends it to the later end
+        let mut ranges = vec![range(0, 4), range(2, 9)];
+        canonicalize(&mut ranges);
+        assert_eq!(bytes(&ranges), [(0, 9)]);
+        assert_eq!(ranges[0].end_point.column, 9);
+    }
+
+    #[test]
+    fn intersect_keeps_only_the_bytes_inside_the_parent_ranges() {
+        let cut = |ranges: &[Range], parent: &[Range]| bytes(&intersect(ranges, parent));
+        assert_eq!(
+            cut(&[range(0, 10)], &[range(2, 4), range(6, 8)]),
+            [(2, 4), (6, 8)]
+        );
+        assert_eq!(cut(&[range(3, 5)], &[range(0, 10)]), [(3, 5)]);
+        assert_eq!(cut(&[range(0, 5)], &[range(3, 10)]), [(3, 5)]);
+        assert_eq!(cut(&[range(4, 5)], &[range(0, 2), range(4, 6)]), [(4, 5)]);
+        assert_eq!(
+            cut(&[range(1, 2), range(4, 5)], &[range(0, 2), range(4, 6)]),
+            [(1, 2), (4, 5)]
+        );
+        // a parent wholly before, or wholly after, shares nothing
+        assert!(cut(&[range(8, 9)], &[range(0, 2)]).is_empty());
+        assert!(cut(&[range(0, 2)], &[range(2, 5)]).is_empty());
+        assert!(cut(&[range(2, 5)], &[range(0, 2)]).is_empty());
+        // an empty range yields nothing
+        assert!(cut(&[range(3, 3)], &[range(0, 10)]).is_empty());
+        // points follow the bytes they were cut at
+        let cut = intersect(&[range(0, 5)], &[range(3, 10)]);
+        assert_eq!(cut[0].start_point.column, 3);
+        assert_eq!(cut[0].end_point.column, 5);
+    }
+
+    fn parse(source: &str) -> Tree {
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .expect("language");
+        parser.parse(source, None).expect("parse")
+    }
+
+    #[test]
+    fn included_ranges_are_the_gaps_between_the_children_the_policy_skips() {
+        let tree = parse("fn f() {}\n");
+        let function = tree.root_node().named_child(0).expect("function");
+        let ranges = |node: Node<'_>, policy| {
+            let mut out = Vec::new();
+            included_ranges(node, policy, &mut out);
+            bytes(&out)
+        };
+        assert_eq!(ranges(function, IncludedChildren::None), [(2, 3), (6, 7)]);
+        assert_eq!(
+            ranges(function, IncludedChildren::Unnamed),
+            [(0, 3), (6, 7)]
+        );
+        assert_eq!(ranges(function, IncludedChildren::All), [(0, 9)]);
+        // the part of a node after its last child counts too
+        assert_eq!(ranges(tree.root_node(), IncludedChildren::None), [(9, 10)]);
+    }
+
+    fn injection(
+        language: LanguageId,
+        ranges: &[(usize, usize)],
+        combined: bool,
+        source: LanguageSource,
+    ) -> Injection {
+        Injection {
+            language,
+            ranges: ranges.iter().map(|&(a, b)| range(a, b)).collect(),
+            combined,
+            source,
+        }
+    }
+
+    fn finish(found: Vec<Injection>, unknown: Vec<(Vec<Range>, LanguageSource)>) -> Vec<Injection> {
+        Collector {
+            found,
+            unknown,
+            documentation_groups: Vec::new(),
+        }
+        .finish()
+    }
+
+    #[test]
+    fn only_combined_injections_of_one_language_merge() {
+        let merged = finish(
+            vec![
+                injection(LanguageId::Rust, &[(0, 2)], true, LanguageSource::Explicit),
+                injection(LanguageId::Rust, &[(4, 6)], true, LanguageSource::Explicit),
+            ],
+            Vec::new(),
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(bytes(&merged[0].ranges), [(0, 2), (4, 6)]);
+        for pair in [
+            (LanguageId::Rust, true, LanguageId::Python, true),
+            (LanguageId::Rust, false, LanguageId::Rust, false),
+            (LanguageId::Rust, true, LanguageId::Rust, false),
+            (LanguageId::Rust, false, LanguageId::Rust, true),
+        ] {
+            let kept = finish(
+                vec![
+                    injection(pair.0, &[(0, 2)], pair.1, LanguageSource::Explicit),
+                    injection(pair.2, &[(4, 6)], pair.3, LanguageSource::Explicit),
+                ],
+                Vec::new(),
+            );
+            assert_eq!(kept.len(), 2, "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_explicit_language_drops_a_weaker_guess_for_the_same_bytes() {
+        let found = || {
+            vec![
+                injection(LanguageId::Bash, &[(0, 4)], false, LanguageSource::Shebang),
+                injection(
+                    LanguageId::Python,
+                    &[(0, 4)],
+                    false,
+                    LanguageSource::Explicit,
+                ),
+                injection(LanguageId::Rust, &[(0, 5)], false, LanguageSource::Shebang),
+            ]
+        };
+        let unknown = vec![(vec![range(0, 4)], LanguageSource::Explicit)];
+        let kept = finish(found(), unknown);
+        let languages: Vec<_> = kept.iter().map(|i| i.language).collect();
+        assert_eq!(languages, [LanguageId::Python, LanguageId::Rust]);
+        // an unknown of the same strength drops nothing
+        let kept = finish(found(), vec![(vec![range(0, 4)], LanguageSource::Shebang)]);
+        assert_eq!(kept.len(), 3);
+    }
+}

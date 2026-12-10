@@ -244,7 +244,7 @@ fn document_switch_cancels_before_rebinding_and_never_executes_the_old_operator(
     assert!(!e.cmdline.is_open());
     assert_eq!(e.current(), other);
     e.feed(Key::Enter);
-    assert_eq!(e.doc(first).buf.text().to_string(), "a foo\n");
+    assert_eq!(e.doc(first).buf().text().to_string(), "a foo\n");
     assert_eq!(e.buf().text().to_string(), "different\n");
 }
 
@@ -313,12 +313,12 @@ fn unrelated_document_commit_preserves_the_live_prompt_and_focus() {
         .unwrap();
     e.feed_text("d/hit");
     let shown = selection_pairs(&e);
-    e.apply(other, e.doc(other).buf.revision(), insertion(0, "X"))
+    e.apply(other, e.doc(other).buf().revision(), insertion(0, "X"))
         .unwrap();
     assert_eq!(e.current(), doc);
     assert!(e.cmdline.is_open());
     assert_eq!(selection_pairs(&e), shown);
-    assert_eq!(e.doc(other).buf.text().to_string(), "Xother\n");
+    assert_eq!(e.doc(other).buf().text().to_string(), "Xother\n");
     e.feed(Key::Enter);
     assert_eq!(e.buf().text().to_string(), "hit\n");
 }
@@ -344,7 +344,7 @@ fn equal_revision_and_reused_slot_cannot_accept_another_documents_prompt() {
         assert_eq!(e.current(), other);
         assert_eq!(e.buf().text().to_string(), "other\n");
         if !reuse_slot {
-            assert_eq!(e.doc(original).buf.text().to_string(), "a hit\n");
+            assert_eq!(e.doc(original).buf().text().to_string(), "a hit\n");
         }
     }
 }

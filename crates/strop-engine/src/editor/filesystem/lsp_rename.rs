@@ -96,7 +96,7 @@ impl Editor {
     /// open document bound to the server supplies ownership identity.
     fn will_rename_input(&self, document: DocumentId) -> Option<RequestInput> {
         let location = self.lsp_document_location(document)?;
-        let buf = &self.docs.get(document)?.buf;
+        let buf = &self.docs.get(document)?.buf();
         Some(RequestInput {
             document,
             revision: buf.revision(),

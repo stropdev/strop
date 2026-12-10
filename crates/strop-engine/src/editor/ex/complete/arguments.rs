@@ -71,7 +71,7 @@ fn buffer_candidates(editor: &Editor) -> Vec<(usize, String, bool)> {
             (
                 buffer_number(id),
                 document.label(&editor.cwd).into_owned(),
-                document.buf.is_dirty(),
+                document.buf().is_dirty(),
             )
         })
         .collect()

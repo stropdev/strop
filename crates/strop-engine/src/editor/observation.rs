@@ -117,7 +117,7 @@ impl Observation {
             dirty_buffers: editor
                 .docs
                 .iter()
-                .filter(|(_, doc)| doc.buf.is_dirty())
+                .filter(|(_, doc)| doc.buf().is_dirty())
                 .count(),
             terminal: editor.terminal_status(editor.current()),
             completion: editor.completion_snapshot(true),

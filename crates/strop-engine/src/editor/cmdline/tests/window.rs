@@ -21,7 +21,7 @@ fn q_colon_shows_the_history_as_a_buffer_and_enter_runs_a_line() {
     assert!(
         !e.docs
             .iter()
-            .any(|(_, d)| d.buf.name.as_deref() == Some("command line")),
+            .any(|(_, d)| d.buf().name.as_deref() == Some("command line")),
         "its buffer is gone"
     );
 }

@@ -44,11 +44,11 @@ pub(crate) fn write_all(editor: &mut Editor, force: bool, quit: bool) -> ExResul
     let mut named: Vec<DocumentId> = Vec::new();
     let mut unnamed = 0;
     for (id, document) in editor.docs.iter() {
-        if !document.buf.is_dirty() || editor.collections.contains_key(&id) {
+        if !document.buf().is_dirty() || editor.collections.contains_key(&id) {
             continue;
         }
         match document.source {
-            DocumentSource::File | DocumentSource::Remote(_) if document.buf.path.is_some() => {
+            DocumentSource::File | DocumentSource::Remote(_) if document.buf().path.is_some() => {
                 named.push(id)
             }
             DocumentSource::File | DocumentSource::Scratch => unnamed += 1,
@@ -115,9 +115,7 @@ pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
 /// `:view [file]`: edit readonly — no argument marks this buffer.
 pub(crate) fn ex_view(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if call.arg.is_empty() {
-        editor
-            .buf_mut()
-            .set_readonly(strop_core::ReadonlyReason::Command);
+        editor.set_readonly(strop_core::ReadonlyReason::Command);
         editor.message = "readonly".into();
     } else {
         editor.request_user_open(call.arg, OpenIntent::Switch { readonly: true });
@@ -139,7 +137,7 @@ pub(crate) fn ex_set(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
             {
                 return Err(crate::editor::filesystem::draft::OVER_LIMIT.into());
             }
-            editor.buf_mut().clear_readonly();
+            editor.clear_readonly();
             editor.message = "writable".into();
         }
         "mouse=" => {

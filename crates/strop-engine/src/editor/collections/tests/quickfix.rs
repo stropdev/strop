@@ -39,7 +39,7 @@ fn text_at(e: &Editor, path: &std::path::Path) -> String {
     e.docs
         .iter()
         .find_map(|(_, doc)| {
-            (doc.buf.path.as_deref() == Some(path)).then(|| doc.buf.text().to_string())
+            (doc.buf().path.as_deref() == Some(path)).then(|| doc.buf().text().to_string())
         })
         .unwrap()
 }
@@ -114,7 +114,7 @@ fn cdo_substitutes_at_every_hit_line_and_cfdo_once_per_file() {
             .unwrap()
             .ends_with("new end OLD\n"));
     }
-    assert!(e.docs.iter().all(|(_, doc)| !doc.buf.is_dirty()));
+    assert!(e.docs.iter().all(|(_, doc)| !doc.buf().is_dirty()));
 }
 
 #[test]

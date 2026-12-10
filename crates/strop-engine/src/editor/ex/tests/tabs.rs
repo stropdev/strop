@@ -11,7 +11,7 @@ fn order(e: &Editor) -> Vec<String> {
     (0..count(e))
         .map(|index| {
             let document = summary(e, index).unwrap().document;
-            e.doc(document).buf.text().to_string()
+            e.doc(document).buf().text().to_string()
         })
         .collect()
 }

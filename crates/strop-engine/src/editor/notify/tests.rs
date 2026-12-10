@@ -158,11 +158,11 @@ fn overflow_rescans_conservatively() {
     editor.handle_notify();
     pump_until(&mut editor, |e| {
         !e.notify.pending()
-            && e.doc(clean_doc).buf.text() == "clean-two\n"
+            && e.doc(clean_doc).buf().text() == "clean-two\n"
             && e.doc(dirty_doc).external_change
     });
     assert_eq!(
-        editor.doc(dirty_doc).buf.text(),
+        editor.doc(dirty_doc).buf().text(),
         "mine dirty-one\n",
         "the dirty buffer kept its edits through the rescan"
     );
@@ -493,7 +493,7 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
         .docs
         .iter()
         .filter(|(_, document)| document.external_change)
-        .filter_map(|(_, document)| document.buf.path.clone())
+        .filter_map(|(_, document)| document.buf().path.clone())
         .collect();
     assert_eq!(marked, vec![root.join("open7.txt")]);
 }
