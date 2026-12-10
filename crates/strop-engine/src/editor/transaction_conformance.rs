@@ -53,7 +53,10 @@ mod service;
 mod spine;
 mod traces;
 use batch::{gen_batch_stream, run_batch_stream, BatchOp};
-use service::{gen_service_stream, run_service_stream, ServiceOp};
+use service::{
+    gen_service_stream, multi_replacement_deliveries, run_service_stream,
+    run_service_stream_skewed, ServiceOp,
+};
 use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
 
 // ---- deterministic randomness ---------------------------------------------
@@ -343,6 +346,38 @@ fn batch_oracle_generated_streams_match_the_contract() {
                 witness("batch", seed, &minimal)
             );
         }
+    }
+}
+
+/// The service generator reaches deliveries of two or more effective replacements, and its
+/// runner reports divergences (it ended at the first op that succeeded and dropped failures).
+#[test]
+fn the_service_generator_reaches_multi_replacement_deliveries() {
+    let multi: usize = [1u64, 7, 42, 1337, 99991]
+        .iter()
+        .map(|&seed| multi_replacement_deliveries(&gen_service_stream(seed, 120)))
+        .sum();
+    assert!(
+        multi >= 15,
+        "only {multi} multi-replacement deliveries in 600 steps"
+    );
+}
+
+/// The oracle can fail: against a model whose revisions are off by one after every step, the
+/// runner reports a divergence.
+#[test]
+fn the_service_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_service_stream(seed, 120);
+        let skewed = run_service_stream_skewed(&ops, |revisions| {
+            for revision in revisions {
+                *revision += 1;
+            }
+        });
+        assert!(
+            skewed.is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
     }
 }
 
