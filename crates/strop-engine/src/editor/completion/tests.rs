@@ -150,31 +150,6 @@ fn manual_only_stays_idle_until_requested_then_keeps_up_with_typing() {
 }
 
 #[test]
-fn disable_revokes_queued_acceptance_and_reenable_does_not_restore_it() {
-    let (mut editor, events) = fixture("result\nre\n", 9);
-    editor.feed(Key::CtrlN);
-    until(&mut editor, &events, selected);
-    editor.feed(Key::CtrlY);
-    let mut config = editor.config.clone();
-    config.completion.enabled = false;
-    editor.set_config(config.clone());
-    until(&mut editor, &events, |editor| !editor.completion.pending());
-    assert_eq!(editor.buf().text().to_string(), "result\nre\n");
-    assert!(editor.completion.session.is_none());
-    assert!(matches!(editor.completion.worker, WorkerLifecycle::Idle));
-    config.completion.enabled = true;
-    editor.set_config(config);
-    assert!(editor.completion.session.is_none());
-    editor.feed(Key::CtrlN);
-    until(&mut editor, &events, selected);
-    editor.feed(Key::CtrlY);
-    until(&mut editor, &events, |editor| {
-        editor.completion.session.is_none()
-    });
-    assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
-}
-
-#[test]
 fn completion_repeat_records_only_the_new_inserted_part_like_vim() {
     for (initial, caret, typed, expected_last_line) in [
         ("result\n\n\n", 7, "re", "result"),

@@ -74,7 +74,7 @@ fn source_match(payload: &Payload) -> Option<Match<'_>> {
 }
 
 impl Workset {
-    pub fn snapshot(&self) -> WorksetSnapshot {
+    pub(crate) fn snapshot(&self) -> WorksetSnapshot {
         WorksetSnapshot {
             rows: self
                 .rows
@@ -91,7 +91,7 @@ impl Workset {
             files: self.files.clone(),
         }
     }
-    pub fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.excluded
     }
 
@@ -113,7 +113,7 @@ impl Workset {
                 .is_some_and(|decision| decision.text == *hit.text)
     }
 
-    pub fn observe(&mut self, payload: &Payload) {
+    pub(crate) fn observe(&mut self, payload: &Payload) {
         let Some(hit) = source_match(payload) else {
             return;
         };
@@ -136,7 +136,7 @@ impl Workset {
         self.excluded += usize::from(excluded_row || self.files.contains(hit.path));
     }
 
-    pub fn toggle_row(&mut self, payload: &Payload) -> bool {
+    pub(crate) fn toggle_row(&mut self, payload: &Payload) -> bool {
         let Some(hit) = source_match(payload) else {
             return false;
         };
@@ -173,7 +173,7 @@ impl Workset {
         true
     }
 
-    pub fn toggle_file(&mut self, payload: &Payload) -> bool {
+    pub(crate) fn toggle_file(&mut self, payload: &Payload) -> bool {
         let Some(hit) = source_match(payload) else {
             return false;
         };
@@ -190,7 +190,7 @@ impl Workset {
         true
     }
 
-    pub fn begin_refresh(&mut self) {
+    pub(crate) fn begin_refresh(&mut self) {
         self.counts.clear();
         self.excluded = 0;
         for rows in self.rows.values_mut() {
@@ -202,7 +202,7 @@ impl Workset {
 
     /// Retire decisions that cannot be matched without guessing. The caller
     /// names this loss only after a complete, successful replacement dataset.
-    pub fn finish_refresh(&mut self) -> usize {
+    pub(crate) fn finish_refresh(&mut self) -> usize {
         let mut lost = 0;
         self.rows.retain(|_, rows| {
             rows.retain(|_, decision| {

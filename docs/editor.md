@@ -45,8 +45,8 @@ waits for it.
 
 ### Indent width and tabs or spaces
 
-strop detects each file's indentation when it opens it, and falls back to
-your configured `tab_size` and `indent_style`. To change it for the current
+strop detects each file's indentation when it opens it, then falls back to
+the language's usual style and to your `tab_size` and `indent_style`. To change it for the current
 file:
 
 - `:tab-size 3` sets the width (1 to 16); `:tab-size auto` goes back to
@@ -153,6 +153,27 @@ Syntax, pickers, previews, diffs, diagnostics, help and the status line all
 follow the theme. Open terminals switch to the new theme's default colours;
 colours a program inside the terminal chose for itself are left alone. The
 themes are built into the binary: nothing to download or install.
+
+## The config file
+
+strop has six settings, in `$XDG_CONFIG_HOME/strop/config.toml` (normally
+`~/.config/strop/config.toml`). `strop config` shows them with their
+current values.
+
+```toml
+theme = "hone"          # see Themes
+mouse = true            # false leaves the mouse to the terminal
+auto_format = true      # format through the language server before :w
+tab_size = 4            # indent width when the file and its language show none
+indent_style = "spaces" # or "tabs"; the same fallback
+
+[completion]
+auto_popup = true       # see Code completion
+```
+
+A key that is not in this list, including every key an older version had,
+is named in the message line once and ignored; the other settings apply. A
+file that is not valid TOML is ignored whole.
 
 ## Help
 
@@ -457,13 +478,11 @@ buffer, or in a `strop -` buffer that is still reading its input.
 
 ```toml
 [completion]
-enabled = true
 auto_popup = true
 ```
 
 With `auto_popup = false` the menu opens only when you ask (`Ctrl-Space`),
-and then updates as you type. `enabled = false` turns completion off, the
-keys included.
+and then updates as you type.
 
 ## Syntax and display
 

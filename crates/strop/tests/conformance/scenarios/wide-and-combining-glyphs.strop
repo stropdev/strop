@@ -1,0 +1,9 @@
+# CJK, emoji and combining marks keep their columns: the cursor stands after them.
+#! file file "世界ab😀c éạ̀z wide\nsecond line\n"
+#! open file
+#! expect "世界ab😀c"
+resize 120 30
+keys llllll
+frame
+keys $
+frame

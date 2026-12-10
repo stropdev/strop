@@ -6,7 +6,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 impl Vt {
-    pub fn snapshot(&mut self) -> Result<(Arc<Frame>, Emission), Error> {
+    pub(crate) fn snapshot(&mut self) -> Result<(Arc<Frame>, Emission), Error> {
         let mut state = self.state()?;
         let mut denied_geometry = false;
         if state.cols != u64::from(self.geometry.columns)
@@ -35,8 +35,8 @@ impl Vt {
                 "native terminal geometry is inconsistent".into(),
             ));
         }
-        let history =
-            usize::try_from(state.history).map_err(|_| Error::Capacity("native history count"))?;
+        let history = usize::try_from(state.history)
+            .map_err(|_source| Error::Capacity("native history count"))?;
         let alternate = state.alternate != 0;
         let mut rebuild = self.rebuild || alternate != self.alternate;
         let mut native_drop = 0usize;

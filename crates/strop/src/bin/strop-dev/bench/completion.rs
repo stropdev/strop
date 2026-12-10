@@ -12,10 +12,9 @@ struct Sample {
 
 fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
     let queued = Instant::now();
-    drive
-        .sender
-        .send(Request::key(key))
-        .map_err(|_| io::Error::other("benchmark input queue refused its event"))?;
+    drive.sender.send(Request::key(key)).map_err(|error| {
+        io::Error::other(format!("benchmark input queue refused its event: {error}"))
+    })?;
     loop {
         let event = drive.driver.wait_event(SETTLE).map_err(|error| {
             io::Error::other(format!("benchmark input did not arrive: {error}"))
@@ -55,13 +54,7 @@ fn words_ready(editor: &Editor) -> bool {
     })
 }
 
-fn scenario(
-    label: &str,
-    text: String,
-    enabled: bool,
-    automatic: bool,
-    cold: bool,
-) -> io::Result<Value> {
+fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Result<Value> {
     let bytes = text.len();
     let mut editor = Editor::new_in(
         Buffer::from_text(&text),
@@ -69,7 +62,6 @@ fn scenario(
     );
     drop(text);
     let mut config = editor.config().clone();
-    config.completion.enabled = enabled;
     config.completion.auto_popup = automatic;
     editor.set_config(config);
     let mut drive = Drive::new(editor, 120, 40)?;
@@ -77,10 +69,10 @@ fn scenario(
     drive.key(Key::Char('A'))?;
     let first = Instant::now();
     let _ = key_sample(&mut drive, Key::Char('e'))?;
-    if enabled && !automatic {
+    if !automatic {
         drive.key(Key::CtrlSpace)?;
     }
-    let first_useful = if enabled && !cold {
+    let first_useful = if !cold {
         drive.wait_until(SETTLE, words_ready)?;
         Some(first.elapsed().as_secs_f64() * 1000.0)
     } else {
@@ -92,15 +84,11 @@ fn scenario(
         samples.push(key_sample(&mut drive, Key::Backspace)?);
     }
     let latest = Instant::now();
-    if enabled {
-        drive.wait_until(SETTLE, words_ready)?;
-    }
+    drive.wait_until(SETTLE, words_ready)?;
     let latest_ready = latest.elapsed().as_secs_f64() * 1000.0;
-    if enabled
-        && !drive.editor.completion_menu().is_some_and(|menu| {
-            (0..menu.len()).any(|index| menu.row(index).is_some_and(|row| row.label == "response"))
-        })
-    {
+    if !drive.editor.completion_menu().is_some_and(|menu| {
+        (0..menu.len()).any(|index| menu.row(index).is_some_and(|row| row.label == "response"))
+    }) {
         return Err(io::Error::other(
             "latest completion did not match the restored prefix",
         ));
@@ -127,7 +115,7 @@ fn scenario(
         ));
     }
     Ok(json!({
-        "scenario": label, "source_bytes": bytes, "enabled": enabled, "automatic": automatic,
+        "scenario": label, "source_bytes": bytes, "automatic": automatic,
         "typing_during_initial_index": cold,
         "first_useful_ms": first_useful, "latest_query_after_typing_ms": latest_ready,
         "enqueue_to_consume_ms": distribution(samples.iter().map(|sample| sample.enqueue_to_consume_ms)),
@@ -144,20 +132,17 @@ fn scenario(
 pub(super) fn run() -> io::Result<()> {
     let small = "response result reusable return_value\nr\n";
     let cases = vec![
-        scenario("disabled", small.into(), false, true, false)?,
-        scenario("manual", small.into(), true, false, false)?,
-        scenario("automatic", small.into(), true, true, false)?,
+        scenario("manual", small.into(), false, false)?,
+        scenario("automatic", small.into(), true, false)?,
         scenario(
             "cold_16mib",
             format!("{}r\n", "response result padding\n".repeat(700_000)),
-            true,
             true,
             true,
         )?,
         scenario(
             "line_1mib",
             format!("response result\n{}r\n", "padding ".repeat(131_072)),
-            true,
             true,
             true,
         )?,

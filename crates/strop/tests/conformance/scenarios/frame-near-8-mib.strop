@@ -1,0 +1,13 @@
+# #436: a grid of combining-mark-heavy text paints a frame of about the message limit.
+# The bridge ends the session when it does not fit one 8 MiB message. Headless and the
+# terminal have no such limit, so only the bridge runs it, against the text and the size.
+# Its wire log is still a behaviour of the model: the server's Bye carries no reason until
+# #523, so an editor that quits and a frame that did not fit look alike.
+#! generate zalgo.txt zalgo 512 256 32
+#! open zalgo.txt
+#! bridge-only
+#! size 512 256
+#! expect "z"
+#! gap bridge 436 a painted frame over 8 MiB ends the session
+resize 512 256
+frame

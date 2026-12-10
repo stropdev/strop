@@ -65,12 +65,6 @@ impl Editor {
     /// to the tape-gated call sites inside these handlers.
     pub(crate) fn apply_recorded(&mut self, action: Action) -> io::Result<()> {
         let frame = matches!(action, Action::Frame { .. });
-        let focus_gained = matches!(
-            &action,
-            Action::Event(crate::editor::events::Event::Request(
-                crate::editor::events::Request::Focus(true)
-            ))
-        );
         match action {
             Action::Start { open } => {
                 self.resolution.enabled = true;
@@ -124,9 +118,6 @@ impl Editor {
             Action::Finish => {
                 self.finish_background_work();
             }
-        }
-        if self.view_is_live() {
-            self.track_cursor_fade(focus_gained);
         }
         self.log_echo_message();
         self.tape.healthy()?;

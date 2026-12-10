@@ -1,0 +1,9 @@
+# `:theme` opens the theme picker over the buffer; Esc closes it again.
+#! file file "text\n"
+#! open file
+#! expect "text"
+resize 120 30
+keys :theme<CR>
+frame
+keys <Esc>
+frame

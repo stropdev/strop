@@ -190,10 +190,10 @@ impl Editor {
             origin: self.jump_record(),
             refreshing: false,
             refresh_requested: false,
-            policy: (
-                self.config.search_show_hidden,
-                self.config.search_respect_ignore,
-            ),
+            policy: {
+                let policy = modes::policy(Default::default());
+                (policy.hidden, policy.respect_ignore)
+            },
             restore: None,
         })
     }

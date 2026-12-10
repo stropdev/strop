@@ -180,7 +180,8 @@ fn bounded_identity(value: &impl serde::Serialize, remaining: usize) -> Result<(
             Ok(())
         }
     }
-    serde_json::to_writer(Counter(remaining), value).map_err(|_| ContextRefusal::IdentityLimit)
+    serde_json::to_writer(Counter(remaining), value)
+        .map_err(|_source| ContextRefusal::IdentityLimit)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -246,7 +247,6 @@ impl CompletionContext {
             || self.scope.sources.len() > MAX_COMPLETION_SELECTIONS
             || editor.finishing
             || editor.panes.is_empty()
-            || !editor.config.completion.enabled
             || (!self.invocation.manual() && !editor.config.completion.auto_popup)
             || editor.mode != Mode::Insert
             || editor.input_owner() != InputOwner::Document
@@ -276,8 +276,6 @@ impl CompletionContext {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(super) enum ContextRefusal {
-    #[error("code completion is disabled")]
-    Disabled,
     #[error("automatic completion is disabled; manual completion remains available")]
     AutomaticDisabled,
     #[error("completion belongs to Insert mode in a source buffer")]
@@ -306,9 +304,6 @@ pub(super) fn capture(
     settings_generation: u64,
     previous: Option<&Arc<CompletionScope>>,
 ) -> Result<CompletionContext, ContextRefusal> {
-    if !editor.config.completion.enabled {
-        return Err(ContextRefusal::Disabled);
-    }
     if !invocation.manual() && !editor.config.completion.auto_popup {
         return Err(ContextRefusal::AutomaticDisabled);
     }
@@ -431,7 +426,7 @@ pub(super) fn capture(
 fn keyword_span(rope: &Rope, caret: usize) -> Result<(usize, usize), ContextRefusal> {
     let character = rope
         .try_byte_to_char(caret)
-        .map_err(|_| ContextRefusal::InvalidPosition)?;
+        .map_err(|_source| ContextRefusal::InvalidPosition)?;
     if rope.char_to_byte(character) != caret {
         return Err(ContextRefusal::InvalidPosition);
     }

@@ -1,0 +1,8 @@
+# The first scenario (it was `edits_match_headless_cells_*` in ui_stdio.rs): an
+# insert at a 61x12 size paints the same cells everywhere.
+#! file file "original\n"
+#! open file
+#! expect "Zoriginal"
+resize 61 12
+keys iZ
+frame

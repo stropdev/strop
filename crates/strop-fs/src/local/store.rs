@@ -353,7 +353,7 @@ pub(crate) mod test_support {
     use std::path::Path;
 
     #[derive(Clone, Copy, PartialEq, Eq)]
-    pub enum Fault {
+    pub(crate) enum Fault {
         Metadata,
         ExternalWrite,
         BeforeRename,
@@ -373,7 +373,7 @@ pub(crate) mod test_support {
 
     /// Scoped to this test thread, including panic paths; no production
     /// build includes the injector or a fake syscall implementation.
-    pub fn with_fault<T>(point: Fault, work: impl FnOnce() -> T) -> T {
+    pub(crate) fn with_fault<T>(point: Fault, work: impl FnOnce() -> T) -> T {
         let old = ACTIVE.with(|active| active.replace(Some(point)));
         let _restore = Restore(old);
         work()

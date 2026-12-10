@@ -1,0 +1,11 @@
+# `"+p` reads the host clipboard: a ClipboardRead round trip on the bridge, answered
+# with the scenario's reply. Headless has no clipboard to read, and the terminal reads
+# the machine's own, which a test cannot set: so only the bridge runs it.
+#! file file "start\n"
+#! open file
+#! reply "from-client"
+#! bridge-only
+#! expect "sfrom-clienttart"
+resize 120 30
+keys "+p
+frame

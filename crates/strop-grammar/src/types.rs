@@ -38,7 +38,7 @@ pub enum Op {
 impl Op {
     /// Every operator with its keys. The parser, the walker and the
     /// keymap rows all read this one list.
-    pub const ALL: &'static [(Op, &'static str)] = &[
+    pub(crate) const ALL: &'static [(Op, &'static str)] = &[
         (Op::Delete, "d"),
         (Op::Yank, "y"),
         (Op::Change, "c"),

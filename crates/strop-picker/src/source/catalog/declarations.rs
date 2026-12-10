@@ -55,7 +55,7 @@ impl DeclaredBoundary {
     }
 
     /// None preserves ordinary inference; Some([]) suppresses speculation.
-    pub fn languages(&self) -> Option<&[String]> {
+    pub(crate) fn languages(&self) -> Option<&[String]> {
         self.languages.as_deref()
     }
 

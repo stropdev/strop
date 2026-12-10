@@ -284,7 +284,7 @@ fn parse_summary(bytes: &[u8]) -> Result<CommitSummary, String> {
     let author = next()?.to_string();
     let time = next()?
         .parse()
-        .map_err(|_| "git show: malformed author date".to_string())?;
+        .map_err(|_source| "git show: malformed author date".to_string())?;
     let subject = next()?.to_string();
     let body = next()?.trim_end().to_string();
     Ok(CommitSummary {

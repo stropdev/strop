@@ -266,7 +266,8 @@ fn read_at(path: &Path) -> io::Result<Vec<ProjectDeclaration>> {
     if bytes.len() > MAX_BYTES {
         return Err(invalid("file exceeds 64 KiB"));
     }
-    let records = parse(std::str::from_utf8(&bytes).map_err(|_| invalid("expected UTF-8 TOML"))?)?;
+    let records =
+        parse(std::str::from_utf8(&bytes).map_err(|_source| invalid("expected UTF-8 TOML"))?)?;
     let source = Arc::new(Source {
         root,
         manifest,
