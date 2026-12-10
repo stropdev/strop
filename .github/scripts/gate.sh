@@ -30,7 +30,7 @@ for lane in "$@"; do
         differential)
             test_env cargo test --locked -p strop-editor --test differential
             ;;
-        # Both in one job (CI): the second command reuses the first's build of
+        # Both in one job (local; CI runs them as parallel jobs): the second command reuses the first's build of
         # the differential test binary, which a separate job compiled again
         # from its own cache.
         unit-differential)
