@@ -77,34 +77,32 @@ impl Tui {
         // SAFETY: valid output pointers and an initialized, writable
         // winsize for openpty.
         // This dedicated integration binary has no concurrent fork.
-        assert_eq!(
-            unsafe {
-                libc::openpty(
-                    &mut master,
-                    &mut slave,
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut::<libc::termios>(),
-                    size.as_mut_ptr(),
-                )
-            },
-            0
-        );
-        // SAFETY: successful openpty returned two uniquely owned descriptors.
-        let (master, slave) = unsafe { (File::from_raw_fd(master), File::from_raw_fd(slave)) };
+        let opened = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut::<libc::termios>(),
+                size.as_mut_ptr(),
+            )
+        };
+        assert_eq!(opened, 0);
+        // SAFETY: successful openpty returned a uniquely owned descriptor.
+        let master = unsafe { File::from_raw_fd(master) };
+        // SAFETY: successful openpty returned a uniquely owned descriptor.
+        let slave = unsafe { File::from_raw_fd(slave) };
         for fd in [master.as_raw_fd(), slave.as_raw_fd()] {
             // SAFETY: owned descriptors stay open through configuration.
-            assert_ne!(
-                unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) },
-                -1
-            );
+            let status = unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+            assert_ne!(status, -1);
         }
         // SAFETY: the owned master remains live; nonblocking I/O uses poll below.
         let flags = unsafe { libc::fcntl(master.as_raw_fd(), libc::F_GETFL) };
         assert_ne!(flags, -1);
-        assert_ne!(
-            unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) },
-            -1
-        );
+        // SAFETY: the owned master remains live; nonblocking I/O uses poll below.
+        let status =
+            unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) };
+        assert_ne!(status, -1);
         let mut command = Command::new(binary);
         command
             .env_clear()
@@ -128,12 +126,7 @@ impl Tui {
         // SAFETY: pre_exec performs only async-signal-safe session/tty syscalls;
         // stdin is the child-owned duplicate of this test's PTY slave.
         unsafe {
-            command.pre_exec(|| {
-                if libc::setsid() == -1 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) == -1 {
-                    return Err(io::Error::last_os_error());
-                }
-                Ok(())
-            });
+            command.pre_exec(child_session);
         }
         Self {
             child: command.spawn().unwrap(),
@@ -431,4 +424,19 @@ pub(crate) fn strip_track(row: &str) -> &str {
 }
 pub(crate) fn line(screen: &str, expected: &str) -> bool {
     screen.lines().any(|line| strip_track(line) == expected)
+}
+
+/// The child's session and controlling terminal, between fork and exec.
+fn child_session() -> io::Result<()> {
+    // SAFETY: setsid takes no pointers and is async-signal-safe.
+    let session = unsafe { libc::setsid() };
+    if session == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: descriptor 0 is the child-owned PTY slave; TIOCSCTTY takes an integer.
+    let attached = unsafe { libc::ioctl(0, libc::TIOCSCTTY as _, 0) };
+    if attached == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
