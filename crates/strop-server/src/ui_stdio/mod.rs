@@ -73,7 +73,7 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 session.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
-                writer.queue(&Server::Frame(frame))?;
+                publish_frame(&mut writer, frame)?;
             }
             writer.flush()?;
             if end == Step::Idle {
@@ -101,6 +101,23 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
         .map_or_else(|| "editor quit".into(), ToString::to_string);
     result.and(writer.finish(reason))
 }
+/// A frame too large for one message keeps fewer scalar values of each cell symbol instead of
+/// ending the session (#436). The last cap provably fits (`Frame::cap_symbols`).
+fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<()> {
+    let mut message = Server::Frame(frame);
+    for cap in [strop_bridge::FIRST_CAP, strop_bridge::LAST_CAP] {
+        match writer.queue(&message) {
+            Err(error) if error.kind() == io::ErrorKind::FileTooLarge => {
+                if let Server::Frame(frame) = &mut message {
+                    frame.cap_symbols(cap);
+                }
+            }
+            result => return result,
+        }
+    }
+    writer.queue(&message)
+}
+
 fn publish_copy(session: &mut Session, writer: &mut Writer, text: String) -> io::Result<()> {
     match writer.queue(&Server::SetClipboard { text }) {
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge => session

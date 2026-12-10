@@ -20,6 +20,7 @@ mod tests;
 use super::table::Arg;
 use crate::editor::Editor;
 use split::Target;
+use strop_paint::MenuKind;
 
 /// Row text: borrowed from the registry, or owned (paths, buffers).
 #[derive(Debug, Clone)]
@@ -84,18 +85,6 @@ impl Row {
     pub fn modified(&self) -> bool {
         self.mark
     }
-}
-
-/// What the menu lists: decides its title and its columns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum MenuKind {
-    #[default]
-    Commands,
-    Paths,
-    Buffers,
-    Words,
-    Themes,
-    Topics,
 }
 
 /// The menu's state: refilled in place as the line changes.

@@ -13,9 +13,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_engine::editor::paint_view::View;
 use strop_engine::editor::{self, Editor};
 use strop_engine::keymap;
+use strop_paint::View;
 
 use buffer::paint::Scratch;
 
@@ -89,8 +89,8 @@ pub(crate) fn tokens() -> Tokens {
 
 /// Toolkit rect → engine cell geometry (AR01: geometry enters the engine
 /// only through this conversion; cells, never pixels).
-pub(crate) fn to_cells(rect: Rect) -> strop_engine::editor::prepare::CellRect {
-    strop_engine::editor::prepare::CellRect {
+pub(crate) fn to_cells(rect: Rect) -> strop_paint::CellRect {
+    strop_paint::CellRect {
         x: rect.x,
         y: rect.y,
         width: rect.width,
@@ -99,7 +99,7 @@ pub(crate) fn to_cells(rect: Rect) -> strop_engine::editor::prepare::CellRect {
 }
 
 /// Engine cell geometry → toolkit rect.
-pub(crate) fn from_cells(cells: strop_engine::editor::prepare::CellRect) -> Rect {
+pub(crate) fn from_cells(cells: strop_paint::CellRect) -> Rect {
     Rect {
         x: cells.x,
         y: cells.y,
@@ -129,7 +129,7 @@ pub(crate) fn render(
     // loud in tests, and never an engine mutation in any build.
     debug_assert_eq!(
         view.focus.geometry,
-        strop_engine::editor::prepare::ViewGeometry {
+        strop_paint::ViewGeometry {
             columns: area.width,
             rows: area.height,
         },
@@ -167,8 +167,8 @@ pub(crate) fn render(
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
-    completion::render(editor, &t, frame, pane_area, caret);
-    which_key::render_which_key(editor, view.echo.as_ref(), &t, frame);
+    completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
+    which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
     // Every widget can display external text (paths, LSP messages, shell output).
     // Enforce the printable-cell invariant at the final emission boundary too.
     for cell in &mut frame.buffer_mut().content {
@@ -196,11 +196,11 @@ fn covers(a: Rect, b: Rect) -> bool {
 /// frame's own cursor is set to it too.
 pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Option<(u16, u16)> {
     let area = frame.area();
-    editor.prepare_view(strop_engine::editor::prepare::ViewGeometry {
+    editor.prepare_view(strop_paint::ViewGeometry {
         columns: area.width,
         rows: area.height,
     });
-    let view = View::of(editor);
+    let view = strop_engine::editor::paint_view::view(editor);
     render(editor, &view, &mut painter.scratch, frame)
 }
 

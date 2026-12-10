@@ -5127,7 +5127,7 @@
       "file": "crates/strop-view/src/completion.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 21
+      "count": 20
     },
     {
       "id": "TAU-N001",

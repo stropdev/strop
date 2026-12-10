@@ -6,8 +6,6 @@
 use ratatui::style::{Color, Modifier, Style};
 use strop_core::theme::{Rgb, Theme, ThemeId};
 
-use crate::editor::Mode;
-
 pub(crate) const fn color(value: Rgb) -> Color {
     Color::Rgb(value.r, value.g, value.b)
 }
@@ -126,16 +124,6 @@ impl Tokens {
                 code: color(syn.code),
             },
             base_rgb: bg.base,
-        }
-    }
-
-    /// Mode chip colours (0001 §4): the mode is a colour change, not a
-    /// bar. Normal is the accent itself.
-    pub(crate) fn mode(&self, mode: Mode) -> Color {
-        match mode {
-            Mode::Normal => self.accent,
-            Mode::Insert => self.mode_insert,
-            Mode::Visual | Mode::VisualLine | Mode::VisualBlock => self.mode_visual,
         }
     }
 

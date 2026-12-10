@@ -27,7 +27,7 @@ use ratatui::Frame;
 
 use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::layout::{clip, RopeGraphemes};
-use strop_engine::editor::paint_view::PaneLayout;
+use strop_paint::PaneLayout;
 
 use crate::editor::Editor;
 
@@ -154,7 +154,7 @@ pub(crate) fn caret_position(
 ) -> Option<(u16, u16)> {
     strop_engine::editor::paint_view::caret_cell(
         editor,
-        strop_engine::editor::prepare::CellRect {
+        strop_paint::CellRect {
             x: area.x,
             y: area.y,
             width: area.width,

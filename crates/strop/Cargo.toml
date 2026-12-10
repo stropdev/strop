@@ -21,6 +21,7 @@ strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
 strop-view = { path = "../strop-view" }
 strop-server = { path = "../strop-server" }
+strop-paint = { path = "../strop-paint" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
