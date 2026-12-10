@@ -20,11 +20,14 @@ fn a_readonly_reason_stays_with_the_first_owner_until_cleared() {
 
 #[test]
 fn a_read_buffer_carries_the_evidence_of_its_read() {
-    let stamp = std::time::UNIX_EPOCH + std::time::Duration::from_secs(5);
+    let stamp = DiskStamp {
+        modified: std::time::UNIX_EPOCH + std::time::Duration::from_secs(5),
+        object: Some((1, 2)),
+    };
     let b = Buffer::from_read(
         "/x/a.txt".into(),
         Rope::from_str("hi"),
-        Some(stamp),
+        Some(stamp.clone()),
         "/real/a.txt".into(),
         true,
     );
