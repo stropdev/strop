@@ -194,6 +194,18 @@ mod value_tests {
             .unwrap();
         let pane = PanePaint {
             rect: CellRect::new(0, 0, 10, 10),
+            window: strop_paint::prepared::PreparedPane {
+                doc,
+                revision: strop_core::id::BufferRevision::default(),
+                rect: CellRect::new(0, 0, 10, 10),
+                budget: CellRect::new(0, 0, 9, 10),
+                cursor: 0,
+                view_top: 0,
+                hscroll: DisplayColumn::new(0),
+                terminal_input: false,
+                overlays: true,
+                bounds: strop_paint::prepared::WindowBounds::Complete,
+            },
             doc,
             active: true,
             has_document: true,
