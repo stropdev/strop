@@ -186,7 +186,7 @@ impl Registry {
     }
 
     /// The ordered wire grants this only after earlier document frames flush.
-    pub fn start(&self, stamp: RequestStamp) {
+    pub(crate) fn start(&self, stamp: RequestStamp) {
         let target = self
             .0
             .lock()
@@ -312,7 +312,7 @@ impl Registry {
         }
     }
 
-    pub fn usage(&self) -> crate::completion::CompletionUsage {
+    pub(crate) fn usage(&self) -> crate::completion::CompletionUsage {
         let state = self.0.lock();
         crate::completion::CompletionUsage {
             physical_requests: state.slots.len(),

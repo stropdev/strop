@@ -5,6 +5,7 @@
 #   lint          fmt and clippy -D warnings
 #   unit          every workspace test except the Neovim differential
 #   differential  the Neovim differential (one #[test], about 200 s)
+#   unit-differential  both, in one job and one target directory (CI)
 #   loom          the Loom campaign over the shipped synchronization seams
 # A Loom name filter matching nothing passes silently, so the lane counts the
 # campaigns it selects and refuses any number but LOOM_TESTS: a renamed or
@@ -27,6 +28,13 @@ for lane in "$@"; do
             test_env cargo test --locked --workspace -- --skip differential_vs_nvim
             ;;
         differential)
+            test_env cargo test --locked -p strop-editor --test differential
+            ;;
+        # Both in one job (CI): the second command reuses the first's build of
+        # the differential test binary, which a separate job compiled again
+        # from its own cache.
+        unit-differential)
+            test_env cargo test --locked --workspace -- --skip differential_vs_nvim
             test_env cargo test --locked -p strop-editor --test differential
             ;;
         loom)

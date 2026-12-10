@@ -9,6 +9,13 @@ use strop_terminal::model::{Color, Style, Update};
 mod context_controls;
 mod launch_identity;
 
+/// An editor whose terminals run on real PTYs.
+pub(super) fn real_editor(directory: &std::path::Path) -> Editor {
+    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.to_owned());
+    editor.set_terminal_host(Arc::new(strop_terminal_io::LocalHost));
+    editor
+}
+
 fn retained_terminal(editor: &mut Editor) -> DocumentId {
     editor.terminal_fixture(
         &[("safe", Style::default())],
@@ -24,7 +31,6 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
 /// to miss on a loaded machine; what it cannot wait out is a condition no
 /// live session can still make true, which fails with the editor state
 /// attached (a hung child is the test runner's to stop).
-#[cfg(feature = "terminal")]
 pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
     loop {
         while let Some(session) = editor
@@ -58,7 +64,6 @@ pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bo
     }
 }
 
-#[cfg(feature = "terminal")]
 fn live_text(editor: &Editor, document: DocumentId) -> String {
     editor
         .terminal_frame(document)
@@ -108,10 +113,9 @@ fn line(editor: &Editor) -> usize {
 /// an ordered resize the child's own `stty` attests, and a truthful
 /// exit — with emulation and presentation still engine-owned.
 #[test]
-#[cfg(feature = "terminal")]
 fn terminal_journey_runs_through_the_namespace_worker() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = real_editor(directory.path());
     editor.feed_text(":terminal\r");
     let document = editor.current();
     assert!(matches!(
@@ -167,10 +171,9 @@ fn terminal_journey_runs_through_the_namespace_worker() {
 /// syscall) coalesces at the worker's pump instead of drowning the
 /// bounded stream in per-write chunks — the tail always lands.
 #[test]
-#[cfg(feature = "terminal")]
 fn terminal_flood_coalesces_without_losing_the_tail() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = real_editor(directory.path());
     editor.feed_text(":terminal yes | head -c 16384; printf 'FLOOD-DONE\\n'; exit 0\r");
     let document = editor.current();
     drain_until(
@@ -193,10 +196,9 @@ fn terminal_flood_coalesces_without_losing_the_tail() {
 /// A one-shot command retains its final frame in the terminal document
 /// with its exit status; `i` has no child to enter.
 #[test]
-#[cfg(feature = "terminal")]
 fn terminal_command_exit_retains_the_final_frame() {
     let directory = tempfile::tempdir().unwrap();
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    let mut editor = real_editor(directory.path());
     editor.feed_text(":terminal printf 'DONE\\n'; exit 5\r");
     let document = editor.current();
     drain_until(

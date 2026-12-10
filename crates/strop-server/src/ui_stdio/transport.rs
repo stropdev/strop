@@ -464,7 +464,7 @@ mod read_loop_tests {
         ]);
         assert!(result.is_ok());
         assert_eq!(events, 1);
-        let (result, _, _) = run(&[Client::Hello { protocol: PROTOCOL }]);
+        let (result, _, _) = run(&[Client::Hello(Hello::local(&[]))]);
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
     }
 }
