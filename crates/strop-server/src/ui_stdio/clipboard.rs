@@ -220,3 +220,109 @@ mod loom_tests {
         });
     }
 }
+
+#[cfg(all(test, not(strop_loom)))]
+mod tests {
+    use super::*;
+    use std::thread;
+
+    fn kind_of(outcome: Outcome<String>) -> FailureKind {
+        match outcome {
+            Outcome::Failed { failure, .. } => failure.kind,
+            other => panic!("expected a failure, got {other:?}"),
+        }
+    }
+
+    /// A read running on its own thread, and the id it announced.
+    fn pending(clip: &Clipboard) -> (thread::JoinHandle<Outcome<String>>, u64) {
+        let reader = clip.clone();
+        let handle = thread::spawn(move || reader.read());
+        let deadline = Instant::now() + Duration::from_secs(1);
+        loop {
+            if let Some(id) = clip.take_request().unwrap() {
+                return (handle, id);
+            }
+            assert!(Instant::now() < deadline, "no request was announced");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_reply_for_the_ticket_is_the_read() {
+        let clip = Clipboard::new();
+        let (handle, id) = pending(&clip);
+        assert_eq!(id, 1);
+        assert_eq!(clip.take_request().unwrap(), None, "announced once");
+        clip.reply(id + 1, Ok("other".into())).unwrap();
+        clip.reply(id, Ok("hello".into())).unwrap();
+        assert!(matches!(handle.join().unwrap(), Outcome::Success(t) if t == "hello"));
+        // the next ticket has the next id
+        let (handle, id) = pending(&clip);
+        assert_eq!(id, 2);
+        clip.reply(id, Err(ClipboardError::Unavailable)).unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Unavailable);
+    }
+
+    #[test]
+    fn an_answer_for_another_ticket_is_not_taken_for_this_one() {
+        let clip = Clipboard::new();
+        let (handle, id) = pending(&clip);
+        {
+            let mut state = clip.state().unwrap();
+            state.answer = Some((id + 7, Ok("stale".into())));
+            clip.answered.notify_all();
+        }
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while clip.state().unwrap().answer.is_some() {
+            assert!(Instant::now() < deadline, "the waiter never looked");
+            thread::sleep(Duration::from_millis(1));
+        }
+        clip.reply(id, Ok("fresh".into())).unwrap();
+        assert!(matches!(handle.join().unwrap(), Outcome::Success(t) if t == "fresh"));
+    }
+
+    #[test]
+    fn a_failed_reply_keeps_its_kind() {
+        for (error, kind) in [
+            (ClipboardError::Failed("boom".into()), FailureKind::Io),
+            (ClipboardError::TooLarge, FailureKind::InvalidInput),
+        ] {
+            let clip = Clipboard::new();
+            let (handle, id) = pending(&clip);
+            clip.reply(id, Err(error)).unwrap();
+            assert_eq!(kind_of(handle.join().unwrap()), kind);
+        }
+    }
+
+    #[test]
+    fn closing_ends_a_waiting_read_and_refuses_the_next() {
+        let clip = Clipboard::new();
+        let (handle, _) = pending(&clip);
+        clip.close().unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Disconnected);
+        assert_eq!(kind_of(clip.read()), FailureKind::Disconnected);
+        assert!(clip.state().unwrap().closed);
+        assert!(clip.state().unwrap().read.is_none());
+    }
+
+    #[test]
+    fn a_second_read_while_one_is_pending_is_refused() {
+        let clip = Clipboard::new();
+        let (handle, id) = pending(&clip);
+        assert_eq!(kind_of(clip.read()), FailureKind::Io);
+        clip.reply(id, Ok("x".into())).unwrap();
+        assert!(matches!(handle.join().unwrap(), Outcome::Success(_)));
+    }
+
+    #[test]
+    fn an_unanswered_read_times_out_and_frees_the_ticket() {
+        let clip = Clipboard::new();
+        let started = Instant::now();
+        assert_eq!(kind_of(clip.read()), FailureKind::Wait);
+        assert!(started.elapsed() >= Duration::from_millis(1900));
+        assert!(clip.state().unwrap().read.is_none());
+        // a late reply is dropped, and the next read is not blocked by the old ticket
+        clip.reply(1, Ok("late".into())).unwrap();
+        assert!(clip.state().unwrap().answer.is_none());
+    }
+}
