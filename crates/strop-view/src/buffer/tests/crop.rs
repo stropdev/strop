@@ -158,6 +158,7 @@ fn a_window_is_the_whole_document_cropped() {
             overlays: false,
             terminal: None,
             marks: &strop_paint::marks::NoMarks,
+            now: 0,
         };
         for theme in ThemeId::ALL {
             editor.set_theme(theme);

@@ -224,6 +224,7 @@ mod value_tests {
             overlays: true,
             terminal: None,
             marks: &strop_paint::marks::NoMarks,
+            now: 0,
         };
         let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
         terminal

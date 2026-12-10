@@ -102,11 +102,7 @@ pub(super) fn render_pane(
         text: width,
         // a commit's files are one block as wide as its content (§3.9);
         // the log's author column fits its authors
-        list: diff::ListLayout::measure(
-            surface,
-            number_width + width,
-            editor.tape().now().unix_seconds,
-        ),
+        list: diff::ListLayout::measure(surface, number_width + width, view.now),
     };
     let pane = Pane {
         gutter: gutter_kind,
@@ -122,7 +118,7 @@ pub(super) fn render_pane(
         hscroll: DisplayColumn::new(0),
         ..*view
     };
-    let now = editor.tape().now().unix_seconds;
+    let now = view.now;
     let margins = Margins {
         blame,
         now,

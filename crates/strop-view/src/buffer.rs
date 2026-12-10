@@ -57,6 +57,8 @@ pub(crate) struct PaneView<'a> {
     pub(crate) terminal: Option<&'a std::sync::Arc<strop_terminal::model::Frame>>,
     /// Diagnostics and Git signs, line by line.
     pub(crate) marks: &'a dyn strop_paint::marks::LineMarks,
+    /// The frame's time in unix seconds.
+    pub(crate) now: i64,
 }
 
 /// Paint the prepared panes (AR03): the published windows preparation
@@ -92,6 +94,7 @@ pub(crate) fn render_panes(
             overlays: active,
             terminal: pane.terminal,
             marks: pane.marks,
+            now: view.now,
         };
         if w != 0 && h != 0 && pane.has_document {
             // 0064 §1: the scrollbar column is reserved before every

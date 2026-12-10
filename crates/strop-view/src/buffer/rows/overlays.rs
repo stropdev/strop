@@ -130,6 +130,7 @@ mod value_tests {
             overlays: true,
             terminal: None,
             marks,
+            now: 0,
         }
     }
 

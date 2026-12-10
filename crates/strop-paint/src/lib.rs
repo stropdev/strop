@@ -127,6 +127,9 @@ pub struct View<'a> {
     pub completion: Option<CompletionView>,
     /// Whether there is any pane to paint.
     pub has_panes: bool,
+    /// The frame's time, in unix seconds: relative ages in the gutter and
+    /// the log read it, so painting is a function of the `View`.
+    pub now: i64,
     /// The open picker, borrowed.
     pub picker: Option<PickerView<'a>>,
     /// The prepared panes, one per window, in layout order.

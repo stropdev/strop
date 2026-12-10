@@ -141,7 +141,7 @@ impl<'a> Owner<'a> {
             )
             .unwrap_or_else(|| list_blank(t, row.cursor)),
             Owner::Directory(directory) => {
-                let now = editor.tape().now().unix_seconds;
+                let now = view.now;
                 let mut painted = directory::row(t, directory, now, line, row.text, row.cursor)
                     .unwrap_or_default();
                 painted.gutter = numbered(editor, t, view, row, cells.gutter);
