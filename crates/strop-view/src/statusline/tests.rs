@@ -319,7 +319,6 @@ fn narrow_rows_keep_the_mode_chip_and_position() {
         },
         head_sha: None,
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.fixture_set_hunks_untracked(true);
     let row = row(&editor, 16, 4);
@@ -402,7 +401,6 @@ fn git_marks_and_flags_render_quietly() {
         },
         head_sha: Some("abc123".into()),
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.fixture_set_hunks_untracked(true);
     let row = row(&editor, 72, 4);
@@ -445,30 +443,18 @@ fn historical_delta_names_its_revision_and_file_not_the_worktree() {
         },
         head_sha: None,
         head_branch: Some("main".into()),
-        remotes: Vec::new(),
     }));
     editor.open_delta(
         "delta",
         crate::editor::PreparedDiff::new("src/reader.rs".into(), Vec::new()),
         None,
-        Some(crate::editor::CommitFiles {
+        Some(crate::editor::CommitFile {
             repo: strop_git::RepoTarget::Local {
                 workdir: "/w".into(),
             },
             sha: "abcdef1234567890".into(),
-            files: crate::editor::PreparedFiles::new(
-                strop_git::memory::CommitSummary {
-                    sha: "abcdef1234567890".into(),
-                    ..Default::default()
-                },
-                vec![strop_git::memory::ChangedFile {
-                    path: "src/reader.rs".into(),
-                    added: 1,
-                    deleted: 0,
-                    ..Default::default()
-                }],
-            ),
             current: "src/reader.rs".into(),
+            binary: false,
         }),
     );
     let row = row(&editor, 80, 4);
