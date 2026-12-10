@@ -41,3 +41,66 @@ pub fn find_character(
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CORPUS: &str = include_str!("../../corpora/vim-find.txt");
+
+    fn unescape(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            match chars.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        }
+        out
+    }
+
+    /// `f`/`F` with a count from every character start, against Neovim.
+    #[test]
+    fn find_character_agrees_with_vim_from_every_position() {
+        let mut buffer = Buffer::from_text("");
+        let mut rows = 0usize;
+        let mut wrong = Vec::new();
+        for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
+            if let Some(text) = line.strip_prefix("T\t") {
+                buffer = Buffer::from_text(&unescape(text));
+                continue;
+            }
+            let [offset, key, count, character, vim] = line.split(' ').collect::<Vec<_>>()[..]
+            else {
+                panic!("row {line:?}");
+            };
+            let character = unescape(character).chars().next().unwrap();
+            let got = find_character(
+                &buffer,
+                ByteOffset::new(offset.parse().unwrap()),
+                character,
+                key == "F",
+                count.parse().unwrap(),
+            )
+            .map_or(-1, |at| at.get() as isize);
+            rows += 1;
+            if got != vim.parse::<isize>().unwrap() {
+                wrong.push(format!("{line}: strop {got}"));
+            }
+        }
+        assert!(rows > 2000, "corpus must load (got {rows} rows)");
+        assert!(
+            wrong.is_empty(),
+            "{} rows differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+}

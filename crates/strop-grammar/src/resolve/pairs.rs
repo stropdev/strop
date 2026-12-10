@@ -135,7 +135,14 @@ pub fn matching_delimiter_at(
             if candidate == open || candidate == close {
                 let region = quoted.partition_point(|range| range.end <= column);
                 let inside = quoted.get(region).filter(|range| range.contains(&column));
+                // text in double quotes pairs with other quoted text on its own line
+                // (vim does not tell the strings apart); outside, with the outside
                 let same_scope = match &scope {
+                    Some(scope) if line.byte(scope.start) == b'"' => {
+                        line_number == probe_line
+                            && inside.is_some_and(|range| line.byte(range.start) == b'"')
+                    }
+                    // a character literal pairs only inside itself
                     Some(scope) => line_number == probe_line && inside == Some(scope),
                     None => inside.is_none(),
                 };
@@ -201,5 +208,105 @@ mod tests {
                 );
             }
         }
+    }
+
+    const CORPUS: &str = include_str!("../../corpora/vim-pairs.txt");
+
+    fn unescape(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            match chars.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        }
+        out
+    }
+
+    /// `%` from every bracket of each corpus text, against Neovim.
+    #[test]
+    fn matching_agrees_with_vim_from_every_bracket() {
+        let mut buffer = Buffer::from_text("");
+        let mut text = String::new();
+        let (mut rows, mut known_seen, mut wrong) = (0usize, 0usize, Vec::new());
+        for line in CORPUS.lines().filter(|l| !l.starts_with('#')) {
+            if let Some(t) = line.strip_prefix("T\t") {
+                text = unescape(t);
+                buffer = Buffer::from_text(&text);
+                continue;
+            }
+            let (from, vim) = line.split_once(' ').expect("offset and result");
+            let from: usize = from.parse().unwrap();
+            let got = matching_delimiter_at(&buffer, from, || false)
+                .unwrap()
+                .map_or(-1, |at| at as isize);
+            rows += 1;
+            let vim: isize = vim.parse().unwrap();
+            // stropdev/strop#751: from a bracket inside a character literal,
+            // vim pairs outside it and strop stays
+            let known = matches!(
+                (text.as_str(), from),
+                ("'(' ( ')' )\n", 7) | ("'\\'' ( ')'\n", 8) | ("{ '}' }\n", 3)
+            );
+            if known {
+                known_seen += 1;
+                if got != -1 || vim == -1 {
+                    wrong.push(format!(
+                        "{text:?} at {from}: listed, now strop {got}, vim {vim}"
+                    ));
+                }
+            } else if got != vim {
+                wrong.push(format!("{text:?} at {from}: strop {got}, vim {vim}"));
+            }
+        }
+        assert_eq!(
+            known_seen, 3,
+            "the listed differences are all in the corpus"
+        );
+        assert!(rows > 90, "corpus must load (got {rows} rows)");
+        assert!(
+            wrong.is_empty(),
+            "{} rows differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    #[test]
+    fn a_cancelled_match_is_an_error_at_every_stage() {
+        let buffer = Buffer::from_text("( \"a\" )\n(\n)\n");
+        // cancelled before it starts
+        assert!(matching_delimiter_at(&buffer, 0, || true).is_err());
+        // cancelled only after some checks have passed
+        let calls = std::cell::Cell::new(0);
+        let late = || {
+            calls.set(calls.get() + 1);
+            calls.get() > 1
+        };
+        assert!(matching_delimiter_at(&buffer, 0, late).is_err());
+        // a long line is checked as it is scanned
+        let long = format!("({})", "x".repeat(5000));
+        let buffer = Buffer::from_text(&long);
+        let calls = std::cell::Cell::new(0);
+        let at_the_end = || {
+            calls.set(calls.get() + 1);
+            calls.get() > 3
+        };
+        assert!(matching_delimiter_at(&buffer, 0, at_the_end).is_err());
+        assert_eq!(
+            matching_delimiter_at(&buffer, 0, || false).unwrap(),
+            Some(5001)
+        );
+        assert_eq!(
+            matching_delimiter_at(&buffer, 5001, || false).unwrap(),
+            Some(0)
+        );
     }
 }
