@@ -476,14 +476,17 @@ fn bench_input_frame() -> io::Result<()> {
     let mut e = strop_editor::editor_in_process_cwd(Buffer::from_text(&text));
     e.feed_text(":5000\r");
     e.feed_text("i");
-    let mut frame = Op::new("key+frame");
-    for i in 0..500 {
-        let c = (b'a' + (i % 26) as u8) as char;
-        frame.time(|| {
-            e.feed(Key::Char(c));
-            let _ = strop_view::frame_string(&mut e, 160, 50);
-        });
-    }
+    let frame = frame::best_round(|| {
+        let mut frame = Op::new("key+frame");
+        for i in 0..500 {
+            let c = (b'a' + (i % 26) as u8) as char;
+            frame.time(|| {
+                e.feed(Key::Char(c));
+                let _ = strop_view::frame_string(&mut e, 160, 50);
+            });
+        }
+        Ok(frame)
+    })?;
     e.feed(Key::Esc);
     println!("input_frame (10k lines, 160x50)");
     frame.report();
