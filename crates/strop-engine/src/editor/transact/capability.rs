@@ -29,7 +29,7 @@ impl<'a> DocumentEdit<'a> {
     /// The buffer, to change its text. Only a transaction may: nothing
     /// outside `transact` can reach it, and the lease no longer derefs
     /// mutably.
-    pub(in crate::editor) fn text_mut(&mut self) -> &mut Buffer {
+    pub(in crate::editor::transact) fn text_mut(&mut self) -> &mut Buffer {
         match self.editor.docs.get_mut(self.document) {
             Some(document) => document.text_mut(),
             None => unreachable!("exclusive mutation lease preserves its document"),
