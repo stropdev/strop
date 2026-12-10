@@ -30,19 +30,6 @@ fn new_file_opens_empty_and_saves() {
 }
 
 #[test]
-fn detection_off_uses_config_despite_content() {
-    let mut e = Editor::new(Buffer::from_text(
-        "fn f() {\n  let x = 1;\n  let y = 2;\n  let z = 3;\n  let w = 4;\n}\n",
-    ));
-    e.config = crate::config::Config {
-        indent_detect: false,
-        ..Default::default()
-    };
-    e.reresolve_indents();
-    assert_eq!(e.cur().indent.width, 4, "config wins when detection is off");
-}
-
-#[test]
 fn tabs_style_config_indents_with_tabs() {
     let mut e = Editor::new(Buffer::from_text("a\nb\n"));
     e.config = crate::config::Config {
@@ -377,60 +364,6 @@ fn a_new_file_takes_its_languages_width() {
         e.cur().indent.width_source,
         crate::editor::document::IndentSource::Configured,
         "an unknown file takes the configuration"
-    );
-}
-
-/// `[language.<name>]` beats the built-in row and the flat keys, and loses
-/// to the file's own lines.
-#[test]
-fn language_config_sits_between_the_lines_and_the_row() {
-    let directory = tempfile::tempdir().unwrap();
-    let empty = directory.path().join("empty.rs");
-    let two = directory.path().join("two.rs");
-    std::fs::write(&two, "fn f() {\n  a;\n}\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text(""));
-    e.config = crate::config::Config {
-        tab_size: 3,
-        language: [(
-            "rust".to_string(),
-            crate::config::LanguageIndent {
-                tab_size: Some(6),
-                indent_style: Some(crate::config::IndentStyle::Spaces),
-            },
-        )]
-        .into(),
-        ..Default::default()
-    };
-    e.open_fixture(&empty).unwrap();
-    assert_eq!(e.cur().indent.width, 6);
-    assert_eq!(
-        e.cur().indent.width_source,
-        crate::editor::document::IndentSource::LanguageConfig
-    );
-    e.open_fixture(&two).unwrap();
-    assert_eq!(e.cur().indent.width, 2, "the file's lines win");
-}
-
-/// `indent_detect = false` leaves the language row and the configuration.
-#[test]
-fn detection_off_still_takes_the_language_row() {
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("tabs.py");
-    std::fs::write(&path, "def f():\n\treturn 1\n").unwrap();
-    let mut e = Editor::new(Buffer::from_text(""));
-    e.config = crate::config::Config {
-        indent_detect: false,
-        ..Default::default()
-    };
-    e.open_fixture(&path).unwrap();
-    let indent = e.cur().indent;
-    assert_eq!(
-        (indent.style, indent.width),
-        (crate::config::IndentStyle::Spaces, 4)
-    );
-    assert_eq!(
-        indent.style_source,
-        crate::editor::document::IndentSource::Language
     );
 }
 

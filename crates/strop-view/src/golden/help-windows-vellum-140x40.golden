@@ -31,13 +31,13 @@
     space g u                  hunk: unstage                                                                                                
     space g X                  hunk: discard                                                                                                
     space g p                  hunk: preview                                                                                                
-    space g y                  permalink: copy                                                                                              
-    space g o                  permalink: open                                                                                              
     s u -                      status: stage / unstage / toggle the file, hunk                                                              
                                or section                                                                                                   
     =                          status: show / hide the file's diff                                                                          
     X                          status: discard (y confirms)                                                                                 
-  NORMAL    help [RO]  Windows                                                                                                  31%  219:1  
+    cc ca                      status: commit / amend                                                                                       
+    enter                      status: open the file at the cursor                                                                          
+  NORMAL    help [RO]  Windows                                                                                                  31%  217:1  
 
   0: 2:reset/#f6f2e9 2:#aeb3ba/#f6f2e9 7:#8a510f/#f6f2e9+b 128:#aeb3ba/#f6f2e9 1:reset/reset
   1: 139:reset/#f6f2e9 1:reset/reset
@@ -72,10 +72,10 @@
  30: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 31:#262a30/#f6f2e9 95:reset/#f6f2e9 1:reset/reset
  31: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 31:#262a30/#f6f2e9 95:reset/#f6f2e9 1:reset/reset
  32: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 31:#262a30/#f6f2e9 95:reset/#f6f2e9 1:reset/reset
- 33: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 33:#262a30/#f6f2e9 93:reset/#f6f2e9 1:reset/reset
- 34: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 33:#262a30/#f6f2e9 93:reset/#f6f2e9 1:reset/reset
- 35: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 69:#262a30/#f6f2e9 61:reset/#f6f2e9 1:reset/reset
- 36: 2:reset/#f6f2e9 39:#262a30/#f6f2e9 98:reset/#f6f2e9 1:reset/reset
- 37: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 61:#262a30/#f6f2e9 73:reset/#f6f2e9 1:reset/reset
- 38: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 54:#262a30/#f6f2e9 80:reset/#f6f2e9 1:reset/reset
+ 33: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 69:#262a30/#f6f2e9 61:reset/#f6f2e9 1:reset/reset
+ 34: 2:reset/#f6f2e9 39:#262a30/#f6f2e9 98:reset/#f6f2e9 1:reset/reset
+ 35: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 61:#262a30/#f6f2e9 73:reset/#f6f2e9 1:reset/reset
+ 36: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 1:#8a510f/#f6f2e9+b 54:#262a30/#f6f2e9 80:reset/#f6f2e9 1:reset/reset
+ 37: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 2:#8a510f/#f6f2e9+b 1:#262a30/#f6f2e9 2:#8a510f/#f6f2e9+b 44:#262a30/#f6f2e9 86:reset/#f6f2e9 1:reset/reset
+ 38: 2:reset/#f6f2e9 2:#262a30/#f6f2e9 5:#2a6a94/#f6f2e9+b 57:#262a30/#f6f2e9 73:reset/#f6f2e9 1:reset/reset
  39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 4:#262a30/#fdfbf6 5:#8a5d13/#fdfbf6 2:reset/#fdfbf6 7:#4b525c/#fdfbf6 97:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 7:#4b525c/#fdfbf6

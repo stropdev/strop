@@ -14,7 +14,7 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 use strop_engine::editor::paint_view::View;
-use strop_engine::editor::{self, Editor, Mode};
+use strop_engine::editor::{self, Editor};
 use strop_engine::keymap;
 
 use buffer::paint::Scratch;
@@ -152,12 +152,12 @@ pub(crate) fn render(
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
         render_welcome(editor, &t, frame);
-        echo::render(editor, &t, frame, area, pane_area);
+        echo::render(view.echo.as_ref(), view.caret, &t, frame, area);
     }
-    statusline::render(editor, &t, frame, area);
-    cmdline::render(editor, &t, frame, area, &mut cursor);
-    let caret = if !cmdline::open(editor) && !editor.terminal_input_active() {
-        place_buffer_cursor(editor, &t, frame, pane_area, &mut cursor)
+    statusline::render(view.status.as_ref(), &t, frame, area);
+    cmdline::render(view.cmdline.as_ref(), &t, frame, area, &mut cursor);
+    let caret = if view.cmdline.is_none() && !editor.terminal_input_active() {
+        place_buffer_cursor(editor, frame, pane_area, &mut cursor)
     } else {
         None
     };
@@ -166,7 +166,7 @@ pub(crate) fn render(
     blame_card::render_blame_card(editor, &t, frame);
     hover_card::render_hover_card(editor, &t, frame);
     completion::render(editor, &t, frame, pane_area, caret);
-    which_key::render_which_key(editor, &t, frame);
+    which_key::render_which_key(editor, view.echo.as_ref(), &t, frame);
     // Every widget can display external text (paths, LSP messages, shell output).
     // Enforce the printable-cell invariant at the final emission boundary too.
     for cell in &mut frame.buffer_mut().content {
@@ -276,7 +276,6 @@ pub(crate) fn place_cursor(frame: &mut Frame, cursor: &mut Option<(u16, u16)>, a
 
 fn place_buffer_cursor(
     editor: &Editor,
-    t: &Tokens,
     frame: &mut Frame,
     area: Rect,
     cursor: &mut Option<(u16, u16)>,
@@ -291,22 +290,6 @@ fn place_buffer_cursor(
         editor.view_top(),
         editor.view().hscroll,
     )?;
-    // 0064 §2: while the fade-in runs, the Normal-mode block is
-    // software-painted toward its final appearance and the native
-    // cursor stays hidden; when the window closes the final frame is
-    // exactly the unfaded cursor below. Presentation only.
-    if matches!(editor.mode(), Mode::Normal)
-        && !editor.picker_open()
-        && editor.cmdline_sigil().is_none()
-    {
-        if let Some(progress) = editor.cursor_fade_progress() {
-            let cell = &mut frame.buffer_mut()[at];
-            let fg = cell.fg;
-            cell.set_bg(style::fade_mix(t.base, t.text, progress));
-            cell.set_fg(style::fade_mix(fg, t.base, progress));
-            return Some(at);
-        }
-    }
     place_cursor(frame, cursor, at);
     Some(at)
 }

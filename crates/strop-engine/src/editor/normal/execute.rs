@@ -1,8 +1,9 @@
 //! normal/execute.rs — the operator engine + editing entry points.
 
-use strop_core::Range;
+use strop_core::{Range, Replacement};
 use strop_grammar::{self as grammar, Command, Op};
 
+use crate::editor::transact::EditIntent;
 use crate::editor::Editor;
 
 use super::operators::{Operand, Operation};
@@ -139,8 +140,10 @@ impl Editor {
         };
         let text = c.encode_utf8(&mut [0; 4]).repeat(count);
         self.step(self.current(), |editor, _step| {
-            editor.buf_mut().delete(Range::charwise(cursor, end));
-            editor.buf_mut().insert(cursor, &text);
+            editor.apply_placed(
+                vec![Replacement::new(Range::charwise(cursor, end), text.clone())],
+                EditIntent::Plain,
+            );
         });
         self.set_head(cursor + text.len() - c.len_utf8()); // last replaced char
         self.flash(Range::charwise(self.head(), self.head()));

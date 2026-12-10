@@ -31,13 +31,13 @@
     space g u                  hunk: unstage                                                                                                
     space g X                  hunk: discard                                                                                                
     space g p                  hunk: preview                                                                                                
-    space g y                  permalink: copy                                                                                              
-    space g o                  permalink: open                                                                                              
     s u -                      status: stage / unstage / toggle the file, hunk                                                              
                                or section                                                                                                   
     =                          status: show / hide the file's diff                                                                          
     X                          status: discard (y confirms)                                                                                 
-  NORMAL    help [RO]  Windows                                                                                                  31%  219:1  
+    cc ca                      status: commit / amend                                                                                       
+    enter                      status: open the file at the cursor                                                                          
+  NORMAL    help [RO]  Windows                                                                                                  31%  217:1  
 
   0: 2:reset/#15171c 2:#4a5160/#15171c 7:#e8a848/#15171c+b 128:#4a5160/#15171c 1:reset/reset
   1: 139:reset/#15171c 1:reset/reset
@@ -72,10 +72,10 @@
  30: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 31:#e6e1d6/#15171c 95:reset/#15171c 1:reset/reset
  31: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 31:#e6e1d6/#15171c 95:reset/#15171c 1:reset/reset
  32: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 31:#e6e1d6/#15171c 95:reset/#15171c 1:reset/reset
- 33: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 33:#e6e1d6/#15171c 93:reset/#15171c 1:reset/reset
- 34: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 33:#e6e1d6/#15171c 93:reset/#15171c 1:reset/reset
- 35: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 69:#e6e1d6/#15171c 61:reset/#15171c 1:reset/reset
- 36: 2:reset/#15171c 39:#e6e1d6/#15171c 98:reset/#15171c 1:reset/reset
- 37: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 61:#e6e1d6/#15171c 73:reset/#15171c 1:reset/reset
- 38: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 54:#e6e1d6/#15171c 80:reset/#15171c 1:reset/reset
+ 33: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 1:#e6e1d6/#15171c 1:#e8a848/#15171c+b 69:#e6e1d6/#15171c 61:reset/#15171c 1:reset/reset
+ 34: 2:reset/#15171c 39:#e6e1d6/#15171c 98:reset/#15171c 1:reset/reset
+ 35: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 61:#e6e1d6/#15171c 73:reset/#15171c 1:reset/reset
+ 36: 2:reset/#15171c 2:#e6e1d6/#15171c 1:#e8a848/#15171c+b 54:#e6e1d6/#15171c 80:reset/#15171c 1:reset/reset
+ 37: 2:reset/#15171c 2:#e6e1d6/#15171c 2:#e8a848/#15171c+b 1:#e6e1d6/#15171c 2:#e8a848/#15171c+b 44:#e6e1d6/#15171c 86:reset/#15171c 1:reset/reset
+ 38: 2:reset/#15171c 2:#e6e1d6/#15171c 5:#7fb2d4/#15171c+b 57:#e6e1d6/#15171c 73:reset/#15171c 1:reset/reset
  39: 10:#15171c/#e8a848+b 2:reset/#1c1f25 4:#e6e1d6/#1c1f25 5:#d9a85a/#1c1f25 2:reset/#1c1f25 7:#a8adb8/#1c1f25 97:reset/#1c1f25 4:#858c9a/#1c1f25 2:reset/#1c1f25 7:#a8adb8/#1c1f25

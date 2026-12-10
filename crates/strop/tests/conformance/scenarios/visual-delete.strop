@@ -1,0 +1,9 @@
+# Visual-line select, delete and put it back.
+#! file file "one\ntwo\nthree\nfour\n"
+#! open file
+#! expect "four"
+resize 120 30
+keys Vjd
+frame
+keys p
+frame

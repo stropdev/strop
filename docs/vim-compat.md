@@ -152,8 +152,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space m x` — drop the main selection (occurrences: skip this one)
 - `✓ space g` — git…
 - `✓ space g h` — history of the selected lines
-- `✓ space g y` — permalink to the selected lines: copy
-- `✓ space g o` — permalink to the selected lines: open
 
 ## Search
 
@@ -213,15 +211,12 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space g u` — hunk: unstage
 - `✓ space g X` — hunk: discard
 - `✓ space g p` — hunk: preview
-- `✓ space g y` — permalink: copy
-- `✓ space g o` — permalink: open
 - `✓ s u -` — status: stage / unstage / toggle the file, hunk or section
 - `✓ =` — status: show / hide the file's diff
 - `✓ X` — status: discard (y confirms)
 - `✓ cc ca` — status: commit / amend
 - `✓ enter` — status: open the file at the cursor
 - `✓ ]c [c` — status: next / prev hunk
-- `✓ ]f [f` — next / prev file in commit diff
 - `✓ enter` — open the commit that last changed this line (blame)
 - `✓ q` — close this view (read-only buffers)
 

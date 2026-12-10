@@ -26,7 +26,7 @@ strop needs a true-colour terminal; see [your-terminal.md](your-terminal.md).
 | `strop headless SCRIPT [FILE]` | run a script of keys against a file, with no screen |
 | `strop replay LOG` | show a recorded session again (`--script` prints its keys as a script) |
 | `strop export LOG` | strip a recording down to event types, safe to share |
-| `strop config` | show the config file and its current values |
+| `strop config` | show the six config settings and their current values |
 | `strop update` | update strop itself (`--check` only checks); needs the `.strop-install.json` that `install.sh` writes beside the binary |
 | `strop compat` | print the list of Vim keys strop supports |
 

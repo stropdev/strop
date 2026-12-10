@@ -14,9 +14,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use strop_engine::editor::feedback::FeedbackSeverity;
-
-use crate::editor::Editor;
+use strop_engine::editor::paint_view::{EchoKind, EchoView};
 
 use super::card::{hint_spans, Hint};
 use super::clip::{width, wrap};
@@ -29,50 +27,35 @@ struct Echo {
     hint: Option<Hint<'static>>,
 }
 
-fn gather(editor: &Editor, t: &Tokens) -> Option<Echo> {
-    if !editor.message().is_empty() {
+fn gather(view: &EchoView, t: &Tokens) -> Echo {
+    let (glyph, color) = match view.kind {
         // a failed command says so in error ink (0110 §3.2)
-        let (glyph, color) = if editor.message_failed() {
-            ("✗", t.error)
+        EchoKind::Failed | EchoKind::Failure => ("✗", t.error),
+        EchoKind::Message => ("›", t.text),
+        EchoKind::Warning => ("▲", t.warning),
+        EchoKind::Info => ("●", t.info),
+        EchoKind::Io => ("…", t.muted),
+    };
+    let hint = match view.kind {
+        EchoKind::Failure | EchoKind::Warning | EchoKind::Info => Some(if view.actions {
+            Hint {
+                key: "space a",
+                desc: "actions",
+            }
         } else {
-            ("›", t.text)
-        };
-        return Some(Echo {
-            glyph,
-            color,
-            text: editor.message().to_owned(),
-            hint: None,
-        });
+            Hint {
+                key: ":explain",
+                desc: "why",
+            }
+        }),
+        EchoKind::Failed | EchoKind::Message | EchoKind::Io => None,
+    };
+    Echo {
+        glyph,
+        color,
+        text: view.text.clone(),
+        hint,
     }
-    if let Some(record) = editor.presented_feedback() {
-        let (glyph, color) = match record.severity() {
-            FeedbackSeverity::Failure => ("✗", t.error),
-            FeedbackSeverity::Warning => ("▲", t.warning),
-            FeedbackSeverity::Info => ("●", t.info),
-        };
-        return Some(Echo {
-            glyph,
-            color,
-            text: record.summary().to_owned(),
-            hint: Some(if editor.presented_feedback_has_actions() {
-                Hint {
-                    key: "space a",
-                    desc: "actions",
-                }
-            } else {
-                Hint {
-                    key: ":explain",
-                    desc: "why",
-                }
-            }),
-        });
-    }
-    editor.io_status().map(|status| Echo {
-        glyph: "…",
-        color: t.muted,
-        text: status.to_owned(),
-        hint: None,
-    })
 }
 
 /// The most rows a message wraps to before it clips (`:messages` keeps
@@ -88,13 +71,8 @@ struct Layout {
     hint_w: usize,
 }
 
-fn layout(editor: &Editor, t: &Tokens, cells: usize) -> Option<Layout> {
-    // the picker owns the frame, and in terminal input the child owns
-    // every pane row — its own last line must stay visible
-    if editor.picker_open() || editor.terminal_input_active() {
-        return None;
-    }
-    let echo = gather(editor, t)?;
+fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
+    let echo = gather(view?, t);
     let text = strop_core::layout::printable_text(echo.text.replace('\n', " · "));
     let hint = echo
         .hint
@@ -112,19 +90,25 @@ fn layout(editor: &Editor, t: &Tokens, cells: usize) -> Option<Layout> {
 
 /// How many rows the echo paints this frame (0 when no message is live):
 /// cards above the statusline make room for them.
-pub(super) fn rows(editor: &Editor, t: &Tokens, columns: u16) -> u16 {
-    layout(editor, t, usize::from(columns)).map_or(0, |layout| layout.rows.len().max(1) as u16)
+pub(super) fn rows(view: Option<&EchoView>, t: &Tokens, columns: u16) -> u16 {
+    layout(view, t, usize::from(columns)).map_or(0, |layout| layout.rows.len().max(1) as u16)
 }
 
 /// Paint the rows above the statusline. They overlay the last pane rows,
 /// so when the cursor line falls under them they step up above it: what
 /// you are looking at stays visible while a message is live.
-pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect, pane_area: Rect) {
-    if area.width < 8 || area.height < 4 || editor.panes().is_empty() {
+pub(super) fn render(
+    view: Option<&EchoView>,
+    caret: Option<(u16, u16)>,
+    t: &Tokens,
+    frame: &mut Frame,
+    area: Rect,
+) {
+    if area.width < 8 || area.height < 4 {
         return;
     }
     let cells = usize::from(area.width);
-    let Some(layout) = layout(editor, t, cells) else {
+    let Some(layout) = layout(view, t, cells) else {
         return;
     };
     // never taller than the pane rows above the statusline, minus one
@@ -132,14 +116,6 @@ pub(super) fn render(editor: &Editor, t: &Tokens, frame: &mut Frame, area: Rect,
     let fits = usize::from(area.height - 2);
     let count = layout.rows.len().clamp(1, fits) as u16;
     let mut bottom = area.bottom() - 2;
-    let caret = super::buffer::caret_position(
-        editor,
-        pane_area,
-        editor.current(),
-        editor.head(),
-        editor.view_top(),
-        editor.view().hscroll,
-    );
     if let Some((_, row)) = caret {
         if row <= bottom && row + count > bottom {
             bottom = row.saturating_sub(1).max(area.y + count - 1);

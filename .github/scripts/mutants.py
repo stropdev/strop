@@ -124,6 +124,9 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None):
     # 0 clean, 2 missed mutants, 3 timeouts: complete runs. Any other (4: the
     # unmutated tree fails its tests; 1: bad config; a build error) is a
     # failure to run.
+    if status == 0 and not os.path.exists(outcomes) and args.in_diff and only is None:
+        # No mutable line in the diff: nothing to judge, which is a result.
+        return [], seconds
     if status not in (0, 2, 3) or not os.path.exists(outcomes):
         fail(f"{name}: cargo-mutants exited {status}; the run does not count")
     return json.load(open(outcomes))["outcomes"], seconds

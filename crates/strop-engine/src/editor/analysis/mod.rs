@@ -255,11 +255,10 @@ impl Editor {
         width: usize,
     ) -> Option<AnalysisKey> {
         let doc = self.docs.get(document)?;
-        let guides = self.config.indent_guides
-            && matches!(
-                doc.source,
-                DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
-            );
+        let guides = matches!(
+            doc.source,
+            DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
+        );
         let search = if document == self.current() {
             self.current_search_query().ok().flatten()
         } else {

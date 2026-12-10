@@ -48,7 +48,6 @@ pub fn git(job: &GitJob) {
             json!({"service":"git","result":"log-page","ticket":ticket,"rows":rows.len()})
         }
         GitJob::Log(value) => completion("git", "log", value),
-        GitJob::Graph(value) => completion("git", "graph", value),
         GitJob::Gutter(value) => completion("git", "gutter", value),
         GitJob::Card(value) => completion("git", "blame_card", value),
         GitJob::Dive(value) => completion("git", "dive", value),
@@ -65,12 +64,6 @@ pub fn git(job: &GitJob) {
 pub fn io(event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
     record_with(EventKind::JobFinished, || match event {
-        IoEvent::WorkspaceDeclarations {
-            request,
-            outcome: value,
-        } => {
-            json!({"service":"io","result":"workspace-declarations","request":request,"outcome":outcome(value)})
-        }
         IoEvent::Open(value) => completion("io", "open", value),
         IoEvent::Save(value) => completion("io", "save", value),
         IoEvent::NotifyReload(value) => completion("io", "notify-reload", value),

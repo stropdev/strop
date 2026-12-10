@@ -1,4 +1,5 @@
 {"version": 1, "entries": [
+ {"crate": "strop-bridge", "file": "crates/strop-bridge/src/wirelog.rs", "function": "WireLog::off", "mutation": "replace WireLog::off -> Self with Default::default()", "count": 1, "kind": "equivalent", "reason": "`WireLog` derives `Default` over an `Option` that defaults to `None`, which is exactly what `off()` returns; the two are the same value"},
  {"crate": "strop-core", "file": "crates/strop-core/src/buffer.rs", "function": "Buffer::ceil_boundary", "mutation": "replace += with *= in Buffer::ceil_boundary", "count": 1, "kind": "timeout"},
  {"crate": "strop-core", "file": "crates/strop-core/src/buffer.rs", "function": "Buffer::ceil_boundary", "mutation": "replace < with <= in Buffer::ceil_boundary", "count": 1, "kind": "debt"},
  {"crate": "strop-core", "file": "crates/strop-core/src/buffer.rs", "function": "Buffer::clamp_boundary", "mutation": "replace -= with /= in Buffer::clamp_boundary", "count": 1, "kind": "timeout"},

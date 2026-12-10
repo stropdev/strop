@@ -1,0 +1,9 @@
+# `:q` refuses while the buffer is modified; `:q!` quits with status 0.
+#! file file "keep\n"
+#! open file
+#! expect "keep"
+#! exits
+resize 120 30
+keys ix<Esc>:q<CR>
+frame
+keys :q!<CR>

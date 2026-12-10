@@ -42,6 +42,7 @@ mod git;
 pub mod git_memory;
 pub mod git_work;
 pub mod help;
+mod holders;
 mod indent;
 mod input;
 pub(crate) mod insert;
@@ -63,7 +64,6 @@ mod occurrence;
 mod occurrence_tests;
 pub mod paint_view;
 mod panes;
-mod permalink;
 mod picker;
 pub mod prepare;
 mod privacy;
@@ -95,7 +95,7 @@ pub use document::{DiffRow, Directory, DocumentSource, RemoteDocument, Surface};
 pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
 pub use git_memory::{git_channel, BlameGutter, GitJob};
-pub use git_memory::{CommitFiles, FilesRow, PreparedDiff, PreparedFiles, Sidebar, SidebarRow};
+pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
 pub use git_work::{StatusRow, StatusView};
 pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
 pub use observation::Observation;
@@ -113,7 +113,6 @@ pub use ex::complete::{Completion as CmdlineMenu, MenuKind, Row as MenuRow};
 pub use ex::{PreviewLine, SubstitutePreviewState, SubstitutionPreview};
 pub use lsp::attach::{AttachDecision, AttachRecord};
 pub use lsp::{LspPhase, LspServer, LspStatus};
-pub use permalink::PendingPermalink;
 pub use picker::ranking::Event as RankingEvent;
 pub use picker::RecentFiles;
 pub use remote::RemoteEvent;
@@ -149,10 +148,6 @@ impl Mode {
 }
 
 pub const FLASH_FOR: Duration = Duration::from_millis(280);
-
-/// The cursor fade-in window (0064 §2): one short, bounded interval
-/// sharing the flash's 16 ms animation budget.
-pub const CURSOR_FADE_MS: u64 = 160;
 
 /// The injected frame renderer's shape (0046): editor, columns, rows,
 /// record-action flag — the binary's implementation renders via TestBackend.
@@ -211,8 +206,8 @@ pub struct Editor {
     pub(crate) registers: registers::RegisterStore,
     /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
     pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
-    /// What the next frame paints beyond the documents: palette, yank
-    /// flash and cursor fade (0088 §3). Presentation-only state.
+    /// What the next frame paints beyond the documents: palette and yank
+    /// flash (0088 §3). Presentation-only state.
     pub(crate) presentation: presentation::Presentation,
     pub(crate) message: String,
     pub(crate) feedback: feedback::FeedbackStore,
@@ -220,7 +215,7 @@ pub struct Editor {
     /// Last visual range for `gv` (recorded per visual-mode key).
     pub(crate) last_visual: Option<visual::LastVisual>,
     /// Where the last insert session was for `gi`.
-    pub(crate) last_insert_pos: Option<cursor::LinePos>,
+    pub(crate) last_insert_pos: Option<(strop_core::id::DocumentId, cursor::LinePos)>,
     /// g;/g, walk: (index, history depth it was taken at) — a new
     /// commit invalidates the walk.
     pub(crate) change_idx: Option<(usize, usize)>,

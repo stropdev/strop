@@ -56,12 +56,6 @@ fn disabled_and_manual_only_admission_do_not_depend_on_callbacks() {
     );
     let manual = capture(&editor, Invocation::ManualCombined, 0, None).unwrap();
     assert!(manual.still_owns(&editor, 0));
-    editor.config.completion.enabled = false;
-    assert!(!manual.still_owns(&editor, 0));
-    assert_eq!(
-        capture(&editor, Invocation::ManualCombined, 0, None),
-        Err(ContextRefusal::Disabled)
-    );
 }
 
 #[test]

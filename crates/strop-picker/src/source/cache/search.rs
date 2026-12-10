@@ -12,7 +12,7 @@ impl Directories {
                 .pinned
                 .as_ref()
                 .filter(|(p, _)| root.starts_with(p.as_path()))
-                .map(|(p, _)| InventoryRoot(p.clone(), owner.declaration_ticket.clone()))
+                .map(|(p, _)| InventoryRoot(p.clone(), owner.epoch.clone()))
         };
         let folder = Directory::open(root)?;
         let pinned = pinned
