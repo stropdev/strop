@@ -36,8 +36,9 @@ impl Editor {
         &self,
         document: strop_core::id::DocumentId,
     ) -> Vec<strop_paint::rows::diagnostics::Diagnostic> {
-        self.diags_for(document)
-            .map_or_else(Vec::new, |items| items.iter().map(paint_diagnostic).collect())
+        self.diags_for(document).map_or_else(Vec::new, |items| {
+            items.iter().map(paint_diagnostic).collect()
+        })
     }
 
     /// Publish one diagnostic set for a document. Insert-mode freeze
