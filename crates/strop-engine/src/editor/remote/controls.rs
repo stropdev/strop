@@ -10,7 +10,7 @@ impl Editor {
             self.message = "a remote connection command is still pending".into();
             return;
         }
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message.clone();
@@ -88,7 +88,7 @@ impl Editor {
                 }
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
     pub(super) fn remote_control_done(
         &mut self,
@@ -99,7 +99,7 @@ impl Editor {
             return;
         }
         self.remote.controls.remove(&request);
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         let focused = !self.docs.is_empty()
             && self.current() == key.document

@@ -1,8 +1,8 @@
 use super::{check, ffi, Emission, Vt};
-use crate::model::MAX_INPUT_BYTES;
-use crate::Error;
 use std::ffi::CStr;
 use strop_core::frontend_input::{Input, KeyCode, KeyEvent, KeyKind, MediaKey, ModifierKey};
+use strop_terminal::model::MAX_INPUT_BYTES;
+use strop_terminal::Error;
 
 impl Vt {
     pub(crate) fn keyboard_capabilities(&mut self, flags: u8) -> Result<(), Error> {

@@ -319,7 +319,7 @@ impl Editor {
             return;
         };
         self.git_work.status.remove(&document);
-        self.worker_handles.remove(&completion.ticket.request);
+        self.scheduler.handles.remove(&completion.ticket.request);
         if self.status_view_mut(document).is_none() {
             trace::services::rejected("git", "status buffer closed");
             return;
