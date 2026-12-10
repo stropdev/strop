@@ -1355,14 +1355,6 @@
     },
     {
       "id": "TAU-G001",
-      "crate": "strop-syntax",
-      "file": "crates/strop-syntax/src/compiled.rs",
-      "source": "clippy::disallowed_types",
-      "message": "use of a disallowed type `std::sync::OnceLock`",
-      "count": 6
-    },
-    {
-      "id": "TAU-G001",
       "crate": "strop-trace",
       "file": "crates/strop-trace/src/lib.rs",
       "source": "clippy::disallowed_types",
@@ -4724,14 +4716,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/block/heading.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 14
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/block/mod.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -4864,14 +4848,6 @@
       "source": "clippy::integer_division",
       "message": "integer division",
       "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/cmdline/menu.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 13
     },
     {
       "id": "TAU-N001",
@@ -6564,14 +6540,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-view",
-      "file": "crates/strop-view/src/block/heading.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 16
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
       "file": "crates/strop-view/src/buffer/chrome.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -6671,22 +6639,6 @@
       "file": "crates/strop-view/src/card.rs",
       "source": "clippy::cast_possible_truncation",
       "message": "casting `u32` to `u16` may truncate the value",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/cmdline/menu.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/cmdline/menu.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `usize` to `u16` may truncate the value",
       "count": 1
     },
     {
@@ -9136,14 +9088,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/block/heading.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 16
     },
     {
       "id": "TAU-P003",

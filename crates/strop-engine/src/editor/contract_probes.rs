@@ -15,9 +15,12 @@ fn spans(e: &mut Editor) -> Vec<strop_syntax::Span> {
 }
 
 fn fresh_spans(e: &Editor) -> Vec<strop_syntax::Span> {
-    let mut h =
-        strop_syntax::Highlighter::for_path(std::path::Path::new("audit.rs"), e.buf().text())
-            .unwrap();
+    let mut h = strop_syntax::Highlighter::for_path(
+        std::path::Path::new("audit.rs"),
+        e.buf().text(),
+        &e.analysis.queries,
+    )
+    .unwrap();
     h.highlight(e.buf().text(), e.buf().revision(), 0, e.buf().len_bytes())
         .unwrap()
 }

@@ -203,7 +203,10 @@ impl Editor {
                 glue.rank_alive = false;
                 if glue.rank_pending.take().is_some() {
                     glue.picker.error = Some("picker ranking worker stopped".into());
-                    glue.revoke(strop_core::worker::CancelReason::OwnerClosed);
+                    glue.revoke(
+                        &mut self.scheduler,
+                        strop_core::worker::CancelReason::OwnerClosed,
+                    );
                     glue.picker.streaming = false;
                 }
             }

@@ -139,7 +139,6 @@ pub(super) fn remap(
         last_macro: _,
         block_insert_state: _,
         macro_depth: _,
-        picker_source: _,
         picker_ranking: _,
         analysis: _,
         terminals: _,
