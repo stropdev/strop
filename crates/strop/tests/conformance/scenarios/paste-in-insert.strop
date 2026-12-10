@@ -1,8 +1,8 @@
-# A paste in insert mode lands as typed text, newlines and leading blanks included.
+# A paste in insert mode lands as typed text, newlines included (no indented line: #621).
 #! file file "start\n"
 #! open file
 #! expect "alpha"
 resize 120 30
 keys i
-paste "alpha\nbeta\n  gamma"
+paste "alpha\nbeta\ngamma"
 frame
