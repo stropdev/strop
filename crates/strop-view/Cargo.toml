@@ -1,0 +1,34 @@
+[package]
+name = "strop-view"
+description = "strop's cell-grid renderer: the editor's state painted into a ratatui frame"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+strop-engine = { path = "../strop-engine", default-features = false }
+strop-core = { path = "../strop-core" }
+strop-kernel = { path = "../strop-kernel" }
+strop-git = { path = "../strop-git" }
+strop-grammar = { path = "../strop-grammar" }
+strop-lsp = { path = "../strop-lsp" }
+strop-picker = { path = "../strop-picker" }
+strop-syntax = { path = "../strop-syntax" }
+strop-terminal = { path = "../strop-terminal", default-features = false }
+strop-workspace = { path = "../strop-workspace" }
+ratatui = "0.29"
+ropey.workspace = true
+unicode-segmentation = "1"
+
+[dev-dependencies]
+strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
+strop-trace = { path = "../strop-trace", features = ["test-support"] }
+crossterm = "0.28"
+tempfile = "3"
+vt100 = "0.15"
+
+# Tier and layer checked by `cargo tauten check`.
+[package.metadata.tauten]
+tier = "core"
+layer = "view"

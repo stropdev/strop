@@ -19,6 +19,7 @@ mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 [dependencies]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
+strop-view = { path = "../strop-view" }
 strop-trace = { path = "../strop-trace" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }

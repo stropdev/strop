@@ -2,8 +2,8 @@
 //! The `strop` binary only calls [`run`]; the development binary `strop-dev`
 //! (speed scenarios) drives the same headless and render paths.
 mod cli;
+pub mod frame_capture;
 pub mod headless;
-pub mod render;
 mod replay;
 mod system_clipboard;
 pub mod terminal;

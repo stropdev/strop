@@ -22,7 +22,9 @@ pub fn render_frame(
     record_action: bool,
 ) -> std::io::Result<Terminal<TestBackend>> {
     let mut terminal = Terminal::new(TestBackend::new(cols, rows))?;
-    terminal.draw(|frame| crate::render::frame_capture::draw(editor, frame, record_action))?;
+    let mut painter = strop_view::Painter::new();
+    terminal
+        .draw(|frame| crate::frame_capture::draw(editor, &mut painter, frame, record_action))?;
     editor.tape().healthy()?;
     Ok(terminal)
 }
@@ -37,38 +39,6 @@ pub fn frame_draw(
 ) -> std::io::Result<()> {
     render_frame(editor, cols, rows, record_action)?;
     Ok(())
-}
-
-pub fn frame_string(editor: &mut Editor, cols: u16, rows: u16) -> std::io::Result<String> {
-    let terminal = render_frame(editor, cols, rows, true)?;
-    let buf = terminal.backend().buffer();
-    let mut out = String::new();
-    for y in 0..rows {
-        for symbol in row_symbols(buf, y) {
-            out.push_str(symbol);
-        }
-        out.push('\n');
-    }
-    Ok(out)
-}
-
-/// TestBackend retains covered cells beneath wide glyphs. Those cells are
-/// not visible terminal text and must not leak into textual frame dumps.
-pub(super) fn row_symbols(
-    buffer: &ratatui::buffer::Buffer,
-    row: u16,
-) -> impl Iterator<Item = &str> {
-    let mut column = buffer.area.x;
-    let right = buffer.area.right();
-    std::iter::from_fn(move || {
-        if column >= right {
-            return None;
-        }
-        let symbol = buffer[(column, row)].symbol();
-        let covered = ratatui::text::Span::raw(symbol).width().max(1);
-        column += covered.min(usize::from(right - column)) as u16;
-        Some(symbol)
-    })
 }
 
 #[cfg(test)]
@@ -127,7 +97,7 @@ mod diff_surface_tests {
             None,
             None,
         );
-        let frame = crate::headless::frame_string(&mut e, 80, 20).unwrap();
+        let frame = strop_view::frame_string(&mut e, 80, 20).unwrap();
         // the file's heading: the rule, the name, `+N -M` at the edge
         let heading = frame
             .lines()
