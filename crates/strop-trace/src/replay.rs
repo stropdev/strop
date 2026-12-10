@@ -96,7 +96,7 @@ impl Default for Tape {
 impl Tape {
     /// A live tape: native launches run, and every record is emitted to the
     /// diagnostic sink while full-content capture is on.
-    pub fn live() -> Self {
+    pub(crate) fn live() -> Self {
         Self {
             mode: RefCell::new(Mode::Live),
             fault: Cell::new(None),

@@ -5,7 +5,7 @@ use std::ffi::CStr;
 use strop_core::frontend_input::{Input, KeyCode, KeyEvent, KeyKind, MediaKey, ModifierKey};
 
 impl Vt {
-    pub fn keyboard_capabilities(&mut self, flags: u8) -> Result<(), Error> {
+    pub(crate) fn keyboard_capabilities(&mut self, flags: u8) -> Result<(), Error> {
         // SAFETY: this worker exclusively owns the live native terminal.
         check("keyboard capabilities", unsafe {
             ffi::strop_vt_keyboard(self.handle.as_ptr(), flags)

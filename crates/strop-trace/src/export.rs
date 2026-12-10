@@ -11,7 +11,7 @@ use crate::{EventKind, MAX_CAPTURE_BYTES, MAX_RECORD_BYTES, SCHEMA_VERSION};
 
 /// One physical trace line as written by the writer.
 #[derive(Deserialize)]
-pub struct Row {
+pub(crate) struct Row {
     pub schema_version: u32,
     pub seq: u64,
     pub event: EventKind,
@@ -35,7 +35,7 @@ const TOTAL_LIMIT: usize = MAX_CAPTURE_BYTES;
 /// every corruption of a chunk run is an explicit error. A run abandoned
 /// by the stream makes the trace incomplete — an error when the terminal
 /// marker claims otherwise — and its partial bytes are never delivered.
-pub fn scan(
+pub(crate) fn scan(
     mut input: impl BufRead,
     mut visit: impl FnMut(Row) -> io::Result<()>,
 ) -> io::Result<bool> {

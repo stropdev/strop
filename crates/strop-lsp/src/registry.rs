@@ -31,7 +31,7 @@ pub struct ServerSpec<'a> {
 impl ServerSpec<'_> {
     /// A config-provided command may be absolute (0012 §5) — the
     /// metadata check stats it directly instead of scanning PATH.
-    pub fn absolute_command(&self) -> bool {
+    pub(crate) fn absolute_command(&self) -> bool {
         Path::new(self.command).is_absolute()
     }
 

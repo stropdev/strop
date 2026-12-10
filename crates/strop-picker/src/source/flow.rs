@@ -236,7 +236,7 @@ impl Drop for DeliveryWait<'_> {
 }
 
 #[derive(Clone)]
-pub struct StreamSender {
+pub(crate) struct StreamSender {
     sender: SourceSink,
     flow: Arc<Flow>,
     budget: Arc<Budget>,
@@ -384,7 +384,7 @@ impl StreamSender {
     }
     /// Control/terminal publication never waits for data credit, including when
     /// invoked by the cancellation handle on the editor thread.
-    pub fn control(&self, message: PickerMsg) -> bool {
+    pub(crate) fn control(&self, message: PickerMsg) -> bool {
         debug_assert!(!matches!(message, PickerMsg::Items(_)));
         if !self.inventory_current() {
             return matches!(message, PickerMsg::Finished(_))

@@ -94,7 +94,7 @@ impl Repo {
     }
 
     /// Remotes as (name, url) pairs — libgit2 config, no spawn.
-    pub fn remotes(&self) -> Vec<(String, String)> {
+    pub(crate) fn remotes(&self) -> Vec<(String, String)> {
         let Ok(remotes) = self.inner.remotes() else {
             return vec![];
         };
@@ -112,7 +112,7 @@ impl Repo {
     }
 
     /// HEAD's full SHA (permalink base — branch always resolves to SHA).
-    pub fn head_sha(&self) -> Option<String> {
+    pub(crate) fn head_sha(&self) -> Option<String> {
         Some(
             self.inner
                 .head()
@@ -125,7 +125,7 @@ impl Repo {
     }
 
     /// Current branch (short name; detached HEAD gives the sha prefix).
-    pub fn head_branch(&self) -> Option<String> {
+    pub(crate) fn head_branch(&self) -> Option<String> {
         self.inner
             .head()
             .ok()
@@ -166,7 +166,7 @@ impl Repo {
 
     /// HEAD's content for `path`, if tracked.
     /// HEAD's blob bytes for a repo-relative path (typed, not lossy).
-    pub fn head_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
+    pub(crate) fn head_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
         let commit = self.inner.head().ok()?.peel_to_commit().ok()?;
         let tree = commit.tree().ok()?;
         let entry = tree.get_path(rel).ok()?;
@@ -203,7 +203,7 @@ impl Repo {
     }
 
     #[cfg(test)]
-    pub fn head_content(&self, path: &Path) -> Option<String> {
+    pub(crate) fn head_content(&self, path: &Path) -> Option<String> {
         self.head_content_res(&self.rel_path(path).ok()?)
             .ok()
             .flatten()

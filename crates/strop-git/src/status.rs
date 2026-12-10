@@ -215,7 +215,7 @@ fn is_binary(bytes: &[u8]) -> bool {
 
 impl Repo {
     /// The git directory (`.git`, or a linked worktree's own).
-    pub fn git_dir(&self) -> &Path {
+    pub(crate) fn git_dir(&self) -> &Path {
         self.inner.path()
     }
 

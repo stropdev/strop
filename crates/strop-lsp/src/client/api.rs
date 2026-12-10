@@ -128,7 +128,7 @@ impl Client {
 
     /// Prepare and launch in one step for callers outside the tape
     /// seam (the probe example).
-    pub fn request(&self, input: RequestInput) -> Result<RequestStamp, RequestRefusal> {
+    pub(crate) fn request(&self, input: RequestInput) -> Result<RequestStamp, RequestRefusal> {
         let request = self.prepare_request(input)?;
         let stamp = request.stamp;
         self.launch_request(request);

@@ -35,7 +35,7 @@ pub struct AliasRemote {
 }
 
 impl AliasRemote {
-    pub fn host(&self) -> &str {
+    pub(crate) fn host(&self) -> &str {
         &self.alias
     }
     /// Pure: fold OpenSSH's effective hostname into a web remote.
@@ -66,7 +66,7 @@ pub enum SelectedRemote {
 ///   a literal host from an alias, and Match rules can depend on user/port.
 /// - Everything else — local paths, `git://`, bracketed IPv6,
 ///   option-shaped text — is an honest `None`, never a guessed base.
-pub fn parse_remote(url: &str) -> Option<SelectedRemote> {
+pub(crate) fn parse_remote(url: &str) -> Option<SelectedRemote> {
     let url = url.trim();
     if let Some(rest) = url.strip_prefix("ssh://") {
         let (authority, path) = rest.split_once('/')?;

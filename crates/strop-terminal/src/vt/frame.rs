@@ -6,7 +6,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 impl Vt {
-    pub fn snapshot(&mut self) -> Result<(Arc<Frame>, Emission), Error> {
+    pub(crate) fn snapshot(&mut self) -> Result<(Arc<Frame>, Emission), Error> {
         let mut state = self.state()?;
         let mut denied_geometry = false;
         if state.cols != u64::from(self.geometry.columns)

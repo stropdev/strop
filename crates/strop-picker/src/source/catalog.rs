@@ -118,7 +118,7 @@ pub struct ProjectCatalog {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct CatalogStats {
+pub(crate) struct CatalogStats {
     pub visited: usize,
 }
 
@@ -132,11 +132,11 @@ impl ProjectCatalog {
                 .any(|(names, _)| names.iter().any(|marker| name == *marker))
     }
 
-    pub fn projects(&self) -> impl Iterator<Item = &Project> {
+    pub(crate) fn projects(&self) -> impl Iterator<Item = &Project> {
         self.projects.iter()
     }
 
-    pub fn retained_bytes(&self) -> usize {
+    pub(crate) fn retained_bytes(&self) -> usize {
         self.payload_bytes
             + self.scope.capacity()
             + self.projects.capacity() * size_of::<Project>()
@@ -198,7 +198,7 @@ impl ProjectCatalog {
     /// Always observe directories afresh: a parent's mtime says nothing
     /// about its grandchildren. Declaration binding uses precisely this walk;
     /// it cannot add paths to file or text selection.
-    pub fn scan(
+    pub(crate) fn scan(
         scope: &Path,
         cancelled: &impl Fn() -> bool,
         declarations: &[DeclaredBoundary],
@@ -260,7 +260,7 @@ impl ProjectCatalog {
 
     /// Only paths in observed directories have a known project. A partial
     /// scan may have missed closer boundaries, so it cannot decide a filter.
-    pub fn project_for(&self, path: &Path) -> Option<&Project> {
+    pub(crate) fn project_for(&self, path: &Path) -> Option<&Project> {
         if self.truncated
             || path
                 .components()
@@ -277,7 +277,7 @@ impl ProjectCatalog {
         self.projects.get(self.directories[index].1)
     }
 
-    pub fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
+    pub(crate) fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
         let project = self.project_for(path)?;
         let name_at_root = project
             .root
@@ -289,7 +289,7 @@ impl ProjectCatalog {
 
     /// Bound the independent delivery/attach queue, not file eligibility.
     /// The caller reports omitted warm coverage, never an empty result.
-    pub fn warm_projects(&self) -> (Vec<WarmProject>, bool) {
+    pub(crate) fn warm_projects(&self) -> (Vec<WarmProject>, bool) {
         let mut warm = Vec::new();
         // Include spare vector slots without charging payload twice. Both
         // Vec and the receiving VecDeque reuse this bounded allocation.
