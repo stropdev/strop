@@ -666,6 +666,7 @@
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "extent", "mutation": "replace > with >= in extent", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "nearest_pair", "mutation": "replace + with * in nearest_pair", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "nearest_pair", "mutation": "replace > with >= in nearest_pair", "count": 1, "kind": "debt"},
+ {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "quote_pair", "mutation": "replace < with <= in quote_pair", "count": 1, "kind": "equivalent", "reason": "at the line end the byte is a break, never the quote, so the bound is equivalent"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "quote_pair", "mutation": "replace > with == in quote_pair", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/objects.rs", "function": "quote_pair", "mutation": "replace > with >= in quote_pair", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/resolve/pairs.rs", "function": "escaped", "mutation": "delete ! in escaped", "count": 1, "kind": "debt"},

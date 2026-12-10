@@ -326,9 +326,8 @@ pub(crate) fn quote_pair(buf: &Buffer, pos: usize, q: char) -> Option<(usize, us
         // pair the cursor is in (a close quote escaped by a backslash does
         // not close).
         let next = |from: usize, escaped: bool| {
-            (from..end).find(|&i| {
-                buf.byte(i) == q && !(escaped && i > start && buf.byte(i - 1) == b'\\')
-            })
+            (from..end)
+                .find(|&i| buf.byte(i) == q && !(escaped && i > start && buf.byte(i - 1) == b'\\'))
         };
         let mut from = start;
         loop {
