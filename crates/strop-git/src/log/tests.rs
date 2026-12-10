@@ -55,7 +55,6 @@ fn read(root: &Path, file: Option<&Path>, range: Option<(usize, usize)>) -> Vec<
             max: 200,
             file,
             range,
-            graph: None,
         })
     })
     .unwrap()
@@ -155,7 +154,6 @@ fn a_line_range_lists_only_its_commits() {
                 max: 10,
                 file,
                 range,
-                graph: None,
             })
         })
     };
@@ -218,7 +216,6 @@ fn streamed_pages_concatenate_to_the_history() {
                 max: 200,
                 file: None,
                 range: None,
-                graph: None,
             },
             |page| pages.push(page),
         )
