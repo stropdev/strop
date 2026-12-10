@@ -124,14 +124,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview/watchdog.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/recovery/store.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
@@ -197,6 +189,14 @@
       "id": "TAU-A001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/test_support.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::time::Instant::now`",
+      "count": 2
+    },
+    {
+      "id": "TAU-A001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/effect/watchdog.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
       "count": 2
@@ -820,22 +820,6 @@
     {
       "id": "TAU-C001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview/watchdog.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/resolution/worker.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::Builder::spawn`",
@@ -845,6 +829,22 @@
       "id": "TAU-C001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/symbols/outline.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::thread::Builder::spawn`",
+      "count": 1
+    },
+    {
+      "id": "TAU-C001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/effect/scheduler.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `std::thread::Builder::spawn`",
+      "count": 1
+    },
+    {
+      "id": "TAU-C001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/effect/watchdog.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::Builder::spawn`",
       "count": 1
@@ -3516,14 +3516,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/picker/preview/watchdog.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/picker/query.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -3792,6 +3784,14 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 4
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/effect/watchdog.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 2
     },
     {
       "id": "TAU-N001",
