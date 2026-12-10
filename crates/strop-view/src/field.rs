@@ -41,7 +41,7 @@ pub(super) fn project(
     // into clipped blanks (0068 B3).
     let label = super::clip::clip_end(&label, label_budget);
     let mut spans = Vec::new();
-    let mut prefix = 0;
+    let mut prefix = 0usize;
     for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
         let Some(visible) = clip(glyph, DisplayColumn::new(0), label_budget) else {
             continue;
@@ -54,20 +54,20 @@ pub(super) fn project(
             },
             Style::default().fg(if active { t.accent } else { t.muted }),
         ));
-        prefix = visible.x + visible.width;
+        prefix = visible.x.saturating_add(visible.width);
     }
     let available = usize::from(width).saturating_sub(prefix);
     let layout = LineLayout::build(value, 4);
     let caret_cell = layout.cell_at_byte(caret.min(value.len())).get();
     let origin = DisplayColumn::new(caret_cell.saturating_sub(available.saturating_sub(1)));
-    let mut used = 0;
+    let mut used = 0usize;
     let diagnosed = highlights
         .iter()
         .find(|span| matches!(span.role, Role::Error | Role::Incomplete))
         .map(|span| span.range.clone());
     let mut marked: Option<(usize, usize)> = None;
     for (glyph, grapheme) in RopeGraphemes::new(value.into(), 4) {
-        if glyph.cell.get() >= origin.get() + available {
+        if glyph.cell.get() >= origin.get().saturating_add(available) {
             break;
         }
         let Some(visible) = clip(glyph, origin, available) else {
@@ -92,17 +92,25 @@ pub(super) fn project(
             .is_some_and(|range| range.contains(&glyph.byte))
         {
             let start = marked.map_or(visible.x, |(start, _)| start);
-            marked = Some((start, visible.x + visible.width));
+            marked = Some((start, visible.x.saturating_add(visible.width)));
         }
-        used = visible.x + visible.width;
+        used = visible.x.saturating_add(visible.width);
     }
     if active && caret == value.len() && used < available {
         spans.push(Span::styled("▏", Style::default().fg(t.accent)));
     }
     FieldLine {
         line: Line::from(spans),
-        cursor: active.then_some((prefix + caret_cell.saturating_sub(origin.get())) as u16),
-        marked: marked.map(|(start, end)| ((prefix + start) as u16, (end - start) as u16)),
+        cursor: active.then_some(
+            u16::try_from(prefix.saturating_add(caret_cell.saturating_sub(origin.get())))
+                .unwrap_or(u16::MAX),
+        ),
+        marked: marked.map(|(start, end)| {
+            (
+                u16::try_from(prefix.saturating_add(start)).unwrap_or(u16::MAX),
+                u16::try_from(end.saturating_sub(start)).unwrap_or(u16::MAX),
+            )
+        }),
     }
 }
 
