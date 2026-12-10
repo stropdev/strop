@@ -49,6 +49,9 @@ struct Span {
     start: usize,
     end: usize,
     kind: Kind,
+    /// A tag object: Vim sets its end itself, so the exclusive column-1 rule
+    /// (made for motions) does not apply.
+    object: bool,
 }
 
 /// Unwrap an Option helper's None into the command resolving to
@@ -129,6 +132,7 @@ fn resolve_controlled(
                     start: motion::line_landing(buf, cursor, line, cmd.op),
                     end: buf.line_start(end_line),
                     kind: Kind::Linewise,
+                    object: false,
                 },
                 format!("{count} line{}", if count > 1 { "s" } else { "" }),
             )
@@ -140,6 +144,7 @@ fn resolve_controlled(
                     start: extent.start,
                     end: extent.end,
                     kind: extent.kind,
+                    object: matches!(obj, Object::Tag),
                 },
                 format!(
                     "{} {}",
@@ -183,6 +188,7 @@ fn resolve_controlled(
                     start: hit.start.get(),
                     end: hit.end.get(),
                     kind: Kind::Exclusive,
+                    object: false,
                 },
                 format!("match /{}", query.source()),
             )
@@ -243,6 +249,7 @@ fn resolve_controlled(
                     start: cursor.min(moved.to),
                     end: cursor.max(moved.to),
                     kind: moved.kind,
+                    object: false,
                 },
                 motion::name(m, cmd.op),
             )
@@ -324,6 +331,7 @@ fn operated(
         start,
         mut end,
         mut kind,
+        object,
     } = span;
     match force {
         Some(Force::Charwise) => {
@@ -339,7 +347,12 @@ fn operated(
     let mut end_adjusted = false;
     let start_walk = Walk::new(buf, start);
     let multiline = end_line > start_line;
-    if op.is_some() && kind == Kind::Exclusive && multiline && end == buf.line_start(end_line) {
+    if op.is_some()
+        && !object
+        && kind == Kind::Exclusive
+        && multiline
+        && end == buf.line_start(end_line)
+    {
         // The motion stopped in column 1: the line break stays, and if
         // the start had only blanks before it whole lines are meant.
         let previous = end_line - 1;

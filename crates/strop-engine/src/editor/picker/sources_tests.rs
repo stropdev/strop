@@ -132,7 +132,9 @@ fn next(scheduler: &crate::effect::Scheduler) -> PickerEvent {
         .unwrap()
     {
         Delivery::Stream(event) => event,
-        Delivery::Ended(_) | Delivery::Engine(()) => panic!("a stream posts stream messages"),
+        Delivery::Ended(_) | Delivery::Rank(_) | Delivery::Engine(()) => {
+            panic!("a stream posts stream messages")
+        }
     }
 }
 
@@ -199,4 +201,48 @@ fn a_launch_returns_the_inventory_the_stream_observes() {
     };
     let launched = scheduler.launch(effect, &Tape::new());
     assert!(launched.inventory.is_some_and(|guard| guard.is_current()));
+}
+
+/// The ranking operations keep what they recorded before the actors moved
+/// into the port: the same names, and the same arguments.
+#[test]
+fn ranking_records_the_requests_it_recorded_before_the_actors_moved() {
+    let mut editor = Editor::new(Buffer::from_text("x\n"));
+    editor.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
+    editor.open_picker(strop_picker::Listing::Files);
+    let id = editor.picker.as_ref().unwrap().id;
+    let mut retired = Editor::new(Buffer::from_text("x\n"));
+    retired.tape = std::rc::Rc::new(Tape::fixture(|_, _| Ok(serde_json::Value::Null)));
+    let model = strop_picker::Picker::new(strop_picker::Kind::Files, Vec::new(), false);
+    retired.retire_picker_model(model);
+
+    let requests = |editor: &Editor| -> Vec<(String, serde_json::Value)> {
+        editor
+            .tape
+            .fixture_nodes()
+            .into_iter()
+            .filter_map(|node| match node {
+                Node::Request {
+                    operation,
+                    arguments,
+                } => Some((operation, arguments)),
+                _ => None,
+            })
+            .collect()
+    };
+    let live = requests(&editor);
+    assert_eq!(
+        live[0],
+        ("picker.ranker".into(), serde_json::to_value(id).unwrap())
+    );
+    assert_eq!(live[1].0, "picker.rank");
+    assert_eq!(
+        live[1].1["key"],
+        serde_json::json!({"picker": id.0.get(), "query": "", "items": 0})
+    );
+    assert!(live[1].1["request"].is_u64());
+    let reclaimed = requests(&retired);
+    assert_eq!(reclaimed.len(), 1);
+    assert_eq!(reclaimed[0].0, "picker.reclaim");
+    assert!(reclaimed[0].1.is_u64(), "{}", reclaimed[0].1);
 }

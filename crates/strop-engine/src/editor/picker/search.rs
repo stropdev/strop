@@ -309,7 +309,7 @@ impl Editor {
         }
     }
 
-    fn retire_picker_model(&mut self, picker: Picker) {
+    pub(super) fn retire_picker_model(&mut self, picker: Picker) {
         let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
@@ -328,12 +328,9 @@ impl Editor {
             }
             Ok(true) => {}
         }
-        let tx = self.picker_ranking.tx.clone();
-        match strop_picker::RankingWorker::<ranking::Key>::start(move |update| {
-            tx.send(ranking::Event { picker: id, update }).is_ok()
-        }) {
-            Ok(worker) => {
-                if let Err(error) = worker.retire(picker) {
+        match self.scheduler.rank_start(id) {
+            Ok(()) => {
+                if let Err(error) = self.scheduler.port().rank_retire(id, picker) {
                     self.message = format!("search retirement failed: {error}");
                 }
             }

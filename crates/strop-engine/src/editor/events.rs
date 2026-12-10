@@ -86,9 +86,6 @@ impl Editor {
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
         }
-        if let Some(rx) = self.picker_ranking.rx.take() {
-            forward(rx, tx.clone(), Completion::PickerRanking);
-        }
         if let Some(rx) = self.resolution.rx.take() {
             forward(rx, tx.clone(), Completion::Resolution);
         }

@@ -114,6 +114,18 @@ impl<X: Send + 'static> Scheduler<X> {
         self.table.issue(&mut self.ids, scope, class)
     }
 
+    /// Start the ranking actor of `picker`; its updates ride the one channel.
+    pub(crate) fn rank_start(&self, picker: super::PickerId) -> std::io::Result<()> {
+        let tx = self.tx.clone();
+        self.port.rank_start(
+            picker,
+            Box::new(move |update| {
+                tx.send(Delivery::Rank(super::RankEvent { picker, update }))
+                    .is_ok()
+            }),
+        )
+    }
+
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
     pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
         match effect {

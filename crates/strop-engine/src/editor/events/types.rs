@@ -123,6 +123,7 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::Analysis(event)) => Self::Analysis(event),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
+            crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),
         }
     }
 }
