@@ -102,15 +102,11 @@ const fn spec(
 impl SymbolKind {
     /// This kind's row in [`KINDS`].
     pub fn spec(self) -> &'static KindSpec {
-        let mut at = 0;
-        while at < KINDS.len() {
-            if KINDS[at].kind == self {
-                return &KINDS[at];
-            }
-            at += 1;
-        }
-        // every variant has a row (pinned by a test); `Other` is last
-        &KINDS[KINDS.len() - 1]
+        // every variant has a row (pinned by a test): the fallback is never taken
+        KINDS
+            .iter()
+            .find(|row| row.kind == self)
+            .unwrap_or(&KINDS[0])
     }
 
     pub fn chip(self) -> &'static str {
@@ -287,6 +283,27 @@ mod tests {
                 Resolved::Kind(spec) => Some(spec.kind),
                 _ => None,
             }
+        }
+    }
+
+    #[test]
+    fn chips_are_the_short_words_lists_show() {
+        for (kind, chip) in [
+            (SymbolKind::Function, "fn"),
+            (SymbolKind::Method, "meth"),
+            (SymbolKind::Constructor, "ctor"),
+            (SymbolKind::Interface, "iface"),
+            (SymbolKind::Module, "mod"),
+            (SymbolKind::Other, "sym"),
+        ] {
+            assert_eq!(kind.chip(), chip);
+        }
+    }
+
+    #[test]
+    fn every_kind_finds_its_own_row() {
+        for spec in KINDS {
+            assert_eq!(spec.kind.spec().kind, spec.kind);
         }
     }
 }

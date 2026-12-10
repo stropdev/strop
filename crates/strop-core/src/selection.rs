@@ -454,4 +454,43 @@ mod set_tests {
         s.map_positions(|p| p.min(4));
         assert_eq!((s.count(), s.primary()), (1, sel(0, 4)));
     }
+
+    #[test]
+    fn merging_keeps_the_direction_of_what_it_keeps() {
+        // selections that only touch stay apart, each as it was
+        let mut s = set(sel(0, 3), &[sel(5, 3)]);
+        s.merge();
+        assert_eq!(
+            (s.primary(), s.extra_heads()),
+            (sel(0, 3), &[sel(5, 3)][..])
+        );
+        // a backward extra, apart from a backward primary
+        let mut s = set(sel(3, 0), &[sel(9, 5)]);
+        s.merge();
+        assert_eq!(
+            (s.primary(), s.extra_heads()),
+            (sel(3, 0), &[sel(9, 5)][..])
+        );
+        // a duplicate of the primary's range never replaces it
+        let mut s = set(sel(0, 3), &[sel(3, 0)]);
+        s.merge();
+        assert_eq!((s.primary(), s.count()), (sel(0, 3), 1));
+        // the primary spans the others exactly: its own direction stays
+        let mut s = set(sel(6, 0), &[sel(2, 3), sel(1, 2), sel(6, 0)]);
+        s.merge();
+        assert_eq!((s.primary(), s.count()), (sel(6, 0), 1));
+        // an extra that spans the set exactly gives the merged range its direction
+        let mut s = set(sel(1, 2), &[sel(5, 0)]);
+        s.merge();
+        assert_eq!((s.primary(), s.count()), (sel(5, 0), 1));
+        // overlapping ranges join forward over both
+        let mut s = set(sel(4, 1), &[sel(7, 3)]);
+        s.merge();
+        assert_eq!((s.primary(), s.count()), (sel(1, 7), 1));
+        // three apart selections keep their order and each its direction
+        let mut s = set(sel(8, 6), &[sel(3, 1), sel(12, 10)]);
+        s.merge();
+        assert_eq!(s.primary(), sel(8, 6));
+        assert_eq!(s.extra_heads(), [sel(3, 1), sel(12, 10)]);
+    }
 }
