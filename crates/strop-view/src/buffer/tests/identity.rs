@@ -92,11 +92,8 @@ fn duplicate_outside_dirty_and_readonly_titles_keep_their_context() {
     editor.open_fixture(&outside_path).unwrap();
     editor.split_document(true, first);
     editor.split_document(true, second);
-    {
-        let mut buffer = editor.fixture_meta();
-        buffer.mark_dirty();
-        buffer.set_readonly_flag(true);
-    }
+    editor.fixture_dirty();
+    editor.fixture_readonly(true);
 
     let titles = row_symbols(&draw(&mut editor, 180, 6), 0, 0, 180).join("");
     assert!(titles.contains("one/shared.rs"), "{titles}");
@@ -165,11 +162,8 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
             crate::editor::test_support::open_buffer(&path).unwrap(),
             root.path().to_path_buf(),
         );
-        {
-            let mut buffer = editor.fixture_meta();
-            buffer.mark_dirty();
-            buffer.set_readonly_flag(true);
-        }
+        editor.fixture_dirty();
+        editor.fixture_readonly(true);
         editor.split(vertical, None);
         let mut terminal = viewport_terminal(48, 16);
         terminal.draw(|f| crate::paint(&mut editor, f)).unwrap();

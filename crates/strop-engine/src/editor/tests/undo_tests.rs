@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn readonly_buffers_refuse_undo() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
-    e.fixture_meta().set_readonly_flag(true);
+    e.fixture_readonly(true);
     e.feed_text("u");
     assert!(e.message.contains("readonly"));
     assert_eq!(e.buf().text().to_string(), "x\n");

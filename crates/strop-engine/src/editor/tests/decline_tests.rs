@@ -34,7 +34,7 @@ fn symbols_and_hover_without_a_language_server_name_the_verb_and_the_cause() {
         (" k", "hover", "/proj/lonely.cpp"),
     ] {
         let mut e = Editor::new_in(Buffer::from_text("int main() {}\n"), PathBuf::from("/proj"));
-        *e.fixture_meta().path_mut() = Some(PathBuf::from(file));
+        e.fixture_path(Some(PathBuf::from(file)));
         e.feed_text(keys);
         assert!(e.picker.is_none());
         assert!(
@@ -49,7 +49,7 @@ fn symbols_and_hover_without_a_language_server_name_the_verb_and_the_cause() {
 #[test]
 fn symbols_without_a_language_server_come_from_the_syntax_tree() {
     let mut e = Editor::new_in(Buffer::from_text("int main() {}\n"), PathBuf::from("/proj"));
-    *e.fixture_meta().path_mut() = Some(PathBuf::from("/proj/lonely.cpp"));
+    e.fixture_path(Some(PathBuf::from("/proj/lonely.cpp")));
     e.feed_text(" s");
     e.wait_analysis();
     let glue = e.picker.as_ref().expect("the outline opens");

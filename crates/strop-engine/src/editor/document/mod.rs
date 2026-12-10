@@ -360,27 +360,55 @@ impl Editor {
         &self.cur().buf
     }
 
-    /// Fixture hook (tests only): the current buffer's flags and binding.
+    /// Fixture hooks (tests only): the current buffer's binding and flags.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_meta(&mut self) -> BufferMeta<'_> {
+    pub fn fixture_path(&mut self, path: Option<std::path::PathBuf>) {
         let current = self.current();
-        match self.docs.get_mut(current) {
-            Some(document) => document.meta(),
-            None => unreachable!("the editor always has a current document"),
+        if let Some(document) = self.docs.get_mut(current) {
+            *document.meta().path_mut() = path;
         }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_name(&mut self, name: Option<String>) {
+        let current = self.current();
+        if let Some(document) = self.docs.get_mut(current) {
+            document.meta().set_name(name);
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_readonly(&mut self, readonly: bool) {
+        let current = self.current();
+        if let Some(document) = self.docs.get_mut(current) {
+            document.meta().set_readonly_flag(readonly);
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_dirty(&mut self) {
+        self.mark_dirty();
     }
 
     /// Fixture hook (tests only): text inserted as a batch that leaves the
     /// active cursors where they were.
     #[cfg(any(test, feature = "test-support"))]
     pub fn fixture_insert(&mut self, at: usize, text: &str) {
-        self.apply_placed(
-            vec![strop_core::Replacement::new(
+        let document = self.current();
+        let base = self.buf().revision();
+        let before = self.sels().clone();
+        let change = super::transact::ChangeSet {
+            edits: vec![strop_core::Replacement::new(
                 strop_core::Range::charwise(at, at),
                 text,
             )],
-            super::transact::EditIntent::Plain,
+            undo_open: false,
+        };
+        assert!(
+            self.apply(document, base, change).is_ok(),
+            "a fixture edit is admitted"
         );
+        *self.sels_mut() = before;
     }
 
     /// One document by id, for ids the engine itself hands out and keeps
