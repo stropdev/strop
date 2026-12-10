@@ -559,7 +559,7 @@ fn facts_with_a_single_field_are_not_empty() {
         ..Facts::default()
     };
     let theme = Facts {
-        theme: full.theme.clone(),
+        theme: full.theme,
         ..Facts::default()
     };
     let mouse = Facts {
