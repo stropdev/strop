@@ -1227,6 +1227,264 @@ def coverage.workspace_complete
   then coverage.workspace_complete_loop query children 0#usize
   else ok false
 
+/-- [strop_kernel::edit::Replacement]
+    Source: 'crates/strop-kernel/src/edit.rs', lines 37:0-41:1
+    Visibility: public -/
+structure edit.Replacement where
+  start : Std.Usize
+  «end» : Std.Usize
+  len : Std.Usize
+
+/-- [strop_kernel::edit::{impl core::clone::Clone for strop_kernel::edit::Replacement}::clone]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 36:9-36:14
+    Visibility: public -/
+def edit.Replacement.Insts.CoreCloneClone.clone
+  (self : edit.Replacement) : Result edit.Replacement := do
+  ok self
+
+/-- Trait implementation: [strop_kernel::edit::{impl core::clone::Clone for strop_kernel::edit::Replacement}]
+    Source: 'crates/strop-kernel/src/edit.rs', lines 36:9-36:14 -/
+@[reducible]
+def edit.Replacement.Insts.CoreCloneClone : core.clone.Clone edit.Replacement
+  := {
+  clone := edit.Replacement.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [strop_kernel::edit::{impl core::marker::Copy for strop_kernel::edit::Replacement}]
+    Source: 'crates/strop-kernel/src/edit.rs', lines 36:16-36:20 -/
+@[reducible]
+def edit.Replacement.Insts.CoreMarkerCopy : core.marker.Copy edit.Replacement
+  := {
+  cloneInst := edit.Replacement.Insts.CoreCloneClone
+}
+
+/-- [strop_kernel::edit::{impl core::fmt::Debug for strop_kernel::edit::Replacement}::fmt]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 36:22-36:27
+    Visibility: public -/
+def edit.Replacement.Insts.CoreFmtDebug.fmt
+  (self : edit.Replacement) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ core.fmt.DebugUsize self.start
+  let dyn1 := Dyn.mk _ core.fmt.DebugUsize self.end
+  let dyn2 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugUsize) self.len
+  core.fmt.Formatter.debug_struct_field3_finish f (toStr "Replacement") (toStr
+    "start") dyn (toStr "end") dyn1 (toStr "len") dyn2
+
+/-- Trait implementation: [strop_kernel::edit::{impl core::fmt::Debug for strop_kernel::edit::Replacement}]
+    Source: 'crates/strop-kernel/src/edit.rs', lines 36:22-36:27 -/
+@[reducible]
+def edit.Replacement.Insts.CoreFmtDebug : core.fmt.Debug edit.Replacement := {
+  fmt := edit.Replacement.Insts.CoreFmtDebug.fmt
+}
+
+/-- [strop_kernel::edit::extent]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 45:0-47:1
+    Visibility: public -/
+def edit.extent
+  (start : Std.Usize) («end» : Std.Usize) (inserted : Std.Usize) :
+  Result (Std.Usize × Std.Usize × Std.Usize)
+  := do
+  let i ← lift (core.num.Usize.saturating_add start inserted)
+  ok (start, «end», i)
+
+/-- [strop_kernel::edit::journal]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 54:4-58:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.journal_loop.body
+  (batch : Slice edit.Replacement)
+  (out : Slice (Std.Usize × Std.Usize × Std.Usize)) (j : Std.Usize) :
+  Result (ControlFlow ((Slice (Std.Usize × Std.Usize × Std.Usize)) ×
+    Std.Usize) (Slice (Std.Usize × Std.Usize × Std.Usize)))
+  := do
+  let i := Slice.len batch
+  if j < i
+  then
+    let i1 := Slice.len out
+    if j < i1
+    then
+      let i2 := Slice.len batch
+      let i3 ← i2 - 1#usize
+      let i4 ← i3 - j
+      let replacement ← Slice.index_usize batch i4
+      let t ← edit.extent replacement.start replacement.end replacement.len
+      let s ← Slice.update out j t
+      let j1 ← j + 1#usize
+      ok (cont (s, j1))
+    else ok (done out)
+  else ok (done out)
+
+/-- [strop_kernel::edit::journal]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 54:4-58:5
+    Visibility: public -/
+@[rust_loop]
+def edit.journal_loop
+  (batch : Slice edit.Replacement)
+  (out : Slice (Std.Usize × Std.Usize × Std.Usize)) (j : Std.Usize) :
+  Result (Slice (Std.Usize × Std.Usize × Std.Usize))
+  := do
+  loop
+    (fun (out1, j1) => edit.journal_loop.body batch out1 j1)
+    (out, j)
+
+/-- [strop_kernel::edit::journal]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 52:0-59:1
+    Visibility: public -/
+@[reducible]
+def edit.journal
+  (batch : Slice edit.Replacement)
+  (out : Slice (Std.Usize × Std.Usize × Std.Usize)) :
+  Result (Slice (Std.Usize × Std.Usize × Std.Usize))
+  := do
+  edit.journal_loop batch out 0#usize
+
+/-- [strop_kernel::edit::result_len]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 68:4-73:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.result_len_loop.body
+  (batch : Slice edit.Replacement) (removed : Std.Usize) (added : Std.Usize)
+  (k : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
+    Std.Usize))
+  := do
+  let i := Slice.len batch
+  if k < i
+  then
+    let replacement ← Slice.index_usize batch k
+    let i1 ←
+      lift (core.num.Usize.saturating_sub replacement.end replacement.start)
+    let removed1 ← lift (core.num.Usize.saturating_add removed i1)
+    let added1 ← lift (core.num.Usize.saturating_add added replacement.len)
+    let k1 ← k + 1#usize
+    ok (cont (removed1, added1, k1))
+  else ok (done (removed, added))
+
+/-- [strop_kernel::edit::result_len]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 68:4-73:5
+    Visibility: public -/
+@[rust_loop]
+def edit.result_len_loop
+  (batch : Slice edit.Replacement) (removed : Std.Usize) (added : Std.Usize)
+  (k : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (removed1, added1, k1) => edit.result_len_loop.body batch removed1
+      added1 k1)
+    (removed, added, k)
+
+/-- [strop_kernel::edit::result_len]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 64:0-75:1
+    Visibility: public -/
+def edit.result_len
+  (base_len : Std.Usize) (batch : Slice edit.Replacement) :
+  Result Std.Usize
+  := do
+  let (removed, added) ← edit.result_len_loop batch 0#usize 0#usize 0#usize
+  let i ← lift (core.num.Usize.saturating_sub base_len removed)
+  ok (core.num.Usize.saturating_add i added)
+
+/-- [strop_kernel::edit::copy]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 82:4-86:5 -/
+@[rust_loop_body]
+def edit.copy_loop.body
+  («from» : Slice Std.U8) (last : Std.Usize) (out : Slice Std.U8)
+  (i : Std.Usize) (w : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U8) × Std.Usize × Std.Usize) (Std.Usize ×
+    (Slice Std.U8)))
+  := do
+  if i < last
+  then
+    let i1 := Slice.len «from»
+    if i < i1
+    then
+      let i2 := Slice.len out
+      if w < i2
+      then
+        let i3 ← Slice.index_usize «from» i
+        let s ← Slice.update out w i3
+        let i4 ← i + 1#usize
+        let w1 ← w + 1#usize
+        ok (cont (s, i4, w1))
+      else ok (done (w, out))
+    else ok (done (w, out))
+  else ok (done (w, out))
+
+/-- [strop_kernel::edit::copy]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 82:4-86:5 -/
+@[rust_loop]
+def edit.copy_loop
+  («from» : Slice Std.U8) (last : Std.Usize) (out : Slice Std.U8)
+  (i : Std.Usize) (w : Std.Usize) :
+  Result (Std.Usize × (Slice Std.U8))
+  := do
+  loop
+    (fun (out1, i1, w1) => edit.copy_loop.body «from» last out1 i1 w1)
+    (out, i, w)
+
+/-- [strop_kernel::edit::copy]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 79:0-88:1 -/
+@[reducible]
+def edit.copy
+  («from» : Slice Std.U8) (first : Std.Usize) (last : Std.Usize)
+  (out : Slice Std.U8) («at» : Std.Usize) :
+  Result (Std.Usize × (Slice Std.U8))
+  := do
+  edit.copy_loop «from» last out first «at»
+
+/-- [strop_kernel::edit::assemble]: loop body 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 101:4-109:5
+    Visibility: public -/
+@[rust_loop_body]
+def edit.assemble_loop.body
+  (base : Slice Std.U8) (batch : Slice edit.Replacement) (texts : Slice Std.U8)
+  (out : Slice Std.U8) («at» : Std.Usize) (t : Std.Usize) (w : Std.Usize)
+  (k : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U8) × Std.Usize × Std.Usize × Std.Usize ×
+    Std.Usize) ((Slice Std.U8) × Std.Usize × Std.Usize))
+  := do
+  let i := Slice.len batch
+  if k < i
+  then
+    let replacement ← Slice.index_usize batch k
+    let (w1, out1) ← edit.copy base «at» replacement.start out w
+    let next ← lift (core.num.Usize.saturating_add t replacement.len)
+    let (w2, out2) ← edit.copy texts t next out1 w1
+    let k1 ← k + 1#usize
+    ok (cont (out2, replacement.end, next, w2, k1))
+  else ok (done (out, «at», w))
+
+/-- [strop_kernel::edit::assemble]: loop 0:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 101:4-109:5
+    Visibility: public -/
+@[rust_loop]
+def edit.assemble_loop
+  (base : Slice Std.U8) (batch : Slice edit.Replacement) (texts : Slice Std.U8)
+  (out : Slice Std.U8) («at» : Std.Usize) (t : Std.Usize) (w : Std.Usize)
+  (k : Std.Usize) :
+  Result ((Slice Std.U8) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (out1, at1, t1, w1, k1) => edit.assemble_loop.body base batch texts
+      out1 at1 t1 w1 k1)
+    (out, «at», t, w, k)
+
+/-- [strop_kernel::edit::assemble]:
+    Source: 'crates/strop-kernel/src/edit.rs', lines 96:0-111:1
+    Visibility: public -/
+def edit.assemble
+  (base : Slice Std.U8) (batch : Slice edit.Replacement) (texts : Slice Std.U8)
+  (out : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let (out1, «at», w) ←
+    edit.assemble_loop base batch texts out 0#usize 0#usize 0#usize 0#usize
+  let i := Slice.len base
+  let (_, out2) ← edit.copy base «at» i out1 w
+  ok out2
+
 /-- [strop_kernel::editmap::map_position]:
     Source: 'crates/strop-kernel/src/editmap.rs', lines 36:0-44:1
     Visibility: public -/

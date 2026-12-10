@@ -246,13 +246,13 @@ impl Buffer {
         self.history.ensure_open();
         // The proved byte geometry (strop_kernel::edit): the journal of the
         // batch applied back to front, one extent per replacement.
-        let batch: Vec<edit::Replacement<'_>> = prepared
+        let batch: Vec<edit::Replacement> = prepared
             .edits
             .iter()
             .map(|replacement| edit::Replacement {
                 start: replacement.range.start.get(),
                 end: replacement.range.end.get(),
-                text: replacement.text.as_bytes(),
+                len: replacement.text.len(),
             })
             .collect();
         let mut extents = vec![(0, 0, 0); batch.len()];

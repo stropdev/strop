@@ -830,6 +830,31 @@ PAIRED = (
                  Patch("Kernel/Indent.lean",
                        "  split_ifs <;> simp_all [u32_saturating_sub_val]",
                        "  split_ifs <;> step* <;> simp_all <;> scalar_tac"))),
+    # the extent's end overflows instead of saturating
+    Mutant("edit-extent-unsaturated", "edit.rs",
+           "(start, end, start.saturating_add(inserted))",
+           "(start, end, start + inserted)",
+           ("Strop.Kernel.Edit.extent_spec",)),
+    # the journal writes past the end of a short output
+    Mutant("edit-journal-ignores-out-len", "edit.rs",
+           "while j < batch.len() && j < out.len() {",
+           "while j < batch.len() {",
+           ("Strop.Kernel.Edit.journal_loop_total",)),
+    # the removed bytes are summed without saturating
+    Mutant("edit-result-len-wraps", "edit.rs",
+           "removed = removed.saturating_add(replacement.end.saturating_sub(replacement.start));",
+           "removed = removed + (replacement.end - replacement.start);",
+           ("Strop.Kernel.Edit.result_len_loop_total",)),
+    # the copy writes past the end of a short output
+    Mutant("edit-copy-ignores-out-len", "edit.rs",
+           "while i < last && i < from.len() && w < out.len() {",
+           "while i < last && i < from.len() {",
+           ("Strop.Kernel.Edit.copy_loop_total",)),
+    # the assembly reads one replacement past the batch
+    Mutant("edit-assemble-reads-past-batch", "edit.rs",
+           "let replacement = batch[k];\n        w = copy(base, at, replacement.start, out, w);",
+           "let replacement = batch[k + 1];\n        w = copy(base, at, replacement.start, out, w);",
+           ("Strop.Kernel.Edit.assemble_loop_total",)),
 )
 
 # lake reports `error: <path>.lean:<line>:<col>: <message>`

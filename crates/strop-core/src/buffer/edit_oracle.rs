@@ -81,16 +81,17 @@ fn ropey_applies_a_validated_batch_as_the_kernel_says() {
         buffer.clear_changes();
         buffer.apply_prepared(prepared, false).unwrap();
 
-        let kernel: Vec<edit::Replacement<'_>> = replacements
+        let kernel: Vec<edit::Replacement> = replacements
             .iter()
             .map(|r| edit::Replacement {
                 start: r.range.start.get(),
                 end: r.range.end.get(),
-                text: r.text.as_bytes(),
+                len: r.text.len(),
             })
             .collect();
+        let texts: Vec<u8> = replacements.iter().flat_map(|r| r.text.bytes()).collect();
         let mut want = vec![0; edit::result_len(base.len(), &kernel)];
-        edit::assemble(base.as_bytes(), &kernel, &mut want);
+        edit::assemble(base.as_bytes(), &kernel, &texts, &mut want);
         assert_eq!(
             buffer.text().to_string().as_bytes(),
             &want[..],

@@ -3,6 +3,7 @@ import Kernel.Boundary
 import Kernel.Cache
 import Kernel.Coverage
 import Kernel.EditMap
+import Kernel.Edit
 import Kernel.EditSpan
 import Kernel.Excerpt
 import Kernel.Generation

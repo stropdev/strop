@@ -82,16 +82,20 @@ pub(crate) fn file_diff(
         let window = buffer.text().byte_slice(start..end).to_string();
         // The window's text after its group's edits, each range replaced at
         // once (the proved `strop_kernel::edit::assemble`).
-        let batch: Vec<edit::Replacement<'_>> = edits[group.edits]
+        let batch: Vec<edit::Replacement> = edits[group.edits.clone()]
             .iter()
             .map(|edit| edit::Replacement {
                 start: edit.range.start.get() - start,
                 end: edit.range.end.get() - start,
-                text: edit.text.as_bytes(),
+                len: edit.text.len(),
             })
             .collect();
+        let texts: Vec<u8> = edits[group.edits.clone()]
+            .iter()
+            .flat_map(|edit| edit.text.bytes())
+            .collect();
         let mut assembled = vec![0; edit::result_len(window.len(), &batch)];
-        edit::assemble(window.as_bytes(), &batch, &mut assembled);
+        edit::assemble(window.as_bytes(), &batch, &texts, &mut assembled);
         let added = String::from_utf8_lossy(&assembled).into_owned();
         changed.push(ChangedLines {
             first: group.first,

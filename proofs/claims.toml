@@ -270,6 +270,63 @@ mutants = [
 
 [[claim]]
 crate = "strop-kernel"
+file = "crates/strop-kernel/src/edit.rs"
+function = "assemble"
+lean = "strop_kernel.edit.assemble"
+theorems = [
+  "Strop.Kernel.Edit.assemble_total",
+]
+total = "Strop.Kernel.Edit.assemble_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "edit-copy-ignores-out-len",
+  "edit-assemble-reads-past-batch",
+]
+
+[[claim]]
+crate = "strop-kernel"
+file = "crates/strop-kernel/src/edit.rs"
+function = "extent"
+lean = "strop_kernel.edit.extent"
+theorems = [
+  "Strop.Kernel.Edit.extent_spec",
+]
+total = "Strop.Kernel.Edit.extent_spec"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "edit-extent-unsaturated",
+]
+
+[[claim]]
+crate = "strop-kernel"
+file = "crates/strop-kernel/src/edit.rs"
+function = "journal"
+lean = "strop_kernel.edit.journal"
+theorems = [
+  "Strop.Kernel.Edit.journal_total",
+]
+total = "Strop.Kernel.Edit.journal_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "edit-journal-ignores-out-len",
+]
+
+[[claim]]
+crate = "strop-kernel"
+file = "crates/strop-kernel/src/edit.rs"
+function = "result_len"
+lean = "strop_kernel.edit.result_len"
+theorems = [
+  "Strop.Kernel.Edit.result_len_total",
+]
+total = "Strop.Kernel.Edit.result_len_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = [
+  "edit-result-len-wraps",
+]
+
+[[claim]]
+crate = "strop-kernel"
 file = "crates/strop-kernel/src/editmap.rs"
 function = "keep_disjoint"
 lean = "strop_kernel.editmap.keep_disjoint"
