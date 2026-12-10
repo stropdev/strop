@@ -10,6 +10,7 @@ pub mod hunks;
 pub mod pane;
 pub mod picker;
 pub mod prepared;
+pub mod rows;
 
 pub use pane::{PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
