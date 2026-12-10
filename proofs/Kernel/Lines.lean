@@ -1,4 +1,5 @@
 import Kernel.EditMap
+import Kernel.Roomy
 
 /-!
 # Line geometry across a diff (line-geometry kernel RFC, #287)
@@ -216,16 +217,79 @@ theorem runs_loop_spec (body : Slice lines.Origin) (out : alloc.vec.Vec lines.Re
 number of the hunk passes `usize` and `out` has room for the pushes. -/
 theorem runs_spec (os ns : Usize) (body : Slice lines.Origin) (out : alloc.vec.Vec lines.Region)
     (hos : os.val + body.val.length ≤ Usize.max) (hns : ns.val + body.val.length ≤ Usize.max)
-    (hroom : out.val.length + body.val.length < Usize.max) :
+    (hroom : out.val.length < Usize.max / 8 ∧ body.val.length < Usize.max / 8) :
     lines.runs os ns body out ⦃ r =>
       r.val.map quad = out.val.map quad ++ RunsOf os.val ns.val body.val ⦄ := by
+  obtain ⟨ h1, h2 ⟩ := hroom
+  have hmax := usize_max_ge
+  have hroom : out.val.length + body.val.length < Usize.max := by omega
   unfold lines.runs
+  dsimp only
+  refine roomy_pass _ _ _ _ _ _ ⟨ by simpa using h1, by simpa using h2, by simp; omega ⟩ ?_
   step with runs_loop_spec as ⟨ c, o, ol, n, nl, hc, hcl ⟩
   step with close_spec as ⟨ d, hd, _ ⟩
   rw [hd]
   simp only [List.drop_zero] at hc
   simp only [quad, RunsOf]
   exact hc
+
+/-- `runs`' loop fails on no input given room for its pushes: it keeps what
+`out` holds. -/
+theorem runs_loop_total (body : Slice lines.Origin) (out : alloc.vec.Vec lines.Region)
+    (o ol n nl k : Usize) (hk : k.val ≤ body.val.length)
+    (hroom : out.val.length + (body.val.length - k.val) < Usize.max) :
+    lines.runs_loop body out o ol n nl k ⦃ r =>
+      out.val.map quad <+: r.1.val.map quad ∧ r.1.val.length < Usize.max ⦄ := by
+  unfold lines.runs_loop
+  apply loop.spec_decr_nat
+    (fun s : alloc.vec.Vec lines.Region × Usize × Usize × Usize × Usize × Usize =>
+      body.val.length - s.2.2.2.2.2.val)
+    (fun s => s.2.2.2.2.2.val ≤ body.val.length ∧
+      s.1.val.length + (body.val.length - s.2.2.2.2.2.val) < Usize.max ∧
+      out.val.map quad <+: s.1.val.map quad)
+  · intro ⟨ cur, o1, ol1, n1, nl1, j ⟩ ⟨ hj, hr1, hpre ⟩
+    simp only at hj hr1 hpre
+    unfold lines.runs_loop.body
+    try dsimp only
+    split
+    next hlt =>
+      have hlt' : j.val < body.val.length := by scalar_tac
+      step as ⟨ x, hx ⟩
+      cases x
+      · simp only
+        step with close_spec as ⟨ c, hc, hcl ⟩
+        simp only [lift]
+        step as ⟨ j1, hj1 ⟩
+        refine ⟨ by omega, by omega, ?_, by omega ⟩
+        refine hpre.trans ?_
+        rw [hc]; exact List.prefix_append _ _
+      · simp only [lift]
+        step as ⟨ j1, hj1 ⟩
+        refine ⟨ by omega, by omega, hpre, by omega ⟩
+      · simp only [lift]
+        step as ⟨ j1, hj1 ⟩
+        refine ⟨ by omega, by omega, hpre, by omega ⟩
+    next hge =>
+      simp only [WP.spec_ok]
+      exact ⟨ hpre, by omega ⟩
+  · exact ⟨ hk, hroom, List.prefix_refl _ ⟩
+
+/-- `runs` fails on no input and keeps what `out` holds: a call whose sizes the
+guard refuses (none a real slice has) appends nothing. -/
+theorem runs_total (os ns : Usize) (body : Slice lines.Origin) (out : alloc.vec.Vec lines.Region) :
+    lines.runs os ns body out ⦃ r => out.val.map quad <+: r.val.map quad ⦄ := by
+  have hmax := usize_max_ge
+  unfold lines.runs
+  dsimp only
+  refine roomy_split _ _ _ _ _ _ (fun ⟨ h1, h2, _ ⟩ => ?_) ?_
+  · simp at h1 h2
+    step with runs_loop_total as ⟨ c, o', ol', n', nl', hc, hcl ⟩
+    step with close_spec as ⟨ d, hd, _ ⟩
+    rw [hd]
+    refine hc.trans ?_
+    exact List.prefix_append _ _
+  · simp only [WP.spec_ok]
+    exact List.prefix_refl _
 
 /-! ## A hunk's regions are a diff -/
 

@@ -261,7 +261,8 @@ MUTANTS = (
            "                    new_len: 0,\n                };\n",
            "                run.old_len = run.old_len.saturating_add(1);\n"
            "                run.new_len = run.new_len.saturating_add(1);\n",
-           ("Strop.Kernel.runs_loop_spec", "Strop.Kernel.runs_spec")),
+           ("Strop.Kernel.runs_loop_spec", "Strop.Kernel.runs_spec", "Strop.Kernel.runs_loop_total",
+            "Strop.Kernel.runs_total")),
     # a region's new start is the counter at the end of its run: a pure
     # deletion lands after the hunk's trailing context (the v0.77 `changed_region`)
     Mutant("lines-runs-deletion-at-hunk-end", "lines.rs",
@@ -308,40 +309,94 @@ MUTANTS = (
            "        if line < r.new + r.new_len {\n",
            ("Strop.Kernel.old_line_loop_spec",)),
     Mutant("layout-gap-dropped", "layout.rs",
-           "        at = least(at + len + gap, cells);\n",
-           "        at = least(at + len, cells);\n",
-           ("Strop.Kernel.tile_loop_body_spec",)),
+           "        at = least(at.saturating_add(len).saturating_add(gap), cells);\n",
+           "        at = least(at.saturating_add(len), cells);\n",
+           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tile_loop_total")),
     # T3: every child first gets its minimum
     Mutant("layout-minimum-forgotten", "layout.rs",
-           "            least(minimum(tracks[k], unit, gap) + extra, left)\n",
+           "            least(minimum(tracks[k], unit, gap).saturating_add(extra), left)\n",
            "            least(extra, left)\n",
            # `unit` leaves the loop's signature, so the proofs that call it break too
-           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tile_loop_spec", "Strop.Kernel.tile_spec")),
+           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tile_loop_spec", "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_loop_total", "Strop.Kernel.tile_total")),
     # T1: a span never passes the frame, even when the minimum does not fit
     Mutant("layout-overrun", "layout.rs",
-           "            least(minimum(tracks[k], unit, gap) + extra, left)\n",
-           "            minimum(tracks[k], unit, gap) + extra\n",
-           ("Strop.Kernel.tile_loop_body_spec",)),
+           "            least(minimum(tracks[k], unit, gap).saturating_add(extra), left)\n",
+           "            minimum(tracks[k], unit, gap).saturating_add(extra)\n",
+           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tile_loop_total")),
     # T2: the last child takes what is left, so the frame's last cells are not lost
     Mutant("layout-last-not-remainder", "layout.rs",
            "{\n            left\n        } else {",
            "{\n            least(minimum(tracks[k], unit, gap), left)\n        } else {",
-           ("Strop.Kernel.tile_loop_body_spec",)),
+           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tile_loop_total")),
     # the minimum counts the gaps between neighbours
     Mutant("layout-minimum-no-gaps", "layout.rs",
-           "        tracks * unit + (tracks - 1) * gap\n",
-           "        tracks * unit\n",
-           ("Strop.Kernel.minimum_spec",)),
+           "        times(tracks, unit).saturating_add(times(tracks - 1, gap))\n",
+           "        times(tracks, unit)\n",
+           ("Strop.Kernel.minimum_sat",)),
     # T4: a child's share is by window count: a group of two gets two windows' share
     Mutant("layout-share-unweighted", "layout.rs",
-           "    (tracks * room).checked_div(weight).unwrap_or(0)\n",
+           "    times(tracks, room).checked_div(weight).unwrap_or(0)\n",
            "    room.checked_div(weight).unwrap_or(0)\n",
-           ("Strop.Kernel.share_spec",)),
+           ("Strop.Kernel.share_sat",)),
     # the windows across all children include the first child's
     Mutant("layout-total-skips-first", "layout.rs",
-           "    let mut sum = 0;\n    let mut k = 0;\n",
-           "    let mut sum = 0;\n    let mut k = 1;\n",
-           ("Strop.Kernel.total_spec",)),
+           "    let mut sum = 0usize;\n    let mut k = 0;\n",
+           "    let mut sum = 0usize;\n    let mut k = 1;\n",
+           ("Strop.Kernel.total_sat",)),
+    # #509: every function is total, so one that wraps or indexes unchecked is caught
+    Mutant("layout-minimum-wraps", "layout.rs",
+           "        times(tracks, unit).saturating_add(times(tracks - 1, gap))\n",
+           "        tracks * unit + (tracks - 1) * gap\n",
+           ("Strop.Kernel.minimum_sat",)),
+    Mutant("layout-total-wraps", "layout.rs",
+           "        sum = sum.saturating_add(tracks[k]);\n",
+           "        sum += tracks[k];\n",
+           ("Strop.Kernel.total_loop_sat",)),
+    Mutant("layout-share-wraps", "layout.rs",
+           "    times(tracks, room).checked_div(weight).unwrap_or(0)\n",
+           "    (tracks * room).checked_div(weight).unwrap_or(0)\n",
+           ("Strop.Kernel.share_sat",)),
+    Mutant("layout-tile-wraps", "layout.rs",
+           "        let left = cells.saturating_sub(at);\n",
+           "        let left = cells - at;\n",
+           ("Strop.Kernel.tile_loop_total",)),
+    Mutant("span-shift-wraps", "editmap.rs",
+           "        new_end.saturating_add(end - e)\n",
+           "        new_end + (end - e)\n",
+           ("Strop.Kernel.map_span_total", "Strop.Kernel.map_span_end_before")),
+    Mutant("keep-index-unchecked", "editmap.rs",
+           "    while k < ranges.len() && k < keep.len() {\n        let range = ranges[k];\n        if range.0 >= reach {",
+           "    while k < ranges.len() {\n        let range = ranges[k];\n        if range.0 >= reach {",
+           ("Strop.Kernel.keep_disjoint_loop_total", "Strop.Kernel.keep_disjoint_loop_spec")),
+    Mutant("project-unguarded", "intervals.rs",
+           "    if !crate::roomy(out.len(), ranges.len(), 0) {\n        return;\n    }\n    let mut k = 0;\n    while k < ranges.len() {\n        let range = ranges[k];\n        if range.0 < start {",
+           "    let mut k = 0;\n    while k < ranges.len() {\n        let range = ranges[k];\n        if range.0 < start {",
+           ("Strop.Kernel.project_spec", "Strop.Kernel.project_total")),
+    Mutant("cover-unguarded", "intervals.rs",
+           "    if !crate::roomy(out.len(), coverage.len(), 0) {\n        return;\n    }\n    let mut k = 0;\n    if first >= last {",
+           "    let mut k = 0;\n    if first >= last {",
+           ("Strop.Kernel.cover_spec", "Strop.Kernel.cover_total")),
+    Mutant("uncover-unguarded", "intervals.rs",
+           "    if !crate::roomy(out.len(), coverage.len(), 0) {\n        return;\n    }\n    let mut k = 0;\n    while k < coverage.len() {\n        let interval = coverage[k];\n        let below",
+           "    let mut k = 0;\n    while k < coverage.len() {\n        let interval = coverage[k];\n        let below",
+           ("Strop.Kernel.uncover_spec", "Strop.Kernel.uncover_total")),
+    Mutant("replace-window-unguarded", "intervals.rs",
+           "    if !crate::roomy(out.len(), spans.len(), fresh.len()) {\n        return;\n    }\n",
+           "",
+           ("Strop.Kernel.replace_window_spec", "Strop.Kernel.replace_window_total")),
+    Mutant("clip-unguarded", "intervals.rs",
+           "    if !crate::roomy(out.len(), spans.len(), 0) {\n        return;\n    }\n",
+           "",
+           ("Strop.Kernel.clip_spec", "Strop.Kernel.clip_total")),
+    Mutant("merge-unguarded", "rank.rs",
+           "    if !crate::roomy(out.len(), a.len(), b.len()) {\n        return;\n    }\n",
+           "",
+           ("Strop.Kernel.Rank.merge_spec", "Strop.Kernel.Rank.merge_total")),
+    Mutant("runs-unguarded", "lines.rs",
+           "    if !crate::roomy(out.len(), body.len(), 0) {\n        return;\n    }\n",
+           "",
+           ("Strop.Kernel.runs_spec", "Strop.Kernel.runs_total")),
     # a pane's line window never runs past the document
     Mutant("viewport-window-past-end", "viewport.rs",
            "    (least(top, lines), least(top.saturating_add(height), lines))\n",
@@ -635,7 +690,7 @@ PAIRED = (
     Mutant("span-start-right-affine", "editmap.rs",
            "    let mapped_start = if start <= s {",
            "    let mapped_start = if start < s {",
-           ("Strop.Kernel.map_span_spec",)),
+           ("Strop.Kernel.map_span_spec", "Strop.Kernel.map_span_total")),
     # a range starting exactly where the kept one ends does not overlap it
     Mutant("keep-touching-dropped", "editmap.rs",
            "        if range.0 >= reach {",
@@ -689,7 +744,7 @@ PAIRED = (
     Mutant("cover-drops-merged", "intervals.rs",
            "    out.push((low, high));\n",
            "",
-           ("Strop.Kernel.cover_merge_spec", "Strop.Kernel.cover_spec")),
+           ("Strop.Kernel.cover_merge_spec", "Strop.Kernel.cover_spec", "Strop.Kernel.cover_total")),
     # K2: an interval touching the window merges with it
     Mutant("cover-touching-kept-apart", "intervals.rs",
            "        } else if interval.0 <= last {",
@@ -714,7 +769,7 @@ PAIRED = (
     Mutant("clip-unclamped", "intervals.rs",
            "        let high = least(span.1, last);",
            "        let high = span.1;",
-           ("Strop.Kernel.clip_loop_spec", "Strop.Kernel.clip_spec")),
+           ("Strop.Kernel.clip_loop_spec", "Strop.Kernel.clip_spec", "Strop.Kernel.clip_total")),
     # a region's new start taken at the end of its run, with the model updated
     # to match: the regions stop lining up on both sides, so a hunk is no diff
     Mutant("lines-runs-new-start-at-run-end", "lines.rs",
@@ -742,10 +797,10 @@ PAIRED = (
                        "      True ∧ nb ≤ rn ∧ ro - ob = rn - nb ∧ 0 < rol + rnl ∧"),)),
     # T1 with the model updated to match: an unclamped span passes the frame
     Mutant("layout-overrun-paired", "layout.rs",
-           "            least(minimum(tracks[k], unit, gap) + extra, left)\n",
-           "            minimum(tracks[k], unit, gap) + extra\n",
+           "            least(minimum(tracks[k], unit, gap).saturating_add(extra), left)\n",
+           "            minimum(tracks[k], unit, gap).saturating_add(extra)\n",
            ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tileFrom_in_bounds",
-            "Strop.Kernel.tileFrom_fits"),
+            "Strop.Kernel.tileFrom_fits", "Strop.Kernel.tile_loop_total"),
            lean=(Patch("Kernel/Layout.lean",
                        "      let len := min (minSpec t unit gap + extra) (cells - a)",
                        "      let len := minSpec t unit gap + extra"),
@@ -755,9 +810,10 @@ PAIRED = (
     # T2-T4 with the model updated to match: spans without the divider between
     # them stop covering the frame, so the minimum and the fair share go too
     Mutant("layout-gap-dropped-paired", "layout.rs",
-           "        at = least(at + len + gap, cells);\n",
-           "        at = least(at + len, cells);\n",
-           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tileFrom_fits"),
+           "        at = least(at.saturating_add(len).saturating_add(gap), cells);\n",
+           "        at = least(at.saturating_add(len), cells);\n",
+           ("Strop.Kernel.tile_loop_body_spec", "Strop.Kernel.tileFrom_fits",
+            "Strop.Kernel.tile_loop_total"),
            lean=(Patch("Kernel/Layout.lean",
                        "(a, len) :: tileFrom cells unit gap (min (a + len + gap) cells)",
                        "(a, len) :: tileFrom cells unit gap (min (a + len) cells)"),
@@ -986,11 +1042,16 @@ def breaks(mutant: Mutant, claim: str, deps: set[str]) -> bool:
     return claim in reached or any(not is_bridge(theorem) for theorem in reached)
 
 
-def coverage(mutants: list[Mutant]) -> list[str]:
-    """Print which mutants break each claim; return the claims none breaks."""
+def coverage(mutants: list[Mutant], partial: bool = False) -> list[str]:
+    """Print which mutants break each claim; return the claims none breaks.
+
+    A run of some mutants (`partial`) prints only the claims they break and
+    reports no gap: the record needs each mutant's claims either way."""
     missing = []
     for claim, deps in claim_dependencies().items():
         by = [m.name for m in mutants if breaks(m, claim, deps)]
+        if partial and not by:
+            continue
         print(f"claim: {claim} broken by {', '.join(by) if by else 'NOTHING'}", flush=True)
         if not by:
             missing.append(claim)
@@ -1004,7 +1065,7 @@ def main() -> None:
         raise SystemExit(f"unknown mutant(s): {sorted(selected - {m.name for m in mutants})}")
     # Every claim must be breakable before any mutant runs: a gap is a
     # property nothing calibrates, whatever the mutants then report.
-    missing = [] if selected else coverage(mutants)
+    missing = coverage(mutants, partial=bool(selected))
     # Every mutant runs even after a failure, so one gate run reports them all;
     # verdicts are printed in declaration order whatever order they finish in.
     failed: list[str] = []
