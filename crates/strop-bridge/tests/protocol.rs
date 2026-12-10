@@ -333,3 +333,68 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
         "the end of input has no direction"
     );
 }
+
+fn frame_of(cols: u16, rows: u16, cell: impl Fn() -> Run) -> Frame {
+    Frame {
+        seq: u64::MAX,
+        size: (cols, rows),
+        rows: (0..rows)
+            .map(|y| (y, (0..cols).map(|_| cell()).collect()))
+            .collect(),
+        cursor: Some((u16::MAX, u16::MAX)),
+        cursor_style: CursorStyle {
+            shape: CursorShape::Underline,
+            blinking: true,
+        },
+        focus: Focus {
+            pane: u32::MAX,
+            document: u64::MAX,
+            revision: u64::MAX,
+        },
+        text_input: true,
+    }
+}
+
+/// #436: the arithmetic of `Frame::cap_symbols`, checked at its worst. Every cell is its own
+/// run (nothing merges), carries the widest colours and attributes, and has a four-byte base
+/// character; the grid has the most cells the window accepts, in the shapes that cost the
+/// most (one row per cell, one row, and a square).
+#[test]
+fn a_frame_of_base_characters_fits_in_one_message() {
+    for (cols, rows) in [(1, 65535), (65535, 2), (362, 362)] {
+        let mut frame = frame_of(cols, rows, || {
+            Run(
+                1,
+                "\u{1F600}\u{301}\u{302}".into(),
+                16843267,
+                16843267,
+                16843267,
+                u16::MAX,
+                true,
+            )
+        });
+        frame.cap_symbols(LAST_CAP);
+        let bytes = encode(&Server::Frame(frame)).unwrap().len() - 4;
+        assert!(bytes < MAX_PAYLOAD, "{cols}x{rows}: {bytes} bytes");
+    }
+}
+
+/// #436: a grid of combining-mark-heavy text does not fit as it is, fits with the first marks
+/// kept, and the base character survives every cap.
+#[test]
+fn a_cluster_with_many_marks_is_capped_not_refused() {
+    let zalgo = format!("z{}", "\u{301}".repeat(31));
+    let mut frame = frame_of(512, 256, || Run(1, zalgo.clone(), 1, 2, 3, 0, false));
+    assert_eq!(
+        encode(&Server::Frame(frame.clone())).unwrap_err().kind(),
+        ErrorKind::FileTooLarge
+    );
+    frame.cap_symbols(FIRST_CAP);
+    assert!(encode(&Server::Frame(frame.clone())).is_ok());
+    let symbol = &frame.rows[0].1[0].1;
+    assert_eq!(symbol.chars().count(), FIRST_CAP);
+    assert!(symbol.starts_with('z'));
+    frame.cap_symbols(LAST_CAP);
+    assert_eq!(frame.rows[0].1[0].1, "z");
+    assert_eq!(frame.rows[0].1[0].2, 1, "colours are untouched");
+}
