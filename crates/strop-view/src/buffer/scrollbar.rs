@@ -11,7 +11,6 @@
 //! stable under resize).
 
 use super::PaneView;
-use crate::editor::Editor;
 use crate::style::Tokens;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -31,16 +30,13 @@ pub(super) fn reserved(rect: Rect) -> Rect {
 /// line). A document that fits paints nothing: the gutter already shows
 /// every sign.
 pub(super) fn render(
-    editor: &Editor,
     t: &Tokens,
     output: &mut ratatui::Frame,
     rect: Rect,
-    view: &PaneView,
+    pane: &strop_paint::PanePaint<'_>,
+    view: &PaneView<'_>,
 ) {
-    let Some(doc) = editor.document(view.doc) else {
-        return;
-    };
-    let total = doc.buf.len_lines();
+    let total = pane.lines;
     let track_h = usize::from(rect.height);
     let rows = usize::from(reserved(rect).height);
     if rect.width == 0 || track_h == 0 || total <= rows {
@@ -59,14 +55,14 @@ pub(super) fn render(
     thumb.paint(output, track_x, rect.y, &span, t.scrollbar_thumb(), t.base);
     // The Git overview: only the document whose hunks are live —
     // another pane's document shows the thumb alone.
-    if view.doc == editor.current() {
-        for (line, sign) in editor.sign_lines() {
+    if let Some(signs) = pane.signs {
+        signs.each(&mut |line, sign| {
             let row = line_to_row(line.saturating_sub(1), total, track_h);
             let cell = &mut output.buffer_mut()[(track_x, rect.y + row as u16)];
             cell.set_symbol("▎");
             cell.set_fg(t.git_sign(sign));
             cell.set_bg(t.base);
-        }
+        });
     }
 }
 
@@ -166,4 +162,72 @@ fn line_to_row(line: usize, total: usize, track_h: usize) -> usize {
 
 fn rgb(value: strop_terminal::model::Rgb) -> Color {
     Color::Rgb(value.red, value.green, value.blue)
+}
+
+#[cfg(test)]
+mod value_tests {
+    //! The scrollbar painted from a hand-built pane: no `Editor`.
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::Terminal;
+    use strop_core::id::{DisplayColumn, DocumentId};
+    use strop_paint::hunks::{Sign, SignLines};
+    use strop_paint::{CellRect, PanePaint};
+
+    use super::*;
+    use crate::tokens;
+
+    #[derive(Debug)]
+    struct Signs(Vec<(usize, Sign)>);
+
+    impl SignLines for Signs {
+        fn each(&self, each: &mut dyn FnMut(usize, Sign)) {
+            for (line, sign) in &self.0 {
+                each(*line, *sign);
+            }
+        }
+    }
+
+    fn paint(lines: usize, signs: Option<&Signs>) -> Vec<String> {
+        let doc: DocumentId = strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
+            .try_insert(())
+            .unwrap();
+        let pane = PanePaint {
+            rect: CellRect::new(0, 0, 10, 10),
+            doc,
+            active: true,
+            has_document: true,
+            title: None,
+            lines,
+            signs: signs.map(|signs| signs as &dyn SignLines),
+            terminal: None,
+            terminal_input: false,
+        };
+        let view = PaneView {
+            doc,
+            cursor: 0,
+            view_top: 0,
+            hscroll: DisplayColumn::new(0),
+            overlays: true,
+            terminal: None,
+        };
+        let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
+        terminal
+            .draw(|frame| render(&tokens(), frame, Rect::new(0, 0, 10, 10), &pane, &view))
+            .unwrap();
+        let grid = terminal.backend().buffer();
+        (0..10).map(|y| grid[(9, y)].symbol().to_owned()).collect()
+    }
+
+    #[test]
+    fn a_short_document_paints_nothing() {
+        assert!(paint(5, None).iter().all(|cell| cell == " "));
+    }
+
+    #[test]
+    fn hunk_lines_mark_the_track_over_the_thumb() {
+        let signs = Signs(vec![(50, Sign::Add)]);
+        let column = paint(100, Some(&signs));
+        assert_eq!(column.iter().filter(|cell| *cell == "▎").count(), 1);
+    }
 }

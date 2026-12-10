@@ -34,6 +34,11 @@ pub struct PanePaint<'a> {
     /// Its document exists; a pane over a vanished one paints nothing.
     pub has_document: bool,
     pub title: Option<PaneTitle<'a>>,
+    /// The document's line count (the scrollbar's travel space).
+    pub lines: usize,
+    /// The changed lines of the pane's document, when its hunks are live:
+    /// only the current document's are, another pane shows the thumb alone.
+    pub signs: Option<&'a dyn crate::hunks::SignLines>,
     /// The document's published terminal frame, if it is a terminal: a
     /// terminal pane paints it whole, a text pane takes cell styles from it.
     pub terminal: Option<&'a Arc<strop_terminal::model::Frame>>,

@@ -15,3 +15,11 @@ pub enum Sign {
     /// content row.
     DeleteAfter,
 }
+
+/// A document's changed lines, walked sparsely: one call per signed line,
+/// never a scan of every line. Borrowed from whoever holds the hunks, so a
+/// frame copies nothing.
+pub trait SignLines: std::fmt::Debug {
+    /// Call `each` with every signed one-based line and its sign.
+    fn each(&self, each: &mut dyn FnMut(usize, Sign));
+}
