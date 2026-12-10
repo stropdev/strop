@@ -61,6 +61,7 @@ mod observation;
 mod occurrence;
 #[cfg(test)]
 mod occurrence_tests;
+pub mod paint_view;
 mod panes;
 mod permalink;
 mod picker;
