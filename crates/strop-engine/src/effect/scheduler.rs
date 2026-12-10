@@ -6,7 +6,7 @@ use super::{
     watchdog::{self, Watchdog, PREVIEW_STALLED},
     Class, Delivery, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
 };
-use super::{PickerEvent, SearchJob};
+use super::{PickerEvent, RankJob, SearchJob};
 use std::collections::HashMap;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -150,6 +150,11 @@ impl<X: Send + 'static> Scheduler<X> {
                         search,
                         Outcome::failed(FailureKind::Protocol, message),
                     ),
+                    Job::Rank(rank) => self.end_rank(
+                        ticket.id,
+                        rank,
+                        Outcome::failed(FailureKind::Protocol, message),
+                    ),
                     Job::Fs(_) => {
                         self.end_with(ticket.id, Outcome::failed(FailureKind::Protocol, message))
                     }
@@ -159,6 +164,10 @@ impl<X: Send + 'static> Scheduler<X> {
         }
         match job {
             Job::Search(search) => self.stream(ticket, search),
+            Job::Rank(rank) => {
+                self.rank(ticket, rank);
+                Launched::default()
+            }
             Job::Fs(fs) => {
                 self.run(ticket, Job::Fs(fs));
                 Launched::default()
@@ -195,6 +204,37 @@ impl<X: Send + 'static> Scheduler<X> {
             }
         }
         Launched { inventory }
+    }
+
+    /// Hand a ranking pass to its picker's actor; a pass that cannot be
+    /// handed over ends like one that ran: with its `Completed`.
+    fn rank(&mut self, ticket: Ticket, rank: RankJob) {
+        let Some(filter) = rank.take() else {
+            return;
+        };
+        let legacy = strop_core::worker::Ticket {
+            request: ticket.id,
+            key: rank.key.clone(),
+        };
+        if let Err(error) = self.port.rank_submit(rank.key.picker, legacy, filter) {
+            let failed = Outcome::failed(FailureKind::Disconnected, error.to_string());
+            self.end_rank(ticket.id, &rank, failed);
+        }
+    }
+
+    fn end_rank(&self, id: TicketId, rank: &RankJob, outcome: Outcome<strop_picker::Ranking>) {
+        let update = strop_picker::RankingEvent::Completed(strop_core::worker::Completion {
+            ticket: strop_core::worker::Ticket {
+                request: id,
+                key: rank.key.clone(),
+            },
+            outcome,
+        });
+        let event = super::RankEvent {
+            picker: rank.key.picker,
+            update,
+        };
+        strop_core::shutdown::send_or_shutdown(&self.tx, Delivery::Rank(event));
     }
 
     /// A stream that could not start ends like one that did: with its
