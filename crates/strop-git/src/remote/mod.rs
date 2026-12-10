@@ -299,7 +299,7 @@ fn head_branch_from_run(run: &GitRun) -> Result<Option<String>, RemoteGitError> 
 /// unborn repository passes `None` and HEAD is not asked). Absent from
 /// HEAD's tree / absent from the index are honest `None`s.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileContents {
+pub(crate) struct FileContents {
     pub head: Option<Vec<u8>>,
     pub index: Option<Vec<u8>>,
 }
@@ -322,12 +322,16 @@ pub fn gutter(
     let head = contents
         .head
         .as_deref()
-        .map(|bytes| std::str::from_utf8(bytes).map_err(|_| RemoteGitError::Utf8("HEAD blob")))
+        .map(|bytes| {
+            std::str::from_utf8(bytes).map_err(|_source| RemoteGitError::Utf8("HEAD blob"))
+        })
         .transpose()?;
     let index = contents
         .index
         .as_deref()
-        .map(|bytes| std::str::from_utf8(bytes).map_err(|_| RemoteGitError::Utf8("index blob")))
+        .map(|bytes| {
+            std::str::from_utf8(bytes).map_err(|_source| RemoteGitError::Utf8("index blob"))
+        })
         .transpose()?;
     gutter_from_contents(head, index, text, rel)
         .map_err(|error| RemoteGitError::Exec(error.to_string()))
@@ -337,7 +341,7 @@ pub fn gutter(
 /// checks (`ls-tree`/`ls-files`, `-z`, literal pathspec) followed by
 /// `cat-file` on the recorded oid — never a `:path` spelling whose
 /// absence would need stderr matching to interpret.
-pub fn file_contents(
+pub(crate) fn file_contents(
     endpoint: &RemoteEndpoint,
     workdir: &Path,
     head_sha: Option<&str>,

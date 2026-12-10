@@ -30,18 +30,18 @@ enum Atoms {
 
 impl ContentPlan {
     /// The provider pattern (`rg -e`). `-F` only for simple literals.
-    pub fn provider_pattern(&self) -> &str {
+    pub(crate) fn provider_pattern(&self) -> &str {
         &self.provider
     }
 
-    pub fn is_literal(&self) -> bool {
+    pub(crate) fn is_literal(&self) -> bool {
         matches!(self.atoms, Atoms::Simple(_)) && matches!(self.expr, ContentExpr::Literal(_))
     }
 
     /// Smart-case exact admission is per atom. A Boolean provider union must
     /// not become case-sensitive merely because one sibling has uppercase:
     /// folding the prefilter is sound because exact admission remains per atom.
-    pub fn provider_case(&self) -> CaseMode {
+    pub(crate) fn provider_case(&self) -> CaseMode {
         if matches!(self.atoms, Atoms::Boolean(_)) && self.case == CaseMode::Smart {
             CaseMode::Ignore
         } else {
@@ -164,7 +164,7 @@ impl ContentPlan {
     }
 
     /// Exact admission of one line with its path and line number.
-    pub fn admits(&self, row: &RowFacts<'_>, evidence: &Evidence<'_>) -> bool {
+    pub(crate) fn admits(&self, row: &RowFacts<'_>, evidence: &Evidence<'_>) -> bool {
         let matches = match &self.atoms {
             Atoms::Simple(regex) => regex.is_match(row.text),
             Atoms::Boolean(_) => true, // The admission tree already tests the atoms.
@@ -178,17 +178,17 @@ impl ContentPlan {
 
     /// Whether building the syntax-fallback symbol index pays off for
     /// this query — only `kind:` atoms consult it (0063 §2).
-    pub fn needs_symbols(&self) -> bool {
+    pub(crate) fn needs_symbols(&self) -> bool {
         self.admission.as_ref().is_some_and(Admission::uses_kind)
     }
 
     /// Whether discovering project boundaries pays off for this query —
     /// only `repo:` atoms consult the catalog (0063 §2).
-    pub fn needs_catalog(&self) -> bool {
+    pub(crate) fn needs_catalog(&self) -> bool {
         self.admission.as_ref().is_some_and(Admission::uses_repo)
     }
 
-    pub fn compile_expression(
+    pub(crate) fn compile_expression(
         expr: &ContentExpr,
         case: CaseMode,
     ) -> Result<regex::Regex, QueryDiagnostic> {

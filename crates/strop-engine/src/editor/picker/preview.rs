@@ -284,7 +284,7 @@ impl Editor {
             return none;
         };
         let target = crate::files::FileTarget::from_location(location)
-            .map_err(|_| "invalid source identity")?;
+            .map_err(|_invalid| "invalid source identity")?;
         let (rope, document, path) = match source {
             PreviewSource::Buffer(id) => {
                 let Some(doc) = self.docs.get(*id) else {

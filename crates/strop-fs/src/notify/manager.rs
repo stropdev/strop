@@ -159,7 +159,7 @@ impl NotifyManager {
     /// unknown ids are typed refusals; a live retire closes the instance
     /// and drops its pending queue immediately — no late event can be
     /// published for it afterwards.
-    pub fn unsubscribe(&mut self, subscription: Subscription) -> Result<(), NotifyError> {
+    pub(crate) fn unsubscribe(&mut self, subscription: Subscription) -> Result<(), NotifyError> {
         let Some(state) = self.subs.get(&subscription.id) else {
             return Err(NotifyError::UnknownSubscription {
                 id: subscription.id,

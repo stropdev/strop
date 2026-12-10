@@ -115,7 +115,11 @@ impl<'a> GitExec<'a> {
     /// against the repository's own config ([`guarded`]). No argument is
     /// executable shell text, even with control bytes: the remote line
     /// quotes every word.
-    pub fn run(&self, argv: &[OsString], cancel: &CancelToken) -> Result<GitRun, GitExecError> {
+    pub(crate) fn run(
+        &self,
+        argv: &[OsString],
+        cancel: &CancelToken,
+    ) -> Result<GitRun, GitExecError> {
         self.run_guarded(&guarded(argv, Hooks::Off), DEADLINE, cancel)
     }
 
@@ -150,7 +154,7 @@ impl<'a> GitExec<'a> {
     /// complete stdout record stream, returning those bytes. Nonzero
     /// exits and truncated output are typed errors carrying git's own
     /// stderr — the shared shape every memory query wants.
-    pub fn run_records(
+    pub(crate) fn run_records(
         &self,
         op: &str,
         argv: &[OsString],
@@ -180,7 +184,7 @@ impl<'a> GitExec<'a> {
     /// commit-graph lives on this machine); a remote run is captured and
     /// handed over whole. Nonzero exits are typed errors with git's
     /// stderr, as in [`Self::run_records`].
-    pub fn stream_records(
+    pub(crate) fn stream_records(
         &self,
         op: &str,
         argv: &[OsString],

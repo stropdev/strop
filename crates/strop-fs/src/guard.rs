@@ -145,7 +145,7 @@ pub(crate) struct Parent {
     pub identity: ObjectId,
 }
 impl Parent {
-    pub fn open(path: &Path) -> Result<Self, FsFailure> {
+    pub(crate) fn open(path: &Path) -> Result<Self, FsFailure> {
         use rustix::fs::{Mode, OFlags};
         let file = rustix::fs::open(
             path,
@@ -175,7 +175,7 @@ impl Parent {
         parent.revalidate()?;
         Ok(parent)
     }
-    pub fn revalidate(&self) -> Result<(), FsFailure> {
+    pub(crate) fn revalidate(&self) -> Result<(), FsFailure> {
         let current =
             observation::metadata(&std::fs::symlink_metadata(&self.path).map_err(io_failure)?);
         if current.kind != EntryKind::Directory || current.identity != Some(self.identity) {
@@ -186,7 +186,7 @@ impl Parent {
         }
         Ok(())
     }
-    pub fn exact_existing_name(&self, name: &std::ffi::OsStr) -> Result<(), FsFailure> {
+    pub(crate) fn exact_existing_name(&self, name: &std::ffi::OsStr) -> Result<(), FsFailure> {
         for entry in std::fs::read_dir(&self.path).map_err(io_failure)? {
             if entry.map_err(io_failure)?.file_name() == name {
                 return Ok(());
@@ -207,7 +207,7 @@ pub(crate) struct NameLock {
     identity: ObjectId,
 }
 impl NameLock {
-    pub fn acquire(parent: &Parent, name: &std::ffi::OsStr) -> Result<Self, FsFailure> {
+    pub(crate) fn acquire(parent: &Parent, name: &std::ffi::OsStr) -> Result<Self, FsFailure> {
         let digest = Sha256::digest(name.as_encoded_bytes());
         let mut lock_name = String::from(".strop-lock-");
         use std::fmt::Write as _;
@@ -237,7 +237,7 @@ impl NameLock {
     /// never shared. Only a crash leaves a lock file behind; removing the
     /// folder prunes those. Closing alone is insufficient to end ownership:
     /// a concurrent fork may hold the same open-file description until exec.
-    pub fn release(self) -> Result<(), FsFailure> {
+    pub(crate) fn release(self) -> Result<(), FsFailure> {
         let unlinked = match self.revalidate() {
             Ok(()) => {
                 rustix::fs::unlinkat(&self.directory, &*self.name, rustix::fs::AtFlags::empty())
@@ -249,7 +249,7 @@ impl NameLock {
             .map_err(|error| io_failure(error.into()))?;
         unlinked
     }
-    pub fn revalidate(&self) -> Result<(), FsFailure> {
+    pub(crate) fn revalidate(&self) -> Result<(), FsFailure> {
         let current = observation::metadata(
             &std::fs::symlink_metadata(self.parent.join(&self.name)).map_err(io_failure)?,
         );

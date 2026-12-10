@@ -101,7 +101,7 @@ fn effective_host_via(
 /// Pull the effective `hostname` value out of `ssh -G` output. First
 /// usable line wins; the value must still be hostname-shaped, so a
 /// corrupt line cannot smuggle text into a URL.
-pub fn parse_effective_hostname(output: &str) -> Option<String> {
+pub(crate) fn parse_effective_hostname(output: &str) -> Option<String> {
     output.lines().find_map(|line| {
         let mut parts = line.split_whitespace();
         match (parts.next(), parts.next()) {

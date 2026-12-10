@@ -140,19 +140,19 @@ impl Admission {
     }
 
     /// Whether the row is kept.
-    pub fn admits(&self, row: &RowFacts<'_>, evidence: &Evidence<'_>) -> bool {
+    pub(crate) fn admits(&self, row: &RowFacts<'_>, evidence: &Evidence<'_>) -> bool {
         self.root.decide(row, evidence) != Decision::No
     }
 
     /// Whether `kind:` is judged here — the signal to build the
     /// syntax-fallback index for lines (0063 §2).
-    pub fn uses_kind(&self) -> bool {
+    pub(crate) fn uses_kind(&self) -> bool {
         self.root.uses(&|test| matches!(test, Test::Kind(_)))
     }
 
     /// Whether `repo:` is judged here — the signal to discover the
     /// scope's project boundaries first (0093 §4.3).
-    pub fn uses_repo(&self) -> bool {
+    pub(crate) fn uses_repo(&self) -> bool {
         self.root.uses(&|test| matches!(test, Test::Repo(_)))
     }
 

@@ -89,7 +89,7 @@ pub(crate) fn parse_line(text: &str) -> Result<LineIndex, LocationError> {
     }
     let line = text
         .parse::<usize>()
-        .map_err(|_| LocationError::InvalidLine)?;
+        .map_err(|_source| LocationError::InvalidLine)?;
     line.checked_sub(1)
         .map(LineIndex::new)
         .ok_or(LocationError::InvalidLine)
@@ -108,7 +108,8 @@ fn suffix(value: &OsStr) -> Result<Option<(PathBuf, LineIndex)>, LocationError> 
     if colon == 0 {
         return Err(LocationError::MissingPath);
     }
-    let line = parse_line(std::str::from_utf8(digits).map_err(|_| LocationError::InvalidLine)?)?;
+    let line =
+        parse_line(std::str::from_utf8(digits).map_err(|_source| LocationError::InvalidLine)?)?;
     Ok(Some((
         PathBuf::from(OsStr::from_bytes(&bytes[..colon])),
         line,
