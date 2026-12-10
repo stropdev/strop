@@ -10,11 +10,11 @@ use strop_core::worker::CancelToken;
 use strop_remote::exec::ExecHost;
 use strop_workspace::RemoteEndpoint;
 
-use crate::diff::FileDiff;
 use crate::exec::{GitExec, GitExecError, GitRun};
 use crate::repo::{gutter_from_contents, hunks_from_buffers};
-use crate::target::RepoTarget;
-use crate::{GitContext, Hunk};
+use strop_git::FileDiff;
+use strop_git::RepoTarget;
+use strop_git::{GitContext, Hunk};
 
 /// The endpoint's host is the only SSH Git execution route. The
 /// endpoint check prevents a workspace alias from retargeting the cwd.

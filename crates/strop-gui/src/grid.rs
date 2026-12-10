@@ -1,4 +1,4 @@
-use strop_bridge::{Client, CursorStyle, Focus, Frame, Run};
+use strop_bridge::{Client, CursorStyle, Facts, Focus, Frame, Run};
 
 #[derive(Clone, Copy)]
 pub struct Geometry {
@@ -29,6 +29,8 @@ pub struct Grid {
     pub cursor: Option<((u16, u16), CursorStyle)>,
     pub focus: Option<Focus>,
     pub text_input: bool,
+    /// The last facts the editor sent; a frame carries them only when they changed.
+    pub facts: Facts,
 }
 impl Grid {
     /// The cells the glyph under (x, y) covers: 2 for a wide glyph, else 1 (#437), so a block
@@ -77,6 +79,9 @@ impl Grid {
         self.cursor = frame.cursor.map(|pos| (pos, frame.cursor_style));
         self.focus = Some(frame.focus);
         self.text_input = frame.text_input;
+        if let Some(facts) = frame.facts {
+            self.facts = facts;
+        }
         Ok(Client::FrameAck { seq: self.seq })
     }
 }

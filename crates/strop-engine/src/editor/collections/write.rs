@@ -12,6 +12,7 @@
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
+use crate::editor::transact::{Change, Committed, Origin, Travel};
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
 
@@ -271,16 +272,11 @@ impl Editor {
             collection.recheck = true;
             for source in sources {
                 self.collection_writing(document, true);
-                let moved = {
-                    let mut source = self.doc_mut(source);
-                    if undo {
-                        source.buf.undo()
-                    } else {
-                        source.buf.redo()
-                    }
-                };
+                let base = self.doc(source).buf.revision();
+                let travel = if undo { Travel::Undo } else { Travel::Redo };
+                let moved = self.transact(source, base, Change::Travel(travel), Origin::History);
                 self.collection_writing(document, false);
-                if !matches!(moved, Ok(Some(_))) {
+                if !matches!(moved, Ok(Committed { moved: Some(_), .. })) {
                     self.collection_write_failed(document, "a source's history had moved on");
                     return;
                 }

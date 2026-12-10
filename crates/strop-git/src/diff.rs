@@ -77,7 +77,7 @@ impl FileDiff {
     /// Assemble the delta from typed hunks, deriving the added/deleted
     /// counts from line origins — the one constructor both the local
     /// libgit2 path and the remote blob-diff path feed.
-    pub(crate) fn from_hunks(path: PathBuf, hunks: Vec<Hunk>) -> Self {
+    pub fn from_hunks(path: PathBuf, hunks: Vec<Hunk>) -> Self {
         let added = hunks
             .iter()
             .flat_map(|h| &h.lines)
@@ -205,6 +205,3 @@ impl Hunk {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

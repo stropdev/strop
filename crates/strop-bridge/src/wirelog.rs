@@ -104,7 +104,8 @@ impl Describe for Server {
             Server::Frame(frame) => with(
                 "Frame",
                 json!({ "seq": frame.seq, "size": [frame.size.0, frame.size.1],
-                        "rows": frame.rows.len() }),
+                        "rows": frame.rows.len(),
+                        "facts": frame.facts.is_some() }),
             ),
             Server::SetClipboard { text } => with("SetClipboard", json!({ "bytes": text.len() })),
             Server::ClipboardRead { id } => with("ClipboardRead", json!({ "id": id })),

@@ -27,7 +27,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use strop_core::worker::Failure;
-use strop_git::{BlobId, GitError, Gutter, IndexStamp, Repo};
+use strop_git::GitError;
+use strop_git_io::{BlobId, Gutter, IndexStamp, Repo};
 
 use super::{git_failure, repo_or_unavailable};
 use crate::editor::cache::{Cache, Key};
@@ -91,7 +92,7 @@ impl Texts {
 
 /// The kept index reads and blob texts.
 struct Tables {
-    indexes: Cache<strop_git::IndexSnapshot>,
+    indexes: Cache<strop_git_io::IndexSnapshot>,
     /// Index files read, not served from the cache.
     index_reads: usize,
     texts: Texts,

@@ -21,7 +21,7 @@ use strop_core::process::{
 use strop_core::worker::CancelToken;
 use strop_remote::exec::ExecHost;
 
-use crate::target::RepoTarget;
+use strop_git::RepoTarget;
 
 /// One bounded `git` run's native bytes.
 #[derive(Debug, Clone)]
