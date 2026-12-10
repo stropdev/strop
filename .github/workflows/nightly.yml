@@ -56,6 +56,31 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
+  # The whole kernel proofs gate, mutant calibration included (#507): every
+  # stage of proofs/gate.sh in tauten's public toolchain image. Pull requests
+  # run it without the mutants (ci.yml, `proofs`); release qualification runs
+  # it locally before a tag.
+  proofs:
+    runs-on: ubuntu-latest
+    # Measured per mutant: one Charon/Aeneas run plus a scratch `lake build`.
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space for the image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune --all --force
+      - name: The whole proofs gate
+        env:
+          PROOF_MUTANT_JOBS: "2"
+        run: |
+          start=$(date +%s)
+          docker pull "$(sh .github/scripts/proofs-ci.sh --image)"
+          sh .github/scripts/proofs-ci.sh --mutants
+          echo "whole gate: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The differential's offset sweep (#681) runs a sample in pull requests;
   # here it runs every position of every text (about 25k cases).
   differential-sweep:
@@ -77,7 +102,7 @@ jobs:
         run: .github/scripts/ci-lane.sh strop-ci-env "$HOME/ci-cache/differential" differential
 
   report:
-    needs: [model, deny, windows-gui, differential-sweep]
+    needs: [model, deny, windows-gui, differential-sweep, proofs]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -92,18 +117,19 @@ jobs:
           DENY: ${{ needs.deny.result }}
           GUI: ${{ needs.windows-gui.result }}
           SWEEP: ${{ needs.differential-sweep.result }}
+          PROOFS: ${{ needs.proofs.result }}
         run: |
           title="Nightly CI is red"
           open=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ "$MODEL" = success ] && [ "$DENY" = success ] && [ "$GUI" = success ] && [ "$SWEEP" = success ]; then
+          if [ "$MODEL" = success ] && [ "$DENY" = success ] && [ "$GUI" = success ] && [ "$SWEEP" = success ] && [ "$PROOFS" = success ]; then
               if [ -n "$open" ]; then
                   gh issue close "$open" --repo "$REPO" --comment "Green again: $RUN"
               fi
               exit 0
           fi
-          body="model: $MODEL, deny: $DENY, windows-gui: $GUI, differential-sweep: $SWEEP. Run: $RUN"
+          body="model: $MODEL, deny: $DENY, windows-gui: $GUI, differential-sweep: $SWEEP, proofs: $PROOFS. Run: $RUN"
           if [ -n "$open" ]; then
               gh issue comment "$open" --repo "$REPO" --body "Still red. $body"
           else
-              gh issue create --repo "$REPO" --title "$title" --body "The nightly lanes (the TLC model with its mutants and the trace validator's mutant rebuilds, cargo-deny, and the Windows GUI crate) failed. $body"
+              gh issue create --repo "$REPO" --title "$title" --body "The nightly lanes (the TLC model with its mutants and the trace validator's mutant rebuilds, cargo-deny, the Windows GUI crate, and the kernel proofs gate with its mutants) failed. $body"
           fi

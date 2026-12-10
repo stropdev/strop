@@ -214,3 +214,69 @@ fn a_cancelled_search_is_an_error_never_a_partial_answer() {
     }
     assert_eq!(forward(&buf, 0, &query), Ok(want));
 }
+
+fn compile(pat: &str) -> CompiledQuery {
+    CompiledQuery::compile(pat, false).unwrap()
+}
+
+#[test]
+fn forward_skips_a_match_that_overlaps_an_earlier_one() {
+    // vim scans the line from its start a match at a time (`cpo` has `c`)
+    let buf = Buffer::from_text("abab");
+    assert_eq!(forward(&buf, 1, &compile("\\w\\+")).unwrap(), None);
+    let buf = Buffer::from_text("aaa\n");
+    assert_eq!(forward(&buf, 1, &compile("aa")).unwrap(), None);
+    // the next match after the one holding the cursor is still found
+    let buf = Buffer::from_text("aaaa aa\n");
+    let hit = forward(&buf, 1, &compile("aa")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 4));
+    // a match running past the line end does not carry the scan along
+    let buf = Buffer::from_text("a\nb\nab\n");
+    let hit = forward(&buf, 1, &compile("b\\|a\\nb")).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 3));
+}
+
+#[test]
+fn forward_finds_no_match_on_the_line_after_a_final_line_break() {
+    let buf = Buffer::from_text("ab\n\nab\n");
+    let query = compile("^$");
+    assert_eq!(forward(&buf, 4, &query).unwrap(), None);
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (3, 3));
+    // a buffer with no final line break ends its last line at the end
+    let buf = Buffer::from_text("ab");
+    let query = compile("\\>");
+    let hit = forward(&buf, 0, &query).unwrap().unwrap();
+    assert_eq!((hit.start.get(), hit.end.get()), (2, 2));
+    assert_eq!(
+        forward(&buf, 1, &query).unwrap().map(|m| m.start.get()),
+        Some(2)
+    );
+    let empty = Buffer::from_text("");
+    assert_eq!(
+        forward(&empty, 0, &compile("^"))
+            .unwrap()
+            .map(|m| m.start.get()),
+        Some(0)
+    );
+}
+
+#[test]
+fn forward_at_the_buffer_end() {
+    let at = |text: &str, from: usize, pat: &str| {
+        forward(&Buffer::from_text(text), from, &compile(pat))
+            .unwrap()
+            .map(|m| (m.start.get(), m.end.get()))
+    };
+    // a match ending exactly at the end
+    assert_eq!(at("xab", 1, "ab"), Some((1, 3)));
+    assert_eq!(at("xab", 2, "ab"), None);
+    // a cursor at `len`
+    assert_eq!(at("ab", 2, "b"), None);
+    assert_eq!(at("ab", 2, "$"), Some((2, 2)));
+    // an empty match at the end, and empty matches stepping along
+    assert_eq!(at("abc", 1, "x*"), Some((1, 1)));
+    // on the last line nothing is left after a match that reaches the end
+    assert_eq!(at("ab", 1, "ab\\|$"), None);
+    assert_eq!(at("a\nab", 3, "ab\\|$"), None);
+}

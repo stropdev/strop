@@ -531,6 +531,10 @@ impl Port for LocalPort {
                 Reply::preview(read_resource_preview(&location, &self.client, token))
             }
             Job::Search(_) => Outcome::failed(FailureKind::Unavailable, "a search streams"),
+            Job::Rank(_) => Outcome::failed(
+                FailureKind::Unavailable,
+                "a ranking pass is an actor message",
+            ),
         }
     }
 }
