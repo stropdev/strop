@@ -146,9 +146,6 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `FrontendNotice(String)` | `editor/events.rs:52`; sent at `ui_stdio/mod.rs:104-109` | `Request::Notice` | #498 |
 | A reader thread holds an `EventSender` that accepts any `AppEvent` | `terminal/reader.rs:20,66`; `ui_stdio/transport.rs:50` | `RequestSender` | #498 |
 | `FrontendEffect` plus polled `cursor_style`, `mouse_capture`, `should_quit` | `editor/frontend.rs:8-13`; `terminal.rs:82,93,101,133,177`; `ui_stdio/mod.rs:36,52,64,126` | `HostOutputs` | #526 |
-| Four loops that each build two channels and call `connect_events` | `terminal.rs:84-92`, `ui_stdio/mod.rs:27-30`, `headless/driver.rs:181-186`, `bench.rs:162-167` | `Session::start` | #479 |
-| `Driver`, `Turn`, `Delivery` in the engine | `editor/frontend.rs:52-205` | `Session` | #479 |
-| The renderer records the `Frame` action and checks the cells; replay calls it through `FrameDraw` | `render/frame_capture.rs:86-137`; `editor/mod.rs:156,352`; `editor/trace/drive.rs:108-121` | `Session::frame`; the hook is deleted | #480 |
 | The renderer reads `Editor` | `crates/strop/src/render/` | `paint(&View, ..)` | #478, #502 |
 | The clipboard read is a trait object the presentation installs; its reply bypasses the event queue | `ui_stdio/mod.rs:25-26`, `ui_stdio/clipboard.rs` | `Job::Clipboard`, `read_clipboard`, `Request::ClipboardReply` | #499 |
 | Input closing makes the editor quit | `editor/frontend.rs:86-89` | `Step::InputClosed`; the driver decides | #479, then #405 |

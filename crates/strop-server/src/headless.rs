@@ -10,37 +10,6 @@ pub(crate) mod directives;
 mod driver;
 pub use driver::run_script;
 
-use ratatui::backend::TestBackend;
-use ratatui::Terminal;
-
-use crate::editor::Editor;
-
-pub fn render_frame(
-    editor: &mut Editor,
-    cols: u16,
-    rows: u16,
-    record_action: bool,
-) -> std::io::Result<Terminal<TestBackend>> {
-    let mut terminal = Terminal::new(TestBackend::new(cols, rows))?;
-    let mut painter = strop_view::Painter::new();
-    terminal
-        .draw(|frame| crate::frame_capture::draw(editor, &mut painter, frame, record_action))?;
-    editor.tape().healthy()?;
-    Ok(terminal)
-}
-
-/// The injected frame renderer (0046): cell-grid production is the
-/// binary's; the engine's replay consumes recorded frames through this.
-pub fn frame_draw(
-    editor: &mut Editor,
-    cols: u16,
-    rows: u16,
-    record_action: bool,
-) -> std::io::Result<()> {
-    render_frame(editor, cols, rows, record_action)?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod diff_surface_tests {
     use strop_git::{DiffLine, Hunk, LineOrigin};

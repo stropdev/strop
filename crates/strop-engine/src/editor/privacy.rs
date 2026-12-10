@@ -22,7 +22,7 @@ use super::{DocumentSource, Editor};
 /// The host-effect families whose records cross a capture or
 /// persistence boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffectFamily {
+pub(crate) enum EffectFamily {
     /// System clipboard reads/writes.
     Clipboard,
     /// Process launch: shell/pipe commands, language servers.
@@ -36,7 +36,7 @@ pub enum EffectFamily {
 }
 
 impl EffectFamily {
-    pub const ALL: [EffectFamily; 5] = [
+    pub(crate) const ALL: [EffectFamily; 5] = [
         EffectFamily::Clipboard,
         EffectFamily::Process,
         EffectFamily::Mutation,
@@ -44,7 +44,7 @@ impl EffectFamily {
         EffectFamily::Observation,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             EffectFamily::Clipboard => "clipboard",
             EffectFamily::Process => "process",
@@ -57,13 +57,13 @@ impl EffectFamily {
 
 /// Where an effect lands: the local host or an SSH endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffectTarget {
+pub(crate) enum EffectTarget {
     Local,
     Ssh,
 }
 
 impl EffectTarget {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             EffectTarget::Local => "local",
             EffectTarget::Ssh => "ssh",
@@ -73,7 +73,7 @@ impl EffectTarget {
 
 /// The explicit grants a classification consults. Defaults withhold.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct EffectPolicy {
+pub(crate) struct EffectPolicy {
     /// `--log-content`: full diagnostic/forensic content capture.
     pub content: ContentPolicy,
     /// `--log-terminal-content` (0055): terminal output stays private
@@ -85,7 +85,7 @@ pub struct EffectPolicy {
 
 /// One family's classification under a policy at a target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EffectClass {
+pub(crate) struct EffectClass {
     /// What records may retain. `Metadata` names the effect and its
     /// sizes/outcomes without content; it never fabricates an empty
     /// equivalent view.
@@ -97,7 +97,11 @@ pub struct EffectClass {
 /// The one capture decision table. Capture policy is uniform across
 /// targets today — the target-aware half is persistence admission
 /// below — and tests pin that uniformity rather than assume it.
-pub fn classify(policy: &EffectPolicy, family: EffectFamily, target: EffectTarget) -> EffectClass {
+pub(crate) fn classify(
+    policy: &EffectPolicy,
+    family: EffectFamily,
+    target: EffectTarget,
+) -> EffectClass {
     let _ = target;
     match family {
         EffectFamily::Clipboard => EffectClass {
@@ -127,7 +131,7 @@ pub fn classify(policy: &EffectPolicy, family: EffectFamily, target: EffectTarge
 /// Local drafts persist under the automatic policy; remote drafts need
 /// explicit session consent.
 /// A refusal loses the draft honestly (memory-only), never quietly.
-pub fn persistence_admitted(policy: &EffectPolicy, target: EffectTarget) -> bool {
+pub(crate) fn persistence_admitted(policy: &EffectPolicy, target: EffectTarget) -> bool {
     match target {
         EffectTarget::Local => true,
         EffectTarget::Ssh => policy.remote_consent,
@@ -135,7 +139,7 @@ pub fn persistence_admitted(policy: &EffectPolicy, target: EffectTarget) -> bool
 }
 
 /// The current document's effect target, from its typed source.
-pub fn target_of(source: &DocumentSource) -> EffectTarget {
+pub(crate) fn target_of(source: &DocumentSource) -> EffectTarget {
     match source {
         DocumentSource::Remote(_) => EffectTarget::Ssh,
         DocumentSource::Terminal(terminal) => match &terminal.launch.filesystem {

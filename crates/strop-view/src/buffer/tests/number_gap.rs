@@ -1,7 +1,7 @@
 //! 0105: two blank cells between a line number and its text, one rule
 //! for every numbered gutter, and the caret on the text column.
 use super::*;
-use strop_engine::editor::prepare::{number_gutter, NUMBER_GAP};
+use strop_paint::geometry::{number_gutter, NUMBER_GAP};
 
 #[test]
 fn a_number_gutter_is_sign_digits_and_the_gap() {

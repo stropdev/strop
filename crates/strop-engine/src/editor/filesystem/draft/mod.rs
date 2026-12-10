@@ -11,9 +11,9 @@ use super::*;
 use imbl::{OrdMap, Vector};
 use std::sync::Arc;
 use strop_workspace::{DirectorySnapshot, Observation};
-pub const ROW_LIMIT: usize = strop_fs::batch::STEP_LIMIT;
+pub(crate) const ROW_LIMIT: usize = strop_fs::batch::STEP_LIMIT;
 const TEXT_LIMIT: usize = 1024 * 1024;
-pub const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
+pub(crate) const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileReference {
@@ -233,7 +233,7 @@ impl Draft {
     pub fn error(&self) -> Option<&str> {
         self.geometry.error.as_deref()
     }
-    pub fn row_id(&self, line: usize) -> Option<u64> {
+    pub(crate) fn row_id(&self, line: usize) -> Option<u64> {
         self.geometry.rows.get(line).map(|row| row.id)
     }
     pub fn editable(&self) -> bool {

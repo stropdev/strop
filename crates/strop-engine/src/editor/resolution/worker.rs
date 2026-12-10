@@ -25,7 +25,7 @@ pub(super) struct ResolutionWorker {
     sender: mpsc::Sender<Box<Work>>,
 }
 impl ResolutionWorker {
-    pub fn start(events: mpsc::Sender<ResolutionEvent>) -> std::io::Result<Self> {
+    pub(crate) fn start(events: mpsc::Sender<ResolutionEvent>) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel::<Box<Work>>();
         std::thread::Builder::new()
             .name("grammar-resolution".into())
@@ -133,7 +133,7 @@ impl ResolutionWorker {
             })?;
         Ok(Self { sender })
     }
-    pub fn resolve(&self, work: Work) -> Result<(), Box<Work>> {
+    pub(crate) fn resolve(&self, work: Work) -> Result<(), Box<Work>> {
         self.sender.send(Box::new(work)).map_err(|error| error.0)
     }
 }

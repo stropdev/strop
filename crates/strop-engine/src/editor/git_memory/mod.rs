@@ -165,7 +165,7 @@ impl Editor {
     }
 
     /// `Space g l`: commit browser. `Space g h`: log scoped to the file.
-    pub fn open_log(&mut self, file_scoped: bool) {
+    pub(crate) fn open_log(&mut self, file_scoped: bool) {
         history::open(self, file_scoped, None, None);
     }
 

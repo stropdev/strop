@@ -107,7 +107,7 @@ impl Editor {
     }
     /// The modeline's muted readout for the folder in view: `27 items`,
     /// `3 of 9 · filter rs`, `22 items · dotfiles hidden`.
-    pub fn directory_summary(&self) -> Option<String> {
+    pub(crate) fn directory_summary(&self) -> Option<String> {
         let source = self.directory()?;
         let items = |count: usize| {
             if count == 1 {
@@ -142,7 +142,7 @@ impl Editor {
     /// A folder named the way files are: relative to the working
     /// directory (`crates/strop-engine/`, `strop/` for the root itself),
     /// absolute outside it or on another machine.
-    pub fn folder_label(&self, location: &ResourceLocation) -> String {
+    pub(crate) fn folder_label(&self, location: &ResourceLocation) -> String {
         let mut label = match location.local_path() {
             Some(path) if path == self.cwd => path.file_name().map_or_else(
                 || "/".into(),
@@ -294,7 +294,7 @@ impl Editor {
         self.request_target(target, OpenIntent::Browse);
         Ok(())
     }
-    pub fn reveal_source(&mut self) {
+    pub(crate) fn reveal_source(&mut self) {
         if self.directory().is_some() {
             return;
         }

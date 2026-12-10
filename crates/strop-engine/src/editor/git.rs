@@ -39,7 +39,7 @@ impl Editor {
     /// Register the next gutter diff. Render-safe (R6): pure checks and
     /// registration only — the diff itself runs on a worker against an
     /// immutable text snapshot.
-    pub fn refresh_hunks(&mut self) {
+    pub(crate) fn refresh_hunks(&mut self) {
         if self.docs.is_empty() || self.finishing {
             return;
         }

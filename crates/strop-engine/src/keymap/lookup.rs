@@ -7,7 +7,7 @@ use super::notation::is_single_key;
 use super::{Binding, BINDINGS, SECTIONS};
 
 /// Expand a row's notation into sequences of table tokens.
-pub fn expand(keys: &str) -> Vec<Vec<&str>> {
+pub(crate) fn expand(keys: &str) -> Vec<Vec<&str>> {
     let toks: Vec<&str> = keys.split(' ').filter(|t| !t.is_empty()).collect();
     let mut seqs: Vec<Vec<&str>> = Vec::new();
     let mut i = 0;
@@ -314,7 +314,7 @@ pub struct Hint {
 
 /// The sections whose rows a mode can reach: Insert and Terminal rows
 /// never show on a Normal-mode card, Visual sees only its own.
-pub fn sections_for(mode: crate::editor::Mode) -> &'static [&'static str] {
+pub(crate) fn sections_for(mode: crate::editor::Mode) -> &'static [&'static str] {
     use crate::editor::Mode;
     match mode {
         Mode::Normal => &[

@@ -121,7 +121,7 @@ enum Job {
 }
 
 impl Worker {
-    pub fn start(
+    pub(crate) fn start(
         events: mpsc::Sender<AnalysisEvent>,
         mut extract: Extract,
     ) -> std::io::Result<Self> {
@@ -192,11 +192,11 @@ impl Worker {
     }
 
     /// Queue one job; `Err` returns it when the thread is gone.
-    pub fn submit(&self, work: Work) -> Result<(), ()> {
+    pub(crate) fn submit(&self, work: Work) -> Result<(), ()> {
         self.sender.send(Job::Outline(work)).map_err(|_source| ())
     }
 
-    pub fn prepare_server(
+    pub(crate) fn prepare_server(
         &self,
         context: strop_lsp::ReplyContext,
         root: std::path::PathBuf,
