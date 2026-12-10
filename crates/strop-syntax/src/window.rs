@@ -173,6 +173,21 @@ z
         );
     }
 
+    #[test]
+    fn a_window_starting_exactly_at_the_cut_has_no_empty_segment() {
+        let long = "x".repeat(LINE_BUDGET + 10);
+        let rope = Rope::from_str(&format!("{long}\nab\n"));
+        let second = LINE_BUDGET + 11;
+        assert_eq!(
+            segments(&rope, LINE_BUDGET, rope.len_bytes()),
+            vec![(second, rope.len_bytes())]
+        );
+        assert_eq!(
+            segments(&rope, LINE_BUDGET - 1, rope.len_bytes()),
+            vec![(LINE_BUDGET - 1, LINE_BUDGET), (second, rope.len_bytes())]
+        );
+    }
+
     fn span(start: usize, end: usize) -> Span {
         Span {
             start,

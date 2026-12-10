@@ -50,7 +50,7 @@ fn switching_buffers_leaves_no_stale_cells() {
         .copied()
         .find(|&id| {
             e.document(id)
-                .and_then(|d| d.buf.path.as_deref())
+                .and_then(|d| d.buf().path.as_deref())
                 .is_some_and(|p| p.ends_with("wide.txt"))
         })
         .unwrap();
@@ -66,7 +66,7 @@ fn switching_buffers_leaves_no_stale_cells() {
         .copied()
         .find(|&id| {
             e.document(id)
-                .and_then(|d| d.buf.path.as_deref())
+                .and_then(|d| d.buf().path.as_deref())
                 .is_some_and(|p| p.ends_with("narrow.txt"))
         })
         .unwrap();

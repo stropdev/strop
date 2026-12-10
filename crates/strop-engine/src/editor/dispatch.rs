@@ -72,7 +72,7 @@ impl Editor {
         if self.undo_browser.as_ref().is_some_and(|ub| {
             self.docs
                 .get(ub.browser)
-                .is_some_and(|d| d.buf.name.as_deref() == Some("undo tree"))
+                .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"))
         }) {
             return InputOwner::UndoBrowser;
         }

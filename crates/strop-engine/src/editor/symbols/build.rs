@@ -76,8 +76,8 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
     ) else {
         return;
     };
-    let revision = doc.buf.revision();
-    let rope = doc.buf.snapshot();
+    let revision = doc.buf().revision();
+    let rope = doc.buf().snapshot();
     let issued = match editor
         .scheduler
         .issue(crate::effect::Scope::Session, crate::effect::Class::Read)

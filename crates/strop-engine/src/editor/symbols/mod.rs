@@ -165,7 +165,7 @@ impl SymbolState {
 /// whose language has a symbols query. A table lookup.
 fn outline_language(editor: &Editor, document: DocumentId) -> Option<LanguageId> {
     let doc = editor.docs.get(document)?;
-    if doc.buf.path.is_none() && doc.remote_metadata().is_none() {
+    if doc.buf().path.is_none() && doc.remote_metadata().is_none() {
         return None;
     }
     let path = doc.syntax_path()?;
@@ -236,7 +236,7 @@ fn matches_document(editor: &Editor, document: DocumentId, list: &SymbolList) ->
         return matches!(&list.location.filesystem, strop_workspace::Filesystem::Remote(e) if e == remote.file.endpoint())
             && remote.file.path() == list.location.path;
     }
-    let Some(path) = doc.buf.path.as_deref() else {
+    let Some(path) = doc.buf().path.as_deref() else {
         return false;
     };
     list.location.local_path().is_some_and(|location| {
@@ -247,7 +247,7 @@ fn matches_document(editor: &Editor, document: DocumentId, list: &SymbolList) ->
 pub(crate) fn current_of(editor: &Editor, document: DocumentId) -> Option<Current> {
     let doc = editor.docs.get(document)?;
     Some(Current {
-        revision: doc.buf.revision(),
+        revision: doc.buf().revision(),
         document,
         producer: source(editor, document),
         workspace: display_root(editor, document).1,
@@ -333,7 +333,7 @@ pub(crate) fn follow(editor: &mut Editor) {
     let list = symbols.store.lookup(document, producer, revision);
     match (list, editor.docs.get(document)) {
         (Some(list), Some(doc)) => {
-            let rope = doc.buf.text();
+            let rope = doc.buf().text();
             symbols.scope = Some(Scopes::build(document, producer, revision, list.rows, rope));
         }
         // carried through every edit since its list: it still describes

@@ -74,3 +74,27 @@ fn cancellation_cleanup_failure_preserves_the_observed_value() {
     );
     assert_eq!(std::fs::read(file).unwrap(), b"committed");
 }
+
+#[test]
+fn cancelling_after_the_effect_finished_leaves_its_token_alone() {
+    let (tx, rx) = channel();
+    let (token_tx, token_rx) = channel();
+    let handle = spawn_effect(
+        "finished-effect",
+        move |outcome| {
+            tx.send(outcome).unwrap();
+        },
+        move |token| {
+            token_tx.send(token).unwrap();
+            Outcome::Success(7u8)
+        },
+    );
+    assert!(matches!(rx.recv().unwrap(), Outcome::Success(7)));
+    let token = token_rx.recv().unwrap();
+    handle.cancel(CancelReason::Dismissed);
+    assert!(
+        !token.is_cancelled(),
+        "a finished effect has nothing to cancel"
+    );
+    assert!(rx.try_recv().is_err(), "one terminal outcome only");
+}

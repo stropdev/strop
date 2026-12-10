@@ -83,7 +83,7 @@ impl Editor {
                 ))
             }
             _ => document
-                .buf
+                .buf()
                 .path
                 .as_ref()
                 .map(|path| ResourceLocation::local(self.cwd.join(path))),
@@ -157,7 +157,7 @@ impl Editor {
             && self
                 .docs
                 .get(document)
-                .is_none_or(|source| source.buf.revision() != request.revision)
+                .is_none_or(|source| source.buf().revision() != request.revision)
         {
             self.message = "write not started: source changed while formatting — repeat :w to save newer edits".into();
             return;

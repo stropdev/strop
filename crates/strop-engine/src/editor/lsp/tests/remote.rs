@@ -22,7 +22,7 @@ fn remote_arm(
     endpoint: &strop_workspace::RemoteEndpoint,
     path: &std::path::Path,
 ) -> ReplyContext {
-    let revision = e.docs.get(document).unwrap().buf.revision();
+    let revision = e.docs.get(document).unwrap().buf().revision();
     let server = ServerId::new(11);
     e.lsp_state.bindings.insert(
         document,

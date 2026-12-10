@@ -59,11 +59,7 @@ mod tests {
     /// not apply (the established worker-lifecycle tests settle the
     /// same way once their injected terminal lands).
     fn settle_ranking(e: &mut Editor) {
-        while e
-            .picker
-            .as_ref()
-            .is_some_and(|glue| glue.rank_pending.is_some())
-        {
+        while e.ranking_open() {
             let delivery = e
                 .scheduler
                 .rx()

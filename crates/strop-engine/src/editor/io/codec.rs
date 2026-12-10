@@ -42,7 +42,7 @@ impl Serialize for Opened {
                 return_to: &source.return_to,
             });
         RecordRef {
-            buffer: self.document.buf.seed(),
+            buffer: self.document.buf().seed(),
             canonical: &self.canonical,
             remote,
             directory: self.document.directory_metadata_ref(),

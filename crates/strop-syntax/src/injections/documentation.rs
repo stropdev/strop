@@ -249,3 +249,294 @@ fn push(rope: &Rope, start: usize, end: usize, ranges: &mut Vec<Range>) {
         end_point: point(end),
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nodes<'t>(node: Node<'t>, wanted: &dyn Fn(Node<'t>) -> bool, out: &mut Vec<Node<'t>>) {
+        if wanted(node) {
+            out.push(node);
+        }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            nodes(child, wanted, out);
+        }
+    }
+
+    /// The text each selected node contributes, node by node, run in
+    /// document order with one shared `seen` list like the query walk.
+    fn extract(
+        policy: Policy,
+        language: tree_sitter::Language,
+        source: &str,
+        wanted: &dyn Fn(Node<'_>) -> bool,
+    ) -> Vec<Vec<String>> {
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&language).expect("language");
+        let tree = parser.parse(source, None).expect("parse");
+        let rope = Rope::from_str(source);
+        let mut found = Vec::new();
+        nodes(tree.root_node(), wanted, &mut found);
+        let mut seen = Vec::new();
+        found
+            .into_iter()
+            .map(|node| {
+                policy
+                    .ranges(&rope, node, 0, &mut seen, &|| false)
+                    .expect("ranges")
+                    .iter()
+                    .map(|range| source[range.start_byte..range.end_byte].to_string())
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn rust_doc(source: &str) -> Vec<Vec<String>> {
+        extract(
+            Policy::RustLine,
+            tree_sitter_rust::LANGUAGE.into(),
+            source,
+            &|node| node.kind() == "line_comment" && node.child_by_field_name("doc").is_some(),
+        )
+    }
+
+    fn strings(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|part| part.to_string()).collect()
+    }
+
+    #[test]
+    fn policies_are_named_by_their_property() {
+        assert!(Policy::from_property(Some("rust-line")) == Some(Policy::RustLine));
+        assert!(Policy::from_property(Some("block")) == Some(Policy::Block));
+        assert!(Policy::from_property(Some("python")) == Some(Policy::Python));
+        assert!(Policy::from_property(Some("go-block")) == Some(Policy::GoBlock));
+        assert!(Policy::from_property(Some("other")).is_none());
+        assert!(Policy::from_property(None).is_none());
+    }
+
+    #[test]
+    fn a_run_of_line_docs_is_one_group_and_the_marker_and_one_space_are_dropped() {
+        let found = rust_doc("/// one\n///two\n///  three\nfn a() {}\n");
+        assert_eq!(
+            found[0],
+            strings(&["one\n", "two\n", " three\n"]),
+            "{found:?}"
+        );
+        // members of the group were consumed by the first
+        assert!(found[1].is_empty() && found[2].is_empty());
+    }
+
+    #[test]
+    fn a_blank_line_or_a_different_marker_ends_the_group() {
+        let found = rust_doc("/// one\n\n/// two\n//! three\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["one\n"]), "{found:?}");
+        assert_eq!(found[1], strings(&["two\n"]), "{found:?}");
+        assert_eq!(found[2], strings(&["three\n"]), "{found:?}");
+        // an ordinary comment between does not join either
+        let found = rust_doc("/// one\n// plain\n/// two\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["one\n"]), "{found:?}");
+        assert_eq!(found[1], strings(&["two\n"]), "{found:?}");
+    }
+
+    #[test]
+    fn line_docs_keep_exactly_one_line_ending() {
+        let found = rust_doc("/// one\r\n/// two\r\nfn a() {}\r\n");
+        assert_eq!(found[0], strings(&["one\r\n", "two\r\n"]), "{found:?}");
+        // the last line without a newline ends the file
+        let found = rust_doc("/// last");
+        assert_eq!(found[0], strings(&["last"]), "{found:?}");
+        // an empty doc line contributes only its newline
+        let found = rust_doc("///\n/// x\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["\n", "x\n"]), "{found:?}");
+    }
+
+    #[test]
+    fn empty_and_edge_docs_do_not_read_past_their_text() {
+        assert!(rust_doc("///")[0].is_empty());
+        assert_eq!(rust_doc("/// ")[0], Vec::<String>::new());
+        let rust = || tree_sitter_rust::LANGUAGE.into();
+        // a star after the opening line's space is content, not a margin
+        let found = block(Policy::Block, rust(), "/* * x */\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["* x "]), "{found:?}");
+        // a margin star that is the whole last line
+        let found = block(Policy::Block, rust(), "/*\n **/\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["\n"]), "{found:?}");
+    }
+
+    fn block(policy: Policy, language: tree_sitter::Language, source: &str) -> Vec<Vec<String>> {
+        extract(policy, language, source, &|node| {
+            node.kind() == "block_comment" || node.kind() == "comment"
+        })
+    }
+
+    #[test]
+    fn block_docs_drop_the_markers_and_leading_stars() {
+        let rust = || tree_sitter_rust::LANGUAGE.into();
+        let found = block(
+            Policy::Block,
+            rust(),
+            "/** one\n * two\n *three\n   *\n */\nfn a() {}\n",
+        );
+        assert_eq!(
+            found[0],
+            strings(&["one\n", "two\n", "three\n", "\n", " "]),
+            "{found:?}"
+        );
+        let found = block(Policy::Block, rust(), "/*! inner */\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["inner "]), "{found:?}");
+        let found = block(Policy::Block, rust(), "/* plain\n  text */\nfn a() {}\n");
+        assert_eq!(found[0], strings(&["plain\n", "  text "]), "{found:?}");
+        let found = block(Policy::Block, rust(), "/**/\nfn a() {}\n");
+        assert!(found[0].is_empty(), "{found:?}");
+        let found = block(Policy::Block, rust(), "/***/\nfn a() {}\n");
+        assert!(found[0].is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn a_go_block_documents_only_the_declaration_that_follows_it() {
+        let go = || tree_sitter_go::LANGUAGE.into();
+        let adjacent = block(
+            Policy::GoBlock,
+            go(),
+            "package p\n/*\ndoc\n*/\nfunc f() {}\n",
+        );
+        assert_eq!(adjacent[0], strings(&["\n", "doc\n"]), "{adjacent:?}");
+        let gap = block(
+            Policy::GoBlock,
+            go(),
+            "package p\n/*\ndoc\n*/\n\nfunc f() {}\n",
+        );
+        assert!(gap[0].is_empty(), "{gap:?}");
+        let last = block(
+            Policy::GoBlock,
+            go(),
+            "package p\nfunc f() {}\n/*\ndoc\n*/\n",
+        );
+        assert!(last[0].is_empty(), "{last:?}");
+        // on the same line as the next declaration counts as adjacent
+        let same = block(Policy::GoBlock, go(), "package p\n/* doc */ func f() {}\n");
+        assert_eq!(same[0], strings(&["doc "]), "{same:?}");
+    }
+
+    fn python(source: &str) -> Vec<Vec<String>> {
+        extract(
+            Policy::Python,
+            tree_sitter_python::LANGUAGE.into(),
+            source,
+            &|node| node.kind() == "string",
+        )
+    }
+
+    #[test]
+    fn python_docstrings_are_dedented_by_their_common_indent() {
+        let found = python("def f():\n    \"\"\"one\n    two\n      three\n\n    \"\"\"\n");
+        assert_eq!(
+            found[0],
+            strings(&["one\n", "two\n", "  three\n", "\n"]),
+            "{found:?}"
+        );
+        let found = python("\"\"\"\n\tx\n  y\n\"\"\"\n");
+        assert_eq!(found[0], strings(&["\n", "x\n", " y\n"]), "{found:?}");
+    }
+
+    #[test]
+    fn python_only_triple_quoted_plain_strings_are_documentation() {
+        for source in [
+            "x = 'one'\n",
+            "x = \"one\"\n",
+            "x = f\"\"\"one\"\"\"\n",
+            "x = b\"\"\"one\"\"\"\n",
+        ] {
+            assert!(python(source)[0].is_empty(), "{source:?}");
+        }
+        for (source, want) in [
+            ("x = '''one'''\n", "one"),
+            ("x = r\"\"\"one\"\"\"\n", "one"),
+            ("x = R'''one'''\n", "one"),
+            ("x = u\"\"\"one\"\"\"\n", "one"),
+            ("x = U'''one'''\n", "one"),
+        ] {
+            assert_eq!(python(source)[0], strings(&[want]), "{source:?}");
+        }
+    }
+
+    #[test]
+    fn a_node_inside_an_already_extracted_group_is_skipped() {
+        let source = "/// a\n/// b\nfn f() {}\n";
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .expect("language");
+        let tree = parser.parse(source, None).expect("parse");
+        let rope = Rope::from_str(source);
+        let second = tree.root_node().named_child(1).expect("second comment");
+        let mut seen = vec![Group {
+            pattern: 3,
+            start: 0,
+            end: second.end_byte(),
+        }];
+        // another pattern's group does not hide it
+        let again = Policy::RustLine
+            .ranges(&rope, second, 0, &mut seen, &|| false)
+            .expect("ranges");
+        assert!(!again.is_empty());
+        // its own pattern's group does, including at the group's exact bounds
+        let mut seen = vec![Group {
+            pattern: 0,
+            start: second.start_byte(),
+            end: second.end_byte(),
+        }];
+        assert!(Policy::RustLine
+            .ranges(&rope, second, 0, &mut seen, &|| false)
+            .expect("ranges")
+            .is_empty());
+        let mut seen = vec![Group {
+            pattern: 0,
+            start: second.start_byte() + 1,
+            end: second.end_byte(),
+        }];
+        assert!(!Policy::RustLine
+            .ranges(&rope, second, 0, &mut seen, &|| false)
+            .expect("ranges")
+            .is_empty());
+        let mut seen = vec![Group {
+            pattern: 0,
+            start: 0,
+            end: second.end_byte() - 1,
+        }];
+        assert!(!Policy::RustLine
+            .ranges(&rope, second, 0, &mut seen, &|| false)
+            .expect("ranges")
+            .is_empty());
+    }
+
+    #[test]
+    fn cancellation_stops_every_policy() {
+        let source = "/// a\n/// b\nfn f() {}\n";
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .expect("language");
+        let tree = parser.parse(source, None).expect("parse");
+        let rope = Rope::from_str(source);
+        let node = tree.root_node().named_child(0).expect("comment");
+        assert!(Policy::RustLine
+            .ranges(&rope, node, 0, &mut Vec::new(), &|| true)
+            .is_err());
+    }
+
+    #[test]
+    fn ranges_carry_their_rows_and_columns() {
+        let rope = Rope::from_str("ab\ncde\n");
+        let mut out = Vec::new();
+        push(&rope, 4, 6, &mut out);
+        push(&rope, 3, 3, &mut out);
+        push(&rope, 5, 4, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!((out[0].start_point.row, out[0].start_point.column), (1, 1));
+        assert_eq!((out[0].end_point.row, out[0].end_point.column), (1, 3));
+        assert!(whitespace_between(&rope, 2, 3));
+        assert!(!whitespace_between(&rope, 1, 3));
+    }
+}

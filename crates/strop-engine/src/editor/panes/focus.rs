@@ -105,7 +105,7 @@ impl Editor {
         let row = self
             .docs
             .get(pane.doc)
-            .map_or(0, |document| document.buf.line_of(head))
+            .map_or(0, |document| document.buf().line_of(head))
             .saturating_sub(pane.view_top);
         (x + column.min(width - 1), y + 1 + row.min(height - 2))
     }

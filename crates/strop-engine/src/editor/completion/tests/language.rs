@@ -28,7 +28,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
         source,
         crate::editor::lsp::state::Binding {
             server: stamp.server,
-            path: editor.doc(source).buf.path.clone().unwrap(),
+            path: editor.doc(source).buf().path.clone().unwrap(),
             root: editor.cwd.clone(),
             language: "c".into(),
             target: strop_workspace::Filesystem::Local,
@@ -40,7 +40,7 @@ pub(super) fn prepare(editor: &mut Editor, value: serde_json::Value) -> model::C
     let item: Arc<CompletionItem> = Arc::new(serde_json::from_value(value).unwrap());
     let plan = acceptance::language(
         &context,
-        editor.doc(source).buf.text(),
+        editor.doc(source).buf().text(),
         PositionEncoding::Utf8,
         &item,
         None,
@@ -180,16 +180,16 @@ fn selected_commit_character_applies_through_the_mailbox_before_inserting_once()
     mailbox.query(Some(query));
     mailbox.select(Some(selection));
 
-    let revision = editor.doc(source).buf.revision();
+    let revision = editor.doc(source).buf().revision();
     editor.feed(Key::Char('('));
     until(&mut editor, &events, |editor| !editor.completion.pending());
 
     assert_eq!(
-        editor.doc(source).buf.text().to_string(),
+        editor.doc(source).buf().text().to_string(),
         "// import slot\nresult(\n"
     );
     assert_eq!(
-        editor.doc(source).buf.revision().get(),
+        editor.doc(source).buf().revision().get(),
         revision.get() + 2,
         "acceptance and the commit character each advance the source once"
     );
@@ -253,7 +253,7 @@ fn prepared_completion_does_not_apply_after_language_service_rebinding() {
         }
         editor.completion_apply_prepared(&delivery);
         assert_eq!(
-            editor.doc(source).buf.text().to_string(),
+            editor.doc(source).buf().text().to_string(),
             "// import slot\nres\n",
             "{changed}"
         );

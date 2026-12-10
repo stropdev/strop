@@ -80,20 +80,19 @@ impl Editor {
                 !file.file.path().starts_with(&binding.root)
             }
             _ => target_doc
-                .buf
+                .buf()
                 .path
                 .as_ref()
                 .is_some_and(|path| !self.cwd.join(path).starts_with(&binding.root)),
         };
         let head = position
-            .navigation_offset(&target_doc.buf, context.encoding)
+            .navigation_offset(target_doc.buf(), context.encoding)
             .get();
         self.push_jump();
         self.lsp_state.navigation = None;
         self.switch_to(target);
         if outside && !self.buf().readonly {
-            self.buf_mut()
-                .set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
+            self.set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
             self.message = "readonly — outside workspace (:set noro to edit)".into();
         }
         self.set_head(head);

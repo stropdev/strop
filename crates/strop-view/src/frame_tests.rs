@@ -93,7 +93,7 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     let doc = e.current();
     let epoch = e.view_epoch();
     e.feed_text("x");
-    let live = e.document(doc).map(|d| d.buf.revision()).unwrap();
+    let live = e.document(doc).map(|d| d.buf().revision()).unwrap();
     let prepared = &e.prepared_view().panes[0];
     assert!(
         prepared.is_stale(live),
@@ -457,7 +457,7 @@ fn same_line_replacements_share_one_exact_styled_review() {
         grid[(text_column, added)].bg
     );
     editor.feed(Key::Enter);
-    assert_eq!(editor.doc(source).buf.text().to_string(), "bar bar\n");
+    assert_eq!(editor.doc(source).buf().text().to_string(), "bar bar\n");
 }
 
 #[test]

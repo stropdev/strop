@@ -23,7 +23,7 @@ fn staged_rename(
         .take()
         .expect("review prepared a pending proposal");
     let server = ServerId::new(7);
-    let revision = editor.doc(document).buf.revision();
+    let revision = editor.doc(document).buf().revision();
     editor.lsp_state.bindings.insert(
         document,
         Binding {
@@ -81,14 +81,14 @@ fn will_rename_reply_applies_preparation_edits_then_commits_the_rename() {
     });
     // The reply both applied the preparation edit and resumed the
     // parked filesystem apply (focus sits on the confirm buffer).
-    assert_eq!(editor.doc(document).buf.text().to_string(), "import b;\n");
+    assert_eq!(editor.doc(document).buf().text().to_string(), "import b;\n");
     assert!(editor.filesystem.will_rename.is_none());
     editor.wait_io().unwrap();
     assert!(!original.exists());
     assert_eq!(std::fs::read_to_string(&renamed).unwrap(), "import a;\n");
     // The document follows the rename and still holds the server's edit.
-    assert_eq!(editor.doc(document).buf.path.as_ref(), Some(&renamed));
-    assert_eq!(editor.doc(document).buf.text().to_string(), "import b;\n");
+    assert_eq!(editor.doc(document).buf().path.as_ref(), Some(&renamed));
+    assert_eq!(editor.doc(document).buf().text().to_string(), "import b;\n");
 }
 
 #[test]
@@ -127,6 +127,6 @@ fn cancelling_a_staged_will_rename_applies_nothing() {
             }],
         )],
     });
-    assert_eq!(editor.doc(document).buf.text().to_string(), "import a;\n");
+    assert_eq!(editor.doc(document).buf().text().to_string(), "import a;\n");
     assert!(original.exists());
 }

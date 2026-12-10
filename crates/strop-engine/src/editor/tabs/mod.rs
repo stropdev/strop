@@ -134,7 +134,7 @@ pub fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
         editor
             .docs
             .get(pane.doc)
-            .is_some_and(|document| document.buf.is_dirty())
+            .is_some_and(|document| document.buf().is_dirty())
     });
     Some(TabSummary {
         document: panes.get(active)?.doc,

@@ -77,7 +77,7 @@ impl Editor {
         }
         let current = self.current();
         let open = |id: &strop_core::id::DocumentId| {
-            let path = self.docs.get(*id)?.buf.path.as_ref()?;
+            let path = self.docs.get(*id)?.buf().path.as_ref()?;
             let relative = path.strip_prefix(&root.path).ok()?;
             Some(strop_picker::display_path(relative).into_owned())
         };
@@ -144,7 +144,7 @@ fn document_path(
     if let Some(remote) = document.remote_metadata() {
         return Some(remote.file.to_string().into());
     }
-    document.buf.path.as_ref().map(|path| {
+    document.buf().path.as_ref().map(|path| {
         path.strip_prefix(cwd)
             .unwrap_or(path)
             .display()
@@ -181,9 +181,9 @@ fn jump_row(
 ) -> Option<Item> {
     let doc = editor.docs.get(record.document)?;
     let name = doc.label(&editor.cwd);
-    let offset = record.offset.min(doc.buf.len_bytes());
-    let line = doc.buf.line_of(offset);
-    let line_text: String = doc.buf.line_text(line);
+    let offset = record.offset.min(doc.buf().len_bytes());
+    let line = doc.buf().line_of(offset);
+    let line_text: String = doc.buf().line_text(line);
     let shown: String = line_text.trim().chars().take(48).collect();
     let text = format!("{marker}{name}:{}  {shown}", line + 1);
     // Content filters match the line, not the file name before it.
