@@ -58,3 +58,23 @@ fn tag_objects_from_every_offset_match_the_golden_table() {
     }
     assert_eq!(out, golden);
 }
+
+/// stropdev/strop#701, checked against Neovim: the inner text keeps its line
+/// breaks at both ends, and a cursor in a line's indent takes the tag after
+/// the indent.
+#[test]
+fn inner_keeps_line_breaks_and_the_indent_is_skipped() {
+    let text = "<x>\n  <y>z</y>\n</x>\n";
+    let covers_at = |keys: &str, at: usize| {
+        let buf = Buffer::from_text(text);
+        let Parse::Complete(command) = parse(keys) else {
+            panic!("{keys}")
+        };
+        let r = resolve(&buf, at, &command).unwrap().unwrap();
+        (r.range.start.get(), r.range.end.get())
+    };
+    assert_eq!(covers_at("yit", 1), (3, 15));
+    assert_eq!(covers_at("y2it", 8), (3, 15));
+    assert_eq!(covers_at("yit", 4), (9, 10));
+    assert_eq!(covers_at("yat", 4), (6, 14));
+}

@@ -71,8 +71,27 @@ fn matching_close(buf: &Buffer, name: (usize, usize), from: usize) -> Option<(us
     None
 }
 
+/// `cursor`, or the end of the line's indent when `cursor` is inside it.
+fn past_indent(buf: &Buffer, cursor: usize) -> usize {
+    let len = buf.len_bytes();
+    let mut start = cursor.min(len);
+    while start > 0 && buf.byte(start.saturating_sub(1)) != b'\n' {
+        start = start.saturating_sub(1);
+    }
+    let mut end = start;
+    while end < len && matches!(buf.byte(end), b' ' | b'\t') {
+        end = end.saturating_add(1);
+    }
+    if cursor < end { end } else { cursor }
+}
+
 /// The `count`-th element enclosing `cursor`, innermost first.
+///
+/// A cursor in the indent of its line is moved past the indent first, as
+/// Vim's `current_tagblock` does, so `it` and `at` from the indent
+/// before a tag take that tag.
 pub(crate) fn element(buf: &Buffer, cursor: usize, count: usize) -> Option<Element> {
+    let cursor = past_indent(buf, cursor);
     let mut from = Some(cursor.min(buf.len_bytes().checked_sub(1)?));
     let mut found = None;
     for _ in 0..count {
