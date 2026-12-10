@@ -397,4 +397,17 @@ fn a_cluster_with_many_marks_is_capped_not_refused() {
     frame.cap_symbols(LAST_CAP);
     assert_eq!(frame.rows[0].1[0].1, "z");
     assert_eq!(frame.rows[0].1[0].2, 1, "colours are untouched");
+
+#[test]
+fn a_logged_send_writes_the_message_flushes_and_logs_it() {
+    use strop_bridge::wirelog::WireLog;
+    let log_sink = Shared::default();
+    let log = WireLog::to_writer(log_sink.clone());
+    let mut sink = Sink::default();
+    send_logged(&mut sink, &Client::Close, &log).unwrap();
+    assert_eq!(sink.bytes, encode(&Client::Close).unwrap());
+    assert!(sink.flushed_after.is_some());
+    let text = String::from_utf8(log_sink.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    assert!(text.contains("\"send\""), "{text}");
 }

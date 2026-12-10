@@ -27,6 +27,11 @@
 //! - `#! gap DRIVER ISSUE WHY` lists a known difference: that driver must still
 //!   fail this scenario, and the test fails once it passes, so the gap is closed on purpose.
 //!
+//! Known config pin (#621): every run starts with `indent_guides = false` (`Scenario::fresh`).
+//! The live editor paints indent guides once its analysis worker answers; headless never does,
+//! so with them on the same scenario differs between the oracle and a live driver by timing.
+//! The pin hides that difference; it does not fix it.
+//!
 //! The directives a live driver replays are `keys`, `key`, `input`, `paste`,
 //! `resize` and `frame` (a checkpoint that compares). `settle` and `wait`
 //! only matter to headless; the live drivers wait on what they must paint.

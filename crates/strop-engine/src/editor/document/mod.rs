@@ -35,8 +35,8 @@ pub struct Document {
     /// Explicit `:tab-size N` / `:indent-style …` choices; they survive
     /// reloads and config refreshes, and other buffers never touch them.
     pub indent_override: IndentOverride,
-    /// What the last detection pass concluded (None when `indent_detect`
-    /// is off) — `:explain` reports it with the counts it read.
+    /// What the last detection pass concluded (None until the text
+    /// has been read) — `:explain` reports it with the counts it read.
     pub detection: Option<Detection>,
     /// What backs this document (0021 §4): the surface payload lives in
     /// the source variant; readonly derives from it at construction.

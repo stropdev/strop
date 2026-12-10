@@ -121,32 +121,25 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
 
 #[test]
 fn animation_paints_at_sixteen_ms_and_once_after_expiry() {
-    for flash in [true, false] {
-        let (_tx, rx) = channel();
-        let mut driver = Driver::new(rx, None);
-        let mut e = Editor::new(Buffer::from_text("text"));
-        if flash {
-            e.flash(Range::charwise(0, 1));
-        } else {
-            e.config.cursor_fade = true;
-            e.track_cursor_fade(true);
-        }
-        let now = Instant::now();
-        let frame = driver.frame_due(&e, now).unwrap();
-        driver.painted(frame, now);
-        assert_eq!(driver.next_wake(&e, now), Some(Duration::from_millis(16)));
-        assert!(driver
-            .frame_due(&e, now + Duration::from_millis(15))
-            .is_none());
-        let next = now + Duration::from_millis(16);
-        driver.painted(driver.frame_due(&e, next).unwrap(), next);
-        let mut tick = e.tape().now();
-        tick.monotonic_ms += 1000;
-        e.tape().set_tick(tick).unwrap();
-        let last = next + Duration::from_millis(16);
-        driver.painted(driver.frame_due(&e, last).unwrap(), last);
-        assert_eq!(driver.next_wake(&e, last), None);
-    }
+    let (_tx, rx) = channel();
+    let mut driver = Driver::new(rx, None);
+    let mut e = Editor::new(Buffer::from_text("text"));
+    e.flash(Range::charwise(0, 1));
+    let now = Instant::now();
+    let frame = driver.frame_due(&e, now).unwrap();
+    driver.painted(frame, now);
+    assert_eq!(driver.next_wake(&e, now), Some(Duration::from_millis(16)));
+    assert!(driver
+        .frame_due(&e, now + Duration::from_millis(15))
+        .is_none());
+    let next = now + Duration::from_millis(16);
+    driver.painted(driver.frame_due(&e, next).unwrap(), next);
+    let mut tick = e.tape().now();
+    tick.monotonic_ms += 1000;
+    e.tape().set_tick(tick).unwrap();
+    let last = next + Duration::from_millis(16);
+    driver.painted(driver.frame_due(&e, last).unwrap(), last);
+    assert_eq!(driver.next_wake(&e, last), None);
 }
 
 #[test]

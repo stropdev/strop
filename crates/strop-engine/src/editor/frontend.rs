@@ -242,7 +242,7 @@ impl Driver {
 }
 
 fn animated(editor: &Editor) -> bool {
-    editor.flash_range().is_some() || editor.cursor_fade_progress().is_some()
+    editor.flash_range().is_some()
 }
 
 #[cfg(test)]
