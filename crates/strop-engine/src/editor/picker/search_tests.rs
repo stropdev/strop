@@ -167,9 +167,12 @@ fn included_same_line_matches_drive_both_collect_and_review() {
         .unwrap()
         .1;
     assert_eq!(source.buf.text(), "needle new\nsecond new\n");
+    // Applying a review writes its files on a worker; the file is the
+    // buffer's text once that write has landed, and not before.
+    editor.wait_io().unwrap();
     assert_eq!(
         std::fs::read_to_string(root.path().join("a.txt")).unwrap(),
-        "needle needle\nsecond needle\n"
+        "needle new\nsecond new\n"
     );
 }
 

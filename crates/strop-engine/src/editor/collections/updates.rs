@@ -1,6 +1,7 @@
 //! Project source journals into clean views. Ordinary source edits never replace
 //! an entire excerpt: their exact view edits also remap carets and marks.
 use super::{Collection, CollectionRow, Editor};
+use crate::editor::transact::EditIntent;
 use std::collections::HashSet;
 use strop_core::id::DocumentId;
 use strop_core::{Change, Range, Replacement};
@@ -199,7 +200,7 @@ impl Editor {
                 collection.revision = document.buf.revision();
                 collection.mapped = collection.revision;
             }
-            self.sync_document(id, true);
+            self.sync_document(id, true, &EditIntent::Plain);
         }
     }
 

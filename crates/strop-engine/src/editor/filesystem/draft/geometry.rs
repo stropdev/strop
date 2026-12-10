@@ -1,10 +1,19 @@
 use super::*;
 impl Draft {
-    pub(crate) fn sync(&mut self, buffer: &strop_core::Buffer) {
+    pub(crate) fn sync(&mut self, buffer: &strop_core::Buffer, intent: &EditIntent) {
         if self.revision == buffer.revision() {
             return;
         }
-        let hint = self.hint.take();
+        // a put's provenance is per insertion: it binds only a journal that
+        // holds exactly that insertion
+        let fresh = buffer
+            .changes()
+            .iter()
+            .filter(|change| {
+                change.revision > self.revision
+                    && matches!(change.origin, strop_core::ChangeOrigin::User)
+            })
+            .count();
         let mut history_move = false;
         for (index, change) in buffer.changes().iter().enumerate() {
             if change.revision <= self.revision {
@@ -29,7 +38,7 @@ impl Draft {
                             .change_inserted(index)
                             .ok_or_else(|| "filename edit lost its history payload".to_string())
                             .and_then(|inserted| {
-                                self.apply_geometry(change, inserted, hint.as_ref())
+                                self.apply_geometry(change, inserted, intent, fresh)
                             });
                         if let Err(error) = result {
                             self.geometry.error = Some(format!(
@@ -72,7 +81,8 @@ impl Draft {
         &mut self,
         change: &strop_core::Change,
         inserted: &str,
-        hint: Option<&Hint>,
+        intent: &EditIntent,
+        fresh: usize,
     ) -> Result<(), String> {
         let edit = &change.edit;
         let (start, column) = edit.start_point;
@@ -110,15 +120,17 @@ impl Draft {
         if length > ROW_LIMIT + 1 {
             return Err("filename draft exceeds 512 rows".into());
         }
-        let hint = hint.filter(|hint| {
-            hint.revision.get().checked_add(1) == Some(change.revision.get())
-                && hint.at == edit.start_byte
-                && hint.removed == edit.old_end_byte - edit.start_byte
-                && hint.inserted == edit.new_end_byte - edit.start_byte
-        });
-        if hint.is_some_and(|hint| hint.ambiguous) {
+        if matches!(intent, EditIntent::ChangeLines) && start != end {
             return Err("changing several whole source entries has ambiguous provenance".into());
         }
+        // a linewise delete through a final row that has no break takes that
+        // row's identity with it
+        let delete_last_row = matches!(intent, EditIntent::Delete { linewise: true })
+            && inserted.is_empty()
+            && end + 1 == self.geometry.rows.len()
+            && end_column == last.bytes
+            && last.bytes > 0
+            && (start < end || column == 0);
         if start == end && new_lines == 0 {
             let mut row = first;
             row.bytes = row
@@ -126,7 +138,7 @@ impl Draft {
                 .checked_sub(end_column - column)
                 .and_then(|length| length.checked_add(inserted.len()))
                 .ok_or("filename byte count overflow")?;
-            if hint.is_some_and(|hint| hint.delete_last_row) {
+            if delete_last_row {
                 row.origin = None;
             }
             self.geometry.rows.set(start, row);
@@ -150,7 +162,7 @@ impl Draft {
                     } else {
                         None
                     },
-                    if hint.is_some_and(|hint| hint.delete_last_row) {
+                    if delete_last_row {
                         None
                     } else {
                         last.origin.clone()
@@ -202,10 +214,17 @@ impl Draft {
             self.geometry.rows.append(replacement);
             self.geometry.rows.append(tail);
         }
-        if let Some((prefix, register, count)) = hint.and_then(|hint| hint.paste.as_ref()) {
-            self.apply_paste(start + prefix, register, *count)?;
+        match intent {
+            EditIntent::Paste {
+                prefix,
+                register,
+                count,
+            } if fresh == 1 => self.apply_paste(start + prefix, register, *count),
+            EditIntent::Plain
+            | EditIntent::Delete { .. }
+            | EditIntent::ChangeLines
+            | EditIntent::Paste { .. } => Ok(()),
         }
-        Ok(())
     }
 
     fn apply_paste(

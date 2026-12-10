@@ -208,3 +208,56 @@ fn external_text_creates_a_name_not_a_copied_source() {
         "must not be copied\n"
     );
 }
+
+#[test]
+fn changing_several_whole_entries_refuses_then_undo_recovers_provenance() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    std::fs::write(root.path().join("b.txt"), "B\n").unwrap();
+    let document = open_draft(&mut editor);
+    editor.feed_text("2ccmerged.txt<esc>");
+    assert!(editor.filename_draft(document).unwrap().error().is_some());
+    command(&mut editor, ":w<cr>");
+    assert!(editor.filesystem.pending.is_none());
+    editor.feed_text("u");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+}
+
+#[test]
+fn changing_one_whole_entry_keeps_its_identity() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    let document = open_draft(&mut editor);
+    editor.feed_text("ccrenamed.txt<esc>");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    let proposal = editor.filesystem.pending.as_ref().unwrap();
+    assert_eq!(proposal.batch.steps[0].intent.kind, OperationKind::Rename);
+}
+
+#[test]
+fn ex_delete_and_a_counted_delete_keep_identity_through_a_put() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("a.txt"), "A\n").unwrap();
+    std::fs::write(root.path().join("b.txt"), "B\n").unwrap();
+    std::fs::write(root.path().join("c.txt"), "C\n").unwrap();
+    let document = open_draft(&mut editor);
+    // moving rows within the draft is no filesystem change
+    editor.feed_text("2ddGp");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":1d<cr>");
+    editor.feed_text("P");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    assert!(
+        editor
+            .filesystem
+            .pending
+            .as_ref()
+            .is_none_or(|proposal| proposal.batch.steps.iter().all(|step| {
+                step.intent.kind != OperationKind::Trash && step.intent.kind != OperationKind::Copy
+            })),
+        "{}",
+        editor.message
+    );
+}

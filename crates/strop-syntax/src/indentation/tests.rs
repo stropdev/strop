@@ -1,4 +1,4 @@
-use super::{IndentContext, SyntaxTree, WINDOW};
+use super::{literal_fragment, opaque, DelimiterKind, IndentContext, SyntaxTree, WINDOW};
 use crate::Highlighter;
 use ropey::Rope;
 use strop_core::id::{BufferRevision, ByteOffset};
@@ -110,4 +110,81 @@ fn positions_before_the_first_token_and_after_the_last() {
     let end = at(&tree, &rope, text.len());
     assert!(end.code);
     assert_eq!(end.opener, None);
+}
+
+#[test]
+fn delimiters_pair_their_opening_and_closing_characters() {
+    let pairs = [
+        (b'{', '}', DelimiterKind::Brace),
+        (b'[', ']', DelimiterKind::Bracket),
+        (b'(', ')', DelimiterKind::Parenthesis),
+    ];
+    for (open, close, kind) in pairs {
+        assert_eq!(DelimiterKind::opening(open), Some(kind));
+        assert_eq!(DelimiterKind::closing(close), Some(kind));
+        assert_eq!(kind.closing_character(), close);
+        for (_, other, other_kind) in pairs {
+            assert_eq!(kind.closes(other), other_kind == kind);
+        }
+        assert!(!kind.closes('x'));
+        assert!(!kind.closes(open as char));
+    }
+    assert_eq!(DelimiterKind::opening(b'}'), None);
+    assert_eq!(DelimiterKind::opening(b'<'), None);
+    assert_eq!(DelimiterKind::closing('{'), None);
+    assert_eq!(DelimiterKind::closing('>'), None);
+}
+
+#[test]
+fn text_a_scan_must_skip_is_a_comment_string_char_or_regex() {
+    for kind in [
+        "comment",
+        "line_comment",
+        "block_comment",
+        "string",
+        "string_literal",
+        "raw_string_literal",
+        "char_literal",
+        "character_literal",
+        "regex",
+        "regex_pattern",
+        "heredoc_body",
+    ] {
+        assert!(opaque(kind), "{kind}");
+    }
+    for kind in [
+        "identifier",
+        "block",
+        "call_expression",
+        "regexp",
+        "heredoc",
+    ] {
+        assert!(!opaque(kind), "{kind}");
+    }
+}
+
+#[test]
+fn a_recovered_piece_of_a_literal_closes_no_extent() {
+    for kind in [
+        "string_start",
+        "string_end",
+        "string_close",
+        "string_content",
+        "string_fragment",
+        "template_chars",
+        "heredoc_body",
+    ] {
+        assert!(literal_fragment(kind), "{kind}");
+    }
+    // a whole literal, or a fragment name of something that is not a string
+    for kind in [
+        "string",
+        "string_literal",
+        "comment_end",
+        "content",
+        "fragment",
+        "identifier",
+    ] {
+        assert!(!literal_fragment(kind), "{kind}");
+    }
 }

@@ -220,3 +220,129 @@ pub enum VerifiedOutcome {
     Committed(Box<VerifiedChange>),
     Unknown { detail: String },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{EntryKind, FileTime, ObjectId};
+
+    const KINDS: [(OperationKind, &str, bool); 8] = [
+        (OperationKind::CreateFile, "create file", false),
+        (OperationKind::CreateDirectory, "create directory", false),
+        (OperationKind::Rename, "rename/move", false),
+        (OperationKind::Copy, "copy", false),
+        (OperationKind::Trash, "Trash", true),
+        (OperationKind::Remove, "delete permanently", true),
+        (OperationKind::Restore, "restore", false),
+        (OperationKind::Store, "save", false),
+    ];
+
+    #[test]
+    fn every_kind_is_named_and_only_trash_and_remove_destroy() {
+        for (kind, label, destructive) in KINDS {
+            assert_eq!(kind.label(), label);
+            assert_eq!(kind.destructive(), destructive, "{label}");
+        }
+    }
+
+    fn intent(source: Option<&str>, destination: Option<&str>) -> OperationIntent {
+        OperationIntent {
+            kind: OperationKind::Copy,
+            source: source.map(|path| ResourceLocation::local(path.into())),
+            destination: destination.map(|path| ResourceLocation::local(path.into())),
+            copy_version: CopyVersion::Stored,
+            expected_content: None,
+            store: None,
+        }
+    }
+
+    #[test]
+    fn an_intent_is_located_by_its_source_before_its_destination() {
+        let both = intent(Some("/s"), Some("/d"));
+        assert_eq!(both.location(), both.source.as_ref());
+        let only_destination = intent(None, Some("/d"));
+        assert_eq!(
+            only_destination.location(),
+            only_destination.destination.as_ref()
+        );
+        assert!(intent(None, None).location().is_none());
+    }
+
+    #[test]
+    fn a_witness_matches_only_the_object_and_version_it_saw() {
+        let identity = ObjectId {
+            device: 1,
+            inode: 2,
+        };
+        let version = Some(FileTime {
+            seconds: 3,
+            nanos: 4,
+        });
+        let observed = Observation {
+            identity: Some(identity),
+            changed: version,
+            ..Observation::unknown(EntryKind::File)
+        };
+        let witness = PublicationWitness {
+            identity,
+            changed: version,
+            content: None,
+        };
+        assert!(witness.matches_metadata(&observed));
+        let elsewhere = Observation {
+            identity: Some(ObjectId {
+                device: 1,
+                inode: 9,
+            }),
+            ..observed.clone()
+        };
+        assert!(!witness.matches_metadata(&elsewhere));
+        let later = Observation {
+            changed: Some(FileTime {
+                seconds: 3,
+                nanos: 5,
+            }),
+            ..observed.clone()
+        };
+        assert!(!witness.matches_metadata(&later));
+        let unseen = Observation {
+            identity: None,
+            ..observed.clone()
+        };
+        assert!(!witness.matches_metadata(&unseen));
+        // missing after-version data is not publication ownership, even when both agree
+        let unversioned = PublicationWitness {
+            changed: None,
+            ..witness
+        };
+        let unversioned_seen = Observation {
+            changed: None,
+            ..observed
+        };
+        assert!(!unversioned.matches_metadata(&unversioned_seen));
+    }
+
+    #[test]
+    fn outcomes_say_whether_they_committed_or_are_unconfirmed() {
+        let committed = StepOutcome::Committed {
+            source_after: None,
+            destination_after: None,
+            recovery: None,
+            warnings: vec![],
+            publication: None,
+        };
+        let unconfirmed = StepOutcome::Unconfirmed {
+            detail: "lost".into(),
+            observed_destination: None,
+            recovery: None,
+            publication: None,
+        };
+        let refused = StepOutcome::Refused(FsFailure::new(FsFailureKind::Io, "x"));
+        let cancelled = StepOutcome::Cancelled { detail: "x".into() };
+        assert!(committed.is_committed() && !committed.is_unconfirmed());
+        assert!(unconfirmed.is_unconfirmed() && !unconfirmed.is_committed());
+        for other in [refused, cancelled] {
+            assert!(!other.is_committed() && !other.is_unconfirmed());
+        }
+    }
+}
