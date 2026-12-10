@@ -31,7 +31,7 @@ use super::style::Tokens;
 
 /// Dim the backdrop: the editor stays readable under the card (0003 §2.1
 /// live backdrop), with fg colors pulled toward the base.
-pub fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
+pub(crate) fn dim_backdrop(t: &Tokens, frame: &mut Frame, area: Rect) {
     for y in area.y..area.bottom() {
         for x in area.x..area.right() {
             let cell = &mut frame.buffer_mut()[(x, y)];

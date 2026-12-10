@@ -6,6 +6,7 @@
 //! command line is open it is the bottom row (`cmdline`).
 //! Overlay precedence (0001 §5.8 subset): search/incsearch < operator
 //! preview < cursor. One accent colour (0001 §4).
+#![deny(unreachable_pub)]
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};

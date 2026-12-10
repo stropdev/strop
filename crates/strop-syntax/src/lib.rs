@@ -7,6 +7,7 @@
 //! [`tree_sitter::TextProvider`] over the same chunks — no full-text
 //! `String` is materialized on any input or render path, and language
 //! detection never touches the filesystem.
+#![deny(unreachable_pub)]
 
 use streaming_iterator::StreamingIterator;
 pub mod comments;

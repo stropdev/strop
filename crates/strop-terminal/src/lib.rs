@@ -3,6 +3,7 @@
 //! sessions through. Every session's PTY runs in the I/O crate
 //! (`strop-terminal-io`, 0090 §4); frontend state never owns child handles,
 //! it enqueues intents on a session and takes immutable updates.
+#![deny(unreachable_pub)]
 pub mod launch;
 pub mod model;
 pub mod port;

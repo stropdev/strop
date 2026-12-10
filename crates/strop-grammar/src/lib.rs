@@ -3,6 +3,7 @@
 //!
 //! One resolver, two consumers: the app executes what this resolves, the
 //! renderer previews what this resolves. No UI code in here, ever.
+#![deny(unreachable_pub)]
 
 mod parse;
 mod query;

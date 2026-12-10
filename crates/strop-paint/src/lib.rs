@@ -2,6 +2,7 @@
 //! as one immutable value of plain data. The engine builds it after view
 //! preparation; `strop-view` paints it and reads nothing else. This crate
 //! sits below both, so a test can build a [`View`] by hand.
+#![deny(unreachable_pub)]
 
 pub mod geometry;
 pub mod hunks;
