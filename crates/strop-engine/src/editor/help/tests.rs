@@ -50,8 +50,7 @@ fn help_buffer_lists_every_section_and_searches() {
         last = at;
     }
     let missing: Vec<_> = [
-        ":theme", ":ju", ":noh", ":format", ":rename", ":recover", ":qa", ":quitall", ":symbols",
-        ":bNext", ":buffers",
+        ":theme", ":noh", ":format", ":rename", ":recover", ":qa", ":quitall", ":bNext", ":buffers",
     ]
     .into_iter()
     .filter(|command| !text.contains(*command))

@@ -157,10 +157,7 @@ fn incompatible_hello_precedes_the_file_read_and_all_editor_actions() {
         .unwrap()
         .set_times(fs::FileTimes::new().set_accessed(SystemTime::UNIX_EPOCH))
         .unwrap();
-    let mut peer = Peer::new(
-        temp.path(),
-        &["resource", "--log-file", "log", "--log-content"],
-    );
+    let mut peer = Peer::new(temp.path(), &["resource", "--log=log", "--log-content"]);
     peer.send(Client::Hello {
         protocol: PROTOCOL + 1,
     });
@@ -213,8 +210,7 @@ fn edits_match_headless_cells_and_clipboard_reply_pastes_and_replays() {
             "headless",
             "script",
             "file",
-            "--log-file",
-            "headless",
+            "--log=headless",
             "--log-content",
         ])
         .stdout(Stdio::null())
@@ -234,7 +230,7 @@ fn edits_match_headless_cells_and_clipboard_reply_pastes_and_replays() {
         .next_back()
         .unwrap();
     assert!(contains(&expected, "Zoriginal"));
-    let mut peer = Peer::new(root, &["file", "--log-file", "bridge", "--log-content"]);
+    let mut peer = Peer::new(root, &["file", "--log=bridge", "--log-content"]);
     peer.send(Client::Hello { protocol: PROTOCOL });
     peer.send(Client::Resize { cols: 61, rows: 12 });
     peer.chars("iZ");

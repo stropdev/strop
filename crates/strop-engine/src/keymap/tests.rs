@@ -57,14 +57,6 @@ fn every_editing_row_declares_each_or_one() {
     }
 }
 
-/// #354: every row planting moves the main cursor with is a row.
-#[test]
-fn planting_motions_are_rows() {
-    for id in crate::editor::selecting::PLANTING_MOTIONS {
-        assert!(BINDINGS.iter().any(|b| b.id == *id), "{id} is no row");
-    }
-}
-
 /// 0090 §4 / 0003 §5.7: the terminal section opens with how to open a
 /// terminal and names the one escape chord and the re-entry keys, all
 /// live in `?` — the way in and out can never be undiscoverable.
@@ -75,7 +67,7 @@ fn terminal_section_opens_with_space_t_and_names_the_one_escape() {
         .filter(|b| b.sections.contains(&"terminal"))
         .collect();
     assert_eq!(terminal.first().map(|b| b.keys), Some("space t"));
-    for keys in ["space t", "space T", "ctrl-\\ ctrl-n", "i I a A"] {
+    for keys in ["space t", "ctrl-\\ ctrl-n", "i I a A"] {
         assert!(
             terminal.iter().any(|b| b.live && b.keys == keys),
             "terminal row {keys:?} has no live row in the terminal section"
@@ -148,7 +140,7 @@ fn which_key_children() {
         .into_iter()
         .map(|hint| hint.key)
         .collect();
-    assert_eq!(keys, ["m", "s", "r", "d", "i", "a"]);
+    assert_eq!(keys, ["s", "r", "d"]);
     // + gb gB, the case operators (gU gu g~ g?), the g motions
     // (g_ g0 g^ g$ gj gk gn gN), gp gP, gJ, g* g#, g&, gc, and
     // Neovim's grr grn gra gri where gr was, gt gT g<tab>, gm (marks)
@@ -156,8 +148,8 @@ fn which_key_children() {
     // visual mode: only the visual table feeds the card
     let v = children_of(" ", Mode::Visual);
     let keys: Vec<&str> = v.iter().map(|h| h.key.as_str()).collect();
-    assert_eq!(keys, ["|", "y", "m", "g"]);
-    assert!(v[1].desc.contains("selection"));
+    assert_eq!(keys, ["|", "m", "g"]);
+    assert!(v[1].desc.contains("selections"));
     let git: Vec<String> = children_of(" g", Mode::Visual)
         .into_iter()
         .map(|h| h.key)
@@ -177,7 +169,6 @@ fn shared_keys_resolve_per_mode() {
             "git-permalink-yank",
             "visual-permalink-yank",
         ),
-        (&["space", "y"][..], "clip-yank", "visual-clip-yank"),
     ] {
         assert_eq!(find_row(&path(keys)).map(|b| b.id), Some(normal));
         assert_eq!(find_visual_row(&path(keys)).map(|b| b.id), Some(visual));
@@ -251,9 +242,6 @@ const DISPATCHED: &[&str] = &[
     "space ?",
     "space d",
     "space k",
-    "space y",
-    "space p",
-    "space P",
     "space j",
     "space s",
     "gb",
@@ -277,8 +265,6 @@ const DISPATCHED: &[&str] = &[
     "space g o",
     "space u",
     // multicursor (0013)
-    "Q",
-    "space c",
     // search repeat (normal mode)
     "n",
     "N",
@@ -299,7 +285,6 @@ const DISPATCHED: &[&str] = &[
     "[c",
     "]f",
     "[f",
-    "m<a>",
     "'a",
     "`a",
     "r<c>",
@@ -310,11 +295,6 @@ const DISPATCHED: &[&str] = &[
     "\"+p",
     "\"+P",
     // panes
-    "space w h",
-    "space w l",
-    "space w j",
-    "space w k",
-    "space w w",
     "space w 1",
     "space w 2",
     "space w 3",
@@ -324,9 +304,6 @@ const DISPATCHED: &[&str] = &[
     "space w 7",
     "space w 8",
     "space w 9",
-    "space w v",
-    "space w -",
-    "space w q",
     // picker (0007 replace incl. ctrl-x), insert closers, surfaces
     "up",
     "down",
@@ -345,7 +322,6 @@ const DISPATCHED: &[&str] = &[
     // visual
     "ms<c>",
     "gm<a>",
-    "space y",
 ];
 
 /// 0003 §5.7, reverse direction: every dispatchable sequence has a

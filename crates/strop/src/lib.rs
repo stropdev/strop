@@ -383,7 +383,6 @@ fn print_help() {
     rows(
         &mut out,
         &[
-            ("remote", "open an ssh:// file or directory for editing"),
             (
                 "headless",
                 "run a script of keys against a file, with no screen",
@@ -402,7 +401,6 @@ fn print_help() {
                 "self-update an install.sh install (--check only checks)",
             ),
             ("compat", "print the list of Vim keys strop supports"),
-            ("help", "print this help"),
         ],
     );
     section(&mut out, &paint("1", "Options:"));
@@ -422,10 +420,6 @@ fn print_help() {
             (
                 "    --log[=PATH]",
                 "record this session for a bug report (or STROP_LOG)",
-            ),
-            (
-                "    --log-file PATH",
-                "the same, with the path as its own argument",
             ),
             (
                 "    --log-content",

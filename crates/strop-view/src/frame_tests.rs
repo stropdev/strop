@@ -31,7 +31,7 @@ fn review_tab_glyph_and_caret_use_same_layout() {
 #[test]
 fn extra_cursors_render_without_panicking() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
-    e.feed_text(" c");
+    e.fixture_add_cursor_below();
     let frame = crate::frame_string(&mut e, 40, 10).unwrap();
     assert!(frame.contains("one") && frame.contains("two"));
 }
@@ -265,7 +265,7 @@ fn remote_search_yank_edit_and_readonly_commands_use_the_real_buffer() {
     assert_eq!(editor.register(None).text, "needle detail\n");
     editor.feed_text("dd");
     assert_eq!(editor.buf().text(), "first\nlast\n");
-    editor.feed_text(":set ro<cr>");
+    editor.feed_text(":view<cr>");
     assert!(editor.buf().readonly);
     editor.feed_text("u");
     assert_eq!(

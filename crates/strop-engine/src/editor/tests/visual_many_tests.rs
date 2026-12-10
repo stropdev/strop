@@ -21,11 +21,13 @@ fn visual_verbs_act_at_every_selection() {
     e.feed_text("VJ");
     assert_eq!(text(&e), "a b\nc d\n");
     let mut e = Editor::new(Buffer::from_text("ab\ncd\n"));
-    e.feed_text(" cvlrx");
+    e.fixture_add_cursor_below();
+    e.feed_text("vlrx");
     assert_eq!(text(&e), "xx\nxx\n");
     assert_eq!(sorted_heads(&e), vec![0, 3]);
     let mut e = Editor::new(Buffer::from_text("ab\ncd\n"));
-    e.feed_text(" cvl~");
+    e.fixture_add_cursor_below();
+    e.feed_text("vl~");
     assert_eq!(text(&e), "AB\nCD\n");
     let mut e = Editor::new(Buffer::from_text("a\nb\nc\n"));
     e.sels_mut().plant_extra(4);
@@ -34,9 +36,11 @@ fn visual_verbs_act_at_every_selection() {
     assert_eq!(text(&e), format!("{unit}a\nb\n{unit}c\n"));
     assert_eq!(e.sels().count(), 2);
     let mut e = Editor::new(Buffer::from_text("1\n9\n"));
-    e.feed_text(" cV<c-a>");
+    e.fixture_add_cursor_below();
+    e.feed_text("V<c-a>");
     assert_eq!(text(&e), "2\n10\n");
     let mut e = Editor::new(Buffer::from_text("abc\ndef\n"));
-    e.feed_text(" cvlo");
+    e.fixture_add_cursor_below();
+    e.feed_text("vlo");
     assert_eq!(sorted_heads(&e), vec![0, 4]);
 }

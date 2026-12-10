@@ -53,7 +53,7 @@ fn allocations(run: impl FnOnce()) -> usize {
 
 #[test]
 fn completing_a_command_name_allocates_nothing_after_the_first_key() {
-    for word in ["substitute", "wri", "tloc", "select-next", "%sor", "g/x/de"] {
+    for word in ["substitute", "wri", "tloc", "messages", "%sor", "g/x/de"] {
         let mut e = editor();
         e.feed_text(":");
         // the first letter of the name is the first key of completion

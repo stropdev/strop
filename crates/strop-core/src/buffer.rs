@@ -26,7 +26,7 @@ use ropey::Rope;
 pub enum ReadonlyReason {
     /// The filesystem reports the file not writable.
     Filesystem,
-    /// `:set ro` or `:view`.
+    /// `:view`.
     Command,
     /// A git memory surface — content derived from history.
     GitSurface,

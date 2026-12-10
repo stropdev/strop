@@ -278,14 +278,14 @@ mod tests {
         assert!(frame.contains("set mark at cursor"), "{frame}");
     }
 
-    /// The Visual leader card lists Visual's own rows: the clipboard
-    /// yank and the git prefix, never Normal's leader verbs.
+    /// The Visual leader card lists Visual's own rows: the selections and
+    /// git prefixes, never Normal's leader verbs.
     #[test]
     fn visual_space_card_lists_visual_rows() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
         e.feed_text("v ");
         let frame = crate::frame_string(&mut e, 80, 24).unwrap();
-        assert!(frame.contains("yank selection → clipboard"), "{frame}");
+        assert!(frame.contains("selections…"), "{frame}");
         assert!(frame.contains("git…"), "{frame}");
         assert!(!frame.contains("file finder"), "{frame}");
     }

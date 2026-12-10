@@ -104,8 +104,7 @@ impl Tui {
             .stderr(Stdio::from(slave));
         if capture {
             command
-                .args(["--log-file"])
-                .arg(trace)
+                .arg(format!("--log={}", trace.display()))
                 .arg("--log-terminal-content");
         }
         // SAFETY: pre_exec performs only async-signal-safe session/tty syscalls;

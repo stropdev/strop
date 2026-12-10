@@ -350,7 +350,7 @@ impl Editor {
                 "filesystem permissions report not writable — :set noro to edit anyway, :w! to force a write"
             }
             Some(strop_core::ReadonlyReason::Command) => {
-                "set by :set ro / :view — :set noro restores editing"
+                "set by :view — :set noro restores editing"
             }
             Some(strop_core::ReadonlyReason::GitSurface) => {
                 "git surface — content is derived from history"
@@ -525,14 +525,14 @@ mod tests {
         );
     }
 
-    /// 0056 AR14: `:set ro` is its own source — not a remote hint.
+    /// 0056 AR14: `:view` is its own source — not a remote hint.
     #[test]
     fn explain_names_command_readonly_source() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.feed_text(":set ro\r");
+        e.feed_text(":view\r");
         e.open_explain();
         let text = e.buf().text().to_string();
-        assert!(text.contains("set by :set ro / :view"), "{text}");
+        assert!(text.contains("set by :view"), "{text}");
         assert!(!text.contains(":remote edit grants"), "{text}");
     }
 

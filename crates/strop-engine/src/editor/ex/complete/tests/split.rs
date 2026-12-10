@@ -64,7 +64,7 @@ fn arguments_by_declared_kind() {
         ("b sta", "buffer", "sta"),
         ("theme ho", "theme", "ho"),
         ("help wri", "help", "wri"),
-        ("set ro", "words", "ro"),
+        ("set nor", "words", "nor"),
         ("remote con", "words", "con"),
         ("sort! u n", "words", "n"),
         ("cdo b x", "buffer", "x"),

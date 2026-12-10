@@ -290,15 +290,9 @@ impl Editor {
         self.session_policy = session_policy;
     }
 
-    /// Table shims (0008 stage 2): Space w children dispatch by key.
+    /// Table shim (0008 stage 2): `Space w 1-9` focuses a pane by number.
     pub(crate) fn pane_move_pub(&mut self, key: char) {
         self.pane_move(key);
-    }
-    pub(crate) fn split_pub(&mut self, key: char) {
-        self.split(key == 'v', None);
-    }
-    pub(crate) fn pane_close_pub(&mut self) {
-        self.close_pane_or_buffer(false);
     }
 
     /// `ctrl-w {key}`: vim's window commands on the window tree. Directions

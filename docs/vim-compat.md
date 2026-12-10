@@ -62,7 +62,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ ctrl-r` — redo
 - `✓ q<a>` — record macro into register
 - `✓ @<a>` — play macro (count repeats); @: repeats the last : command
-- `✓ Q` — plant a cursor that stays: motions move only the main cursor until Esc (Q again takes it back)
 - `✓ d y c > < gU gu g~ g? gc` — operators + motion/object: delete, yank, change, indent, case, rot13, comment
 - `✓ !` — filter operator + motion/object: opens :{range}! over the lines
 - `✓ dd yy cc` — an operator doubled acts on whole lines (>> << gUU guu g~~ g?? gcc)
@@ -73,11 +72,9 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ x` — delete char
 - `✓ X` — delete char back
 - `✓ iw i" i' i( i[ i{` — inner objects (quotes scan the line)
-- `✓ mm` — jump to the matching bracket (as %)
 - `✓ ms` — surround: add a pair around a motion (msiw"), the line (mss( ) or, in Visual, the selection
 - `✓ mr` — surround: replace a pair (mr"')
 - `✓ md` — surround: delete a pair (md( )
-- `✓ mi ma` — select inside / around an object (as vi / va; in Visual, as i / a)
 - `✓ i a A o O I` — insert (auto-indent)
 - `✓ p P` — paste after / before
 - `✓ r<c>` — replace char
@@ -151,7 +148,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ gm<a>` — set a mark at the cursor, as in Normal
 - `✓ i<a> a<a>` — objects select (vi[ works)
 - `✓ space |` — pipe the selected lines through shell
-- `✓ space y` — yank selection → clipboard
 - `✓ space m` — selections…
 - `✓ space m x` — drop the main selection (occurrences: skip this one)
 - `✓ space g` — git…
@@ -176,14 +172,10 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space f` — file finder
 - `✓ space o` — open remote destination
 - `✓ space t` — terminal in a split below (TERMINAL mode)
-- `✓ space T` — terminal in this pane (= :terminal)
 - `✓ space b` — buffers (MRU)
 - `✓ space /` — Search the project (or return to it)
 - `✓ space R` — Search with replacement
 - `✓ space ?` — help buffer
-- `✓ space y` — yank motion → system clipboard
-- `✓ space p` — paste clipboard after
-- `✓ space P` — paste clipboard before
 - `✓ space d` — diagnostics picker
 - `✓ space k` — hover docs
 - `✓ space a` — actions here (fixes and code; in a folder: search, terminal, copy path)
@@ -191,18 +183,14 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space S` — workspace symbols picker
 - `✓ space j` — jumplist picker
 - `✓ space u` — undo-tree browser
-- `✓ space c` — cursor on next line too (multicursor; a count adds that many)
-- `✓ space C` — cursor on the line above too (a count adds that many)
 - `✓ space m` — selections…
 - `✓ space m x` — drop the main selection (occurrences: skip this one)
 
 ## Panes
 
 - `✓ :vs :sp` — split vertical / horizontal
-- `✓ space w h / l / j / k / w / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9` — pane move / cycle / focus 1-9
+- `✓ space w 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9` — focus pane 1-9
 - `✓ ctrl-o / ctrl-i` — jump back / forward (jumplist; tab is ctrl-i)
-- `✓ space w v / -` — pane split (vertical / horizontal)
-- `✓ space w q` — close pane (last → buffer)
 - `✓ ctrl-w h / j / k / l / w / W / p` — window: left / down / up / right / next / previous / last used (ctrl-w ctrl-{key} is the same)
 - `✓ ctrl-w s / v / n` — window: split below / split right / new empty buffer below
 - `✓ ctrl-w c / q / o` — window: close / quit (:q) / keep only this one
@@ -263,7 +251,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 ## Terminal
 
 - `✓ space t` — terminal in a split below (TERMINAL mode)
-- `✓ space T` — terminal in this pane (= :terminal)
 - `✓ :terminal [cmd] :term` — new shell (or cmd) in this pane; space t opens one in a split below
 - `✓ ctrl-\ ctrl-n` — TERMINAL → NORMAL: a live buffer that follows output while the cursor is on the last line; k stops, G resumes
 - `✓ i I a A` — NORMAL → TERMINAL at the child's cursor; every key goes to the child, Esc and ctrl-w included
@@ -359,7 +346,6 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ :se[t] {ro|noro|mouse=a|mouse=}` — make this buffer readonly or writable; turn the mouse on or off
 - `✓ :h[elp] [topic]` — the help buffer (this text; / searches it)
 - `✓ :mes[sages]` — the last 50 echo-row messages
-- `✓ :ju[mps]` — the jumplist picker
 
 ## Command line: tab pages
 
@@ -384,15 +370,12 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ :explain` — why: workspaces, LSP readiness/failures, effective config
 - `✓ :format` — format the buffer through the language server
 - `✓ :rename {new}` — rename the symbol under the cursor
-- `✓ :symbols` — the document symbols picker
 - `✓ :cope[n]` — show the collection, on its current hit (the quickfix list) (also :cwindow)
 - `✓ :cn[ext]` — next hit of the collection
 - `✓ :cp[revious]` — previous hit of the collection (also :cNext)
 - `✓ :cc [N]` — hit N of the collection
 - `✓ :cdo {cmd}` — run a command on every hit line of the collection
 - `✓ :cfdo {cmd}` — run a command once in every file of the collection
-- `✓ :select-next` — select the next occurrence of the word or selection
-- `✓ :select-all` — select every occurrence in the buffer
 - `✓ :tab-size [N|auto]` — indentation width for this file (alone: a selector)
 - `✓ :indent-style [spaces|tabs|auto]` — indent with tabs or spaces in this file
 - `✓ :recover [list|restore N|discard N]` — recover unsaved text after a crash
@@ -430,14 +413,13 @@ commands.
 Neovim binds these; strop uses the key for something else.
 
 - Normal: `space` — Neovim: move right. strop: the leader.
-- Normal: `Q` — Neovim: replay the last recorded register. strop: plant a cursor that stays while motions move the main one; Esc ends planting (`@@` replays).
 - Normal: `gd gD` — Neovim: go to the local or global declaration by search. strop: language-server definition and declaration.
 - Normal: `gI` — Neovim: insert in column 1. strop: language-server implementation.
 - Normal: `gr` — Neovim: replace with a virtual character (`gr{char}`). strop: only the prefix of the language-server keys `grr` `grn` `gra` `gri`.
 - Normal: `gs` — Neovim: sleep. strop: switch between source and header.
-- Normal: `m` — Neovim: set a mark. strop: the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, `mm` the matching bracket, `mi` `ma` select inside and around); marks are set with `gm`.
+- Normal: `m` — Neovim: set a mark. strop: the match prefix (`ms` `mr` `md` add, replace and delete a surrounding pair, the matching bracket is `%`, and objects are `vi` `va`); marks are set with `gm`.
 - Normal: `gm` — Neovim: go to the middle of the screen line. strop: set a mark (`gm{a-z}`); `'` and `` ` `` jump to it.
-- Visual: `m` — Neovim: set a mark. strop: the match prefix (`ms` wraps the selection, `mi` `ma` select an object); marks are set with `gm`.
+- Visual: `m` — Neovim: set a mark. strop: the match prefix (`ms` wraps the selection); marks are set with `gm`.
 - Visual: `ctrl-c` — Neovim: leave Visual. strop: toggle comments on the selected lines (`Esc` leaves).
 - Insert: `ctrl-e ctrl-y` — Neovim: insert the character below or above. strop: dismiss or accept the completion menu.
 

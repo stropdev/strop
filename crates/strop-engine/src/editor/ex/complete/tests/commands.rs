@@ -41,8 +41,8 @@ fn e_lists_edit_first_and_the_other_e_commands_after_it() {
 #[test]
 fn prefixes_come_before_fuzzy_matches_and_aliases_fold() {
     let mut e = editor();
-    e.feed_text(":sym");
-    assert_eq!(menu(&e), ["symbols"]);
+    e.feed_text(":mess");
+    assert_eq!(menu(&e), ["messages"]);
     e.feed_text("<esc>:tloc");
     assert_eq!(menu(&e)[0], "terminal-local", "fuzzy finds it");
     e.feed_text("<esc>:bu");
