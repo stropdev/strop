@@ -501,3 +501,10 @@ x\{-0}	xxx	0	0
 x\{2,2}	xxx	0	2
 x\{3,2}	xxxx	0	3
 \va@=	a	0	0	refused
+
+x\|\%^a	ab	0	1
+x\|\%^a	xa	0	1
+\vx|%^a	ab	0	1
+x\|a\%$b	ba	-1	-1
+x\|a\%$b	ab	-1	-1
+\vx|a%$b	ba	-1	-1

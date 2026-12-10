@@ -1066,6 +1066,14 @@ mod query_api {
     fn nesting_is_bounded() {
         let nested = |n: usize| format!("{}a{}", "\\(".repeat(n), "\\)".repeat(n));
         assert!(CompiledQuery::compile(&nested(200), false).is_ok());
+        // the last depth that fits, and the first that does not
+        assert!(CompiledQuery::compile(&nested(255), false).is_ok());
+        assert_eq!(
+            CompiledQuery::compile(&nested(256), false).map(|_| ()),
+            Err(QueryError::TooComplex)
+        );
+        // groups side by side do not add up
+        assert!(CompiledQuery::compile(&"\\(a\\)".repeat(400), false).is_ok());
         assert_eq!(
             CompiledQuery::compile(&nested(300), false).map(|_| ()),
             Err(QueryError::TooComplex)
@@ -1086,6 +1094,32 @@ mod query_api {
         // `$` before more pattern is a literal-free anchor that holds at the
         // line end, so the `c` cannot follow it
         assert_eq!(span("\\(b$\\)c"), None);
+        // another branch ending in `$` must not make this one consume the break
+        let small = Buffer::from_text("b\r\nc");
+        let alt = q("\\(b$\\)c\\|d$");
+        assert_eq!(search_forward(&small, 0, &alt), Ok(None));
+        // the whole-word look runs after the pattern, so `$` consumes nothing
+        let buf = Buffer::from_text("b\r\ncd\r\n");
+        let whole = CompiledQuery::compile("b$", true).unwrap();
+        let hit = search_forward(&buf, 0, &whole).unwrap().unwrap();
+        assert_eq!((hit.start.get(), hit.end.get()), (0, 1));
+    }
+
+    #[test]
+    fn very_magic_groups_are_numbered_from_one() {
+        let buf = Buffer::from_text("ab\n");
+        let mut got = Vec::new();
+        search_visit_captures(&buf, &q("\\v(a)(b)"), 0, |_, groups| {
+            got.push(
+                groups
+                    .iter()
+                    .map(|g| g.map(|m| (m.start.get(), m.end.get())))
+                    .collect::<Vec<_>>(),
+            );
+            std::ops::ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(got, [vec![Some((0, 1)), Some((1, 2))]]);
     }
 
     #[test]
