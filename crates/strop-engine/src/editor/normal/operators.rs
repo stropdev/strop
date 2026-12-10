@@ -177,7 +177,10 @@ pub(crate) fn apply_operator(editor: &mut Editor, operation: Operation<'_>) {
                     let text = editor.buf().slice_string(operand.range);
                     let cased = recase(op, &text);
                     if cased != text {
-                        editor.apply_placed(vec![Replacement::new(operand.range, cased)]);
+                        editor.apply_placed(
+                            vec![Replacement::new(operand.range, cased)],
+                            EditIntent::Plain,
+                        );
                     }
                 }
             });
