@@ -100,8 +100,13 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
     let view = editor.view();
     // the statusline and the echo row (which covers the pane, §8) are
     // not the pane's rows
-    let rows = usize::from(grid.area.height)
-        .saturating_sub(1 + usize::from(super::echo::rows(editor, &t, grid.area.width)));
+    let rows = usize::from(grid.area.height).saturating_sub(
+        1 + usize::from(super::echo::rows(
+            strop_engine::editor::paint_view::echo_view(editor).as_ref(),
+            &t,
+            grid.area.width,
+        )),
+    );
     let mut heading_ends = Vec::new();
     for row in 0..rows {
         let line = view.view_top + row;

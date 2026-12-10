@@ -30,7 +30,12 @@ const MARGIN: u16 = 1;
 /// Cells between two columns.
 const COLUMN_GAP: usize = 3;
 
-pub fn render_which_key(editor: &Editor, t: &Tokens, frame: &mut Frame) {
+pub fn render_which_key(
+    editor: &Editor,
+    echo: Option<&strop_engine::editor::paint_view::EchoView>,
+    t: &Tokens,
+    frame: &mut Frame,
+) {
     if editor.picker_open() {
         return;
     }
@@ -38,7 +43,7 @@ pub fn render_which_key(editor: &Editor, t: &Tokens, frame: &mut Frame) {
         return;
     };
     let rows = rows(&card.rows);
-    let echo_rows = super::echo::rows(editor, t, frame.area().width);
+    let echo_rows = super::echo::rows(echo, t, frame.area().width);
     render_rows(frame, t, &card.title, &rows, echo_rows);
 }
 
