@@ -26,27 +26,37 @@ pub struct Launched {
     pub inventory: Option<strop_picker::InventoryGuard>,
 }
 
-pub struct Scheduler {
+pub struct Scheduler<X = ()> {
     /// Issues every worker and ticket number; never reuses one.
     pub(crate) ids: WorkerIds,
     /// A running job's way to stop it, by its number.
     pub(crate) handles: HashMap<WorkerId, CancelHandle>,
     pub(crate) table: TicketTable,
     port: Arc<dyn Port>,
-    tx: Sender<Delivery>,
-    rx: Option<Receiver<Delivery>>,
+    tx: Sender<Delivery<X>>,
+    emit: watchdog::Emit,
+    #[cfg(any(test, feature = "test-support"))]
+    parked: std::collections::VecDeque<Delivery<X>>,
+    rx: Option<Receiver<Delivery<X>>>,
     watchdog: Watchdog,
 }
 
-impl Scheduler {
+impl<X: Send + 'static> Scheduler<X> {
     pub fn new(port: Arc<dyn Port>) -> Self {
         let (tx, rx) = channel();
+        let ended = tx.clone();
+        let emit: watchdog::Emit = Arc::new(move |event| {
+            strop_core::shutdown::send_or_shutdown(&ended, Delivery::Ended(event));
+        });
         Self {
             ids: WorkerIds::default(),
             handles: HashMap::new(),
             table: TicketTable::default(),
             port,
             tx,
+            emit,
+            #[cfg(any(test, feature = "test-support"))]
+            parked: Default::default(),
             rx: Some(rx),
             watchdog: Watchdog::default(),
         }
@@ -54,13 +64,34 @@ impl Scheduler {
 
     /// The outcomes' receiver, taken once by whoever forwards them to the
     /// event channel.
-    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Delivery>> {
+    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Delivery<X>>> {
         self.rx.take()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn rx(&self) -> Option<&Receiver<Delivery>> {
+    #[cfg(test)]
+    pub(crate) fn rx(&self) -> Option<&Receiver<Delivery<X>>> {
         self.rx.as_ref()
+    }
+
+    /// Fixture receive: the next delivery `wanted` accepts; `timeout` bounds each wait.
+    /// The others are parked, in order, for the fixtures that want them, so a
+    /// barrier on one family never consumes another's events.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn recv_matching(
+        &mut self,
+        timeout: std::time::Duration,
+        wanted: impl Fn(&Delivery<X>) -> bool,
+    ) -> Option<Delivery<X>> {
+        if let Some(at) = self.parked.iter().position(&wanted) {
+            return self.parked.remove(at);
+        }
+        loop {
+            let delivery = self.rx.as_ref()?.recv_timeout(timeout).ok()?;
+            if wanted(&delivery) {
+                return Some(delivery);
+            }
+            self.parked.push_back(delivery);
+        }
     }
 
     #[cfg(test)]
@@ -71,6 +102,11 @@ impl Scheduler {
     #[cfg(test)]
     pub(crate) fn watchdog(&self) -> &Watchdog {
         &self.watchdog
+    }
+
+    /// The engine families' way onto the channel.
+    pub fn engine_sender(&self) -> super::EngineSender<X> {
+        super::EngineSender(self.tx.clone())
     }
 
     /// Open a ticket: a number from the one counter and a table entry.
@@ -218,29 +254,29 @@ impl Scheduler {
         let terminal = Arc::new(AtomicBool::new(false));
         if self.watchdog.is_stalled() {
             let stalled = Outcome::failed(FailureKind::Unavailable, PREVIEW_STALLED);
-            watchdog::publish(&terminal, &self.tx, ticket.id, stalled);
+            watchdog::publish(&terminal, &*self.emit, ticket.id, stalled);
             return;
         }
         if let Err(failure) = self
             .watchdog
-            .watch(ticket.id, self.tx.clone(), terminal.clone())
+            .watch(ticket.id, self.emit.clone(), terminal.clone())
         {
             let outcome = Outcome::Failed {
                 failure,
                 partial: None,
             };
-            watchdog::publish(&terminal, &self.tx, ticket.id, outcome);
+            watchdog::publish(&terminal, &*self.emit, ticket.id, outcome);
             return;
         }
         if terminal.load(Ordering::Acquire) {
             return;
         }
 
-        let emit_tx = self.tx.clone();
+        let emit = self.emit.clone();
         let emit_terminal = terminal.clone();
         let id = ticket.id;
         let prepared = worker::prepare(move |outcome| {
-            watchdog::publish(&emit_terminal, &emit_tx, id, outcome);
+            watchdog::publish(&emit_terminal, &*emit, id, outcome);
         });
         let handle = prepared.cancel_handle();
         let port = self.port.clone();
@@ -254,7 +290,7 @@ impl Scheduler {
         if let Err(error) = spawn {
             watchdog::physical_complete(&self.watchdog.shared, id.get());
             let outcome = Outcome::failed(FailureKind::ThreadStart, error.to_string());
-            watchdog::publish(&terminal, &self.tx, id, outcome);
+            watchdog::publish(&terminal, &*self.emit, id, outcome);
         }
         self.handles.insert(id, handle);
     }
@@ -296,7 +332,7 @@ impl Scheduler {
 
 /// The source side of the port, for the editor's inventory and coverage
 /// calls.
-impl Scheduler {
+impl<X: Send + 'static> Scheduler<X> {
     pub(crate) fn port(&self) -> &Arc<dyn Port> {
         &self.port
     }

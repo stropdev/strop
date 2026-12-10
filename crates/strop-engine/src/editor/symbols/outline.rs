@@ -122,7 +122,7 @@ enum Job {
 
 impl Worker {
     pub(crate) fn start(
-        events: mpsc::Sender<AnalysisEvent>,
+        events: crate::editor::analysis::AnalysisTx,
         mut extract: Extract,
     ) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel::<Job>();
@@ -144,9 +144,8 @@ impl Worker {
                                 &location,
                                 Some((context.stamp.server, context.encoding)),
                             );
-                            if events
-                                .send(AnalysisEvent::ServerOutline(context, Box::new(list)))
-                                .is_err()
+                            if !events
+                                .deliver(AnalysisEvent::ServerOutline(context, Box::new(list)))
                             {
                                 return;
                             }
@@ -180,10 +179,7 @@ impl Worker {
                         ticket: work.ticket,
                         outcome,
                     };
-                    if events
-                        .send(AnalysisEvent::Outlined(Box::new(completion)))
-                        .is_err()
-                    {
+                    if !events.deliver(AnalysisEvent::Outlined(Box::new(completion))) {
                         return;
                     }
                 }
