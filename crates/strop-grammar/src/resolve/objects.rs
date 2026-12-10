@@ -394,3 +394,6 @@ fn nearest_pair(buf: &Buffer, pos: usize, count: usize) -> Option<(usize, usize)
     }
     Some((span.0, span.1 - 1))
 }
+
+#[cfg(test)]
+mod tests;

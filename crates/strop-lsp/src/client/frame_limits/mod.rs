@@ -43,7 +43,7 @@ pub(super) struct BoundedFrames<T> {
     report: Option<Report>,
 }
 impl<T> BoundedFrames<T> {
-    pub fn new(inner: T) -> Self {
+    pub(crate) fn new(inner: T) -> Self {
         Self {
             inner,
             guard: FrameGuard::default(),
@@ -52,7 +52,7 @@ impl<T> BoundedFrames<T> {
     }
 
     /// Say once that a notification over the budget was dropped.
-    pub fn reporting(mut self, report: impl FnMut(usize) + Send + 'static) -> Self {
+    pub(crate) fn reporting(mut self, report: impl FnMut(usize) + Send + 'static) -> Self {
         self.report = Some(Box::new(report));
         self
     }

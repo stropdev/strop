@@ -18,12 +18,7 @@
 //! output byte. `ssh` reads keys as soon as it starts, but the remote
 //! shell has not yet set up its terminal and discards them; the first
 //! output is the remote side speaking, and only then is input written.
-use crate::{
-    launch::Launch,
-    model::{Geometry, Phase},
-    pty::{self, PtySize, Settlement, StatusRecord},
-    Error,
-};
+use crate::pty::{self, PtySize, Settlement, StatusRecord};
 use std::{
     collections::VecDeque,
     fs::File,
@@ -32,6 +27,11 @@ use std::{
     sync::mpsc::{self, Receiver, SyncSender, TryRecvError},
 };
 use strop_core::worker::{CancelHandle, CancelReason, CancelToken};
+use strop_terminal::{
+    launch::Launch,
+    model::{Geometry, Phase},
+    Error,
+};
 
 /// Output chunks queued ahead of the actor before the reader parks.
 const OUTPUT_QUEUE: usize = 64;

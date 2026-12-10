@@ -261,3 +261,33 @@ fn ex_delete_and_a_counted_delete_keep_identity_through_a_put() {
         editor.message
     );
 }
+
+#[test]
+fn multi_cursor_put_of_file_rows_keeps_copy_provenance_per_cursor() {
+    let (root, mut editor) = fixture();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(root.path().join(name), "data\n").unwrap();
+    }
+    let document = open_draft(&mut editor);
+    editor.feed_text("yyj");
+    editor.fixture_add_cursor_below();
+    editor.feed_text("p");
+    assert!(
+        editor.filename_draft(document).unwrap().error().is_none(),
+        "{:?}",
+        editor.filename_draft(document)
+    );
+    // the pasted rows are rows 3 and 5; naming them makes two copies of a.txt
+    command(&mut editor, ":3s/a.txt/x.txt/<cr>");
+    command(&mut editor, ":5s/a.txt/y.txt/<cr>");
+    assert!(editor.filename_draft(document).unwrap().error().is_none());
+    command(&mut editor, ":w<cr>");
+    let proposal = editor.filesystem.pending.as_ref().expect("a plan");
+    let copies = proposal
+        .batch
+        .steps
+        .iter()
+        .filter(|step| step.intent.kind == OperationKind::Copy)
+        .count();
+    assert_eq!(copies, 2, "{}", editor.message);
+}

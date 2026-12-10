@@ -17,15 +17,11 @@
 //!   [`Phase::Exited`]; a revocation carries no code, and settlement waits
 //!   for the output stream's end so no output is lost behind the exit.
 use crate::local::{LocalPty, Output};
-pub use crate::transport::Target;
-use crate::{
-    launch::Launch,
-    model::*,
-    vt::{Emission, Vt},
-    Error,
-};
+use crate::vt::{Emission, Vt};
 use std::{collections::VecDeque, os::unix::net::UnixDatagram, sync::mpsc::TryRecvError};
 use strop_core::worker::CancelToken;
+use strop_terminal::port::Target;
+use strop_terminal::{launch::Launch, model::*, Error};
 
 /// One accepted input or resize awaiting delivery to the master.
 struct Pending {
