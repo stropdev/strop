@@ -217,7 +217,7 @@ fn a_delivery_against_an_old_revision_is_dropped() {
     };
     e.analysis.pair.pending.insert(
         target.clone(),
-        PendingMatch {
+        crate::effect::Slot {
             ticket: ticket.clone(),
             cancel: Arc::new(AtomicBool::new(false)),
         },
@@ -226,7 +226,7 @@ fn a_delivery_against_an_old_revision_is_dropped() {
     e.feed_text("x");
     e.analysis.pair.pending.insert(
         target.clone(),
-        PendingMatch {
+        crate::effect::Slot {
             ticket: ticket.clone(),
             cancel: Arc::new(AtomicBool::new(false)),
         },

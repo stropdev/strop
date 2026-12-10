@@ -414,7 +414,7 @@ impl Editor {
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(scheduler.engine_sender()),
             terminals: terminal::State::default(),
-            resolution: resolution::ResolutionState::default(),
+            resolution: resolution::ResolutionState::new(scheduler.engine_sender()),
             scheduler,
             focus_epoch: 0,
             finishing: false,

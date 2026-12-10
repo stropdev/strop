@@ -86,9 +86,6 @@ impl Editor {
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
         }
-        if let Some(rx) = self.resolution.rx.take() {
-            forward(rx, tx.clone(), Completion::Resolution);
-        }
         for srv in &mut self.lsp_servers {
             let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
             forward(rx, tx.clone(), Completion::Lsp);

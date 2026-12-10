@@ -7,7 +7,7 @@ pub(crate) mod worker;
 use super::matching::{MatchKey, PairMatch, PairState};
 use super::{document::DocumentSource, Editor};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, Outcome, Ticket};
@@ -73,10 +73,6 @@ pub enum AnalysisEvent {
     ),
     Stopped,
 }
-struct Pending {
-    ticket: Ticket<AnalysisKey>,
-    cancel: Arc<AtomicBool>,
-}
 struct Cached {
     key: AnalysisKey,
     value: Option<Arc<FrameAnalysis>>,
@@ -99,10 +95,9 @@ pub(crate) struct AnalysisState {
     pub tx: AnalysisTx,
     worker: Option<worker::Worker>,
     registered: HashSet<AnalysisTarget>,
-    /// Targets the view asked another window of while a request was out: the one request per
-    /// target is not the window the view is on (#672).
-    deferred: HashSet<AnalysisTarget>,
-    pending: HashMap<AnalysisTarget, Pending>,
+    /// One request per target holds its slot. Another window asked of a held target is
+    /// deferred and answered when the slot's result lands (#672, SCHED-13).
+    pending: crate::effect::Admission<AnalysisTarget, AnalysisKey>,
     cache: HashMap<AnalysisTarget, Vec<Cached>>,
     /// Edit-mapped syntax presentations (0066): the interim display a
     /// pane keeps while its fresh exact analysis is in flight.
@@ -130,8 +125,7 @@ impl AnalysisState {
             tx: AnalysisTx(events),
             worker: None,
             registered: HashSet::new(),
-            deferred: HashSet::new(),
-            pending: HashMap::new(),
+            pending: Default::default(),
             cache: HashMap::new(),
             presentations: HashMap::new(),
             trees: HashMap::new(),
@@ -217,7 +211,7 @@ impl AnalysisState {
             return;
         }
         if let Some(pending) = self.pending.get(&target) {
-            pending.cancel.store(true, Ordering::Release);
+            pending.cancel();
         }
         // 0066: fold the same journal through the retained syntax
         // presentation, so interim frames carry mapped coordinates.
@@ -232,9 +226,7 @@ impl AnalysisState {
     }
 
     pub(crate) fn forget(&mut self, target: AnalysisTarget) {
-        if let Some(pending) = self.pending.remove(&target) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.remove(&target);
         self.pair.forget(&target);
         if let AnalysisTarget::Document(document) = &target {
             self.symbols.closed(*document);
@@ -252,9 +244,7 @@ impl AnalysisState {
     }
 
     pub(crate) fn stop(&mut self) {
-        for pending in self.pending.values() {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.cancel_all();
         self.pair.cancel_all();
         self.symbols.stop();
         self.stopping = self.started;
@@ -399,10 +389,10 @@ impl Editor {
             if pending.ticket.key.revision != key.revision
                 || pending.ticket.key.search != key.search
             {
-                pending.cancel.store(true, Ordering::Release);
+                pending.cancel();
             }
             if pending.ticket.key != key {
-                self.analysis.deferred.insert(key.target.clone());
+                self.analysis.pending.defer(&key.target);
             }
             return interim;
         }
@@ -466,7 +456,7 @@ impl Editor {
         }
         if let Some(pending) = self.analysis.pending.get(&key.target) {
             if pending.ticket.key != key {
-                self.analysis.deferred.insert(key.target.clone());
+                self.analysis.pending.defer(&key.target);
             }
             return None;
         }
@@ -539,7 +529,7 @@ impl Editor {
         self.analysis.registered.insert(key.target.clone());
         self.analysis.pending.insert(
             key.target.clone(),
-            Pending {
+            crate::effect::Slot {
                 ticket: ticket.clone(),
                 cancel: cancel.clone(),
             },
@@ -614,21 +604,19 @@ impl Editor {
             return;
         }
         let key = completion.ticket.key;
-        if !self
+        let Some(deferred) = self
             .analysis
             .pending
-            .get(&key.target)
-            .is_some_and(|pending| pending.ticket.request == completion.ticket.request)
-        {
+            .land(&key.target, completion.ticket.request)
+        else {
             return;
-        }
-        self.analysis.pending.remove(&key.target);
+        };
         // The view asked for another window of this target while this one was out and was told
         // to wait; the view stamp has not changed since, so the next frame would not ask again
         // and that window would stay without its result (#672: the search count that never
         // came). Ask for a preparation that admits it. Without a deferral a landing result
         // leaves the view alone (AR01).
-        if self.analysis.deferred.remove(&key.target) {
+        if deferred {
             self.frame_stamp = None;
         }
         let current = match &key.target {
@@ -725,7 +713,7 @@ impl Editor {
             let delivery = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(5), |delivery| {
-                    matches!(delivery, crate::effect::Delivery::Engine(_))
+                    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
                 })
                 .expect("analysis completion");
             self.handle_delivery(delivery);
