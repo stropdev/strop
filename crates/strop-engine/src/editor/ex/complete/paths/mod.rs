@@ -263,7 +263,7 @@ impl RemoteCompletionState {
 impl Editor {
     fn revoke_path_completion(&mut self) {
         if let Some(old) = self.remote_completion.pending.take() {
-            if let Some(handle) = self.worker_handles.remove(&old.request) {
+            if let Some(handle) = self.scheduler.handles.remove(&old.request) {
                 handle.cancel(CancelReason::Superseded);
             }
         }
@@ -398,7 +398,7 @@ impl Editor {
             query: query.clone(),
             prefix_body,
         };
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -452,7 +452,7 @@ impl Editor {
                 run_completion(job, cancel)
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     /// One worker delivery: only the owning ticket may touch the
@@ -467,7 +467,7 @@ impl Editor {
         }
         let ticket = event.ticket;
         self.remote_completion.pending = None;
-        self.worker_handles.remove(&ticket.request);
+        self.scheduler.handles.remove(&ticket.request);
         if !self.completion_prompt_fresh(&ticket.key) {
             strop_trace::record_with(
                 strop_trace::EventKind::JobRejected,

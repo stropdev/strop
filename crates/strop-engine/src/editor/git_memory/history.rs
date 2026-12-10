@@ -320,7 +320,7 @@ pub(super) fn handle_completion(editor: &mut Editor, completion: Completion<LogK
         .is_some_and(|request| request.ticket == completion.ticket)
     {
         editor.log_requests.remove(&doc);
-        editor.worker_handles.remove(&completion.ticket.request);
+        editor.scheduler.handles.remove(&completion.ticket.request);
     }
     let Some(request) = live else {
         trace::services::rejected("git", "log request superseded, surface changed or closed");

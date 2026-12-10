@@ -18,7 +18,7 @@ impl Editor {
     }
 
     fn start_session_save(&mut self, work: crate::session::SaveRequest) {
-        let request = match self.worker_ids.allocate() {
+        let request = match self.scheduler.ids.allocate() {
             Ok(request) => request,
             Err(error) => {
                 self.message = error.message;
@@ -48,7 +48,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.worker_handles.insert(request, handle);
+        self.scheduler.handles.insert(request, handle);
     }
 
     pub(super) fn handle_session(&mut self, request: WorkerId, outcome: Outcome<()>) {
@@ -56,7 +56,7 @@ impl Editor {
             return;
         }
         self.io.session = None;
-        self.worker_handles.remove(&request);
+        self.scheduler.handles.remove(&request);
         if let Outcome::Failed { failure, .. } = outcome {
             self.message = format!("session save failed: {}", failure.message);
             self.io.session_error = Some(self.message.clone());
