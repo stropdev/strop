@@ -4844,14 +4844,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/endpoint.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-workspace",
       "file": "crates/strop-workspace/src/addr/file.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -4864,14 +4856,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 7
     },
     {
       "id": "TAU-N002",
@@ -6360,22 +6344,6 @@
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 5
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/directory.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
     },
     {
       "id": "TAU-O001",
@@ -8716,14 +8684,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/endpoint.rs",
-      "source": "clippy::string_slice",
-      "message": "indexing into a string may panic if the index is within a UTF-8 character",
-      "count": 6
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-workspace",
       "file": "crates/strop-workspace/src/addr/file.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
@@ -8736,14 +8696,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-workspace",
-      "file": "crates/strop-workspace/src/addr/uri.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 3
     },
     {
       "id": "TAU-P004",
