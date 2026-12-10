@@ -51,7 +51,7 @@ impl Workspace {
     }
     /// Absolute path on the workspace's own filesystem: pure joining,
     /// never a local canonicalization.
-    pub fn absolute(&self, path: &Path) -> PathBuf {
+    pub(crate) fn absolute(&self, path: &Path) -> PathBuf {
         if path.is_absolute() {
             path.to_path_buf()
         } else {

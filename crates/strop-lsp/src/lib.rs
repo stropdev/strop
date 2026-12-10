@@ -7,8 +7,8 @@ pub mod completion;
 pub mod languages;
 pub mod target;
 
-pub mod caps;
-pub mod convert;
+mod caps;
+mod convert;
 mod frozen_line;
 pub use frozen_line::{to_byte_col_slice, to_server_col_slice, FrozenLine};
 mod positions;
@@ -17,6 +17,7 @@ pub mod protocol;
 pub mod registry;
 
 pub use caps::ServerCaps;
+pub use convert::{diag_from_lsp, hover_text};
 pub use protocol::*;
 pub use target::Workspace;
 #[cfg(test)]

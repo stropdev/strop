@@ -4,9 +4,9 @@ use async_lsp::lsp_types::Url;
 use async_lsp::ServerSocket;
 use std::path::Path;
 use std::sync::mpsc::Sender;
-use strop_lsp::caps::ServerCaps;
 use strop_lsp::protocol::{LspEvent, ServerId};
 use strop_lsp::target::Workspace;
+use strop_lsp::ServerCaps;
 
 mod api;
 mod completion;

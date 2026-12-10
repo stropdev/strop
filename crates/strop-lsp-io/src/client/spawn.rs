@@ -13,11 +13,11 @@ use async_lsp::router::Router;
 use super::queue::{self, WireEnv};
 use super::sync::{self, FlushError};
 use super::Client;
-use strop_lsp::caps::ServerCaps;
-use strop_lsp::convert::diag_from_lsp;
+use strop_lsp::diag_from_lsp;
 use strop_lsp::protocol::*;
 use strop_lsp::registry;
 use strop_lsp::target::Workspace;
+use strop_lsp::ServerCaps;
 
 pub(crate) struct ClientState {
     tx: Sender<LspEvent>,

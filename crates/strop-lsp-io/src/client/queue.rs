@@ -55,8 +55,8 @@ use ropey::Rope;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use strop_lsp::caps::ServerCaps;
 use strop_lsp::protocol::{LspEvent, PendingRequest, ServerId, WireVersion};
+use strop_lsp::ServerCaps;
 
 /// Bound on admitted-but-unsent wire jobs (AR06). One job per admitted
 /// lifecycle step; coalescing keeps ordinary typing far below this.

@@ -11,7 +11,7 @@ use super::sync;
 use super::wire::{self, is_content_modified};
 use super::{Client, SwitchSourceHeader};
 use async_lsp::lsp_types as lt;
-use strop_lsp::convert::hover_text;
+use strop_lsp::hover_text;
 
 impl Client {
     /// Admit a request against the current open state without sending
