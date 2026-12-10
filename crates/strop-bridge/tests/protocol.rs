@@ -397,6 +397,7 @@ fn a_cluster_with_many_marks_is_capped_not_refused() {
     frame.cap_symbols(LAST_CAP);
     assert_eq!(frame.rows[0].1[0].1, "z");
     assert_eq!(frame.rows[0].1[0].2, 1, "colours are untouched");
+}
 
 #[test]
 fn a_logged_send_writes_the_message_flushes_and_logs_it() {
