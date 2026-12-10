@@ -290,6 +290,15 @@ pub(crate) fn clip_spans(spans: Vec<Span<'static>>, cells: usize) -> Vec<Span<'s
     out
 }
 
+/// The cells each part of a heading would fill if it were shown whole.
+struct Wants {
+    leaf: usize,
+    marks: usize,
+    authority: usize,
+    fact: usize,
+    directory: usize,
+}
+
 impl Heading<'_> {
     fn rule_ink(&self, t: &Tokens) -> Color {
         if self.rule == Rule::Seam || self.focus == Focus::Here {
@@ -328,6 +337,33 @@ impl Heading<'_> {
         }
     }
 
+    /// What each part asks for, from the widths of what it would show.
+    fn sizes(&self, wants: &Wants) -> Sizes {
+        let mut sizes = Sizes::default();
+        ask(&mut sizes, Part::Gutter, Size::whole(self.gutter));
+        let name = Size {
+            floor: wants.leaf.min(NAME_FLOOR),
+            want: wants.leaf,
+        };
+        ask(&mut sizes, Part::Name, name);
+        ask(&mut sizes, Part::Marks, Size::whole(wants.marks));
+        ask(&mut sizes, Part::Authority, Size::whole(wants.authority));
+        let fact_cells = if wants.fact == 0 {
+            0
+        } else {
+            wants.fact.saturating_add(GAP)
+        };
+        ask(&mut sizes, Part::Fact, Size::whole(fact_cells));
+        let leader = if wants.fact == 0 { LEADER + 1 } else { LEADER };
+        ask(&mut sizes, Part::Leader, Size::whole(leader));
+        let directory = Size {
+            floor: wants.directory.min(DIRECTORY_FLOOR),
+            want: wants.directory,
+        };
+        ask(&mut sizes, Part::Directory, directory);
+        sizes
+    }
+
     /// Lay the heading out across `cells` (gutter included).
     pub(crate) fn draw(&self, t: &Tokens, cells: usize) -> Drawn {
         let rule = Style::default().fg(self.rule_ink(t));
@@ -338,29 +374,15 @@ impl Heading<'_> {
         let authority_w = authority
             .as_deref()
             .map_or(0, |a| clip::width(a).saturating_add(1));
-        let mut sizes = Sizes::default();
-        ask(&mut sizes, Part::Gutter, Size::whole(self.gutter));
-        let name = Size {
-            floor: leaf_w.min(NAME_FLOOR),
-            want: leaf_w,
-        };
-        ask(&mut sizes, Part::Name, name);
-        ask(&mut sizes, Part::Marks, Size::whole(marks_w));
-        ask(&mut sizes, Part::Authority, Size::whole(authority_w));
-        let fact_cells = if fact_w == 0 {
-            0
-        } else {
-            fact_w.saturating_add(GAP)
-        };
-        ask(&mut sizes, Part::Fact, Size::whole(fact_cells));
-        let leader = if fact_w == 0 { LEADER + 1 } else { LEADER };
-        ask(&mut sizes, Part::Leader, Size::whole(leader));
         let dir_w = clip::width(&dir);
-        let directory = Size {
-            floor: dir_w.min(DIRECTORY_FLOOR),
-            want: dir_w,
+        let wants = Wants {
+            leaf: leaf_w,
+            marks: marks_w,
+            authority: authority_w,
+            fact: fact_w,
+            directory: dir_w,
         };
-        ask(&mut sizes, Part::Directory, directory);
+        let sizes = self.sizes(&wants);
         let grants = layout(&sizes, cells);
 
         let gutter_cells = grants.get(Part::Gutter);
