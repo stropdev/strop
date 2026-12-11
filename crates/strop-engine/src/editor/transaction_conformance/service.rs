@@ -260,14 +260,7 @@ fn step_service(
             };
             if let Some(editor) = editor.as_deref_mut() {
                 let focus_before = (editor.current(), editor.active_pane);
-                let got = editor.apply(
-                    target_id,
-                    BufferRevision::new(base),
-                    ChangeSet {
-                        edits,
-                        undo_open: *undo_open,
-                    },
-                );
+                let got = editor.apply(target_id, BufferRevision::new(base), edits, *undo_open);
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
                         must!(

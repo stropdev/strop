@@ -225,11 +225,7 @@ impl Editor {
             let delta = target.edits.iter().fold(0isize, |delta, edit| {
                 delta + edit.text.len() as isize - edit.range.len() as isize
             });
-            let changes = super::transact::ChangeSet {
-                edits: target.edits,
-                undo_open: false,
-            };
-            match self.apply(target.document, target.base, changes) {
+            match self.apply(target.document, target.base, target.edits, false) {
                 Ok(_) => {
                     applied += 1;
                     if let Some((start, end)) =

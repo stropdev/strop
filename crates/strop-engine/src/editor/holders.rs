@@ -126,7 +126,6 @@ pub(super) fn remap(
         last_search: _,
         selecting: _,
         registers: _,
-        presentation: _,
         message: _,
         feedback: _,
         should_quit: _,
@@ -149,10 +148,8 @@ pub(super) fn remap(
         review: _,
         collection_build: _,
         mru: _,
-        previews: _,
         git: _,
         preview_loads: _,
-        preview_cache_order: _,
         blame_card: _,
         blame_gutters: _,
         generation: _,
@@ -160,9 +157,6 @@ pub(super) fn remap(
         clipboard_write: _,
         clipboard_out: _,
         needs_repaint: _,
-        frame_stamp: _,
-        view_generation: _,
-        prepared: _,
         admissions: _,
         clipboard: _,
         lsp_servers: _,
@@ -184,6 +178,7 @@ pub(super) fn remap(
         last_insert_replay: _,
         insert_count: _,
         insert_open: _,
+        view: _,
     } = editor;
     let active = *active_pane;
     // Vim: a mark goes with its line. A deletion that starts in
@@ -387,13 +382,11 @@ mod tests {
             .apply(
                 document,
                 revision,
-                crate::editor::transact::ChangeSet {
-                    edits: vec![strop_core::Replacement::new(
-                        strop_core::Range::charwise(0, 0),
-                        "z",
-                    )],
-                    undo_open: false,
-                },
+                vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(0, 0),
+                    "z",
+                )],
+                false,
             )
             .unwrap();
         assert!(

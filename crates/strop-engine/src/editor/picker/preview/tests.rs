@@ -130,7 +130,10 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     assert!(!editor.preview_ready(&recovered));
     let ready = next(&editor);
     editor.handle_ended(ready);
-    assert_eq!(editor.previews[&recovered].rope.to_string(), "recovered");
+    assert_eq!(
+        editor.view.previews[&recovered].rope.to_string(),
+        "recovered"
+    );
     assert!(!editor.async_pending(), "every ticket ended");
     editor.close_picker();
 }
@@ -167,8 +170,8 @@ fn moving_paths_cancels_the_previous_preview_before_launch() {
     editor.handle_ended(cancelled);
     let ready = next(&editor);
     editor.handle_ended(ready);
-    assert_eq!(editor.previews[&second].rope.to_string(), "current");
-    assert!(!editor.previews.contains_key(&first));
+    assert_eq!(editor.view.previews[&second].rope.to_string(), "current");
+    assert!(!editor.view.previews.contains_key(&first));
 
     release_tx.send(()).unwrap();
     editor.close_picker();
@@ -196,14 +199,14 @@ fn a_cancelled_previews_late_result_does_not_end_the_live_one() {
     assert!(!editor.scheduler.table.is_open(stale));
     assert!(!editor.scheduler.table.is_open(live));
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);
-    assert_eq!(editor.previews[&second].rope.to_string(), "text");
-    assert!(!editor.previews.contains_key(&first));
+    assert_eq!(editor.view.previews[&second].rope.to_string(), "text");
+    assert!(!editor.view.previews.contains_key(&first));
     // a duplicate of an ended ticket is dropped and counted
     editor.handle_ended(Ended {
         ticket: stale,
         outcome: Outcome::Success(Reply::Preview(String::from("again").into())),
     });
     assert_eq!(editor.scheduler.table.unknown_completions(), 1);
-    assert!(!editor.previews.contains_key(&first));
+    assert!(!editor.view.previews.contains_key(&first));
     editor.close_picker();
 }

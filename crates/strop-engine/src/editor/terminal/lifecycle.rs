@@ -176,7 +176,7 @@ impl Editor {
                     launch,
                     geometry,
                     keyboard,
-                    palette: Some(Palette::for_theme(self.presentation.theme)),
+                    palette: Some(Palette::for_theme(self.view.presentation.theme)),
                     notify: std::sync::Arc::new(move |session| {
                         strop_core::shutdown::send_or_shutdown(&sender, session);
                     }),

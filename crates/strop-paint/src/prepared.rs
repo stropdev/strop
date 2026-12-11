@@ -28,6 +28,8 @@ pub enum WindowBounds {
 /// revision and the owning view generation.
 #[derive(Debug, Clone, Copy)]
 pub struct PreparedPane {
+    /// The pane's stable identity (never reused in a process).
+    pub id: u32,
     pub doc: DocumentId,
     /// The document revision this window was prepared against.
     pub revision: BufferRevision,

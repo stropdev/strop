@@ -12,7 +12,6 @@ use strop_core::id::BufferRevision;
 use strop_core::{Buffer, Range, Replacement};
 
 use super::model::{self, Document, Event, Geometry, Model};
-use crate::editor::transact::ChangeSet;
 use crate::editor::Editor;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,23 +75,20 @@ fn run(recipe: &[Step]) -> Result<(), String> {
         } else {
             revision
         };
-        let changes = ChangeSet {
-            edits: edits
-                .iter()
-                .map(|edit| {
-                    Replacement::new(
-                        Range {
-                            start: (edit.start % bound).into(),
-                            end: (edit.end % bound).into(),
-                            shape: strop_core::MotionShape::Characterwise { inclusive: false },
-                        },
-                        edit.text.clone(),
-                    )
-                })
-                .collect(),
-            undo_open: false,
-        };
-        let result = editor.apply(editor.current(), base, changes);
+        let replacements: Vec<Replacement> = edits
+            .iter()
+            .map(|edit| {
+                Replacement::new(
+                    Range {
+                        start: (edit.start % bound).into(),
+                        end: (edit.end % bound).into(),
+                        shape: strop_core::MotionShape::Characterwise { inclusive: false },
+                    },
+                    edit.text.clone(),
+                )
+            })
+            .collect();
+        let result = editor.apply(editor.current(), base, replacements, false);
         let should_accept = prediction.is_ok() && !step.stale && !step.readonly;
         if result.is_ok() != should_accept {
             return Err(format!(

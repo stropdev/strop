@@ -12,7 +12,7 @@
 use strop_core::id::DocumentId;
 
 use super::ChangePlan;
-use crate::editor::transact::{Change, ChangeSet, Committed, Origin, Travel};
+use crate::editor::transact::{Change, Committed, Origin, Travel};
 use crate::editor::Editor;
 pub(crate) mod prepare;
 mod present;
@@ -149,15 +149,10 @@ impl Editor {
                 Some(doc) if doc.buf().revision() != target.base => {
                     Some(format!("edited since the review; run the {producer} again"))
                 }
-                Some(_) => {
-                    let changes = ChangeSet {
-                        edits: target.edits.clone(),
-                        undo_open: false,
-                    };
-                    self.apply(target.document, target.base, changes)
-                        .err()
-                        .map(|error| error.to_string())
-                }
+                Some(_) => self
+                    .apply(target.document, target.base, target.edits.clone(), false)
+                    .err()
+                    .map(|error| error.to_string()),
             };
             match reason {
                 Some(reason) => proposal.plan.refused.push((target.location, reason)),

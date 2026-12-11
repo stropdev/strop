@@ -332,13 +332,11 @@ fn batches_in_one_step_write_one_source_group_and_defer_the_terminator_check() {
         e.apply(
             view,
             revision,
-            crate::editor::transact::ChangeSet {
-                edits: vec![strop_core::Replacement::new(
-                    strop_core::Range::charwise(at, at),
-                    text,
-                )],
-                undo_open: true,
-            },
+            vec![strop_core::Replacement::new(
+                strop_core::Range::charwise(at, at),
+                text,
+            )],
+            true,
         )
         .unwrap();
     };

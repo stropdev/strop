@@ -285,7 +285,7 @@ fn a_click_on_any_cell_the_painter_drew_lands_on_that_glyph() {
             editor.view_mut().hscroll = strop_core::id::DisplayColumn::new(origin);
             editor.prepare_view(GEOMETRY);
             editor.view_mut().hscroll = strop_core::id::DisplayColumn::new(origin);
-            editor.prepared.panes[0].hscroll = strop_core::id::DisplayColumn::new(origin);
+            editor.view.prepared.panes[0].hscroll = strop_core::id::DisplayColumn::new(origin);
             for (glyph, _) in RopeGraphemes::new(line.as_str().into(), tab) {
                 let Some(visible) = clip(glyph, strop_core::id::DisplayColumn::new(origin), width)
                 else {

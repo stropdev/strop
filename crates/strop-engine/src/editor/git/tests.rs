@@ -182,16 +182,10 @@ fn stale_hunk_surface_refuses() {
     // edit the origin document: the revision moves, the preview goes stale
     // (the active pane's document IS the current one — the surface —
     // so point a second pane at the file for the cursor-keep branch)
-    e.panes.push(crate::editor::Pane {
-        terminal_input: false,
-        doc: e.first_doc(),
-        sels: strop_core::selection::SelectionSet::default(),
-        view_top: 0,
-        hscroll: strop_core::id::DisplayColumn::new(0),
-        desired_column: None,
-        focused: 0,
-        jumps: Default::default(),
-    });
+    e.panes.push(crate::editor::Pane::fresh(
+        e.first_doc(),
+        Default::default(),
+    ));
     pump_hunks(&mut e);
     e.doc_mut(e.first_doc())
         .test_buf_mut()

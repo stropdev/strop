@@ -356,14 +356,7 @@ impl Editor {
             self.message = "completion preview diverged from its document".into();
             return;
         }
-        let outcome = self.apply(
-            active.document,
-            active.revision,
-            crate::editor::transact::ChangeSet {
-                edits: active.inverse,
-                undo_open: true,
-            },
-        );
+        let outcome = self.apply(active.document, active.revision, active.inverse, true);
         if let Err(error) = outcome {
             debug_assert!(false, "completion preview revert failed: {error}");
             self.message = format!("completion preview revert diverged: {error}");

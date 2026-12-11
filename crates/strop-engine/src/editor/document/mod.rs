@@ -397,15 +397,12 @@ impl Editor {
         let document = self.current();
         let base = self.buf().revision();
         let before = self.sels().clone();
-        let change = super::transact::ChangeSet {
-            edits: vec![strop_core::Replacement::new(
-                strop_core::Range::charwise(at, at),
-                text,
-            )],
-            undo_open: false,
-        };
+        let edits = vec![strop_core::Replacement::new(
+            strop_core::Range::charwise(at, at),
+            text,
+        )];
         assert!(
-            self.apply(document, base, change).is_ok(),
+            self.apply(document, base, edits, false).is_ok(),
             "a fixture edit is admitted"
         );
         *self.sels_mut() = before;

@@ -21,7 +21,6 @@
 //! `STROP_HOLDER_SEEDS=n` runs seeds 1..=n; a failure prints the seed and the operations.
 use super::cursor::LinePos;
 use super::jumps::JumpRecord;
-use super::transact::ChangeSet;
 use super::visual::LastVisual;
 use super::*;
 use strop_core::id::{ByteOffset, DocumentId};
@@ -422,14 +421,7 @@ fn run(seed: u64, ops: &[Op], holders: &Holders) -> Option<String> {
             .iter()
             .map(|cut| Replacement::new(raw(cut.start, cut.end), cut.text))
             .collect();
-        let result = editor.apply(
-            ids[*slot],
-            base,
-            ChangeSet {
-                edits,
-                undo_open: false,
-            },
-        );
+        let result = editor.apply(ids[*slot], base, edits, false);
         if let Err(error) = result {
             return Some(format!("seed {seed} op {index} {op:?}: refused: {error}"));
         }

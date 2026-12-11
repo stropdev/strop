@@ -174,17 +174,17 @@ fn step_spine(
             let base = base.concrete(model.revision);
             let expected = expect_batch(&before, model.revision, base, &edits, false);
             if let Some((editor, document)) = editor.as_mut() {
-                let changes = ChangeSet {
-                    edits,
-                    undo_open: false,
-                };
                 let doc = *document;
                 let service = anchors.len() % 2 != 0;
                 let got = editor.step(doc, |editor, step| {
                     editor.transact(
                         doc,
                         BufferRevision::new(base),
-                        Change::Batch(changes, EditIntent::Plain),
+                        Change::Batch {
+                            edits,
+                            undo_open: false,
+                            intent: EditIntent::Plain,
+                        },
                         // a service's batch is recorded like a user's
                         if service {
                             Origin::Service(step)
@@ -309,13 +309,11 @@ fn step_spine(
                 let got = editor.transact(
                     *document,
                     BufferRevision::new(base),
-                    Change::Batch(
-                        ChangeSet {
-                            edits,
-                            undo_open: false,
-                        },
-                        EditIntent::Plain,
-                    ),
+                    Change::Batch {
+                        edits,
+                        undo_open: false,
+                        intent: EditIntent::Plain,
+                    },
                     Origin::Generated,
                 );
                 match (&expected, got) {
@@ -433,13 +431,11 @@ fn step_spine(
                     let (change, origin) = if as_history {
                         let edits = resolve(&[(0, 0)], &[1]);
                         (
-                            Change::Batch(
-                                ChangeSet {
-                                    edits,
-                                    undo_open: false,
-                                },
-                                EditIntent::Plain,
-                            ),
+                            Change::Batch {
+                                edits,
+                                undo_open: false,
+                                intent: EditIntent::Plain,
+                            },
                             Origin::History,
                         )
                     } else {
@@ -539,6 +535,16 @@ pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
 }
 
 pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
+    run_spine_stream_skewed(seed, ops, |_| {})
+}
+
+/// The runner with the model's belief tampered with after every step: the oracle's own check
+/// that it can fail. `skew` gets the model's revision.
+pub(super) fn run_spine_stream_skewed(
+    seed: u64,
+    ops: &[SpineOp],
+    mut skew: impl FnMut(&mut u64),
+) -> Option<String> {
     let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
     let mut editor = Editor::new(Buffer::from_text(text));
     let document = editor.current();
@@ -547,6 +553,7 @@ pub(super) fn run_spine_stream(seed: u64, ops: &[SpineOp]) -> Option<String> {
         if let Err(message) = step_spine(op, &mut model, Some((&mut editor, document))) {
             return Some(format!("op {index} {op:?}: {message}"));
         }
+        skew(&mut model.revision);
     }
     None
 }
@@ -589,4 +596,50 @@ pub(super) fn branch_jump_redo_ops() -> Vec<SpineOp> {
         SpineOp::Redo { base: current },
         SpineOp::Redo { base: current },
     ]
+}
+
+/// What a generated spine stream reaches, so that a generator change cannot quietly stop
+/// reaching the cases `EDIT-6` to `EDIT-8` and `HIST-2` to `HIST-5` are about.
+#[derive(Default, Debug)]
+pub(super) struct Reached {
+    /// batches accepted with two or more effective replacements
+    pub multi_batches: usize,
+    /// undo, redo and jump that moved the position or the text
+    pub undos: usize,
+    pub redos: usize,
+    pub jumps: usize,
+}
+
+pub(super) fn reached(seed: u64, ops: &[SpineOp]) -> Reached {
+    let text = TEXTS[(seed % TEXTS.len() as u64) as usize];
+    let mut model = SpineModel::new(text);
+    let mut reached = Reached::default();
+    for op in ops {
+        let (current, before) = (model.current, model.text.clone());
+        if let SpineOp::Batch {
+            base,
+            anchors,
+            snippets,
+        } = op
+        {
+            let edits = resolve(anchors, snippets);
+            let accepted = expect_batch(
+                &model.text,
+                model.revision,
+                base.concrete(model.revision),
+                &edits,
+                false,
+            );
+            reached.multi_batches += usize::from(accepted.is_ok_and(|p| p.entries.len() >= 2));
+        }
+        step_spine(op, &mut model, None).expect("the model steps");
+        let moved = usize::from(model.current != current || model.text != before);
+        match op {
+            SpineOp::Undo { .. } => reached.undos += moved,
+            SpineOp::Redo { .. } => reached.redos += moved,
+            SpineOp::Jump { .. } => reached.jumps += moved,
+            _ => {}
+        }
+    }
+    reached
 }

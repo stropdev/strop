@@ -199,6 +199,7 @@ mod value_tests {
             body: None,
             rect: CellRect::new(0, 0, 10, 10),
             window: strop_paint::prepared::PreparedPane {
+                id: 1,
                 doc,
                 revision: strop_core::id::BufferRevision::default(),
                 rect: CellRect::new(0, 0, 10, 10),
