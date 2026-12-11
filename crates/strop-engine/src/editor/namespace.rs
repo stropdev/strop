@@ -3,8 +3,8 @@
 //! operations over the endpoint's SFTP session ([`remote::RemoteKernel`]).
 
 use strop_core::worker::CancelToken;
-use strop_fs::batch::PreparedBatch;
-use strop_fs::Environment;
+use strop_fs_io::batch::PreparedBatch;
+use strop_fs_io::Environment;
 use strop_workspace::operation::{
     FsFailure, FsFailureKind, OperationIntent, StepOutcome, StepReceipt, VerifiedOutcome,
 };
@@ -116,7 +116,7 @@ pub(crate) fn from_remote(
         });
     }
     Ok(Listed {
-        directory: strop_fs::assemble(location, entries)?,
+        directory: strop_fs_io::assemble(location, entries)?,
         connection: Some(listed.connection),
     })
 }
@@ -152,7 +152,7 @@ pub(crate) fn prepare(
     }))?;
     match namespace {
         Filesystem::Local => local.prepare(token, intents, environment),
-        Filesystem::Remote(endpoint) => strop_fs::batch::prepare(
+        Filesystem::Remote(endpoint) => strop_fs_io::batch::prepare(
             &RemoteKernel { client, endpoint },
             intents,
             environment,
@@ -177,7 +177,7 @@ pub(crate) fn execute(
     match namespace {
         Ok(Filesystem::Local) => local.execute(token, plan, contents),
         Ok(Filesystem::Remote(endpoint)) => {
-            strop_fs::batch::execute(&RemoteKernel { client, endpoint }, plan, contents, token)
+            strop_fs_io::batch::execute(&RemoteKernel { client, endpoint }, plan, contents, token)
         }
         Err(error) => refuse_all(plan, error),
     }
@@ -209,7 +209,7 @@ pub(crate) fn verify(
         .map(|location| &location.filesystem)
     {
         Some(Filesystem::Local) => local.verify(token, receipt),
-        Some(Filesystem::Remote(endpoint)) => strop_fs::batch::verify(
+        Some(Filesystem::Remote(endpoint)) => strop_fs_io::batch::verify(
             &RemoteKernel {
                 client,
                 endpoint: endpoint.clone(),

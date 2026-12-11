@@ -4,16 +4,22 @@
 //! sits below both, so a test can build a [`View`] by hand.
 #![deny(unreachable_pub)]
 
+pub mod analysis;
 pub mod geometry;
 pub mod git;
+pub mod help;
 pub mod hunks;
+pub mod marks;
+pub mod notation;
+pub mod overlays;
 pub mod pane;
 pub mod picker;
 pub mod prepared;
 pub mod rows;
+pub mod source;
 pub mod surface;
 
-pub use pane::{PanePaint, PaneTitle};
+pub use pane::{PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use strop_core::theme::ThemeId;
@@ -125,6 +131,9 @@ pub struct View<'a> {
     pub completion: Option<CompletionView>,
     /// Whether there is any pane to paint.
     pub has_panes: bool,
+    /// The frame's time, in unix seconds: relative ages in the gutter and
+    /// the log read it, so painting is a function of the `View`.
+    pub now: i64,
     /// The open picker, borrowed.
     pub picker: Option<PickerView<'a>>,
     /// The prepared panes, one per window, in layout order.
@@ -408,3 +417,20 @@ impl CompletionView {
         self.rows.get(index.checked_sub(self.first)?)
     }
 }
+
+/// The widest a which-key card label may be, in cells.
+pub const LABEL_CELLS: usize = 28;
+
+/// The insert completion chords, shared by the keymap's binding rows and
+/// the completion card's footer so both always agree.
+pub mod chords {
+    /// Accept the chosen candidate.
+    pub const ACCEPT: &str = "ctrl-y";
+    /// Dismiss the card.
+    pub const DISMISS: &str = "ctrl-e";
+    /// Cycle candidates (indent/dedent with the menu closed).
+    pub const CYCLE: &str = "tab s-tab";
+}
+
+/// The widest one segment of the modeline's scope path, in cells.
+pub const SEGMENT_CAP: usize = 32;

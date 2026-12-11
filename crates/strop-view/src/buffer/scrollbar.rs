@@ -192,7 +192,11 @@ mod value_tests {
         let doc: DocumentId = strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
             .try_insert(())
             .unwrap();
+        let over = strop_paint::overlays::Overlays::default();
+        let buffer = strop_core::Buffer::from_text("");
+        let body = strop_paint::PaneBody::plain(&buffer);
         let pane = PanePaint {
+            body: None,
             rect: CellRect::new(0, 0, 10, 10),
             window: strop_paint::prepared::PreparedPane {
                 doc,
@@ -212,16 +216,22 @@ mod value_tests {
             title: None,
             lines,
             signs: signs.map(|signs| signs as &dyn SignLines),
+            marks: &strop_paint::marks::NoMarks,
             terminal: None,
             terminal_input: false,
+            overlays: over.clone(),
         };
         let view = PaneView {
+            body: &body,
             doc,
             cursor: 0,
             view_top: 0,
             hscroll: DisplayColumn::new(0),
             overlays: true,
             terminal: None,
+            marks: &strop_paint::marks::NoMarks,
+            now: 0,
+            over: &over,
         };
         let mut terminal = Terminal::new(TestBackend::new(10, 10)).unwrap();
         terminal

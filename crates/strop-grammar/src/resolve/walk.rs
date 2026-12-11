@@ -31,6 +31,12 @@ impl Step {
 pub(crate) const BLANK: u8 = 0;
 pub(crate) const PUNCT: u8 = 1;
 pub(crate) const WORD: u8 = 2;
+/// What a walk that has stood at the buffer's edge for ever reports as the
+/// class under it: no class a motion looks for, so its loops end.
+const STALLED: u8 = 3;
+/// Steps at the edge after which the walk counts as stalled. A motion stops
+/// at its first edge, so only a loop that has lost its way gets this far.
+pub(crate) const STALL_AFTER: u16 = 4096;
 
 #[derive(Clone)]
 pub(crate) struct Walk<'a> {
@@ -40,6 +46,8 @@ pub(crate) struct Walk<'a> {
     start: usize,
     end: usize,
     last: usize,
+    /// Steps taken at the buffer's edge.
+    edges: u16,
 }
 
 impl<'a> Walk<'a> {
@@ -54,6 +62,7 @@ impl<'a> Walk<'a> {
             start,
             end,
             last,
+            edges: 0,
         }
     }
 
@@ -94,6 +103,9 @@ impl<'a> Walk<'a> {
     }
 
     pub(crate) fn class(&self, big: bool) -> u8 {
+        if self.edges >= STALL_AFTER {
+            return STALLED;
+        }
         match self.ch() {
             None | Some(' ' | '\t') => BLANK,
             Some(_) if big => PUNCT,
@@ -131,6 +143,7 @@ impl<'a> Walk<'a> {
             self.pos = self.start;
             return Step::Line;
         }
+        self.edges = self.edges.saturating_add(1);
         Step::Edge
     }
 
@@ -148,6 +161,7 @@ impl<'a> Walk<'a> {
             self.pos = self.end;
             return Step::Line;
         }
+        self.edges = self.edges.saturating_add(1);
         Step::Edge
     }
 
@@ -177,12 +191,9 @@ impl<'a> Walk<'a> {
 
     /// Vim's `inindent(extra)`: only blanks lie before column `col + extra`.
     pub(crate) fn in_indent(&self, extra: usize) -> bool {
-        let mut blanks = 0;
-        let mut at = self.start;
-        while at < self.end && matches!(self.buf.byte(at), b' ' | b'\t') {
-            blanks += 1;
-            at += 1;
-        }
+        let blanks = (self.start..self.end)
+            .take_while(|&at| matches!(self.buf.byte(at), b' ' | b'\t'))
+            .count();
         blanks >= self.col() + extra
     }
 }
@@ -191,4 +202,31 @@ impl<'a> Walk<'a> {
 pub(crate) fn line_white(buf: &Buffer, line: usize) -> bool {
     let (start, end) = (buf.line_start(line), buf.line_end(line));
     (start..end).all(|at| matches!(buf.byte(at), b' ' | b'\t'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_walk_that_keeps_stepping_at_the_edge_stops_reporting_a_class() {
+        let buf = Buffer::from_text("a b");
+        let mut walk = Walk::new(&buf, 0);
+        assert_eq!(walk.class(false), WORD);
+        while walk.inc() != Step::Edge {}
+        assert_eq!(walk.class(false), BLANK, "one edge step is no stall");
+        for _ in 1..STALL_AFTER - 1 {
+            assert_eq!(walk.inc(), Step::Edge);
+        }
+        assert_eq!(walk.class(false), BLANK, "one step short of a stall");
+        walk.inc();
+        assert_eq!(walk.class(false), STALLED);
+        assert_eq!(walk.class(true), STALLED);
+
+        let mut back = Walk::new(&buf, 0);
+        for _ in 0..STALL_AFTER {
+            assert_eq!(back.dec(), Step::Edge);
+        }
+        assert_eq!(back.class(false), STALLED);
+    }
 }

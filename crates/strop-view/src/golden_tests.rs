@@ -94,9 +94,13 @@ pub(super) fn frame(
     (columns, rows): (u16, u16),
 ) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     settle(editor);
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 
@@ -653,7 +657,7 @@ fn actions_on_a_source_buffer() {
 #[test]
 fn substitute_card() {
     each("substitute", |editor| {
-        editor.fixture_buf_mut().insert(
+        editor.fixture_insert(
             0,
             "const LABELS: &[&str] = &[\"alpha\", \"beta\", \"gamma\", \"delta\", \"epsilon\", \
              \"zeta\", \"eta\", \"theta\", \"iota\", \"kappa\", \"lambda\", \"mu\", \"nu\", \

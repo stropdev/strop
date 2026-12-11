@@ -27,6 +27,7 @@ strop-lsp-io = { path = "../strop-lsp-io" }
 strop-workspace = { path = "../strop-workspace" }
 strop-remote = { path = "../strop-remote" }
 strop-fs = { path = "../strop-fs" }
+strop-fs-io = { path = "../strop-fs-io" }
 imbl = { version = "7", features = ["serde"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"

@@ -1,6 +1,6 @@
 [package]
 name = "strop-fs"
-description = "Owned native filesystem observations, checked operations and receipts for strop"
+description = "The filesystem model for strop: read limits and results, listings, notification data"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,21 +9,13 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-strop-core = { path = "../strop-core" }
-strop-workspace = { path = "../strop-workspace" }
 serde = { version = "1", features = ["derive", "rc"] }
+strop-workspace = { path = "../strop-workspace" }
 thiserror = "2"
 ropey.workspace = true
-sha2 = "0.10"
-getrandom = "0.4"
 unicode-normalization = "0.1"
-rustix = { version = "1", features = ["fs", "process"] }
-libc = "0.2"
-
-[dev-dependencies]
-tempfile = "3"
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 tier = "core"
-layer = "io"
+layer = "foundation"

@@ -18,7 +18,7 @@ fn line(origin: LineOrigin, old: Option<usize>, new: Option<usize>, text: &str) 
 /// in the gutter (left of the text column).
 fn gutter_sign(e: &mut Editor, y: u16) -> Option<ratatui::style::Color> {
     let mut terminal = viewport_terminal(30, 6);
-    terminal.draw(|f| crate::paint(e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(e, f)).unwrap();
     let grid = terminal.backend().buffer();
     (0..6)
         .map(|x| &grid[(x, y)])

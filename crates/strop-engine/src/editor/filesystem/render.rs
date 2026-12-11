@@ -92,7 +92,7 @@ fn row(intent: &OperationIntent) -> ReviewRow {
 fn refusals(
     view: &mut View,
     root: Option<&ResourceLocation>,
-    batch: &strop_fs::batch::PreparedBatch,
+    batch: &strop_fs_io::batch::PreparedBatch,
 ) {
     for refusal in &batch.refused {
         view.line(
@@ -110,7 +110,7 @@ fn refusals(
 pub(super) fn proposal(
     label: &str,
     root: Option<&ResourceLocation>,
-    batch: &strop_fs::batch::PreparedBatch,
+    batch: &strop_fs_io::batch::PreparedBatch,
 ) -> (String, Vec<ReviewRow>) {
     let mut view = View::new();
     view.line(
@@ -131,7 +131,7 @@ pub(super) fn proposal(
 pub(super) fn outcome(
     label: &str,
     root: Option<&ResourceLocation>,
-    batch: &strop_fs::batch::PreparedBatch,
+    batch: &strop_fs_io::batch::PreparedBatch,
     receipts: &[StepReceipt],
 ) -> (String, Vec<ReviewRow>) {
     let mut view = View::new();

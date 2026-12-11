@@ -55,7 +55,7 @@ fn remote_arm(
 fn remote_diagnostics_never_alias_local_paths() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("local twin\n");
-    e.buf_mut().path = Some(PathBuf::from("/w/proj/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/w/proj/a.rs")));
     let local = e.current();
     let remote = remote_doc(&mut e, "ssh://builder.example/w/proj/a.rs", "remote twin\n");
     let _local_arm = arm(&mut e, 0, RequestKind::Hover, PositionEncoding::Utf8);
@@ -91,7 +91,7 @@ fn remote_diagnostics_never_alias_local_paths() {
 fn remote_navigation_context_never_binds_local_targets() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
-    e.buf_mut().path = Some(PathBuf::from("/w/proj/origin.rs"));
+    e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
     let context = remote_arm(&mut e, origin, &endpoint, Path::new("/w/proj/origin.rs"));
     let mut buffer = Buffer::from_text("local\n");
@@ -116,7 +116,7 @@ fn remote_navigation_context_never_binds_local_targets() {
 fn remote_goto_routes_to_the_remote_target_not_local() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
-    e.buf_mut().path = Some(PathBuf::from("/w/proj/origin.rs"));
+    e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
     let target = remote_doc(&mut e, "ssh://builder.example/w/proj/other.rs", "a😀z\n");
     e.switch_to(origin);
@@ -147,7 +147,7 @@ fn remote_goto_routes_to_the_remote_target_not_local() {
 fn remote_goto_resolves_utf16_columns_against_the_remote_rope() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("origin\n");
-    e.buf_mut().path = Some(PathBuf::from("/w/proj/origin.rs"));
+    e.fixture_path(Some(PathBuf::from("/w/proj/origin.rs")));
     let origin = e.current();
     let target = remote_doc(&mut e, "ssh://builder.example/w/proj/other.rs", "a😀z\n");
     e.switch_to(origin);
@@ -171,7 +171,7 @@ fn remote_goto_resolves_utf16_columns_against_the_remote_rope() {
 fn closing_the_last_remote_document_retires_its_server() {
     let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://builder.example").unwrap();
     let mut e = editor("keepalive\n");
-    e.buf_mut().path = Some(PathBuf::from("/w/keep.txt"));
+    e.fixture_path(Some(PathBuf::from("/w/keep.txt")));
     let remote = remote_doc(&mut e, "ssh://builder.example/w/proj/a.rs", "remote\n");
     remote_doc(
         &mut e,

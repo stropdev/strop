@@ -1,0 +1,28 @@
+[package]
+name = "strop-fs-io"
+description = "Native filesystem effects for strop: observations, checked operations, receipts and notifications"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+strop-core = { path = "../strop-core" }
+strop-fs = { path = "../strop-fs" }
+strop-workspace = { path = "../strop-workspace" }
+serde = { version = "1", features = ["derive", "rc"] }
+ropey.workspace = true
+sha2 = "0.10"
+getrandom = "0.4"
+rustix = { version = "1", features = ["fs", "process"] }
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "services"

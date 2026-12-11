@@ -11,8 +11,9 @@ use ratatui::style::Style;
 
 use crate::block::gutter::{self};
 use crate::block::{diff_line, heading, Painted};
-use crate::editor::{DiffRow, Surface};
 use crate::file_name::Label;
+use strop_paint::git::diff::DiffRow;
+use strop_paint::surface::SurfaceView;
 
 use super::style::Tokens;
 
@@ -31,13 +32,13 @@ pub(crate) use status::painted as status_painted;
 /// over a changed line, which keeps its tint.
 pub(crate) fn painted<'a>(
     t: &Tokens,
-    surface: &'a Surface,
+    surface: SurfaceView<'a>,
     row: usize,
     cursor: bool,
     gutter_cells: usize,
     text_cells: usize,
 ) -> Option<Painted<'a>> {
-    let Surface::Diff { hunks, commit, .. } = surface else {
+    let SurfaceView::Diff { hunks, binary } = surface else {
         return None;
     };
     let mut painted = match surface.diff_row(row)? {
@@ -46,7 +47,6 @@ pub(crate) fn painted<'a>(
             // a binary file says so (the commit's list knows it); any
             // other delta without line changes — a mode, a pure rename —
             // says that instead of `+0 -0`
-            let binary = commit.as_ref().is_some_and(|commit| commit.binary);
             let quiet = |words: &'static str| {
                 vec![ratatui::text::Span::styled(
                     words,

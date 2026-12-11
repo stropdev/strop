@@ -358,7 +358,7 @@ fn stale_indentation_delivery_cannot_edit_a_new_revision() {
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>");
     assert!(editor.resolution.blocked());
-    editor.buf_mut().insert(0, "// external change\n");
+    editor.fixture_insert(0, "// external change\n");
     settle_indentation(&mut editor);
     assert_eq!(
         editor.buf().text().to_string(),

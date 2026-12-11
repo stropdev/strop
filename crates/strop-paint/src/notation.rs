@@ -34,7 +34,7 @@ pub struct Token<'a> {
 }
 
 /// The names of keys that are not written as themselves.
-pub(crate) const NAMED: &[&str] = &[
+pub const NAMED: &[&str] = &[
     "space",
     "esc",
     "enter",
@@ -55,15 +55,25 @@ pub fn is_named(word: &str) -> bool {
 }
 
 /// A modified key: `ctrl-`, `alt-` or `s-` with a key after it.
-pub(crate) fn is_chord(word: &str) -> bool {
+pub fn is_chord(word: &str) -> bool {
     ["ctrl-", "alt-", "s-"]
         .iter()
         .any(|prefix| word.len() > prefix.len() && word.starts_with(prefix))
 }
 
 /// A word dispatch reads as one key, never split into characters.
-pub(crate) fn is_single_key(word: &str) -> bool {
+pub fn is_single_key(word: &str) -> bool {
     is_named(word) || is_chord(word)
+}
+
+/// `text[from..]`, empty when `from` is not a boundary of `text`.
+fn from(text: &str, from: usize) -> &str {
+    text.get(from..).unwrap_or_default()
+}
+
+/// `text[start..end]`, empty when the range is not one of `text`.
+fn between(text: &str, start: usize, end: usize) -> &str {
+    text.get(start..end).unwrap_or_default()
 }
 
 fn token(kind: TokenKind, text: &str) -> Token<'_> {
@@ -72,16 +82,16 @@ fn token(kind: TokenKind, text: &str) -> Token<'_> {
 
 /// The end of the run of spaces starting at `at`.
 fn spaces_end(text: &str, at: usize) -> usize {
-    text[at..]
+    from(text, at)
         .find(|c: char| c != ' ')
-        .map_or(text.len(), |offset| at + offset)
+        .map_or(text.len(), |offset| at.saturating_add(offset))
 }
 
 /// The end of the word starting at `at`.
 fn word_end(text: &str, at: usize) -> usize {
-    text[at..]
+    from(text, at)
         .find(' ')
-        .map_or(text.len(), |offset| at + offset)
+        .map_or(text.len(), |offset| at.saturating_add(offset))
 }
 
 /// A binding row's key cell (§4.2 `keys`).
@@ -114,31 +124,33 @@ fn placeholder_len(text: &str) -> Option<usize> {
         Some(b'{') => b'}',
         _ => return None,
     };
-    let letters = bytes[1..]
+    let letters = bytes
+        .get(1..)?
         .iter()
         .take_while(|byte| byte.is_ascii_alphabetic())
         .count();
-    (letters > 0 && bytes.get(1 + letters) == Some(&close)).then_some(letters + 2)
+    (letters > 0 && bytes.get(letters.saturating_add(1)) == Some(&close))
+        .then_some(letters.saturating_add(2))
 }
 
 impl<'a> Keys<'a> {
     /// One piece of a plain word: a placeholder, or the key run before
     /// the next one.
     fn piece(&mut self, end: usize) -> Token<'a> {
-        let rest = &self.cell[self.at..end];
+        let rest = between(self.cell, self.at, end);
         let (kind, len) = match placeholder_len(rest) {
             Some(len) => (TokenKind::Placeholder, len),
             None => {
                 let len = rest
                     .char_indices()
                     .skip(1)
-                    .find(|&(at, _)| placeholder_len(&rest[at..]).is_some())
+                    .find(|&(at, _)| placeholder_len(from(rest, at)).is_some())
                     .map_or(rest.len(), |(at, _)| at);
                 (TokenKind::Key, len)
             }
         };
-        let text = &rest[..len];
-        self.at += len;
+        let text = between(rest, 0, len);
+        self.at = self.at.saturating_add(len);
         if self.at == end {
             self.word = None;
         }
@@ -163,15 +175,15 @@ impl<'a> Iterator for Keys<'a> {
             return Some(self.piece(end));
         }
         let start = self.at;
-        if self.cell.as_bytes()[start] == b' ' {
+        if self.cell.as_bytes().get(start) == Some(&b' ') {
             self.at = spaces_end(self.cell, start);
-            return Some(token(TokenKind::Space, &self.cell[start..self.at]));
+            return Some(token(TokenKind::Space, between(self.cell, start, self.at)));
         }
         let end = word_end(self.cell, start);
-        let word = &self.cell[start..end];
+        let word = between(self.cell, start, end);
         let first = !self.seen_word;
         self.seen_word = true;
-        let last = self.cell[end..].trim_start().is_empty();
+        let last = from(self.cell, end).trim_start().is_empty();
         // A `/` between two words is an alternative; a leading one is the
         // search key and a trailing one a key of the sequence (`space /`),
         // as `lookup::expand` reads them.
@@ -193,13 +205,13 @@ impl<'a> Iterator for Keys<'a> {
             let mut stop = end;
             while stop < self.cell.len() {
                 let next = spaces_end(self.cell, stop);
-                if next >= self.cell.len() || self.cell.as_bytes()[next] == b':' {
+                if next >= self.cell.len() || self.cell.as_bytes().get(next) == Some(&b':') {
                     break;
                 }
                 stop = word_end(self.cell, next);
             }
             self.at = stop;
-            let mut command = command(&self.cell[start..stop]);
+            let mut command = command(between(self.cell, start, stop));
             let first = command.next();
             self.command = Some(command);
             return first;
@@ -239,15 +251,15 @@ impl<'a> Iterator for Command<'a> {
 
     fn next(&mut self) -> Option<Token<'a>> {
         let start = self.at;
-        let rest = &self.text[start..];
+        let rest = from(self.text, start);
         let first = *rest.as_bytes().first()?;
         if self.name_next {
             self.name_next = false;
             let len = rest.find([' ', '[', '{', '/']).unwrap_or(rest.len());
             if len > 0 {
-                let name = &rest[..len];
-                self.at += len;
-                self.tail_ready = name.as_bytes()[len - 1].is_ascii_alphabetic();
+                let name = between(rest, 0, len);
+                self.at = self.at.saturating_add(len);
+                self.tail_ready = name.as_bytes().last().is_some_and(u8::is_ascii_alphabetic);
                 return Some(token(TokenKind::Command, name));
             }
         }
@@ -256,13 +268,13 @@ impl<'a> Iterator for Command<'a> {
             b' ' => {
                 let end = spaces_end(self.text, start);
                 self.name_next = self.text.as_bytes().get(end) == Some(&b':');
-                (TokenKind::Space, end - start)
+                (TokenKind::Space, end.saturating_sub(start))
             }
             b'[' | b'{' => {
                 if first == b'[' && tail_ready && self.depth == 0 {
                     self.in_tail = true;
                 }
-                self.depth += 1;
+                self.depth = self.depth.saturating_add(1);
                 (TokenKind::Separator, 1)
             }
             b']' | b'}' => {
@@ -289,8 +301,8 @@ impl<'a> Iterator for Command<'a> {
                 (kind, len)
             }
         };
-        self.at += len;
-        Some(token(kind, &rest[..len]))
+        self.at = self.at.saturating_add(len);
+        Some(token(kind, between(rest, 0, len)))
     }
 }
 
@@ -322,14 +334,14 @@ impl<'a> Iterator for Filter<'a> {
         let first = *self.cell.as_bytes().get(start)?;
         if first == b' ' {
             self.at = spaces_end(self.cell, start);
-            return Some(token(TokenKind::Space, &self.cell[start..self.at]));
+            return Some(token(TokenKind::Space, between(self.cell, start, self.at)));
         }
         let end = word_end(self.cell, start);
         self.at = end;
-        let word = &self.cell[start..end];
+        let word = between(self.cell, start, end);
         Some(match word.find(':') {
             Some(colon) => {
-                let (key, value) = word.split_at(colon + 1);
+                let (key, value) = word.split_at(colon.saturating_add(1));
                 self.value = (!value.is_empty()).then_some(value);
                 token(TokenKind::Command, key)
             }
@@ -337,6 +349,3 @@ impl<'a> Iterator for Filter<'a> {
         })
     }
 }
-
-#[cfg(test)]
-mod tests;

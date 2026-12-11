@@ -10,18 +10,22 @@ use super::{collection, commit_message, directory, PaneView};
 use crate::block::gutter;
 use crate::block::{diff_line, Painted};
 use crate::diff;
-use crate::editor::help::HelpPage;
-use crate::editor::{CollectionRowInfo, Directory, Editor, ReviewRow, StatusView, Surface};
 use crate::style::Tokens;
 use strop_paint::geometry::Gutter;
+use strop_paint::help::HelpPage;
+use strop_paint::rows::collection::CollectionRowInfo;
+use strop_paint::rows::directory::DirectoryRows;
+use strop_paint::rows::review::ReviewRow;
+use strop_paint::rows::status::StatusView;
+use strop_paint::surface::SurfaceView;
 
 /// A block surface's row (0100 §3.1): drawn by its surface's adapter.
 pub(super) enum Block<'a> {
     Collection(&'a CollectionRowInfo),
-    Diff(&'a Surface),
+    Diff(SurfaceView<'a>),
     Status(&'a StatusView),
     /// The commit log and a commit's files.
-    List(&'a Surface),
+    List(SurfaceView<'a>),
 }
 
 pub(super) enum Owner<'a> {
@@ -33,7 +37,7 @@ pub(super) enum Owner<'a> {
     /// The help buffer's typed lines (render/help.rs).
     Help(&'a HelpPage),
     /// A directory listing's row.
-    Directory(&'a Directory),
+    Directory(&'a dyn DirectoryRows),
     /// A row of the review buffer (0094).
     Review(ReviewRow),
     Block(Block<'a>),
@@ -42,8 +46,8 @@ pub(super) enum Owner<'a> {
 /// What a pane is, read once per frame.
 pub(super) struct Pane<'a> {
     pub gutter: Gutter,
-    pub surface: Option<&'a Surface>,
-    pub directory: Option<&'a Directory>,
+    pub surface: Option<SurfaceView<'a>>,
+    pub directory: Option<&'a dyn DirectoryRows>,
     pub help: Option<&'a HelpPage>,
     pub commit_message: bool,
 }
@@ -52,8 +56,7 @@ impl<'a> Pane<'a> {
     /// The owner of line `line`; `info` is the collection's row facts.
     pub(super) fn owner(
         &self,
-        editor: &Editor,
-        doc: strop_core::id::DocumentId,
+        view: &PaneView<'_>,
         line: usize,
         info: Option<&'a CollectionRowInfo>,
     ) -> Owner<'a> {
@@ -66,12 +69,16 @@ impl<'a> Pane<'a> {
         match (self.gutter, self.surface) {
             (Gutter::Source, _) => info.map_or(file, |info| Owner::Block(Block::Collection(info))),
             (Gutter::Pair, Some(surface)) => Owner::Block(Block::Diff(surface)),
-            (Gutter::List, Some(Surface::Status { view, .. })) => Owner::Block(Block::Status(view)),
+            (Gutter::List, Some(SurfaceView::Status { view })) => Owner::Block(Block::Status(view)),
             (Gutter::List, Some(surface)) => Owner::Block(Block::List(surface)),
             (Gutter::Pair | Gutter::List, None) => file,
             (Gutter::Lines, _) => match self.directory {
                 Some(directory) => Owner::Directory(directory),
-                None => editor.review_row(doc, line).map_or(file, Owner::Review),
+                None => view
+                    .body
+                    .rows
+                    .review_row(view.doc, line)
+                    .map_or(file, Owner::Review),
             },
         }
     }
@@ -99,7 +106,6 @@ pub(super) struct Cells {
 impl<'a> Owner<'a> {
     pub(super) fn paint(
         &self,
-        editor: &Editor,
         t: &Tokens,
         view: &PaneView,
         row: &Row<'_>,
@@ -108,17 +114,16 @@ impl<'a> Owner<'a> {
         let line = row.line;
         match self {
             Owner::Block(Block::Collection(info)) => collection::painted(
-                editor,
                 t,
                 view,
                 info,
                 line,
                 row.text,
-                sign(editor, t, view, line),
+                sign(t, view, line),
                 (cells.gutter, cells.text),
             ),
             Owner::Block(Block::Diff(surface)) => {
-                diff::painted(t, surface, line, row.cursor, cells.gutter, cells.text)
+                diff::painted(t, *surface, line, row.cursor, cells.gutter, cells.text)
                     .unwrap_or_default()
             }
             Owner::Block(Block::Status(status)) => diff::status_painted(
@@ -133,7 +138,7 @@ impl<'a> Owner<'a> {
             .unwrap_or_else(|| list_blank(t, row.cursor)),
             Owner::Block(Block::List(surface)) => diff::list_painted(
                 t,
-                surface,
+                *surface,
                 line,
                 (row.cursor, row.cursor_line),
                 cells.list,
@@ -141,15 +146,15 @@ impl<'a> Owner<'a> {
             )
             .unwrap_or_else(|| list_blank(t, row.cursor)),
             Owner::Directory(directory) => {
-                let now = editor.tape().now().unix_seconds;
-                let mut painted = directory::row(t, directory, now, line, row.text, row.cursor)
+                let now = view.now;
+                let mut painted = directory::row(t, *directory, now, line, row.text, row.cursor)
                     .unwrap_or_default();
-                painted.gutter = numbered(editor, t, view, row, cells.gutter);
+                painted.gutter = numbered(t, view, row, cells.gutter);
                 painted
             }
             Owner::Help(page) => {
                 // the section the pane's cursor is in wears the chip
-                let buf = &editor.doc(view.doc).buf();
+                let buf = view.body.buffer;
                 let column = view.cursor.saturating_sub(buf.line_start(row.cursor_line));
                 Painted {
                     gutter: gutter::list(t, gutter::Sign::Blank),
@@ -167,7 +172,7 @@ impl<'a> Owner<'a> {
             Owner::Review(review) => {
                 let (row_fg, row_bg) = review_inks(t, *review);
                 Painted {
-                    gutter: numbered(editor, t, view, row, cells.gutter),
+                    gutter: numbered(t, view, row, cells.gutter),
                     row_fg,
                     row_bg: if row.cursor {
                         Some(t.cursorline)
@@ -178,7 +183,7 @@ impl<'a> Owner<'a> {
                 }
             }
             Owner::File { commit_message } => Painted {
-                gutter: numbered(editor, t, view, row, cells.gutter),
+                gutter: numbered(t, view, row, cells.gutter),
                 text: commit_message
                     .then(|| commit_message::spans(t, line, &row.text.to_string()))
                     .flatten()
@@ -237,74 +242,52 @@ fn review_inks(t: &Tokens, row: ReviewRow) -> (Option<Color>, Option<Color>) {
 }
 
 /// The lines gutter: the sign column, then the line number.
-fn numbered(
-    editor: &Editor,
-    t: &Tokens,
-    view: &PaneView,
-    row: &Row<'_>,
-    width: usize,
-) -> gutter::Cells {
+fn numbered(t: &Tokens, view: &PaneView, row: &Row<'_>, width: usize) -> gutter::Cells {
     let line = row.line;
     // the lines a range being typed names wear the accent (0110 §3.2)
     let named = view.overlays
-        && editor
-            .cmdline_range()
-            .and_then(Result::ok)
+        && view
+            .body
+            .rows
+            .named_lines()
             .is_some_and(|(first, last)| (first..=last).contains(&line));
     let cursor = named || row.cursor_line == line;
-    gutter::numbered(
-        t,
-        sign(editor, t, view, line),
-        Some(line + 1),
-        cursor,
-        width,
-    )
+    gutter::numbered(t, sign(t, view, line), Some(line + 1), cursor, width)
 }
 
 /// The sign column: diagnostics win over git signs (merged gutter,
 /// 0009), and only the pane's own buffer shows them.
-fn sign(editor: &Editor, t: &Tokens, view: &PaneView, line: usize) -> gutter::Mark {
-    let (symbol, color) = mark(editor, t, view, line);
+fn sign(t: &Tokens, view: &PaneView, line: usize) -> gutter::Mark {
+    let (symbol, color) = mark(t, view, line);
     gutter::Mark {
         symbol,
         style: Style::default().fg(color).add_modifier(Modifier::BOLD),
     }
 }
 
-fn mark(editor: &Editor, t: &Tokens, view: &PaneView, line_idx: usize) -> (&'static str, Color) {
-    if let Some(directory) = editor.doc(view.doc).directory_metadata_ref() {
-        let entry = match &directory.draft {
-            Some(draft) => draft
-                .source(line_idx)
-                .and_then(|source| directory.entry_index(&source.location))
-                .and_then(|index| directory.entries.get(index)),
-            None => directory.entry(strop_core::id::LineIndex::new(line_idx)),
-        };
-        if let Some(entry) = entry {
-            if entry.error.is_some() {
-                return ("!", t.diff_del);
-            }
+fn mark(t: &Tokens, view: &PaneView, line_idx: usize) -> (&'static str, Color) {
+    if let Some(directory) = view.body.directory {
+        if directory.failed(line_idx) {
+            return ("!", t.diff_del);
         }
-        if view.overlays && editor.doc(view.doc).buf().line_of(view.cursor) == line_idx {
+        if view.overlays && view.body.buffer.line_of(view.cursor) == line_idx {
             return ("▌", t.accent);
         }
     }
-    if let Some(sev) = editor.diag_severity_at(view.doc, line_idx + 1) {
+    if let Some(sev) = view.marks.severity(view.doc, line_idx + 1) {
         // severity dot (VSCode/gitui lesson: color reads faster than
         // letters) — the cursor line's EOL note carries the words
         return ("●", t.severity(sev));
     }
     // git signs: add, change, deletion after (only for the working
     // buffer — surfaces have no path, so no leak)
-    if view.doc == editor.current() {
-        // the four states in one column: unstaged sign wins; staged-only
-        // lines get the committed-adjacent tint (0014 wave 4)
-        if let Some(sign) = editor.sign_at(line_idx + 1) {
-            return ("▎", t.git_sign(sign));
-        }
-        if editor.sign_at_staged(line_idx + 1) {
-            return ("▎", t.dim(t.diff_add));
-        }
+    // the four states in one column: unstaged sign wins; staged-only
+    // lines get the committed-adjacent tint (0014 wave 4)
+    if let Some(sign) = view.marks.sign(view.doc, line_idx + 1) {
+        return ("▎", t.git_sign(sign));
+    }
+    if view.marks.staged(view.doc, line_idx + 1) {
+        return ("▎", t.dim(t.diff_add));
     }
     (" ", t.muted)
 }

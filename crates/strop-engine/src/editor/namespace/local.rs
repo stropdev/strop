@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use strop_core::worker::CancelToken;
-use strop_fs::batch::PreparedBatch;
-use strop_fs::{Environment, ExecutionContext};
+use strop_fs_io::batch::PreparedBatch;
+use strop_fs_io::{Environment, ExecutionContext};
 use strop_workspace::operation::{
     FsFailure, FsFailureKind, LocatedObservation, OperationIntent, PreparedOperation, StepOutcome,
     StepReceipt, VerifiedOutcome,
@@ -40,13 +40,12 @@ impl LocalFs {
         let mut observations = Vec::with_capacity(locations.len());
         for location in locations {
             self.context.admit(location)?;
-            let value = strop_fs::observe(&location.path, false, false, token)?;
+            let value = strop_fs_io::observe(&location.path, false, false, token)?;
             let value = match value {
                 Some(observation) if observation.kind == EntryKind::SymbolicLink => {
                     match std::fs::canonicalize(&location.path) {
-                        Ok(target) => {
-                            strop_fs::observe(&target, false, false, token)?.or(Some(observation))
-                        }
+                        Ok(target) => strop_fs_io::observe(&target, false, false, token)?
+                            .or(Some(observation)),
                         Err(_) => Some(observation),
                     }
                 }
@@ -65,11 +64,11 @@ impl LocalFs {
         token: &CancelToken,
         location: &ResourceLocation,
     ) -> Result<DirectorySnapshot, FsFailure> {
-        Ok(strop_fs::list(&self.context, location, token)?.snapshot)
+        Ok(strop_fs_io::list(&self.context, location, token)?.snapshot)
     }
 
     /// The one read of user file content: the whole file as text with the
-    /// observation of the descriptor it came from (`strop_fs::read`).
+    /// observation of the descriptor it came from (`strop_fs_io::read`).
     /// `Ok(None)`: nothing is there.
     pub(crate) fn read(
         &self,
@@ -77,7 +76,7 @@ impl LocalFs {
         location: &ResourceLocation,
         limits: strop_fs::Limits,
     ) -> Result<Option<strop_fs::Read>, FsFailure> {
-        strop_fs::read(&self.context, location, limits, token)
+        strop_fs_io::read(&self.context, location, limits, token)
     }
 
     /// Prepare one reviewed batch under `environment` (its trash roots).
@@ -87,7 +86,7 @@ impl LocalFs {
         intents: &[OperationIntent],
         environment: &Environment,
     ) -> Result<PreparedBatch, FsFailure> {
-        strop_fs::batch::prepare(&*self.context, intents, environment, token)
+        strop_fs_io::batch::prepare(&*self.context, intents, environment, token)
     }
 
     /// Execute one prepared batch; `contents` are the frozen buffer texts
@@ -98,7 +97,7 @@ impl LocalFs {
         plan: &PreparedBatch,
         contents: &HashMap<usize, ropey::Rope>,
     ) -> Vec<StepReceipt> {
-        strop_fs::batch::execute(&*self.context, plan, contents, token)
+        strop_fs_io::batch::execute(&*self.context, plan, contents, token)
     }
 
     pub(crate) fn verify(
@@ -106,7 +105,7 @@ impl LocalFs {
         token: &CancelToken,
         receipt: &StepReceipt,
     ) -> Result<VerifiedOutcome, FsFailure> {
-        strop_fs::batch::verify(&*self.context, receipt, token)
+        strop_fs_io::batch::verify(&*self.context, receipt, token)
     }
 
     /// Prepare one document Store: the admitted step (its destination
@@ -166,6 +165,6 @@ impl LocalFs {
         token: &CancelToken,
         receipt: &StepReceipt,
     ) -> Result<VerifiedOutcome, FsFailure> {
-        strop_fs::batch::verify_recovered(&self.context, receipt, token)
+        strop_fs_io::batch::verify_recovered(&self.context, receipt, token)
     }
 }

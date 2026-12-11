@@ -1,5 +1,5 @@
 //! Reviewed file management on an SSH host: the batch orchestration of
-//! `strop_fs::batch` (missing parents as visible steps, dependency order,
+//! `strop_fs_io::batch` (missing parents as visible steps, dependency order,
 //! cancellation, the unconfirmed-outcome cascade) over SFTP primitives on
 //! the endpoint's connection. Every step is checked again just before it
 //! runs: the source must still be what the review observed and the
@@ -7,8 +7,8 @@
 //! no Trash on a host (removal is permanent), no lock against other
 //! programs, and no atomicity across steps.
 use strop_core::worker::CancelToken;
-use strop_fs::batch::StepKernel;
-use strop_fs::Environment;
+use strop_fs_io::batch::StepKernel;
+use strop_fs_io::Environment;
 use strop_remote::{Mutation, RemoteAttrs, RemoteClient, RemoteError, RemoteFailureKind};
 use strop_workspace::operation::{
     CopyVersion, FsFailure, FsFailureKind, LocatedObservation, OperationCapability,

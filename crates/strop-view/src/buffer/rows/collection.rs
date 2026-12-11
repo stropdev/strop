@@ -9,7 +9,7 @@ use super::*;
 #[derive(Default)]
 pub(super) struct CollectionProjection {
     /// Per visible row: the collection row info, `None` off a collection.
-    pub(super) rows: Vec<Option<crate::editor::CollectionRowInfo>>,
+    pub(super) rows: Vec<Option<strop_paint::rows::collection::CollectionRowInfo>>,
     /// Per visible row: source syntax spans in view bytes.
     pub(super) spans: Vec<Option<Vec<strop_syntax::Span>>>,
     /// Per visible row: source query hits in view bytes.
@@ -17,11 +17,15 @@ pub(super) struct CollectionProjection {
 }
 
 impl CollectionProjection {
-    pub(super) fn gather(editor: &Editor, view: &PaneView, count: usize, width: usize) -> Self {
+    pub(super) fn gather(view: &PaneView, count: usize, width: usize) -> Self {
+        let body = view.body;
         // Aggregate each visible source window once. Per-row requests used to
         // supersede one another, leaving mixed-language collections uncolored.
-        let rows: Vec<Option<crate::editor::CollectionRowInfo>> = (0..count)
-            .map(|row| editor.collection_row_info(view.doc, view.view_top.saturating_add(row)))
+        let rows: Vec<Option<strop_paint::rows::collection::CollectionRowInfo>> = (0..count)
+            .map(|row| {
+                body.rows
+                    .collection_row(view.doc, view.view_top.saturating_add(row))
+            })
             .collect();
         let mut windows: Vec<(DocumentId, usize, usize)> = Vec::new();
         for info in rows.iter().flatten() {
@@ -40,13 +44,14 @@ impl CollectionProjection {
             .map(|(source, first, last)| {
                 (
                     source,
-                    editor.document_analysis_cached(source, first, last, view.hscroll.get(), width),
+                    body.analysis
+                        .analysis(source, first, last, view.hscroll.get(), width),
                 )
             })
             .collect();
         // Translate into view coordinates ONCE per frame (borrowed by the
         // row loop, which must not re-admit jobs).
-        let view_buf = &editor.doc(view.doc).buf();
+        let view_buf = body.buffer;
         let spans: Vec<Option<Vec<strop_syntax::Span>>> = rows
             .iter()
             .enumerate()
@@ -102,27 +107,24 @@ impl CollectionProjection {
 /// heading with the file's marks and hit count; a gap is a break; a body
 /// row carries the source file's line number. The cursor row is the
 /// cursor line, as in a file.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "paints one collection row from the row's resolved parts; a parameter struct would only rename them"
-)]
 pub(super) fn painted(
-    editor: &Editor,
     t: &Tokens,
     view: &PaneView,
-    info: &crate::editor::CollectionRowInfo,
+    info: &strop_paint::rows::collection::CollectionRowInfo,
     line: usize,
     text: ropey::RopeSlice<'_>,
     sign: crate::block::gutter::Mark,
     (gutter_cells, text_cells): (usize, usize),
 ) -> crate::block::Painted<'static> {
     use crate::block::{self, gutter, heading, Painted};
-    use crate::editor::CollectionRow;
-    let cursor = view.overlays && editor.doc(view.doc).buf().line_of(view.cursor) == line;
+    use strop_paint::rows::collection::CollectionRow;
+    let body = view.body;
+    let cursor = view.overlays && body.buffer.line_of(view.cursor) == line;
     let mut painted = match info.kind {
         CollectionRow::Title => {
             let text = text.to_string();
-            let subject = editor
+            let subject = body
+                .rows
                 .collection_title(view.doc)
                 .filter(|subject| text.starts_with(subject))
                 .map_or(0, str::len);
@@ -175,7 +177,7 @@ pub(super) fn painted(
             gutter: gutter::numbered(
                 t,
                 sign,
-                editor.collection_source_lineno(view.doc, line).flatten(),
+                body.rows.collection_source_lineno(view.doc, line),
                 cursor,
                 gutter_cells,
             ),

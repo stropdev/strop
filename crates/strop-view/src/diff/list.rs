@@ -6,7 +6,7 @@
 
 use crate::block::gutter::{self, Sign};
 use crate::block::Painted;
-use crate::editor::Surface;
+use strop_paint::surface::SurfaceView;
 
 use super::super::style::Tokens;
 
@@ -22,15 +22,15 @@ pub(crate) struct ListLayout {
 impl ListLayout {
     /// `pane` is the gutter and text cells; `now` the editor's clock in
     /// unix seconds.
-    pub(crate) fn measure(surface: Option<&Surface>, pane: usize, now: i64) -> Self {
+    pub(crate) fn measure(surface: Option<SurfaceView<'_>>, pane: usize, now: i64) -> Self {
         match surface {
-            Some(Surface::ChangedFiles { files, .. }) => Self {
+            Some(SurfaceView::ChangedFiles { files }) => Self {
                 files_block: super::files::block_cells(files, pane, now),
                 now,
                 ..Self::default()
             },
-            Some(Surface::CommitLog { columns, .. }) => Self {
-                author: super::log::author_cells(*columns, pane),
+            Some(SurfaceView::CommitLog { columns, .. }) => Self {
+                author: super::log::author_cells(columns, pane),
                 now,
                 ..Self::default()
             },
@@ -43,19 +43,19 @@ impl ListLayout {
 /// the cursor row, which is `cursor_line`.
 pub(crate) fn painted(
     t: &Tokens,
-    surface: &Surface,
+    surface: SurfaceView<'_>,
     line: usize,
     (cursor, cursor_line): (bool, usize),
     layout: ListLayout,
     text_cells: usize,
 ) -> Option<Painted<'static>> {
     match surface {
-        Surface::CommitLog { rows, columns, .. } => Some(Painted {
+        SurfaceView::CommitLog { rows, columns } => Some(Painted {
             gutter: gutter::list(t, if cursor { Sign::Cursor } else { Sign::Blank }),
             text: super::log::row_spans(
                 t,
                 rows.get(line)?,
-                *columns,
+                columns,
                 layout.author,
                 layout.now,
                 text_cells,
@@ -63,7 +63,7 @@ pub(crate) fn painted(
             row_bg: cursor.then_some(t.cursorline),
             ..Default::default()
         }),
-        Surface::ChangedFiles { files, .. } => super::files::painted(
+        SurfaceView::ChangedFiles { files } => super::files::painted(
             t,
             files,
             line,
@@ -71,6 +71,6 @@ pub(crate) fn painted(
             (layout.files_block, text_cells),
             layout.now,
         ),
-        Surface::Diff { .. } | Surface::Status { .. } => None,
+        SurfaceView::Diff { .. } | SurfaceView::Status { .. } => None,
     }
 }

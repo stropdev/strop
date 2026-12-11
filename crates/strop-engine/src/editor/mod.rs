@@ -94,7 +94,7 @@ pub use document::Document;
 pub use document::{DiffRow, Directory, DocumentSource, RemoteDocument, Surface};
 pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
-pub use git_memory::{git_channel, BlameGutter, GitJob};
+pub use git_memory::{BlameGutter, GitJob};
 pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
 pub use git_work::{StatusRow, StatusView};
 pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
@@ -268,8 +268,7 @@ pub struct Editor {
     /// generation they were spawned under so results for dead
     /// surfaces are dropped (0011 §2).
     pub(crate) generation: u64,
-    pub(crate) git_tx: std::sync::mpsc::Sender<GitJob>,
-    pub(crate) git_rx: Option<std::sync::mpsc::Receiver<GitJob>>,
+    pub(crate) git_tx: git_memory::GitTx,
     pub(crate) clipboard_write: Option<String>,
     clipboard_out: Option<String>,
     /// Ctrl-L requests a full repaint (vim's redraw).
@@ -345,14 +344,7 @@ pub struct LastSearch {
     pub backward: bool,
 }
 
-/// A pending `f/F/t/T` awaiting its target char — the leap-style
-/// candidate overlay's input. Named fields, not a naked `(u8, bool)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FindPending {
-    pub ch: char,
-    pub backward: bool,
-}
-
+pub use strop_paint::overlays::FindPending;
 pub use strop_paint::prepared::BlockRect;
 
 impl Editor {
@@ -372,8 +364,9 @@ impl Editor {
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(picker::LocalPort::new(
             remote_state.client(),
         )));
+        let engine_sender = scheduler.engine_sender();
         let (shell_tx, shell_rx) = std::sync::mpsc::channel();
-        let (git_tx, git_rx) = git_channel();
+        let git_tx = git_memory::GitTx::new(engine_sender.clone());
         let mut docs = strop_core::id::Arena::default();
         // the source identity is set at construction, not by convention
         let file_window = buf.path.is_some();
@@ -412,9 +405,9 @@ impl Editor {
             snippet: None,
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
-            analysis: analysis::AnalysisState::new(scheduler.engine_sender()),
+            analysis: analysis::AnalysisState::new(engine_sender.clone()),
             terminals: terminal::State::default(),
-            resolution: resolution::ResolutionState::new(scheduler.engine_sender()),
+            resolution: resolution::ResolutionState::new(engine_sender.clone()),
             scheduler,
             focus_epoch: 0,
             finishing: false,
@@ -489,14 +482,13 @@ impl Editor {
             git: None,
             blame_card: None,
             git_tx,
-            git_rx: Some(git_rx),
             needs_repaint: false,
             clipboard_write: None,
             clipboard_out: None,
             preview_loads: HashMap::new(),
             preview_cache_order: std::collections::VecDeque::new(),
             lsp_servers: Vec::new(),
-            clipboard: registers::ClipboardReads::default(),
+            clipboard: registers::ClipboardReads::new(engine_sender),
             diags: HashMap::new(),
             pending_diags: HashMap::new(),
             hover_card: None,

@@ -14,7 +14,7 @@ fn review_tab_glyph_and_caret_use_same_layout() {
     e.feed_text("l");
     let backend = ratatui::backend::TestBackend::new(40, 8);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let x_col = (0..40u16)
         .find(|x| terminal.backend().buffer()[(*x, 0)].symbol() == "X")
         .unwrap() as usize;
@@ -47,19 +47,19 @@ fn repeated_paint_without_change_admits_no_work_or_viewport_drift() {
     e.open_fixture(&path).unwrap();
     e.wait_analysis();
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 10)).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     e.wait_analysis();
     assert!(
         !e.analysis_pending_probe(),
         "work admitted by first paint drained"
     );
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     e.wait_analysis();
     let epoch = e.view_epoch();
     let admitted = e.admission_probe();
     let (top, origin, head) = (e.view().view_top, e.view().hscroll.get(), e.head());
     for _ in 0..5 {
-        terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     }
     assert_eq!(e.view_epoch(), epoch, "unchanged repaints skip preparation");
     assert_eq!(
@@ -77,7 +77,7 @@ fn repeated_paint_without_change_admits_no_work_or_viewport_drift() {
     );
     // A real change re-arms preparation exactly once.
     e.feed(Key::Char('j'));
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_ne!(e.view_epoch(), epoch);
     assert_ne!(e.head(), head);
 }
@@ -89,7 +89,7 @@ fn repeated_paint_without_change_admits_no_work_or_viewport_drift() {
 fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 8)).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let doc = e.current();
     let epoch = e.view_epoch();
     e.feed_text("x");
@@ -106,7 +106,6 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     terminal
         .draw(|f| {
             crate::render(
-                &e,
                 &strop_engine::editor::paint_view::view(&e),
                 &mut Default::default(),
                 f,
@@ -117,7 +116,7 @@ fn stale_prepared_window_reports_stale_and_paint_cannot_act() {
     assert_eq!((e.view().view_top, e.head()), (top, head));
     assert_eq!(e.view_epoch(), epoch, "paint never re-prepares");
     // The next admitted preparation re-keys the window.
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert!(!e.prepared_view().panes[0].is_stale(live));
     assert!(e.view_epoch().generation > epoch.generation);
 }
@@ -446,7 +445,7 @@ fn same_line_replacements_share_one_exact_styled_review() {
     let added = editor.buf().line_of(text.find("+bar bar").unwrap()) as u16;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let grid = terminal.backend().buffer();
     let text_column = editor.left_inset(editor.current()) as u16;
@@ -478,12 +477,12 @@ fn search_keeps_outer_geometry_and_recovers_active_field_after_tiny_resize() {
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let before = terminal.backend().buffer().clone();
         editor.feed(Key::CtrlT);
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let after = terminal.backend().buffer();
         for (x, y) in [
@@ -564,6 +563,7 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
             layout,
         },
         has_panes: true,
+        now: 0,
         picker: None,
         panes: Vec::new(),
     };

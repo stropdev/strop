@@ -157,7 +157,6 @@ pub(super) fn remap(
         blame_gutters: _,
         generation: _,
         git_tx: _,
-        git_rx: _,
         clipboard_write: _,
         clipboard_out: _,
         needs_repaint: _,
@@ -406,7 +405,7 @@ mod tests {
         editor.feed_text(":%s/a/b/c<cr>");
         assert!(editor.cmdline.ex.confirm.is_some());
         let at = editor.buf().len_bytes();
-        editor.buf_mut().insert(at, "tail\n");
+        editor.fixture_insert(at, "tail\n");
         editor.feed(Key::Char('y'));
         assert!(
             editor.cmdline.ex.confirm.is_none(),
@@ -425,7 +424,7 @@ mod tests {
         editor.occurrence_next_pub();
         assert_eq!(editor.sels().count(), 2);
         let at = editor.buf().len_bytes();
-        editor.buf_mut().insert(at, "more\n");
+        editor.fixture_insert(at, "more\n");
         editor.occurrence_next_pub();
         assert_eq!(
             editor.sels().count(),

@@ -19,7 +19,7 @@ pub fn delimiter_pair(byte: u8) -> Option<(u8, u8)> {
 fn escaped(line: ropey::RopeSlice<'_>, at: usize) -> bool {
     let mut before = at;
     while before > 0 && line.byte(before - 1) == b'\\' {
-        before -= 1;
+        before = before.saturating_sub(1);
     }
     !(at - before).is_multiple_of(2)
 }
@@ -153,14 +153,14 @@ pub fn matching_delimiter_at(
                 }
             }
             if forward {
-                column += 1;
+                column = column.saturating_add(1);
             }
         }
         if scope.is_some() {
             return Ok(None);
         }
         if forward {
-            line_number += 1;
+            line_number = line_number.saturating_add(1);
             if line_number >= buf.len_lines() {
                 return Ok(None);
             }
@@ -176,6 +176,51 @@ pub fn matching_delimiter_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    fn polls(text: &str, from: usize) -> (usize, Option<usize>) {
+        let buf = Buffer::from_text(text);
+        let calls = Cell::new(0);
+        let found = matching_delimiter_at(&buf, from, || {
+            calls.set(calls.get() + 1);
+            false
+        })
+        .unwrap();
+        (calls.get(), found)
+    }
+
+    #[test]
+    fn cancellation_is_polled_once_per_kilobyte_of_a_line() {
+        // one poll up front, then one per 1024 bytes while classifying quotes and again while scanning
+        let long = format!("({})", "a".repeat(3000));
+        let (calls, found) = polls(&long, 0);
+        assert_eq!(found, Some(3001));
+        assert_eq!(calls, 6, "{calls}");
+        let (calls, _) = polls("(a)", 0);
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn a_cancelled_match_is_an_error_midway() {
+        let buf = Buffer::from_text(&format!("({})", "a".repeat(3000)));
+        let calls = Cell::new(0);
+        let result = matching_delimiter_at(&buf, 0, || {
+            calls.set(calls.get() + 1);
+            calls.get() > 4
+        });
+        assert!(matches!(result, Err(MatchCancelled)));
+    }
+
+    #[test]
+    fn a_backslash_escapes_only_in_odd_runs() {
+        let at = |text: &str, from: usize| {
+            matching_delimiter_at(&Buffer::from_text(text), from, || false).unwrap()
+        };
+        assert_eq!(at("\\(x\\)", 1), Some(4));
+        assert_eq!(at("\\(x)", 1), None);
+        assert_eq!(at("(x\\))y)", 0), Some(4));
+        assert_eq!(at("\\\\(x)", 2), Some(4));
+    }
     #[test]
     fn neovim_quote_comment_and_escape_witnesses() {
         for (text, from, expected) in [

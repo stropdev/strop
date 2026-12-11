@@ -2,7 +2,7 @@ use super::*;
 
 fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = viewport_terminal(width, height);
-    terminal.draw(|f| crate::paint(editor, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(editor, f)).unwrap();
     terminal.backend().buffer().clone()
 }
 
@@ -92,11 +92,8 @@ fn duplicate_outside_dirty_and_readonly_titles_keep_their_context() {
     editor.open_fixture(&outside_path).unwrap();
     editor.split_document(true, first);
     editor.split_document(true, second);
-    {
-        let mut buffer = editor.fixture_buf_mut();
-        buffer.mark_dirty();
-        buffer.readonly = true;
-    }
+    editor.fixture_dirty();
+    editor.fixture_readonly(true);
 
     let titles = row_symbols(&draw(&mut editor, 180, 6), 0, 0, 180).join("");
     assert!(titles.contains("one/shared.rs"), "{titles}");
@@ -165,14 +162,13 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
             crate::editor::test_support::open_buffer(&path).unwrap(),
             root.path().to_path_buf(),
         );
-        {
-            let mut buffer = editor.fixture_buf_mut();
-            buffer.mark_dirty();
-            buffer.readonly = true;
-        }
+        editor.fixture_dirty();
+        editor.fixture_readonly(true);
         editor.split(vertical, None);
         let mut terminal = viewport_terminal(48, 16);
-        terminal.draw(|f| crate::paint(&mut editor, f)).unwrap();
+        terminal
+            .draw(|f| crate::paint_editor(&mut editor, f))
+            .unwrap();
 
         if vertical {
             let grid = terminal.backend().buffer();
@@ -203,7 +199,9 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
 
         for (width, height) in [(48, 16), (24, 10), (48, 16)] {
             terminal.backend_mut().resize(width, height);
-            terminal.draw(|f| crate::paint(&mut editor, f)).unwrap();
+            terminal
+                .draw(|f| crate::paint_editor(&mut editor, f))
+                .unwrap();
             let text = grid_text(terminal.backend().buffer());
             assert!(text.contains("─ 2 "), "{text}");
             assert!(text.contains('●'), "{text}");

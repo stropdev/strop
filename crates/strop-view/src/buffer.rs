@@ -29,6 +29,7 @@ use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::layout::{clip, RopeGraphemes};
 use strop_paint::PaneLayout;
 
+#[cfg(test)]
 use crate::editor::Editor;
 
 use super::diff;
@@ -48,6 +49,8 @@ use rows::render_pane;
 #[derive(Clone, Copy)]
 pub(crate) struct PaneView<'a> {
     pub(crate) doc: DocumentId,
+    /// The document the rows paint from.
+    pub(crate) body: &'a strop_paint::PaneBody<'a>,
     pub(crate) cursor: usize,
     pub(crate) view_top: usize,
     pub(crate) hscroll: DisplayColumn,
@@ -55,13 +58,18 @@ pub(crate) struct PaneView<'a> {
     /// The document's terminal frame, whose cell styles a terminal buffer's
     /// text takes.
     pub(crate) terminal: Option<&'a std::sync::Arc<strop_terminal::model::Frame>>,
+    /// Diagnostics and Git signs, line by line.
+    pub(crate) marks: &'a dyn strop_paint::marks::LineMarks,
+    /// The frame's time in unix seconds.
+    pub(crate) now: i64,
+    /// The pane's overlays: selections, flash, pair, secondary carets.
+    pub(crate) over: &'a strop_paint::overlays::Overlays<'a>,
 }
 
 /// Paint the prepared panes (AR03): the published windows preparation
 /// clamped and admitted work for — doc, revision-keyed scroll/cursor and
 /// the exact cell rects. Paint never recomputes or adjusts them.
 pub(crate) fn render_panes(
-    editor: &Editor,
     view: &strop_paint::View<'_>,
     t: &Tokens,
     scratch: &mut Scratch,
@@ -82,30 +90,37 @@ pub(crate) fn render_panes(
             chrome::render_title_rule(t, scratch, frame, rect, i, title, active);
         }
         let window = &pane.window;
+        let Some(body) = pane.body.as_ref() else {
+            if pane.terminal_input && w != 0 && h != 0 && pane.has_document {
+                let text_rect = scrollbar::reserved(rect);
+                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
+                scrollbar::terminal(pane.terminal, t, frame, rect);
+            }
+            continue;
+        };
         let pane_view = PaneView {
             doc: window.doc,
+            body,
             cursor: window.cursor,
             view_top: window.view_top,
             hscroll: window.hscroll,
             overlays: active,
             terminal: pane.terminal,
+            marks: pane.marks,
+            now: view.now,
+            over: &pane.overlays,
         };
         if w != 0 && h != 0 && pane.has_document {
             // 0064 §1: the scrollbar column is reserved before every
             // text budget the pane computes — content, carets and the
             // terminal grid all live inside it.
             let text_rect = scrollbar::reserved(rect);
-            if pane.terminal_input {
-                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
-                scrollbar::terminal(pane.terminal, t, frame, rect);
+            render_pane(t, scratch, frame, text_rect, &pane_view);
+            scrollbar::render(t, frame, rect, pane, &pane_view);
+            if active {
+                render_extra_cursors(t, frame, &pane_view);
             } else {
-                render_pane(editor, t, scratch, frame, text_rect, &pane_view);
-                scrollbar::render(t, frame, rect, pane, &pane_view);
-                if active {
-                    render_extra_cursors(editor, t, frame, text_rect, &pane_view);
-                } else {
-                    render_static_caret(editor, t, frame, text_rect, &pane_view);
-                }
+                render_static_caret(t, frame, &pane_view);
             }
         }
     }
@@ -143,10 +158,8 @@ pub(crate) fn layer_bounds(layout: &PaneLayout, area: Rect) -> Rect {
     bounds
 }
 
-/// A byte offset on the terminal: its row through the pane's vertical
-/// top, its column through the engine's one byte-to-screen conversion
-/// (`Editor::screen_column`), narrowed to u16 exactly once. Rows above
-/// `top` and columns outside the pane are `None`, never aliased.
+/// A byte offset on the terminal, for the tests that check carets.
+#[cfg(test)]
 pub(crate) fn caret_position(
     editor: &Editor,
     area: Rect,
@@ -172,43 +185,18 @@ pub(crate) fn caret_position(
 
 /// The inactive pane's position, unfocused: a faint block on the saved
 /// cursor cell, offsets pane-local (unlike the native cursor).
-fn render_static_caret(
-    editor: &Editor,
-    t: &Tokens,
-    frame: &mut Frame,
-    area: Rect,
-    view: &PaneView,
-) {
-    if let Some(at) = caret_position(
-        editor,
-        area,
-        view.doc,
-        view.cursor,
-        view.view_top,
-        view.hscroll,
-    ) {
+fn render_static_caret(t: &Tokens, frame: &mut Frame, view: &PaneView) {
+    if let Some(at) = view.body.static_caret {
         frame.buffer_mut()[at].set_bg(t.faint);
     }
 }
 
 /// Secondary cursors (0013 §4): solid blocks on the active pane, like
 /// the native block cursor but painted.
-fn render_extra_cursors(
-    editor: &Editor,
-    t: &Tokens,
-    frame: &mut Frame,
-    area: Rect,
-    view: &PaneView,
-) {
-    if view.doc != editor.current() {
-        return;
-    }
-    for byte in editor.extra_selections().iter().map(|s| s.head) {
-        if let Some(at) = caret_position(editor, area, view.doc, byte, view.view_top, view.hscroll)
-        {
-            frame.buffer_mut()[at].set_bg(t.text);
-            frame.buffer_mut()[at].set_fg(t.base);
-        }
+fn render_extra_cursors(t: &Tokens, frame: &mut Frame, view: &PaneView) {
+    for &at in &view.over.extra_caret_cells {
+        frame.buffer_mut()[at].set_bg(t.text);
+        frame.buffer_mut()[at].set_fg(t.base);
     }
 }
 
@@ -227,7 +215,7 @@ struct RowStyle<'a> {
     /// ctrl-v rectangle (0013 §4): cell columns (0031 R6) — a grapheme
     /// selects when its nonzero absolute cell interval intersects the
     /// inclusive rectangle.
-    block: Option<crate::editor::BlockRect>,
+    block: Option<strop_paint::prepared::BlockRect>,
     /// Explicit match ranges (0031: never pattern-length assumptions).
     search_hits: &'a [strop_grammar::SearchMatch],
     /// Matching-delimiter overlay (0051 §7 R09): the pair's endpoints
@@ -235,7 +223,7 @@ struct RowStyle<'a> {
     /// viewed document (collection excerpt of the same source).
     pair_first: Option<usize>,
     pair_second: Option<usize>,
-    find: Option<crate::editor::FindPending>,
+    find: Option<strop_paint::overlays::FindPending>,
     /// Set on diff-surface rows: typed origin drives colors (0010 §4).
     diff_line: Option<&'a strop_git::DiffLine>,
     /// Intra-line changed range on a diff row (delta-style emphasis).

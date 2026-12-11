@@ -16,7 +16,11 @@ pub fn find_character(
     let mut matched = 0;
     if backward {
         while position > start {
-            position = buffer.clamp_boundary(position - 1);
+            let next = buffer.clamp_boundary(position.saturating_sub(1));
+            if next >= position {
+                break;
+            }
+            position = next;
             if char_at(position) == character {
                 matched += 1;
                 if matched == count {
@@ -26,7 +30,7 @@ pub fn find_character(
         }
     } else {
         if position < end {
-            position += char_at(position).len_utf8();
+            position = position.saturating_add(char_at(position).len_utf8());
         }
         while position < end {
             let current = char_at(position);
@@ -36,7 +40,7 @@ pub fn find_character(
                     return Some(ByteOffset::new(position));
                 }
             }
-            position += current.len_utf8();
+            position = position.saturating_add(current.len_utf8());
         }
     }
     None

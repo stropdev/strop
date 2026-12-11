@@ -14,7 +14,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
+#[cfg(test)]
 use strop_engine::editor::{self, Editor};
+#[cfg(test)]
 use strop_engine::keymap;
 use strop_paint::View;
 
@@ -116,7 +118,6 @@ pub(crate) fn from_cells(cells: strop_paint::CellRect) -> Rect {
 /// before this function. Paint may update its own frontend caches (the
 /// ratatui cell buffer), never engine authority.
 pub(crate) fn render(
-    editor: &Editor,
     view: &View<'_>,
     scratch: &mut Scratch,
     frame: &mut Frame,
@@ -150,7 +151,7 @@ pub(crate) fn render(
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
         // the full-area numbers were wrong in splits (0031 R6)
-        buffer::render_panes(editor, view, &t, scratch, frame, area, &mut cursor);
+        buffer::render_panes(view, &t, scratch, frame, area, &mut cursor);
         tabline::render(&view.tab_line, &t, frame, area);
         // The welcome card is part of the pane layer: every card, the echo
         // row and the statusline paint over it, never the reverse.
@@ -192,30 +193,28 @@ fn covers(a: Rect, b: Rect) -> bool {
     strop_kernel::viewport::covers(cells(a), cells(b))
 }
 
-/// The frame boundary: the admitted preparation for this frame's geometry,
-/// then the readonly paint. Returns where the caret goes, if anywhere; the
-/// frame's own cursor is set to it too.
-pub fn draw(editor: &mut Editor, painter: &mut Painter, frame: &mut Frame) -> Option<(u16, u16)> {
+/// The readonly paint of a `View` built once for this frame, after the
+/// admitted preparation for the frame's geometry. Returns where the caret
+/// goes, if anywhere.
+pub fn paint(view: &View<'_>, painter: &mut Painter, frame: &mut Frame) -> Option<(u16, u16)> {
+    render(view, &mut painter.scratch, frame)
+}
+
+/// The frame boundary for tests: the admitted preparation for this frame's
+/// geometry, then the readonly paint.
+#[cfg(test)]
+pub(crate) fn draw(
+    editor: &mut Editor,
+    painter: &mut Painter,
+    frame: &mut Frame,
+) -> Option<(u16, u16)> {
     let area = frame.area();
     editor.prepare_view(strop_paint::ViewGeometry {
         columns: area.width,
         rows: area.height,
     });
     let view = strop_engine::editor::paint_view::view(editor);
-    paint_frame(editor, &view, painter, frame)
-}
-
-/// The readonly paint of a `View` built once for this frame, after the
-/// admitted preparation for the frame's geometry. The server's frame step
-/// builds the view and calls this; [`draw`] is the same two steps for
-/// callers without a frame step of their own.
-pub fn paint_frame(
-    editor: &Editor,
-    view: &View<'_>,
-    painter: &mut Painter,
-    frame: &mut Frame,
-) -> Option<(u16, u16)> {
-    render(editor, view, &mut painter.scratch, frame)
+    paint(&view, painter, frame)
 }
 
 /// What the painter keeps between frames, so a steady frame allocates
@@ -232,15 +231,16 @@ impl Painter {
 
     /// Paint the buffer panes alone, as [`draw`] does inside a frame (what
     /// the allocation ceiling of a steady frame measures separately).
-    pub fn paint_panes(&mut self, editor: &Editor, view: &View<'_>, frame: &mut Frame) {
+    pub fn paint_panes(&mut self, view: &View<'_>, frame: &mut Frame) {
         let area = frame.area();
-        let t = Tokens::new(editor.theme());
-        buffer::render_panes(editor, view, &t, &mut self.scratch, frame, area, &mut None);
+        let t = Tokens::new(view.focus.theme);
+        buffer::render_panes(view, &t, &mut self.scratch, frame, area, &mut None);
     }
 }
 
-/// The frame as text, one line per row: what a test or a benchmark looks at.
-pub fn frame_string(editor: &mut Editor, cols: u16, rows: u16) -> std::io::Result<String> {
+/// The frame as text, one line per row: what a test looks at.
+#[cfg(test)]
+pub(crate) fn frame_string(editor: &mut Editor, cols: u16, rows: u16) -> std::io::Result<String> {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(cols, rows))?;
     let mut painter = Painter::new();
     terminal.draw(|frame| {
@@ -279,7 +279,7 @@ pub fn row_symbols(buffer: &ratatui::buffer::Buffer, row: u16) -> impl Iterator<
 
 /// `draw` for tests that only look at the cells.
 #[cfg(test)]
-pub(crate) fn paint(editor: &mut Editor, frame: &mut Frame) {
+pub(crate) fn paint_editor(editor: &mut Editor, frame: &mut Frame) {
     draw(editor, &mut Painter::new(), frame);
 }
 

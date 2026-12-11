@@ -237,26 +237,22 @@ impl Editor {
     /// disconnected are distinct; an empty arena never strands the
     /// pending request.
     pub fn drain_clipboard(&mut self) {
-        use std::sync::mpsc::TryRecvError;
-        while let Some(rx) = self.clipboard.rx.as_ref() {
-            match rx.try_recv() {
-                Ok(result) => self.handle_clipboard(result),
-                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
-            }
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_clipboard)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
     // ---- job drain ------------------------------------------------------
 
     pub fn drain_git_jobs(&mut self) {
-        loop {
-            let next = self.git_rx.as_ref().and_then(|rx| rx.try_recv().ok());
-            match next {
-                Some(job) => {
-                    self.handle_git_job(job);
-                }
-                None => break,
-            }
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_git)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
@@ -433,13 +429,8 @@ pub mod git {
                 continue;
             }
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-            let event = e
-                .git_rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(remaining)
-                .expect("git job completes");
-            e.handle_git_job(event);
+            let delivery = e.scheduler.recv_matching(remaining, super::is_git).unwrap();
+            e.handle_delivery(delivery);
         }
     }
 
@@ -595,6 +586,14 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_git(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_git())
+}
+
+fn is_clipboard(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
 }
 
 fn is_resolution(delivery: &super::events::Delivery) -> bool {

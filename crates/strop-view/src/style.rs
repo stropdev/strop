@@ -129,8 +129,11 @@ impl Tokens {
 
     /// Diagnostic severity → ink; one source for the gutter sign, the
     /// EOL note, the statusline counts and the diagnostics picker.
-    pub(crate) fn severity(&self, severity: strop_lsp::Severity) -> Color {
-        use strop_lsp::Severity;
+    pub(crate) fn severity(
+        &self,
+        severity: strop_paint::rows::diagnostics::DiagnosticSeverity,
+    ) -> Color {
+        use strop_paint::rows::diagnostics::DiagnosticSeverity as Severity;
         match severity {
             Severity::Error => self.error,
             Severity::Warning => self.warning,

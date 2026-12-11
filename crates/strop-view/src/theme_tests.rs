@@ -4,7 +4,7 @@
 use ratatui::{backend::TestBackend, buffer::Buffer as Grid, Terminal};
 use strop_core::{frontend_input::Key, theme::ThemeId, Buffer};
 
-use super::{paint, Tokens};
+use super::{paint_editor as paint, Tokens};
 use crate::editor::Editor;
 
 fn draw(editor: &mut Editor) -> Grid {
@@ -67,7 +67,10 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
             "{} cursor line",
             id.name()
         );
-        assert_eq!(t.severity(strop_lsp::Severity::Warning), t.warning);
+        assert_eq!(
+            t.severity(strop_paint::rows::diagnostics::DiagnosticSeverity::Warning),
+            t.warning
+        );
 
         editor.feed_text("v");
         let grid = draw(&mut editor);

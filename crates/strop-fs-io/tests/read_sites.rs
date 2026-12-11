@@ -1,6 +1,6 @@
 //! FS-1 (`docs/specs/fs.md`): no code outside the file port and the closed
 //! list of exceptions opens a user's file for reading. A new site fails
-//! here until it goes through `strop_fs::read` or is argued onto the list.
+//! here until it goes through `strop_fs_io::read` or is argued onto the list.
 use std::path::{Path, PathBuf};
 
 /// The readers that do not use the port, each with its row in the spec's
@@ -77,7 +77,7 @@ fn readers() -> Vec<String> {
     for member in members.flatten() {
         let name = member.file_name().to_string_lossy().into_owned();
         // the port itself, and the separate window workspace
-        if name == "strop-fs" || name == "strop-gui" {
+        if name == "strop-fs" || name == "strop-fs-io" || name == "strop-gui" {
             continue;
         }
         let mut files = Vec::new();
@@ -99,7 +99,7 @@ fn readers() -> Vec<String> {
             let reads = production
                 .lines()
                 .filter(|line| !line.trim_start().starts_with("//"))
-                .map(|line| line.replace("strop_fs::read(", ""))
+                .map(|line| line.replace("strop_fs_io::read(", ""))
                 .any(|line| READS.iter().any(|read| line.contains(read)));
             if reads {
                 found.push(relative);
@@ -120,7 +120,7 @@ fn only_the_port_and_its_listed_exceptions_open_a_file_for_reading() {
         .collect();
     assert!(
         added.is_empty(),
-        "these read a file without `strop_fs::read`; use the port or add a row to EXCEPTIONS \
+        "these read a file without `strop_fs_io::read`; use the port or add a row to EXCEPTIONS \
          with the reason: {added:?}"
     );
     let gone: Vec<&&str> = allowed

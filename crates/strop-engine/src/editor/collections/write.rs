@@ -3,11 +3,8 @@
 //! (`strop_kernel::excerpt::source_edit`); this module finds the excerpt,
 //! reads the replacement text and applies the placed edit to the source.
 //!
-//! Two shapes reach here. A leased edit (`BufferEdit::insert`/`delete`) is
-//! admitted before the view changes and written to the source immediately
-//! after, so the next edit of the same lease sees current geometry on both
-//! sides. A batch (`Editor::apply`, admitted as a whole first) and a history
-//! move (`u`, `Ctrl-R`) reach `sync_document` with a journal the view's
+//! Two shapes reach here. A batch (`Editor::apply`, admitted as a whole
+//! first) and a history move (`u`, `Ctrl-R`) reach `sync_document` with a journal the view's
 //! geometry has not accounted for. A batch is composed into disjoint
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
@@ -148,50 +145,51 @@ impl Editor {
         }
     }
 
-    /// The view made the admitted edit: account for it and make the same
-    /// edit in the source.
-    pub(crate) fn collection_written(
+    /// Place a batch in a source on the view's behalf. While the view's group
+    /// is open (`undo_open`) the source's step stays open with it and closes
+    /// with it (`collection_commit_sources`): one `u` in the view is one `u`
+    /// in the source. Otherwise the batch is its own step.
+    fn collection_place(
         &mut self,
-        document: DocumentId,
-        write: SourceWrite,
-        text: &str,
-    ) {
-        let Some(change) = self.doc(document).buf().changes().last().copied() else {
-            return;
-        };
-        if let Some(collection) = self.collections.get_mut(&document) {
-            collection.map_view_changes(&[change]);
-            collection.mapped = change.revision;
-            collection.touched = true;
-            collection.recheck |= write.recheck;
+        view: DocumentId,
+        source: DocumentId,
+        base: strop_core::id::BufferRevision,
+        changes: ChangeSet,
+    ) -> Result<Committed, ApplyError> {
+        if self.docs.get(source).is_none() {
+            return Err(ApplyError::NoDocument);
         }
-        self.collection_writing(document, true);
-        let range = Range::charwise(write.start, write.end);
-        let placed = if write.terminate {
-            terminated(text)
-        } else {
-            text.to_string()
-        };
-        let base = self.doc(write.source).buf().revision();
-        let result = self
-            .transact(
-                write.source,
-                base,
-                Change::Batch(
-                    ChangeSet {
-                        edits: vec![Replacement::new(range, &placed)],
-                        undo_open: true,
-                    },
-                    EditIntent::Plain,
-                ),
-                Origin::Service,
-            )
-            .map(|_| ())
-            .map_err(ApplyError::into_edit);
-        self.collection_writing(document, false);
-        if let Err(error) = result {
-            self.collection_write_failed(document, &error.to_string());
+        if !changes.undo_open {
+            return self.step(source, |editor, step| {
+                editor.transact(
+                    source,
+                    base,
+                    Change::Batch(changes, EditIntent::Plain),
+                    Origin::Service(step),
+                )
+            });
         }
+        let held = self
+            .collections
+            .get_mut(&view)
+            .and_then(|collection| collection.held.take(source));
+        let step = match held {
+            Some(step) => step,
+            None => self.open_step(source),
+        };
+        let landed = self.transact(
+            source,
+            base,
+            Change::Batch(changes, EditIntent::Plain),
+            Origin::Service(&step),
+        );
+        match self.collections.get_mut(&view) {
+            Some(collection) => collection.held.hold(step),
+            None => {
+                self.close_step(step);
+            }
+        }
+        landed
     }
 
     /// The view is (or stops) writing into its sources (`Collection::writing`).
@@ -329,7 +327,7 @@ impl Editor {
                 undo_open: self.doc(document).buf().history().stepping(),
             };
             self.collection_writing(document, true);
-            let applied = self.apply(source, base, changes);
+            let applied = self.collection_place(document, source, base, changes);
             self.collection_writing(document, false);
             if let Err(error) = applied {
                 self.collection_write_failed(document, &error.to_string());
@@ -424,6 +422,14 @@ impl Editor {
     /// The view's undo group closed: so do the groups it opened in its
     /// sources, and one `u` there undoes what one `u` here would.
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
+        let held = self
+            .collections
+            .get_mut(&document)
+            .map(|collection| collection.held.drain())
+            .unwrap_or_default();
+        for step in held {
+            self.close_step(step);
+        }
         for source in self.collection_source_documents(document) {
             if let Some(doc) = self.docs.get_mut(source) {
                 doc.meta().settle_group();

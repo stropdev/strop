@@ -279,23 +279,75 @@ pub(crate) fn server_reply(
         filesystem: binding.target.clone(),
         path: binding.path.clone(),
     };
-    match editor.tape.request("symbols.prepare_server", context) {
-        Ok(false) => return,
-        Err(error) => return settle(editor, id, current, None, Some(error.to_string())),
-        Ok(true) => {}
-    }
+    let issued = match editor
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+    {
+        Ok(issued) => issued,
+        Err(error) => return settle(editor, id, current, None, Some(error.message)),
+    };
     let events = editor.analysis.tx.clone();
-    let result = editor.analysis.symbols.worker(&events).and_then(|worker| {
-        worker
-            .prepare_server(*context, root, location, rows)
-            .map_err(|()| std::io::Error::other("the symbol worker stopped"))
-    });
-    if let Err(error) = result {
-        settle(editor, id, current, None, Some(error.to_string()));
+    let worker = editor
+        .analysis
+        .symbols
+        .worker(&events)
+        .cloned()
+        .map_err(|error| error.to_string());
+    // The launch is synchronous: a start that failed leaves its reason here.
+    let failed = Arc::new(parking_lot::Mutex::new(None::<String>));
+    let reason = failed.clone();
+    let owned = *context;
+    let job = crate::effect::EngineJob::new("symbols.prepare_server", context, move |failure| {
+        let error = match (failure, worker) {
+            (Some(failure), _) => Some(failure.message),
+            (None, Ok(worker)) => worker
+                .prepare_server(owned, root, location, rows)
+                .err()
+                .map(|()| "the symbol worker stopped".to_string()),
+            (None, Err(message)) => Some(message),
+        };
+        *reason.lock() = error;
+    })
+    .key_only();
+    editor
+        .analysis
+        .symbols
+        .server_tickets
+        .push((stamp, issued.id));
+    let effect = crate::effect::Effect::Launch {
+        ticket: issued,
+        job: crate::effect::Job::Engine(job),
+    };
+    editor.scheduler.launch(effect, &editor.tape);
+    let error = failed.lock().take();
+    if let Some(error) = error {
+        editor
+            .analysis
+            .symbols
+            .server_tickets
+            .retain(|(held, _)| *held != stamp);
+        let outcome: Outcome<()> = Outcome::failed(FailureKind::Disconnected, error.clone());
+        editor.end_engine_ticket(issued.id, &outcome);
+        settle(editor, id, current, None, Some(error));
     }
 }
 
 pub(crate) fn server_prepared(editor: &mut Editor, context: ReplyContext, list: SymbolList) {
+    let ticket = {
+        let tickets = &mut editor.analysis.symbols.server_tickets;
+        tickets
+            .iter()
+            .position(|(held, _)| *held == context.stamp)
+            .map(|at| tickets.remove(at).1)
+    };
+    let Some(ticket) = ticket else {
+        trace::services::rejected("symbols", "server list without a ticket");
+        return;
+    };
+    let ended: Outcome<()> = Outcome::Success(());
+    if !editor.end_engine_ticket(ticket, &ended) {
+        return;
+    }
     let current = current_of(editor, context.stamp.document);
     settle(
         editor,

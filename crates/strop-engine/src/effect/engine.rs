@@ -3,9 +3,9 @@
 //! start it, and nothing of the engine types behind it.
 
 use std::sync::Arc;
-use strop_core::worker::Failure;
+use strop_core::worker::{CancelHandle, Failure};
 
-type Run = Box<dyn FnOnce(Option<Failure>) + Send>;
+type Run = Box<dyn FnOnce(Option<Failure>) -> Option<CancelHandle> + Send>;
 
 /// Plain identity (the operation and the serialized key) plus a take-once
 /// start. The start receives `None` to submit the work, or the failure that
@@ -14,6 +14,9 @@ type Run = Box<dyn FnOnce(Option<Failure>) + Send>;
 pub struct EngineJob {
     operation: &'static str,
     key: serde_json::Value,
+    /// The tape records the key alone (no request id): a call that never
+    /// carried a ticket.
+    bare: bool,
     /// Non-recorded: the start, taken once. Not part of the job's identity
     /// (equality, the tape and `Debug` never see it), like `SearchJob`'s
     /// attachments.
@@ -29,8 +32,33 @@ impl EngineJob {
         Self {
             operation,
             key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
+            bare: false,
+            attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(move |failure| {
+                run(failure);
+                None
+            })))),
+        }
+    }
+
+    /// A job whose start spawns a thread: the cancel handle it returns is held
+    /// under the ticket until the job ends.
+    pub fn spawning<K: serde::Serialize>(
+        operation: &'static str,
+        key: &K,
+        run: impl FnOnce(Option<Failure>) -> Option<CancelHandle> + Send + 'static,
+    ) -> Self {
+        Self {
+            operation,
+            key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
+            bare: false,
             attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(run)))),
         }
+    }
+
+    /// The tape records the key alone, as the call recorded before it was a
+    /// ticket (a reply context, or the request's own argument tuple).
+    pub fn key_only(self) -> Self {
+        Self { bare: true, ..self }
     }
 
     pub fn operation(&self) -> &'static str {
@@ -39,15 +67,16 @@ impl EngineJob {
 
     /// The request the tape records: the legacy `{request, key}` ticket.
     pub fn request(&self, id: super::TicketId) -> serde_json::Value {
+        if self.bare {
+            return self.key.clone();
+        }
         serde_json::json!({"request": id, "key": self.key})
     }
 
     /// Start the work (`None`), or report that the launch failed. Once.
-    pub(crate) fn start(&self, failure: Option<Failure>) {
+    pub(crate) fn start(&self, failure: Option<Failure>) -> Option<CancelHandle> {
         let run = self.attachments.lock().take();
-        if let Some(run) = run {
-            run(failure);
-        }
+        run.and_then(|run| run(failure))
     }
 }
 

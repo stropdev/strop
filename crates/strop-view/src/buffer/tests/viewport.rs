@@ -15,7 +15,7 @@ fn narrower_than_the_gutter_keeps_the_margin_fixed() {
     let mut e = Editor::new(Buffer::from_text(&format!("{}abZ\n", "x".repeat(40))));
     e.set_head(42); // Z
     let mut terminal = viewport_terminal(12, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let origin = e.view().hscroll.get();
     assert_eq!(origin, 38);
     assert_eq!(
@@ -26,11 +26,11 @@ fn narrower_than_the_gutter_keeps_the_margin_fixed() {
     terminal.backend_mut().assert_cursor_position((10, 0));
     // shrink below the gutter: zero content width keeps the origin
     terminal.backend_mut().resize(4, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(e.view().hscroll.get(), origin, "zero width must not scroll");
     // restore: same cells, same cursor
     terminal.backend_mut().resize(12, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(e.view().hscroll.get(), origin);
     terminal.backend_mut().assert_cursor_position((10, 0));
 }
@@ -43,7 +43,7 @@ fn block_mode_highlights_the_rectangle() {
     e.feed_text("<c-v>lj");
     let backend = ratatui::backend::TestBackend::new(30, 6);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let buf = terminal.backend().buffer();
     let bg = |x: u16, y: u16| buf[(x, y)].bg;
     // text starts after the 6-cell gutter ("▎  1  ")
@@ -61,7 +61,7 @@ fn block_eol_paints_ragged_rows_only_through_their_text() {
     let mut e = Editor::new(Buffer::from_text("abc\nabcdef\na\nuntouched\n"));
     e.feed_text("<c-v>$2j");
     let mut terminal = viewport_terminal(30, 8);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let selected = crate::tokens().selection;
     for (row, width) in [3, 6, 1].into_iter().enumerate() {
@@ -107,9 +107,9 @@ fn long_line_tabs_unicode_and_native_caret_share_origin() {
         e.reresolve_indents(); // config changes re-resolve open documents
         e.set_head(70_010); // Z, after a CJK cluster, combining cluster and ESC
         let mut terminal = viewport_terminal(12, 4); // 6 fixed + 5 content + track
-        terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
         e.wait_analysis();
-        terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
         // the reserved track column (0064 §1) narrows the budget by
         // one: the same caret visibility needs one more scroll step
         assert_eq!(e.view().hscroll.get(), origin + 1);
@@ -137,7 +137,7 @@ fn split_titles_show_the_space_w_jump_numbers() {
     let mut e = Editor::new(Buffer::from_text("alpha\n"));
     e.split(true, None);
     let mut terminal = viewport_terminal(50, 6);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let titles = row_symbols(terminal.backend().buffer(), 0, 0, 50).join("");
     assert!(titles.contains("─ 1 [scratch]"), "{titles:?}");
     assert!(titles.contains("─ 2 [scratch]"), "{titles:?}");
@@ -151,7 +151,7 @@ fn split_resize_focus_preserves_independent_origins_and_static_caret() {
     e.split(true, None); // :vs of the same document keeps the whole view
     e.set_head(20);
     let mut terminal = viewport_terminal(33, 5);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         (e.panes()[0].hscroll.get(), e.panes()[1].hscroll.get()),
         (0, 12)
@@ -175,10 +175,10 @@ fn split_resize_focus_preserves_independent_origins_and_static_caret() {
     // budget (a frozen-origin cursor at the old last column now clips
     // honestly rather than painting into the track).
     e.set_head(19);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     e.focus_pane(0);
     e.set_head(25);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         (e.panes()[0].hscroll.get(), e.panes()[1].hscroll.get()),
         (17, 12)
@@ -189,21 +189,21 @@ fn split_resize_focus_preserves_independent_origins_and_static_caret() {
     );
     assert_eq!(terminal.backend().buffer()[(32, 1)].symbol(), " ");
     terminal.backend_mut().resize(23, 5);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         (e.panes()[0].hscroll.get(), e.panes()[1].hscroll.get()),
         (22, 12)
     );
     terminal.backend_mut().assert_cursor_position((9, 1));
     e.focus_pane(1);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         (e.panes()[0].hscroll.get(), e.panes()[1].hscroll.get()),
         (22, 16)
     );
     terminal.backend_mut().assert_cursor_position((21, 1));
     terminal.backend_mut().resize(63, 5);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         (e.panes()[0].hscroll.get(), e.panes()[1].hscroll.get()),
         (22, 16)
@@ -218,13 +218,13 @@ fn shrinking_a_shared_document_reclamps_the_inactive_pane() {
     e.split(true, None);
     e.feed_text("G");
     let mut terminal = viewport_terminal(40, 10);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert!(e.panes()[1].view_top > 0);
 
     e.focus_pane(0);
     e.feed_text("ggjdG");
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
 
     assert_eq!(e.panes()[1].view_top, 0);
     let left: String = (0..20)
@@ -239,7 +239,7 @@ fn extra_carets_and_vertical_bounds_do_not_alias() {
     e.set_head(10);
     e.fixture_sels_mut().set_extras([0, 8]);
     let mut terminal = viewport_terminal(11, 4);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(e.view().hscroll.get(), 7);
     assert_eq!(terminal.backend().buffer()[(7, 0)].symbol(), "i");
     assert_eq!(terminal.backend().buffer()[(7, 0)].bg, crate::tokens().text);
@@ -361,7 +361,7 @@ fn markdown_semantics_reach_the_real_cell_grid() {
     editor.analysis_fixture_width(79); // 0064 §1: the track reserves one column
     let mut terminal = viewport_terminal(80, 10);
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let grid = terminal.backend().buffer();
     assert_eq!(grid[(8, 0)].symbol(), "H");
@@ -381,7 +381,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     let text = format!("{}\n", "line\n".repeat(200));
     let mut e = Editor::new(Buffer::from_text(&text));
     let mut terminal = viewport_terminal(40, 10);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     // The pane rows of the right column are the track (the bottom
     // row is the status line); the thumb sits at the top while the
@@ -414,7 +414,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     e.fixture_set_hunks(
         strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 201),
     );
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     assert_eq!(
         grid[(39, 6)].symbol(),
@@ -428,7 +428,7 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     // (track height minus the thumb's own length), so `view_top` 91 of
     // ~193 scrollable lines over an 8-cell travel lands on row 3.
     e.set_head(99 * 5); // start of line 100 in the 5-byte-lines fixture
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let thumb_row = (0..10).find(|&y| grid[(39, y)].bg == thumb).unwrap();
     assert!(
@@ -467,7 +467,7 @@ fn a_git_mark_under_the_thumb_stays_visible() {
         strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(vec![hunk], 101),
     );
     let mut terminal = viewport_terminal(40, 30);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let tokens = crate::tokens();
     let thumb = tokens.scrollbar_thumb();
@@ -493,7 +493,9 @@ fn top_and_cursor_row(
     editor: &mut Editor,
     terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>,
 ) -> (String, u16) {
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     let first = row_symbols(terminal.backend().buffer(), 0, 0, 38).concat();
     let first = first.split_whitespace().last().unwrap().to_string();
     (first, terminal.get_cursor_position().unwrap().y)
