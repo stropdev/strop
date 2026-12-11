@@ -313,14 +313,7 @@ impl Editor {
         }
         let document = plan.target.document();
         let revision = plan.target.revision();
-        let outcome = self.apply(
-            document,
-            revision,
-            crate::editor::transact::ChangeSet {
-                edits: plan.edits,
-                undo_open: true,
-            },
-        );
+        let outcome = self.apply(document, revision, plan.edits, true);
         if let Err(error) = outcome {
             if let Some(session) = &mut self.completion.session {
                 session.acceptance = Acceptance::Idle;
@@ -415,11 +408,9 @@ impl Editor {
         let outcome = self.apply(
             document,
             plan.target.revision(),
-            crate::editor::transact::ChangeSet {
-                edits: plan.edits,
-                // The insert session stays one undo unit (0059 §6.1).
-                undo_open: true,
-            },
+            plan.edits,
+            // The insert session stays one undo unit (0059 §6.1).
+            true,
         );
         let committed = match outcome {
             Ok(committed) => committed,

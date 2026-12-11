@@ -187,14 +187,7 @@ impl Editor {
                             )
                         })
                         .collect();
-                    let _ = self.apply(
-                        self.current(),
-                        self.buf().revision(),
-                        crate::editor::transact::ChangeSet {
-                            edits,
-                            undo_open: true,
-                        },
-                    );
+                    let _ = self.apply(self.current(), self.buf().revision(), edits, true);
                     // the deletion moves every later stop back — the
                     // transaction applies the batch back to front, so its
                     // journal is the batch descending — and collapses the

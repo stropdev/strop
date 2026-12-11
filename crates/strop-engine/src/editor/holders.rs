@@ -387,13 +387,11 @@ mod tests {
             .apply(
                 document,
                 revision,
-                crate::editor::transact::ChangeSet {
-                    edits: vec![strop_core::Replacement::new(
-                        strop_core::Range::charwise(0, 0),
-                        "z",
-                    )],
-                    undo_open: false,
-                },
+                vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(0, 0),
+                    "z",
+                )],
+                false,
             )
             .unwrap();
         assert!(

@@ -22,7 +22,7 @@ pub(crate) struct Edit {
     pub text: String,
 }
 
-/// Batch coordinate system: pre-edit (one atomic ChangeSet) or sequential
+/// Batch coordinate system: pre-edit (one atomic batch) or sequential
 /// (undo/redo/system execution order).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Geometry {

@@ -1,6 +1,5 @@
 //! Visual rectangles share streamed cell geometry with rendering. Partial wide
 //! clusters become spaces; complete tabs retain their bytes in the register.
-use super::transact::ChangeSet;
 use super::{BlockRect, Editor, Mode, Register};
 use strop_core::id::DisplayColumn;
 use strop_core::layout::RopeGraphemes;
@@ -299,14 +298,7 @@ impl Editor {
         });
         // the Insert that follows is one undo step with the deletion
         let step = insert.then(|| self.open_step(self.current()));
-        if let Err(error) = self.apply(
-            self.current(),
-            self.buf().revision(),
-            ChangeSet {
-                edits,
-                undo_open: insert,
-            },
-        ) {
+        if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, insert) {
             self.message = error.to_string();
             if let Some(step) = step {
                 self.close_step(step);
@@ -392,14 +384,8 @@ impl Editor {
             .collect();
         let step = self.open_step(self.current());
         if let Some(edit) = self.insertion(rect.first_line, column, "", true) {
-            if let Err(error) = self.apply(
-                self.current(),
-                self.buf().revision(),
-                ChangeSet {
-                    edits: vec![edit],
-                    undo_open: true,
-                },
-            ) {
+            if let Err(error) = self.apply(self.current(), self.buf().revision(), vec![edit], true)
+            {
                 self.message = error.to_string();
                 self.close_step(step);
                 return;
@@ -441,14 +427,7 @@ impl Editor {
                 self.insertion(line, state.column, typed, state.pad)
             })
             .collect();
-        if let Err(error) = self.apply(
-            self.current(),
-            self.buf().revision(),
-            ChangeSet {
-                edits,
-                undo_open: true,
-            },
-        ) {
+        if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, true) {
             self.message = error.to_string();
         }
         if let Some((line, column)) = state.home {

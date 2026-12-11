@@ -27,13 +27,6 @@ impl Step {
     }
 }
 
-/// Every range refers to the same pre-edit document snapshot.
-#[derive(Debug, Clone)]
-pub struct ChangeSet {
-    pub edits: Vec<Replacement>,
-    pub undo_open: bool,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TransactError {
     #[error("no such document")]
@@ -74,7 +67,14 @@ pub(crate) enum Travel {
 /// or a walk of the document's history (`docs/specs/edit.md`).
 #[derive(Debug, Clone)]
 pub(crate) enum Change {
-    Batch(ChangeSet, EditIntent),
+    /// Replacements stated against one pre-edit snapshot of the document:
+    /// every range refers to the same text. `undo_open` leaves the undo
+    /// group open after the batch (the step that holds it closes it).
+    Batch {
+        edits: Vec<Replacement>,
+        undo_open: bool,
+        intent: EditIntent,
+    },
     /// A whole new text built off the reducer thread, with the
     /// correspondence from old positions to new ones as data.
     Snapshot {
@@ -117,9 +117,10 @@ impl super::Editor {
         &mut self,
         document: DocumentId,
         base: BufferRevision,
-        changes: ChangeSet,
+        edits: Vec<Replacement>,
+        undo_open: bool,
     ) -> Result<Committed, TransactError> {
-        self.apply_meaning(document, base, changes, EditIntent::Plain)
+        self.apply_meaning(document, base, edits, undo_open, EditIntent::Plain)
     }
 
     /// `apply` for a change whose meaning the journal alone does not carry:
@@ -128,7 +129,8 @@ impl super::Editor {
         &mut self,
         document: DocumentId,
         base: BufferRevision,
-        changes: ChangeSet,
+        edits: Vec<Replacement>,
+        undo_open: bool,
         intent: EditIntent,
     ) -> Result<Committed, TransactError> {
         if self.docs.get(document).is_none() {
@@ -139,7 +141,11 @@ impl super::Editor {
             editor.transact(
                 document,
                 base,
-                Change::Batch(changes, intent),
+                Change::Batch {
+                    edits,
+                    undo_open,
+                    intent,
+                },
                 Origin::User(step),
             )
         })
@@ -149,7 +155,8 @@ impl super::Editor {
         &mut self,
         document: DocumentId,
         base: BufferRevision,
-        changes: ChangeSet,
+        edits: Vec<Replacement>,
+        undo_open: bool,
         intent: EditIntent,
     ) -> Result<Committed, TransactError> {
         let buffer = &self
@@ -159,7 +166,7 @@ impl super::Editor {
             .buf();
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
-        for edit in &changes.edits {
+        for edit in &edits {
             self.collection_admit(
                 document,
                 edit.range.start.get(),
@@ -167,7 +174,7 @@ impl super::Editor {
                 &edit.text,
             )?;
         }
-        let prepared = buffer.prepare_replacements(base, changes.edits)?;
+        let prepared = buffer.prepare_replacements(base, edits)?;
         if prepared.is_empty() {
             return Ok(Committed {
                 revision: base,
@@ -185,7 +192,7 @@ impl super::Editor {
             .doc_mut(document)
             .meaning(intent)
             .text_mut()
-            .apply_prepared(prepared, changes.undo_open)?;
+            .apply_prepared(prepared, undo_open)?;
         Ok(Committed {
             revision,
             moved: None,
@@ -204,28 +211,35 @@ impl super::Editor {
         origin: Origin<'_>,
     ) -> Result<Committed, TransactError> {
         match (change, origin) {
-            (Change::Batch(changes, intent), Origin::User(step) | Origin::Service(step)) => {
+            (
+                Change::Batch {
+                    edits,
+                    undo_open,
+                    intent,
+                },
+                Origin::User(step) | Origin::Service(step),
+            ) => {
                 if step.document != document {
                     return Err(TransactError::Step);
                 }
-                self.commit_batch(document, base, changes, intent)
+                self.commit_batch(document, base, edits, undo_open, intent)
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
-            (Change::Batch(changes, _), Origin::Generated) => {
+            (Change::Batch { edits, .. }, Origin::Generated) => {
                 let revision = self
                     .doc_mut(document)
                     .text_mut()
-                    .apply_generated(base, changes.edits)?;
+                    .apply_generated(base, edits)?;
                 Ok(Committed {
                     revision,
                     moved: None,
                 })
             }
-            (Change::Batch(changes, _), Origin::Reload) => {
+            (Change::Batch { edits, .. }, Origin::Reload) => {
                 let revision = self
                     .doc_mut(document)
                     .text_mut()
-                    .apply_generated(base, changes.edits)?;
+                    .apply_generated(base, edits)?;
                 Ok(Committed {
                     revision,
                     moved: None,
@@ -234,7 +248,7 @@ impl super::Editor {
             (Change::Snapshot { text, map }, Origin::Generated | Origin::Reload) => {
                 self.commit_snapshot(document, base, text, &map)
             }
-            (Change::Batch(..), Origin::History)
+            (Change::Batch { .. }, Origin::History)
             | (Change::Snapshot { .. }, Origin::User(_) | Origin::Service(_) | Origin::History)
             | (
                 Change::Travel(_),
@@ -349,15 +363,7 @@ impl super::Editor {
     fn apply_here_meaning(&mut self, edits: Vec<Replacement>, intent: EditIntent) -> bool {
         let document = self.current();
         let base = self.buf().revision();
-        match self.apply_meaning(
-            document,
-            base,
-            ChangeSet {
-                edits,
-                undo_open: true,
-            },
-            intent,
-        ) {
+        match self.apply_meaning(document, base, edits, true, intent) {
             Ok(_) => true,
             Err(error) => {
                 self.collection_refused(document);
@@ -378,13 +384,11 @@ impl super::Editor {
             .docs
             .get(document)
             .map_or(BufferRevision::new(0), |doc| doc.buf().revision());
-        let change = Change::Batch(
-            ChangeSet {
-                edits: vec![Replacement::new(range, text)],
-                undo_open: false,
-            },
-            EditIntent::Plain,
-        );
+        let change = Change::Batch {
+            edits: vec![Replacement::new(range, text)],
+            undo_open: false,
+            intent: EditIntent::Plain,
+        };
         match self.transact(document, base, change, Origin::Generated) {
             Ok(_) => Ok(()),
             Err(error) => Err(error.into_edit()),

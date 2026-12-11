@@ -35,7 +35,7 @@
 //! prints a `strop-model-recipe-v1` JSON witness — paste it into
 //! [`replay`] to reproduce exactly.
 
-use super::transact::{ChangeSet, TransactError};
+use super::transact::TransactError;
 use super::*;
 use strop_core::id::{BufferRevision, ByteOffset, DocumentId};
 use strop_core::{Buffer, ChangeOrigin, EditError, MotionShape, Range, Replacement};
@@ -618,13 +618,10 @@ fn rejected_batches_change_nothing() {
 fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     let mut e = Editor::new(Buffer::from_text("hello\n"));
     let doc = e.current();
-    let cs = |text: &str| ChangeSet {
-        edits: vec![Replacement::new(raw_range(0, 0), text)],
-        undo_open: false,
-    };
+    let cs = |text: &str| vec![Replacement::new(raw_range(0, 0), text)];
     // a fresh ticket lands
     let committed = e
-        .apply(doc, e.buf().revision(), cs("hi "))
+        .apply(doc, e.buf().revision(), cs("hi "), false)
         .expect("fresh base lands");
     assert_eq!(committed.revision, e.buf().revision());
     assert_eq!(e.buf().text().to_string(), "hi hello\n");
@@ -632,7 +629,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     assert!(e.doc(doc).buf().changes().is_empty());
     // stale: exact typed payload, nothing changed
     let snapshot = (e.buf().text().to_string(), e.buf().revision());
-    let got = e.apply(doc, BufferRevision::new(0), cs("x"));
+    let got = e.apply(doc, BufferRevision::new(0), cs("x"), false);
     match got {
         Err(TransactError::Edit(EditError::StaleRevision { expected, found })) => {
             assert_eq!(
@@ -651,7 +648,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
     let focus = (e.current(), e.active_pane);
-    e.apply(other, e.doc(other).buf().revision(), cs("Z"))
+    e.apply(other, e.doc(other).buf().revision(), cs("Z"), false)
         .expect("applies to a background doc");
     assert_eq!((e.current(), e.active_pane), focus, "apply moved the focus");
     assert_eq!(
@@ -664,7 +661,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     // the slot index at a new generation (the 0023 cross-document probe)
     let dead = other;
     e.docs.remove(dead);
-    let got = e.apply(dead, BufferRevision::new(0), cs("x"));
+    let got = e.apply(dead, BufferRevision::new(0), cs("x"), false);
     assert!(
         matches!(got, Err(TransactError::NoDocument)),
         "dead id must be NoDocument, got {got:?}"
@@ -680,7 +677,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
             "slot reuse must bump the generation"
         );
         // the old id still refuses — it must NOT resolve to the new tenant
-        let got = e.apply(dead, e.doc(fresh).buf().revision(), cs("x"));
+        let got = e.apply(dead, e.doc(fresh).buf().revision(), cs("x"), false);
         assert!(
             matches!(got, Err(TransactError::NoDocument)),
             "a reincarnated slot must not accept the old incarnation's id, got {got:?}"
@@ -773,7 +770,7 @@ fn prepared_batches_are_bound_to_their_buffer_and_revision() {
     assert_eq!(a.text().to_string(), "shared!\n");
 
     // an empty prepared batch preserves everything — the path the editor
-    // uses to keep prompt state untouched on empty ChangeSets
+    // uses to keep prompt state untouched on empty batches
     let before = (
         a.text().to_string(),
         a.revision(),
