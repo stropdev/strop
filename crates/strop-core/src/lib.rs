@@ -26,7 +26,6 @@ pub mod worker;
 pub use buffer::UserEdit;
 pub use buffer::{
     Buffer, BufferSeed, Change, ChangeOrigin, DiskStamp, EditError, HistoryMove, InputEdit,
-    PreparedReplacements, ReadonlyReason, Replacement, SavePlan, SaveReceipt, SaveRequest,
-    SnapshotMap,
+    ReadonlyReason, Replacement, SavePlan, SaveReceipt, SaveRequest, SnapshotMap,
 };
 pub use range::{MotionShape, Range};

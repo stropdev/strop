@@ -15,8 +15,8 @@ pub enum EditAdmission {
     Stale,
 }
 
-/// May this batch apply? `Buffer::prepare_replacements` and
-/// `Buffer::apply_prepared` consult this exact decision; the refusal
+/// May this batch apply? `Buffer::admit_replacements` and
+/// `Buffer::apply_replacements` consult this exact decision; the refusal
 /// order (readonly before stale) is the error precedence callers
 /// observe.
 pub fn classify_edit(readonly: bool, base: u64, live: u64) -> EditAdmission {

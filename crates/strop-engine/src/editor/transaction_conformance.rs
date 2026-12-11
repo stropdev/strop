@@ -1,6 +1,6 @@
 //! Transaction conformance (R12): the editor's document/ticket protocol,
-//! checked on the real Editor/Buffer APIs — `Editor::apply`, `Buffer::prepare_replacements`
-//! with `apply_prepared`, `close_buffer`, the generational document arena —
+//! checked on the real Editor/Buffer APIs — `Editor::apply`, `Buffer::admit_replacements`
+//! with `apply_replacements`, `close_buffer`, the generational document arena —
 //! never on internals.
 //!
 //! Protocol step / invariant  Rust oracle (this module)
@@ -10,7 +10,7 @@
 //!                           slot at generation+1 (Editor::apply returns
 //!                           NoDocument for it — the 0023 cross-document
 //!                           hunk probe)
-//! PublishLocal              `prepare_replacements` + `apply_prepared`
+//! PublishLocal              `apply_replacements`
 //! Arm + Deliver             capture (DocumentId, BufferRevision), then
 //!                           `Editor::apply` — fresh lands, stale/dead is
 //!                           a typed Err that publishes nothing
@@ -328,15 +328,14 @@ pub fn replay(recipe: &str) {
 
 // ---- the tests ---------------------------------------------------------------
 
-/// The full two-phase gateway in one call: prepare, then publish.
+/// One batch through the buffer's gateway.
 fn land(
     buffer: &mut Buffer,
     base: BufferRevision,
     edits: Vec<Replacement>,
     undo_open: bool,
 ) -> Result<BufferRevision, EditError> {
-    let prepared = buffer.prepare_replacements(base, edits)?;
-    buffer.apply_prepared(prepared, undo_open)
+    buffer.apply_replacements(base, edits, undo_open)
 }
 
 #[test]
@@ -764,59 +763,48 @@ fn undo_groups_batches_but_promises_no_durability() {
 }
 
 #[test]
-fn prepared_batches_are_bound_to_their_buffer_and_revision() {
-    // bound to the buffer: identical text is still a different buffer
-    // (the binding is the trace id, not the content)
+fn batches_are_bound_to_their_revision_and_write_authority() {
     let mut a = Buffer::from_text("shared\n");
-    let mut b = Buffer::from_text("shared\n");
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![Replacement::new(raw_range(0, 0), "x")])
-        .expect("prepares");
-    let got = b.apply_prepared(prepared, false);
-    assert!(
-        got == Err(EditError::WrongBuffer),
-        "cross-buffer apply must be WrongBuffer, got {got:?}"
-    );
-    assert_eq!(b.text().to_string(), "shared\n");
-    assert_eq!(b.revision().get(), 0);
-
-    // bound to the revision: publish something else between prepare and
-    // apply — the prepared batch must be refused, nothing half-landed
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![Replacement::new(raw_range(0, 0), "y")])
-        .expect("prepares");
-    let base = a.revision();
+    // bound to the revision: a batch stated against an older one is refused,
+    // nothing half-landed
+    let old = a.revision();
     land(
         &mut a,
-        base,
+        old,
         vec![Replacement::new(raw_range(6, 6), "!")],
         false,
     )
-    .expect("intervening batch lands");
+    .expect("first batch lands");
     let now = a.revision();
-    let got = a.apply_prepared(prepared, false);
+    let got = land(
+        &mut a,
+        old,
+        vec![Replacement::new(raw_range(0, 0), "y")],
+        false,
+    );
     assert!(
         got == Err(EditError::StaleRevision {
-            expected: base,
+            expected: old,
             found: now
         }),
-        "a prepared batch outliving its revision must be stale, got {got:?}"
+        "a batch outliving its revision must be stale, got {got:?}"
     );
     assert_eq!(a.text().to_string(), "shared!\n");
 
-    // an empty prepared batch preserves everything — the path the editor
-    // uses to keep prompt state untouched on empty batches
+    // an empty batch preserves everything: the path the editor uses to keep
+    // prompt state untouched on empty batches
     let before = (
         a.text().to_string(),
         a.revision(),
         a.changes().len(),
         a.history().depth(),
     );
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![Replacement::new(raw_range(0, 0), "")])
-        .expect("prepares");
-    assert!(prepared.is_empty());
-    let got = a.apply_prepared(prepared, false);
+    let got = land(
+        &mut a,
+        before.1,
+        vec![Replacement::new(raw_range(0, 0), "")],
+        false,
+    );
     assert_eq!(got, Ok(before.1));
     assert_eq!(
         (
@@ -828,12 +816,14 @@ fn prepared_batches_are_bound_to_their_buffer_and_revision() {
         before
     );
 
-    // readonly between prepare and apply: refused with nothing changed
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![Replacement::new(raw_range(0, 0), "z")])
-        .expect("prepares");
+    // readonly: refused with nothing changed
     a.readonly = true;
-    let got = a.apply_prepared(prepared, false);
+    let got = land(
+        &mut a,
+        before.1,
+        vec![Replacement::new(raw_range(0, 0), "z")],
+        false,
+    );
     assert!(
         got == Err(EditError::ReadOnly),
         "readonly must refuse the apply, got {got:?}"
@@ -898,10 +888,9 @@ fn a_valid_batch_replaces_every_range_at_once_and_maps_the_bytes_outside_them() 
         let mut buffer = Buffer::from_text(&text);
         let base = buffer.revision();
         let journal_before = buffer.changes().len();
-        let prepared = buffer
-            .prepare_replacements(base, edits.clone())
-            .expect("a valid batch");
-        buffer.apply_prepared(prepared, false).expect("applies");
+        buffer
+            .apply_replacements(base, edits.clone(), false)
+            .expect("a valid batch applies");
 
         // the oracle
         let mut want = String::new();
