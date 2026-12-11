@@ -92,7 +92,13 @@ fn to_normal(editor: &mut Editor) {
 fn publish(editor: &mut Editor, id: DocumentId, rows: &[&str], revision: u64, origin: u64) {
     let session = editor.terminal_document(id).unwrap().session;
     let rows: Vec<(&str, Style)> = rows.iter().map(|row| (*row, Style::default())).collect();
-    let frame = fixture_frame(session, editor.presentation.theme, &rows, revision, origin);
+    let frame = fixture_frame(
+        session,
+        editor.view.presentation.theme,
+        &rows,
+        revision,
+        origin,
+    );
     editor.apply_terminal_update(Update {
         session,
         phase: Phase::Running,

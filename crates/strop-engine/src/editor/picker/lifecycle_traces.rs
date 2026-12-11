@@ -64,7 +64,7 @@ mod tests {
                 .scheduler
                 .rx()
                 .expect("scheduler channel")
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(crate::editor::test_support::PATIENCE)
                 .expect("ranking settled");
             e.handle_delivery(delivery);
         }

@@ -58,11 +58,7 @@ fn stale_source_load_cannot_complete_a_newer_collection() {
     let mut new_event = None;
     for _ in 0..2 {
         let event = editor
-            .io
-            .rx
-            .as_ref()
-            .unwrap()
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_io(crate::editor::test_support::PATIENCE)
             .unwrap();
         let stale = matches!(&event, IoEvent::Open(completion)
             if matches!(completion.ticket.key.intent, OpenIntent::CollectionSource { owner } if owner == old_owner));

@@ -224,7 +224,7 @@ fn send_blocking_backpressures_the_reader_until_the_lane_drains() {
     // Free exactly one slot: the blocked reader completes.
     assert!(rx.try_recv().is_ok());
     done_rx
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .unwrap();
     reader.join().unwrap();
     // The backpressured paste lands after every earlier one.
@@ -357,11 +357,11 @@ fn forwarded_semantic_event_survives_a_full_lane() {
     // that kills it. A parked (honest) forwarder is unobservable from
     // here, so this is a deadline-bounded condition, never a sleep.
     picked_up
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .expect("the forwarder never picked the marker up");
     let mut events = Vec::new();
     loop {
-        match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        match rx.recv_timeout(crate::editor::test_support::PATIENCE) {
             Ok(event) => {
                 let marker = matches!(&event, Event::Completion(Completion::Stdin(Some(text))) if text == "marker");
                 events.push(event);

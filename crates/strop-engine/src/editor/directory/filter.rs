@@ -75,11 +75,13 @@ impl Editor {
     }
     pub(crate) fn directory_filter_done(&mut self, completion: Completion<FilterKey, Opened>) {
         let request = completion.ticket.request;
+        if !self.end_engine_ticket(request, &completion.outcome) {
+            return;
+        }
         if self.directories.filters.get(&request) != Some(&completion.ticket.key) {
             return;
         }
         self.directories.filters.remove(&request);
-        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         if self.finishing
             || self.docs.get(key.document).is_none_or(|doc| {

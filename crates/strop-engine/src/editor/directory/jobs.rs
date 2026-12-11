@@ -18,9 +18,9 @@ impl Editor {
         self.cancel_directory_filter(document);
         let request = self
             .scheduler
-            .ids
-            .allocate()
-            .map_err(|error| error.message)?;
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
         let key = FilterKey {
             document,
             revision: self.doc(document).buf().revision(),
@@ -35,21 +35,13 @@ impl Editor {
             key: key.clone(),
         };
         self.directories.filters.insert(request, key);
-        match self.tape.request("directory.update", &ticket) {
-            Ok(false) => return Ok(()),
-            Ok(true) => {}
-            Err(error) => {
-                self.directory_filter_done(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return Ok(());
-            }
-        }
         let client = self.remote_client();
         let local = self.filesystem.local().clone();
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "directory.update",
+            &recorded,
             "directory-update",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
@@ -88,7 +80,7 @@ impl Editor {
                 }
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
         Ok(())
     }
 }

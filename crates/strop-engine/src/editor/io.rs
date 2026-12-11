@@ -19,7 +19,6 @@ use super::{Document, Editor};
 use crate::files::FileTarget;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, Sender};
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
 use strop_core::worker::{Completion, Outcome, Ticket, WorkerId};
 use strop_core::SaveReceipt;
@@ -178,9 +177,21 @@ pub enum IoEvent {
     NotifyReload(Box<Completion<super::notify::ReloadKey, Option<Opened>>>),
 }
 
+/// The io events' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct IoTx(crate::effect::EngineSender<super::events::EngineEvent>);
+
+impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
+    fn deliver(&self, event: IoEvent) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::Io(Box::new(event)),
+        )
+    }
+}
+
 pub(crate) struct IoState {
-    pub tx: Sender<IoEvent>,
-    pub rx: Option<Receiver<IoEvent>>,
+    pub tx: IoTx,
     pub open: HashMap<WorkerId, OpenKey>,
     navigation: Option<WorkerId>,
     /// Frozen unconfirmed document stores (0058 WK09): a document with an
@@ -196,12 +207,10 @@ pub(crate) struct IoState {
     stdin: Option<DocumentId>,
 }
 
-impl Default for IoState {
-    fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
+impl IoState {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
-            tx,
-            rx: Some(rx),
+            tx: IoTx(events),
             open: HashMap::new(),
             navigation: None,
             store_attempts: HashMap::new(),
@@ -217,6 +226,22 @@ impl Default for IoState {
 }
 
 impl Editor {
+    /// Launch `job` under the ticket the table already holds for `id`.
+    pub(crate) fn launch_engine_job(
+        &mut self,
+        id: strop_core::worker::WorkerId,
+        job: crate::effect::EngineJob,
+    ) {
+        let Some(issued) = self.scheduler.table.get(id) else {
+            return;
+        };
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
+    }
+
     pub(crate) fn handle_io(&mut self, event: IoEvent) {
         let write = matches!(event, IoEvent::Save(_) | IoEvent::Remote(_));
         self.dispatch_io(event);
@@ -237,12 +262,14 @@ impl Editor {
             IoEvent::Open(completion) => self.open_done(*completion),
             IoEvent::Save(completion) => {
                 let request = completion.ticket.request;
+                if !self.end_engine_ticket(request, &completion.outcome) {
+                    return;
+                }
                 if self.io.saves.get(&completion.ticket.key.document) != Some(&completion.ticket) {
                     return;
                 }
                 let key = completion.ticket.key;
                 self.io.saves.remove(&key.document);
-                self.scheduler.handles.remove(&request);
                 let result = match completion.outcome {
                     Outcome::Success(SaveOutcome::Written(receipt)) => {
                         self.accept_store_receipt(&key, receipt);

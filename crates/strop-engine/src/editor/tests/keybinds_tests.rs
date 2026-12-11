@@ -47,7 +47,7 @@ fn failed_pipe_never_touches_the_source() {
         .shell_rx
         .as_ref()
         .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .unwrap();
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep me\n");
@@ -240,7 +240,7 @@ fn grep_respawns_reach_the_production_event_source() {
         e.feed(strop_core::frontend_input::Key::Char(c));
     }
     // pump the PRODUCTION event source until Done (bounded)
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + crate::editor::test_support::PATIENCE;
     let mut saw_hit = false;
     let mut done = false;
     while std::time::Instant::now() < deadline && !done {

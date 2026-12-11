@@ -147,7 +147,7 @@ fn cancellation_crosses_a_full_retirement_budget_without_waiting_for_ui_leases()
     ready.recv().unwrap();
     mailbox.query(None);
     assert!(!result
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .unwrap());
     producer.join().unwrap();
     assert_eq!(held.len(), 4);

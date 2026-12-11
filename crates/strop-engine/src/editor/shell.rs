@@ -432,14 +432,11 @@ impl Editor {
                 };
                 // one atomic range replacement against the captured
                 // revision — one undo unit for the whole pipe
-                let changes = super::transact::ChangeSet {
-                    edits: vec![strop_core::Replacement::new(
-                        strop_core::Range::charwise(start, end),
-                        replacement,
-                    )],
-                    undo_open: false,
-                };
-                if let Err(error) = self.apply(document, revision, changes) {
+                let edits = vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(start, end),
+                    replacement,
+                )];
+                if let Err(error) = self.apply(document, revision, edits, false) {
                     if self.current() == document {
                         self.message = format!("pipe: {error}");
                     }
@@ -490,14 +487,11 @@ impl Editor {
                 let mut text = String::with_capacity(output.len() + 1);
                 text.push('\n');
                 text.push_str(output.trim_end_matches('\n'));
-                let changes = super::transact::ChangeSet {
-                    edits: vec![strop_core::Replacement::new(
-                        strop_core::Range::charwise(at, at),
-                        text,
-                    )],
-                    undo_open: false,
-                };
-                if let Err(error) = self.apply(document, revision, changes) {
+                let edits = vec![strop_core::Replacement::new(
+                    strop_core::Range::charwise(at, at),
+                    text,
+                )];
+                if let Err(error) = self.apply(document, revision, edits, false) {
                     if self.current() == document {
                         self.message = format!(":r: {error}");
                     }

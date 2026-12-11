@@ -67,3 +67,16 @@ fn a_line_whose_document_changed_closes_before_its_next_key() {
     e.feed_text("q");
     assert!(!e.cmdline.is_open());
 }
+
+#[test]
+fn the_parse_is_stamped_with_the_revision_of_the_line_it_read() {
+    let mut e = editor("one\ntwo\nthree\n");
+    e.feed_text("/th");
+    let revision = e.cmdline.line().expect("open").revision();
+    assert_eq!(e.cmdline.parsed.revision, Some(revision));
+    assert!(e.cmdline.parsed.search.is_some());
+    e.feed_text("r");
+    let later = e.cmdline.line().expect("open").revision();
+    assert_ne!(later, revision);
+    assert_eq!(e.cmdline.parsed.revision, Some(later));
+}

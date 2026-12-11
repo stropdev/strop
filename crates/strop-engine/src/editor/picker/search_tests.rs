@@ -238,11 +238,7 @@ fn obsolete_review_completion_cannot_publish_after_search_reentry() {
     editor.paste_bracketed("new");
     editor.feed(Key::Enter);
     let completed = editor
-        .io
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_io(crate::editor::test_support::PATIENCE)
         .unwrap();
     editor.open_search(false);
     editor.handle_io(completed);

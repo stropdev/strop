@@ -499,6 +499,19 @@ mod tests {
     }
 
     #[test]
+    fn a_clipped_span_starts_at_the_window() {
+        let mut out = Vec::new();
+        clip_into(&[span(2, 12), span(14, 20)], 5, 8, &mut out);
+        assert_eq!(
+            out.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>(),
+            vec![(5, 8)]
+        );
+        out.clear();
+        clip_into(&[span(2, 12)], 0, 6, &mut out);
+        assert_eq!((out[0].start, out[0].end), (2, 6));
+    }
+
+    #[test]
     fn insert_before_a_span_shifts_it() {
         assert_eq!(projected(&[(5, 9)], edit(2, 2, 3)), vec![(6, 10)]);
     }

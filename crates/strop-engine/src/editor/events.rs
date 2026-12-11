@@ -32,8 +32,10 @@ pub const QUIESCENCE_POLL: std::time::Duration = std::time::Duration::from_milli
 use super::Editor;
 
 mod types;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use types::Delivery;
+pub(crate) use types::EngineEvent;
 pub use types::{Completion, Event, Notice, Request};
-pub(crate) use types::{Delivery, EngineEvent};
 
 /// A forwarder: move every item of a job channel onto the app channel.
 /// Job-channel events are one-shot facts (completions, terminal stops),
@@ -65,9 +67,6 @@ impl Editor {
     pub fn connect_events(&mut self, tx: EventSender) {
         if let Some(rx) = self.terminals.rx.take() {
             forward(rx, tx.clone(), Completion::TerminalUpdate);
-        }
-        if let Some(rx) = self.io.rx.take() {
-            forward(rx, tx.clone(), Completion::Io);
         }
         if let Some(rx) = self.remote_completion.rx.take() {
             forward(rx, tx.clone(), |event| {

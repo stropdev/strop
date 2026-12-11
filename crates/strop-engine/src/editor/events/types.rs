@@ -117,8 +117,11 @@ pub(crate) enum EngineEvent {
     Clipboard(crate::editor::ClipboardResult),
     Git(Box<crate::editor::GitJob>),
     Recovery(Box<crate::editor::recovery::RecoveryDone>),
+    Io(Box<crate::editor::io::IoEvent>),
 }
 
+/// Family tests for the test-support receive helpers.
+#[cfg(any(test, feature = "test-support"))]
 impl EngineEvent {
     pub(crate) fn is_analysis(&self) -> bool {
         matches!(self, Self::Analysis(_))
@@ -139,6 +142,10 @@ impl EngineEvent {
     pub(crate) fn is_recovery(&self) -> bool {
         matches!(self, Self::Recovery(_))
     }
+
+    pub(crate) fn is_io(&self) -> bool {
+        matches!(self, Self::Io(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -156,6 +163,7 @@ impl From<Delivery> for Completion {
             }
             crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
             crate::effect::Delivery::Engine(EngineEvent::Recovery(done)) => Self::Recovery(done),
+            crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),

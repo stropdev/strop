@@ -70,8 +70,12 @@ impl Editor {
     }
 
     fn request_native(&mut self, operation: Operation) {
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let class = match &operation {
+            Operation::Trust { .. } => crate::effect::Class::Write,
+            Operation::Directory { .. } => crate::effect::Class::Read,
+        };
+        let request = match self.scheduler.issue(crate::effect::Scope::Session, class) {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -90,23 +94,18 @@ impl Editor {
             Operation::Trust { .. } => "saving trust".into(),
             Operation::Directory { path } => format!("cd {}", path.display()),
         };
-        match self.tape.request("io.native", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_native(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
         let operation = ticket.key.operation.clone();
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "io.native",
+            &recorded,
             "strop-native",
             move |outcome| {
-                let _ = tx.send(IoEvent::Native(Box::new(Completion { ticket, outcome })));
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    IoEvent::Native(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |cancel| {
                 if cancel.is_cancelled() {
@@ -144,15 +143,17 @@ impl Editor {
                 }
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
     }
 
     pub(super) fn handle_native(&mut self, completion: Completion<NativeKey, NativeResult>) {
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         if self.io.native.get(&completion.ticket.request) != Some(&completion.ticket.key) {
             return;
         }
         self.io.native.remove(&completion.ticket.request);
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.docs.is_empty() || self.current() != key.document || self.focus_epoch != key.focus {
             return;

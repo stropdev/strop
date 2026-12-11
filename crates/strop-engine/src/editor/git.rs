@@ -15,7 +15,6 @@ use crate::files::FileTarget;
 use super::git_memory::{
     self, GitMutation, GutterBases, HunkData, HunkKey, MutationKey, MutationOp,
 };
-use super::transact::ChangeSet;
 use super::Editor;
 
 /// What a hunk verb (`Space g X`/`g s`) targets from the current view.
@@ -411,16 +410,9 @@ impl Editor {
         };
         let replacement =
             strop_core::Replacement::new(strop_core::Range::charwise(start, end), old);
-        if let Err(error) = self.apply(
-            idx,
-            base,
-            ChangeSet {
-                edits: vec![replacement],
-                undo_open: false,
-            },
-        ) {
+        if let Err(error) = self.apply(idx, base, vec![replacement], false) {
             self.message = match error {
-                super::transact::ApplyError::Edit(strop_core::EditError::StaleRevision {
+                super::transact::TransactError::Edit(strop_core::EditError::StaleRevision {
                     ..
                 }) => "buffer changed — reopen the hunk preview".into(),
                 other => format!("hunk discard failed: {other}"),

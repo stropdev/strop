@@ -250,14 +250,11 @@ fn document_switch_cancels_before_rebinding_and_never_executes_the_old_operator(
 
 // ---- the accepted/stale mutation boundary (Main's apply gateway) ----
 
-fn insertion(at: usize, text: &str) -> crate::editor::transact::ChangeSet {
-    crate::editor::transact::ChangeSet {
-        edits: vec![strop_core::Replacement::new(
-            strop_core::Range::charwise(at, at),
-            text.to_owned(),
-        )],
-        undo_open: false,
-    }
+fn insertion(at: usize, text: &str) -> Vec<strop_core::Replacement> {
+    vec![strop_core::Replacement::new(
+        strop_core::Range::charwise(at, at),
+        text.to_owned(),
+    )]
 }
 
 #[test]
@@ -266,7 +263,8 @@ fn accepted_origin_edit_restores_before_remapping_and_consumes_pending_operator(
     let doc = e.current();
     e.feed_text("d/hit");
     assert_eq!(e.head(), 2);
-    e.apply(doc, e.buf().revision(), insertion(0, "X")).unwrap();
+    e.apply(doc, e.buf().revision(), insertion(0, "X"), false)
+        .unwrap();
     assert!(!e.cmdline.is_open());
     assert_eq!(
         e.head(),
@@ -285,17 +283,14 @@ fn stale_and_overlapping_batches_do_not_cancel_or_move_the_prompt() {
     let revision = e.buf().revision();
     let wrong = strop_core::id::BufferRevision::new(revision.get() + 1);
     let origin = selection_pairs(&e);
-    assert!(e.apply(doc, wrong, insertion(0, "X")).is_err());
+    assert!(e.apply(doc, wrong, insertion(0, "X"), false).is_err());
     assert!(e.cmdline.is_open());
     assert_eq!(selection_pairs(&e), origin);
-    let changes = crate::editor::transact::ChangeSet {
-        edits: vec![
-            strop_core::Replacement::new(strop_core::Range::charwise(0, 3), "left".to_owned()),
-            strop_core::Replacement::new(strop_core::Range::charwise(2, 4), "right".to_owned()),
-        ],
-        undo_open: false,
-    };
-    assert!(e.apply(doc, revision, changes).is_err());
+    let overlapping = vec![
+        strop_core::Replacement::new(strop_core::Range::charwise(0, 3), "left".to_owned()),
+        strop_core::Replacement::new(strop_core::Range::charwise(2, 4), "right".to_owned()),
+    ];
+    assert!(e.apply(doc, revision, overlapping, false).is_err());
     assert!(e.cmdline.is_open());
     assert_eq!(selection_pairs(&e), origin);
     assert_eq!(e.buf().text().to_string(), "a hit\n");
@@ -313,8 +308,13 @@ fn unrelated_document_commit_preserves_the_live_prompt_and_focus() {
         .unwrap();
     e.feed_text("d/hit");
     let shown = selection_pairs(&e);
-    e.apply(other, e.doc(other).buf().revision(), insertion(0, "X"))
-        .unwrap();
+    e.apply(
+        other,
+        e.doc(other).buf().revision(),
+        insertion(0, "X"),
+        false,
+    )
+    .unwrap();
     assert_eq!(e.current(), doc);
     assert!(e.cmdline.is_open());
     assert_eq!(selection_pairs(&e), shown);

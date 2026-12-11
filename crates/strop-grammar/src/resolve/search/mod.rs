@@ -242,7 +242,11 @@ fn walk(
     let len = buf.len_bytes();
     let mut spans = Vec::new();
     let mut at = from.min(len);
-    while at <= len {
+    // every round moves `at` on by at least a byte, so this bound is never reached
+    for _ in 0..len.saturating_add(2) {
+        if at > len {
+            break;
+        }
         let Some((start, end)) = walker.find(at)? else {
             break;
         };

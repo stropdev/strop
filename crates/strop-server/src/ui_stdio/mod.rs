@@ -138,13 +138,14 @@ fn paint(
     let editor = session.editor();
     editor.tape().healthy()?;
     let view = editor.prepared_view();
-    let pane = view
-        .pane(view.active_pane)
+    let frame_facts = session.frame_facts();
+    let active = frame_facts
+        .active
         .ok_or_else(|| io::Error::other("no prepared active pane"))?;
     let focus = Focus {
         pane: u32::try_from(view.active_pane).map_err(io::Error::other)?,
-        document: (u64::from(pane.doc.generation()) << 32) | pane.doc.index() as u64,
-        revision: pane.revision.get(),
+        document: active.document,
+        revision: active.revision,
     };
     let style = host.cursor_style;
     let cursor_style = CursorStyle {
@@ -155,7 +156,7 @@ fn paint(
         },
         blinking: style.blinking,
     };
-    let text_input = strop_engine::editor::paint_view::text_input(editor);
+    let text_input = frame_facts.text_input;
     let mut rows = frame_capture::frame_observation(drawn.buffer, drawn.area);
     frame_capture::extend_covered_cells(&mut rows);
     let facts = facts(editor, host).only(agreed);

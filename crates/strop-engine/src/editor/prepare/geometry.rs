@@ -15,7 +15,7 @@ impl Editor {
         Some(strop_paint::geometry::prepare_picker(
             glue.id.0,
             &glue.picker,
-            self.prepared.picker.as_ref(),
+            self.view.prepared.picker.as_ref(),
             geometry,
         ))
     }

@@ -128,7 +128,7 @@ fn reopening_a_picker_revalidates_successful_disk_previews() {
         let PreviewSource::Cached(path) = preview else {
             panic!("disk preview ready")
         };
-        assert_eq!(editor.previews[&path].rope.to_string(), expected);
+        assert_eq!(editor.view.previews[&path].rope.to_string(), expected);
         editor.close_picker();
     }
 }

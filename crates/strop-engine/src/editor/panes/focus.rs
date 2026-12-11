@@ -58,7 +58,7 @@ impl Editor {
     pub(crate) fn pane_towards(&self, key: char) -> Option<usize> {
         // the prepared geometry, widened to the tree's minimum so every
         // window has cells even before the first prepare
-        let view = crate::editor::tabs::pane_area(self, self.prepared.geometry);
+        let view = crate::editor::tabs::pane_area(self, self.view.prepared.geometry);
         let (columns, rows) = layout::minimum(&self.tabs.layout);
         let area = CellRect::new(
             0,
