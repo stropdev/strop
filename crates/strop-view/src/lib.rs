@@ -15,6 +15,7 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 use strop_engine::editor::{self, Editor};
+#[cfg(test)]
 use strop_engine::keymap;
 use strop_paint::View;
 

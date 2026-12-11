@@ -26,18 +26,18 @@ mod tests;
 /// The footer: the keymap's completion chords with one-word verbs, so
 /// the whole chord always fits (U16); the long descriptions stay in `?`.
 fn hints() -> [Hint<'static>; 3] {
-    use strop_engine::keymap::completion::{ACCEPT, CYCLE, DISMISS};
+    use strop_paint::chords::{ACCEPT, CYCLE, DISMISS};
     [
         Hint {
-            key: CYCLE.keys,
+            key: CYCLE,
             desc: "next",
         },
         Hint {
-            key: ACCEPT.keys,
+            key: ACCEPT,
             desc: "accept",
         },
         Hint {
-            key: DISMISS.keys,
+            key: DISMISS,
             desc: "dismiss",
         },
     ]

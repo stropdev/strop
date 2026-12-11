@@ -6,8 +6,8 @@
 use ratatui::style::Style;
 use ratatui::text::Span;
 
-use crate::editor::PreviewLine;
 use crate::style::Tokens;
+use strop_paint::overlays::PreviewLine;
 
 /// The row's text spans: tabs to `tab` stops, `hscroll` cells skipped,
 /// at most `width` cells.

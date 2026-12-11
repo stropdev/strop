@@ -10,10 +10,13 @@ use super::{collection, commit_message, directory, PaneView};
 use crate::block::gutter;
 use crate::block::{diff_line, Painted};
 use crate::diff;
-use crate::editor::help::HelpPage;
-use crate::editor::{CollectionRowInfo, Directory, Editor, ReviewRow, StatusView, Surface};
+use crate::editor::{Directory, Editor, Surface};
 use crate::style::Tokens;
 use strop_paint::geometry::Gutter;
+use strop_paint::help::HelpPage;
+use strop_paint::rows::collection::CollectionRowInfo;
+use strop_paint::rows::review::ReviewRow;
+use strop_paint::rows::status::StatusView;
 
 /// A block surface's row (0100 §3.1): drawn by its surface's adapter.
 pub(super) enum Block<'a> {

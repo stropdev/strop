@@ -11,8 +11,9 @@ use ratatui::style::Style;
 
 use crate::block::gutter::{self};
 use crate::block::{diff_line, heading, Painted};
-use crate::editor::{DiffRow, Surface};
+use crate::editor::Surface;
 use crate::file_name::Label;
+use strop_paint::git::diff::DiffRow;
 
 use super::style::Tokens;
 
