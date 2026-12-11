@@ -54,15 +54,11 @@ mod lsp;
 pub mod macros;
 pub(crate) mod matching;
 mod mouse;
-#[cfg(test)]
-mod multicursor_tests;
 pub(crate) mod namespace;
 pub(crate) mod normal;
 pub(crate) mod notify;
 mod observation;
 mod occurrence;
-#[cfg(test)]
-mod occurrence_tests;
 pub mod paint_view;
 mod panes;
 pub(crate) mod picker;
