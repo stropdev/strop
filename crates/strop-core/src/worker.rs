@@ -408,6 +408,21 @@ mod tests {
     }
 
     #[test]
+    fn a_finisher_delivers_the_outcome_once() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let prepared = prepare(move |outcome: Outcome<u8>| tx.send(outcome).unwrap());
+        let finisher = prepared.finisher();
+        finisher.finish(Outcome::Success(7));
+        assert!(matches!(rx.try_recv(), Ok(Outcome::Success(7))));
+        // the terminal is spent: a second settle publishes nothing
+        finisher.finish(Outcome::Success(8));
+        assert!(rx.try_recv().is_err());
+        // and the prepared work, already settled, emits nothing when it runs
+        prepared.run(|_| Outcome::Success(9));
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
     fn a_cleared_cancel_resource_is_not_called_and_a_dropped_handle_cancels() {
         let (token, handle) = CancelToken::standalone();
         let called = Arc::new(AtomicBool::new(false));

@@ -175,11 +175,6 @@ pub enum IoEvent {
     /// notification hint (0058 S7): observation rides the worker lease;
     /// publication re-checks document/binding/revision at completion.
     NotifyReload(Box<Completion<super::notify::ReloadKey, Option<Opened>>>),
-    /// Draft checkpoint/recovery publications and store reads (0056 AR04).
-    Recovery {
-        request: WorkerId,
-        outcome: Outcome<super::recovery::RecoveryReport>,
-    },
 }
 
 /// The io events' way onto the scheduler's channel.
@@ -325,14 +320,17 @@ impl Editor {
                 };
                 self.finish_save_feedback(request, key.document, result);
             }
-            IoEvent::Recovery { request, outcome } => {
-                self.handle_recovery(request, outcome);
-            }
             IoEvent::Session { request, outcome } => self.handle_session(request, outcome),
         }
     }
 
     pub(crate) fn io_pending(&self) -> bool {
+        self.io_channel_pending() || self.recovery.pending()
+    }
+
+    /// Work whose result arrives on the io channel (recovery rides the
+    /// scheduler's).
+    pub(crate) fn io_channel_pending(&self) -> bool {
         !self.io.open.is_empty()
             || self.review.preparing.is_some()
             || !self.directories.filters.is_empty()
@@ -342,7 +340,6 @@ impl Editor {
             || !self.io.native.is_empty()
             || self.remote_work_pending()
             || self.notify.pending()
-            || self.recovery.pending()
     }
 
     /// `strop -`: the current scratch buffer receives stdin. It reads as

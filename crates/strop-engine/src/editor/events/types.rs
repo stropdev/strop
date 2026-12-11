@@ -85,6 +85,7 @@ pub enum Completion {
     /// tape-recorded drain of those slots, so duplicate wakes may coalesce.
     CompletionWake,
     Clipboard(crate::editor::ClipboardResult),
+    Recovery(Box<crate::editor::recovery::RecoveryDone>),
     /// `strop -`: one read of stdin, or `None` at its end.
     Stdin(Option<String>),
 }
@@ -116,6 +117,7 @@ pub(crate) enum EngineEvent {
     Clipboard(crate::editor::ClipboardResult),
     RemoteCompletion(Box<crate::editor::ex::complete::paths::RemoteCompletionEvent>),
     Git(Box<crate::editor::GitJob>),
+    Recovery(Box<crate::editor::recovery::RecoveryDone>),
     Io(Box<crate::editor::io::IoEvent>),
     Shell(Box<ShellResult>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
@@ -142,6 +144,10 @@ impl EngineEvent {
 
     pub(crate) fn is_git(&self) -> bool {
         matches!(self, Self::Git(_))
+    }
+
+    pub(crate) fn is_recovery(&self) -> bool {
+        matches!(self, Self::Recovery(_))
     }
 
     pub(crate) fn is_io(&self) -> bool {
@@ -175,6 +181,7 @@ impl From<Delivery> for Completion {
                 Self::RemoteCompletion(event)
             }
             crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
+            crate::effect::Delivery::Engine(EngineEvent::Recovery(done)) => Self::Recovery(done),
             crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
             crate::effect::Delivery::Engine(EngineEvent::Shell(result)) => Self::Shell(*result),
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {

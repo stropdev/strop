@@ -153,6 +153,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Git(job)) => {
                 self.handle_git_job(*job)
             }
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Recovery(done)) => {
+                self.handle_recovery(*done)
+            }
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Io(event)) => {
                 self.handle_io(*event)
             }

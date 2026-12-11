@@ -61,6 +61,21 @@ impl Editor {
     /// Local-channel fixture barrier; live drivers never call this.
     pub fn wait_io(&mut self) -> Result<(), String> {
         while self.io_pending() {
+            if let Some(delivery) = self
+                .scheduler
+                .recv_matching(std::time::Duration::ZERO, is_recovery)
+            {
+                self.handle_delivery(delivery);
+                continue;
+            }
+            if !self.io_channel_pending() {
+                let delivery = self
+                    .scheduler
+                    .recv_matching(std::time::Duration::from_secs(60), is_recovery)
+                    .ok_or("recovery did not settle")?;
+                self.handle_delivery(delivery);
+                continue;
+            }
             let event = self
                 .recv_io(std::time::Duration::from_secs(60))
                 .ok_or("no io event arrived")?;
@@ -635,6 +650,10 @@ fn is_git(delivery: &super::events::Delivery) -> bool {
 
 fn is_clipboard(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
+}
+
+fn is_recovery(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_recovery())
 }
 
 fn is_remote_completion(delivery: &super::events::Delivery) -> bool {

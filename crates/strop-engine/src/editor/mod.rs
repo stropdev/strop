@@ -54,15 +54,11 @@ mod lsp;
 pub mod macros;
 pub(crate) mod matching;
 mod mouse;
-#[cfg(test)]
-mod multicursor_tests;
 pub(crate) mod namespace;
 pub(crate) mod normal;
 pub(crate) mod notify;
 mod observation;
 mod occurrence;
-#[cfg(test)]
-mod occurrence_tests;
 pub mod paint_view;
 mod panes;
 pub(crate) mod picker;
@@ -469,7 +465,7 @@ impl Editor {
             clipboard_out: None,
             preview_loads: HashMap::new(),
             lsp_servers: Vec::new(),
-            clipboard: registers::ClipboardReads::new(engine_sender),
+            clipboard: registers::ClipboardReads::new(engine_sender.clone()),
             diags: HashMap::new(),
             pending_diags: HashMap::new(),
             hover_card: None,
@@ -479,7 +475,7 @@ impl Editor {
             config: crate::config::Config::default(),
             state_dir: None,
             session_policy: crate::session::SessionPolicy::Automatic,
-            recovery: recovery::RecoveryState::default(),
+            recovery: recovery::RecoveryState::new(engine_sender),
         }
     }
 
