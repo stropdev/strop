@@ -47,16 +47,18 @@ fn editor(text: &str, path: Option<&str>) -> Editor {
 fn attach(editor: &mut Editor, id: u64, outcome: strop_engine::editor::AttachDecision) {
     use strop_engine::editor::{AttachDecision, AttachRecord};
     let server = matches!(&outcome, AttachDecision::Attached).then(|| strop_lsp::ServerId::new(id));
-    editor.fixture_lsp_attach(AttachRecord {
-        ticket: strop_core::worker::WorkerId::new(id),
-        server,
-        language: "rust".into(),
-        name: "rust-analyzer".into(),
-        root: "/w".into(),
-        target: strop_workspace::Filesystem::Local,
-        outcome,
-        layers: Vec::new(),
-    });
+    editor
+        .fixture_lsp_attach(AttachRecord {
+            ticket: strop_core::worker::WorkerId::new(id),
+            server,
+            language: "rust".into(),
+            name: "rust-analyzer".into(),
+            root: "/w".into(),
+            target: strop_workspace::Filesystem::Local,
+            outcome,
+            layers: Vec::new(),
+        })
+        .unwrap();
 }
 
 fn fail(editor: &mut Editor, id: u64, reason: &str) {
