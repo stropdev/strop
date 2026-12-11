@@ -92,6 +92,21 @@ impl Editor {
         }
     }
 
+    #[cfg(test)]
+    /// The next shell result, others' deliveries parked (local-channel fixture).
+    pub(crate) fn recv_shell(
+        &mut self,
+        timeout: std::time::Duration,
+    ) -> Option<super::ShellResult> {
+        let delivery = self.scheduler.recv_matching(timeout, is_shell)?;
+        match delivery {
+            crate::effect::Delivery::Engine(super::events::EngineEvent::Shell(result)) => {
+                Some(*result)
+            }
+            _ => None,
+        }
+    }
+
     pub fn wait_picker(&mut self) {
         while self
             .picker
@@ -599,6 +614,11 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+#[cfg(test)]
+fn is_shell(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_shell())
 }
 
 fn is_lsp_attach(delivery: &super::events::Delivery) -> bool {

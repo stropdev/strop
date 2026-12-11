@@ -117,6 +117,7 @@ pub(crate) enum EngineEvent {
     RemoteCompletion(Box<crate::editor::ex::complete::paths::RemoteCompletionEvent>),
     Git(Box<crate::editor::GitJob>),
     Io(Box<crate::editor::io::IoEvent>),
+    Shell(Box<ShellResult>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
 }
 
@@ -147,6 +148,11 @@ impl EngineEvent {
         matches!(self, Self::Io(_))
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_shell(&self) -> bool {
+        matches!(self, Self::Shell(_))
+    }
+
     pub(crate) fn is_lsp_attach(&self) -> bool {
         matches!(self, Self::LspAttach(_))
     }
@@ -170,6 +176,7 @@ impl From<Delivery> for Completion {
             }
             crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
             crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
+            crate::effect::Delivery::Engine(EngineEvent::Shell(result)) => Self::Shell(*result),
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
                 Self::LspAttach(record)
             }

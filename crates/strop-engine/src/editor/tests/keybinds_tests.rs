@@ -43,12 +43,7 @@ fn failed_pipe_never_touches_the_source() {
     e.feed_text("V");
     e.feed_text(" |false");
     e.feed(strop_core::frontend_input::Key::Enter);
-    let result = e
-        .shell_rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(crate::editor::test_support::PATIENCE)
-        .unwrap();
+    let result = e.recv_shell(crate::editor::test_support::PATIENCE).unwrap();
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep me\n");
     assert!(e.message.starts_with("pipe failed"), "{}", e.message);

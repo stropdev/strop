@@ -156,6 +156,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Io(event)) => {
                 self.handle_io(*event)
             }
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Shell(result)) => {
+                self.handle_shell_result(*result)
+            }
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::LspAttach(
                 record,
             )) => self.lsp_attach_arrived(*record),

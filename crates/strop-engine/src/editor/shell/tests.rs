@@ -24,7 +24,11 @@ fn key(ch: char) -> Key {
 /// Register a display intent exactly as `shell_run` would (minus the
 /// spawn): ticketed, with the focus token = the request.
 fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     let ticket = Ticket {
         request,
         key: ShellKey::Display {
@@ -49,7 +53,11 @@ fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
 /// spawn): normalized range, captured original, current revision.
 fn register_pipe(e: &mut Editor, start: usize, end: usize) -> Ticket<ShellKey> {
     let original = e.buf().text().byte_slice(start..end).to_string();
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     let ticket = Ticket {
         request,
         key: ShellKey::Pipe {
@@ -113,11 +121,8 @@ fn sh_outputs(e: &Editor) -> Vec<String> {
 
 /// Blocking barrier for one real worker result — deterministic, no
 /// retry loop.
-fn next_shell_result(e: &Editor) -> ShellResult {
-    e.shell_rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(Duration::from_secs(30))
+fn next_shell_result(e: &mut Editor) -> ShellResult {
+    e.recv_shell(Duration::from_secs(30))
         .expect("shell worker settles")
 }
 
@@ -189,7 +194,11 @@ fn display_cancellation_publishes_nothing() {
 fn unowned_result_is_rejected_without_side_effects() {
     let mut e = editor_with("keep\n");
     let ghost = Ticket {
-        request: e.scheduler.ids.allocate().unwrap(),
+        request: e
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id,
         key: ShellKey::Pipe {
             document: e.current(),
             revision: e.buf().revision(),
@@ -250,7 +259,11 @@ fn pipe_revision_rejects_after_edit_and_undo_restores_bytes() {
 #[test]
 fn pipe_range_mismatch_rejects_at_same_revision() {
     let mut e = editor_with("ab\n");
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     let ticket = Ticket {
         request,
         key: ShellKey::Pipe {
@@ -342,7 +355,7 @@ fn closed_document_invalidation_kills_pipe_owner() {
 fn sort_pipe_replaces_selection_in_one_undo_unit() {
     let mut e = editor_with("beta\nalpha\n");
     e.pipe_run(0, e.buf().len_bytes(), "sort");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "alpha\nbeta\n");
     assert_eq!(e.message, "piped");
@@ -354,17 +367,29 @@ fn sort_pipe_replaces_selection_in_one_undo_unit() {
 fn failed_exit_never_touches_source() {
     let mut e = editor_with("keep me\n");
     e.pipe_run(0, e.buf().len_bytes(), "exit 3");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep me\n");
     assert!(e.message.starts_with("pipe failed"), "{}", e.message);
 }
 
 #[test]
+fn a_finished_shell_job_leaves_nothing_in_the_ticket_table() {
+    let mut e = editor_with("x\n");
+    e.shell_run("true");
+    let request = *e.shell_requests.keys().next().expect("a job was admitted");
+    assert!(e.scheduler.table.is_open(request));
+    let result = next_shell_result(&mut e);
+    e.handle_shell_result(result);
+    assert!(!e.scheduler.table.is_open(request));
+    assert!(!e.scheduler.handles.contains_key(&request));
+}
+
+#[test]
 fn bang_opens_focused_output_buffer_with_both_streams() {
     let mut e = editor_with("x\n");
     e.shell_run("echo out; echo err 1>&2");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     let text = e.buf().text().to_string();
     assert!(text.lines().any(|line| line == "out"));
@@ -381,7 +406,7 @@ fn input_between_bang_and_landing_puts_output_in_background() {
     let mut e = editor_with("x\n");
     e.shell_run("echo late");
     e.feed(key('j')); // user input revokes the focus switch
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().name, None, "no focus steal after intervening input");
     assert!(sh_outputs(&e).iter().any(|text| text.contains("late")));
@@ -403,13 +428,13 @@ fn multibyte_offsets_clamp_to_char_boundaries() {
         other => panic!("expected pipe key, got {other:?}"),
     }
     assert_eq!(captured.1.as_deref(), Some("éx"));
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "éZ\n");
     // reversed arguments normalize to the same range
     let mut e = editor_with("éx\n");
     e.pipe_run(3, 1, "tr x Z");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "éZ\n");
 }
@@ -419,7 +444,7 @@ fn big_cat_pipe_does_not_deadlock() {
     let mut e = editor_with(&"payload line\n".repeat(64 * 1024)); // ~832 KiB
     let original = e.buf().text().to_string();
     e.pipe_run(0, e.buf().len_bytes(), "cat");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), original);
     e.feed(key('u'));
@@ -433,13 +458,13 @@ fn cancellation_settles_promptly_then_next_command_progresses() {
     let request = *e.shell_requests.keys().next().unwrap();
     let handle = e.scheduler.handles.remove(&request).unwrap();
     handle.cancel(CancelReason::Dismissed);
-    let result = next_shell_result(&e); // settle is synchronous — no wait needed
+    let result = next_shell_result(&mut e); // settle is synchronous — no wait needed
     e.handle_shell_result(result);
     assert!(sh_outputs(&e).is_empty());
     assert!(e.shell_requests.is_empty());
     // the killed job leaves the path clear for the next command
     e.shell_run("echo ok");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert!(e.buf().text().to_string().lines().any(|line| line == "ok"));
 }
@@ -448,7 +473,7 @@ fn cancellation_settles_promptly_then_next_command_progresses() {
 fn head_early_exit_still_replaces() {
     let mut e = editor_with(&"A".repeat(64 * 1024));
     e.pipe_run(0, e.buf().len_bytes(), "head -c 16");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "A".repeat(16));
     assert_eq!(e.message, "piped");
@@ -458,11 +483,11 @@ fn head_early_exit_still_replaces() {
 fn failed_pipe_then_new_pipe_progresses() {
     let mut e = editor_with("beta\nalpha\n");
     e.pipe_run(0, e.buf().len_bytes(), "false");
-    let failed = next_shell_result(&e);
+    let failed = next_shell_result(&mut e);
     e.handle_shell_result(failed);
     assert_eq!(e.buf().text().to_string(), "beta\nalpha\n");
     e.pipe_run(0, e.buf().len_bytes(), "sort");
-    let sorted = next_shell_result(&e);
+    let sorted = next_shell_result(&mut e);
     e.handle_shell_result(sorted);
     assert_eq!(e.buf().text().to_string(), "alpha\nbeta\n");
 }
@@ -474,7 +499,7 @@ fn read_command_inserts_output_below_the_cursor_line_as_one_undo_unit() {
     let mut e = editor_with("first\nsecond\n");
     e.feed_text(":r !printf 'a\\nb\\n'\r");
     assert!(e.message.starts_with(":r !"), "{}", e.message);
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "first\na\nb\nsecond\n");
     // vim: the cursor lands on the first new line
@@ -488,7 +513,7 @@ fn read_command_inserts_output_below_the_cursor_line_as_one_undo_unit() {
 fn read_command_on_the_last_line_without_a_trailing_newline_appends_lines() {
     let mut e = editor_with("only");
     e.feed_text(":r !printf 'tail\\n'\r");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "only\ntail");
     assert_eq!(e.buf().line_of(e.head()), 1);
@@ -498,13 +523,13 @@ fn read_command_on_the_last_line_without_a_trailing_newline_appends_lines() {
 fn read_command_failure_and_stale_revision_never_touch_the_text() {
     let mut e = editor_with("keep\n");
     e.feed_text(":r !sh -c 'echo nope >&2; exit 3'\r");
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "keep\n");
     assert!(e.message.contains("nope"), "{}", e.message);
     e.feed_text(":r !printf 'late\\n'\r");
     e.feed_text("x"); // the text moves on before the job lands
-    let result = next_shell_result(&e);
+    let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
     assert_eq!(e.buf().text().to_string(), "eep\n");
     assert!(e.message.contains("text changed"), "{}", e.message);
