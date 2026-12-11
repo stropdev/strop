@@ -49,12 +49,14 @@ macro_rules! must {
 }
 
 mod batch;
+mod families;
 mod service;
 mod spine;
 mod traces;
 use batch::{
     gen_batch_stream, multi_replacement_batches, run_batch_stream, run_batch_stream_skewed, BatchOp,
 };
+use families::{gen_family_stream, run_family_stream};
 use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
@@ -952,6 +954,18 @@ fn a_valid_batch_replaces_every_range_at_once_and_maps_the_bytes_outside_them() 
                 Some(&value),
                 "seed {seed}: EDIT-7 byte {byte} of {text:?} is not at map({byte}) = {mapped} in {after:?}"
             );
+        }
+    }
+}
+
+/// The families reach `transact` by the keys a user presses, and each script keeps the
+/// revision moving forward (the full contract is filled in per family).
+#[test]
+fn family_streams_keep_the_revision_moving_forward() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_family_stream(seed, 60);
+        if let Err(divergence) = run_family_stream(seed, &ops) {
+            panic!("seed {seed}: {divergence}");
         }
     }
 }
