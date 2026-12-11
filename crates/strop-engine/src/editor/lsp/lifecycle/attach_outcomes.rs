@@ -11,12 +11,14 @@ impl Editor {
     /// A discovery worker's one record ends its table ticket first (and
     /// drops its handle), then the outcome is published.
     pub(crate) fn lsp_attach_arrived(&mut self, record: AttachRecord) {
-        let outcome: strop_core::worker::Outcome<()> = match record.outcome {
-            attach::AttachDecision::Cancelled => strop_core::worker::Outcome::Cancelled(
-                strop_core::worker::CancelReason::OwnerClosed,
-            ),
-            _ => strop_core::worker::Outcome::Success(()),
-        };
+        let outcome: strop_core::worker::Outcome<()> =
+            if matches!(record.outcome, attach::AttachDecision::Cancelled) {
+                strop_core::worker::Outcome::Cancelled(
+                    strop_core::worker::CancelReason::OwnerClosed,
+                )
+            } else {
+                strop_core::worker::Outcome::Success(())
+            };
         if self.end_engine_ticket(record.ticket, &outcome) {
             self.handle_lsp_attach(record);
         }
