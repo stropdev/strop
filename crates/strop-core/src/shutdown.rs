@@ -1,4 +1,4 @@
-//! The two places a failure may be dropped on purpose (#482), each with its
+//! The places a failure may be dropped on purpose (#482), each with its
 //! reason written once.
 //!
 //! * [`send_or_shutdown`]: a worker's completion send. The receiving end of a
@@ -58,22 +58,36 @@ impl std::fmt::Display for WorkerPanic {
 /// Join `handle`. A panic is recorded as a trace `Panic` event (when a trace
 /// is running) and returned to the caller, which may add it to its own report.
 pub fn join_reporting<T>(worker: &str, handle: JoinHandle<T>) -> Result<T, WorkerPanic> {
-    handle.join().map_err(|payload| {
-        let message = payload
-            .downcast_ref::<&str>()
-            .map(|text| (*text).to_owned())
-            .or_else(|| payload.downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "non-text panic payload".to_owned());
-        let panic = WorkerPanic {
-            worker: worker.to_owned(),
-            message,
-        };
-        strop_trace::record_with(
-            strop_trace::EventKind::Panic,
-            || serde_json::json!({ "worker": panic.worker, "message": panic.message }),
-        );
-        panic
-    })
+    handle
+        .join()
+        .map_err(|payload| report_panic(worker, payload.as_ref()))
+}
+
+/// Run `body`, catching a panic: it is recorded as a trace `Panic` event and returned,
+/// for a caller that must not unwind (a launch racing runtime teardown) but must not
+/// hide the panic either.
+pub fn catch_reporting<T>(
+    worker: &str,
+    body: impl FnOnce() -> T + std::panic::UnwindSafe,
+) -> Result<T, WorkerPanic> {
+    std::panic::catch_unwind(body).map_err(|payload| report_panic(worker, payload.as_ref()))
+}
+
+fn report_panic(worker: &str, payload: &(dyn std::any::Any + Send)) -> WorkerPanic {
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-text panic payload".to_owned());
+    let panic = WorkerPanic {
+        worker: worker.to_owned(),
+        message,
+    };
+    strop_trace::record_with(
+        strop_trace::EventKind::Panic,
+        || serde_json::json!({ "worker": panic.worker, "message": panic.message }),
+    );
+    panic
 }
 
 #[cfg(test)]
@@ -89,6 +103,28 @@ mod tests {
         assert!(!send_or_shutdown(&tx, 2));
     }
 
+    /// Run `body` under a trace and return the capture file's text.
+    fn traced(body: impl FnOnce()) -> String {
+        let _turn = crate::diagnostics::TRACE_TURN.lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.ndjson");
+        let session = strop_trace::start(&path, strop_trace::TraceOptions::default()).unwrap();
+        body();
+        session.finish().unwrap();
+        std::fs::read_to_string(&path).unwrap()
+    }
+
+    #[test]
+    fn a_dropped_send_at_shutdown_is_quiet() {
+        let (tx, rx) = mpsc::channel::<u8>();
+        drop(rx);
+        let quiet = traced(|| {
+            assert!(!send_or_shutdown(&tx, 1));
+        });
+        assert!(!quiet.contains("dropped"), "{quiet}");
+        assert!(!quiet.contains("\"error\""), "{quiet}");
+    }
+
     #[test]
     fn a_panicking_worker_is_reported_at_join() {
         let handle = std::thread::spawn(|| {
@@ -100,6 +136,24 @@ mod tests {
         assert_eq!(panic.worker, "test-worker");
         assert_eq!(panic.message, "worker exploded");
         assert!(panic.to_string().contains("worker exploded"));
+    }
+
+    #[test]
+    fn a_caught_panic_is_recorded_not_dropped() {
+        let mut caught = None;
+        let trace = traced(|| {
+            caught = Some(catch_reporting("launch", || {
+                if true {
+                    panic!("teardown race");
+                }
+            }));
+        });
+        assert_eq!(caught.unwrap().unwrap_err().message, "teardown race");
+        assert!(
+            trace.contains("teardown race") && trace.contains("launch"),
+            "{trace}"
+        );
+        assert_eq!(catch_reporting("ok", || 5), Ok(5));
     }
 
     #[test]

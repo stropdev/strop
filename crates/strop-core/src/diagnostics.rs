@@ -127,14 +127,18 @@ impl Buffer {
     }
 }
 
+/// `strop_trace::start` is process-global: every test in this crate that opens a trace
+/// session takes this turn first.
+#[cfg(test)]
+pub(crate) static TRACE_TURN: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::Value;
     use strop_trace::{start, ContentPolicy, TraceOptions, MAX_EXCERPT_BYTES};
 
-    /// `start` is process-global: tests that open a session take turns.
-    static SESSION: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+    use super::TRACE_TURN as SESSION;
 
     /// Run `body` under a capture; the events recorded for its buffer.
     fn traced(content: ContentPolicy, body: impl FnOnce(&mut Buffer)) -> Vec<Value> {
