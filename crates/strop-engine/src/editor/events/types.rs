@@ -116,6 +116,7 @@ pub(crate) enum EngineEvent {
     Clipboard(crate::editor::ClipboardResult),
     Git(Box<crate::editor::GitJob>),
     Io(Box<crate::editor::io::IoEvent>),
+    LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
 }
 
 impl EngineEvent {
@@ -138,6 +139,10 @@ impl EngineEvent {
     pub(crate) fn is_io(&self) -> bool {
         matches!(self, Self::Io(_))
     }
+
+    pub(crate) fn is_lsp_attach(&self) -> bool {
+        matches!(self, Self::LspAttach(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -155,6 +160,9 @@ impl From<Delivery> for Completion {
             }
             crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
             crate::effect::Delivery::Engine(EngineEvent::Io(event)) => Self::Io(*event),
+            crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
+                Self::LspAttach(record)
+            }
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),

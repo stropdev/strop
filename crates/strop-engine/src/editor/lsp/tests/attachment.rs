@@ -561,3 +561,34 @@ fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
         .lsp_statuses()
         .all(|status| status.phase == LspPhase::Ready));
 }
+
+/// A discovery worker's one record ends its table ticket before the outcome is
+/// published, and a second record for the same ticket is dropped unread.
+#[test]
+fn an_attach_record_ends_its_ticket_once() {
+    let mut e = editor("a\n");
+    let issued = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap();
+    e.lsp_state
+        .attach
+        .pending
+        .insert(attach_key(&e, "rust"), issued.id);
+    let record = || AttachRecord {
+        ticket: issued.id,
+        server: None,
+        language: "rust".into(),
+        name: "rust-analyzer".into(),
+        root: PathBuf::from("/workspace"),
+        target: strop_workspace::Filesystem::Local,
+        outcome: AttachDecision::Cancelled,
+        layers: Vec::new(),
+    };
+    e.lsp_attach_arrived(record());
+    assert!(!e.scheduler.table.is_open(issued.id));
+    assert!(e.lsp_state.attach.pending.is_empty());
+    let unknown = e.scheduler.table.unknown_completions();
+    e.lsp_attach_arrived(record());
+    assert_eq!(e.scheduler.table.unknown_completions(), unknown + 1);
+}

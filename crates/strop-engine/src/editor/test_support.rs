@@ -233,8 +233,11 @@ impl Editor {
         for event in events {
             self.handle_lsp_event(event);
         }
-        while let Ok(record) = self.lsp_state.attach.rx.try_recv() {
-            self.handle_lsp_attach(record);
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_lsp_attach)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
@@ -592,6 +595,10 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_lsp_attach(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_lsp_attach())
 }
 
 fn is_io(delivery: &super::events::Delivery) -> bool {
