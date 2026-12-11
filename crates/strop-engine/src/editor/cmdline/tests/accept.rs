@@ -61,8 +61,9 @@ fn a_pipe_line_returns_its_range_and_literal_command() {
 fn a_line_whose_document_changed_closes_before_its_next_key() {
     let mut e = editor("one\n");
     e.feed_text(":w");
-    e.buf_mut().edit().insert(0, "x").unwrap();
+    e.fixture_insert(0, "x");
+    // An edit of the line's document closes the line at once.
+    assert!(!e.cmdline.is_open());
     e.feed_text("q");
     assert!(!e.cmdline.is_open());
-    assert_eq!(e.message, "input cancelled: document or pane changed");
 }

@@ -287,7 +287,7 @@ fn diagnostics_show_only_when_non_zero() {
 #[test]
 fn wide_and_control_labels_stay_printable_whole_graphemes() {
     let mut editor = editor("a\n", None);
-    editor.fixture_buf_mut().name = Some("界界\x1b㌔z\r".into());
+    editor.fixture_name(Some("界界\x1b㌔z\r".into()));
     let wide = row(&editor, 30, 4);
     assert!(
         wide.contains("界界"),
@@ -393,8 +393,8 @@ fn modeline_search_position_includes_zero_width_line_boundaries() {
 #[test]
 fn git_marks_and_flags_render_quietly() {
     let mut editor = editor("a\n", Some("/w/f.rs"));
-    editor.fixture_buf_mut().mark_dirty();
-    editor.fixture_buf_mut().readonly = true;
+    editor.fixture_dirty();
+    editor.fixture_readonly(true);
     editor.fixture_set_git(Some(GitContext {
         repo: strop_git::RepoTarget::Local {
             workdir: "/w".into(),

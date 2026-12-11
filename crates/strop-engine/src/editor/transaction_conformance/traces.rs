@@ -210,8 +210,7 @@ fn consumed_ticket_never_lands_twice() {
 fn readonly_delivery_refused_before_freshness() {
     let mut e = Editor::new(Buffer::from_text("locked\n"));
     let doc = e.current();
-    e.buf_mut()
-        .set_readonly(strop_core::ReadonlyReason::Command);
+    e.set_readonly(strop_core::ReadonlyReason::Command);
     let before = observation(&e, doc);
     // Fresh ticket: refused as ReadOnly, not applied.
     let fresh_base = e.buf().revision();

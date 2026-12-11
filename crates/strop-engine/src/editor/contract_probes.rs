@@ -6,7 +6,7 @@ use strop_core::Buffer;
 
 fn syntax_editor() -> Editor {
     let mut e = Editor::new(Buffer::from_text("fn demo() {\n    let x = 1;\n}\n"));
-    e.buf_mut().path = Some(std::path::PathBuf::from("audit.rs"));
+    e.fixture_path(Some(std::path::PathBuf::from("audit.rs")));
     e
 }
 

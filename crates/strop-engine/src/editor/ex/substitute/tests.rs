@@ -158,11 +158,10 @@ fn incomplete_invalid_and_stale_input_never_reuses_valid_output() {
     let mut editor = Editor::new(Buffer::from_text(original));
     editor.feed_text(":%s/alpha/omega/g");
     assert_eq!(ready(&editor).count(), 2);
-    editor.buf_mut().edit().insert(0, "external").unwrap();
-    assert!(matches!(
-        editor.substitute_preview(),
-        Some(SubstitutePreviewState::Unavailable(_))
-    ));
+    editor.fixture_insert(0, "external");
+    // Any edit of the line's document closes the line, so no stale preview
+    // survives to be accepted.
+    assert!(editor.substitute_preview().is_none());
     editor.feed(Key::Enter);
     assert!(!editor.buf().text().to_string().contains("omega"));
 }

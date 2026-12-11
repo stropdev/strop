@@ -3,11 +3,8 @@
 //! (`strop_kernel::excerpt::source_edit`); this module finds the excerpt,
 //! reads the replacement text and applies the placed edit to the source.
 //!
-//! Two shapes reach here. A leased edit (`BufferEdit::insert`/`delete`) is
-//! admitted before the view changes and written to the source immediately
-//! after, so the next edit of the same lease sees current geometry on both
-//! sides. A batch (`Editor::apply`, admitted as a whole first) and a history
-//! move (`u`, `Ctrl-R`) reach `sync_document` with a journal the view's
+//! Two shapes reach here. A batch (`Editor::apply`, admitted as a whole
+//! first) and a history move (`u`, `Ctrl-R`) reach `sync_document` with a journal the view's
 //! geometry has not accounted for. A batch is composed into disjoint
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
@@ -145,49 +142,6 @@ impl Editor {
         if let Some(collection) = self.collections.get_mut(&document) {
             collection.voided = false;
             collection.touched = false;
-        }
-    }
-
-    /// The view made the admitted edit: account for it and make the same
-    /// edit in the source.
-    pub(crate) fn collection_written(
-        &mut self,
-        document: DocumentId,
-        write: SourceWrite,
-        text: &str,
-    ) {
-        let Some(change) = self.doc(document).buf().changes().last().copied() else {
-            return;
-        };
-        if let Some(collection) = self.collections.get_mut(&document) {
-            collection.map_view_changes(&[change]);
-            collection.mapped = change.revision;
-            collection.touched = true;
-            collection.recheck |= write.recheck;
-        }
-        self.collection_writing(document, true);
-        let range = Range::charwise(write.start, write.end);
-        let placed = if write.terminate {
-            terminated(text)
-        } else {
-            text.to_string()
-        };
-        let base = self.doc(write.source).buf().revision();
-        let result = self
-            .collection_place(
-                document,
-                write.source,
-                base,
-                ChangeSet {
-                    edits: vec![Replacement::new(range, &placed)],
-                    undo_open: true,
-                },
-            )
-            .map(|_| ())
-            .map_err(ApplyError::into_edit);
-        self.collection_writing(document, false);
-        if let Err(error) = result {
-            self.collection_write_failed(document, &error.to_string());
         }
     }
 

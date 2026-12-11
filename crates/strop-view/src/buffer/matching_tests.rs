@@ -44,7 +44,7 @@ fn cell_of(e: &Editor, area: ratatui::layout::Rect, byte: usize) -> (u16, u16) {
 #[test]
 fn matching_pair_paints_both_delimiter_cells() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.fixture_buf_mut().path = Some("x.rs".into());
+    e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{'
     let mut terminal = viewport_terminal(40, 6);
     let cells = pair_cells(&mut e, &mut terminal, 40, 6);
@@ -66,7 +66,7 @@ fn offscreen_partner_paints_nothing_and_scrolls_nothing() {
     }
     text.push_str("}\n");
     let mut e = Editor::new(Buffer::from_text(&text));
-    e.fixture_buf_mut().path = Some("x.rs".into());
+    e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{', mate 42 lines down
     let mut terminal = viewport_terminal(40, 8);
     let cells = pair_cells(&mut e, &mut terminal, 40, 8);
@@ -86,7 +86,7 @@ fn offscreen_partner_paints_nothing_and_scrolls_nothing() {
 #[test]
 fn unmatched_delimiter_paints_nothing() {
     let mut e = Editor::new(Buffer::from_text("fn main() {\n"));
-    e.fixture_buf_mut().path = Some("x.rs".into());
+    e.fixture_path(Some("x.rs".into()));
     e.set_head(10); // the '{', no mate (incomplete code)
     let mut terminal = viewport_terminal(40, 6);
     let cells = pair_cells(&mut e, &mut terminal, 40, 6);
@@ -96,7 +96,7 @@ fn unmatched_delimiter_paints_nothing() {
 #[test]
 fn moving_the_caret_off_leaves_no_stale_highlight() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.fixture_buf_mut().path = Some("x.rs".into());
+    e.fixture_path(Some("x.rs".into()));
     e.set_head(10);
     let mut terminal = viewport_terminal(40, 6);
     assert_eq!(pair_cells(&mut e, &mut terminal, 40, 6).len(), 2);
@@ -130,7 +130,7 @@ fn insert_mode_highlights_the_just_typed_delimiter() {
 #[test]
 fn cpp_angle_brackets_never_paint() {
     let mut e = Editor::new(Buffer::from_text("std::vector<int> v;\n"));
-    e.fixture_buf_mut().path = Some("x.cpp".into());
+    e.fixture_path(Some("x.cpp".into()));
     e.set_head(12); // the '<'
     let mut terminal = viewport_terminal(40, 6);
     let cells = pair_cells(&mut e, &mut terminal, 40, 6);
