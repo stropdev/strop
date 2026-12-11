@@ -470,6 +470,27 @@ mod tests {
         }
     }
 
+    /// A flash is read from the view state the pane overlays are built from: it
+    /// shows while it is young and clears once its time has passed.
+    #[test]
+    fn a_flash_shows_in_the_view_and_then_clears() {
+        let mut e = Editor::new(Buffer::from_text("alpha beta\n"));
+        e.prepare_view(geometry());
+        let range = strop_core::Range::charwise(0, 4);
+        assert_eq!(e.flash_range(), None, "nothing flashed yet");
+        e.flash(range);
+        assert_eq!(e.flash_range(), Some(range), "a fresh flash is read");
+        let view = crate::editor::paint_view::view(&e);
+        assert_eq!(view.panes[0].overlays.flash, Some(range));
+        drop(view);
+        let mut tick = e.tape().now();
+        tick.monotonic_ms += u64::try_from(crate::editor::FLASH_FOR.as_millis()).unwrap() + 1;
+        e.tape().set_tick(tick).unwrap();
+        assert_eq!(e.flash_range(), None, "an old flash is gone");
+        let view = crate::editor::paint_view::view(&e);
+        assert_eq!(view.panes[0].overlays.flash, None);
+    }
+
     /// AR01: unchanged preparation admits zero tickets and moves nothing.
     #[test]
     fn unchanged_preparation_admits_zero_work() {
