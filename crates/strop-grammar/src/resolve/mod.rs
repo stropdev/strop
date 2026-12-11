@@ -566,4 +566,7 @@ pub(crate) fn check_cancel(cancel: Option<&AtomicBool>) -> Result<(), QueryError
 mod motions_golden;
 
 #[cfg(test)]
+mod block_pins;
+
+#[cfg(test)]
 mod survivors;

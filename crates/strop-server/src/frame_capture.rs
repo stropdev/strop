@@ -160,6 +160,27 @@ pub(crate) fn observe_frame(
     frame: &mut Frame,
     live: bool,
 ) -> io::Result<Option<(u16, u16)>> {
+    observe_frame_facts(editor, painter, frame, live, &mut FrameFacts::default())
+}
+
+/// What a window needs of the frame beyond its cells, read from the one
+/// `View` the frame was painted from (#502, #533).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct FrameFacts {
+    /// The window should route keys to a text field.
+    pub text_input: bool,
+    /// The driven pane's document and revision.
+    pub active: Option<strop_paint::ActivePane>,
+}
+
+/// [`observe_frame`], leaving the frame's facts in `facts`.
+pub(crate) fn observe_frame_facts(
+    editor: &mut Editor,
+    painter: &mut strop_view::Painter,
+    frame: &mut Frame,
+    live: bool,
+    facts: &mut FrameFacts,
+) -> io::Result<Option<(u16, u16)>> {
     let started = enabled().then(Instant::now);
     let area = frame.area();
     if live && !editor.tape().is_replay() {
@@ -177,7 +198,11 @@ pub(crate) fn observe_frame(
     });
     let cursor = {
         let view = strop_engine::editor::paint_view::view(editor);
-        strop_view::paint_frame(editor, &view, painter, frame)
+        *facts = FrameFacts {
+            text_input: view.focus.text_input,
+            active: view.focus.active,
+        };
+        strop_view::paint(&view, painter, frame)
     };
     let grid = frame.buffer_mut();
     if let Some(started) = started {
@@ -233,6 +258,35 @@ mod tests {
         .unwrap();
         editor.tape().finish().unwrap();
         editor.tape().fixture_nodes()
+    }
+
+    /// The facts the bridge sends come from the frame's own `View`: after a
+    /// frame the editor's later state cannot change them, and they match the
+    /// `View` built for that frame.
+    #[test]
+    fn the_bridge_facts_are_the_views_not_the_editors() {
+        let mut editor = io_editor("hello\n");
+        let mut painter = strop_view::Painter::new();
+        let mut terminal = Terminal::new(TestBackend::new(20, 4)).unwrap();
+        let mut facts = FrameFacts::default();
+        paint(&mut terminal, |frame| {
+            observe_frame_facts(&mut editor, &mut painter, frame, false, &mut facts)
+        })
+        .unwrap();
+        let view = strop_engine::editor::paint_view::view(&editor);
+        assert_eq!(facts.text_input, view.focus.text_input);
+        assert_eq!(facts.active, view.focus.active);
+        assert!(!facts.text_input, "normal mode takes commands");
+        assert!(facts.active.is_some());
+        drop(view);
+        // entering insert changes the editor, not the frame already drawn
+        editor.feed_text("i");
+        assert!(!facts.text_input);
+        paint(&mut terminal, |frame| {
+            observe_frame_facts(&mut editor, &mut painter, frame, false, &mut facts)
+        })
+        .unwrap();
+        assert!(facts.text_input, "insert mode takes text");
     }
 
     /// TAPE-11: the frame step is the only way to paint for a recording, and

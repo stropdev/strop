@@ -11,7 +11,7 @@ use crate::files::FileTarget;
 use std::collections::HashMap;
 use strop_core::frontend_input::Key;
 use strop_core::id::{BufferRevision, DocumentId, LineIndex};
-use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
+use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_workspace::ResourceLocation;
 
 #[derive(Default)]

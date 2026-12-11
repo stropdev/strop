@@ -2,6 +2,12 @@
 use super::{trace, Editor};
 use strop_core::worker::Load;
 
+/// How long a test waits for something that WILL happen (a worker's answer, a delivery, a
+/// watchdog recovery). Generous, because a loaded runner starves threads for seconds; every
+/// wait returns the moment its event arrives, so the fast path is unchanged. Waits that assert
+/// something does NOT happen keep their own short windows.
+pub(crate) const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// A file opened as the startup read opens it (the shipping local read:
 /// a missing file is a new empty buffer carrying that path).
 pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buffer, String> {
@@ -56,15 +62,21 @@ impl Editor {
     pub fn wait_io(&mut self) -> Result<(), String> {
         while self.io_pending() {
             let event = self
-                .io
-                .rx
-                .as_ref()
-                .ok_or("IO channel is forwarded")?
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .map_err(|error| error.to_string())?;
+                .recv_io(std::time::Duration::from_secs(60))
+                .ok_or("no io event arrived")?;
             self.handle_io(event);
         }
         Ok(())
+    }
+
+    /// The next io event, others' deliveries parked (local-channel fixture).
+    pub(crate) fn recv_io(&mut self, timeout: std::time::Duration) -> Option<super::io::IoEvent> {
+        let delivery = self.scheduler.recv_matching(timeout, is_io)?;
+        if let crate::effect::Delivery::Engine(super::events::EngineEvent::Io(event)) = delivery {
+            Some(*event)
+        } else {
+            None
+        }
     }
 
     /// The command line's path listing lands (local-channel fixture).
@@ -246,14 +258,11 @@ impl Editor {
     // ---- job drain ------------------------------------------------------
 
     pub fn drain_git_jobs(&mut self) {
-        loop {
-            let next = self.git_rx.as_ref().and_then(|rx| rx.try_recv().ok());
-            match next {
-                Some(job) => {
-                    self.handle_git_job(job);
-                }
-                None => break,
-            }
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_git)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
@@ -430,13 +439,8 @@ pub mod git {
                 continue;
             }
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-            let event = e
-                .git_rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(remaining)
-                .expect("git job completes");
-            e.handle_git_job(event);
+            let delivery = e.scheduler.recv_matching(remaining, super::is_git).unwrap();
+            e.handle_delivery(delivery);
         }
     }
 
@@ -592,6 +596,14 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_io(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_io())
+}
+
+fn is_git(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_git())
 }
 
 fn is_clipboard(delivery: &super::events::Delivery) -> bool {

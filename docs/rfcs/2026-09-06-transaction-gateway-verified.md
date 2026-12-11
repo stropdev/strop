@@ -34,7 +34,7 @@ named invariants, mutation traces) tells us how to *prove* it.
 One function through which every document mutation flows:
 
 ```rust
-fn apply(doc: DocumentId, base: Revision, change: ChangeSet) -> Result<Committed, ApplyError>
+fn apply(doc: DocumentId, base: Revision, change: ChangeSet) -> Result<Committed, TransactError>
 ```
 
 It alone: validates the base revision, applies the edits, records

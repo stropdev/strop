@@ -242,14 +242,7 @@ impl Editor {
             }
         };
         let step = self.open_step(self.current());
-        if let Err(error) = self.apply(
-            self.current(),
-            self.buf().revision(),
-            super::transact::ChangeSet {
-                edits,
-                undo_open: true,
-            },
-        ) {
+        if let Err(error) = self.apply(self.current(), self.buf().revision(), edits, true) {
             self.message = error.to_string();
             self.close_step(step);
             return;

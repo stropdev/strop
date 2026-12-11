@@ -35,7 +35,7 @@
 //! prints a `strop-model-recipe-v1` JSON witness — paste it into
 //! [`replay`] to reproduce exactly.
 
-use super::transact::{ApplyError, ChangeSet};
+use super::transact::TransactError;
 use super::*;
 use strop_core::id::{BufferRevision, ByteOffset, DocumentId};
 use strop_core::{Buffer, ChangeOrigin, EditError, MotionShape, Range, Replacement};
@@ -49,17 +49,21 @@ macro_rules! must {
 }
 
 mod batch;
+mod families;
 mod service;
 mod spine;
 mod traces;
 use batch::{
     gen_batch_stream, multi_replacement_batches, run_batch_stream, run_batch_stream_skewed, BatchOp,
 };
+use families::{gen_family_stream, run_family_stream, run_family_stream_skewed};
 use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
 };
-use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
+use spine::{
+    branch_jump_redo_ops, gen_spine_stream, run_spine_stream, run_spine_stream_skewed, SpineOp,
+};
 
 // ---- deterministic randomness ---------------------------------------------
 
@@ -411,6 +415,37 @@ fn the_batch_runner_reports_a_model_that_is_wrong() {
     }
 }
 
+/// The spine generator reaches multi-replacement batches and history moves that move
+/// (in 2000 steps: about 220 multi batches, 120 undos, 55 redos, 75 jumps).
+#[test]
+fn the_spine_generator_reaches_multi_batches_and_effective_history_moves() {
+    let mut total = spine::Reached::default();
+    for seed in [1u64, 7, 42, 1337, 99991] {
+        let at = spine::reached(seed, &gen_spine_stream(seed, 400));
+        total.multi_batches += at.multi_batches;
+        total.undos += at.undos;
+        total.redos += at.redos;
+        total.jumps += at.jumps;
+    }
+    assert!(
+        total.multi_batches >= 100 && total.undos >= 60 && total.redos >= 30 && total.jumps >= 40,
+        "the spine stream no longer reaches its cases: {total:?}"
+    );
+}
+
+/// The oracle can fail: against a model whose revision is off by one after every step, the
+/// runner reports a divergence.
+#[test]
+fn the_spine_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_spine_stream(seed, 120);
+        assert!(
+            run_spine_stream_skewed(seed, &ops, |revision| *revision += 1).is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
+    }
+}
+
 #[test]
 fn service_oracle_generated_streams_match_the_contract() {
     for seed in [1u64, 7, 42, 1337, 99991] {
@@ -618,13 +653,10 @@ fn rejected_batches_change_nothing() {
 fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     let mut e = Editor::new(Buffer::from_text("hello\n"));
     let doc = e.current();
-    let cs = |text: &str| ChangeSet {
-        edits: vec![Replacement::new(raw_range(0, 0), text)],
-        undo_open: false,
-    };
+    let cs = |text: &str| vec![Replacement::new(raw_range(0, 0), text)];
     // a fresh ticket lands
     let committed = e
-        .apply(doc, e.buf().revision(), cs("hi "))
+        .apply(doc, e.buf().revision(), cs("hi "), false)
         .expect("fresh base lands");
     assert_eq!(committed.revision, e.buf().revision());
     assert_eq!(e.buf().text().to_string(), "hi hello\n");
@@ -632,9 +664,9 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     assert!(e.doc(doc).buf().changes().is_empty());
     // stale: exact typed payload, nothing changed
     let snapshot = (e.buf().text().to_string(), e.buf().revision());
-    let got = e.apply(doc, BufferRevision::new(0), cs("x"));
+    let got = e.apply(doc, BufferRevision::new(0), cs("x"), false);
     match got {
-        Err(ApplyError::Edit(EditError::StaleRevision { expected, found })) => {
+        Err(TransactError::Edit(EditError::StaleRevision { expected, found })) => {
             assert_eq!(
                 expected,
                 BufferRevision::new(0),
@@ -651,7 +683,7 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
         .try_insert(Document::new(Buffer::from_text("other\n")))
         .unwrap();
     let focus = (e.current(), e.active_pane);
-    e.apply(other, e.doc(other).buf().revision(), cs("Z"))
+    e.apply(other, e.doc(other).buf().revision(), cs("Z"), false)
         .expect("applies to a background doc");
     assert_eq!((e.current(), e.active_pane), focus, "apply moved the focus");
     assert_eq!(
@@ -664,9 +696,9 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
     // the slot index at a new generation (the 0023 cross-document probe)
     let dead = other;
     e.docs.remove(dead);
-    let got = e.apply(dead, BufferRevision::new(0), cs("x"));
+    let got = e.apply(dead, BufferRevision::new(0), cs("x"), false);
     assert!(
-        matches!(got, Err(ApplyError::NoDocument)),
+        matches!(got, Err(TransactError::NoDocument)),
         "dead id must be NoDocument, got {got:?}"
     );
     let fresh = e
@@ -680,9 +712,9 @@ fn editor_apply_refuses_dead_and_stale_without_side_effects() {
             "slot reuse must bump the generation"
         );
         // the old id still refuses — it must NOT resolve to the new tenant
-        let got = e.apply(dead, e.doc(fresh).buf().revision(), cs("x"));
+        let got = e.apply(dead, e.doc(fresh).buf().revision(), cs("x"), false);
         assert!(
-            matches!(got, Err(ApplyError::NoDocument)),
+            matches!(got, Err(TransactError::NoDocument)),
             "a reincarnated slot must not accept the old incarnation's id, got {got:?}"
         );
         assert_eq!(e.doc(fresh).buf().text().to_string(), "again\n");
@@ -773,7 +805,7 @@ fn prepared_batches_are_bound_to_their_buffer_and_revision() {
     assert_eq!(a.text().to_string(), "shared!\n");
 
     // an empty prepared batch preserves everything — the path the editor
-    // uses to keep prompt state untouched on empty ChangeSets
+    // uses to keep prompt state untouched on empty batches
     let before = (
         a.text().to_string(),
         a.revision(),
@@ -923,5 +955,30 @@ fn a_valid_batch_replaces_every_range_at_once_and_maps_the_bytes_outside_them() 
                 "seed {seed}: EDIT-7 byte {byte} of {text:?} is not at map({byte}) = {mapped} in {after:?}"
             );
         }
+    }
+}
+
+/// The families reach `transact` by the keys a user presses, and each script keeps the
+/// revision moving forward (the full contract is filled in per family).
+#[test]
+fn family_streams_keep_the_contract() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_family_stream(seed, 60);
+        if let Err(divergence) = run_family_stream(seed, &ops) {
+            panic!("seed {seed}: {divergence}");
+        }
+    }
+}
+
+/// The oracle can fail: a model that expects one byte too many after an undo is seen as a divergence.
+#[test]
+fn the_family_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_family_stream(seed, 60);
+        let skewed = run_family_stream_skewed(seed, &ops, |expected| expected.push('!'));
+        assert!(
+            skewed.is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
     }
 }

@@ -113,13 +113,7 @@ fn cleanup_failure_keeps_observed_receipts_and_their_binding_updates() {
     editor.feed_text("ccdirty<esc>");
     rename(&mut editor, root.path(), "original.txt", "renamed.txt");
     assert!(editor.apply_filesystem_review());
-    let event = editor
-        .io
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(30))
-        .unwrap();
+    let event = editor.recv_io(std::time::Duration::from_secs(30)).unwrap();
     let IoEvent::Filesystem(event) = event else {
         panic!("expected native filesystem completion");
     };

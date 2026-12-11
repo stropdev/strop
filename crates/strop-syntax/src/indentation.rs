@@ -196,7 +196,7 @@ impl Probe<'_> {
 
     /// A one-byte bracket token outside literals and comments.
     fn bracket(&self, node: Node<'_>, stack: &mut Vec<OpeningDelimiter>) {
-        if node.end_byte() != node.start_byte() + 1 || node.is_missing() {
+        if node.end_byte() != node.start_byte().saturating_add(1) || node.is_missing() {
             return;
         }
         let byte = self.rope.byte(node.start_byte());
@@ -319,7 +319,7 @@ impl Probe<'_> {
                 return Ok(true);
             }
             more = cursor.goto_next_sibling();
-            index += 1;
+            index = index.saturating_add(1);
         }
         let mut index = end.saturating_sub(WINDOW).max(head);
         while index < end {
@@ -329,7 +329,7 @@ impl Probe<'_> {
             if self.sibling(child, stack)? {
                 return Ok(true);
             }
-            index += 1;
+            index = index.saturating_add(1);
         }
         Ok(false)
     }
@@ -408,7 +408,7 @@ impl Probe<'_> {
         walk: &mut tree_sitter::TreeCursor<'_>,
         at: usize,
     ) -> Result<Option<usize>, Stop> {
-        for goal in [at - 1, at] {
+        for goal in [at.saturating_sub(1), at] {
             if let Some(index) = walk.goto_first_child_for_byte(goal) {
                 return Ok(Some(index));
             }
@@ -426,7 +426,7 @@ impl Probe<'_> {
                 walk.goto_parent();
                 return Ok(None);
             }
-            index += 1;
+            index = index.saturating_add(1);
         }
     }
 
@@ -449,7 +449,7 @@ impl Probe<'_> {
             && (node.end_byte() < 2
                 || self
                     .rope
-                    .byte_slice(node.end_byte() - 2..node.end_byte())
+                    .byte_slice(node.end_byte().saturating_sub(2)..node.end_byte())
                     .bytes()
                     .ne(b"*/".iter().copied()));
         let content = node.kind().contains("content") || node.kind().contains("body");

@@ -63,14 +63,14 @@ impl Editor {
     /// and geometry.
     pub fn view_epoch(&self) -> ViewEpoch {
         ViewEpoch {
-            generation: self.view_generation,
-            geometry: self.prepared.geometry,
+            generation: self.view.view_generation,
+            geometry: self.view.prepared.geometry,
         }
     }
 
     /// The published prepared view (AR03), borrowed per frame.
     pub fn prepared_view(&self) -> &PreparedView {
-        &self.prepared
+        &self.view.prepared
     }
 
     /// Worker-ticket admissions since startup (AR01 evidence; the
@@ -87,7 +87,7 @@ impl Editor {
     /// admits no tickets, launches no process and mutates no viewport.
     pub fn prepare_view(&mut self, geometry: ViewGeometry) -> ViewEpoch {
         let stamp = self.view_stamp(geometry);
-        if Some(stamp) != self.frame_stamp {
+        if Some(stamp) != self.view.frame_stamp {
             // Hunk refresh is externally keyed (HunkKey covers document,
             // revision, file, repo and git view) and its remaining inputs
             // — git discovery, source identity, remote completeness — are
@@ -109,6 +109,7 @@ impl Editor {
                 .iter()
                 .enumerate()
                 .map(|(index, pane)| PreparedPane {
+                    id: pane.id,
                     doc: pane.doc,
                     revision: self
                         .docs
@@ -129,8 +130,8 @@ impl Editor {
                 self.admit_visible_work(pane);
             }
             let picker = self.prepare_picker(geometry);
-            self.prepared = PreparedView {
-                generation: self.view_generation,
+            self.view.prepared = PreparedView {
+                generation: self.view.view_generation,
                 geometry,
                 active_pane: self.active_pane,
                 panes,
@@ -138,9 +139,9 @@ impl Editor {
                 picker,
             };
             if settled {
-                self.frame_stamp = Some(stamp);
-                self.view_generation = self.view_generation.saturating_add(1);
-                self.prepared.generation = self.view_generation;
+                self.view.frame_stamp = Some(stamp);
+                self.view.view_generation = self.view.view_generation.saturating_add(1);
+                self.view.prepared.generation = self.view.view_generation;
             }
             // Not settled: the caret's line layout is still cold (the
             // bounded probe declines long cold lines). Preparation stays
@@ -273,7 +274,7 @@ impl Editor {
             }
             _ => return,
         };
-        let Some(prepared) = self.prepared.picker else {
+        let Some(prepared) = self.view.prepared.picker else {
             return;
         };
         let Some(results) = prepared.results else {
@@ -314,7 +315,7 @@ impl Editor {
                 );
             }
             super::PreviewSource::Cached(path) => {
-                let Some(entry) = self.previews.get(&path) else {
+                let Some(entry) = self.view.previews.get(&path) else {
                     return;
                 };
                 let rope = entry.rope.clone();
@@ -349,10 +350,10 @@ impl Editor {
     fn refresh_pane_bounds(&mut self) {
         // In-place, no per-frame allocation: PreparedPane is Copy, so the
         // probe borrows a value copy while the slot is written back.
-        for index in 0..self.prepared.panes.len() {
-            let pane = self.prepared.panes[index];
+        for index in 0..self.view.prepared.panes.len() {
+            let pane = self.view.prepared.panes[index];
             let bounds = self.pane_bounds(&pane);
-            self.prepared.panes[index].bounds = bounds;
+            self.view.prepared.panes[index].bounds = bounds;
         }
     }
 
@@ -468,6 +469,27 @@ mod tests {
             columns: 60,
             rows: 10,
         }
+    }
+
+    /// A flash is read from the view state the pane overlays are built from: it
+    /// shows while it is young and clears once its time has passed.
+    #[test]
+    fn a_flash_shows_in_the_view_and_then_clears() {
+        let mut e = Editor::new(Buffer::from_text("alpha beta\n"));
+        e.prepare_view(geometry());
+        let range = strop_core::Range::charwise(0, 4);
+        assert_eq!(e.flash_range(), None, "nothing flashed yet");
+        e.flash(range);
+        assert_eq!(e.flash_range(), Some(range), "a fresh flash is read");
+        let view = crate::editor::paint_view::view(&e);
+        assert_eq!(view.panes[0].overlays.flash, Some(range));
+        drop(view);
+        let mut tick = e.tape().now();
+        tick.monotonic_ms += u64::try_from(crate::editor::FLASH_FOR.as_millis()).unwrap() + 1;
+        e.tape().set_tick(tick).unwrap();
+        assert_eq!(e.flash_range(), None, "an old flash is gone");
+        let view = crate::editor::paint_view::view(&e);
+        assert_eq!(view.panes[0].overlays.flash, None);
     }
 
     /// AR01: unchanged preparation admits zero tickets and moves nothing.

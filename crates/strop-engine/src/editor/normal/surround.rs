@@ -226,14 +226,11 @@ fn apply_batch(
         .filter_map(|(edit, keep)| keep.then_some(edit))
         .collect();
     let origins = editor.all_cursors();
-    let changes = crate::editor::transact::ChangeSet {
-        edits: kept
-            .iter()
-            .map(|edit| Replacement::new(Range::charwise(edit.start, edit.end), edit.text.clone()))
-            .collect(),
-        undo_open: false,
-    };
-    if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), changes) {
+    let edits = kept
+        .iter()
+        .map(|edit| Replacement::new(Range::charwise(edit.start, edit.end), edit.text.clone()))
+        .collect();
+    if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), edits, false) {
         editor.message = error.to_string();
         return false;
     }

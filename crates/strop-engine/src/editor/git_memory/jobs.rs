@@ -76,11 +76,23 @@ pub(crate) fn repo_host(
 }
 
 impl Editor {
-    /// Allocate a request ticket for a git job. Identity exhaustion is
+    /// Issue a read ticket for a git job. Identity exhaustion is
     /// reported, never unwrapped.
     pub(crate) fn git_ticket<K>(&mut self, key: K) -> Option<Ticket<K>> {
-        match self.scheduler.ids.allocate() {
-            Ok(request) => Some(Ticket { request, key }),
+        self.git_ticket_as(key, crate::effect::Class::Read)
+    }
+
+    /// Issue a ticket of `class`: a mutation is a write and must finish.
+    pub(crate) fn git_ticket_as<K>(
+        &mut self,
+        key: K,
+        class: crate::effect::Class,
+    ) -> Option<Ticket<K>> {
+        match self.scheduler.issue(crate::effect::Scope::Session, class) {
+            Ok(issued) => Some(Ticket {
+                request: issued.id,
+                key,
+            }),
             Err(failure) => {
                 self.message = format!("git: {}", failure.message);
                 trace::services::rejected("git", "worker request IDs exhausted");
@@ -98,25 +110,11 @@ impl Editor {
         }
     }
 
-    /// The launch gate (replay contract): the owner/ticket is already
-    /// installed when this runs. `true` launches native work, `false`
-    /// means replay will supply the result, and a tape error is sticky
-    /// and never launches.
-    fn tape_launch(&mut self, op: &'static str, args: &impl serde::Serialize) -> bool {
-        match self.tape.request(op, args) {
-            Ok(true) => true,
-            Ok(false) => false,
-            Err(error) => {
-                self.message = format!("replay tape error: {error}");
-                trace::services::rejected("git", "replay tape failed");
-                false
-            }
-        }
-    }
-
-    /// Spawn the native half of a registered request. Callers MUST
-    /// have installed the owner (Load/registry entry) first.
-    #[allow(clippy::too_many_arguments)]
+    /// Launch the native half of a registered request through the
+    /// scheduler: it gates the tape (replay supplies the result and starts
+    /// nothing), holds the worker's cancel handle under the ticket and, on a
+    /// launch failure, delivers the request's own failed completion. Callers
+    /// MUST have installed the owner (Load/registry entry) first.
     pub(crate) fn launch_git_job<K, T>(
         &mut self,
         name: &'static str,
@@ -129,25 +127,39 @@ impl Editor {
         K: Clone + Send + 'static,
         T: Send + 'static,
     {
-        if !self.tape_launch(op, args) {
-            return; // replay: registration stands, native work withheld
-        }
+        let Some(issued) = self.scheduler.table.get(ticket.request) else {
+            return;
+        };
         let tx = self.git_tx.clone();
-        let emit_ticket = ticket.clone();
-        let handle = worker::spawn(
-            name,
-            move |outcome| {
-                strop_core::shutdown::send_or_shutdown(
-                    &tx,
-                    make(Completion {
-                        ticket: emit_ticket,
+        let job = crate::effect::EngineJob::spawning(op, args, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(make(Completion {
+                    ticket,
+                    outcome: Outcome::Failed {
+                        failure,
+                        partial: None,
+                    },
+                }));
+                return None;
+            }
+            let emit = ticket.clone();
+            Some(worker::spawn(
+                name,
+                move |outcome| {
+                    tx.deliver(make(Completion {
+                        ticket: emit,
                         outcome,
-                    }),
-                );
-            },
-            work,
-        );
-        self.scheduler.handles.insert(ticket.request, handle);
+                    }));
+                },
+                work,
+            ))
+        })
+        .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// The native half of a registered hunk request, queued on the
@@ -160,8 +172,16 @@ impl Editor {
         args: &impl serde::Serialize,
         work: super::gutter::Work,
     ) {
-        if !self.tape_launch("git.hunks", args) {
-            return; // replay: registration stands, native work withheld
+        let Some(issued) = self.scheduler.table.get(ticket.request) else {
+            return;
+        };
+        if self
+            .git_work
+            .gutter
+            .as_ref()
+            .is_some_and(|gutter| !gutter.is_alive())
+        {
+            self.git_work.gutter = None; // its thread is gone: the next job starts a new one
         }
         if self.git_work.gutter.is_none() {
             match super::gutter::GutterWorker::start() {
@@ -177,31 +197,44 @@ impl Editor {
                 }
             }
         }
+        let queue = self.git_work.gutter.as_ref().map(|gutter| gutter.queue());
         let tx = self.git_tx.clone();
-        let emit_ticket = ticket.clone();
-        let prepared = worker::prepare(move |outcome| {
-            strop_core::shutdown::send_or_shutdown(
-                &tx,
-                GitJob::Hunks(Completion {
+        let job = crate::effect::EngineJob::spawning("git.hunks", args, move |failure| {
+            let emit_ticket = ticket.clone();
+            if let Some(failure) = failure {
+                tx.deliver(GitJob::Hunks(Completion {
+                    ticket,
+                    outcome: Outcome::Failed {
+                        failure,
+                        partial: None,
+                    },
+                }));
+                return None;
+            }
+            let done = tx.clone();
+            let prepared = worker::prepare(move |outcome| {
+                done.deliver(GitJob::Hunks(Completion {
                     ticket: emit_ticket,
                     outcome,
-                }),
-            );
-        });
-        let handle = prepared.cancel_handle();
-        let queued = self
-            .git_work
-            .gutter
-            .as_ref()
-            .map(|gutter| gutter.send(prepared, work));
-        self.scheduler.handles.insert(ticket.request, handle);
-        if let Some(Err(job)) = queued {
-            // the worker's thread is gone: the request ends cancelled and
-            // the next refresh starts a new worker
-            drop(job);
-            self.git_work.gutter = None;
-            self.cancel_git_worker(ticket.request, CancelReason::OwnerClosed);
-        }
+                }));
+            });
+            let handle = prepared.cancel_handle();
+            let queued = queue.map(|queue| queue.send(prepared, work));
+            if let Some(Err(job)) = queued {
+                // the worker's thread is gone: the request ends cancelled
+                // and the next refresh starts a new worker
+                drop(job);
+                handle.cancel(CancelReason::OwnerClosed);
+                return None;
+            }
+            Some(handle)
+        })
+        .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// A pure-validation failure for an already-registered request:
@@ -221,7 +254,7 @@ impl Editor {
                 partial: None,
             },
         };
-        strop_core::shutdown::send_or_shutdown(&self.git_tx, make(completion));
+        self.git_tx.deliver(make(completion));
     }
 
     /// The index moved under every cached diff: a new git view, the
@@ -265,7 +298,6 @@ impl Editor {
             trace::services::rejected("git", "discovery superseded");
             return;
         }
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(context) => {
@@ -294,7 +326,6 @@ impl Editor {
             trace::services::rejected("git", "hunk request no longer owns the view");
             return;
         }
-        self.scheduler.handles.remove(&completion.ticket.request);
         self.hunk_load = Load::Idle;
         let key = completion.ticket.key;
         // the snapshot applies only to the document that asked, at
@@ -362,7 +393,9 @@ impl Editor {
                 }
                 continue;
             }
-            let Some(ticket) = self.git_ticket(mutation.key.clone()) else {
+            let Some(ticket) =
+                self.git_ticket_as(mutation.key.clone(), crate::effect::Class::Write)
+            else {
                 return; // identity exhausted: later requests cannot fare better
             };
             self.git_work.mutation = Some((ticket.clone(), mutation.op.clone()));
@@ -421,7 +454,6 @@ impl Editor {
             trace::services::rejected("git", "mutation superseded");
             return;
         };
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the write already happened (or failed): it is reported while
         // the user is still on the buffer that asked. Its revision and the
@@ -492,7 +524,6 @@ impl Editor {
         self.blame_gutters
             .get_mut(&path)
             .and_then(|g| g.request.take());
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let valid = self.blame_matches_document(&key);
         match completion.outcome {
@@ -542,7 +573,6 @@ impl Editor {
             return;
         }
         self.card_request = None;
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the card describes the cursor line of the document that
         // asked, at the revision it asked at
@@ -571,7 +601,6 @@ impl Editor {
         }
         let key = completion.ticket.key;
         self.dive_requests.remove(&doc);
-        self.scheduler.handles.remove(&completion.ticket.request);
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation
@@ -661,6 +690,9 @@ impl Editor {
     /// headless drains call this too).
     pub(crate) fn handle_git_job(&mut self, job: GitJob) {
         trace::services::git(&job);
+        if !self.git_ticket_holds(&job) {
+            return;
+        }
         match job {
             GitJob::Context(c) => self.handle_context_completion(c),
             GitJob::Hunks(c) => self.handle_hunk_completion(c),
@@ -676,5 +708,30 @@ impl Editor {
             GitJob::Porcelain(c) => self.handle_porcelain_completion(c),
             GitJob::Branches(c) => self.handle_branches_completion(c),
         }
+    }
+
+    /// A page of a running read needs its ticket open and not cancelled; a
+    /// terminal completion ends its table ticket first (the same way every
+    /// ticketed family does), and one that finds no open ticket is dropped.
+    fn git_ticket_holds(&mut self, job: &GitJob) -> bool {
+        let holds = match job {
+            GitJob::LogPage(ticket, _) => self.scheduler.table.chunk(ticket.request),
+            GitJob::StatusSnapshot(ticket, _) => self.scheduler.table.chunk(ticket.request),
+            GitJob::Context(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Hunks(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Mutation(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Log(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Gutter(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Card(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Dive(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Status(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::CommitDraft(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Porcelain(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+            GitJob::Branches(c) => self.end_engine_ticket(c.ticket.request, &c.outcome),
+        };
+        if !holds {
+            trace::services::rejected("git", "worker ticket not in the table");
+        }
+        holds
     }
 }

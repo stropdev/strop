@@ -351,7 +351,7 @@ impl Editor {
                 .docs
                 .get(*document)
                 .is_some_and(|document| document.buf().revision() == key.revision),
-            AnalysisTarget::Preview(path) => self.previews.contains_key(path),
+            AnalysisTarget::Preview(path) => self.view.previews.contains_key(path),
         };
         if !current {
             return;

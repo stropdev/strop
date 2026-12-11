@@ -24,7 +24,6 @@ pub(super) struct At {
 pub(super) fn paint_content(
     out: &mut RowPainter<'_>,
     scratch: &mut Scratch,
-    editor: &Editor,
     t: &Tokens,
     view: &PaneView,
     at: At,
@@ -40,8 +39,8 @@ pub(super) fn paint_content(
         start,
         cursor_line: cur_line,
     } = at;
-    let tab = editor.indentation_at(view.doc, start).tab.max(1);
-    let buf = &editor.doc(view.doc).buf();
+    let tab = view.body.analysis.tab_at(view.doc, start).max(1);
+    let buf = view.body.buffer;
     scratch.clear();
     let source = if style.decorations.is_empty() {
         text

@@ -8,7 +8,7 @@ use std::sync::{
     mpsc::{channel, Receiver, TryRecvError},
     Arc, Mutex,
 };
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use strop_core::worker::{FailureKind, Load, Outcome};
 use strop_core::Buffer;
 use strop_workspace::ResourceLocation;
@@ -47,7 +47,7 @@ fn next(editor: &Editor) -> Ended {
             .scheduler
             .rx()
             .unwrap()
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(crate::editor::test_support::PATIENCE)
             .unwrap();
         if let Delivery::Ended(ended) = delivery {
             return ended;
@@ -86,7 +86,9 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     });
     let first = location(&editor, "blocked.txt");
     assert!(!editor.preview_ready(&first));
-    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    started_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     // Expire only the deliberately blocked read. A short timeout for every
     // read also expires the healthy successor under scheduler load.
     let blocked = running(&editor, &first).request;
@@ -115,10 +117,12 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     assert!(none_waiting(editor.scheduler.rx().unwrap()));
 
     release_tx.send(()).unwrap();
-    returned_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    returned_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     assert!(none_waiting(editor.scheduler.rx().unwrap()));
 
-    let recovery_deadline = Instant::now() + Duration::from_secs(5);
+    let recovery_deadline = Instant::now() + crate::editor::test_support::PATIENCE;
     while editor.scheduler.watchdog().is_stalled() {
         assert!(
             Instant::now() < recovery_deadline,
@@ -130,7 +134,10 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     assert!(!editor.preview_ready(&recovered));
     let ready = next(&editor);
     editor.handle_ended(ready);
-    assert_eq!(editor.previews[&recovered].rope.to_string(), "recovered");
+    assert_eq!(
+        editor.view.previews[&recovered].rope.to_string(),
+        "recovered"
+    );
     assert!(!editor.async_pending(), "every ticket ended");
     editor.close_picker();
 }
@@ -151,7 +158,9 @@ fn moving_paths_cancels_the_previous_preview_before_launch() {
     });
     let first = location(&editor, "first.txt");
     assert!(!editor.preview_ready(&first));
-    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    started_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     let first_ticket = running(&editor, &first);
 
     let second = location(&editor, "second.txt");
@@ -167,8 +176,8 @@ fn moving_paths_cancels_the_previous_preview_before_launch() {
     editor.handle_ended(cancelled);
     let ready = next(&editor);
     editor.handle_ended(ready);
-    assert_eq!(editor.previews[&second].rope.to_string(), "current");
-    assert!(!editor.previews.contains_key(&first));
+    assert_eq!(editor.view.previews[&second].rope.to_string(), "current");
+    assert!(!editor.view.previews.contains_key(&first));
 
     release_tx.send(()).unwrap();
     editor.close_picker();
@@ -196,14 +205,14 @@ fn a_cancelled_previews_late_result_does_not_end_the_live_one() {
     assert!(!editor.scheduler.table.is_open(stale));
     assert!(!editor.scheduler.table.is_open(live));
     assert_eq!(editor.scheduler.table.unknown_completions(), 0);
-    assert_eq!(editor.previews[&second].rope.to_string(), "text");
-    assert!(!editor.previews.contains_key(&first));
+    assert_eq!(editor.view.previews[&second].rope.to_string(), "text");
+    assert!(!editor.view.previews.contains_key(&first));
     // a duplicate of an ended ticket is dropped and counted
     editor.handle_ended(Ended {
         ticket: stale,
         outcome: Outcome::Success(Reply::Preview(String::from("again").into())),
     });
     assert_eq!(editor.scheduler.table.unknown_completions(), 1);
-    assert!(!editor.previews.contains_key(&first));
+    assert!(!editor.view.previews.contains_key(&first));
     editor.close_picker();
 }

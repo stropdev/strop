@@ -63,7 +63,7 @@ fn ticket_for(e: &Editor, text: &str, query: RemoteCompletionQuery) -> Ticket<Re
 fn complete_worker(editor: &mut Editor) {
     let delivery = editor
         .scheduler
-        .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
             matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_remote_completion())
         })
         .unwrap();

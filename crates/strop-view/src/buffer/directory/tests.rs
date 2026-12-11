@@ -1,6 +1,8 @@
 use super::*;
-use crate::editor::Editor;
+use crate::editor::{Directory, Editor};
 use ratatui::{backend::TestBackend, buffer::Buffer as Grid, Terminal};
+use strop_core::id::LineIndex;
+use strop_workspace::ListingState;
 use strop_workspace::{DirectoryEntry, DirectorySnapshot, EntryName, FileTime, ResourceLocation};
 
 const HOUR: i64 = 3600;
@@ -59,7 +61,7 @@ fn frame(editor: &mut Editor, width: u16, height: u16) -> Grid {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| {
-            crate::paint(editor, frame);
+            crate::paint_editor(editor, frame);
         })
         .unwrap();
     terminal.backend().buffer().clone()

@@ -193,9 +193,13 @@ mod value_tests {
             .try_insert(())
             .unwrap();
         let over = strop_paint::overlays::Overlays::default();
+        let buffer = strop_core::Buffer::from_text("");
+        let body = strop_paint::PaneBody::plain(&buffer);
         let pane = PanePaint {
+            body: None,
             rect: CellRect::new(0, 0, 10, 10),
             window: strop_paint::prepared::PreparedPane {
+                id: 1,
                 doc,
                 revision: strop_core::id::BufferRevision::default(),
                 rect: CellRect::new(0, 0, 10, 10),
@@ -219,6 +223,7 @@ mod value_tests {
             overlays: over.clone(),
         };
         let view = PaneView {
+            body: &body,
             doc,
             cursor: 0,
             view_top: 0,

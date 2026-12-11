@@ -185,14 +185,14 @@ fn steady(editor: &mut Editor) -> Counts {
     for _ in 0..2 {
         terminal
             .draw(|frame| {
-                strop_view::draw(editor, &mut painter, frame);
+                strop_server::draw(editor, &mut painter, frame);
             })
             .unwrap();
     }
     let frame = allocations(|| {
         terminal
             .draw(|frame| {
-                strop_view::draw(editor, &mut painter, frame);
+                strop_server::draw(editor, &mut painter, frame);
             })
             .unwrap();
     });
@@ -205,7 +205,7 @@ fn steady(editor: &mut Editor) -> Counts {
                 rows: area.height,
             });
             let view = strop_engine::editor::paint_view::view(editor);
-            panes = allocations(|| painter.paint_panes(editor, &view, frame));
+            panes = allocations(|| painter.paint_panes(&view, frame));
         })
         .unwrap();
     Counts { panes, frame }

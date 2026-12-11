@@ -84,11 +84,11 @@ impl Editor {
     }
 
     pub(crate) fn flash(&mut self, range: Range) {
-        self.presentation.flash = Some((range, self.tape.now()));
+        self.view.presentation.flash = Some((range, self.tape.now()));
     }
 
     pub fn flash_range(&self) -> Option<Range> {
-        self.presentation.flash.and_then(|(range, at)| {
+        self.view.presentation.flash.and_then(|(range, at)| {
             (self.tape.now().monotonic_ms.saturating_sub(at.monotonic_ms)
                 < FLASH_FOR.as_millis() as u64)
                 .then_some(range)

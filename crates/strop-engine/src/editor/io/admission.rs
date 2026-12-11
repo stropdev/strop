@@ -78,8 +78,11 @@ impl Editor {
             self.finish_open(id, intent);
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -99,17 +102,6 @@ impl Editor {
         self.message = format!("loading {path}");
         let tx = self.io.tx.clone();
         let ticket = Ticket { request, key };
-        match self.tape.request("io.open", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_io(IoEvent::Open(Box::new(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                })));
-                return;
-            }
-        }
         let work = super::open::OpenRead {
             local: self.filesystem.local().clone(),
             previous_directories: {
@@ -152,10 +144,16 @@ impl Editor {
                 .and_then(|jump| jump.disk.clone()),
             _ => None,
         };
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "io.open",
+            &recorded,
             "strop-open",
             move |outcome| {
-                let _ = tx.send(IoEvent::Open(Box::new(Completion { ticket, outcome })));
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    IoEvent::Open(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |cancel| {
                 let outcome = work.run(&cancel);
@@ -180,7 +178,7 @@ impl Editor {
                 outcome
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
     }
 
     fn open_fresh(&self, key: &OpenKey) -> bool {
@@ -414,13 +412,15 @@ impl Editor {
 
     pub(super) fn open_done(&mut self, completion: Completion<OpenKey, super::Opened>) {
         let request = completion.ticket.request;
+        if !self.end_engine_ticket(request, &completion.outcome) {
+            return;
+        }
         if self.io.open.get(&request) != Some(&completion.ticket.key) {
             return;
         }
         let Some(key) = self.io.open.remove(&request) else {
             return;
         };
-        self.scheduler.handles.remove(&request);
         if self.io.navigation == Some(request) {
             self.io.navigation = None;
         }

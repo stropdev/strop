@@ -31,7 +31,7 @@ fn next_event(e: &Editor) -> AnalysisEvent {
             .scheduler
             .rx()
             .expect("the scheduler channel")
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(crate::editor::test_support::PATIENCE)
             .expect("the worker answers every request");
         if let crate::effect::Delivery::Engine(crate::editor::events::EngineEvent::Analysis(
             event,

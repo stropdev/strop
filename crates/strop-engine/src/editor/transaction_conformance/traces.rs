@@ -29,11 +29,8 @@
 use super::*;
 
 /// One typed insertion batch at byte 0 — the payload every trace carries.
-fn cs(text: &str) -> ChangeSet {
-    ChangeSet {
-        edits: vec![Replacement::new(raw_range(0, 0), text)],
-        undo_open: false,
-    }
+fn cs(text: &str) -> Vec<Replacement> {
+    vec![Replacement::new(raw_range(0, 0), text)]
 }
 
 /// The full observable mutation state of one document: text, revision,
@@ -60,13 +57,14 @@ fn deliver_on_moved_revision_drops_without_publication() {
     // Arm(r): the ticket captures (doc, generation, rev = 0).
     let base = e.buf().revision();
     // ExternalEdit: any writer outside the ticket advances the revision.
-    e.apply(doc, base, cs("hi ")).expect("fresh publish lands");
+    e.apply(doc, base, cs("hi "), false)
+        .expect("fresh publish lands");
     let moved = observation(&e, doc);
     assert_eq!(moved.0, "hi héllo\n");
     // Deliver(r): Fresh(r) fails on rev mismatch -> DROPPED, no publish.
-    let got = e.apply(doc, base, cs("x"));
+    let got = e.apply(doc, base, cs("x"), false);
     assert!(
-        got == Err(ApplyError::Edit(EditError::StaleRevision {
+        got == Err(TransactError::Edit(EditError::StaleRevision {
             expected: base,
             found: moved.1,
         })),
@@ -92,9 +90,9 @@ fn deliver_on_dead_document_is_no_document() {
     e.docs.remove(dead);
     let survivor_before = observation(&e, survivor);
     // Deliver(r): the guard's dead-doc arm.
-    let got = e.apply(dead, base, cs("x"));
+    let got = e.apply(dead, base, cs("x"), false);
     assert!(
-        got == Err(ApplyError::NoDocument),
+        got == Err(TransactError::NoDocument),
         "a dead id must be NoDocument, got {got:?}"
     );
     assert_eq!(
@@ -127,9 +125,9 @@ fn reincarnation_never_accepts_the_old_ticket() {
             "slot reuse must bump the generation"
         );
         let before = observation(&e, fresh);
-        let got = e.apply(dead, base, cs("x"));
+        let got = e.apply(dead, base, cs("x"), false);
         assert!(
-            got == Err(ApplyError::NoDocument),
+            got == Err(TransactError::NoDocument),
             "the old incarnation's ticket landed on the new tenant: {got:?}"
         );
         assert_eq!(
@@ -155,12 +153,14 @@ fn fresh_deliver_lands_on_exactly_the_asked_document() {
     // Arm(r, d1).
     let base = e.doc(d1).buf().revision();
     // PublishLocal(d2): an unrelated publication between Arm and Deliver.
-    e.apply(d2, e.doc(d2).buf().revision(), cs("w"))
+    e.apply(d2, e.doc(d2).buf().revision(), cs("w"), false)
         .expect("the interleaved publication is fresh");
     let d2_before = observation(&e, d2);
     let focus = (e.current(), e.active_pane);
     // Deliver(r): Fresh(r) holds — the ticket lands.
-    let committed = e.apply(d1, base, cs("v")).expect("fresh ticket lands");
+    let committed = e
+        .apply(d1, base, cs("v"), false)
+        .expect("fresh ticket lands");
     // NoWrongDocument: landed == ticket — d1 moved by exactly the batch.
     assert_eq!(committed.revision, e.doc(d1).buf().revision());
     assert_eq!(e.doc(d1).buf().text().to_string(), "vd1\n");
@@ -184,11 +184,12 @@ fn consumed_ticket_never_lands_twice() {
     let mut e = Editor::new(Buffer::from_text("base\n"));
     let doc = e.current();
     let base = e.buf().revision();
-    e.apply(doc, base, cs("1")).expect("first delivery lands");
+    e.apply(doc, base, cs("1"), false)
+        .expect("first delivery lands");
     let landed = observation(&e, doc);
-    let got = e.apply(doc, base, cs("2"));
+    let got = e.apply(doc, base, cs("2"), false);
     assert!(
-        got == Err(ApplyError::Edit(EditError::StaleRevision {
+        got == Err(TransactError::Edit(EditError::StaleRevision {
             expected: base,
             found: landed.1,
         })),
@@ -214,15 +215,15 @@ fn readonly_delivery_refused_before_freshness() {
     let before = observation(&e, doc);
     // Fresh ticket: refused as ReadOnly, not applied.
     let fresh_base = e.buf().revision();
-    let got = e.apply(doc, fresh_base, cs("x"));
+    let got = e.apply(doc, fresh_base, cs("x"), false);
     assert!(
-        got == Err(ApplyError::Edit(EditError::ReadOnly)),
+        got == Err(TransactError::Edit(EditError::ReadOnly)),
         "readonly refusal precedes a fresh base, got {got:?}"
     );
     // Stale ticket: still ReadOnly — precedence holds on the Err path.
-    let got = e.apply(doc, BufferRevision::new(99), cs("y"));
+    let got = e.apply(doc, BufferRevision::new(99), cs("y"), false);
     assert!(
-        got == Err(ApplyError::Edit(EditError::ReadOnly)),
+        got == Err(TransactError::Edit(EditError::ReadOnly)),
         "readonly refusal precedes the freshness check, got {got:?}"
     );
     assert_eq!(

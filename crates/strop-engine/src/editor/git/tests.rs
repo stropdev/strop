@@ -1,7 +1,7 @@
 /// Settle async work like the event loop would: drain until `done`
 /// or the deadline (real threads need real pumping).
 fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + crate::editor::test_support::PATIENCE;
     while !done(e) {
         if e.io_pending() {
             e.wait_io().unwrap();
@@ -11,13 +11,13 @@ fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
             break;
         }
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        let event = e
-            .git_rx
-            .as_ref()
-            .unwrap()
-            .recv_timeout(remaining)
+        let delivery = e
+            .scheduler
+            .recv_matching(remaining, |delivery| {
+                matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_git())
+            })
             .expect("git job completes");
-        e.handle_git_job(event);
+        e.handle_delivery(delivery);
     }
 }
 
@@ -182,16 +182,10 @@ fn stale_hunk_surface_refuses() {
     // edit the origin document: the revision moves, the preview goes stale
     // (the active pane's document IS the current one — the surface —
     // so point a second pane at the file for the cursor-keep branch)
-    e.panes.push(crate::editor::Pane {
-        terminal_input: false,
-        doc: e.first_doc(),
-        sels: strop_core::selection::SelectionSet::default(),
-        view_top: 0,
-        hscroll: strop_core::id::DisplayColumn::new(0),
-        desired_column: None,
-        focused: 0,
-        jumps: Default::default(),
-    });
+    e.panes.push(crate::editor::Pane::fresh(
+        e.first_doc(),
+        Default::default(),
+    ));
     pump_hunks(&mut e);
     e.doc_mut(e.first_doc())
         .test_buf_mut()

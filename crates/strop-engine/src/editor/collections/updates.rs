@@ -2,7 +2,7 @@
 //! an entire excerpt: their exact view edits also remap carets and marks.
 use super::Projection;
 use super::{Collection, CollectionRow, Editor};
-use crate::editor::transact::{Change, ChangeSet, EditIntent};
+use crate::editor::transact::{Change, EditIntent};
 use std::collections::HashSet;
 use strop_core::id::DocumentId;
 use strop_core::Change as Journaled;
@@ -184,17 +184,15 @@ impl Editor {
             let landed = self.transact_projected(
                 id,
                 base,
-                Change::Batch(
-                    ChangeSet {
-                        edits: update
-                            .edits
-                            .into_iter()
-                            .map(|edit| edit.replacement)
-                            .collect(),
-                        undo_open: false,
-                    },
-                    EditIntent::Plain,
-                ),
+                Change::Batch {
+                    edits: update
+                        .edits
+                        .into_iter()
+                        .map(|edit| edit.replacement)
+                        .collect(),
+                    undo_open: false,
+                    intent: EditIntent::Plain,
+                },
                 Projection::Splice,
             );
             if let Err(error) = landed {

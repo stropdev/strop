@@ -11,9 +11,10 @@ use crate::diagnostics::BufferTraceId;
 use crate::history::History;
 use crate::id;
 use crate::range::Range;
+#[cfg(any(test, feature = "test-support"))]
+pub use mutation::UserEdit;
 pub use mutation::{
     Change, ChangeOrigin, EditError, HistoryMove, PreparedReplacements, Replacement, SnapshotMap,
-    UserEdit,
 };
 use ropey::Rope;
 

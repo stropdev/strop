@@ -73,8 +73,10 @@ mod value_tests {
     fn pane<'a>(
         marks: &'a dyn LineMarks,
         over: &'a strop_paint::overlays::Overlays<'a>,
+        body: &'a strop_paint::PaneBody<'a>,
     ) -> PaneView<'a> {
         PaneView {
+            body,
             doc: strop_core::id::Arena::<strop_core::id::DocumentKind, ()>::default()
                 .try_insert(())
                 .unwrap(),
@@ -93,9 +95,37 @@ mod value_tests {
     fn the_note_joins_the_message_lines_and_only_shows_on_its_line() {
         let marks = OneError;
         let over = strop_paint::overlays::Overlays::default();
-        let view = pane(&marks, &over);
+        let buffer = strop_core::Buffer::from_text("");
+        let body = strop_paint::PaneBody::plain(&buffer);
+        let view = pane(&marks, &over, &body);
         let (text, _) = cursor_note(&tokens(), &view, 2).unwrap();
         assert_eq!(text, "  ▍ expected `;` · here");
         assert!(cursor_note(&tokens(), &view, 0).is_none());
+    }
+
+    /// A whole file pane paints from a hand-built body: no `Editor`.
+    #[test]
+    fn a_pane_paints_its_rows_from_a_plain_body() {
+        use ratatui::{backend::TestBackend, layout::Rect, Terminal};
+        let buffer = strop_core::Buffer::from_text("alpha\nbeta\n");
+        let body = strop_paint::PaneBody::plain(&buffer);
+        let over = strop_paint::overlays::Overlays::default();
+        let view = pane(&strop_paint::marks::NoMarks, &over, &body);
+        let mut terminal = Terminal::new(TestBackend::new(20, 3)).unwrap();
+        terminal
+            .draw(|frame| {
+                crate::buffer::render_pane(
+                    &tokens(),
+                    &mut Default::default(),
+                    frame,
+                    Rect::new(0, 0, 20, 3),
+                    &view,
+                );
+            })
+            .unwrap();
+        let grid = terminal.backend().buffer();
+        let row = |y| (0..20).map(|x| grid[(x, y)].symbol()).collect::<String>();
+        assert!(row(0).contains("alpha"), "{:?}", row(0));
+        assert!(row(1).contains("beta"), "{:?}", row(1));
     }
 }

@@ -198,12 +198,7 @@ fn an_abandoned_build_closes_what_it_had_loaded() {
     e.wait_picker();
     turn(&mut e, Key::CtrlO);
     // one of the three loads lands, then a second collect replaces the build
-    let event =
-        e.io.rx
-            .as_ref()
-            .unwrap()
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .unwrap();
+    let event = e.recv_io(crate::editor::test_support::PATIENCE).unwrap();
     e.handle_io(event);
     assert_eq!(open_files(&e).len(), 1, "one source loaded");
     collect(&mut e, "elsewhere");

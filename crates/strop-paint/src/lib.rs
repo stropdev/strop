@@ -16,9 +16,10 @@ pub mod pane;
 pub mod picker;
 pub mod prepared;
 pub mod rows;
+pub mod source;
 pub mod surface;
 
-pub use pane::{PanePaint, PaneTitle};
+pub use pane::{PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use strop_core::theme::ThemeId;
@@ -342,6 +343,21 @@ pub struct Focus {
     /// The kind of picker that owns the frame, if one is open.
     pub picker: Option<strop_picker::Kind>,
     pub layout: PaneLayout,
+    /// The window should route keys to a text field (an insert, the command
+    /// line, a terminal, a picker's query): a presentation shows its soft
+    /// keyboard or input method from it, not from the mode.
+    pub text_input: bool,
+    /// The driven pane's document and the revision its window was prepared
+    /// for; `None` without a pane.
+    pub active: Option<ActivePane>,
+}
+
+/// Which document the driven pane shows, as two numbers a bridge can carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActivePane {
+    /// The document's generation and index, packed generation-high.
+    pub document: u64,
+    pub revision: u64,
 }
 
 /// Where the prepared panes and their dividers are, in cells.

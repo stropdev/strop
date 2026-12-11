@@ -71,12 +71,11 @@ fn document(rng: &mut Seeded) -> String {
     text
 }
 
-fn paint(editor: &Editor, t: &Tokens, view: &PaneView, width: u16, height: u16) -> Grid {
+fn paint(t: &Tokens, view: &PaneView, width: u16, height: u16) -> Grid {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| {
             render_pane(
-                editor,
                 t,
                 &mut Default::default(),
                 frame,
@@ -141,7 +140,7 @@ fn a_window_is_the_whole_document_cropped() {
     let mut rng = Seeded(0x05ee_d0d3);
     for case in 0..200 {
         let text = document(&mut rng);
-        let mut editor = Editor::new(strop_core::Buffer::from_text(&text));
+        let editor = Editor::new(strop_core::Buffer::from_text(&text));
         let doc = editor.current();
         let lines = editor.buf().len_lines();
         let inset = editor.left_inset(doc);
@@ -151,7 +150,9 @@ fn a_window_is_the_whole_document_cropped() {
         let height = 1 + rng.below(12);
         let cursor = editor.buf().line_start(rng.below(lines));
         let over = strop_paint::overlays::Overlays::default();
+        let body = strop_engine::editor::paint_view::pane_body(&editor, doc).unwrap();
         let view = |top, origin| PaneView {
+            body: &body,
             doc,
             cursor,
             view_top: top,
@@ -163,17 +164,14 @@ fn a_window_is_the_whole_document_cropped() {
             over: &over,
         };
         for theme in ThemeId::ALL {
-            editor.set_theme(theme);
             let t = Tokens::new(theme);
             let window = paint(
-                &editor,
                 &t,
                 &view(top, origin),
                 (inset + width) as u16,
                 height as u16,
             );
             let whole = paint(
-                &editor,
                 &t,
                 &view(0, 0),
                 (inset + origin + width) as u16,

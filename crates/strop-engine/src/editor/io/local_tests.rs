@@ -171,3 +171,39 @@ fn a_save_after_the_file_was_replaced_is_a_conflict_even_with_the_same_mtime() {
     );
     assert!(editor.buf().is_dirty());
 }
+
+/// A tape that can no longer record or replay refuses the launch. The save
+/// is then refused through its own failed completion, so the user reads the
+/// same `write failed: <reason>` message a failed write shows, one tick
+/// later than the synchronous refusal it replaces; nothing is written and
+/// the ticket ends.
+#[test]
+fn a_save_the_tape_refuses_fails_as_a_completion_and_writes_nothing() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let mut editor = Editor::new(Buffer::from_text(""));
+    editor.open_fixture(&path).unwrap();
+    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(|_, _| {
+        Err(std::io::Error::other("tape down"))
+    }));
+    // the first refused observation leaves the tape faulted for good
+    assert!(editor.tape.call("probe", &(), || ()).is_err());
+    editor.feed_text("ix");
+    editor.feed(strop_core::frontend_input::Key::Esc);
+    let before = editor.scheduler.table.len();
+    editor.feed_text(":w\r");
+    editor.wait_io().unwrap();
+    assert!(
+        editor.message.starts_with("write failed: "),
+        "{}",
+        editor.message
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
+    assert!(editor.buf().is_dirty());
+    assert!(!editor.io_pending(), "the refused save is settled");
+    assert!(
+        editor.scheduler.table.len() <= before,
+        "the refused save's ticket ended"
+    );
+}

@@ -22,7 +22,9 @@ fn draw(
     editor: &mut Editor,
     terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>,
 ) -> Grid {
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     let buffer = terminal.backend().buffer();
     (0..buffer.area.height)
         .map(|y| {

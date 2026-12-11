@@ -22,9 +22,11 @@ pub mod theme;
 pub mod viewguard;
 pub mod worker;
 
+#[cfg(any(test, feature = "test-support"))]
+pub use buffer::UserEdit;
 pub use buffer::{
     Buffer, BufferSeed, Change, ChangeOrigin, DiskStamp, EditError, HistoryMove, InputEdit,
     PreparedReplacements, ReadonlyReason, Replacement, SavePlan, SaveReceipt, SaveRequest,
-    SnapshotMap, UserEdit,
+    SnapshotMap,
 };
 pub use range::{MotionShape, Range};

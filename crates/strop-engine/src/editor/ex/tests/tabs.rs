@@ -185,7 +185,7 @@ fn tabnew_with_a_file_opens_it_through_the_open_path() {
     e.feed_text(":tabnew sr<tab>");
     let delivery = e
         .scheduler
-        .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
             matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_remote_completion())
         })
         .unwrap();
