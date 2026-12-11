@@ -118,6 +118,20 @@ pub struct Committed {
     pub changes: Vec<strop_core::Change>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: every journal `settle` published on this thread, in order, so an
+    /// oracle can replay what a key script did without a `Committed` in hand.
+    static SETTLED: std::cell::RefCell<Vec<(DocumentId, Vec<strop_core::Change>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Tests: take (and clear) the journals `settle` published since the last call.
+#[cfg(test)]
+pub(crate) fn take_settled() -> Vec<(DocumentId, Vec<strop_core::Change>)> {
+    SETTLED.with(|log| std::mem::take(&mut *log.borrow_mut()))
+}
+
 /// How an offset of the old text maps to the new one once a change is
 /// published.
 enum Positions {
@@ -604,6 +618,8 @@ impl super::Editor {
         }
         self.publish_collection_updates(collection_updates);
         self.collection_settle(id);
+        #[cfg(test)]
+        SETTLED.with(|log| log.borrow_mut().push((id, changes.clone())));
         changes
     }
 }

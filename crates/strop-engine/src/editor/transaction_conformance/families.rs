@@ -1,4 +1,6 @@
 use super::*;
+use crate::editor::transact::take_settled;
+use strop_core::id::DocumentId;
 
 // ---- the family stream: every edit family through the real key path -------------
 //
@@ -74,21 +76,25 @@ pub(super) fn gen_family_stream(seed: u64, ops: usize) -> Vec<FamilyOp> {
 /// One journal entry as a plain replacement: `(start, old_end, inserted)`.
 type Entry = (usize, usize, String);
 
-/// The journal entries appended since `since`: the ONE place this oracle reads the journal
-/// (`Buffer::changes` today; the committed journal once it moves into `Committed`).
-fn journal_since(e: &Editor, since: usize) -> Option<Vec<Entry>> {
-    let buf = e.buf();
-    let changes = buf.changes();
-    // The transaction's settle consumes the journal, so after a script it is usually empty:
-    // there is nothing to replay, and the text round trip below is the whole check until the
-    // journal rides in `Committed`.
-    if changes.len() <= since {
+/// The journal entries the transactions since the last call published for `doc`: the ONE
+/// place this oracle reads the journal. A transaction hands its journal out in `Committed`;
+/// a key script runs several, so the test-only settle log stands in for the ones it drops.
+/// `None` when nothing landed, or an entry's inserted bytes are not in history (a history move).
+fn journal_since(e: &Editor, doc: DocumentId) -> Option<Vec<Entry>> {
+    let buf = e.doc(doc).buf();
+    let landed: Vec<_> = take_settled()
+        .into_iter()
+        .filter(|(id, _)| *id == doc)
+        .flat_map(|(_, changes)| changes)
+        .collect();
+    if landed.is_empty() {
         return None;
     }
-    (since..changes.len())
-        .map(|index| {
-            let (start, old_end, _) = changes[index].extent();
-            Some((start, old_end, buf.change_inserted(index)?.to_string()))
+    landed
+        .iter()
+        .map(|change| {
+            let (start, old_end, _) = change.extent();
+            Some((start, old_end, buf.inserted_text(change)?.to_string()))
         })
         .collect()
 }
@@ -129,7 +135,7 @@ pub(super) fn run_family_stream_skewed(
             let before = e.buf().text().to_string();
             let revision = e.buf().revision();
             let depth = e.buf().history().depth();
-            let journal = e.buf().changes().len();
+            let _ = take_settled();
             match op.family {
                 Family::Service => {
                     let end = before.len().min(1);
@@ -148,7 +154,7 @@ pub(super) fn run_family_stream_skewed(
                 op.family
             );
             // the journal replayed on the text before is the text after
-            if let Some(entries) = journal_since(e, journal) {
+            if let Some(entries) = journal_since(e, doc) {
                 let replayed = replay(&before, &entries)?;
                 must!(
                     replayed == after,
@@ -192,8 +198,7 @@ pub(super) fn run_family_stream_skewed(
 
 /// The replay leg can fail: the journal of a two-replacement batch (landed right to left)
 /// rebuilds the text after, and the same journal skewed by a byte, or missing an entry,
-/// does not. This runs on a journal written by hand because the settle consumes the real one
-/// before a key script ends (replay on real journals waits for the journal in `Committed`).
+/// does not. This one runs on a journal written by hand, so it names the replay's own claim.
 #[test]
 fn the_journal_replay_catches_a_skewed_journal() {
     let before = "alpha beta gamma";
@@ -206,4 +211,32 @@ fn the_journal_replay_catches_a_skewed_journal() {
     assert_ne!(replay(before, dropped).as_deref(), Ok("A beta G"));
     // an entry past the end is refused, not clamped
     assert!(replay(before, &[(0, 99, String::new())]).is_err());
+}
+
+/// The replay leg is live: a key script's real journal reaches the oracle and rebuilds the
+/// text the script left.
+#[test]
+fn a_key_scripts_real_journal_replays_to_the_text_it_left() {
+    for family in [Family::Typing, Family::Operator, Family::Ex] {
+        let mut live = 0;
+        for script in 0..scripts(family).len() {
+            let mut e = Editor::new(Buffer::from_text(TEXTS[0]));
+            let doc = e.current();
+            let before = e.buf().text().to_string();
+            let _ = take_settled();
+            e.feed_text(scripts(family)[script]);
+            if let Some(entries) = journal_since(&e, doc) {
+                live += 1;
+                assert_eq!(
+                    replay(&before, &entries).as_deref(),
+                    Ok(e.buf().text().to_string().as_str()),
+                    "{family:?} script {script}"
+                );
+            }
+        }
+        assert!(
+            live > 0,
+            "{family:?}: no script reached the oracle with a journal"
+        );
+    }
 }
