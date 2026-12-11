@@ -3,9 +3,9 @@
 //! start it, and nothing of the engine types behind it.
 
 use std::sync::Arc;
-use strop_core::worker::Failure;
+use strop_core::worker::{CancelHandle, Failure};
 
-type Run = Box<dyn FnOnce(Option<Failure>) + Send>;
+type Run = Box<dyn FnOnce(Option<Failure>) -> Option<CancelHandle> + Send>;
 
 /// Plain identity (the operation and the serialized key) plus a take-once
 /// start. The start receives `None` to submit the work, or the failure that
@@ -28,6 +28,24 @@ impl EngineJob {
         operation: &'static str,
         key: &K,
         run: impl FnOnce(Option<Failure>) + Send + 'static,
+    ) -> Self {
+        Self {
+            operation,
+            key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
+            bare: false,
+            attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(move |failure| {
+                run(failure);
+                None
+            })))),
+        }
+    }
+
+    /// A job whose start spawns a thread: the cancel handle it returns is held
+    /// under the ticket until the job ends.
+    pub fn spawning<K: serde::Serialize>(
+        operation: &'static str,
+        key: &K,
+        run: impl FnOnce(Option<Failure>) -> Option<CancelHandle> + Send + 'static,
     ) -> Self {
         Self {
             operation,
@@ -63,11 +81,9 @@ impl EngineJob {
     }
 
     /// Start the work (`None`), or report that the launch failed. Once.
-    pub(crate) fn start(&self, failure: Option<Failure>) {
+    pub(crate) fn start(&self, failure: Option<Failure>) -> Option<CancelHandle> {
         let run = self.attachments.lock().take();
-        if let Some(run) = run {
-            run(failure);
-        }
+        run.and_then(|run| run(failure))
     }
 }
 

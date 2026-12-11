@@ -1,5 +1,5 @@
 use super::{ClipboardSource, FailureKind, Outcome};
-use crate::editor::{events::Completion, Editor};
+use crate::editor::Editor;
 use std::{thread, time::Duration};
 use strop_core::Buffer;
 
@@ -28,14 +28,13 @@ fn editor_with(outcome: Outcome<String>) -> Editor {
 /// just as the connected event channel does.
 fn paste(editor: &mut Editor, keys: &str) {
     editor.feed_text(keys);
-    let result = editor
-        .clipboard
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(Duration::from_secs(5))
+    let delivery = editor
+        .scheduler
+        .recv_matching(Duration::from_secs(5), |delivery| {
+            matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
+        })
         .expect("clipboard worker replies");
-    editor.handle_app_event(Completion::Clipboard(result));
+    editor.handle_delivery(delivery);
 }
 
 #[test]

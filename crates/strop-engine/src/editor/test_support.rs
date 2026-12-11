@@ -237,12 +237,11 @@ impl Editor {
     /// disconnected are distinct; an empty arena never strands the
     /// pending request.
     pub fn drain_clipboard(&mut self) {
-        use std::sync::mpsc::TryRecvError;
-        while let Some(rx) = self.clipboard.rx.as_ref() {
-            match rx.try_recv() {
-                Ok(result) => self.handle_clipboard(result),
-                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
-            }
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_clipboard)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
@@ -595,6 +594,10 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_clipboard(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
 }
 
 fn is_resolution(delivery: &super::events::Delivery) -> bool {
