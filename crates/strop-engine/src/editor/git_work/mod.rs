@@ -271,10 +271,10 @@ impl Editor {
                 // from two diffs limited to the listed paths — a status of
                 // thousands of changed files is not held up by counting them
                 let counted = tree.clone();
-                strop_core::shutdown::send_or_shutdown(
-                    &tx,
-                    GitJob::StatusSnapshot(snapshot_ticket, StatusData { tree, deltas }),
-                );
+                tx.deliver(GitJob::StatusSnapshot(
+                    snapshot_ticket,
+                    StatusData { tree, deltas },
+                ));
                 let counts = match repo.line_stats(&counted) {
                     Ok(counts) => counts,
                     Err(error) => return failed(git_failure("diff", error)),

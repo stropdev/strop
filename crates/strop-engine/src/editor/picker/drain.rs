@@ -147,6 +147,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Clipboard(
                 result,
             )) => self.handle_clipboard(result),
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Git(job)) => {
+                self.handle_git_job(*job)
+            }
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
             crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }

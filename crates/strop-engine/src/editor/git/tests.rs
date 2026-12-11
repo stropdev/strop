@@ -11,13 +11,13 @@ fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
             break;
         }
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        let event = e
-            .git_rx
-            .as_ref()
-            .unwrap()
-            .recv_timeout(remaining)
+        let delivery = e
+            .scheduler
+            .recv_matching(remaining, |delivery| {
+                matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_git())
+            })
             .expect("git job completes");
-        e.handle_git_job(event);
+        e.handle_delivery(delivery);
     }
 }
 

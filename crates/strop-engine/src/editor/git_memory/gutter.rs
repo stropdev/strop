@@ -37,6 +37,30 @@ pub(crate) struct GutterWorker {
     thread: Option<JoinHandle<()>>,
 }
 
+/// A handle for queueing jobs on the gutter worker.
+pub(crate) struct GutterQueue(Option<mpsc::Sender<Message>>);
+
+impl GutterQueue {
+    pub(crate) fn send(
+        &self,
+        prepared: PreparedWork<HunkData>,
+        work: Work,
+    ) -> Result<(), (PreparedWork<HunkData>, Work)> {
+        match &self.0 {
+            Some(sender) => {
+                sender
+                    .send(Message::Job((prepared, work)))
+                    .map_err(|mpsc::SendError(message)| match message {
+                        Message::Job(job) => job,
+                        #[cfg(test)]
+                        Message::Reads(_) => unreachable!("a job was sent"),
+                    })
+            }
+            None => Err((prepared, work)),
+        }
+    }
+}
+
 impl GutterWorker {
     pub(crate) fn start() -> std::io::Result<Self> {
         let (sender, messages) = mpsc::channel::<Message>();
@@ -65,24 +89,15 @@ impl GutterWorker {
         })
     }
 
-    /// Queue one job. A worker whose thread is gone hands it back.
-    pub(crate) fn send(
-        &self,
-        prepared: PreparedWork<HunkData>,
-        work: Work,
-    ) -> Result<(), (PreparedWork<HunkData>, Work)> {
-        match &self.sender {
-            Some(sender) => {
-                sender
-                    .send(Message::Job((prepared, work)))
-                    .map_err(|mpsc::SendError(message)| match message {
-                        Message::Job(job) => job,
-                        #[cfg(test)]
-                        Message::Reads(_) => unreachable!("a job was sent"),
-                    })
-            }
-            None => Err((prepared, work)),
-        }
+    /// The way to queue a job from a launch closure. A worker whose thread
+    /// is gone hands the job back.
+    pub(crate) fn queue(&self) -> GutterQueue {
+        GutterQueue(self.sender.clone())
+    }
+
+    /// Whether the worker's thread still runs.
+    pub(crate) fn is_alive(&self) -> bool {
+        !matches!(self.done.try_recv(), Err(mpsc::TryRecvError::Disconnected))
     }
 
     /// What the kept bases have read, after every job queued before.
