@@ -118,7 +118,7 @@ impl Highlighter {
                 child.highlighter.rebind(&injection.ranges)?;
                 child.ranges = injection.ranges;
             }
-            child.highlighter.injection_depth = self.injection_depth + 1;
+            child.highlighter.injection_depth = self.injection_depth.saturating_add(1);
             let spans = child
                 .highlighter
                 .spans_in(rope, revision, window, segments, cancelled)?;
@@ -126,7 +126,10 @@ impl Highlighter {
                 let first_range = child
                     .ranges
                     .partition_point(|range| range.end_byte <= span.start);
-                for range in child.ranges[first_range..]
+                for range in child
+                    .ranges
+                    .get(first_range..)
+                    .unwrap_or_default()
                     .iter()
                     .take_while(|range| range.start_byte < span.end)
                 {
@@ -288,7 +291,11 @@ impl Collector {
             }
         }
         for capture in matched.captures {
-            match names[capture.index as usize] {
+            match names
+                .get(usize::try_from(capture.index).unwrap_or(usize::MAX))
+                .copied()
+                .unwrap_or_default()
+            {
                 "injection.language" => language = Some(capture_text(rope, capture.node)),
                 "injection.filename" => filename = Some(capture_text(rope, capture.node)),
                 "injection.shebang" => shebang = Some(capture_text(rope, capture.node)),
@@ -348,8 +355,10 @@ impl Collector {
             .iter()
             .position(|existing| existing.ranges == injection.ranges)
         {
-            if self.found[index].source <= source {
-                self.found[index] = injection;
+            if let Some(existing) = self.found.get_mut(index) {
+                if existing.source <= source {
+                    *existing = injection;
+                }
             }
         } else {
             self.found.push(injection);
@@ -421,20 +430,19 @@ fn included_ranges(node: Node<'_>, policy: IncludedChildren, ranges: &mut Vec<Ra
 fn canonicalize(ranges: &mut Vec<Range>) {
     ranges.retain(|range| range.start_byte < range.end_byte);
     ranges.sort_by_key(|range| (range.start_byte, range.end_byte));
-    let mut kept = 0;
-    for index in 0..ranges.len() {
-        let range = ranges[index];
-        if kept > 0 && ranges[kept - 1].end_byte >= range.start_byte {
-            if range.end_byte > ranges[kept - 1].end_byte {
-                ranges[kept - 1].end_byte = range.end_byte;
-                ranges[kept - 1].end_point = range.end_point;
+    let mut kept: Vec<Range> = Vec::with_capacity(ranges.len());
+    for &range in ranges.iter() {
+        match kept.last_mut() {
+            Some(last) if last.end_byte >= range.start_byte => {
+                if range.end_byte > last.end_byte {
+                    last.end_byte = range.end_byte;
+                    last.end_point = range.end_point;
+                }
             }
-        } else {
-            ranges[kept] = range;
-            kept += 1;
+            _ => kept.push(range),
         }
     }
-    ranges.truncate(kept);
+    *ranges = kept;
 }
 
 /// A child's syntax nodes can span gaps in the parent's included ranges.
@@ -444,10 +452,13 @@ fn intersect(ranges: &[Range], parent: &[Range]) -> Vec<Range> {
     let mut result = Vec::new();
     let mut first_parent = 0;
     for range in ranges {
-        while first_parent < parent.len() && parent[first_parent].end_byte <= range.start_byte {
-            first_parent += 1;
+        while parent
+            .get(first_parent)
+            .is_some_and(|outer| outer.end_byte <= range.start_byte)
+        {
+            first_parent = first_parent.saturating_add(1);
         }
-        for outer in &parent[first_parent..] {
+        for outer in parent.get(first_parent..).unwrap_or_default() {
             if outer.start_byte >= range.end_byte {
                 break;
             }
