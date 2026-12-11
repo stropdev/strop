@@ -51,7 +51,12 @@ impl RemoteEndpoint {
 
     /// The canonical authority spelling `ssh://[user@]host[:port]`.
     fn authority(&self) -> String {
-        let mut out = String::with_capacity("ssh://".len() + self.host.len() + 8);
+        let mut out = String::with_capacity(
+            "ssh://"
+                .len()
+                .saturating_add(self.host.len())
+                .saturating_add(8),
+        );
         out.push_str("ssh://");
         if let Some(user) = &self.user {
             out.push_str(user);
@@ -105,16 +110,16 @@ fn parse_authority(value: &str) -> Result<(RemoteEndpoint, &str), AddressError> 
         .strip_prefix("ssh://")
         .ok_or(AddressError::NotSshUri)?;
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (user, host_port) = split_user(&rest[..authority_end])?;
+    let (authority, tail) = rest.split_at_checked(authority_end).unwrap_or((rest, ""));
+    let (user, host_port) = split_user(authority)?;
     let (host, port) = split_host(host_port)?;
-    Ok((RemoteEndpoint { user, host, port }, &rest[authority_end..]))
+    Ok((RemoteEndpoint { user, host, port }, tail))
 }
 
 fn split_user(authority: &str) -> Result<(Option<String>, &str), AddressError> {
-    let Some(at) = authority.find('@') else {
+    let Some((user, host_port)) = authority.split_once('@') else {
         return Ok((None, authority));
     };
-    let (user, host_port) = (&authority[..at], &authority[at + 1..]);
     if host_port.contains('@') {
         return Err(AddressError::InvalidAuthorityCharacter);
     }
@@ -130,9 +135,9 @@ fn split_user(authority: &str) -> Result<(Option<String>, &str), AddressError> {
 
 fn split_host(host_port: &str) -> Result<(String, Option<NonZeroU16>), AddressError> {
     if let Some(bracketed) = host_port.strip_prefix('[') {
-        let close = bracketed.find(']').ok_or(AddressError::UnclosedIpv6)?;
-        let inner = &bracketed[..close];
-        let after = &bracketed[close + 1..];
+        let (inner, after) = bracketed
+            .split_once(']')
+            .ok_or(AddressError::UnclosedIpv6)?;
         let port = if after.is_empty() {
             None
         } else if let Some(digits) = after.strip_prefix(':') {
