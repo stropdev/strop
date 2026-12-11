@@ -43,7 +43,9 @@ use crate::editor::{Document, Editor, Pane};
 // active search is part of the view stamp (#672), so the requests a tape records differ.
 // Version 25: `symbols.prepare_server` is a scheduler ticket and takes an id (#808), so every id a
 // tape records after one shifts by one.
-const SEMANTIC_VERSION: u32 = 25;
+// Version 26: `filesystem.apply` is a job of its own with a fresh ticket id, where it reused the
+// prepare ticket's, so every id a tape records after an apply shifts by one (#499).
+const SEMANTIC_VERSION: u32 = 26;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
