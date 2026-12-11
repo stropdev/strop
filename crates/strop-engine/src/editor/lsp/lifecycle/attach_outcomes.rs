@@ -9,8 +9,9 @@ use std::sync::mpsc::channel;
 
 impl Editor {
     /// A discovery worker's one record ends its table ticket first (and
-    /// drops its handle), then the outcome is published.
-    pub(crate) fn lsp_attach_arrived(&mut self, record: AttachRecord) {
+    /// drops its handle), then the outcome is published. A record whose
+    /// ticket is not open is dropped unread.
+    pub(crate) fn handle_lsp_attach(&mut self, record: AttachRecord) {
         let outcome: strop_core::worker::Outcome<()> =
             if matches!(record.outcome, attach::AttachDecision::Cancelled) {
                 strop_core::worker::Outcome::Cancelled(
@@ -19,12 +20,9 @@ impl Editor {
             } else {
                 strop_core::worker::Outcome::Success(())
             };
-        if self.end_engine_ticket(record.ticket, &outcome) {
-            self.handle_lsp_attach(record);
+        if !self.end_engine_ticket(record.ticket, &outcome) {
+            return;
         }
-    }
-
-    pub(crate) fn handle_lsp_attach(&mut self, record: AttachRecord) {
         trace_attach(&record);
         let member = self
             .lsp_state
@@ -369,7 +367,7 @@ fn trace_attach(record: &attach::AttachRecord) {
 mod tests {
     use super::*;
     use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
-    use strop_core::{worker::WorkerId, Buffer};
+    use strop_core::Buffer;
     use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
     use strop_lsp_io::Client;
 
@@ -402,7 +400,11 @@ mod tests {
                 rx: server_rx,
             },
         );
-        let ticket = WorkerId::new(1);
+        let ticket = editor
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
         editor.lsp_state.attach.pending.insert(
             attach::AttachKey {
                 target: strop_workspace::Filesystem::Local,

@@ -287,3 +287,41 @@ fn an_edit_naming_another_documents_step_is_refused() {
     assert_eq!(e.doc(first).buf().text().to_string(), "first\n");
     assert_eq!(e.doc(first).buf().revision(), base);
 }
+
+#[test]
+fn a_committed_change_carries_the_journal_it_published() {
+    use crate::editor::transact::{Change, Origin, Travel};
+    let mut e = Editor::new(Buffer::from_text("abc\n"));
+    let document = e.current();
+    let base = e.buf().revision();
+    let edits = vec![
+        Replacement::new(Range::charwise(0, 1), "XY"),
+        Replacement::new(Range::charwise(3, 3), "!"),
+    ];
+    let committed = e.apply(document, base, edits, false).unwrap();
+    // one entry per replacement, back to front, in pre-edit geometry
+    let extents: Vec<_> = committed.changes.iter().map(|c| c.extent()).collect();
+    assert_eq!(extents, vec![(3, 3, 4), (0, 1, 2)]);
+    assert_eq!(
+        committed.changes.last().unwrap().revision,
+        committed.revision
+    );
+    // an empty batch publishes nothing
+    let base = e.buf().revision();
+    let empty = e.apply(document, base, vec![], false).unwrap();
+    assert!(empty.changes.is_empty());
+    // a history move carries what it replayed
+    let base = e.buf().revision();
+    let undone = e
+        .transact(
+            document,
+            base,
+            Change::Travel(Travel::Undo),
+            Origin::History,
+        )
+        .unwrap();
+    assert!(!undone.changes.is_empty());
+    assert_eq!(e.buf().text().to_string(), "abc\n");
+    // the buffer's own journal was taken: nothing is left to read twice
+    assert!(e.doc(document).buf().changes().is_empty());
+}

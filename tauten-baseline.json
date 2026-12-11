@@ -7642,6 +7642,14 @@
       "count": 2
     },
     {
+      "id": "TAU-P002",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/transact.rs",
+      "source": "clippy::unreachable",
+      "message": "usage of the `unreachable!` macro",
+      "count": 1
+    },
+    {
       "id": "TAU-P003",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/transact.rs",

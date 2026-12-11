@@ -66,14 +66,13 @@ impl Applied {
 }
 
 /// Move every holder of `id` through `edits`. Called by
-/// `sync_document_positions` and by nothing else.
+/// `transact::settle` and by nothing else.
 /// `position_through` maps one offset through a journal slice.
 pub(super) fn remap(
     editor: &mut Editor,
     id: DocumentId,
     edits: &[Applied],
     changes: &[strop_core::Change],
-    map_active: bool,
     position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
 ) {
     let journal: Vec<(usize, usize, usize)> = edits.iter().map(Applied::extent).collect();
@@ -91,7 +90,7 @@ pub(super) fn remap(
         collections,
         docs,
         cmdline,
-        active_pane,
+        active_pane: _,
         // moved by `map_navigation_records`, above
         picker: _,
         retained_search: _,
@@ -178,7 +177,6 @@ pub(super) fn remap(
         insert_open: _,
         view: _,
     } = editor;
-    let active = *active_pane;
     // Vim: a mark goes with its line. A deletion that starts in
     // column 1 and ends in column 1 took the mark's line with it. Each
     // edit is judged in the coordinates it addressed (its own start
@@ -220,10 +218,8 @@ pub(super) fn remap(
             place.through_edit(edit.old_row, edit.new_row, edit.opens_lines);
         }
     }
-    for (index, pane) in panes.iter_mut().enumerate() {
-        if pane.doc == id && (map_active || index != active) {
-            pane.sels.map_positions(map);
-        }
+    for pane in panes.iter_mut().filter(|pane| pane.doc == id) {
+        pane.sels.map_positions(map);
     }
     // a parked pane is an inactive one
     for pane in tabs.panes_mut() {

@@ -13,6 +13,14 @@ use strop_lsp::{
     ServerId, ServerPosition, WireVersion,
 };
 
+/// A real ticket from the scheduler's table, as the attach launch issues.
+fn issue_ticket(e: &mut Editor) -> WorkerId {
+    e.scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id
+}
+
 fn editor(text: &str) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some(PathBuf::from("/workspace/origin.txt"));
@@ -595,7 +603,7 @@ mod warm_up {
             language: "nosuchlanguage".into(),
             path: root.clone(),
         };
-        let ticket = WorkerId::new(41);
+        let ticket = issue_ticket(&mut editor);
         editor.lsp_state.attach.pending.insert(key.clone(), ticket);
         editor.lsp_state.attach.warm_attempts.insert(key);
         editor.handle_lsp_attach(AttachRecord {
@@ -625,7 +633,7 @@ mod warm_up {
             language: "rust".into(),
             path: dir.path().join("opened.rs"),
         };
-        let doc_ticket = WorkerId::new(42);
+        let doc_ticket = issue_ticket(&mut editor);
         editor.lsp_state.attach.pending.insert(doc_key, doc_ticket);
         editor.handle_lsp_attach(AttachRecord {
             ticket: doc_ticket,
