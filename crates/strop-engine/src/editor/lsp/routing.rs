@@ -384,61 +384,21 @@ impl Editor {
             {
                 continue;
             }
-            let args = serde_json::json!({
-                "server": attachment.server,
-                "generation": generation,
-                "query": query,
-            });
-            let key = ReplyKey::Workspace(attachment.server, generation);
-            let id = match self.lsp_track_request(key, None) {
-                Ok(id) => id,
-                Err(error) => {
-                    self.message = error;
-                    return;
-                }
-            };
-            let launched = std::sync::Arc::new(parking_lot::Mutex::new(None::<Result<(), String>>));
-            let state = launched.clone();
-            let job = crate::effect::EngineJob::new("lsp.wsymbols", &args, move |failure| {
-                *state.lock() = Some(failure.map_or(Ok(()), |failure| Err(failure.message)));
-            })
-            .key_only();
-            self.launch_engine_job(id, job);
-            let launch = match launched.lock().take() {
-                Some(Err(error)) => {
-                    self.lsp_untrack(key, Outcome::failed(FailureKind::Protocol, error.clone()));
-                    self.message = format!("workspace symbols diverged from trace: {error}");
-                    return;
-                }
-                Some(Ok(())) => true,
-                None => false,
-            };
-            let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
-                let client = self.lsp_live_client(attachment.server)?;
-                if !launch {
-                    return None;
-                }
-                Some(
-                    client
-                        .workspace_symbols(generation, &query)
-                        .map(|()| client.caps().encoding()),
-                )
-            });
-            // Only an admitted request has a reply coming; any other answer
-            // ends the ticket here.
-            if !matches!(admitted, Ok(Some(Ok(_)))) {
-                self.lsp_untrack(
-                    key,
-                    Outcome::Cancelled(strop_core::worker::CancelReason::Superseded),
-                );
-            }
+            let admitted =
+                match self.launch_workspace_symbols(attachment.server, generation, &query) {
+                    Ok(admitted) => admitted,
+                    Err(message) => {
+                        self.message = message;
+                        return;
+                    }
+                };
             match admitted {
-                Ok(Some(Ok(encoding))) => {
+                Some(Ok(encoding)) => {
                     if let Some(glue) = self.picker.as_mut() {
                         glue.wsources.insert(attachment.server, (encoding, true));
                     }
                 }
-                Ok(Some(Err(refusal))) => {
+                Some(Err(refusal)) => {
                     if let Some(glue) = self.picker.as_mut() {
                         glue.partial_coverage = true;
                         if refusal == strop_lsp::RequestRefusal::Unsupported {
@@ -449,13 +409,61 @@ impl Editor {
                         }
                     }
                 }
-                Ok(None) => {}
-                Err(error) => {
-                    self.message = error.to_string();
-                    return;
-                }
+                None => {}
             }
         }
+    }
+
+    /// Send one server a workspace-symbol request under a ticket of its own.
+    /// `Err` is the message to show; an answer other than an admission ends
+    /// the ticket here, since no reply is coming.
+    fn launch_workspace_symbols(
+        &mut self,
+        server: strop_lsp::ServerId,
+        generation: u64,
+        query: &str,
+    ) -> Result<Option<Result<strop_lsp::PositionEncoding, strop_lsp::RequestRefusal>>, String>
+    {
+        let args = serde_json::json!({
+            "server": server,
+            "generation": generation,
+            "query": query,
+        });
+        let key = ReplyKey::Workspace(server, generation);
+        let id = self.lsp_track_request(key, None)?;
+        let launched = std::sync::Arc::new(parking_lot::Mutex::new(None::<Result<(), String>>));
+        let state = launched.clone();
+        let job = crate::effect::EngineJob::new("lsp.wsymbols", &args, move |failure| {
+            *state.lock() = Some(failure.map_or(Ok(()), |failure| Err(failure.message)));
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let launch = match launched.lock().take() {
+            Some(Err(error)) => {
+                self.lsp_untrack(key, Outcome::failed(FailureKind::Protocol, error.clone()));
+                return Err(format!("workspace symbols diverged from trace: {error}"));
+            }
+            Some(Ok(())) => true,
+            None => false,
+        };
+        let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
+            let client = self.lsp_live_client(server)?;
+            if !launch {
+                return None;
+            }
+            Some(
+                client
+                    .workspace_symbols(generation, query)
+                    .map(|()| client.caps().encoding()),
+            )
+        });
+        if !matches!(admitted, Ok(Some(Ok(_)))) {
+            self.lsp_untrack(
+                key,
+                Outcome::Cancelled(strop_core::worker::CancelReason::Superseded),
+            );
+        }
+        admitted.map_err(|error| error.to_string())
     }
 
     /// Merge one server's workspace-symbol reply into the open picker

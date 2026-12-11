@@ -711,16 +711,16 @@ impl Editor {
         outcome: &Outcome<()>,
         ends: impl Fn(ReplyKey, Option<DocumentId>) -> bool,
     ) {
-        let mut keys: Vec<ReplyKey> = self
+        let mut keys: Vec<(u64, ReplyKey)> = self
             .lsp_state
             .requests
             .open
             .iter()
             .filter(|(key, (_, document))| ends(**key, *document))
-            .map(|(key, _)| *key)
+            .map(|(key, (id, _))| (id.get(), *key))
             .collect();
-        keys.sort_by_key(|key| self.lsp_state.requests.open[key].0.get());
-        for key in keys {
+        keys.sort_by_key(|(id, _)| *id);
+        for (_, key) in keys {
             if let Some((id, _)) = self.lsp_state.requests.open.remove(&key) {
                 self.end_engine_ticket(id, outcome);
             }
