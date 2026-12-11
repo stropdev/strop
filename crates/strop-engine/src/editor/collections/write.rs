@@ -9,9 +9,7 @@
 //! replacements and written per source; a history move is repeated in the
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
-use crate::editor::transact::{
-    Change, ChangeSet, Committed, EditIntent, Origin, TransactError, Travel,
-};
+use crate::editor::transact::{Change, Committed, EditIntent, Origin, TransactError, Travel};
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
 
@@ -154,17 +152,22 @@ impl Editor {
         view: DocumentId,
         source: DocumentId,
         base: strop_core::id::BufferRevision,
-        changes: ChangeSet,
+        edits: Vec<Replacement>,
+        undo_open: bool,
     ) -> Result<Committed, TransactError> {
         if self.docs.get(source).is_none() {
             return Err(TransactError::NoDocument);
         }
-        if !changes.undo_open {
+        if !undo_open {
             return self.step(source, |editor, step| {
                 editor.transact(
                     source,
                     base,
-                    Change::Batch(changes, EditIntent::Plain),
+                    Change::Batch {
+                        edits,
+                        undo_open,
+                        intent: EditIntent::Plain,
+                    },
                     Origin::Service(step),
                 )
             });
@@ -180,7 +183,11 @@ impl Editor {
         let landed = self.transact(
             source,
             base,
-            Change::Batch(changes, EditIntent::Plain),
+            Change::Batch {
+                edits,
+                undo_open,
+                intent: EditIntent::Plain,
+            },
             Origin::Service(&step),
         );
         match self.collections.get_mut(&view) {
@@ -322,12 +329,9 @@ impl Editor {
             // While the view's group is open the source's stays open with
             // it, and closes with it (`collection_commit_sources`): one `u`
             // in the view is one `u` in the source.
-            let changes = crate::editor::transact::ChangeSet {
-                edits,
-                undo_open: self.doc(document).buf().history().stepping(),
-            };
+            let undo_open = self.doc(document).buf().history().stepping();
             self.collection_writing(document, true);
-            let applied = self.collection_place(document, source, base, changes);
+            let applied = self.collection_place(document, source, base, edits, undo_open);
             self.collection_writing(document, false);
             if let Err(error) = applied {
                 self.collection_write_failed(document, &error.to_string());

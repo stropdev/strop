@@ -174,17 +174,17 @@ fn step_spine(
             let base = base.concrete(model.revision);
             let expected = expect_batch(&before, model.revision, base, &edits, false);
             if let Some((editor, document)) = editor.as_mut() {
-                let changes = ChangeSet {
-                    edits,
-                    undo_open: false,
-                };
                 let doc = *document;
                 let service = anchors.len() % 2 != 0;
                 let got = editor.step(doc, |editor, step| {
                     editor.transact(
                         doc,
                         BufferRevision::new(base),
-                        Change::Batch(changes, EditIntent::Plain),
+                        Change::Batch {
+                            edits,
+                            undo_open: false,
+                            intent: EditIntent::Plain,
+                        },
                         // a service's batch is recorded like a user's
                         if service {
                             Origin::Service(step)
@@ -309,13 +309,11 @@ fn step_spine(
                 let got = editor.transact(
                     *document,
                     BufferRevision::new(base),
-                    Change::Batch(
-                        ChangeSet {
-                            edits,
-                            undo_open: false,
-                        },
-                        EditIntent::Plain,
-                    ),
+                    Change::Batch {
+                        edits,
+                        undo_open: false,
+                        intent: EditIntent::Plain,
+                    },
                     Origin::Generated,
                 );
                 match (&expected, got) {
@@ -433,13 +431,11 @@ fn step_spine(
                     let (change, origin) = if as_history {
                         let edits = resolve(&[(0, 0)], &[1]);
                         (
-                            Change::Batch(
-                                ChangeSet {
-                                    edits,
-                                    undo_open: false,
-                                },
-                                EditIntent::Plain,
-                            ),
+                            Change::Batch {
+                                edits,
+                                undo_open: false,
+                                intent: EditIntent::Plain,
+                            },
                             Origin::History,
                         )
                     } else {

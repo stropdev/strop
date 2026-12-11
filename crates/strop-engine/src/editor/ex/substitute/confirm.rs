@@ -11,7 +11,7 @@ use strop_core::{Range, Replacement};
 
 use super::SubstitutionPlan;
 use crate::editor::ex::*;
-use crate::editor::transact::{ChangeSet, Step};
+use crate::editor::transact::Step;
 use crate::editor::Editor;
 
 /// An open confirmation: the matches not yet answered, in the
@@ -111,10 +111,8 @@ fn confirm_replace(editor: &mut Editor) -> bool {
     let applied = editor.apply(
         document,
         revision,
-        ChangeSet {
-            edits: vec![Replacement::new(range, edit.text)],
-            undo_open: true,
-        },
+        vec![Replacement::new(range, edit.text)],
+        true,
     );
     let (Ok(committed), Some(confirm)) = (applied, editor.cmdline.ex.confirm.as_mut()) else {
         return false;

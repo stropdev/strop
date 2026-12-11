@@ -22,10 +22,8 @@ fn apply(editor: &mut Editor, plan: CompletionAcceptancePlan) {
         .apply(
             plan.target.document(),
             plan.target.revision(),
-            crate::editor::transact::ChangeSet {
-                edits: plan.edits,
-                undo_open: true,
-            },
+            plan.edits,
+            true,
         )
         .unwrap();
     editor.sels_mut().collapse_primary(plan.caret_bytes[0]);

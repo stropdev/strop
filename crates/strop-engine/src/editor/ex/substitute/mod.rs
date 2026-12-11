@@ -415,14 +415,7 @@ fn apply_substitution(
     }
     let previous_jumps = editor.view().jumps.clone();
     editor.push_jump();
-    if let Err(error) = editor.apply(
-        editor.current(),
-        editor.buf().revision(),
-        crate::editor::transact::ChangeSet {
-            edits: plan.edits,
-            undo_open: false,
-        },
-    ) {
+    if let Err(error) = editor.apply(editor.current(), editor.buf().revision(), plan.edits, false) {
         editor.view_mut().jumps = previous_jumps;
         return Err(format!("substitution failed: {error}"));
     }
