@@ -421,7 +421,12 @@ fn deletion_date() -> Result<String, FsFailure> {
         .as_secs();
     let seconds = seconds
         .try_into()
-        .map_err(|_| failure(FsFailureKind::Io, "Trash timestamp is out of range"))?;
+        .map_err(|error: std::num::TryFromIntError| {
+            failure(
+                FsFailureKind::Io,
+                format!("Trash timestamp is out of range: {error}"),
+            )
+        })?;
     let mut output = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: localtime_r receives live, correctly sized pointers and initializes
     // `tm` on non-null success. Rust std has no local calendar/timezone API.
