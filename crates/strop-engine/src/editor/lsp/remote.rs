@@ -14,7 +14,8 @@ use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 use super::attach::{AttachDecision, AttachRecord, DiscoverInput, LiveTransport};
 use strop_lsp::languages::{Languages, LayerDiagnostic, RemoteLayer};
 use strop_lsp::registry;
-use strop_lsp::{Client, ServerId, Workspace};
+use strop_lsp::{ServerId, Workspace};
+use strop_lsp_io::Client;
 
 /// Bounded read for one candidate config file: languages.toml is
 /// configuration, never a buffer — a slice is enough and a giant

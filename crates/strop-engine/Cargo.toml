@@ -23,6 +23,7 @@ strop-git = { path = "../strop-git" }
 strop-git-io = { path = "../strop-git-io" }
 strop-syntax = { path = "../strop-syntax" }
 strop-lsp = { path = "../strop-lsp" }
+strop-lsp-io = { path = "../strop-lsp-io" }
 strop-workspace = { path = "../strop-workspace" }
 strop-remote = { path = "../strop-remote" }
 strop-fs = { path = "../strop-fs" }

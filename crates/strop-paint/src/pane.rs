@@ -26,7 +26,7 @@ pub struct PaneTitle<'a> {
 }
 
 /// One pane of the prepared view.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PanePaint<'a> {
     pub rect: CellRect,
     /// The prepared window the pane paints: scroll, cursor and bounds.
@@ -41,9 +41,23 @@ pub struct PanePaint<'a> {
     /// The changed lines of the pane's document, when its hunks are live:
     /// only the current document's are, another pane shows the thumb alone.
     pub signs: Option<&'a dyn crate::hunks::SignLines>,
+    /// What the pane paints over its rows (only the driven pane has any).
+    pub overlays: crate::overlays::Overlays<'a>,
+    /// Diagnostics and Git signs, line by line.
+    pub marks: &'a dyn crate::marks::LineMarks,
     /// The document's published terminal frame, if it is a terminal: a
     /// terminal pane paints it whole, a text pane takes cell styles from it.
     pub terminal: Option<&'a Arc<strop_terminal::model::Frame>>,
     /// The pane paints the live terminal instead of text.
     pub terminal_input: bool,
+}
+
+impl std::fmt::Debug for PanePaint<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PanePaint")
+            .field("rect", &self.rect)
+            .field("doc", &self.doc)
+            .field("active", &self.active)
+            .finish_non_exhaustive()
+    }
 }

@@ -430,12 +430,26 @@ pub(super) fn gen_service_stream(seed: u64, steps: usize) -> Vec<ServiceOp> {
                         .expect("armed")
                         .0;
                     let text = model.texts[slot].clone();
-                    let count = rng.below(2) + 1;
+                    let count = rng.below(3) + 1;
                     let overlap = rng.below(100) < 20;
                     let mut anchors: Vec<(usize, usize)> = Vec::new();
                     let mut snippets = Vec::new();
+                    // most deliveries are well formed (sorted, disjoint, on character boundaries),
+                    // so that several replacements reach the apply path; the rest keep the refusals
+                    let well_formed = !overlap && rng.below(100) < 70;
+                    let mut cuts: Vec<usize> =
+                        (0..=text.len()).filter(|at| boundary(&text, *at)).collect();
+                    let mut picked = Vec::new();
+                    if well_formed {
+                        while picked.len() < 2 * count && !cuts.is_empty() {
+                            picked.push(cuts.remove(rng.below(cuts.len())));
+                        }
+                        picked.sort_unstable();
+                    }
                     for index in 0..count {
-                        let (start, end) = if overlap && index > 0 {
+                        let (start, end) = if well_formed && picked.len() >= 2 * (index + 1) {
+                            (picked[2 * index], picked[2 * index + 1])
+                        } else if overlap && index > 0 {
                             let start = anchors[0].0;
                             (start, (start + 1).min(text.len() + 1))
                         } else {
@@ -460,15 +474,54 @@ pub(super) fn gen_service_stream(seed: u64, steps: usize) -> Vec<ServiceOp> {
 }
 
 pub(super) fn run_service_stream(ops: &[ServiceOp]) -> Option<String> {
+    run_service_stream_skewed(ops, |_| {})
+}
+
+/// The runner with the model's belief tampered with after every step: the oracle's own check
+/// that it can fail. `skew` gets the model's revision of every document slot.
+pub(super) fn run_service_stream_skewed(
+    ops: &[ServiceOp],
+    mut skew: impl FnMut(&mut [u64]),
+) -> Option<String> {
     let mut model = ServiceState::new();
     let mut editor = Editor::new(Buffer::from_text(TEXTS[0]));
     model.ids[0] = Some(editor.current());
     for (index, op) in ops.iter().enumerate() {
-        step_service(op, &mut model, Some(&mut editor))
-            .err()
-            .map(|message| format!("op {index} {op:?}: {message}"))
-            .map(Some)
-            .unwrap_or(None)?;
+        if let Err(message) = step_service(op, &mut model, Some(&mut editor)) {
+            return Some(format!("op {index} {op:?}: {message}"));
+        }
+        skew(&mut model.revisions);
     }
     None
+}
+
+/// How many deliveries of the stream the model applies with two or more effective replacements.
+pub(super) fn multi_replacement_deliveries(ops: &[ServiceOp]) -> usize {
+    let mut model = ServiceState::new();
+    let mut multi = 0;
+    for op in ops {
+        if let ServiceOp::Deliver {
+            ticket,
+            anchors,
+            snippets,
+            ..
+        } = op
+        {
+            if let Some((slot, _, base)) = model.tickets[*ticket] {
+                if model.ids[slot].is_some() {
+                    let edits = resolve(anchors, snippets);
+                    let accepted = expect_batch(
+                        &model.texts[slot],
+                        model.revisions[slot],
+                        base,
+                        &edits,
+                        false,
+                    );
+                    multi += usize::from(accepted.is_ok_and(|p| p.entries.len() >= 2));
+                }
+            }
+        }
+        step_service(op, &mut model, None).expect("the model steps");
+    }
+    multi
 }

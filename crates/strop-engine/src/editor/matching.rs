@@ -5,10 +5,10 @@
 use super::analysis::{worker, AnalysisTarget};
 use super::Editor;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
+use strop_core::worker::{Completion, Outcome, Ticket};
 use strop_core::Buffer;
 use strop_grammar::{delimiter_pair, matching_delimiter_at, MatchCancelled};
 
@@ -46,16 +46,11 @@ pub struct PairMatch {
     pub second: usize,
 }
 
-struct PendingMatch {
-    ticket: Ticket<MatchKey>,
-    cancel: Arc<AtomicBool>,
-}
-
 /// Per-source match jobs and their exact-key results. Owned by
 /// `AnalysisState` so the edit/forget/stop lifecycle covers it.
 #[derive(Default)]
 pub(crate) struct PairState {
-    pending: HashMap<AnalysisTarget, PendingMatch>,
+    pending: crate::effect::Admission<AnalysisTarget, MatchKey>,
     cache: HashMap<AnalysisTarget, Vec<(MatchKey, Option<PairMatch>)>>,
 }
 
@@ -75,15 +70,11 @@ impl PairState {
     /// A queued scan for a buffer that just changed is unwanted work;
     /// its delivery would fail the revision recheck anyway.
     pub(crate) fn cancel_target(&mut self, target: &AnalysisTarget) {
-        if let Some(pending) = self.pending.remove(target) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.remove(target);
     }
 
     pub(crate) fn cancel_all(&mut self) {
-        for pending in self.pending.drain().map(|(_, pending)| pending) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.drain_cancel();
     }
 
     pub(crate) fn forget(&mut self, target: &AnalysisTarget) {
@@ -280,15 +271,18 @@ impl Editor {
             return;
         }
         self.analysis.pair.cancel_target(&key.target);
-        let request = match self.scheduler.ids.allocate() {
-            Ok(id) => id,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
         let ticket = Ticket {
-            request,
+            request: issued.id,
             key: key.clone(),
         };
         self.admissions.pairs += 1;
@@ -296,40 +290,40 @@ impl Editor {
         self.analysis.register(key.target.clone());
         self.analysis.pair.pending.insert(
             key.target.clone(),
-            PendingMatch {
+            crate::effect::Slot {
                 ticket: ticket.clone(),
                 cancel: cancel.clone(),
             },
         );
-        match self.tape.request("analysis.match", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_match(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
-        let work = worker::MatchWork {
-            ticket: ticket.clone(),
-            rope,
-            cancel,
-        };
-        let sent = match self.analysis.worker() {
-            Some(worker) => worker.match_work(work).is_ok(),
-            None => false,
-        };
-        if !sent {
-            self.handle_match(Completion {
-                ticket,
-                outcome: Outcome::failed(
-                    FailureKind::Disconnected,
-                    "display analysis worker stopped",
-                ),
+        let events = self.analysis.tx.clone();
+        let worker = self.analysis.worker().cloned();
+        let job = crate::effect::EngineJob::new("analysis.match", &key, move |failure| {
+            let work = worker::MatchWork {
+                ticket: ticket.clone(),
+                rope,
+                cancel,
+            };
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker
+                    .match_work(work)
+                    .err()
+                    .map(|_| super::analysis::stopped()),
+                None => Some(super::analysis::stopped()),
             });
-        }
+            if let Some(failure) = failure {
+                events.deliver(crate::editor::analysis::AnalysisEvent::Matched(Box::new(
+                    Completion {
+                        ticket,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    },
+                )));
+            }
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// Land a match completion (0051 §7): only the live request counts;
@@ -339,17 +333,19 @@ impl Editor {
     /// unmatched states cache None — they must not resubmit per frame
     /// and must never paint a stale previous pair.
     pub(crate) fn handle_match(&mut self, completion: Completion<MatchKey, Option<PairMatch>>) {
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         let key = completion.ticket.key;
-        if !self
+        if self
             .analysis
             .pair
             .pending
-            .get(&key.target)
-            .is_some_and(|pending| pending.ticket.request == completion.ticket.request)
+            .land(&key.target, completion.ticket.request)
+            .is_none()
         {
             return;
         }
-        self.analysis.pair.pending.remove(&key.target);
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
                 .docs

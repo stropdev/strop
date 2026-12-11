@@ -68,7 +68,12 @@ fn tabs(t: &Tokens, page: &HelpPage, text: &str, active: usize) -> Vec<Span<'sta
     let chip = page
         .tabs
         .get(active)
-        .map(|tab| (tab.name.start.saturating_sub(1), tab.name.end + 1))
+        .map(|tab| {
+            (
+                tab.name.start.saturating_sub(1),
+                tab.name.end.saturating_add(1),
+            )
+        })
         .filter(|&(_, end)| end <= text.len());
     let Some((start, end)) = chip else {
         return vec![Span::styled(text.to_string(), muted)];
@@ -88,7 +93,7 @@ fn tabs(t: &Tokens, page: &HelpPage, text: &str, active: usize) -> Vec<Span<'sta
 /// `·` muted.
 fn hints(t: &Tokens, keys: &[std::ops::Range<usize>], text: &str) -> Vec<Span<'static>> {
     let muted = Style::default().fg(t.muted);
-    let name_start = text.len() - text.trim_start().len();
+    let name_start = text.len().saturating_sub(text.trim_start().len());
     let name_end = text.find(" · ").unwrap_or(text.len());
     let mut out = vec![
         Span::raw(text[..name_start].to_string()),
@@ -142,7 +147,7 @@ pub(crate) fn line_spans(
         Some(LineKind::Entry { cell, keys, .. }) if keys.end <= text.len() => {
             let desc = text[keys.end..]
                 .find(|c: char| c != ' ')
-                .map_or(text.len(), |at| keys.end + at);
+                .map_or(text.len(), |at| keys.end.saturating_add(at));
             let mut out = vec![Span::raw(text[..keys.start].to_string())];
             cell_spans(t, *cell, &text[keys.clone()], &mut out);
             out.push(Span::raw(text[keys.end..desc].to_string()));

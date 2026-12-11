@@ -50,6 +50,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             layout: PaneLayout::default(),
         },
         has_panes: true,
+        now: 0,
         picker: Some(PickerView {
             picker: &picker,
             streaming: false,

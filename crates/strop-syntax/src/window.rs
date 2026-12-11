@@ -24,7 +24,7 @@ pub(crate) fn segments(rope: &Rope, first: usize, last: usize) -> Vec<(usize, us
     }
     let mut line = rope.byte_to_line(first);
     // fast path: no line touching the window can outgrow the budget
-    if last - rope.line_to_byte(line) <= LINE_BUDGET {
+    if last.saturating_sub(rope.line_to_byte(line)) <= LINE_BUDGET {
         return vec![(first, last)];
     }
     let mut segments = Vec::new();
@@ -35,8 +35,8 @@ pub(crate) fn segments(rope: &Rope, first: usize, last: usize) -> Vec<(usize, us
         if line_start >= last {
             break;
         }
-        let next = rope.line_to_byte(line + 1);
-        let cut = line_start + LINE_BUDGET;
+        let next = rope.line_to_byte(line.saturating_add(1));
+        let cut = line_start.saturating_add(LINE_BUDGET);
         if next > cut {
             let cut = rope.char_to_byte(rope.byte_to_char(cut));
             let end = cut.min(last);
@@ -45,7 +45,7 @@ pub(crate) fn segments(rope: &Rope, first: usize, last: usize) -> Vec<(usize, us
             }
             start = next.max(start);
         }
-        line += 1;
+        line = line.saturating_add(1);
     }
     if start < last {
         segments.push((start, last));
@@ -58,10 +58,18 @@ pub(crate) fn clip_to(spans: Vec<Span>, segments: &[(usize, usize)]) -> Vec<Span
     let mut out = Vec::with_capacity(spans.len());
     let mut at = 0;
     for span in spans {
-        while at < segments.len() && segments[at].1 <= span.start {
-            at += 1;
+        while segments
+            .get(at)
+            .is_some_and(|segment| segment.1 <= span.start)
+        {
+            at = at.saturating_add(1);
         }
-        for &(a, b) in segments[at..].iter().take_while(|(a, _)| *a < span.end) {
+        for &(a, b) in segments
+            .get(at..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|(a, _)| *a < span.end)
+        {
             let (start, end) = (span.start.max(a), span.end.min(b));
             if start < end {
                 out.push(Span { start, end, ..span });

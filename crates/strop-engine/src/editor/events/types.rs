@@ -112,6 +112,17 @@ impl From<Request> for Event {
 /// What the engine's own families post on the scheduler's channel.
 pub(crate) enum EngineEvent {
     Analysis(crate::editor::analysis::AnalysisEvent),
+    Resolution(crate::editor::resolution::ResolutionEvent),
+}
+
+impl EngineEvent {
+    pub(crate) fn is_analysis(&self) -> bool {
+        matches!(self, Self::Analysis(_))
+    }
+
+    pub(crate) fn is_resolution(&self) -> bool {
+        matches!(self, Self::Resolution(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -121,6 +132,9 @@ impl From<Delivery> for Completion {
     fn from(delivery: Delivery) -> Self {
         match delivery {
             crate::effect::Delivery::Engine(EngineEvent::Analysis(event)) => Self::Analysis(event),
+            crate::effect::Delivery::Engine(EngineEvent::Resolution(event)) => {
+                Self::Resolution(event)
+            }
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),

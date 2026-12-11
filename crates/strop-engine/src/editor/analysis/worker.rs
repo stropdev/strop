@@ -121,6 +121,7 @@ fn slot_for<'a>(
     }
     slot
 }
+#[derive(Clone)]
 pub(crate) struct Worker {
     sender: mpsc::Sender<Message>,
 }

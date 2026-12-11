@@ -161,6 +161,9 @@ fn clipped_row(
         hscroll: strop_core::id::DisplayColumn::new(origin),
         overlays: true,
         terminal: None,
+        marks: e,
+        now: e.tape().now().unix_seconds,
+        over: &strop_paint::overlays::Overlays::default(),
     };
     let text = e.buf().text().byte_slice(0..e.buf().line_end(0));
     let area = ratatui::layout::Rect::new(0, 0, width, 1);

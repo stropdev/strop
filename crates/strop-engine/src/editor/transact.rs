@@ -40,6 +40,17 @@ pub enum ApplyError {
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
+impl ApplyError {
+    /// The refusal as the buffer's, for callers whose change is never a
+    /// user's: a missing document or a refused origin is a wrong buffer.
+    pub(crate) fn into_edit(self) -> EditError {
+        match self {
+            Self::Edit(error) => error,
+            Self::NoDocument | Self::Origin | Self::Excerpt(_) => EditError::WrongBuffer,
+        }
+    }
+}
+
 /// A history move: the edits come from the document's history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Travel {
@@ -68,6 +79,10 @@ pub(crate) enum Change {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Origin {
     User,
+    /// A service places a change on the user's behalf (a collection view
+    /// writing the edit it admitted into the source it shows). Recorded
+    /// like a user's.
+    Service,
     History,
     /// Text the editor owns: surfaces, views, output, the stdin stream. It
     /// lands on a readonly document, is not recorded in history and does
@@ -163,7 +178,7 @@ impl super::Editor {
         origin: Origin,
     ) -> Result<Committed, ApplyError> {
         match (change, origin) {
-            (Change::Batch(changes, intent), Origin::User) => {
+            (Change::Batch(changes, intent), Origin::User | Origin::Service) => {
                 self.commit_batch(document, base, changes, intent)
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
@@ -191,10 +206,11 @@ impl super::Editor {
                 self.commit_snapshot(document, base, text, &map)
             }
             (Change::Batch(..), Origin::History)
-            | (Change::Snapshot { .. }, Origin::User | Origin::History)
-            | (Change::Travel(_), Origin::User | Origin::Generated | Origin::Reload) => {
-                Err(ApplyError::Origin)
-            }
+            | (Change::Snapshot { .. }, Origin::User | Origin::Service | Origin::History)
+            | (
+                Change::Travel(_),
+                Origin::User | Origin::Service | Origin::Generated | Origin::Reload,
+            ) => Err(ApplyError::Origin),
         }
     }
 
@@ -215,9 +231,21 @@ impl super::Editor {
         }
         let before = buffer.snapshot();
         let after = text.clone();
-        self.doc_mut(document).replace_snapshot(text, |offset| {
-            crate::editor::document::snapshot::position(map, &before, &after, offset)
-        })?;
+        // A collection view is a holder with a rule of its own: its excerpt
+        // table decides where a position lands.
+        let rule = match self
+            .collections
+            .get(&document)
+            .and_then(|collection| collection.projecting.as_ref())
+        {
+            Some(crate::editor::collections::Projection::Rebuild(rule)) => Some(rule.clone()),
+            Some(crate::editor::collections::Projection::Splice) | None => None,
+        };
+        self.doc_mut(document)
+            .replace_snapshot(text, |offset| match &rule {
+                Some(rule) => rule.at(offset),
+                None => crate::editor::document::snapshot::position(map, &before, &after, offset),
+            })?;
         Ok(Committed {
             revision: self.doc(document).buf().revision(),
             moved: None,
@@ -326,8 +354,7 @@ impl super::Editor {
         );
         match self.transact(document, base, change, Origin::Generated) {
             Ok(_) => Ok(()),
-            Err(ApplyError::Edit(error)) => Err(error),
-            Err(_) => Err(EditError::WrongBuffer),
+            Err(error) => Err(error.into_edit()),
         }
     }
 

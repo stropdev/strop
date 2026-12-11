@@ -11,8 +11,9 @@ use crate::editor::transact::{Change, EditIntent, Origin, Travel};
 // child a redo goes to; one node is current. Every batch is its own undo unit
 // (`undo_open: false`); grouping is the batch oracle's.
 //
-// TODO(#497): `Origin::Generated` and a generated `Change` arm, when the
-// edit-spine agent's branch (the step after `spine/497-travel`) lands.
+// An editor-owned change (`Origin::Generated` batch, `Change::Snapshot` under `Generated` or
+// `Reload`) records no undo step and the callers drop the history after it: the model starts
+// a fresh tree on the new text, the revision carrying on.
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) enum SpineOp {
@@ -32,6 +33,20 @@ pub(super) enum SpineOp {
         base: Base,
         to: usize,
     },
+    /// A batch the editor owns: no history entry; the history is forgotten after it.
+    Generate {
+        base: Base,
+        anchors: Vec<(usize, usize)>,
+        snippets: Vec<usize>,
+    },
+    /// A whole new text (`TEXTS[text]`), published once with the identity map.
+    Snapshot {
+        base: Base,
+        text: usize,
+        reload: bool,
+    },
+    /// A snapshot asked for under `Origin::User`.
+    SnapshotAsUser,
     /// A batch asked for under `Origin::History`.
     BatchAsHistory,
     /// A history move asked for under `Origin::User`.
@@ -167,7 +182,12 @@ fn step_spine(
                     *document,
                     BufferRevision::new(base),
                     Change::Batch(changes, EditIntent::Plain),
-                    Origin::User,
+                    // a service's batch is recorded like a user's
+                    if anchors.len() % 2 == 0 {
+                        Origin::User
+                    } else {
+                        Origin::Service
+                    },
                 );
                 match (&expected, got) {
                     (Ok(prediction), Ok(committed)) => {
@@ -269,6 +289,129 @@ fn step_spine(
                 }
             }
         }
+        SpineOp::Generate {
+            base,
+            anchors,
+            snippets,
+        } => {
+            let edits = resolve(anchors, snippets);
+            let base = base.concrete(model.revision);
+            let expected = expect_batch(&before, model.revision, base, &edits, false);
+            if let Some((editor, document)) = editor.as_mut() {
+                let dirty = editor.doc(*document).buf().is_dirty();
+                let got = editor.transact(
+                    *document,
+                    BufferRevision::new(base),
+                    Change::Batch(
+                        ChangeSet {
+                            edits,
+                            undo_open: false,
+                        },
+                        EditIntent::Plain,
+                    ),
+                    Origin::Generated,
+                );
+                match (&expected, got) {
+                    (Ok(prediction), Ok(_)) => {
+                        let buf = &editor.doc(*document).buf();
+                        must!(
+                            *buf.text() == prediction.text.as_str(),
+                            "generated text differs from the model"
+                        );
+                        must!(
+                            buf.revision().get() == model.revision + prediction.delta,
+                            "revision {} after a generated batch of {} from {}",
+                            buf.revision().get(),
+                            prediction.delta,
+                            model.revision
+                        );
+                        must!(
+                            buf.is_dirty() == dirty,
+                            "a generated batch changed the dirty flag"
+                        );
+                        editor.doc_mut(*document).test_buf_mut().forget_history();
+                    }
+                    (Err(want), Err(ApplyError::Edit(got))) => {
+                        must!(&got == want, "refused with {got:?}, expected {want:?}");
+                        refused(&Some((&mut **editor, *document)))?;
+                    }
+                    (want, got) => {
+                        return Err(format!("model {:?} but the editor {got:?}", want.is_ok()));
+                    }
+                }
+            }
+            if let Ok(prediction) = expected {
+                let revision = model.revision + prediction.delta;
+                *model = SpineModel::new(&prediction.text);
+                model.revision = revision;
+            }
+            if let Some(seen) = observe(&editor) {
+                model.revision = seen.1;
+            }
+        }
+        SpineOp::Snapshot { base, text, reload } => {
+            let base = base.concrete(model.revision);
+            let new = TEXTS[*text % TEXTS.len()];
+            if let Some((editor, document)) = editor.as_mut() {
+                let origin = if *reload {
+                    Origin::Reload
+                } else {
+                    Origin::Generated
+                };
+                let got = editor.transact(
+                    *document,
+                    BufferRevision::new(base),
+                    Change::Snapshot {
+                        text: ropey::Rope::from_str(new),
+                        map: strop_core::SnapshotMap::SameLine,
+                    },
+                    origin,
+                );
+                if base != model.revision {
+                    must!(
+                        matches!(got, Err(ApplyError::Edit(EditError::StaleRevision { .. }))),
+                        "a stale base for a snapshot was not refused: {got:?}"
+                    );
+                    refused(&Some((&mut **editor, *document)))?;
+                } else {
+                    got.map_err(|error| format!("snapshot refused: {error}"))?;
+                    let buf = &editor.doc(*document).buf();
+                    must!(*buf.text() == new, "snapshot text differs");
+                    must!(
+                        buf.revision().get() == model.revision + 1,
+                        "a snapshot published {} revisions",
+                        buf.revision().get() - model.revision
+                    );
+                    must!(!buf.history().can_undo(), "a snapshot left history behind");
+                }
+            }
+            if base == model.revision {
+                let revision = model.revision + 1;
+                *model = SpineModel::new(new);
+                model.revision = revision;
+            }
+            if let Some(seen) = observe(&editor) {
+                model.revision = seen.1;
+            }
+        }
+        SpineOp::SnapshotAsUser => {
+            if let Some((editor, document)) = editor.as_mut() {
+                let got = editor.transact(
+                    *document,
+                    current,
+                    Change::Snapshot {
+                        text: ropey::Rope::from_str("x\n"),
+                        map: strop_core::SnapshotMap::SameLine,
+                    },
+                    Origin::User,
+                );
+                must!(
+                    matches!(got, Err(ApplyError::Origin)),
+                    "a snapshot under User was not refused as Origin: {got:?}"
+                );
+                refused(&Some((&mut **editor, *document)))?;
+            }
+        }
         SpineOp::BatchAsHistory | SpineOp::TravelAsUser => {
             if let Some((editor, document)) = editor.as_mut() {
                 let (change, origin) = if matches!(op, SpineOp::BatchAsHistory) {
@@ -346,12 +489,28 @@ pub(super) fn gen_spine_stream(seed: u64, steps: usize) -> Vec<SpineOp> {
             SpineOp::Undo { base }
         } else if roll < 74 {
             SpineOp::Redo { base }
-        } else if roll < 88 {
+        } else if roll < 86 {
             SpineOp::Jump {
                 base,
                 to: rng.below(model.nodes.len() + 1),
             }
+        } else if roll < 91 {
+            let a = rng.below(model.text.len() + 1);
+            let b = (a + rng.below(3)).min(model.text.len());
+            SpineOp::Generate {
+                base,
+                anchors: vec![(a, b)],
+                snippets: vec![rng.below(SNIPPETS.len())],
+            }
         } else if roll < 94 {
+            SpineOp::Snapshot {
+                base,
+                text: rng.below(TEXTS.len()),
+                reload: rng.below(2) == 0,
+            }
+        } else if roll < 96 {
+            SpineOp::SnapshotAsUser
+        } else if roll < 98 {
             SpineOp::BatchAsHistory
         } else {
             SpineOp::TravelAsUser

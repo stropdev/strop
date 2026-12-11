@@ -7,10 +7,14 @@ pub const MAX_PAYLOAD: usize = 8 << 20;
 fn too_large() -> io::Error {
     io::Error::new(io::ErrorKind::FileTooLarge, "bridge message exceeds 8 MiB")
 }
+/// A length that does not fit the four-byte header is too large, whatever the platform.
+fn too_wide(error: std::num::TryFromIntError) -> io::Error {
+    io::Error::new(io::ErrorKind::FileTooLarge, error)
+}
 struct Packet(Vec<u8>);
 impl Write for Packet {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if bytes.len() > MAX_PAYLOAD + 4 - self.0.len() {
+        if self.0.len().saturating_add(bytes.len()) > MAX_PAYLOAD.saturating_add(4) {
             return Err(too_large());
         }
         self.0.extend_from_slice(bytes);
@@ -23,8 +27,11 @@ impl Write for Packet {
 pub fn encode(message: &impl Serialize) -> io::Result<Vec<u8>> {
     let mut packet = Packet(vec![0; 4]);
     serde_json::to_writer(&mut packet, message)?;
-    let len = (packet.0.len() - 4) as u32;
-    packet.0[..4].copy_from_slice(&len.to_le_bytes());
+    let len = u32::try_from(packet.0.len().saturating_sub(4)).map_err(too_wide)?;
+    let Some(header) = packet.0.get_mut(..4) else {
+        return Err(too_large());
+    };
+    header.copy_from_slice(&len.to_le_bytes());
     Ok(packet.0)
 }
 pub fn send(output: &mut impl Write, message: &impl Serialize) -> io::Result<()> {
@@ -42,7 +49,7 @@ pub fn receive<M: DeserializeOwned>(input: &mut impl Read) -> io::Result<Option<
         }
     }
     input.read_exact(&mut header[1..])?;
-    let len = u32::from_le_bytes(header) as usize;
+    let len = usize::try_from(u32::from_le_bytes(header)).map_err(too_wide)?;
     if len > MAX_PAYLOAD {
         return Err(too_large());
     }

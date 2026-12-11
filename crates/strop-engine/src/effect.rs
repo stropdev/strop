@@ -8,6 +8,8 @@
 //! the scheduler runs it through a [`Port`] and its one outcome comes back as
 //! an [`Ended`] on the event channel.
 //! Each further family adds its variant and moves its launch site here.
+mod admission;
+mod engine;
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
 mod rank;
@@ -18,6 +20,8 @@ mod table;
 mod tests;
 mod watchdog;
 
+pub use admission::{Admission, Slot};
+pub use engine::EngineJob;
 pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
@@ -83,6 +87,9 @@ pub enum Job {
     Search(SearchJob),
     /// One picker ranking pass (`Read`): ends on its `Completed`.
     Rank(RankJob),
+    /// One of the editor's own worker jobs (analysis, match, outline): ends
+    /// on the worker's one event for it.
+    Engine(EngineJob),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -100,6 +107,7 @@ impl Job {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
             Self::Search(search) => search.operation(),
             Self::Rank(_) => "picker.rank",
+            Self::Engine(job) => job.operation(),
         }
     }
 
@@ -109,6 +117,7 @@ impl Job {
             Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
             Self::Search(search) => search.request(ticket.id),
             Self::Rank(rank) => rank.request(ticket.id),
+            Self::Engine(job) => job.request(ticket.id),
         }
     }
 }

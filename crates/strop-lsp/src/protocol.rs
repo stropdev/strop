@@ -53,7 +53,7 @@ impl WireVersion {
     pub const fn get(self) -> i32 {
         self.0
     }
-    pub(crate) fn next(self) -> Option<Self> {
+    pub fn next(self) -> Option<Self> {
         self.0.checked_add(1).map(Self)
     }
 }
@@ -123,7 +123,7 @@ impl ServerId {
     pub const fn get(self) -> u64 {
         self.0
     }
-    pub(crate) fn allocate() -> Self {
+    pub fn allocate() -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         match NEXT.fetch_update(
             std::sync::atomic::Ordering::Relaxed,

@@ -29,8 +29,9 @@ pub(crate) fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mu
     };
     let area = frame.area();
     let author_age_raw = format!("{} · {} ago", card.author, card.age);
-    let content =
-        super::clip::width(&card.summary).max(super::clip::width(&author_age_raw) + 10) + 6;
+    let content = super::clip::width(&card.summary)
+        .max(super::clip::width(&author_age_raw).saturating_add(10))
+        .saturating_add(6);
     let width = card_width(content, area.width);
     // 0068 C4: fit the card to its content (a fixed 7 rows left dead
     // space under three lines), never a cut mid-word summary.
@@ -39,14 +40,18 @@ pub(crate) fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mu
     let summary = super::clip::clip_end(&card.summary, content_budget);
     let height = 5u16.min(area.height.saturating_sub(4)).max(3);
     let rect = Rect {
-        x: (area.width - width) / 2,
-        y: (area.height - height) / 3,
+        x: area.width.saturating_sub(width).checked_div(2).unwrap_or(0),
+        y: area
+            .height
+            .saturating_sub(height)
+            .checked_div(3)
+            .unwrap_or(0),
         width,
         height,
     };
     let title = format!("blame · line {}", card.line);
     let hints = if card.uncommitted {
-        &HINTS[1..] // dismiss only: there is no commit to dive into
+        HINTS.get(1..).unwrap_or_default() // dismiss only: there is no commit to dive into
     } else {
         HINTS
     };

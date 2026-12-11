@@ -4,13 +4,17 @@
 //! sits below both, so a test can build a [`View`] by hand.
 #![deny(unreachable_pub)]
 
+pub mod analysis;
 pub mod geometry;
 pub mod git;
 pub mod hunks;
+pub mod marks;
+pub mod overlays;
 pub mod pane;
 pub mod picker;
 pub mod prepared;
 pub mod rows;
+pub mod surface;
 
 pub use pane::{PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
@@ -124,6 +128,9 @@ pub struct View<'a> {
     pub completion: Option<CompletionView>,
     /// Whether there is any pane to paint.
     pub has_panes: bool,
+    /// The frame's time, in unix seconds: relative ages in the gutter and
+    /// the log read it, so painting is a function of the `View`.
+    pub now: i64,
     /// The open picker, borrowed.
     pub picker: Option<PickerView<'a>>,
     /// The prepared panes, one per window, in layout order.

@@ -129,8 +129,11 @@ impl Tokens {
 
     /// Diagnostic severity → ink; one source for the gutter sign, the
     /// EOL note, the statusline counts and the diagnostics picker.
-    pub(crate) fn severity(&self, severity: strop_lsp::Severity) -> Color {
-        use strop_lsp::Severity;
+    pub(crate) fn severity(
+        &self,
+        severity: strop_paint::rows::diagnostics::DiagnosticSeverity,
+    ) -> Color {
+        use strop_paint::rows::diagnostics::DiagnosticSeverity as Severity;
         match severity {
             Severity::Error => self.error,
             Severity::Warning => self.warning,
@@ -228,7 +231,15 @@ impl Tokens {
             return c;
         };
         let base = self.base_rgb;
-        let m = |a: u8, b: u8| (u16::from(a) * 45 / 100 + u16::from(b) * 55 / 100) as u8;
+        let share = |cell: u8, of: u16| {
+            u16::from(cell)
+                .saturating_mul(of)
+                .checked_div(100)
+                .unwrap_or(0)
+        };
+        let m = |a: u8, b: u8| {
+            u8::try_from(share(a, 45).saturating_add(share(b, 55))).unwrap_or(u8::MAX)
+        };
         Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
     }
 }

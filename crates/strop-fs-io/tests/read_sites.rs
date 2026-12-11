@@ -13,7 +13,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     // Search: grep and the symbol scan
     ("strop-picker/src/source/symbols.rs", "search"),
     // Language server: context lines and its language settings
-    ("strop-lsp/src/client/wire.rs", "lsp context lines"),
+    ("strop-lsp-io/src/client/wire.rs", "lsp context lines"),
     ("strop-lsp/src/languages.rs", "private state"),
     // Private state: configuration, session, trust, recent files
     ("strop-engine/src/config.rs", "private state"),

@@ -70,14 +70,18 @@ impl RemoteFile {
     fn canonical(&self) -> String {
         let bytes = path_bytes(&self.path);
         let mut out = String::with_capacity(
-            self.endpoint.to_string().len() + bytes.len().saturating_mul(3) + 3,
+            self.endpoint
+                .to_string()
+                .len()
+                .saturating_add(bytes.len().saturating_mul(3))
+                .saturating_add(3),
         );
         out.push_str(&self.endpoint.to_string());
         // A canonical file is never a home query: a literal `~` naming the
         // first component stays escaped so the URI re-parses as this file.
         if bytes.get(1) == Some(&b'~') {
             out.push_str("/%7E");
-            uri::push_escaped(&mut out, &bytes[2..]);
+            uri::push_escaped(&mut out, bytes.get(2..).unwrap_or_default());
         } else {
             uri::push_escaped(&mut out, bytes);
         }

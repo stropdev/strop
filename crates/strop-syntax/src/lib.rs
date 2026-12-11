@@ -164,13 +164,15 @@ impl<'a> Iterator for RopeSlices<'a> {
             return None;
         }
         let (chunk, chunk_start, ..) = self.rope.chunk_at_byte(self.start);
-        let head = &chunk[self.start - chunk_start..];
+        let head = chunk
+            .get(self.start.saturating_sub(chunk_start)..)
+            .unwrap_or_default();
         // stop at the chunk's end or the node's end, whichever is first;
         // both are char boundaries (rope chunks and tree-sitter node
         // ranges always are), so the slice is valid UTF-8 as-is
-        let take = head.len().min(self.end - self.start);
-        let slice = &head.as_bytes()[..take];
-        self.start += take;
+        let take = head.len().min(self.end.saturating_sub(self.start));
+        let slice = head.as_bytes().get(..take).unwrap_or_default();
+        self.start = self.start.saturating_add(take);
         Some(slice)
     }
 }
@@ -354,7 +356,12 @@ impl Highlighter {
                         if node.end_byte() <= start || node.start_byte() >= end {
                             continue;
                         }
-                        let style = compiled.classes[cap.index as usize];
+                        let Some(&style) = compiled
+                            .classes
+                            .get(usize::try_from(cap.index).unwrap_or(usize::MAX))
+                        else {
+                            continue;
+                        };
                         captures.push(LayeredSpan {
                             span: Span {
                                 start: node.start_byte(),
@@ -406,7 +413,7 @@ impl Highlighter {
                     return "";
                 }
                 let (chunk, start, _, _) = rope.chunk_at_byte(byte);
-                &chunk[byte - start..]
+                chunk.get(byte.saturating_sub(start)..).unwrap_or_default()
             },
             self.tree.as_ref(),
             Some(tree_sitter::ParseOptions::new().progress_callback(&mut progress)),
