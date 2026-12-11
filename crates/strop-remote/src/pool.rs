@@ -173,6 +173,7 @@ impl Drop for Registry {
     fn drop(&mut self) {
         for host in self.masters.lock().drain(..) {
             if host.is_connected() {
+                // pool teardown in Drop: a host that fails to disconnect is dropped with its master
                 let _ = host.disconnect();
             }
         }
