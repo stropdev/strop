@@ -192,7 +192,7 @@ impl Editor {
             snapshots,
         };
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "search-review",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

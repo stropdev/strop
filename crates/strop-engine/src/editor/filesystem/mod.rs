@@ -362,7 +362,7 @@ impl Editor {
         let tx = self.io.tx.clone();
         let local = self.filesystem.local().clone();
         let client = self.remote_client();
-        let handle = worker::spawn_effect(
+        let handle = strop_core_io::worker::spawn_effect(
             "strop-fs-apply",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

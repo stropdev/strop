@@ -6,7 +6,7 @@ use crate::editor::{
     picker::{PickerGlue, PickerId},
 };
 use crate::files::FileTarget;
-use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
+use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_picker::{Catalog, Item, Kind, Payload, Picker};
 use strop_workspace::{RemoteEndpoint, RemoteFile, RemoteLocation};
 
@@ -62,7 +62,7 @@ impl Editor {
         }
         let client = self.remote_client();
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "remote-destinations",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

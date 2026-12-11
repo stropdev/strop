@@ -11,7 +11,7 @@ mod process;
 #[cfg(test)]
 mod tests;
 
-use strop_core::worker::{self, CancelReason, Outcome, Ticket};
+use strop_core::worker::{CancelReason, Outcome, Ticket};
 
 use super::trace;
 use super::{Document, Editor};
@@ -266,7 +266,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 "strop-shell",
                 move |outcome| {
                     tx.deliver(ShellResult { ticket, outcome });

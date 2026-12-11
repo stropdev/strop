@@ -21,8 +21,8 @@ mod unix {
     use std::process::{Command, ExitStatus, Stdio};
     use std::sync::mpsc::{channel, RecvTimeoutError};
     use std::time::Duration;
-    use strop_core::process::OwnedProcess;
     use strop_core::worker::{self, CancelReason, Failure};
+    use strop_core_io::process::OwnedProcess;
 
     const POLL: Duration = Duration::from_millis(20);
     const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;
@@ -112,7 +112,7 @@ mod unix {
         mut pipe: impl Read + Send + 'static,
         emit: impl FnOnce(Outcome<Vec<u8>>) + Send + 'static,
     ) -> worker::CancelHandle {
-        worker::spawn("shell-read", emit, move |_| {
+        strop_core_io::worker::spawn("shell-read", emit, move |_| {
             let mut bytes = Vec::new();
             let mut buffer = [0; 16384];
             loop {
@@ -202,7 +202,7 @@ mod unix {
             let Some(mut stdin) = process.take_stdin() else {
                 return Outcome::failed(FailureKind::Protocol, "missing shell stdin");
             };
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 "shell-write",
                 {
                     let tx = tx.clone();
@@ -304,7 +304,7 @@ mod unix {
 
         fn run(command: &'static str, input: Option<String>) -> Outcome<ProcessOutput> {
             let (tx, rx) = channel();
-            let handle = worker::spawn(
+            let handle = strop_core_io::worker::spawn(
                 "shell-test",
                 move |r| {
                     tx.send(r).unwrap();
@@ -367,7 +367,7 @@ mod unix {
             );
             let (tx, rx) = channel();
             let (done_tx, done_rx) = channel();
-            let handle = worker::spawn(
+            let handle = strop_core_io::worker::spawn(
                 "shell-cancel-test",
                 move |r| {
                     tx.send(r).unwrap();

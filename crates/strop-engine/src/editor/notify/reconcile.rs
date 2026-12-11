@@ -379,7 +379,7 @@ impl Editor {
         self.notify.reloading.insert(document, request);
         let local = self.filesystem.local().clone();
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "fs-notify-reload",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(

@@ -1,10 +1,10 @@
 //! Tests enter the same worker ownership boundary as production callers.
-use strop_core::worker::{self, CancelToken, Outcome};
+use strop_core::worker::{CancelToken, Outcome};
 pub(crate) fn in_worker<T: Send + 'static>(
     work: impl FnOnce(CancelToken) -> T + Send + 'static,
 ) -> T {
     let (tx, rx) = std::sync::mpsc::channel();
-    let owner = worker::spawn(
+    let owner = strop_core_io::worker::spawn(
         "remote-oracle",
         move |outcome| {
             let _ = tx.send(outcome);

@@ -12,7 +12,6 @@ pub mod languages;
 pub mod layout;
 pub mod mutguard;
 pub mod path_serde;
-pub mod process;
 mod range;
 pub mod searchguard;
 pub mod selection;

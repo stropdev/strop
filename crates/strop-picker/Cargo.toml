@@ -14,6 +14,7 @@ nucleo-matcher = "0.3"
 imbl = { version = "7", features = ["serde"] }
 parking_lot = "0.12"
 strop-core = { path = "../strop-core" }
+strop-core-io = { path = "../strop-core-io" }
 strop-kernel = { path = "../strop-kernel" }
 strop-workspace = { path = "../strop-workspace" }
 strop-fs = { path = "../strop-fs" }

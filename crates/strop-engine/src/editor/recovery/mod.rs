@@ -28,7 +28,7 @@ pub use store::StoredCohort;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{self, FailureKind, Outcome, WorkerId};
+use strop_core::worker::{FailureKind, Outcome, WorkerId};
 
 use super::document::DocumentSource;
 use super::Editor;
@@ -437,7 +437,7 @@ impl Editor {
         }
         let path = store::checkpoint_path(&base, &self.cwd);
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "strop-recovery",
             move |outcome| {
                 strop_core::shutdown::ShutdownSender::deliver(
@@ -501,7 +501,7 @@ impl Editor {
         }
         let path = store::checkpoint_path(&base, &self.cwd);
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "strop-recovery-load",
             move |outcome| {
                 strop_core::shutdown::ShutdownSender::deliver(

@@ -13,7 +13,7 @@ mod put;
 mod store;
 
 use strop_core::id::DisplayColumn;
-use strop_core::worker::{self, Completion, Outcome, Ticket};
+use strop_core::worker::{Completion, Outcome, Ticket};
 
 use super::{trace, Editor};
 use clipboard::field_text;
@@ -339,7 +339,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 "strop-clipboard",
                 move |outcome| {
                     tx.deliver(Completion { ticket, outcome });

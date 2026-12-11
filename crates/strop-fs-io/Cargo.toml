@@ -10,6 +10,7 @@ homepage.workspace = true
 
 [dependencies]
 strop-core = { path = "../strop-core" }
+strop-core-io = { path = "../strop-core-io" }
 strop-fs = { path = "../strop-fs" }
 strop-workspace = { path = "../strop-workspace" }
 serde = { version = "1", features = ["derive", "rc"] }
