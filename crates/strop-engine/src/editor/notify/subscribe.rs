@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
-use strop_fs::notify::{NotifyConfig, NotifyManager, Subscription};
+use strop_fs::notify::{NotifyConfig, Subscription};
+use strop_fs_io::notify::NotifyManager;
 use strop_workspace::ResourceLocation;
 
 use super::super::events::Completion;

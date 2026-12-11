@@ -227,128 +227,128 @@
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/context.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/context.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `getrandom::fill`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/environment.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/environment.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::env::var_os`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::read_dir`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/listing.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/listing.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::read_dir`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/listing.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/listing.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/manager.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/manager.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/manager.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/manager.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::read_dir`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/observation.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/observation.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/read.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/read.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/read.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/read.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/stage.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/stage.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::symlink_metadata`",
       "count": 3
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/stage.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/stage.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::sleep`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/trash.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/trash.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
       "count": 2
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/trash.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/trash.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::SystemTime::now`",
       "count": 1
@@ -923,8 +923,8 @@
     },
     {
       "id": "TAU-E001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/trash.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/trash.rs",
       "source": "clippy::map_err_ignore",
       "message": "`map_err(|_|...` wildcard pattern discards the original error",
       "count": 1
@@ -1107,16 +1107,16 @@
     },
     {
       "id": "TAU-E003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/context.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/context.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
     },
     {
       "id": "TAU-E003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
@@ -1283,8 +1283,8 @@
     },
     {
       "id": "TAU-G001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/context.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/context.rs",
       "source": "clippy::disallowed_types",
       "message": "use of a disallowed type `std::sync::LazyLock`",
       "count": 2
@@ -2083,64 +2083,64 @@
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/batch.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/batch.rs",
       "source": "clippy::match_wildcard_for_single_variants",
       "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 3
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/context.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/context.rs",
       "source": "clippy::match_wildcard_for_single_variants",
       "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 1
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/lib.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/lib.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard matches known variants and will also match future added variants",
       "count": 1
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/listing.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/listing.rs",
       "source": "clippy::match_wildcard_for_single_variants",
       "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 1
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/local/execute.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/local/execute.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 1
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/local/prepare.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/local/prepare.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 1
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/local/verify.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/local/verify.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 3
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/sys.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/sys.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard matches known variants and will also match future added variants",
       "count": 1
@@ -3715,48 +3715,48 @@
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/attributes.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/attributes.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/batch.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/batch.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 2
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard/cleanup.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard/cleanup.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/listing.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/listing.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 2
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/manager.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/manager.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 6
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/trash.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/trash.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 2
@@ -5515,48 +5515,48 @@
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/attributes.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/attributes.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 2
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 2
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/guard/cleanup.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/guard/cleanup.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 2
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/manager.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/manager.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 1
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/sys.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/sys.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 3
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/sys.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/sys.rs",
       "source": "clippy::cast_sign_loss",
       "message": "casting `isize` to `usize` may lose the sign of the value",
       "count": 1
@@ -7731,48 +7731,48 @@
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/attributes.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/attributes.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/batch.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/batch.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
       "count": 11
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/batch.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/batch.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/local/copy.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/local/copy.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 2
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/sys.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/sys.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 8
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/observation.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/observation.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
@@ -8563,16 +8563,16 @@
     },
     {
       "id": "TAU-U001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/notify/sys.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/notify/sys.rs",
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 6
     },
     {
       "id": "TAU-U001",
-      "crate": "strop-fs",
-      "file": "crates/strop-fs/src/trash.rs",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/src/trash.rs",
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 2
