@@ -40,8 +40,8 @@ pub(crate) fn file_diff(
     revision: BufferRevision,
     edits: &[Replacement],
 ) -> Result<ReviewBuffer, EditError> {
-    let prepared = buffer.prepare_replacements(revision, edits.to_vec())?;
-    let edits = prepared.edits();
+    let edits = buffer.admit_replacements(revision, edits.to_vec())?;
+    let edits = edits.as_slice();
     let mut view = ReviewBuffer::default();
     let label: String = label
         .chars()

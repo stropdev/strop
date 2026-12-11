@@ -90,15 +90,15 @@ fn step_batch(
     if let Some(buffer) = buffer {
         let journal_before = buffer.changes().len();
         let depth_before = buffer.history().depth();
-        // the two-phase gateway: validate everything (prepare), then
-        // publish (apply_prepared). Nothing in between can half-land.
-        let prepared = buffer.prepare_replacements(
+        // validate everything, then publish: nothing can half-land.
+        let landed = buffer.apply_replacements(
             BufferRevision::new(base.concrete(before_revision)),
             edits.clone(),
+            *undo_open,
         );
-        match (&expected, prepared) {
-            (Ok(prediction), Ok(prepared)) => {
-                let got = buffer.apply_prepared(prepared, *undo_open);
+        match (&expected, landed) {
+            (Ok(prediction), Ok(revision)) => {
+                let got = Ok::<_, EditError>(revision);
                 must!(
                     got == Ok(BufferRevision::new(before_revision + prediction.delta)),
                     "applied to revision {got:?}, expected {}",
@@ -169,10 +169,10 @@ fn step_batch(
                     "rejected batch changed the history depth"
                 );
             }
-            (expected, prepared) => {
-                return Err(match (expected.is_ok(), prepared.is_ok()) {
-                    (true, false) => "prepare rejected a batch the model accepts".into(),
-                    _ => "prepare accepted a batch the model rejects".into(),
+            (expected, landed) => {
+                return Err(match (expected.is_ok(), landed.is_ok()) {
+                    (true, false) => "the buffer rejected a batch the model accepts".into(),
+                    _ => "the buffer accepted a batch the model rejects".into(),
                 });
             }
         }

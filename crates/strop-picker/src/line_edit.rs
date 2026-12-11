@@ -124,10 +124,9 @@ impl LineEdit {
     fn replace(&mut self, range: Range, text: &str) -> bool {
         let base = self.buf.revision();
         let replacement = strop_core::Replacement::new(range, text);
-        match self.buf.prepare_replacements(base, vec![replacement]) {
-            Ok(prepared) => self.buf.apply_prepared(prepared, false).is_ok(),
-            Err(_) => false,
-        }
+        self.buf
+            .apply_replacements(base, vec![replacement], false)
+            .is_ok()
     }
 
     /// Delete before the caret (insert mode backspace).
