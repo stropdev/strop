@@ -489,7 +489,10 @@ impl super::Editor {
         let outermost = !self.doc(document).buf().history().open();
         // a step already open keeps the selections it began from
         let began = outermost.then(|| self.sels().clone());
-        let core = self.doc_text(document).open_step();
+        let core = match self.docs.get_mut(document) {
+            Some(doc) => doc.text_mut().open_step(),
+            None => unreachable!("a step opens on a live document"),
+        };
         Step {
             document,
             core,

@@ -6319,7 +6319,7 @@
       "file": "crates/strop-engine/src/editor/document/mod.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
-      "count": 4
+      "count": 3
     },
     {
       "id": "TAU-P001",
@@ -7672,6 +7672,14 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 2
+    },
+    {
+      "id": "TAU-P002",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/src/editor/transact.rs",
+      "source": "clippy::unreachable",
+      "message": "usage of the `unreachable!` macro",
+      "count": 1
     },
     {
       "id": "TAU-P003",
