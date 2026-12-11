@@ -10,7 +10,7 @@ use super::decode::{Decoded, Decoder};
 use crate::editor::events::{Request, RequestSender, StdinSink};
 use std::io::{self, Read};
 use strop_core::frontend_input::Input;
-use strop_trace::{record_with, EventKind};
+use strop_trace_io::{record_with, EventKind};
 
 /// Large enough that one read holds any burst a terminal writes at once;
 /// a read that fills it says more bytes are already waiting.

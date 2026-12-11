@@ -150,8 +150,8 @@ impl Editor {
             return;
         }
         let bytes = text.len();
-        let excerpt = strop_trace::capture_content().then(|| strop_trace::excerpt(&text));
-        strop_trace::record_with(strop_trace::EventKind::Paste, || match &excerpt {
+        let excerpt = strop_trace_io::capture_content().then(|| strop_trace::excerpt(&text));
+        strop_trace_io::record_with(strop_trace::EventKind::Paste, || match &excerpt {
             Some((text, truncated)) => serde_json::json!({
                 "bytes": bytes, "text": text, "truncated": truncated,
             }),

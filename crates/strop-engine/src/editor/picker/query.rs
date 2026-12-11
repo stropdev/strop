@@ -148,7 +148,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"files","id":picker.0.get(),
                 "request":request.get(),"cwd":root.path.to_string_lossy(),
@@ -198,7 +198,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"workspace-symbols","id":picker.0.get(),
                 "request":request.get(),"cwd":self.cwd.to_string_lossy(),
@@ -457,7 +457,7 @@ impl Editor {
             glue.partial_coverage = false;
             glue.picker.streaming = true;
         }
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","source":"grep","id":picker.0.get(),
                 "request":request.get(),"query":query,"streaming":true,

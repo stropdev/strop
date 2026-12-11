@@ -84,7 +84,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
             strop_trace::ContentPolicy::Full => serde_json::json!({
                 "service":"shell","request":request.get(),
                 "command":cmd,"cwd":self.cwd.to_string_lossy(),
@@ -153,7 +153,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
             strop_trace::ContentPolicy::Full => serde_json::json!({
                 "service":"pipe","request":request.get(),"command":cmd,
                 "start_byte":s,"end_byte":e,"revision":revision.get(),
@@ -222,7 +222,7 @@ impl Editor {
             crate::editor::privacy::EffectFamily::Process,
             crate::editor::privacy::EffectTarget::Local,
         );
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || match class.capture {
             strop_trace::ContentPolicy::Full => serde_json::json!({
                 "service":"read","request":request.get(),"command":cmd,
                 "at_byte":at,"revision":revision.get(),

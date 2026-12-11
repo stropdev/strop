@@ -8,9 +8,11 @@ description = "strop lsp edge: the language-server process, wire queue and async
 
 [dependencies]
 strop-core = { path = "../strop-core" }
+strop-core-io = { path = "../strop-core-io" }
 strop-lsp = { path = "../strop-lsp" }
 strop-workspace = { path = "../strop-workspace" }
 strop-trace = { path = "../strop-trace" }
+strop-trace-io = { path = "../strop-trace-io" }
 async-lsp = "0.2"
 tokio = { version = "1", features = ["rt", "io-util", "time", "sync", "process"] }
 tokio-util = { version = "0.7", features = ["compat"] }

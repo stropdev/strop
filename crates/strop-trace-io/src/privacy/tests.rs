@@ -61,7 +61,7 @@ fn opaque_capture_is_valid_diagnostics_but_cannot_replay_missing_private_actions
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     tape.omit_content("terminal").unwrap();
     tape.action(

@@ -330,7 +330,7 @@ impl Editor {
 /// and any malformed-layer diagnostics (0033 §2/§3) — silence is not a
 /// report. Runs at handler entry, before ownership decisions.
 fn trace_attach(record: &attach::AttachRecord) {
-    use strop_trace::{record_with, EventKind};
+    use strop_trace_io::{record_with, EventKind};
     record_with(EventKind::JobFinished, || {
         let mut value = serde_json::json!({
             "service": "lsp",

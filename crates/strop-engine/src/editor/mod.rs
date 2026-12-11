@@ -394,7 +394,9 @@ impl Editor {
             scheduler,
             focus_epoch: 0,
             finishing: false,
-            tape: std::rc::Rc::new(strop_trace::replay::Tape::new()),
+            tape: std::rc::Rc::new(strop_trace::replay::Tape::with_sink(
+                strop_trace_io::global_sink(),
+            )),
             git_view: strop_core::worker::WorkerId::new(0),
             git_discovery: strop_core::worker::Load::Idle,
             hunk_load: strop_core::worker::Load::Idle,

@@ -20,7 +20,7 @@ use crate::{EventKind, MAX_CAPTURE_BYTES};
 
 /// An assembled value may never exceed the capture that holds it: anything
 /// larger could never have been captured completely.
-pub(crate) const MAX_VALUE_BYTES: usize = MAX_CAPTURE_BYTES;
+pub const MAX_VALUE_BYTES: usize = MAX_CAPTURE_BYTES;
 
 /// A chunk slice rides inside the record envelope as a JSON string, whose
 /// escaping at most doubles the source bytes; the reserve covers the chunk
@@ -59,7 +59,7 @@ struct ChunkBody {
 /// Serialize `fields` as an ordered run of chunk record bodies, each within
 /// `max_record`. Returns `None` when the value exceeds the assembled bound
 /// or cannot serialize — the caller then ends the capture as it does today.
-pub(crate) fn serialize<T: Serialize>(
+pub fn serialize<T: Serialize>(
     kind: EventKind,
     fields: &T,
     max_record: usize,

@@ -189,7 +189,7 @@ mod tape {
 
     #[test]
     fn the_clock_only_moves_forward() {
-        let tape = Tape::live();
+        let tape = Tape::with_sink(crate::global_sink());
         assert_eq!(tape.now(), Tick::default());
         tape.set_tick(tick(5)).unwrap();
         assert_eq!(tape.now(), tick(5));
@@ -208,7 +208,7 @@ mod tape {
 
     #[test]
     fn a_live_tape_samples_the_host_clock_and_a_replay_tape_never_does() {
-        let live = Tape::live();
+        let live = Tape::with_sink(crate::global_sink());
         live.set_tick(tick(1_000_000_000)).unwrap();
         let sampled = live.sample_tick();
         assert!(sampled.monotonic_ms >= 1_000_000_000);
@@ -221,8 +221,8 @@ mod tape {
     #[test]
     fn a_tape_observes_only_when_replaying_or_capturing_content() {
         let _session = super::super::SESSION.lock();
-        assert!(!Tape::live().observes());
-        assert!(!Tape::live().is_replay());
+        assert!(!Tape::with_sink(crate::global_sink()).observes());
+        assert!(!Tape::with_sink(crate::global_sink()).is_replay());
         assert!(Tape::replay(vec![]).observes());
         assert!(Tape::replay(vec![]).is_replay());
         let directory = tempfile::tempdir().unwrap();
@@ -234,7 +234,7 @@ mod tape {
             },
         )
         .unwrap();
-        let tape = Tape::live();
+        let tape = Tape::with_sink(crate::global_sink());
         assert!(tape.observes());
         assert!(!tape.content_omitted());
         // a private boundary ends content observation

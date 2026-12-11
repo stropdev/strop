@@ -3,20 +3,20 @@
 //! can mark the capture incomplete instead of writing a partial line.
 use std::io::{self, Write};
 
-pub(crate) struct Bytes {
+pub struct Bytes {
     bytes: Vec<u8>,
     limit: usize,
 }
 
 impl Bytes {
-    pub(crate) fn new(limit: usize) -> Self {
+    pub fn new(limit: usize) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
         }
     }
 
-    pub(crate) fn into_vec(self) -> Vec<u8> {
+    pub fn into_vec(self) -> Vec<u8> {
         self.bytes
     }
 }

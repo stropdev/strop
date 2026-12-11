@@ -173,7 +173,7 @@ impl FrameGuard {
                 Ok(())
             }
             Shape::Notification => {
-                strop_trace::record_with(strop_trace::EventKind::Error, || {
+                strop_trace_io::record_with(strop_trace::EventKind::Error, || {
                     serde_json::json!({
                         "source": "lsp_frame",
                         "message": "notification over the decode budget dropped",

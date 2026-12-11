@@ -21,6 +21,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
+use std::rc::Rc;
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
@@ -67,13 +68,29 @@ enum Mode {
     Replay(VecDeque<Node>),
 }
 
+/// Where a live tape writes and reads the host: the recorder's capture state, its
+/// records and the host clock. The tape owns none of them; `strop-trace-io` supplies a
+/// sink backed by the process capture, and a tape without a sink records nothing.
+pub trait TapeSink {
+    /// Whether full-content capture is on.
+    fn captures_content(&self) -> bool;
+    /// Record one node (chunked by the recorder when it exceeds a record).
+    fn record_node(&self, node: &Node);
+    /// A declared private boundary ends content collection, not diagnostics.
+    fn stop_content_capture(&self);
+    /// End the capture visibly: a value beyond the assembled bound, a writer failure.
+    fn mark_incomplete(&self, message: &'static str);
+    /// The host clock: milliseconds since the capture began, and wall-clock seconds.
+    fn host_tick(&self) -> Tick;
+}
+
 pub struct Tape {
     mode: RefCell<Mode>,
     fault: Cell<Option<&'static str>>,
     tick: Cell<Tick>,
     finished: Cell<bool>,
     opaque: Cell<bool>,
-    started: std::time::Instant,
+    sink: Option<Rc<dyn TapeSink>>,
     #[cfg(feature = "test-support")]
     fixture: Option<Fixture>,
 }
@@ -103,9 +120,17 @@ impl Tape {
             tick: Cell::new(Tick::default()),
             finished: Cell::new(false),
             opaque: Cell::new(false),
-            started: std::time::Instant::now(),
+            sink: None,
             #[cfg(feature = "test-support")]
             fixture: None,
+        }
+    }
+
+    /// A live tape whose records and clock go through `sink`.
+    pub fn with_sink(sink: Rc<dyn TapeSink>) -> Self {
+        Self {
+            sink: Some(sink),
+            ..Self::live()
         }
     }
 
@@ -185,7 +210,9 @@ impl Tape {
                 scope: scope.into(),
             });
             if !self.has_fixture() {
-                crate::stop_content_capture();
+                if let Some(sink) = &self.sink {
+                    sink.stop_content_capture();
+                }
             }
         }
         Ok(())
@@ -197,15 +224,13 @@ impl Tape {
         if self.is_replay() || self.has_fixture() {
             return self.now();
         }
+        let Some(sink) = &self.sink else {
+            return self.now();
+        };
+        let host = sink.host_tick();
         Tick {
-            monotonic_ms: u64::try_from(self.started.elapsed().as_millis())
-                .unwrap_or(u64::MAX)
-                .max(self.now().monotonic_ms),
-            unix_seconds: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| {
-                    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-                }),
+            monotonic_ms: host.monotonic_ms.max(self.now().monotonic_ms),
+            unix_seconds: host.unix_seconds,
         }
     }
 
@@ -257,7 +282,9 @@ impl Tape {
         if self.has_fixture() {
             return true;
         }
-        crate::capture_content()
+        self.sink
+            .as_ref()
+            .is_some_and(|sink| sink.captures_content())
     }
 
     fn emit(&self, node: &Node) {
@@ -269,8 +296,10 @@ impl Tape {
             fixture.nodes.borrow_mut().push(node.clone());
             return;
         }
-        if crate::capture_content() || matches!(node, Node::Opaque { .. }) {
-            crate::record(crate::EventKind::Replay, node);
+        if let Some(sink) = &self.sink {
+            if sink.captures_content() || matches!(node, Node::Opaque { .. }) {
+                sink.record_node(node);
+            }
         }
     }
 
@@ -285,7 +314,9 @@ impl Tape {
             }
             // Live capture degrades honestly: the forensic stream is marked
             // incomplete and the session continues as a plain diagnostic log.
-            crate::mark_incomplete("forensic value exceeds cap or cannot serialize");
+            if let Some(sink) = &self.sink {
+                sink.mark_incomplete("forensic value exceeds cap or cannot serialize");
+            }
             return Ok(Value::Null);
         }
         match serde_json::from_slice(&bytes.into_vec()) {
@@ -324,7 +355,12 @@ impl Tape {
     pub fn take_seed<S: DeserializeOwned>(&self) -> io::Result<S> {
         match self.pop()? {
             Node::Seed { value } => self.decode(value),
-            _ => self.fail("replay must start with seed"),
+            Node::Action { .. }
+            | Node::Request { .. }
+            | Node::Call { .. }
+            | Node::Check { .. }
+            | Node::Opaque { .. }
+            | Node::End => self.fail("replay must start with seed"),
         }
     }
 
@@ -361,7 +397,11 @@ impl Tape {
                 }
                 Ok(None)
             }
-            _ => self.fail("unconsumed replay observation"),
+            Node::Seed { .. }
+            | Node::Request { .. }
+            | Node::Call { .. }
+            | Node::Check { .. }
+            | Node::Opaque { .. } => self.fail("unconsumed replay observation"),
         }
     }
 
@@ -392,7 +432,13 @@ impl Tape {
                     operation: expected,
                     arguments: wanted,
                 } if expected == operation && wanted == arguments => Ok(false),
-                _ => self.fail("request identity or arguments diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("request identity or arguments diverged"),
             }
         } else {
             self.emit(&Node::Request {
@@ -446,7 +492,13 @@ impl Tape {
                     arguments: wanted,
                     result,
                 } if expected == operation && wanted == arguments => self.decode(result),
-                _ => self.fail("synchronous service call diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("synchronous service call diverged"),
             }
         } else {
             let result = native();
@@ -567,7 +619,12 @@ impl Tape {
                     }
                     self.fail(reason)
                 }
-                _ => self.fail("editor state diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("editor state diverged"),
             }
         } else {
             self.emit(&Node::Check { value });
