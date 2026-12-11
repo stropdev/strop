@@ -174,17 +174,14 @@ impl Editor {
         };
         let base = self.doc(write.source).buf().revision();
         let result = self
-            .transact(
+            .collection_place(
+                document,
                 write.source,
                 base,
-                Change::Batch(
-                    ChangeSet {
-                        edits: vec![Replacement::new(range, &placed)],
-                        undo_open: true,
-                    },
-                    EditIntent::Plain,
-                ),
-                Origin::Service,
+                ChangeSet {
+                    edits: vec![Replacement::new(range, &placed)],
+                    undo_open: true,
+                },
             )
             .map(|_| ())
             .map_err(ApplyError::into_edit);
@@ -192,6 +189,53 @@ impl Editor {
         if let Err(error) = result {
             self.collection_write_failed(document, &error.to_string());
         }
+    }
+
+    /// Place a batch in a source on the view's behalf. While the view's group
+    /// is open (`undo_open`) the source's step stays open with it and closes
+    /// with it (`collection_commit_sources`): one `u` in the view is one `u`
+    /// in the source. Otherwise the batch is its own step.
+    fn collection_place(
+        &mut self,
+        view: DocumentId,
+        source: DocumentId,
+        base: strop_core::id::BufferRevision,
+        changes: ChangeSet,
+    ) -> Result<Committed, ApplyError> {
+        if self.docs.get(source).is_none() {
+            return Err(ApplyError::NoDocument);
+        }
+        if !changes.undo_open {
+            return self.step(source, |editor, step| {
+                editor.transact(
+                    source,
+                    base,
+                    Change::Batch(changes, EditIntent::Plain),
+                    Origin::Service(step),
+                )
+            });
+        }
+        let held = self
+            .collections
+            .get_mut(&view)
+            .and_then(|collection| collection.held.take(source));
+        let step = match held {
+            Some(step) => step,
+            None => self.open_step(source),
+        };
+        let landed = self.transact(
+            source,
+            base,
+            Change::Batch(changes, EditIntent::Plain),
+            Origin::Service(&step),
+        );
+        match self.collections.get_mut(&view) {
+            Some(collection) => collection.held.hold(step),
+            None => {
+                self.close_step(step);
+            }
+        }
+        landed
     }
 
     /// The view is (or stops) writing into its sources (`Collection::writing`).
@@ -329,7 +373,7 @@ impl Editor {
                 undo_open: self.doc(document).buf().history().stepping(),
             };
             self.collection_writing(document, true);
-            let applied = self.apply(source, base, changes);
+            let applied = self.collection_place(document, source, base, changes);
             self.collection_writing(document, false);
             if let Err(error) = applied {
                 self.collection_write_failed(document, &error.to_string());
@@ -424,6 +468,14 @@ impl Editor {
     /// The view's undo group closed: so do the groups it opened in its
     /// sources, and one `u` there undoes what one `u` here would.
     pub(crate) fn collection_commit_sources(&mut self, document: DocumentId) {
+        let held = self
+            .collections
+            .get_mut(&document)
+            .map(|collection| collection.held.drain())
+            .unwrap_or_default();
+        for step in held {
+            self.close_step(step);
+        }
         for source in self.collection_source_documents(document) {
             if let Some(doc) = self.docs.get_mut(source) {
                 doc.meta().settle_group();

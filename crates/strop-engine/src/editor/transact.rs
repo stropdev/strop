@@ -21,6 +21,12 @@ pub(crate) struct Step {
     began: Option<SelectionSet>,
 }
 
+impl Step {
+    pub(crate) fn document(&self) -> DocumentId {
+        self.document
+    }
+}
+
 /// Every range refers to the same pre-edit document snapshot.
 #[derive(Debug, Clone)]
 pub struct ChangeSet {
@@ -34,6 +40,8 @@ pub enum ApplyError {
     NoDocument,
     #[error("a batch is a user change and a history move is history's")]
     Origin,
+    #[error("an edit names the open step of the document it changes")]
+    Step,
     #[error(transparent)]
     Edit(#[from] EditError),
     #[error(transparent)]
@@ -46,7 +54,9 @@ impl ApplyError {
     pub(crate) fn into_edit(self) -> EditError {
         match self {
             Self::Edit(error) => error,
-            Self::NoDocument | Self::Origin | Self::Excerpt(_) => EditError::WrongBuffer,
+            Self::NoDocument | Self::Origin | Self::Step | Self::Excerpt(_) => {
+                EditError::WrongBuffer
+            }
         }
     }
 }
@@ -76,13 +86,14 @@ pub(crate) enum Change {
 
 /// Who asks, which decides how the change is recorded: a `Travel` replays
 /// recorded edits and is not itself recorded.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Origin {
-    User,
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Origin<'a> {
+    /// The user's change, recorded in the open step it names (HIST-7).
+    User(&'a Step),
     /// A service places a change on the user's behalf (a collection view
     /// writing the edit it admitted into the source it shows). Recorded
     /// like a user's.
-    Service,
+    Service(&'a Step),
     History,
     /// Text the editor owns: surfaces, views, output, the stdin stream. It
     /// lands on a readonly document, is not recorded in history and does
@@ -120,7 +131,18 @@ impl super::Editor {
         changes: ChangeSet,
         intent: EditIntent,
     ) -> Result<Committed, ApplyError> {
-        self.transact(document, base, Change::Batch(changes, intent), Origin::User)
+        if self.docs.get(document).is_none() {
+            return Err(ApplyError::NoDocument);
+        }
+        // a step opened here joins the one the command holds
+        self.step(document, |editor, step| {
+            editor.transact(
+                document,
+                base,
+                Change::Batch(changes, intent),
+                Origin::User(step),
+            )
+        })
     }
 
     fn commit_batch(
@@ -175,10 +197,13 @@ impl super::Editor {
         document: DocumentId,
         base: BufferRevision,
         change: Change,
-        origin: Origin,
+        origin: Origin<'_>,
     ) -> Result<Committed, ApplyError> {
         match (change, origin) {
-            (Change::Batch(changes, intent), Origin::User | Origin::Service) => {
+            (Change::Batch(changes, intent), Origin::User(step) | Origin::Service(step)) => {
+                if step.document != document {
+                    return Err(ApplyError::Step);
+                }
                 self.commit_batch(document, base, changes, intent)
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
@@ -206,10 +231,10 @@ impl super::Editor {
                 self.commit_snapshot(document, base, text, &map)
             }
             (Change::Batch(..), Origin::History)
-            | (Change::Snapshot { .. }, Origin::User | Origin::Service | Origin::History)
+            | (Change::Snapshot { .. }, Origin::User(_) | Origin::Service(_) | Origin::History)
             | (
                 Change::Travel(_),
-                Origin::User | Origin::Service | Origin::Generated | Origin::Reload,
+                Origin::User(_) | Origin::Service(_) | Origin::Generated | Origin::Reload,
             ) => Err(ApplyError::Origin),
         }
     }
@@ -425,7 +450,9 @@ impl super::Editor {
                 }
             }
         }
-        self.collection_commit_sources(document);
+        if !matches!(closed, Closed::Joined) {
+            self.collection_commit_sources(document);
+        }
         strop_trace::record_with(strop_trace::EventKind::History, || {
             serde_json::json!({
                 "operation":"commit","buffer":self.doc(document).buf().trace_id(),"document":document,
