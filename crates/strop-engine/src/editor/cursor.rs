@@ -245,7 +245,7 @@ impl Editor {
     // ---- marks: `gm{a}`, `'{a}` / `` `{a} ``, and the marks Vim keeps itself:
     // `<` `>` (the last Visual selection), `'` `` ` `` (where the last jump left
     // from), `.` (the last change), `^` (where Insert was last left). Letter
-    // marks move with the text (`transact::sync_document`).
+    // marks move with the text (`transact::settle`).
 
     /// `gm{a}`: set mark a at the cursor.
     pub(crate) fn set_mark(&mut self, mark: char) {

@@ -66,7 +66,7 @@ impl Applied {
 }
 
 /// Move every holder of `id` through `edits`. Called by
-/// `sync_document_positions` and by nothing else.
+/// `transact::settle` and by nothing else.
 /// `position_through` maps one offset through a journal slice.
 pub(super) fn remap(
     editor: &mut Editor,
