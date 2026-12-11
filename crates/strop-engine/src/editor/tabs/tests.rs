@@ -579,7 +579,7 @@ fn a_pane_keeps_its_id_through_splits_closes_and_tab_moves() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
     let first = e.view().id;
     let mut ever: std::collections::HashSet<u32> = pane_ids(&e).into_iter().collect();
-    let mut seen_new = |e: &Editor, ever: &mut std::collections::HashSet<u32>| {
+    let seen_new = |e: &Editor, ever: &mut std::collections::HashSet<u32>| {
         for id in pane_ids(e) {
             ever.insert(id);
         }
