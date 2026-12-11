@@ -56,7 +56,7 @@ mod traces;
 use batch::{
     gen_batch_stream, multi_replacement_batches, run_batch_stream, run_batch_stream_skewed, BatchOp,
 };
-use families::{gen_family_stream, run_family_stream};
+use families::{gen_family_stream, run_family_stream, run_family_stream_skewed};
 use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
@@ -961,11 +961,24 @@ fn a_valid_batch_replaces_every_range_at_once_and_maps_the_bytes_outside_them() 
 /// The families reach `transact` by the keys a user presses, and each script keeps the
 /// revision moving forward (the full contract is filled in per family).
 #[test]
-fn family_streams_keep_the_revision_moving_forward() {
+fn family_streams_keep_the_contract() {
     for seed in [1u64, 7, 42] {
         let ops = gen_family_stream(seed, 60);
         if let Err(divergence) = run_family_stream(seed, &ops) {
             panic!("seed {seed}: {divergence}");
         }
+    }
+}
+
+/// The oracle can fail: a model that expects one byte too many after an undo is seen as a divergence.
+#[test]
+fn the_family_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_family_stream(seed, 60);
+        let skewed = run_family_stream_skewed(seed, &ops, |expected| expected.push('!'));
+        assert!(
+            skewed.is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
     }
 }

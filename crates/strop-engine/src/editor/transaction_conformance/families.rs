@@ -71,29 +71,121 @@ pub(super) fn gen_family_stream(seed: u64, ops: usize) -> Vec<FamilyOp> {
         .collect()
 }
 
+/// One journal entry as a plain replacement: `(start, old_end, inserted)`.
+type Entry = (usize, usize, String);
+
+/// The journal entries appended since `since`: the ONE place this oracle reads the journal
+/// (`Buffer::changes` today; the committed journal once it moves into `Committed`).
+fn journal_since(e: &Editor, since: usize) -> Option<Vec<Entry>> {
+    let buf = e.buf();
+    let changes = buf.changes();
+    // The transaction's settle consumes the journal, so after a script it is usually empty:
+    // there is nothing to replay, and the text round trip below is the whole check until the
+    // journal rides in `Committed`.
+    if changes.len() <= since {
+        return None;
+    }
+    (since..changes.len())
+        .map(|index| {
+            let (start, old_end, _) = changes[index].extent();
+            Some((start, old_end, buf.change_inserted(index)?.to_string()))
+        })
+        .collect()
+}
+
+/// The journal's own claim: entries apply in order, each in the coordinates the text had
+/// when it landed (a batch lands right to left, so its entries keep pre-edit coordinates).
+fn replay(before: &str, entries: &[Entry]) -> Result<String, String> {
+    let mut text = before.to_string();
+    for (start, old_end, inserted) in entries {
+        must!(
+            *start <= *old_end
+                && *old_end <= text.len()
+                && text.is_char_boundary(*start)
+                && text.is_char_boundary(*old_end),
+            "a journal entry {start}..{old_end} does not fit a text of {} bytes",
+            text.len()
+        );
+        text.replace_range(start..old_end, inserted);
+    }
+    Ok(text)
+}
+
 /// Run a stream on `TEXTS[seed % 3]`; the first divergence from the contract above.
 pub(super) fn run_family_stream(seed: u64, ops: &[FamilyOp]) -> Result<(), String> {
-    let mut e = Editor::new(Buffer::from_text(TEXTS[(seed % 3) as usize]));
-    let doc = e.current();
-    for (i, op) in ops.iter().enumerate() {
-        let before = e.buf().text().to_string();
-        let revision = e.buf().revision();
-        match op.family {
-            Family::Service => {
-                let end = before.len().min(1);
-                let edits = batch(&[(0, end)], &[1]);
-                if boundary(&before, end) {
-                    e.apply(doc, revision, edits, false)
-                        .map_err(|error| format!("op {i}: service edit refused: {error:?}"))?;
+    run_family_stream_skewed(seed, ops, |_| {}).map_or(Ok(()), Err)
+}
+
+/// `run_family_stream` against a model skewed by `skew` (it may change the text the undo
+/// round trip expects back): the first divergence, if the oracle can see the skew.
+pub(super) fn run_family_stream_skewed(
+    seed: u64,
+    ops: &[FamilyOp],
+    mut skew: impl FnMut(&mut String),
+) -> Option<String> {
+    let run = |e: &mut Editor, skew: &mut dyn FnMut(&mut String)| -> Result<(), String> {
+        let doc = e.current();
+        for (i, op) in ops.iter().enumerate() {
+            let before = e.buf().text().to_string();
+            let revision = e.buf().revision();
+            let depth = e.buf().history().depth();
+            let journal = e.buf().changes().len();
+            match op.family {
+                Family::Service => {
+                    let end = before.len().min(1);
+                    if boundary(&before, end) {
+                        let edits = batch(&[(0, end)], &[1]);
+                        e.apply(doc, revision, edits, false)
+                            .map_err(|error| format!("op {i}: service edit refused: {error:?}"))?;
+                    }
                 }
+                family => e.feed_text(scripts(family)[op.script]),
             }
-            family => e.feed_text(scripts(family)[op.script]),
+            let after = e.buf().text().to_string();
+            must!(
+                e.buf().revision() >= revision,
+                "op {i} ({:?}): the revision went backwards",
+                op.family
+            );
+            // the journal replayed on the text before is the text after
+            if let Some(entries) = journal_since(e, journal) {
+                let replayed = replay(&before, &entries)?;
+                must!(
+                    replayed == after,
+                    "op {i} ({:?} script {}): the journal replays to {replayed:?}, the editor holds {after:?}",
+                    op.family,
+                    op.script
+                );
+            }
+            // undoing what the script did restores the text before; redoing it, the text after
+            let units = e.buf().history().depth().saturating_sub(depth);
+            if units > 0 {
+                for _ in 0..units {
+                    e.feed_text("u");
+                }
+                let mut expected = before.clone();
+                skew(&mut expected);
+                must!(
+                    *e.buf().text() == expected.as_str(),
+                    "op {i} ({:?} script {}): undoing {units} unit(s) leaves {:?}, not {before:?}",
+                    op.family,
+                    op.script,
+                    e.buf().text().to_string()
+                );
+                for _ in 0..units {
+                    e.feed_text("<C-r>");
+                }
+                must!(
+                    *e.buf().text() == after.as_str(),
+                    "op {i} ({:?} script {}): redoing {units} unit(s) leaves {:?}, not {after:?}",
+                    op.family,
+                    op.script,
+                    e.buf().text().to_string()
+                );
+            }
         }
-        must!(
-            e.buf().revision() >= revision,
-            "op {i} ({:?}): the revision went backwards",
-            op.family
-        );
-    }
-    Ok(())
+        Ok(())
+    };
+    let mut e = Editor::new(Buffer::from_text(TEXTS[(seed % 3) as usize]));
+    run(&mut e, &mut skew).err()
 }
