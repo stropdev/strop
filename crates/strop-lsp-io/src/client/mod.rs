@@ -58,6 +58,7 @@ struct ServiceStop(parking_lot::Mutex<Option<tokio::sync::oneshot::Sender<()>>>)
 impl ServiceStop {
     fn halt(&self) {
         if let Some(signal) = self.0.lock().take() {
+            // a closed receiver means the service has already stopped
             let _ = signal.send(());
         }
     }
@@ -118,7 +119,7 @@ impl Client {
         std::thread::spawn(move || {
             // a panic is recorded as a trace `Panic` event at the join
             strop_core::shutdown::join_reporting("lsp-client", handle).ok();
-            let _ = tx.send(());
+            strop_core::shutdown::send_or_shutdown(&tx, ());
         });
         if rx.recv_timeout(timeout).is_err() {
             self.stop.halt();

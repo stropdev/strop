@@ -1,10 +1,13 @@
-//! The two places a failure may be dropped on purpose (#482), each with its
+//! The places a failure may be dropped on purpose (#482), each with its
 //! reason written once.
 //!
 //! * [`send_or_shutdown`]: a worker's completion send. The receiving end of a
 //!   job channel is dropped only when its owner has shut down (the editor is
 //!   closing, or the surface that asked was closed), so a send that finds it
 //!   gone has nobody to tell and nothing left to do.
+//! * [`send_reporting`]: a send whose receiver should still be alive (a wake, a
+//!   signal). A receiver found gone is recorded as a trace `Error` event naming
+//!   what was dropped, not discarded.
 //! * [`join_reporting`]: joining a worker thread. A worker that panicked is
 //!   recorded as a trace `Panic` event and returned, never discarded.
 
@@ -40,6 +43,20 @@ impl<T, S: ShutdownSender<T> + ?Sized> ShutdownSender<T> for &S {
 /// its loop on a closed channel.
 pub fn send_or_shutdown<T>(tx: &impl ShutdownSender<T>, event: T) -> bool {
     tx.deliver(event)
+}
+
+/// Send `event` where the receiver is expected to be alive. A receiver found
+/// gone is not shutdown here, so the drop is recorded as a trace `Error` event
+/// naming `what` (when a trace is running). Returns whether it was delivered.
+pub fn send_reporting<T>(tx: &impl ShutdownSender<T>, event: T, what: &str) -> bool {
+    let delivered = tx.deliver(event);
+    if !delivered {
+        strop_trace::record_with(
+            strop_trace::EventKind::Error,
+            || serde_json::json!({ "dropped_send": what }),
+        );
+    }
+    delivered
 }
 
 /// A worker thread that ended in a panic.
@@ -87,6 +104,35 @@ mod tests {
         assert_eq!(rx.recv(), Ok(1));
         drop(rx);
         assert!(!send_or_shutdown(&tx, 2));
+    }
+
+    /// Run `body` under a trace and return the capture file's text.
+    fn traced(body: impl FnOnce()) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.ndjson");
+        let session = strop_trace::start(&path, strop_trace::TraceOptions::default()).unwrap();
+        body();
+        session.finish().unwrap();
+        std::fs::read_to_string(&path).unwrap()
+    }
+
+    #[test]
+    fn a_dropped_send_at_shutdown_is_quiet_and_in_steady_state_is_reported() {
+        let (tx, rx) = mpsc::channel::<u8>();
+        drop(rx);
+        let quiet = traced(|| {
+            assert!(!send_or_shutdown(&tx, 1));
+        });
+        assert!(!quiet.contains("dropped_send"), "{quiet}");
+        let reported = traced(|| {
+            assert!(!send_reporting(&tx, 2, "the wake"));
+        });
+        assert!(reported.contains("dropped_send"), "{reported}");
+        assert!(reported.contains("the wake"), "{reported}");
+        let (tx, rx) = mpsc::channel::<u8>();
+        let delivered = traced(|| assert!(send_reporting(&tx, 3, "the wake")));
+        assert!(!delivered.contains("dropped_send"));
+        assert_eq!(rx.recv(), Ok(3));
     }
 
     #[test]
