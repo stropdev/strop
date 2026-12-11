@@ -1,11 +1,52 @@
 //! Reply admission and presentation, guarded by request ownership.
+use super::state::ReplyKey;
 use crate::editor::{trace, Editor};
+use strop_core::worker::{FailureKind, Outcome};
 use strop_lsp::{protocol::ResolvedDiag, LspEvent};
 use strop_workspace::ResourceLocation;
 
 impl Editor {
+    /// The one place a server's answer ends its request's ticket, before
+    /// anyone decides whether the answer is still wanted.
+    fn lsp_reply_arrived(&mut self, event: &LspEvent) {
+        let (key, outcome) = match event {
+            LspEvent::HoverText { context, .. }
+            | LspEvent::GotoLocation { context, .. }
+            | LspEvent::Locations { context, .. }
+            | LspEvent::Edits { context, .. }
+            | LspEvent::WorkspaceEdits { context, .. }
+            | LspEvent::ActionList { context, .. }
+            | LspEvent::Symbols { context, .. }
+            | LspEvent::Note { context, .. } => (
+                ReplyKey::Stamp(context.stamp.server, context.stamp.request),
+                Outcome::Success(()),
+            ),
+            LspEvent::WorkspaceSymbols {
+                server, generation, ..
+            } => (
+                ReplyKey::Workspace(*server, *generation),
+                Outcome::Success(()),
+            ),
+            LspEvent::WorkspaceSymbolsFailed {
+                server,
+                generation,
+                reason,
+            } => (
+                ReplyKey::Workspace(*server, *generation),
+                Outcome::failed(FailureKind::Protocol, reason.clone()),
+            ),
+            LspEvent::Diagnostics { .. }
+            | LspEvent::Ready { .. }
+            | LspEvent::Failed { .. }
+            | LspEvent::NotificationDropped { .. }
+            | LspEvent::ServerMessage { .. } => return,
+        };
+        self.lsp_untrack(key, outcome);
+    }
+
     pub(crate) fn handle_lsp_event(&mut self, event: LspEvent) {
         trace::services::lsp(&event);
+        self.lsp_reply_arrived(&event);
         match event {
             LspEvent::Ready { server, name } => {
                 if let Some(index) = self.lsp_servers.iter().position(|owner| owner.id == server) {
@@ -348,12 +389,29 @@ impl Editor {
                 "generation": generation,
                 "query": query,
             });
-            let launch = match self.tape.request("lsp.wsymbols", &args) {
-                Ok(launch) => launch,
+            let key = ReplyKey::Workspace(attachment.server, generation);
+            let id = match self.lsp_track_request(key, None) {
+                Ok(id) => id,
                 Err(error) => {
+                    self.message = error;
+                    return;
+                }
+            };
+            let launched = std::sync::Arc::new(parking_lot::Mutex::new(None::<Result<(), String>>));
+            let state = launched.clone();
+            let job = crate::effect::EngineJob::new("lsp.wsymbols", &args, move |failure| {
+                *state.lock() = Some(failure.map_or(Ok(()), |failure| Err(failure.message)));
+            })
+            .key_only();
+            self.launch_engine_job(id, job);
+            let launch = match launched.lock().take() {
+                Some(Err(error)) => {
+                    self.lsp_untrack(key, Outcome::failed(FailureKind::Protocol, error.clone()));
                     self.message = format!("workspace symbols diverged from trace: {error}");
                     return;
                 }
+                Some(Ok(())) => true,
+                None => false,
             };
             let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
                 let client = self.lsp_live_client(attachment.server)?;
@@ -366,6 +424,14 @@ impl Editor {
                         .map(|()| client.caps().encoding()),
                 )
             });
+            // Only an admitted request has a reply coming; any other answer
+            // ends the ticket here.
+            if !matches!(admitted, Ok(Some(Ok(_)))) {
+                self.lsp_untrack(
+                    key,
+                    Outcome::Cancelled(strop_core::worker::CancelReason::Superseded),
+                );
+            }
             match admitted {
                 Ok(Some(Ok(encoding))) => {
                     if let Some(glue) = self.picker.as_mut() {
