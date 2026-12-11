@@ -20,11 +20,9 @@ enum Tag {
 fn tag_at(buf: &Buffer, at: usize) -> Option<(Tag, (usize, usize), usize)> {
     let n = buf.len_bytes();
     let name_end = |from: usize| {
-        let mut end = from;
-        while end < n && !matches!(buf.byte(end), b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/') {
-            end += 1;
-        }
-        end
+        (from..n)
+            .find(|&at| matches!(buf.byte(at), b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/'))
+            .unwrap_or(n)
     };
     let close_at = |from: usize| (from..n).find(|&i| buf.byte(i) == b'>');
     match buf.byte_at(at + 1)? {
@@ -66,7 +64,7 @@ fn matching_close(buf: &Buffer, name: (usize, usize), from: usize) -> Option<(us
                 continue;
             }
         }
-        at += 1;
+        at = at.saturating_add(1);
     }
     None
 }
