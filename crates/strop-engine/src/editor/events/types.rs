@@ -117,6 +117,8 @@ pub(crate) enum EngineEvent {
     Git(Box<crate::editor::GitJob>),
 }
 
+/// Family tests for the test-support receive helpers.
+#[cfg(any(test, feature = "test-support"))]
 impl EngineEvent {
     pub(crate) fn is_analysis(&self) -> bool {
         matches!(self, Self::Analysis(_))
