@@ -8,7 +8,7 @@ use std::sync::{
     mpsc::{channel, Receiver, TryRecvError},
     Arc, Mutex,
 };
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use strop_core::worker::{FailureKind, Load, Outcome};
 use strop_core::Buffer;
 use strop_workspace::ResourceLocation;
@@ -47,7 +47,7 @@ fn next(editor: &Editor) -> Ended {
             .scheduler
             .rx()
             .unwrap()
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(crate::editor::test_support::PATIENCE)
             .unwrap();
         if let Delivery::Ended(ended) = delivery {
             return ended;
@@ -86,7 +86,9 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     });
     let first = location(&editor, "blocked.txt");
     assert!(!editor.preview_ready(&first));
-    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    started_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     // Expire only the deliberately blocked read. A short timeout for every
     // read also expires the healthy successor under scheduler load.
     let blocked = running(&editor, &first).request;
@@ -115,10 +117,12 @@ fn stalled_preview_recovers_after_physical_reader_returns() {
     assert!(none_waiting(editor.scheduler.rx().unwrap()));
 
     release_tx.send(()).unwrap();
-    returned_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    returned_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     assert!(none_waiting(editor.scheduler.rx().unwrap()));
 
-    let recovery_deadline = Instant::now() + Duration::from_secs(5);
+    let recovery_deadline = Instant::now() + crate::editor::test_support::PATIENCE;
     while editor.scheduler.watchdog().is_stalled() {
         assert!(
             Instant::now() < recovery_deadline,
@@ -154,7 +158,9 @@ fn moving_paths_cancels_the_previous_preview_before_launch() {
     });
     let first = location(&editor, "first.txt");
     assert!(!editor.preview_ready(&first));
-    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    started_rx
+        .recv_timeout(crate::editor::test_support::PATIENCE)
+        .unwrap();
     let first_ticket = running(&editor, &first);
 
     let second = location(&editor, "second.txt");

@@ -17,7 +17,7 @@ fn fixture(text: &str, caret: usize) -> (Editor, events::EventReceiver) {
     (editor, rx)
 }
 fn until(editor: &mut Editor, events: &events::EventReceiver, ready: impl Fn(&Editor) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + crate::editor::test_support::PATIENCE;
     while !ready(editor) {
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
         assert!(!remaining.is_zero(), "completion worker stalled");

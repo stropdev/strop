@@ -1,6 +1,6 @@
 use super::{ClipboardSource, FailureKind, Outcome};
 use crate::editor::Editor;
-use std::{thread, time::Duration};
+use std::thread;
 use strop_core::Buffer;
 
 struct Source {
@@ -30,7 +30,7 @@ fn paste(editor: &mut Editor, keys: &str) {
     editor.feed_text(keys);
     let delivery = editor
         .scheduler
-        .recv_matching(Duration::from_secs(5), |delivery| {
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
             matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
         })
         .expect("clipboard worker replies");

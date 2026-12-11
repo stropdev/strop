@@ -2,6 +2,12 @@
 use super::{trace, Editor};
 use strop_core::worker::Load;
 
+/// How long a test waits for something that WILL happen (a worker's answer, a delivery, a
+/// watchdog recovery). Generous, because a loaded runner starves threads for seconds; every
+/// wait returns the moment its event arrives, so the fast path is unchanged. Waits that assert
+/// something does NOT happen keep their own short windows.
+pub(crate) const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// A file opened as the startup read opens it (the shipping local read:
 /// a missing file is a new empty buffer carrying that path).
 pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buffer, String> {

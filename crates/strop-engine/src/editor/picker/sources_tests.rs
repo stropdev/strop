@@ -128,7 +128,7 @@ fn next(scheduler: &crate::effect::Scheduler) -> PickerEvent {
     match scheduler
         .rx()
         .unwrap()
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .unwrap()
     {
         Delivery::Stream(event) => event,
@@ -513,7 +513,7 @@ mod rank_tickets {
                 .scheduler
                 .rx()
                 .unwrap()
-                .recv_timeout(Duration::from_secs(20))
+                .recv_timeout(crate::editor::test_support::PATIENCE)
                 .expect("A's pass completes");
             match &delivery {
                 Delivery::Rank(event) => match &event.update {

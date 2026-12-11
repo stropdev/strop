@@ -1,7 +1,7 @@
 /// Settle async work like the event loop would: drain until `done`
 /// or the deadline (real threads need real pumping).
 fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + crate::editor::test_support::PATIENCE;
     while !done(e) {
         if e.io_pending() {
             e.wait_io().unwrap();

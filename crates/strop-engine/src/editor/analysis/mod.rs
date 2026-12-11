@@ -688,7 +688,7 @@ impl Editor {
             }
             let delivery = self
                 .scheduler
-                .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+                .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
                     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
                 })
                 .expect("analysis completion");
