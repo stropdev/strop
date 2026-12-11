@@ -1,0 +1,92 @@
+//! A job the editor's own workers carry out (analysis, match, outline): the
+//! scheduler knows its operation name, its identity for the tape and how to
+//! start it, and nothing of the engine types behind it.
+
+use std::sync::Arc;
+use strop_core::worker::Failure;
+
+type Run = Box<dyn FnOnce(Option<Failure>) + Send>;
+
+/// Plain identity (the operation and the serialized key) plus a take-once
+/// start. The start receives `None` to submit the work, or the failure that
+/// stopped the launch, which it reports as the work's own failed outcome.
+#[derive(Clone)]
+pub struct EngineJob {
+    operation: &'static str,
+    key: serde_json::Value,
+    /// The tape records the key alone (no request id): a call that never
+    /// carried a ticket.
+    bare: bool,
+    /// Non-recorded: the start, taken once. Not part of the job's identity
+    /// (equality, the tape and `Debug` never see it), like `SearchJob`'s
+    /// attachments.
+    attachments: Arc<parking_lot::Mutex<Option<Run>>>,
+}
+
+impl EngineJob {
+    pub fn new<K: serde::Serialize>(
+        operation: &'static str,
+        key: &K,
+        run: impl FnOnce(Option<Failure>) + Send + 'static,
+    ) -> Self {
+        Self {
+            operation,
+            key: serde_json::to_value(key).unwrap_or(serde_json::Value::Null),
+            bare: false,
+            attachments: Arc::new(parking_lot::Mutex::new(Some(Box::new(run)))),
+        }
+    }
+
+    /// A job whose tape request is `key` alone, as the call recorded before it
+    /// was a ticket.
+    pub fn bare<K: serde::Serialize>(
+        operation: &'static str,
+        key: &K,
+        run: impl FnOnce(Option<Failure>) + Send + 'static,
+    ) -> Self {
+        Self {
+            bare: true,
+            ..Self::new(operation, key, run)
+        }
+    }
+
+    pub fn operation(&self) -> &'static str {
+        self.operation
+    }
+
+    /// The request the tape records: the legacy `{request, key}` ticket.
+    pub fn request(&self, id: super::TicketId) -> serde_json::Value {
+        if self.bare {
+            return self.key.clone();
+        }
+        serde_json::json!({"request": id, "key": self.key})
+    }
+
+    /// Start the work (`None`), or report that the launch failed. Once.
+    pub(crate) fn start(&self, failure: Option<Failure>) {
+        let run = self.attachments.lock().take();
+        if let Some(run) = run {
+            run(failure);
+        }
+    }
+}
+
+impl std::fmt::Debug for EngineJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EngineJob")
+            .field("operation", &self.operation)
+            .field("key", &self.key)
+            .finish()
+    }
+}
+impl PartialEq for EngineJob {
+    fn eq(&self, other: &Self) -> bool {
+        self.operation == other.operation && self.key == other.key
+    }
+}
+impl Eq for EngineJob {}
+impl serde::Serialize for EngineJob {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.key.serialize(serializer)
+    }
+}

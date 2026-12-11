@@ -475,20 +475,20 @@ pub(crate) fn first_line_bounded(rope: &ropey::Rope) -> String {
     }
     let limit = rope.len_bytes().min(CAP);
     let mut line = String::new();
-    let mut byte = 0;
+    let mut byte = 0_usize;
     while byte < limit {
         let (chunk, start, ..) = rope.chunk_at_byte(byte);
-        let head = &chunk[byte - start..];
+        let head = chunk.get(byte.saturating_sub(start)..).unwrap_or_default();
         let stop = head.find('\n').unwrap_or(head.len());
-        let take = cut_at_boundary(head, stop.min(limit - byte));
+        let take = cut_at_boundary(head, stop.min(limit.saturating_sub(byte)));
         if take == 0 {
             break; // the cap cut inside a multibyte char
         }
-        line.push_str(&head[..take]);
+        line.push_str(head.get(..take).unwrap_or_default());
         if take == stop {
             break; // consumed through the newline (or the whole chunk had none)
         }
-        byte += take;
+        byte = byte.saturating_add(take);
     }
     line
 }
@@ -499,7 +499,7 @@ pub(crate) fn first_line_bounded(rope: &ropey::Rope) -> String {
 fn cut_at_boundary(head: &str, want: usize) -> usize {
     let mut take = want.min(head.len());
     while take > 0 && !head.is_char_boundary(take) {
-        take -= 1;
+        take = take.saturating_sub(1);
     }
     take
 }

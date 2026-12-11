@@ -1,5 +1,4 @@
 use super::*;
-use std::time::Duration;
 use strop_core::frontend_input::Key;
 
 fn ready(editor: &Editor) -> SubstitutionPreview<'_> {
@@ -28,14 +27,8 @@ fn settle_resolution(editor: &mut Editor) {
         if !editor.resolution.pending() {
             return;
         }
-        let event = editor
-            .resolution
-            .rx
-            .as_ref()
-            .expect("resolution events")
-            .recv_timeout(Duration::from_secs(5))
-            .expect("resolution completes");
-        editor.handle_resolution(event);
+        let delivery = editor.recv_resolution(5).expect("resolution completes");
+        editor.handle_delivery(delivery);
     }
     panic!("current substitution resolution did not publish")
 }

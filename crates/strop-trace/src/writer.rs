@@ -120,4 +120,84 @@ mod tests {
         assert!(line.contains("\"reason\":\"complete\""));
         assert!(line.len() <= TERMINAL_RESERVE);
     }
+
+    fn record(fields: &[u8]) -> Record {
+        Record {
+            kind: EventKind::Input,
+            elapsed_us: 0,
+            fields: fields.to_vec(),
+        }
+    }
+
+    fn run_drain(records: &[Record], limits: Limits) -> (io::Result<()>, String) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for item in records {
+            tx.send(Record {
+                kind: item.kind,
+                elapsed_us: item.elapsed_us,
+                fields: item.fields.clone(),
+            })
+            .unwrap();
+        }
+        drop(tx);
+        let mut out = Vec::new();
+        let result = drain(&mut out, rx, &Failure::default(), limits);
+        (result, String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn a_record_that_exactly_fills_the_budget_is_kept_and_one_more_byte_is_not() {
+        let item = record(b"{\"a\":1}");
+        let mut encoded = Vec::new();
+        line(&mut encoded, 1, &item).unwrap();
+        let exact = Limits {
+            bytes: TERMINAL_RESERVE + encoded.len(),
+            ..Limits::default()
+        };
+        let (result, text) = run_drain(std::slice::from_ref(&item), exact);
+        result.unwrap();
+        assert!(text.contains("\"reason\":\"complete\""), "{text}");
+        assert_eq!(text.lines().count(), 2);
+        let tight = Limits {
+            bytes: TERMINAL_RESERVE + encoded.len() - 1,
+            ..Limits::default()
+        };
+        let (result, text) = run_drain(std::slice::from_ref(&item), tight);
+        result.unwrap();
+        assert!(text.contains("\"reason\":\"capture_limit\""), "{text}");
+        assert_eq!(text.lines().count(), 1);
+    }
+
+    #[test]
+    fn the_event_cap_admits_exactly_its_count() {
+        let items = [record(b"{}"), record(b"{}"), record(b"{}")];
+        let (result, text) = run_drain(
+            &items,
+            Limits {
+                events: 2,
+                ..Limits::default()
+            },
+        );
+        result.unwrap();
+        assert_eq!(text.lines().count(), 3);
+        assert!(text.contains("\"reason\":\"capture_limit\""));
+    }
+
+    #[test]
+    fn the_terminal_marker_must_fit_what_the_budget_leaves() {
+        let (result, text) = run_drain(&[], Limits::default());
+        result.unwrap();
+        let terminal = text.len();
+        let fits = Limits {
+            bytes: terminal,
+            ..Limits::default()
+        };
+        run_drain(&[], fits).0.unwrap();
+        let short = Limits {
+            bytes: terminal - 1,
+            ..Limits::default()
+        };
+        let error = run_drain(&[], short).0.unwrap_err();
+        assert_eq!(error.to_string(), "terminal reservation violated");
+    }
 }

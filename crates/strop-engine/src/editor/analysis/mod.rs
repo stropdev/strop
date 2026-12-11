@@ -7,7 +7,7 @@ pub(crate) mod worker;
 use super::matching::{MatchKey, PairMatch, PairState};
 use super::{document::DocumentSource, Editor};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, Outcome, Ticket};
@@ -33,26 +33,7 @@ pub struct AnalysisKey {
     pub language: Option<strop_syntax::languages::LanguageId>,
     pub search: Option<strop_grammar::CompiledQuery>,
 }
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct FrameAnalysis {
-    pub spans: Vec<strop_syntax::Span>,
-    pub guides: strop_syntax::GuideFrame,
-    pub search: Option<Result<SearchSummary, String>>,
-    pub layouts: Vec<strop_core::layout::PreparedLineLayout>,
-    /// The tree the spans came from, published for structural indent
-    /// (#309). Native state, never on the tape: lookups on it are recorded
-    /// as their results.
-    #[serde(skip)]
-    pub tree: Option<strop_syntax::SyntaxTree>,
-}
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct SearchSummary {
-    pub count: usize,
-    pub hits: Vec<strop_grammar::SearchMatch>,
-    /// One-based global match numbers, aligned with `hits`.
-    #[serde(default)]
-    pub ordinals: Vec<usize>,
-}
+pub use strop_paint::analysis::{FrameAnalysis, SearchSummary};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum AnalysisEvent {
     Completed(Box<Completion<AnalysisKey, FrameAnalysis>>),
@@ -72,10 +53,6 @@ pub enum AnalysisEvent {
         Box<crate::editor::symbols::store::SymbolList>,
     ),
     Stopped,
-}
-struct Pending {
-    ticket: Ticket<AnalysisKey>,
-    cancel: Arc<AtomicBool>,
 }
 struct Cached {
     key: AnalysisKey,
@@ -99,10 +76,9 @@ pub(crate) struct AnalysisState {
     pub tx: AnalysisTx,
     worker: Option<worker::Worker>,
     registered: HashSet<AnalysisTarget>,
-    /// Targets the view asked another window of while a request was out: the one request per
-    /// target is not the window the view is on (#672).
-    deferred: HashSet<AnalysisTarget>,
-    pending: HashMap<AnalysisTarget, Pending>,
+    /// One request per target holds its slot. Another window asked of a held target is
+    /// deferred and answered when the slot's result lands (#672, SCHED-13).
+    pending: crate::effect::Admission<AnalysisTarget, AnalysisKey>,
     cache: HashMap<AnalysisTarget, Vec<Cached>>,
     /// Edit-mapped syntax presentations (0066): the interim display a
     /// pane keeps while its fresh exact analysis is in flight.
@@ -130,8 +106,7 @@ impl AnalysisState {
             tx: AnalysisTx(events),
             worker: None,
             registered: HashSet::new(),
-            deferred: HashSet::new(),
-            pending: HashMap::new(),
+            pending: Default::default(),
             cache: HashMap::new(),
             presentations: HashMap::new(),
             trees: HashMap::new(),
@@ -217,7 +192,7 @@ impl AnalysisState {
             return;
         }
         if let Some(pending) = self.pending.get(&target) {
-            pending.cancel.store(true, Ordering::Release);
+            pending.cancel();
         }
         // 0066: fold the same journal through the retained syntax
         // presentation, so interim frames carry mapped coordinates.
@@ -232,9 +207,7 @@ impl AnalysisState {
     }
 
     pub(crate) fn forget(&mut self, target: AnalysisTarget) {
-        if let Some(pending) = self.pending.remove(&target) {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.remove(&target);
         self.pair.forget(&target);
         if let AnalysisTarget::Document(document) = &target {
             self.symbols.closed(*document);
@@ -252,9 +225,7 @@ impl AnalysisState {
     }
 
     pub(crate) fn stop(&mut self) {
-        for pending in self.pending.values() {
-            pending.cancel.store(true, Ordering::Release);
-        }
+        self.pending.cancel_all();
         self.pair.cancel_all();
         self.symbols.stop();
         self.stopping = self.started;
@@ -399,10 +370,10 @@ impl Editor {
             if pending.ticket.key.revision != key.revision
                 || pending.ticket.key.search != key.search
             {
-                pending.cancel.store(true, Ordering::Release);
+                pending.cancel();
             }
             if pending.ticket.key != key {
-                self.analysis.deferred.insert(key.target.clone());
+                self.analysis.pending.defer(&key.target);
             }
             return interim;
         }
@@ -466,7 +437,7 @@ impl Editor {
         }
         if let Some(pending) = self.analysis.pending.get(&key.target) {
             if pending.ticket.key != key {
-                self.analysis.deferred.insert(key.target.clone());
+                self.analysis.pending.defer(&key.target);
             }
             return None;
         }
@@ -520,15 +491,18 @@ impl Editor {
             self.analysis.remember(key, None);
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(id) => id,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
         let ticket = Ticket {
-            request,
+            request: issued.id,
             key: key.clone(),
         };
         self.admissions.analysis += 1;
@@ -536,43 +510,54 @@ impl Editor {
         self.analysis.registered.insert(key.target.clone());
         self.analysis.pending.insert(
             key.target.clone(),
-            Pending {
+            crate::effect::Slot {
                 ticket: ticket.clone(),
                 cancel: cancel.clone(),
             },
         );
-        match self.tape.request("analysis.viewport", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
+        let events = self.analysis.tx.clone();
+        let worker = self.analysis.worker.clone();
+        let job = crate::effect::EngineJob::new("analysis.viewport", &key, move |failure| {
+            let work = worker::Work {
+                ticket: ticket.clone(),
+                rope,
+                cancel,
+            };
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker.analyze(work).err().map(|_| stopped()),
+                None => Some(stopped()),
+            });
+            if let Some(failure) = failure {
+                events.deliver(AnalysisEvent::Completed(Box::new(Completion {
                     ticket,
-                    outcome: Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    ),
+                    outcome: Outcome::failed(failure.kind, failure.message),
                 })));
-                return;
             }
-        }
-        let work = worker::Work {
-            ticket: ticket.clone(),
-            rope,
-            cancel,
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
         };
-        let sent = match &self.analysis.worker {
-            Some(worker) => worker.analyze(work).is_ok(),
-            None => false,
-        };
-        if !sent {
-            self.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
-                ticket,
-                outcome: Outcome::failed(
-                    strop_core::worker::FailureKind::Disconnected,
-                    "display analysis worker stopped",
-                ),
-            })));
+        self.scheduler.launch(effect, &self.tape);
+    }
+
+    /// A display worker's one answer ends its table ticket first, whoever
+    /// still wants the result.
+    pub(crate) fn end_engine_ticket<T>(
+        &mut self,
+        request: strop_core::worker::WorkerId,
+        outcome: &Outcome<T>,
+    ) -> bool {
+        if self
+            .scheduler
+            .table
+            .end(request, outcome, |_| true)
+            .is_none()
+        {
+            super::trace::services::rejected("analysis", "worker ticket not in the table");
+            return false;
         }
+        true
     }
 
     pub(crate) fn handle_analysis(&mut self, event: AnalysisEvent) {
@@ -596,22 +581,23 @@ impl Editor {
             }
             AnalysisEvent::Completed(completion) => completion,
         };
-        let key = completion.ticket.key;
-        if !self
-            .analysis
-            .pending
-            .get(&key.target)
-            .is_some_and(|pending| pending.ticket.request == completion.ticket.request)
-        {
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
             return;
         }
-        self.analysis.pending.remove(&key.target);
+        let key = completion.ticket.key;
+        let Some(deferred) = self
+            .analysis
+            .pending
+            .land(&key.target, completion.ticket.request)
+        else {
+            return;
+        };
         // The view asked for another window of this target while this one was out and was told
         // to wait; the view stamp has not changed since, so the next frame would not ask again
         // and that window would stay without its result (#672: the search count that never
         // came). Ask for a preparation that admits it. Without a deferral a landing result
         // leaves the view alone (AR01).
-        if self.analysis.deferred.remove(&key.target) {
+        if deferred {
             self.frame_stamp = None;
         }
         let current = match &key.target {
@@ -708,7 +694,7 @@ impl Editor {
             let delivery = self
                 .scheduler
                 .recv_matching(std::time::Duration::from_secs(5), |delivery| {
-                    matches!(delivery, crate::effect::Delivery::Engine(_))
+                    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
                 })
                 .expect("analysis completion");
             self.handle_delivery(delivery);
@@ -718,3 +704,11 @@ impl Editor {
 
 #[cfg(test)]
 mod tests;
+
+/// The failure a launch reports when the display worker is gone.
+pub(crate) fn stopped() -> strop_core::worker::Failure {
+    strop_core::worker::Failure::new(
+        strop_core::worker::FailureKind::Disconnected,
+        "display analysis worker stopped",
+    )
+}

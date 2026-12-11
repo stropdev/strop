@@ -441,6 +441,11 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
             symbol("bar", "Foo", "Method", 1, 14),
         ],
     );
+    assert!(
+        !e.scheduler.table.pending(),
+        "the prepared list ended its ticket"
+    );
+    assert_eq!(e.scheduler.table.unknown_completions(), 0);
     let glue = e.picker.as_ref().expect("the symbols picker opened");
     assert_eq!(glue.picker.kind, Kind::Symbols);
     let items = &glue.picker.items;
@@ -459,6 +464,38 @@ fn the_servers_reply_opens_the_picker_and_accepting_jumps() {
     assert_eq!(e.head(), 7, "landed on the struct identifier");
     e.feed(Key::CtrlO);
     assert_eq!(e.head(), origin, "ctrl-o returns to the pre-jump spot");
+}
+
+/// The tape records the reply context alone for the prepare call, as it did
+/// before the call held a ticket.
+#[test]
+fn preparing_a_server_list_records_the_context_it_always_recorded() {
+    use strop_trace::replay::{Node, Tape};
+    let mut e = editor("lib.rs", SOURCE);
+    serve(&mut e);
+    let context = request(&mut e, 0, false);
+    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+        "analysis.start" => Ok(serde_json::json!({"Ok": null})),
+        _ => Ok(serde_json::Value::Null),
+    }));
+    e.handle_lsp_event(LspEvent::Symbols {
+        context,
+        symbols: vec![symbol("alpha", "", "Function", 0, 3)],
+    });
+    let asked: Vec<_> = e
+        .tape
+        .fixture_nodes()
+        .into_iter()
+        .filter_map(|node| match node {
+            Node::Request {
+                operation,
+                arguments,
+            } if operation == "symbols.prepare_server" => Some(arguments),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, [serde_json::to_value(context).unwrap()]);
+    assert!(e.scheduler.table.pending(), "the call holds a ticket");
 }
 
 #[test]
@@ -633,7 +670,7 @@ fn the_largest_kept_list_fits_the_decode_budget() {
     let one = r#"{"name":"function_number_0","detail":"fn(&self, value: usize) -> usize","kind":12,"tags":[],"deprecated":false,"range":{"start":{"line":0,"character":0},"end":{"line":2,"character":1}},"selectionRange":{"start":{"line":0,"character":7},"end":{"line":0,"character":24}},"children":[]}"#;
     let list = format!("[{}]", vec![one; super::store::SYMBOL_LIMIT].join(","));
     let reply = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{list}}}"#);
-    assert!(strop_lsp::structure_tokens(reply.as_bytes()) <= strop_lsp::MAX_DECODE_TOKENS);
+    assert!(strop_lsp_io::structure_tokens(reply.as_bytes()) <= strop_lsp_io::MAX_DECODE_TOKENS);
 }
 
 #[test]

@@ -297,6 +297,8 @@ impl Editor {
                 edits.push(Replacement::new(part.range, " ".repeat(part.retained)));
             }
         });
+        // the Insert that follows is one undo step with the deletion
+        let step = insert.then(|| self.open_step(self.current()));
         if let Err(error) = self.apply(
             self.current(),
             self.buf().revision(),
@@ -306,6 +308,9 @@ impl Editor {
             },
         ) {
             self.message = error.to_string();
+            if let Some(step) = step {
+                self.close_step(step);
+            }
             return;
         }
         self.delete_register(register, value, false);
@@ -319,7 +324,7 @@ impl Editor {
                 at_line_ends: false,
                 home: None,
             });
-            self.enter_insert_from("<c-v>c", None);
+            self.enter_insert_from("<c-v>c", step);
         }
     }
 
@@ -385,6 +390,7 @@ impl Editor {
         let rows = (rect.first_line + 1..=rect.last_line)
             .filter(|&line| self.insertion(line, column, "", right).is_some())
             .collect();
+        let step = self.open_step(self.current());
         if let Some(edit) = self.insertion(rect.first_line, column, "", true) {
             if let Err(error) = self.apply(
                 self.current(),
@@ -395,6 +401,7 @@ impl Editor {
                 },
             ) {
                 self.message = error.to_string();
+                self.close_step(step);
                 return;
             }
         }
@@ -407,7 +414,7 @@ impl Editor {
             at_line_ends: false,
             home: Some((rect.first_line, rect.left_cell)),
         });
-        self.enter_insert_from("<c-v>I", None);
+        self.enter_insert_from("<c-v>I", Some(step));
     }
 
     pub(crate) fn block_replicate(&mut self, typed: &str) {

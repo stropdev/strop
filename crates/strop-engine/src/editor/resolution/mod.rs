@@ -9,7 +9,7 @@ use super::Editor;
 use std::collections::VecDeque;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc, Arc,
+    Arc,
 };
 use strop_core::frontend_input::Key;
 use strop_core::{
@@ -111,9 +111,23 @@ pub enum DeferredInput {
         depth: usize,
     },
 }
+/// The resolution workers' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct ResolutionTx(crate::effect::EngineSender<super::events::EngineEvent>);
+impl strop_core::shutdown::ShutdownSender<ResolutionEvent> for ResolutionTx {
+    fn deliver(&self, event: ResolutionEvent) -> bool {
+        self.0
+            .deliver(super::events::EngineEvent::Resolution(event))
+    }
+}
+impl ResolutionTx {
+    pub(crate) fn deliver(&self, event: ResolutionEvent) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(self, event)
+    }
+}
+
 pub struct ResolutionState {
-    pub tx: mpsc::Sender<ResolutionEvent>,
-    pub rx: Option<mpsc::Receiver<ResolutionEvent>>,
+    pub(crate) tx: ResolutionTx,
     worker: Option<worker::ResolutionWorker>,
     pending: Option<Pending>,
     ready: Option<(ResolutionKey, Result<ResolutionData, String>)>,
@@ -125,12 +139,10 @@ pub struct ResolutionState {
     stopping: bool,
     pub enabled: bool,
 }
-impl Default for ResolutionState {
-    fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
+impl ResolutionState {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
-            tx,
-            rx: Some(rx),
+            tx: ResolutionTx(events),
             worker: None,
             pending: None,
             ready: None,
@@ -415,8 +427,11 @@ impl Editor {
             }
             self.resolution.started = true;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return true;
@@ -430,7 +445,10 @@ impl Editor {
             cursors,
             tab: self.cur_indent().tab.max(1),
         };
-        let ticket = Ticket { request, key };
+        let ticket = Ticket {
+            request: issued.id,
+            key,
+        };
         self.admissions.resolutions += 1;
         let cancel = Arc::new(AtomicBool::new(false));
         self.resolution.pending = Some(Pending {
@@ -440,42 +458,66 @@ impl Editor {
             macro_depth: self.macro_depth,
             retries: 0,
         });
-        match self.tape.request("grammar.resolve", &ticket) {
-            Ok(false) => return true,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_resolution(ResolutionEvent::Completed(Box::new(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                })));
-                return true;
-            }
-        }
-        let task = match &ticket.key.operation {
-            Operation::Indentation(batch) => {
-                self.launch_indentation(ticket.clone(), batch.clone(), cancel);
-                return true;
-            }
-            Operation::Grammar(command) => worker::Task::Grammar(command.clone()),
-            Operation::Substitute(spec) => worker::Task::Substitute(spec.clone()),
+        let start: Box<dyn FnOnce(Option<strop_core::worker::Failure>) + Send> =
+            match &ticket.key.operation {
+                Operation::Indentation(batch) => {
+                    Box::new(self.indentation_start(ticket.clone(), batch.clone(), cancel))
+                }
+                Operation::Grammar(command) => {
+                    let task = worker::Task::Grammar(command.clone());
+                    self.grammar_start(ticket.clone(), task, cancel)
+                }
+                Operation::Substitute(spec) => {
+                    let task = worker::Task::Substitute(spec.clone());
+                    self.grammar_start(ticket.clone(), task, cancel)
+                }
+            };
+        let job = crate::effect::EngineJob::new("grammar.resolve", &ticket.key, start);
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
         };
-        let work = worker::Work {
-            ticket,
-            task,
-            rope: self.buf().snapshot(),
-            cancel,
-        };
-        let failed = match &self.resolution.worker {
-            Some(worker) => worker.resolve(work).err(),
-            None => Some(Box::new(work)),
-        };
-        if let Some(work) = failed {
-            self.handle_resolution(ResolutionEvent::Completed(Box::new(Completion {
-                ticket: work.ticket,
-                outcome: Outcome::failed(FailureKind::Disconnected, "grammar worker stopped"),
-            })));
-        }
+        self.scheduler.launch(effect, &self.tape);
         true
+    }
+
+    /// The start of one grammar or substitute resolution on the resolution
+    /// worker; a launch that cannot start reports a failed answer.
+    fn grammar_start(
+        &mut self,
+        ticket: Ticket<ResolutionKey>,
+        task: worker::Task,
+        cancel: Arc<AtomicBool>,
+    ) -> Box<dyn FnOnce(Option<strop_core::worker::Failure>) + Send> {
+        let rope = self.buf().snapshot();
+        let worker = self.resolution.worker.clone();
+        let events = self.resolution.tx.clone();
+        Box::new(move |failure| {
+            let work = worker::Work {
+                ticket: ticket.clone(),
+                task,
+                rope,
+                cancel,
+            };
+            let failure = failure.or_else(|| match worker {
+                Some(worker) => worker.resolve(work).err().map(|_| {
+                    strop_core::worker::Failure::new(
+                        FailureKind::Disconnected,
+                        "grammar worker stopped",
+                    )
+                }),
+                None => Some(strop_core::worker::Failure::new(
+                    FailureKind::Disconnected,
+                    "grammar worker stopped",
+                )),
+            });
+            if let Some(failure) = failure {
+                events.deliver(ResolutionEvent::Completed(Box::new(Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                })));
+            }
+        })
     }
 
     pub(crate) fn handle_resolution(&mut self, event: ResolutionEvent) {
@@ -484,6 +526,9 @@ impl Editor {
             self.resolution.stopping = false;
             return;
         };
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         if !self
             .resolution
             .pending

@@ -46,7 +46,7 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
     let buffer = terminal.backend().buffer();
 
-    let error = crate::tokens().severity(strop_lsp::Severity::Error);
+    let error = crate::tokens().severity(strop_paint::rows::diagnostics::DiagnosticSeverity::Error);
     assert_eq!(buffer[(0, 0)].symbol(), "●", "diagnostic gutter sign");
     assert_eq!(buffer[(0, 0)].fg, error);
     let note = (0..60)

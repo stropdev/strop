@@ -29,11 +29,12 @@ impl Declaration {
     pub fn lines(&self) -> (usize, usize) {
         let [(first, _), (end, column)] = self.enclosing;
         let last = if column == 0 && end > first {
-            end - 1
+            end.saturating_sub(1)
         } else {
             end
         };
-        (first as usize + 1, last as usize + 1)
+        let line = |row: u32| usize::try_from(row).unwrap_or(usize::MAX).saturating_add(1);
+        (line(first), line(last))
     }
 }
 
@@ -172,7 +173,11 @@ impl DeclExtractor {
             let mut name = None;
             let mut implemented = None;
             for capture in matched.captures {
-                match names[capture.index as usize] {
+                match names
+                    .get(usize::try_from(capture.index).unwrap_or(usize::MAX))
+                    .copied()
+                    .unwrap_or_default()
+                {
                     "name" => name = Some(capture.node),
                     "trait" => implemented = Some(capture.node),
                     other => {
@@ -215,8 +220,12 @@ impl DeclExtractor {
                 continue;
             };
             let range = |node: tree_sitter::Node<'_>| {
-                [node.start_position(), node.end_position()]
-                    .map(|p| (p.row as u32, p.column as u32))
+                [node.start_position(), node.end_position()].map(|p| {
+                    (
+                        u32::try_from(p.row).unwrap_or(u32::MAX),
+                        u32::try_from(p.column).unwrap_or(u32::MAX),
+                    )
+                })
             };
             found.push(Declaration {
                 kind,

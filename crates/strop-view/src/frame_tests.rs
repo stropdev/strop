@@ -564,6 +564,7 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
             layout,
         },
         has_panes: true,
+        now: 0,
         picker: None,
         panes: Vec::new(),
     };

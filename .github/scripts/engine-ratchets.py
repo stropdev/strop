@@ -81,7 +81,7 @@ CYCLE_MEMBERS: list[str] = [
     "editor::transact",
     "keymap",
 ]
-LONG_FUNCTIONS = 128
+LONG_FUNCTIONS = 127
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 18  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 15

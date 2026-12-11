@@ -48,36 +48,42 @@ pub(crate) fn flatten(captures: Vec<LayeredSpan>, first: usize, last: usize) -> 
     events.sort_unstable();
     let mut active = Vec::new();
     let mut result: Vec<Span> = Vec::new();
-    let mut at = 0;
-    while at < events.len() {
-        let start = events[at].0;
-        while at < events.len() && events[at].0 == start {
-            let (_, entering, index) = events[at];
+    let mut at = 0_usize;
+    while let Some(&(start, _, _)) = events.get(at) {
+        while let Some(&(_, entering, index)) = events.get(at).filter(|event| event.0 == start) {
             if entering {
                 active.push(index);
             } else {
                 active.retain(|&value| value != index);
             }
-            at += 1;
+            at = at.saturating_add(1);
         }
         let Some(&(end, _, _)) = events.get(at) else {
             break;
         };
-        let Some(&winner) = active.iter().max_by_key(|&&index| {
-            let capture = &captures[index];
-            (
-                capture.injected,
-                usize::MAX - (capture.span.end - capture.span.start),
-                index,
-            )
-        }) else {
+        let Some((_, winner)) = active
+            .iter()
+            .filter_map(|&index| {
+                let capture = captures.get(index)?;
+                let length = capture.span.end.saturating_sub(capture.span.start);
+                Some((
+                    (capture.injected, usize::MAX.saturating_sub(length), index),
+                    index,
+                ))
+            })
+            .max_by_key(|(key, _)| *key)
+        else {
             continue;
         };
         let mut emphasis = Emphasis::default();
         for &index in &active {
-            emphasis.merge(captures[index].span.emphasis);
+            if let Some(capture) = captures.get(index) {
+                emphasis.merge(capture.span.emphasis);
+            }
         }
-        let class = captures[winner].span.class;
+        let Some(class) = captures.get(winner).map(|capture| capture.span.class) else {
+            continue;
+        };
         if let Some(previous) = result
             .last_mut()
             .filter(|span| span.end == start && span.class == class && span.emphasis == emphasis)

@@ -45,13 +45,18 @@ impl Tab {
     /// blank, then the name.
     fn label(&self) -> Label {
         let more = if self.more > 0 {
-            2 + self.more.to_string().len()
+            self.more.to_string().len().saturating_add(2)
         } else {
             0
         };
         let unsaved = if self.unsaved { 2 } else { 0 };
         Label {
-            base: 1 + self.number.len() + more + unsaved + 1,
+            base: self
+                .number
+                .len()
+                .saturating_add(more)
+                .saturating_add(unsaved)
+                .saturating_add(2),
             name: self.name_width,
         }
     }

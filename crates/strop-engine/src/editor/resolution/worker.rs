@@ -21,11 +21,12 @@ pub(super) struct Work {
     pub rope: ropey::Rope,
     pub cancel: Arc<AtomicBool>,
 }
+#[derive(Clone)]
 pub(super) struct ResolutionWorker {
     sender: mpsc::Sender<Box<Work>>,
 }
 impl ResolutionWorker {
-    pub(crate) fn start(events: mpsc::Sender<ResolutionEvent>) -> std::io::Result<Self> {
+    pub(crate) fn start(events: super::ResolutionTx) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel::<Box<Work>>();
         std::thread::Builder::new()
             .name("grammar-resolution".into())
@@ -119,17 +120,14 @@ impl ResolutionWorker {
                             }
                         }
                     };
-                    if events
-                        .send(ResolutionEvent::Completed(Box::new(Completion {
-                            ticket: work.ticket,
-                            outcome,
-                        })))
-                        .is_err()
-                    {
+                    if !events.deliver(ResolutionEvent::Completed(Box::new(Completion {
+                        ticket: work.ticket,
+                        outcome,
+                    }))) {
                         return;
                     }
                 }
-                strop_core::shutdown::send_or_shutdown(&events, ResolutionEvent::Stopped);
+                events.deliver(ResolutionEvent::Stopped);
             })?;
         Ok(Self { sender })
     }

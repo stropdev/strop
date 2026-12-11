@@ -26,6 +26,13 @@ pub(super) fn panes(editor: &Editor) -> Vec<PanePaint<'_>> {
                 has_document: document.is_some(),
                 lines: document.map_or(0, |document| document.buf().len_lines()),
                 signs: (window.doc == editor.current()).then_some(signs),
+                overlays: super::overlays::overlays(
+                    editor,
+                    index == prepared.active_pane,
+                    window.doc,
+                    window.cursor,
+                ),
+                marks: editor,
                 title: document
                     .filter(|_| titled)
                     .map(|document| title(editor, document)),

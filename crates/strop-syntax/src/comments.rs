@@ -39,28 +39,35 @@ pub fn toggle(
         let start = buffer.line_start(line);
         let content = buffer.line_text(line);
         let content = content.trim_end_matches(['\r', '\n']).to_owned();
-        let indent = content.len() - content.trim_start_matches([' ', '\t']).len();
+        let indent = content
+            .len()
+            .saturating_sub(content.trim_start_matches([' ', '\t']).len());
         lines.push((start, content, indent));
     }
     let uncomment = lines
         .iter()
         .filter(|(_, content, _)| !content.trim().is_empty())
-        .all(|(_, content, indent)| content[*indent..].starts_with(token));
+        .all(|(_, content, indent)| {
+            content
+                .get(*indent..)
+                .is_some_and(|rest| rest.starts_with(token))
+        });
     let mut edits = Vec::new();
     for (start, content, indent) in lines {
         if content.trim().is_empty() {
             continue;
         }
         if uncomment {
-            let at = start + indent;
-            let mut end = at + token.len();
-            if content.as_bytes().get(indent + token.len()) == Some(&b' ') {
-                end += 1;
+            let at = start.saturating_add(indent);
+            let mut end = at.saturating_add(token.len());
+            if content.as_bytes().get(indent.saturating_add(token.len())) == Some(&b' ') {
+                end = end.saturating_add(1);
             }
             edits.push(Replacement::new(Range::charwise(at, end), ""));
         } else {
+            let at = start.saturating_add(indent);
             edits.push(Replacement::new(
-                Range::charwise(start + indent, start + indent),
+                Range::charwise(at, at),
                 format!("{token} "),
             ));
         }

@@ -181,10 +181,7 @@ mod tests {
     fn edits_snapshots_and_history_are_recorded_with_their_bytes_and_text() {
         let events = traced(ContentPolicy::Full, |buffer| {
             buffer.edit().insert(5usize, " world").unwrap();
-            buffer
-                .system_edit()
-                .replace_rope(ropey::Rope::from_str("xyz"))
-                .unwrap();
+            buffer.replace_rope(ropey::Rope::from_str("xyz")).unwrap();
             let step = buffer.open_step();
             buffer.edit().insert(0usize, "Z").unwrap();
             let _ = buffer.close_step(step);
@@ -230,10 +227,7 @@ mod tests {
     fn without_content_capture_only_sizes_are_recorded() {
         let events = traced(ContentPolicy::default(), |buffer| {
             buffer.edit().insert(0usize, &big()).unwrap();
-            buffer
-                .system_edit()
-                .replace_rope(ropey::Rope::from_str(&big()))
-                .unwrap();
+            buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
             let step = buffer.open_step();
             buffer.edit().insert(0usize, &big()).unwrap();
             let _ = buffer.close_step(step);
@@ -257,10 +251,7 @@ mod tests {
     fn with_content_capture_a_long_text_is_cut_and_marked() {
         let events = traced(ContentPolicy::Full, |buffer| {
             buffer.edit().insert(0usize, &big()).unwrap();
-            buffer
-                .system_edit()
-                .replace_rope(ropey::Rope::from_str(&big()))
-                .unwrap();
+            buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
             let step = buffer.open_step();
             buffer.edit().insert(0usize, &big()).unwrap();
             let _ = buffer.close_step(step);

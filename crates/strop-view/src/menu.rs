@@ -14,7 +14,7 @@ pub(crate) fn first_visible(selected: Option<usize>, len: usize, rows: usize) ->
 /// The count in the top border: `2/9` with a row selected, else `9`.
 pub(crate) fn count(selected: Option<usize>, len: usize) -> String {
     match selected {
-        Some(index) => format!("{}/{len}", index + 1),
+        Some(index) => format!("{}/{len}", index.saturating_add(1)),
         None => len.to_string(),
     }
 }
