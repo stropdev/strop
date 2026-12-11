@@ -393,7 +393,7 @@ impl Editor {
         if self.finishing {
             return None;
         }
-        let entry = self.previews.get(path)?;
+        let entry = self.view.previews.get(path)?;
         let key = self.preview_key(path, entry, first, last, width);
         self.exact_analysis(&key)
     }
@@ -430,7 +430,7 @@ impl Editor {
         if self.finishing {
             return None;
         }
-        let entry = self.previews.get(path)?;
+        let entry = self.view.previews.get(path)?;
         let key = self.preview_key(path, entry, first, last, width);
         if let Some(cached) = self.exact_entry(&key) {
             return cached.value.clone();
@@ -598,21 +598,21 @@ impl Editor {
         // came). Ask for a preparation that admits it. Without a deferral a landing result
         // leaves the view alone (AR01).
         if deferred {
-            self.frame_stamp = None;
+            self.view.frame_stamp = None;
         }
         let current = match &key.target {
             AnalysisTarget::Document(document) => self
                 .docs
                 .get(*document)
                 .is_some_and(|document| document.buf().revision() == key.revision),
-            AnalysisTarget::Preview(path) => self.previews.contains_key(path),
+            AnalysisTarget::Preview(path) => self.view.previews.contains_key(path),
         };
         if !current {
             // superseded by an edit the view stamp already saw: the next
             // preparation must admit the current revision's analysis,
             // or the window (and its published tree) stays a revision
             // behind until the next input
-            self.frame_stamp = None;
+            self.view.frame_stamp = None;
             return;
         }
         let value = match completion.outcome {
@@ -652,7 +652,7 @@ impl Editor {
                 None
             }
             Outcome::Cancelled(_) => {
-                self.frame_stamp = None;
+                self.view.frame_stamp = None;
                 return;
             }
         };

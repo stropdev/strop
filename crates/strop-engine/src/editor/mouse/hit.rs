@@ -29,6 +29,7 @@ fn cells(rect: CellRect) -> viewport::Rect {
 /// The pane whose text area holds the cell, in the frame on screen.
 pub(crate) fn pane_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     let rects: Vec<viewport::Rect> = editor
+        .view
         .prepared
         .panes
         .iter()
@@ -50,7 +51,7 @@ pub(crate) fn hit_in(
     top: usize,
     past_end: bool,
 ) -> Option<Hit> {
-    let prepared = editor.prepared.panes.get(index)?;
+    let prepared = editor.view.prepared.panes.get(index)?;
     let pane = editor.panes.get(index)?;
     let document = editor.docs.get(prepared.doc)?;
     if pane.doc != prepared.doc || prepared.is_stale(document.buf().revision()) {

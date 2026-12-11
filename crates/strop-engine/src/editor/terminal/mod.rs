@@ -304,7 +304,7 @@ impl Editor {
         phase: Phase,
     ) -> DocumentId {
         let session = self.terminals.next_session().unwrap();
-        let frame = fixture_frame(session, self.presentation.theme, rows, 1, 0);
+        let frame = fixture_frame(session, self.view.presentation.theme, rows, 1, 0);
         let geometry = frame.geometry;
         let mut buffer = strop_core::Buffer::from_snapshot(frame.projection.clone());
         buffer.name = Some(terminal_name(session, &launch, "sh"));
@@ -361,7 +361,7 @@ impl Editor {
             phase,
             frame: Some(fixture_frame(
                 session,
-                self.presentation.theme,
+                self.view.presentation.theme,
                 rows,
                 revision,
                 origin,

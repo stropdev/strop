@@ -96,7 +96,7 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
         editor.focus_pane(index);
         return None;
     }
-    let top = editor.prepared.panes.get(index)?.view_top;
+    let top = editor.view.prepared.panes.get(index)?.view_top;
     // resolve before anything moves: the frame on screen decides
     let past_end = editor.mode == Mode::Insert;
     let hit = hit::hit_in(editor, index, column, row, top, past_end)?;
@@ -149,7 +149,13 @@ fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
 /// scrolls a line.
 fn left_drag(editor: &mut Editor, column: u16, row: u16) {
     let index = editor.active_pane;
-    let Some(budget) = editor.prepared.panes.get(index).map(|pane| pane.budget) else {
+    let Some(budget) = editor
+        .view
+        .prepared
+        .panes
+        .get(index)
+        .map(|pane| pane.budget)
+    else {
         return;
     };
     if budget.height == 0 || editor.panes[index].terminal_input {
@@ -165,7 +171,7 @@ fn left_drag(editor: &mut Editor, column: u16, row: u16) {
         editor.scroll_pane(index, 1, true);
         (bottom, editor.view_top())
     } else {
-        (row, editor.prepared.panes[index].view_top)
+        (row, editor.view.prepared.panes[index].view_top)
     };
     let Some(hit) = hit::hit_in(editor, index, column, row, top, true) else {
         return;
@@ -185,7 +191,7 @@ fn extend_to(editor: &mut Editor, column: u16, row: u16) {
     if index != editor.active_pane || editor.mode == Mode::Insert {
         return;
     }
-    let top = editor.prepared.panes[index].view_top;
+    let top = editor.view.prepared.panes[index].view_top;
     let Some(hit) = hit::hit_in(editor, index, column, row, top, true) else {
         return;
     };

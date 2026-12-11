@@ -313,7 +313,7 @@ impl Editor {
             self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
         for path in forgotten {
-            self.previews.remove(&path);
+            self.view.previews.remove(&path);
             self.analysis
                 .forget(super::analysis::AnalysisTarget::Preview(path));
         }

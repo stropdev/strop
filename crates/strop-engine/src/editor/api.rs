@@ -91,7 +91,7 @@ impl Editor {
 
     /// The picker preview file cache (readonly; AR02).
     pub fn previews(&self) -> &Previews {
-        &self.previews
+        &self.view.previews
     }
 
     /// The working-tree hunk set (readonly; AR02).
