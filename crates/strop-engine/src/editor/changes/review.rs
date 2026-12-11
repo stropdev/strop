@@ -29,8 +29,8 @@ const HEADING_ROWS: usize = 2;
 
 /// Review state. One review is live at a time; a newer one supersedes the
 /// older one's buffer with a visible note.
-#[derive(Default)]
 pub(crate) struct ReviewState {
+    pub(crate) tx: prepare::ReviewTx,
     /// Monotone review identity.
     seq: usize,
     /// The live review, awaiting `Enter` or already applied.
@@ -40,6 +40,18 @@ pub(crate) struct ReviewState {
 }
 
 impl ReviewState {
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
+        Self {
+            tx: prepare::ReviewTx(events),
+            seq: 0,
+            pending: None,
+            preparing: None,
+            rows: std::collections::HashMap::new(),
+        }
+    }
+
     pub(crate) fn forget(&mut self, document: DocumentId) -> Option<ChangeProposal> {
         self.rows.remove(&document);
         self.pending.take_if(|proposal| proposal.buffer == document)

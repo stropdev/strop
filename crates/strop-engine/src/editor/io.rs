@@ -159,14 +159,6 @@ pub enum IoEvent {
     Remote(super::remote::RemoteEvent),
     DirectoryFilter(Box<Completion<super::directory::FilterKey, Opened>>),
     Filesystem(Box<super::filesystem::FsEvent>),
-    Review(
-        Box<
-            Completion<
-                super::changes::review::prepare::PreparationKey,
-                super::changes::review::prepare::PreparedReview,
-            >,
-        >,
-    ),
     Session {
         request: WorkerId,
         outcome: Outcome<()>,
@@ -255,7 +247,6 @@ impl Editor {
         match event {
             IoEvent::Native(completion) => self.handle_native(*completion),
             IoEvent::Remote(event) => self.handle_remote_event(event),
-            IoEvent::Review(completion) => self.handle_review_prepared(*completion),
             IoEvent::DirectoryFilter(completion) => self.directory_filter_done(*completion),
             IoEvent::Filesystem(event) => self.handle_filesystem(*event),
             IoEvent::NotifyReload(completion) => self.notify_reload_done(*completion),
@@ -325,14 +316,13 @@ impl Editor {
     }
 
     pub(crate) fn io_pending(&self) -> bool {
-        self.io_channel_pending() || self.recovery.pending()
+        self.io_channel_pending() || self.recovery.pending() || self.review.preparing.is_some()
     }
 
     /// Work whose result arrives on the io channel (recovery rides the
     /// scheduler's).
     pub(crate) fn io_channel_pending(&self) -> bool {
         !self.io.open.is_empty()
-            || self.review.preparing.is_some()
             || !self.directories.filters.is_empty()
             || self.filesystem.pending()
             || !self.io.saves.is_empty()

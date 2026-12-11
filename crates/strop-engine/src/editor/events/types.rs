@@ -86,6 +86,14 @@ pub enum Completion {
     CompletionWake,
     Clipboard(crate::editor::ClipboardResult),
     Recovery(Box<crate::editor::recovery::RecoveryDone>),
+    Review(
+        Box<
+            strop_core::worker::Completion<
+                crate::editor::changes::review::prepare::PreparationKey,
+                crate::editor::changes::review::prepare::PreparedReview,
+            >,
+        >,
+    ),
     /// `strop -`: one read of stdin, or `None` at its end.
     Stdin(Option<String>),
 }
@@ -121,6 +129,14 @@ pub(crate) enum EngineEvent {
     Io(Box<crate::editor::io::IoEvent>),
     Shell(Box<ShellResult>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
+    Review(
+        Box<
+            strop_core::worker::Completion<
+                crate::editor::changes::review::prepare::PreparationKey,
+                crate::editor::changes::review::prepare::PreparedReview,
+            >,
+        >,
+    ),
 }
 
 /// Family tests for the test-support receive helpers.
@@ -162,6 +178,10 @@ impl EngineEvent {
     pub(crate) fn is_lsp_attach(&self) -> bool {
         matches!(self, Self::LspAttach(_))
     }
+
+    pub(crate) fn is_review(&self) -> bool {
+        matches!(self, Self::Review(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -187,6 +207,7 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
                 Self::LspAttach(record)
             }
+            crate::effect::Delivery::Engine(EngineEvent::Review(done)) => Self::Review(done),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),

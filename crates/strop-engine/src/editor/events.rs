@@ -209,6 +209,7 @@ impl Editor {
             Completion::Ended(ended) => self.handle_ended(ended),
             Completion::Clipboard(content) => self.handle_clipboard(content),
             Completion::Recovery(done) => self.handle_recovery(*done),
+            Completion::Review(done) => self.handle_review_prepared(*done),
         }
         self.after_event(completion_handled);
     }
