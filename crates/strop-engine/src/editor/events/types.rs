@@ -118,6 +118,8 @@ pub(crate) enum EngineEvent {
     Io(Box<crate::editor::io::IoEvent>),
 }
 
+/// Family tests for the test-support receive helpers.
+#[cfg(any(test, feature = "test-support"))]
 impl EngineEvent {
     pub(crate) fn is_analysis(&self) -> bool {
         matches!(self, Self::Analysis(_))
