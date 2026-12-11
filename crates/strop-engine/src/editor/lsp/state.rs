@@ -82,15 +82,17 @@ pub(crate) struct LspState {
     pub restarts: Vec<super::status::Restart>,
 }
 
-impl Default for LspState {
-    fn default() -> Self {
+impl LspState {
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
         Self {
             bindings: HashMap::new(),
             after_format: None,
             jump_contexts: HashMap::new(),
             hover: None,
             navigation: None,
-            attach: AttachState::new(),
+            attach: AttachState::new(events),
             failures: Vec::new(),
             restarts: Vec::new(),
         }

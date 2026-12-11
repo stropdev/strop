@@ -433,7 +433,7 @@ impl Editor {
             view_rows: 24,
             recording: None,
             app_tx: None,
-            lsp_state: lsp::state::LspState::default(),
+            lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             macros: std::collections::HashMap::new(),
             last_macro: None,
             block_insert_state: None,

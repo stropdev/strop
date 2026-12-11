@@ -72,8 +72,11 @@ impl Editor {
         if self.lsp_state.attach.pending.contains_key(&key) {
             return;
         }
-        let ticket = match self.scheduler.ids.allocate() {
-            Ok(ticket) => ticket,
+        let ticket = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -253,14 +256,6 @@ impl Editor {
 /// is its own family.
 fn same_language_family(served: &str, language: &str) -> bool {
     served == language || (matches!(served, "c" | "cpp") && matches!(language, "c" | "cpp"))
-}
-
-fn args_key(args: &attach::AttachArgs) -> AttachKey {
-    AttachKey {
-        target: args.target.clone(),
-        language: args.language.clone(),
-        path: args.path.clone(),
-    }
 }
 
 /// Modeline suffix for malformed layers: the first diagnostic's exact
