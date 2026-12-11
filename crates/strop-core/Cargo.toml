@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# `Buffer::edit()` and `UserEdit`: direct buffer edits for tests (#777). The
+# engine edits through `transact`; production code has no use for them.
+test-support = []
+
 [dependencies]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
