@@ -193,7 +193,7 @@ impl Editor {
                 }
             }
             Completion::LspAttach(record) => {
-                self.lsp_attach_arrived(*record);
+                self.handle_lsp_attach(*record);
                 self.completion_language_changed();
             }
             Completion::Shell(r) => self.handle_shell_result(r),

@@ -266,7 +266,12 @@ impl Editor {
     /// Fixture hook (tests only): admit an attach completion through its real
     /// owner/ticket transition without running discovery or spawning a server.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_lsp_attach(&mut self, record: AttachRecord) {
+    pub fn fixture_lsp_attach(&mut self, mut record: AttachRecord) -> Result<(), String> {
+        record.ticket = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|failure| failure.message)?
+            .id;
         let key = lsp::attach::AttachKey {
             target: record.target.clone(),
             language: record.language.clone(),
@@ -274,6 +279,7 @@ impl Editor {
         };
         self.lsp_state.attach.pending.insert(key, record.ticket);
         self.handle_lsp_attach(record);
+        Ok(())
     }
 
     /// Fixture hook (tests only): plant diagnostics without an LSP
