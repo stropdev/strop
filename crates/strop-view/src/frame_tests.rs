@@ -559,6 +559,8 @@ fn the_focus_facts_place_the_layers_and_the_caret_without_an_editor() {
             },
             theme: strop_core::theme::ThemeId::Hone,
             terminal_input: false,
+            text_input: false,
+            active: None,
             picker: None,
             layout,
         },

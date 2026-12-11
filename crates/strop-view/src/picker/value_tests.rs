@@ -46,6 +46,8 @@ fn paint(preview: Option<PreviewView>) -> String {
             geometry,
             theme: strop_core::theme::ThemeId::Hone,
             terminal_input: false,
+            text_input: false,
+            active: None,
             picker: Some(Kind::Files),
             layout: PaneLayout::default(),
         },
