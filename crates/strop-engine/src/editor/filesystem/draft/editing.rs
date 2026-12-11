@@ -8,14 +8,19 @@ impl Editor {
             .draft
             .as_ref()
     }
-    pub(crate) fn sync_filename_draft(&mut self, document: DocumentId, intent: &EditIntent) {
+    pub(crate) fn sync_filename_draft(
+        &mut self,
+        document: DocumentId,
+        changes: &[strop_core::Change],
+        intent: &EditIntent,
+    ) {
         let Some(doc) = self.docs.get_mut(document) else {
             return;
         };
         let Some((draft, buffer)) = doc.draft_with_buffer() else {
             return;
         };
-        draft.sync(buffer, intent);
+        draft.sync(buffer, changes, intent);
     }
     pub(crate) fn discard_filename_draft(&mut self) -> Result<(), String> {
         let document = self.current();
