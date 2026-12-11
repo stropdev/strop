@@ -438,5 +438,6 @@ fn a_finished_local_completion_leaves_nothing_in_the_ticket_table() {
     );
     complete_worker(&mut editor);
     assert!(editor.scheduler.table.is_empty());
+    assert!(editor.scheduler.handles.is_empty());
     assert!(editor.remote_completion.ticket().is_none());
 }
