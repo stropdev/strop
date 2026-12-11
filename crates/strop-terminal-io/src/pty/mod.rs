@@ -39,6 +39,8 @@ pub(crate) const DEFAULT_GRACE: Duration = Duration::from_millis(2_000);
 pub(crate) enum PtyError {
     #[error("terminal launch refused: {0}")]
     Invalid(&'static str),
+    #[error("terminal launch refused: the working directory has a NUL byte ({0})")]
+    WorkingDirectory(#[source] std::ffi::NulError),
     #[error("the terminal child could not start: {diagnostics}")]
     Launch { diagnostics: String },
     #[error("terminal supervision failed at {stage}: {diagnostics}")]
@@ -139,7 +141,7 @@ pub(crate) fn spawn(
             .map_err(|error| PtyError::os("pipe", std::io::Error::from(error)))?;
     // Built before the fork: the pre-exec hook must not allocate.
     let cwd = CString::new(launch.directory.as_os_str().as_bytes())
-        .map_err(|_| PtyError::Invalid("NUL in the working directory"))?;
+        .map_err(PtyError::WorkingDirectory)?;
     let mut command = Command::new(&launch.program);
     command.args(&launch.arguments);
     for (name, value) in &launch.environment {

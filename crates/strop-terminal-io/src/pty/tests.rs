@@ -383,8 +383,11 @@ fn unrepresentable_launches_are_refused_before_spawning() {
     );
     let mut nul = sh("true");
     nul.directory = PathBuf::from(OsString::from_vec(b"/tmp\0x".to_vec()));
-    assert!(matches!(
-        spawn(&nul, SIZE, DEFAULT_GRACE, &token),
-        Err(PtyError::Invalid(_))
-    ));
+    // the refusal keeps the source: where the NUL byte is
+    let refused = spawn(&nul, SIZE, DEFAULT_GRACE, &token).err();
+    assert!(
+        matches!(&refused, Some(PtyError::WorkingDirectory(error)) if error.nul_position() == 4),
+        "{refused:?}"
+    );
+    assert!(refused.unwrap().to_string().contains("position: 4"));
 }
