@@ -295,7 +295,7 @@ fn empty_matches_step_over_whole_characters_of_every_width() {
 #[test]
 fn a_literal_straddling_a_chunk_boundary_is_found_from_anywhere_before_it() {
     let filler = "a".repeat(5000);
-    for at in (0..4000).step_by(7).chain(1000..1100) {
+    for at in 0..4990 {
         let mut text = filler.clone();
         text.replace_range(at..at + 3, "xyz");
         let buf = Buffer::from_text(&text);
@@ -317,4 +317,28 @@ fn a_literal_needle_that_fits_exactly_at_the_end_is_found() {
     assert_eq!(literal_from(&buf, 0, b"c"), Some((2, 3)));
     assert_eq!(literal_from(&buf, 3, b""), None);
     assert_eq!(literal_from(&buf, 99, b"c"), None);
+}
+
+#[test]
+fn empty_matches_far_into_a_long_text_keep_their_character_starts() {
+    // past the first chunk the byte under the match is read relative to its own chunk
+    let text = "\u{e9}".repeat(3000);
+    let buf = Buffer::from_text(&text);
+    let found = hits(&buf, "x*");
+    assert_eq!(found.len(), 3000);
+    assert!(found
+        .iter()
+        .enumerate()
+        .all(|(n, &(s, e))| s == 2 * n && e == s));
+}
+
+#[test]
+fn a_two_byte_literal_straddling_a_chunk_boundary_is_found() {
+    let filler = "a".repeat(5000);
+    for at in 0..4990 {
+        let mut text = filler.clone();
+        text.replace_range(at..at + 2, "xy");
+        let buf = Buffer::from_text(&text);
+        assert_eq!(literal_from(&buf, 0, b"xy"), Some((at, at + 2)), "{at}");
+    }
 }
