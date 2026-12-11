@@ -30,13 +30,10 @@ fn clipboard_paste_inserts_read_result() {
     let mut e = Editor::new(Buffer::from_text("ab\n"));
     let ticket = clipboard_ticket(&mut e);
     e.clipboard.pending = Some((PUT, ticket.clone()));
-    e.clipboard
-        .tx
-        .send(Completion {
-            ticket,
-            outcome: Outcome::Success("XY".into()),
-        })
-        .unwrap();
+    e.clipboard.tx.deliver(Completion {
+        ticket,
+        outcome: Outcome::Success("XY".into()),
+    });
     e.drain_clipboard();
     assert_eq!(e.buf().text().to_string(), "aXYb\n");
 }
@@ -46,13 +43,10 @@ fn clipboard_paste_reports_missing_provider() {
     let mut e = Editor::new(Buffer::from_text("ab\n"));
     let ticket = clipboard_ticket(&mut e);
     e.clipboard.pending = Some((PUT, ticket.clone()));
-    e.clipboard
-        .tx
-        .send(Completion {
-            ticket,
-            outcome: Outcome::failed(FailureKind::Unavailable, "no clipboard provider succeeded"),
-        })
-        .unwrap();
+    e.clipboard.tx.deliver(Completion {
+        ticket,
+        outcome: Outcome::failed(FailureKind::Unavailable, "no clipboard provider succeeded"),
+    });
     e.drain_clipboard();
     assert!(e.message.contains("clipboard"));
     assert_eq!(e.buf().text().to_string(), "ab\n");
@@ -66,13 +60,10 @@ fn clipboard_stale_ticket_never_pastes_into_newer_request() {
     // a newer request superseded it before the stale result landed
     let fresh = clipboard_ticket(&mut e);
     e.clipboard.pending = Some((PUT, fresh));
-    e.clipboard
-        .tx
-        .send(Completion {
-            ticket: stale,
-            outcome: Outcome::Success("POISON".into()),
-        })
-        .unwrap();
+    e.clipboard.tx.deliver(Completion {
+        ticket: stale,
+        outcome: Outcome::Success("POISON".into()),
+    });
     e.drain_clipboard();
     assert_eq!(
         e.buf().text().to_string(),
@@ -84,7 +75,11 @@ fn clipboard_stale_ticket_never_pastes_into_newer_request() {
 
 fn clipboard_ticket(e: &mut Editor) -> strop_core::worker::Ticket<crate::editor::ClipboardKey> {
     strop_core::worker::Ticket {
-        request: e.scheduler.ids.allocate().unwrap(),
+        request: e
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id,
         key: crate::editor::ClipboardKey {
             document: e.current(),
         },

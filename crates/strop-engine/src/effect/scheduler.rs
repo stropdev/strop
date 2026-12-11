@@ -175,7 +175,9 @@ impl<X: Send + 'static> Scheduler<X> {
                 Launched::default()
             }
             Job::Engine(job) => {
-                job.start(None);
+                if let Some(handle) = job.start(None) {
+                    self.handles.insert(ticket.id, handle);
+                }
                 Launched::default()
             }
             Job::Fs(fs) => {

@@ -13,7 +13,7 @@ mod put;
 mod store;
 
 use strop_core::id::DisplayColumn;
-use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket};
+use strop_core::worker::{self, Completion, Outcome, Ticket};
 
 use super::{trace, Editor};
 use clipboard::field_text;
@@ -306,13 +306,17 @@ impl Editor {
         if self.clipboard.pending.is_some() {
             return; // one read in flight
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let ticket = Ticket {
             request,
             key: ClipboardKey {
@@ -324,32 +328,38 @@ impl Editor {
             serde_json::json!({"service":"clipboard","request":request.get(),
                 "document":{"slot":self.current().index(),"generation":self.current().generation()}})
         });
-        match self.tape.request("clipboard.read", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_clipboard(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
         let source = self.clipboard.source.clone();
         let tx = self.clipboard.tx.clone();
-        let handle = worker::spawn(
-            "strop-clipboard",
-            move |outcome| {
-                let _ = tx.send(Completion { ticket, outcome });
-            },
-            move |_| source.read(),
-        );
-        self.scheduler.handles.insert(request, handle);
+        let key = ticket.key.clone();
+        let job = crate::effect::EngineJob::spawning("clipboard.read", &key, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                });
+                return None;
+            }
+            Some(worker::spawn(
+                "strop-clipboard",
+                move |outcome| {
+                    tx.deliver(Completion { ticket, outcome });
+                },
+                move |_| source.read(),
+            ))
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// One owned clipboard-read result.
     pub(crate) fn handle_clipboard(&mut self, result: ClipboardResult) {
         trace::services::clipboard(&result);
+        if !self.end_engine_ticket(result.ticket.request, &result.outcome) {
+            return;
+        }
         let Some((destination, ticket)) = self.clipboard.pending.as_ref() else {
             return;
         };
