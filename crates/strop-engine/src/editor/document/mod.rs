@@ -420,6 +420,12 @@ impl Editor {
         self.docs.get(id).expect("stale document id")
     }
 
+    /// The text of a document the engine keeps live, for the transaction
+    /// that holds a step on it (same invariant as [`Editor::doc`]).
+    pub(super) fn doc_text(&mut self, id: strop_core::id::DocumentId) -> &mut strop_core::Buffer {
+        self.docs.get_mut(id).expect("stale document id").text_mut()
+    }
+
     /// Readonly document lookup (0056 AR02): None for a stale id —
     /// the frontend's tolerated form of a closed document.
     pub fn document(&self, id: strop_core::id::DocumentId) -> Option<&Document> {
