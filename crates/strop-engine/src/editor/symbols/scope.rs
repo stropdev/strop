@@ -23,7 +23,7 @@ use super::store::Producer;
 /// The breadcrumb's slot is never wider than this.
 pub const SCOPE_CAP: usize = 40;
 /// One segment (a symbol's name) is cut to this many cells.
-pub const SEGMENT_CAP: usize = 32;
+pub use strop_paint::SEGMENT_CAP;
 /// ` › ` between two segments.
 pub(crate) const SEPARATOR_CELLS: usize = 3;
 /// A chain deeper than this shows nothing.

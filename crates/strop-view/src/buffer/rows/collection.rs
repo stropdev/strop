@@ -9,7 +9,7 @@ use super::*;
 #[derive(Default)]
 pub(super) struct CollectionProjection {
     /// Per visible row: the collection row info, `None` off a collection.
-    pub(super) rows: Vec<Option<crate::editor::CollectionRowInfo>>,
+    pub(super) rows: Vec<Option<strop_paint::rows::collection::CollectionRowInfo>>,
     /// Per visible row: source syntax spans in view bytes.
     pub(super) spans: Vec<Option<Vec<strop_syntax::Span>>>,
     /// Per visible row: source query hits in view bytes.
@@ -20,7 +20,7 @@ impl CollectionProjection {
     pub(super) fn gather(editor: &Editor, view: &PaneView, count: usize, width: usize) -> Self {
         // Aggregate each visible source window once. Per-row requests used to
         // supersede one another, leaving mixed-language collections uncolored.
-        let rows: Vec<Option<crate::editor::CollectionRowInfo>> = (0..count)
+        let rows: Vec<Option<strop_paint::rows::collection::CollectionRowInfo>> = (0..count)
             .map(|row| editor.collection_row_info(view.doc, view.view_top.saturating_add(row)))
             .collect();
         let mut windows: Vec<(DocumentId, usize, usize)> = Vec::new();
@@ -110,14 +110,14 @@ pub(super) fn painted(
     editor: &Editor,
     t: &Tokens,
     view: &PaneView,
-    info: &crate::editor::CollectionRowInfo,
+    info: &strop_paint::rows::collection::CollectionRowInfo,
     line: usize,
     text: ropey::RopeSlice<'_>,
     sign: crate::block::gutter::Mark,
     (gutter_cells, text_cells): (usize, usize),
 ) -> crate::block::Painted<'static> {
     use crate::block::{self, gutter, heading, Painted};
-    use crate::editor::CollectionRow;
+    use strop_paint::rows::collection::CollectionRow;
     let cursor = view.overlays && editor.doc(view.doc).buf().line_of(view.cursor) == line;
     let mut painted = match info.kind {
         CollectionRow::Title => {

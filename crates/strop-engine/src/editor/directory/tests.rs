@@ -102,7 +102,7 @@ fn local_reload_preserves_identity_readonly_and_adopts_the_observed_save_baselin
     let (root, mut editor) = fixture();
     let path = root.path().join("other.txt");
     let source = editor.open_fixture(&path).unwrap();
-    editor.buf_mut().readonly = true;
+    editor.fixture_readonly(true);
     std::fs::write(&path, "changed\n").unwrap();
     std::fs::File::options()
         .write(true)

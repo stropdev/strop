@@ -356,26 +356,59 @@ impl Editor {
         }
     }
 
-    pub(crate) fn cur_mut(&mut self) -> super::transact::DocumentEdit<'_> {
-        self.doc_mut(self.current())
-    }
-
     pub fn buf(&self) -> &Buffer {
         &self.cur().buf
     }
 
-    /// The transaction gateway for the current document (0056 AR02):
-    /// engine-internal — the frontend never mutates documents directly;
-    /// tests use [`Editor::fixture_buf_mut`].
-    pub(crate) fn buf_mut(&mut self) -> super::transact::BufferEdit<'_> {
-        super::transact::BufferEdit::new(self.cur_mut())
+    /// Fixture hooks (tests only): the current buffer's binding and flags.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_path(&mut self, path: Option<std::path::PathBuf>) {
+        let current = self.current();
+        if let Some(document) = self.docs.get_mut(current) {
+            *document.meta().path_mut() = path;
+        }
     }
 
-    /// Fixture hook (tests only): the same transaction gateway the
-    /// engine uses, so fixture edits keep the sync-on-drop semantics.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_buf_mut(&mut self) -> super::transact::BufferEdit<'_> {
-        self.buf_mut()
+    pub fn fixture_name(&mut self, name: Option<String>) {
+        let current = self.current();
+        if let Some(document) = self.docs.get_mut(current) {
+            document.meta().set_name(name);
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_readonly(&mut self, readonly: bool) {
+        let current = self.current();
+        if let Some(document) = self.docs.get_mut(current) {
+            document.meta().set_readonly_flag(readonly);
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_dirty(&mut self) {
+        self.mark_dirty();
+    }
+
+    /// Fixture hook (tests only): text inserted as a batch that leaves the
+    /// active cursors where they were.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn fixture_insert(&mut self, at: usize, text: &str) {
+        let document = self.current();
+        let base = self.buf().revision();
+        let before = self.sels().clone();
+        let change = super::transact::ChangeSet {
+            edits: vec![strop_core::Replacement::new(
+                strop_core::Range::charwise(at, at),
+                text,
+            )],
+            undo_open: false,
+        };
+        assert!(
+            self.apply(document, base, change).is_ok(),
+            "a fixture edit is admitted"
+        );
+        *self.sels_mut() = before;
     }
 
     /// One document by id, for ids the engine itself hands out and keeps

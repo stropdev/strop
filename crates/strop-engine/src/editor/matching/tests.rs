@@ -13,7 +13,7 @@ fn scan(text: &str, caret: usize, insert: bool) -> Option<(usize, usize)> {
 
 fn rust_editor(text: &str) -> Editor {
     let mut e = Editor::new(Buffer::from_text(text));
-    e.buf_mut().path = Some(PathBuf::from("x.rs"));
+    e.fixture_path(Some(PathBuf::from("x.rs")));
     e
 }
 
@@ -150,7 +150,7 @@ fn escaped_quotes_do_not_end_a_balanced_string() {
 #[test]
 fn cpp_angle_brackets_paint_nothing_and_own_no_job() {
     let mut e = Editor::new(Buffer::from_text("std::vector<int> v;\n"));
-    e.buf_mut().path = Some(PathBuf::from("x.cpp"));
+    e.fixture_path(Some(PathBuf::from("x.cpp")));
     let lt = 12;
     assert_eq!(settled(&mut e, lt, false), [None, None]);
     assert!(

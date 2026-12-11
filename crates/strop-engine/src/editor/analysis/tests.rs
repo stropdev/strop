@@ -12,7 +12,7 @@ use strop_syntax::Span;
 #[test]
 fn an_edit_serves_edit_mapped_spans_instead_of_blanking() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\nfn other() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let warm = e.analysis_fixture().spans.clone();
     assert!(!warm.is_empty(), "the rust grammar analyzes this source");
@@ -49,7 +49,7 @@ fn a_scrolled_viewport_serves_the_covered_overlap() {
     let mut e = Editor::new(Buffer::from_text(
         "fn one() {}\nfn two() {}\nfn three() {}\n",
     ));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let warm = e.analysis_fixture_width(80).spans.clone();
     let len = e.buf().len_bytes();
@@ -75,7 +75,7 @@ fn a_scrolled_viewport_serves_the_covered_overlap() {
 #[test]
 fn a_failed_window_loses_its_provisional_coverage() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     e.analysis_fixture();
     e.feed_text("i <esc>");
@@ -132,7 +132,7 @@ fn complete_pending(e: &mut Editor, target: &AnalysisTarget, outcome: Outcome<Fr
 #[test]
 fn a_failed_analysis_is_remembered_not_requested_every_frame() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let len = e.buf().len_bytes();
     let _ = e.document_analysis(doc, 0, len, 0, 80);
@@ -191,7 +191,7 @@ fn a_typed_shebang_takes_effect_at_write() {
 #[test]
 fn the_interim_frame_never_serves_another_languages_spans() {
     let mut e = Editor::new(Buffer::from_text("fn one() {}\nfn two() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     assert!(!e.analysis_fixture_width(80).spans.is_empty());
     let len = e.buf().len_bytes();
@@ -199,7 +199,7 @@ fn the_interim_frame_never_serves_another_languages_spans() {
     assert!(e
         .document_analysis_cached(doc, line1, len, 0, 100)
         .is_some_and(|frame| !frame.spans.is_empty()));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.py"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.py")));
     assert!(e
         .document_analysis_cached(doc, line1, len, 0, 100)
         .is_none_or(|frame| frame.spans.is_empty()));
@@ -214,7 +214,7 @@ mod interleaving;
 #[test]
 fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let len = e.buf().len_bytes();
     let target = AnalysisTarget::Document(doc);
@@ -241,7 +241,7 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
 fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
     use strop_trace::replay::{Node, Tape};
     let mut e = Editor::new(Buffer::from_text("fn main() { (a) }\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "analysis.start" => Ok(serde_json::json!({"Ok": null})),
         _ => Ok(serde_json::Value::Null),
@@ -286,7 +286,7 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
 #[test]
 fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
     let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-    e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
     let doc = e.current();
     let _ = e.analysis_fixture();
     // the new `(` is the caret's delimiter only in the edited text
@@ -344,7 +344,7 @@ mod engine_tickets {
 
     fn rust(text: &str) -> Editor {
         let mut e = Editor::new(Buffer::from_text(text));
-        e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+        e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
         e
     }
 

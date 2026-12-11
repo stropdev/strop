@@ -12,6 +12,8 @@ mod cmdline;
 mod echo;
 mod focus;
 mod keycards;
+mod marks;
+mod overlays;
 mod panes;
 mod picker;
 mod status;
@@ -36,6 +38,7 @@ pub fn view(editor: &Editor) -> View<'_> {
         which_key: which_key(editor),
         completion: completion_view(editor),
         has_panes: !editor.panes().is_empty(),
+        now: editor.tape().now().unix_seconds,
         picker: picker::picker_view(editor),
         panes: panes::panes(editor),
     }

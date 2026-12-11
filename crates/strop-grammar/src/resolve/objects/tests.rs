@@ -124,6 +124,40 @@ fn objects_from_every_offset_match_the_golden_table() {
     assert_eq!(out, golden);
 }
 
+const ENDS: &str = "alpha beta\ngamma  \n\n  delta\nx y z";
+
+/// Word objects around line ends, blank lines and the buffer's end, with
+/// counts and Visual extensions in both directions (`UPDATE_GOLDEN=1`
+/// rewrites `golden_ends.txt`).
+#[test]
+fn word_objects_at_line_ends_match_the_golden_table() {
+    let mut out = String::new();
+    for keys in [
+        "yiw", "yaw", "yiW", "yaW", "y2iw", "y2aw", "y3aw", "y3iw", "y4aw", "y2aW", "y3iW", "y5aw",
+    ] {
+        out.push_str(&format!("ENDS|{keys}|{}\n", covers(ENDS, keys)));
+    }
+    for anchor in [0usize, 8, 14, 20, 27, 30] {
+        for keys in ["iw", "aw", "iW", "aW", "2iw", "2aw", "3aw"] {
+            out.push_str(&format!(
+                "ENDS@{anchor}|v{keys}|{}\n",
+                extends(ENDS, anchor, keys)
+            ));
+        }
+    }
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/src/resolve/objects/golden_ends.txt"
+            ),
+            &out,
+        )
+        .unwrap();
+    }
+    assert_eq!(out, include_str!("golden_ends.txt"));
+}
+
 /// Vim 9.1 and Neovim: with the cursor on the closing quote of the first pair,
 /// `yi"` takes that pair's contents (stropdev/strop#676).
 #[test]

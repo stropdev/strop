@@ -4,7 +4,7 @@ use super::*;
 fn cursor_line_shows_eol_diagnostic() {
     let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
     let rel = "strop-eol-diag-test.rs";
-    e.fixture_buf_mut().path = Some(rel.into());
+    e.fixture_path(Some(rel.into()));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {
@@ -27,7 +27,7 @@ fn cursor_line_shows_eol_diagnostic() {
 #[test]
 fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
-    e.fixture_buf_mut().path = Some("strop-quiet-diag-test.rs".into());
+    e.fixture_path(Some("strop-quiet-diag-test.rs".into()));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {
@@ -46,7 +46,7 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
     let buffer = terminal.backend().buffer();
 
-    let error = crate::tokens().severity(strop_lsp::Severity::Error);
+    let error = crate::tokens().severity(strop_paint::rows::diagnostics::DiagnosticSeverity::Error);
     assert_eq!(buffer[(0, 0)].symbol(), "●", "diagnostic gutter sign");
     assert_eq!(buffer[(0, 0)].fg, error);
     let note = (0..60)

@@ -22,7 +22,7 @@ const TWO_COLUMNS_AT: usize = 10;
 const DESC_CAP: usize = 48;
 /// A card too wide for its columns shortens descriptions to a label's
 /// width (`keymap::LABEL_CELLS`) before it gives up a column.
-const NARROW_CAP: usize = crate::keymap::LABEL_CELLS;
+const NARROW_CAP: usize = strop_paint::LABEL_CELLS;
 /// Empty rows between the card and the echo row / statusline: both are
 /// on the surface plane and would read as one block if they touched.
 const MARGIN: u16 = 1;

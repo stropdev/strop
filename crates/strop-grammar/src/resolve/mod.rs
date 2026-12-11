@@ -567,3 +567,6 @@ mod motions_golden;
 
 #[cfg(test)]
 mod block_pins;
+
+#[cfg(test)]
+mod survivors;

@@ -55,7 +55,7 @@ pub fn display_path(path: &Path) -> String {
                     if value.is_control()
                         || matches!(value, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') =>
                 {
-                    out.push_str(&format!("\\u{{{:X}}}", value as u32));
+                    out.push_str(&format!("\\u{{{:X}}}", u32::from(value)));
                 }
                 value => out.push(value),
             }
@@ -108,7 +108,8 @@ impl Permissions {
         }
     }
     pub const fn from_mode(mode: u32) -> Self {
-        Self((mode & 0o7777) as u16)
+        let [low, high, _, _] = (mode & 0o7777).to_le_bytes();
+        Self(u16::from_le_bytes([low, high]))
     }
     pub const fn bits(self) -> u16 {
         self.0

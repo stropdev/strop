@@ -11,7 +11,7 @@ use super::*;
 use imbl::{OrdMap, Vector};
 use std::sync::Arc;
 use strop_workspace::{DirectorySnapshot, Observation};
-pub(crate) const ROW_LIMIT: usize = strop_fs::batch::STEP_LIMIT;
+pub(crate) const ROW_LIMIT: usize = strop_fs_io::batch::STEP_LIMIT;
 const TEXT_LIMIT: usize = 1024 * 1024;
 pub(crate) const OVER_LIMIT: &str = "more than 512 entries; :filter first to edit names";
 

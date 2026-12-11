@@ -32,7 +32,7 @@ pub struct VerifyKey {
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PreparedFilesystem {
-    pub batch: strop_fs::batch::PreparedBatch,
+    pub batch: strop_fs_io::batch::PreparedBatch,
     pub draft_targets: Vec<(u64, ResourceLocation)>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -44,7 +44,7 @@ pub enum FsEvent {
 
 pub(crate) struct Proposal {
     ticket: Ticket<FsKey>,
-    batch: strop_fs::batch::PreparedBatch,
+    batch: strop_fs_io::batch::PreparedBatch,
     report: DocumentId,
     view_revision: BufferRevision,
 }
@@ -59,7 +59,7 @@ pub(crate) struct WillRenameStage {
 }
 pub(crate) struct Attempt {
     ticket: Ticket<FsKey>,
-    batch: strop_fs::batch::PreparedBatch,
+    batch: strop_fs_io::batch::PreparedBatch,
     report: DocumentId,
     receipts: Vec<StepReceipt>,
     /// Original publication evidence survives later verification observations.
@@ -71,7 +71,7 @@ pub(crate) struct Attempt {
 pub(crate) struct FsState {
     /// The local filesystem, in process.
     local: super::namespace::LocalFs,
-    environment: strop_fs::Environment,
+    environment: strop_fs_io::Environment,
     preparing: Option<Ticket<FsKey>>,
     pending: Option<Proposal>,
     will_rename: Option<WillRenameStage>,
@@ -84,7 +84,7 @@ impl Default for FsState {
     fn default() -> Self {
         Self {
             local: super::namespace::LocalFs::default(),
-            environment: strop_fs::Environment::capture(),
+            environment: strop_fs_io::Environment::capture(),
             preparing: None,
             pending: None,
             will_rename: None,

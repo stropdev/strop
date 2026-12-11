@@ -48,11 +48,11 @@ impl Policy {
         let mut ranges = Vec::new();
         match self {
             Self::RustLine => {
-                let marker = rope.byte(node.start_byte() + 2);
+                let marker = rope.byte(node.start_byte().saturating_add(2));
                 let same_kind = |other: Node<'_>| {
                     other.kind() == "line_comment"
                         && other.child_by_field_name("doc").is_some()
-                        && rope.byte(other.start_byte() + 2) == marker
+                        && rope.byte(other.start_byte().saturating_add(2)) == marker
                 };
                 let mut first = node;
                 while let Some(previous) = first.prev_named_sibling() {
@@ -60,7 +60,8 @@ impl Policy {
                         return Err(HighlightError::Cancelled);
                     }
                     if !same_kind(previous)
-                        || previous.start_position().row + 1 != first.start_position().row
+                        || previous.start_position().row.saturating_add(1)
+                            != first.start_position().row
                         || !whitespace_between(rope, previous.end_byte(), first.start_byte())
                     {
                         break;
@@ -72,21 +73,21 @@ impl Policy {
                     if cancelled() {
                         return Err(HighlightError::Cancelled);
                     }
-                    let mut start = current.start_byte() + 3;
+                    let mut start = current.start_byte().saturating_add(3);
                     let mut end = current.end_byte();
                     if start < end && rope.byte(start) == b' ' {
-                        start += 1;
+                        start = start.saturating_add(1);
                     }
                     // Some grammar versions include the newline in the doc node,
                     // others leave it between comments. Keep exactly one newline:
                     // a node that already ends with one must not swallow the
                     // next (blank) line's.
-                    if rope.byte(end - 1) != b'\n' {
+                    if rope.byte(end.saturating_sub(1)) != b'\n' {
                         if end < rope.len_bytes() && rope.byte(end) == b'\r' {
-                            end += 1;
+                            end = end.saturating_add(1);
                         }
                         if end < rope.len_bytes() && rope.byte(end) == b'\n' {
-                            end += 1;
+                            end = end.saturating_add(1);
                         }
                     }
                     push(rope, start, end, &mut ranges);
@@ -94,7 +95,8 @@ impl Policy {
                         break;
                     };
                     if !same_kind(next)
-                        || current.start_position().row + 1 != next.start_position().row
+                        || current.start_position().row.saturating_add(1)
+                            != next.start_position().row
                         || !whitespace_between(rope, current.end_byte(), next.start_byte())
                     {
                         break;
@@ -110,21 +112,24 @@ impl Policy {
             Self::Block | Self::GoBlock => {
                 if self == Self::GoBlock
                     && !node.next_named_sibling().is_some_and(|next| {
-                        next.start_position().row <= node.end_position().row + 1
+                        next.start_position().row <= node.end_position().row.saturating_add(1)
                     })
                 {
                     return Ok(ranges);
                 }
-                let mut start = node.start_byte() + 2;
+                let mut start = node.start_byte().saturating_add(2);
                 let mut end = node.end_byte();
-                if end >= start + 2 && rope.byte(end - 2) == b'*' && rope.byte(end - 1) == b'/' {
-                    end -= 2;
+                if end >= start.saturating_add(2)
+                    && rope.byte(end.saturating_sub(2)) == b'*'
+                    && rope.byte(end.saturating_sub(1)) == b'/'
+                {
+                    end = end.saturating_sub(2);
                 }
                 if start < end && matches!(rope.byte(start), b'*' | b'!') {
-                    start += 1;
+                    start = start.saturating_add(1);
                 }
                 if start < end && rope.byte(start) == b' ' {
-                    start += 1;
+                    start = start.saturating_add(1);
                 }
                 let mut offset = start;
                 for (index, line) in rope.byte_slice(start..end).lines().enumerate() {
@@ -138,14 +143,19 @@ impl Policy {
                             .take_while(|byte| matches!(byte, b' ' | b'\t'))
                             .count();
                         if padding < line.len_bytes() && line.byte(padding) == b'*' {
-                            skip = padding + 1;
+                            skip = padding.saturating_add(1);
                             if skip < line.len_bytes() && line.byte(skip) == b' ' {
-                                skip += 1;
+                                skip = skip.saturating_add(1);
                             }
                         }
                     }
-                    push(rope, offset + skip, offset + line.len_bytes(), &mut ranges);
-                    offset += line.len_bytes();
+                    push(
+                        rope,
+                        offset.saturating_add(skip),
+                        offset.saturating_add(line.len_bytes()),
+                        &mut ranges,
+                    );
+                    offset = offset.saturating_add(line.len_bytes());
                 }
                 seen.push(Group {
                     pattern,
@@ -170,7 +180,7 @@ impl Policy {
                     ]
                     .iter()
                     .any(|allowed| prefix == *allowed)
-                    || close.end_byte() - close.start_byte() != 3
+                    || close.end_byte().saturating_sub(close.start_byte()) != 3
                 {
                     return Ok(ranges);
                 }
@@ -208,11 +218,11 @@ impl Policy {
                     };
                     push(
                         rope,
-                        offset + padding,
-                        offset + line.len_bytes(),
+                        offset.saturating_add(padding),
+                        offset.saturating_add(line.len_bytes()),
                         &mut ranges,
                     );
-                    offset += line.len_bytes();
+                    offset = offset.saturating_add(line.len_bytes());
                 }
                 seen.push(Group {
                     pattern,
@@ -239,7 +249,7 @@ fn push(rope: &Rope, start: usize, end: usize, ranges: &mut Vec<Range>) {
         let row = rope.byte_to_line(byte);
         Point {
             row,
-            column: byte - rope.line_to_byte(row),
+            column: byte.saturating_sub(rope.line_to_byte(row)),
         }
     };
     ranges.push(Range {

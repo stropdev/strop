@@ -6,7 +6,7 @@ use strop_core::Buffer;
 
 fn syntax_editor() -> Editor {
     let mut e = Editor::new(Buffer::from_text("fn demo() {\n    let x = 1;\n}\n"));
-    e.buf_mut().path = Some(std::path::PathBuf::from("audit.rs"));
+    e.fixture_path(Some(std::path::PathBuf::from("audit.rs")));
     e
 }
 
@@ -69,7 +69,11 @@ fn review_clipboard_reply_preserves_destination() {
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let ticket = strop_core::worker::Ticket {
-        request: e.scheduler.ids.allocate().unwrap(),
+        request: e
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id,
         key: ClipboardKey { document: first },
     };
     e.clipboard.pending = Some((PUT, ticket.clone()));

@@ -4,7 +4,7 @@ pub(super) fn fixture() -> (tempfile::TempDir, Editor) {
         .tempdir_in(std::fs::canonicalize(std::env::temp_dir()).unwrap())
         .unwrap();
     let mut editor = Editor::new_in(strop_core::Buffer::from_text(""), root.path().to_owned());
-    editor.filesystem.environment = strop_fs::Environment {
+    editor.filesystem.environment = strop_fs_io::Environment {
         home: Some(root.path().join("home")),
         data_home: Some(root.path().join("data")),
     };

@@ -229,6 +229,12 @@ struct DeliveryWait<'a> {
 }
 impl Drop for DeliveryWait<'_> {
     fn drop(&mut self) {
+        // Ending a wait is progress. Without the tick, the watchdog's clock
+        // still reads from before the wait, so it can fire in the gap between
+        // the wait ending and the terminal message, and cancel a request that
+        // has just finished. The tick comes first: a watchdog that sees the
+        // count at zero then sees the tick too.
+        self.progress.advance();
         self.progress
             .delivery_waiting
             .fetch_sub(1, Ordering::AcqRel);
@@ -409,6 +415,20 @@ mod tests {
             payload: Payload::File(std::path::PathBuf::from(name)),
             facts: Default::default(),
         }
+    }
+
+    #[test]
+    fn ending_a_delivery_wait_counts_as_progress() {
+        let progress = BatchProgress::default();
+        let wait = progress.wait_for_delivery();
+        let during = progress.get();
+        drop(wait);
+        assert!(!progress.delivery_waiting());
+        assert_ne!(
+            progress.get(),
+            during,
+            "the watchdog would read the wait's end as a stall"
+        );
     }
 
     #[test]
