@@ -106,6 +106,8 @@ pub struct Session {
     input: Option<EventReceiver>,
     delivery: Delivery,
     pub(crate) painter: Painter,
+    /// The facts of the last frame drawn, from its `View`.
+    facts: crate::frame_capture::FrameFacts,
     window: Window,
     redraw: bool,
     painted_animation: bool,
@@ -146,6 +148,7 @@ impl Session {
             input,
             delivery: d,
             painter: Painter::new(),
+            facts: Default::default(),
             window: Window {
                 start: Instant::now(),
                 processed: 0,
@@ -360,7 +363,19 @@ impl Session {
         frame: &mut ratatui::Frame,
         record: bool,
     ) -> io::Result<Option<(u16, u16)>> {
-        crate::frame_capture::observe_frame(&mut self.editor, &mut self.painter, frame, record)
+        crate::frame_capture::observe_frame_facts(
+            &mut self.editor,
+            &mut self.painter,
+            frame,
+            record,
+            &mut self.facts,
+        )
+    }
+
+    /// The last drawn frame's facts: whether text goes to a field, and the
+    /// driven pane's document and revision.
+    pub(crate) fn frame_facts(&self) -> crate::frame_capture::FrameFacts {
+        self.facts
     }
 
     /// Record the end once, let every accepted write finish, cancel the rest,
