@@ -189,3 +189,21 @@ pub(super) fn run_family_stream_skewed(
     let mut e = Editor::new(Buffer::from_text(TEXTS[(seed % 3) as usize]));
     run(&mut e, &mut skew).err()
 }
+
+/// The replay leg can fail: the journal of a two-replacement batch (landed right to left)
+/// rebuilds the text after, and the same journal skewed by a byte, or missing an entry,
+/// does not. This runs on a journal written by hand because the settle consumes the real one
+/// before a key script ends (replay on real journals waits for the journal in `Committed`).
+#[test]
+fn the_journal_replay_catches_a_skewed_journal() {
+    let before = "alpha beta gamma";
+    let landed: Vec<Entry> = vec![(11, 16, "G".into()), (0, 5, "A".into())];
+    assert_eq!(replay(before, &landed).as_deref(), Ok("A beta G"));
+    let mut shifted = landed.clone();
+    shifted[1].1 += 1;
+    assert_ne!(replay(before, &shifted).as_deref(), Ok("A beta G"));
+    let dropped = &landed[..1];
+    assert_ne!(replay(before, dropped).as_deref(), Ok("A beta G"));
+    // an entry past the end is refused, not clamped
+    assert!(replay(before, &[(0, 99, String::new())]).is_err());
+}
