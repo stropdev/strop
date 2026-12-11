@@ -68,7 +68,6 @@ pub fn io(event: &crate::editor::io::IoEvent) {
         IoEvent::Save(value) => completion("io", "save", value),
         IoEvent::NotifyReload(value) => completion("io", "notify-reload", value),
         IoEvent::Native(value) => completion("io", "native", value),
-        IoEvent::Review(value) => completion("search", "review", value),
         IoEvent::DirectoryFilter(value) => completion("directory", "filter", value),
         IoEvent::Filesystem(event) => {
             use crate::editor::filesystem::FsEvent;
@@ -93,6 +92,17 @@ pub fn io(event: &crate::editor::io::IoEvent) {
             request,
             outcome: value,
         } => json!({"service":"io","result":"session","request":request,"outcome":outcome(value)}),
+    });
+}
+
+pub fn review(
+    value: &strop_core::worker::Completion<
+        crate::editor::changes::review::prepare::PreparationKey,
+        crate::editor::changes::review::prepare::PreparedReview,
+    >,
+) {
+    record_with(EventKind::JobFinished, || {
+        completion("search", "review", value)
     });
 }
 
