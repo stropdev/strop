@@ -155,7 +155,7 @@ impl Editor {
         let wake = self.app_tx.clone();
         let notify = move || {
             if let Some(wake) = &wake {
-                let _ = wake.send(Completion::Notify);
+                strop_core::shutdown::send_or_shutdown(wake, Completion::Notify);
             }
         };
         let spawned = std::thread::Builder::new()

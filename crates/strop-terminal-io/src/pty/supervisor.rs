@@ -243,6 +243,7 @@ impl Drop for Running {
         if self.reaped {
             return;
         }
+        // Drop of an abandoned child: the group may already be gone, and nobody can be told
         let _ = self.signal_group(libc::SIGTERM);
         sleep_grace(self.grace);
         let _ = self.signal_group(libc::SIGKILL);

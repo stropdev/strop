@@ -82,15 +82,13 @@ impl Editor {
     /// The command line's path listing lands (local-channel fixture).
     pub fn wait_path_completion(&mut self) {
         while self.remote_completion.pending.is_some() {
-            let Some(event) = self
-                .remote_completion
-                .rx
-                .as_ref()
-                .and_then(|rx| rx.recv_timeout(std::time::Duration::from_secs(60)).ok())
+            let Some(delivery) = self
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(60), is_remote_completion)
             else {
                 return;
             };
-            self.handle_remote_completion(event);
+            self.handle_delivery(delivery);
         }
     }
 
@@ -254,8 +252,11 @@ impl Editor {
         for event in events {
             self.handle_lsp_event(event);
         }
-        while let Ok(record) = self.lsp_state.attach.rx.try_recv() {
-            self.handle_lsp_attach(record);
+        while let Some(delivery) = self
+            .scheduler
+            .recv_matching(std::time::Duration::ZERO, is_lsp_attach)
+        {
+            self.handle_delivery(delivery);
         }
     }
 
@@ -620,6 +621,10 @@ fn is_shell(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_shell())
 }
 
+fn is_lsp_attach(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_lsp_attach())
+}
+
 fn is_io(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_io())
 }
@@ -630,6 +635,10 @@ fn is_git(delivery: &super::events::Delivery) -> bool {
 
 fn is_clipboard(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_clipboard())
+}
+
+fn is_remote_completion(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_remote_completion())
 }
 
 fn is_resolution(delivery: &super::events::Delivery) -> bool {

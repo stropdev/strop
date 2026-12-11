@@ -303,6 +303,14 @@ pub struct EventSender {
     owner: OwnerThread,
 }
 
+/// A job's wake to the editor: the receiver is dropped only at shutdown. A full lane
+/// refuses and records the refusal itself (`record_refusal`), so a refused wake is not silent.
+impl<T: Into<Event>> strop_core::shutdown::ShutdownSender<T> for EventSender {
+    fn deliver(&self, event: T) -> bool {
+        self.send(event).is_ok()
+    }
+}
+
 impl EventSender {
     /// Non-blocking admission (the default for every UI-side producer).
     /// A full semantic lane refuses: the producer gets its event back
