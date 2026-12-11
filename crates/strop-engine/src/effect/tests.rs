@@ -225,6 +225,24 @@ fn a_cancel_effect_cancels_the_job_once() {
     drop(work);
 }
 
+/// Ending a ticket drops its cancel handle in the same call: a handler cannot
+/// forget it, and a late answer for a ticket that is gone drops nothing.
+#[test]
+fn settling_a_ticket_drops_its_handle() {
+    let mut scheduler: Scheduler = Scheduler::new(std::sync::Arc::new(Idle));
+    let ticket = scheduler
+        .table
+        .issue(&mut scheduler.ids, Scope::Session, Class::Read)
+        .unwrap();
+    let work = prepare(|_: Outcome<u8>| {});
+    scheduler.handles.insert(ticket.id, work.cancel_handle());
+    assert!(scheduler.settle(ticket.id, &success(), |_| true).is_some());
+    assert!(scheduler.handles.is_empty());
+    assert!(scheduler.table.is_empty());
+    assert!(scheduler.settle(ticket.id, &success(), |_| true).is_none());
+    drop(work);
+}
+
 /// `Tickets.tla` `EndKind`: a `Cancelled` outcome ends even a `Write` as cancelled (the job
 /// stopped before it did the write), and an outcome for a ticket not in the table is dropped.
 #[test]

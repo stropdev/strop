@@ -298,7 +298,6 @@ impl Editor {
             trace::services::rejected("git", "discovery superseded");
             return;
         }
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         match completion.outcome {
             Outcome::Success(context) => {
@@ -327,7 +326,6 @@ impl Editor {
             trace::services::rejected("git", "hunk request no longer owns the view");
             return;
         }
-        self.scheduler.handles.remove(&completion.ticket.request);
         self.hunk_load = Load::Idle;
         let key = completion.ticket.key;
         // the snapshot applies only to the document that asked, at
@@ -456,7 +454,6 @@ impl Editor {
             trace::services::rejected("git", "mutation superseded");
             return;
         };
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the write already happened (or failed): it is reported while
         // the user is still on the buffer that asked. Its revision and the
@@ -527,7 +524,6 @@ impl Editor {
         self.blame_gutters
             .get_mut(&path)
             .and_then(|g| g.request.take());
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let valid = self.blame_matches_document(&key);
         match completion.outcome {
@@ -577,7 +573,6 @@ impl Editor {
             return;
         }
         self.card_request = None;
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         // the card describes the cursor line of the document that
         // asked, at the revision it asked at
@@ -606,7 +601,6 @@ impl Editor {
         }
         let key = completion.ticket.key;
         self.dive_requests.remove(&doc);
-        self.scheduler.handles.remove(&completion.ticket.request);
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation
