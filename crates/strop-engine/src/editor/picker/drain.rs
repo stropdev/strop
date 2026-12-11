@@ -147,6 +147,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Clipboard(
                 result,
             )) => self.handle_clipboard(result),
+            crate::effect::Delivery::Engine(
+                super::super::events::EngineEvent::RemoteCompletion(event),
+            ) => self.handle_remote_completion(*event),
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Git(job)) => {
                 self.handle_git_job(*job)
             }

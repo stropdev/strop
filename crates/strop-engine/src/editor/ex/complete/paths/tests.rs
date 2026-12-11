@@ -61,14 +61,13 @@ fn ticket_for(e: &Editor, text: &str, query: RemoteCompletionQuery) -> Ticket<Re
 }
 
 fn complete_worker(editor: &mut Editor) {
-    let event = editor
-        .remote_completion
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(crate::editor::test_support::PATIENCE)
+    let delivery = editor
+        .scheduler
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
+            matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_remote_completion())
+        })
         .unwrap();
-    editor.handle_remote_completion(event);
+    editor.handle_delivery(delivery);
 }
 
 #[test]
@@ -425,4 +424,20 @@ fn raw_spaces_refuse_with_a_hint_and_a_mid_line_cursor_completes_before_it() {
         },
     );
     assert_eq!(e.cmdline.text(), ":e ssh://build/log/ x");
+}
+
+#[test]
+fn a_finished_local_completion_leaves_nothing_in_the_ticket_table() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("alpha.txt"), "a\n").unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_owned());
+    editor.feed_text(":e alp<tab>");
+    assert!(
+        !editor.scheduler.table.is_empty(),
+        "the request holds a ticket while it runs"
+    );
+    complete_worker(&mut editor);
+    assert!(editor.scheduler.table.is_empty());
+    assert!(editor.scheduler.handles.is_empty());
+    assert!(editor.remote_completion.ticket().is_none());
 }
