@@ -401,7 +401,9 @@ impl Editor {
             remote: remote_state,
             directories: directory::DirectoryState::default(),
             filesystem: filesystem::FsState::default(),
-            remote_completion: ex::complete::paths::RemoteCompletionState::default(),
+            remote_completion: ex::complete::paths::RemoteCompletionState::new(
+                engine_sender.clone(),
+            ),
             completion: completion::CompletionState::default(),
             snippet: None,
             notify: notify::NotifyState::default(),

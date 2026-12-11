@@ -183,14 +183,13 @@ fn tabnew_with_a_file_opens_it_through_the_open_path() {
     // completion after the name is a path
     std::fs::create_dir(dir.path().join("src")).unwrap();
     e.feed_text(":tabnew sr<tab>");
-    let event = e
-        .remote_completion
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(5))
+    let delivery = e
+        .scheduler
+        .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+            matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_remote_completion())
+        })
         .unwrap();
-    e.handle_remote_completion(event);
+    e.handle_delivery(delivery);
     assert_eq!(e.cmdline.text(), ":tabnew src/");
 }
 
