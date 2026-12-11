@@ -406,7 +406,15 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(300);
-    const WINDOWS: [usize; 3] = [80, 90, 100];
+    // One editor, so one analysis worker, for every seed: an editor per seed starts a real
+    // worker per seed, and the real jobs they run starve the other analysis tests of the
+    // binary on a loaded runner. A seed owns three window widths no earlier seed asked for,
+    // so what earlier seeds answered cannot answer for it.
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
+    let doc = e.current();
+    let len = e.buf().len_bytes();
+    let target = AnalysisTarget::Document(doc);
     for seed in 1..=seeds {
         let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut roll = move |bound: usize| {
@@ -415,19 +423,17 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
             state ^= state << 17;
             (state % bound as u64) as usize
         };
-        let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-        e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
-        let doc = e.current();
-        let len = e.buf().len_bytes();
-        let target = AnalysisTarget::Document(doc);
-        let mut want = WINDOWS[0];
+        let base = 80 + 3 * seed as usize;
+        let windows = [base, base + 1, base + 2];
+        e.view.frame_stamp = None;
+        let mut want = windows[0];
         let answered = |e: &Editor, width: usize| {
             let key = e.analysis_key(doc, 0, len, 0, width).expect("a key");
             e.exact_entry(&key).is_some()
         };
         let prepare = |e: &mut Editor, want: usize| {
-            if e.frame_stamp.is_none() {
-                e.frame_stamp = Some(1);
+            if e.view.frame_stamp.is_none() {
+                e.view.frame_stamp = Some(1);
                 let _ = e.document_analysis(doc, 0, len, 0, want);
             }
         };
@@ -445,15 +451,15 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
             match roll(3) {
                 0 => {
                     // the view moves: the stamp changes, a preparation is owed
-                    want = WINDOWS[roll(WINDOWS.len())];
-                    e.frame_stamp = None;
+                    want = windows[roll(windows.len())];
+                    e.view.frame_stamp = None;
                 }
                 1 => prepare(&mut e, want),
                 _ => land(&mut e, roll(4) == 0),
             }
             let idle = e.analysis.pending.get(&target).is_none();
             assert!(
-                !(idle && !answered(&e, want) && e.frame_stamp.is_some()),
+                !(idle && !answered(&e, want) && e.view.frame_stamp.is_some()),
                 "seed {seed}: NoStrandedWant, window {want} unanswered with the slot idle and no preparation owed"
             );
         }
