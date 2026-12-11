@@ -407,7 +407,7 @@ impl Editor {
             shell_focus: None,
             mru: vec![current],
             changes: changes::ChangeState::default(),
-            review: changes::review::ReviewState::default(),
+            review: changes::review::ReviewState::new(engine_sender.clone()),
             collections: HashMap::new(),
             collection_build: None,
             mode: Mode::Normal,
