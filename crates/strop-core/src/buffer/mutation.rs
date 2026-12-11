@@ -110,15 +110,24 @@ impl Buffer {
     pub fn edit(&mut self) -> UserEdit<'_> {
         UserEdit { buffer: self }
     }
+    /// The journal of the batches applied since it was last taken (tests
+    /// read it in place; production takes it, see `take_changes`).
+    #[cfg(any(test, feature = "test-support"))]
     pub fn changes(&self) -> &[Change] {
         &self.changes
     }
 
-    /// Borrow this live journal entry's inserted bytes from existing history.
+    /// Hand over the journal, leaving it empty. The engine takes it once per
+    /// settled mutation and carries the entries to every reader.
+    pub fn take_changes(&mut self) -> Vec<Change> {
+        std::mem::take(&mut self.changes)
+    }
+
+    /// The bytes one journal entry inserted, borrowed from existing history.
     /// System/history replacement invalidates these references rather than
-    /// retaining a second copy of every edited payload.
-    pub fn change_inserted(&self, index: usize) -> Option<&str> {
-        let change = self.changes.get(index)?;
+    /// retaining a second copy of every edited payload; read them before the
+    /// next replacement.
+    pub fn inserted_text(&self, change: &Change) -> Option<&str> {
         let length = change
             .edit
             .new_end_byte
@@ -129,6 +138,12 @@ impl Buffer {
         self.history
             .inserted_text(change.history?)
             .filter(|text| text.len() == length)
+    }
+
+    /// `inserted_text` of the live entry at `index`.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn change_inserted(&self, index: usize) -> Option<&str> {
+        self.inserted_text(self.changes.get(index)?)
     }
 
     pub(crate) fn adopt_history(&mut self, history: crate::history::History) {
@@ -144,6 +159,7 @@ impl Buffer {
             self.history.committed_position()
         };
     }
+    #[cfg(any(test, feature = "test-support"))]
     pub fn clear_changes(&mut self) {
         self.changes.clear();
     }

@@ -232,7 +232,7 @@ fn too_large(id: &serde_json::Value, tokens: usize) -> Vec<u8> {
 
 pub(super) fn content_length(header: &[u8]) -> io::Result<usize> {
     let header = std::str::from_utf8(header)
-        .map_err(|_| invalid("invalid language-server header encoding"))?;
+        .map_err(|error| invalid_because("invalid language-server header encoding", &error))?;
     let mut length = None;
     for line in header.split("\r\n").filter(|line| !line.is_empty()) {
         let (name, value) = line
@@ -242,9 +242,9 @@ pub(super) fn content_length(header: &[u8]) -> io::Result<usize> {
             if length.is_some() {
                 return Err(invalid("duplicate language-server Content-Length"));
             }
-            let value = value
-                .parse::<usize>()
-                .map_err(|_| invalid("invalid language-server Content-Length"))?;
+            let value = value.parse::<usize>().map_err(|error| {
+                invalid_because("invalid language-server Content-Length", &error)
+            })?;
             if value == 0 {
                 return Err(invalid("LSP frame is empty"));
             }
@@ -253,6 +253,11 @@ pub(super) fn content_length(header: &[u8]) -> io::Result<usize> {
     }
     length.ok_or_else(|| invalid("language-server frame has no Content-Length"))
 }
+/// `invalid` that keeps what the parser said (the byte offset, the integer error).
+fn invalid_because(message: &str, source: &dyn std::fmt::Display) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, format!("{message}: {source}"))
+}
+
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }

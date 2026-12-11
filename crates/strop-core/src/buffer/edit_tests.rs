@@ -448,3 +448,23 @@ fn generated(b: &mut Buffer, range: Range, text: &str) -> Result<(), EditError> 
     b.apply_generated(base, vec![crate::Replacement::new(range, text)])
         .map(|_| ())
 }
+
+#[test]
+fn taking_the_journal_hands_over_each_entry_once() {
+    let mut b = Buffer::from_text("0123456789");
+    assert!(b.take_changes().is_empty(), "nothing edited, nothing taken");
+    b.edit().insert(3, "xy").unwrap();
+    b.edit().delete(range(0, 1)).unwrap();
+    let taken = b.take_changes();
+    assert_eq!(taken.len(), 2);
+    assert_eq!(taken[0].extent(), (3, 3, 5));
+    assert_eq!(taken[0].origin, ChangeOrigin::User);
+    assert_eq!(taken[1].extent(), (0, 1, 0));
+    assert_eq!(taken[1].revision, b.revision());
+    // the inserted bytes are still readable from the taken entry
+    assert_eq!(b.inserted_text(&taken[0]), Some("xy"));
+    assert_eq!(b.inserted_text(&taken[1]), Some(""));
+    // the journal is the buffer's no longer: a second take is empty
+    assert!(b.take_changes().is_empty());
+    assert!(b.changes().is_empty());
+}
