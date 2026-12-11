@@ -344,7 +344,7 @@ mod engine_tickets {
 
     fn rust(text: &str) -> Editor {
         let mut e = Editor::new(Buffer::from_text(text));
-        e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+        e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
         e
     }
 
