@@ -114,6 +114,7 @@ pub(crate) enum EngineEvent {
     Analysis(crate::editor::analysis::AnalysisEvent),
     Resolution(crate::editor::resolution::ResolutionEvent),
     Clipboard(crate::editor::ClipboardResult),
+    Git(Box<crate::editor::GitJob>),
 }
 
 impl EngineEvent {
@@ -127,6 +128,10 @@ impl EngineEvent {
 
     pub(crate) fn is_clipboard(&self) -> bool {
         matches!(self, Self::Clipboard(_))
+    }
+
+    pub(crate) fn is_git(&self) -> bool {
+        matches!(self, Self::Git(_))
     }
 }
 
@@ -143,6 +148,7 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::Clipboard(result)) => {
                 Self::Clipboard(result)
             }
+            crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),

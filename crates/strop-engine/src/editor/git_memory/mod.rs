@@ -35,7 +35,6 @@ pub(crate) use types::{
 };
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::Ticket;
@@ -331,9 +330,23 @@ impl Editor {
     }
 }
 
-/// The git job channel ends (created once in `Editor::new`).
-pub fn git_channel() -> (Sender<GitJob>, Receiver<GitJob>) {
-    channel()
+/// The git jobs' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct GitTx(crate::effect::EngineSender<crate::editor::events::EngineEvent>);
+
+impl GitTx {
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
+        Self(events)
+    }
+
+    pub(crate) fn deliver(&self, job: GitJob) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            crate::editor::events::EngineEvent::Git(Box::new(job)),
+        )
+    }
 }
 
 #[cfg(test)]

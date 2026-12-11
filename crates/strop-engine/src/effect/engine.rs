@@ -55,17 +55,10 @@ impl EngineJob {
         }
     }
 
-    /// A job whose tape request is `key` alone, as the call recorded before it
-    /// was a ticket.
-    pub fn bare<K: serde::Serialize>(
-        operation: &'static str,
-        key: &K,
-        run: impl FnOnce(Option<Failure>) + Send + 'static,
-    ) -> Self {
-        Self {
-            bare: true,
-            ..Self::new(operation, key, run)
-        }
+    /// The tape records the key alone, as the call recorded before it was a
+    /// ticket (a reply context, or the request's own argument tuple).
+    pub fn key_only(self) -> Self {
+        Self { bare: true, ..self }
     }
 
     pub fn operation(&self) -> &'static str {
