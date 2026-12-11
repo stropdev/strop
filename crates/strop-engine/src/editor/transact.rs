@@ -35,7 +35,7 @@ pub struct ChangeSet {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ApplyError {
+pub enum TransactError {
     #[error("no such document")]
     NoDocument,
     #[error("a batch is a user change and a history move is history's")]
@@ -48,7 +48,7 @@ pub enum ApplyError {
     Excerpt(#[from] super::collections::ExcerptRefusal),
 }
 
-impl ApplyError {
+impl TransactError {
     /// The refusal as the buffer's, for callers whose change is never a
     /// user's: a missing document or a refused origin is a wrong buffer.
     pub(crate) fn into_edit(self) -> EditError {
@@ -118,7 +118,7 @@ impl super::Editor {
         document: DocumentId,
         base: BufferRevision,
         changes: ChangeSet,
-    ) -> Result<Committed, ApplyError> {
+    ) -> Result<Committed, TransactError> {
         self.apply_meaning(document, base, changes, EditIntent::Plain)
     }
 
@@ -130,9 +130,9 @@ impl super::Editor {
         base: BufferRevision,
         changes: ChangeSet,
         intent: EditIntent,
-    ) -> Result<Committed, ApplyError> {
+    ) -> Result<Committed, TransactError> {
         if self.docs.get(document).is_none() {
-            return Err(ApplyError::NoDocument);
+            return Err(TransactError::NoDocument);
         }
         // a step opened here joins the one the command holds
         self.step(document, |editor, step| {
@@ -151,8 +151,12 @@ impl super::Editor {
         base: BufferRevision,
         changes: ChangeSet,
         intent: EditIntent,
-    ) -> Result<Committed, ApplyError> {
-        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf();
+    ) -> Result<Committed, TransactError> {
+        let buffer = &self
+            .docs
+            .get(document)
+            .ok_or(TransactError::NoDocument)?
+            .buf();
         // A collection admits the whole batch or none of it; the batch is
         // placed in the sources when this document's lease settles.
         for edit in &changes.edits {
@@ -198,11 +202,11 @@ impl super::Editor {
         base: BufferRevision,
         change: Change,
         origin: Origin<'_>,
-    ) -> Result<Committed, ApplyError> {
+    ) -> Result<Committed, TransactError> {
         match (change, origin) {
             (Change::Batch(changes, intent), Origin::User(step) | Origin::Service(step)) => {
                 if step.document != document {
-                    return Err(ApplyError::Step);
+                    return Err(TransactError::Step);
                 }
                 self.commit_batch(document, base, changes, intent)
             }
@@ -235,7 +239,7 @@ impl super::Editor {
             | (
                 Change::Travel(_),
                 Origin::User(_) | Origin::Service(_) | Origin::Generated | Origin::Reload,
-            ) => Err(ApplyError::Origin),
+            ) => Err(TransactError::Origin),
         }
     }
 
@@ -245,8 +249,12 @@ impl super::Editor {
         base: BufferRevision,
         text: ropey::Rope,
         map: &strop_core::SnapshotMap,
-    ) -> Result<Committed, ApplyError> {
-        let buffer = &self.docs.get(document).ok_or(ApplyError::NoDocument)?.buf();
+    ) -> Result<Committed, TransactError> {
+        let buffer = &self
+            .docs
+            .get(document)
+            .ok_or(TransactError::NoDocument)?
+            .buf();
         if buffer.revision() != base {
             return Err(EditError::StaleRevision {
                 expected: buffer.revision(),
@@ -282,11 +290,11 @@ impl super::Editor {
         document: DocumentId,
         base: BufferRevision,
         travel: Travel,
-    ) -> Result<Committed, ApplyError> {
+    ) -> Result<Committed, TransactError> {
         let current = self
             .docs
             .get(document)
-            .ok_or(ApplyError::NoDocument)?
+            .ok_or(TransactError::NoDocument)?
             .buf()
             .revision();
         if current != base {

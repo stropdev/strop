@@ -210,7 +210,7 @@ fn step_spine(
                         );
                         must!(committed.moved.is_none(), "a batch reported a history move");
                     }
-                    (Err(want), Err(ApplyError::Edit(got))) => {
+                    (Err(want), Err(TransactError::Edit(got))) => {
                         must!(&got == want, "refused with {got:?}, expected {want:?}");
                         refused(&Some((&mut **editor, *document)))?;
                     }
@@ -249,7 +249,10 @@ fn step_spine(
                 );
                 if base != model.revision {
                     must!(
-                        matches!(got, Err(ApplyError::Edit(EditError::StaleRevision { .. }))),
+                        matches!(
+                            got,
+                            Err(TransactError::Edit(EditError::StaleRevision { .. }))
+                        ),
                         "a stale base for a history move was not refused: {got:?}"
                     );
                     refused(&Some((&mut **editor, *document)))?;
@@ -335,7 +338,7 @@ fn step_spine(
                         );
                         editor.doc_mut(*document).test_buf_mut().forget_history();
                     }
-                    (Err(want), Err(ApplyError::Edit(got))) => {
+                    (Err(want), Err(TransactError::Edit(got))) => {
                         must!(&got == want, "refused with {got:?}, expected {want:?}");
                         refused(&Some((&mut **editor, *document)))?;
                     }
@@ -373,7 +376,10 @@ fn step_spine(
                 );
                 if base != model.revision {
                     must!(
-                        matches!(got, Err(ApplyError::Edit(EditError::StaleRevision { .. }))),
+                        matches!(
+                            got,
+                            Err(TransactError::Edit(EditError::StaleRevision { .. }))
+                        ),
                         "a stale base for a snapshot was not refused: {got:?}"
                     );
                     refused(&Some((&mut **editor, *document)))?;
@@ -413,7 +419,7 @@ fn step_spine(
                     )
                 });
                 must!(
-                    matches!(got, Err(ApplyError::Origin)),
+                    matches!(got, Err(TransactError::Origin)),
                     "a snapshot under User was not refused as Origin: {got:?}"
                 );
                 refused(&Some((&mut **editor, *document)))?;
@@ -442,7 +448,7 @@ fn step_spine(
                     editor.transact(doc, current, change, origin)
                 });
                 must!(
-                    matches!(got, Err(ApplyError::Origin)),
+                    matches!(got, Err(TransactError::Origin)),
                     "a mismatched origin was not refused as Origin: {got:?}"
                 );
                 refused(&Some((&mut **editor, *document)))?;
