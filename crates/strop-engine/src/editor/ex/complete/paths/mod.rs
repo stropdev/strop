@@ -474,7 +474,6 @@ impl Editor {
         if !self.end_engine_ticket(event.ticket.request, &event.outcome) {
             return;
         }
-        self.scheduler.handles.remove(&event.ticket.request);
         if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
             strop_trace::record_with(
                 strop_trace::EventKind::JobRejected,
