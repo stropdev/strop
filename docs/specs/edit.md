@@ -11,7 +11,7 @@ Counted on `main` at `51adeb18`, production code only: text changes enter throug
 | Layer | Target | Today |
 |---|---|---|
 | kernel | `strop-kernel::editmap` (batch admission, position maps; proved) and `strop-kernel::edit` (byte semantics, journal; #510) | `editmap.rs`; `edit` does not exist |
-| core | `strop-core::buffer::Buffer::commit`: the one site that mutates the rope | `buffer/mutation.rs`: `prepare_replacements` `:169`, `apply_prepared` `:219`, `replace_validated` `:255`, `UserEdit` `:338`, `SystemEdit` `:370`, `replace_rope` `:412`, `move_history` `:472` |
+| core | `strop-core::buffer::Buffer::commit`: the one site that mutates the rope | `buffer/mutation.rs`: `admit_replacements`, `apply_replacements`, `replace_validated` `:255`, `UserEdit` `:338`, `SystemEdit` `:370`, `replace_rope` `:412`, `move_history` `:472` |
 | engine | `strop-engine::editor::transact`: `Editor::transact`, the only caller of `Buffer::commit` | `editor/transact.rs`: `apply` `:32`, `replace_system` `:67`, `sync_document_positions` `:124`; the leases in `transact/capability.rs` |
 
 ## Interface

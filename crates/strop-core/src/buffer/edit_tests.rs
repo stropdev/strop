@@ -1,5 +1,5 @@
 //! The edit path: what a journal entry says, which batches are admitted,
-//! how a prepared batch applies, and what system edits and history moves leave.
+//! how a batch applies, and what system edits and history moves leave.
 use super::mutation::{ChangeOrigin, EditError, Replacement};
 use super::*;
 use crate::id::BufferRevision;
@@ -81,7 +81,7 @@ fn a_batch_is_refused_for_readonly_before_it_is_refused_for_being_stale() {
     let base = b.revision();
     b.edit().insert(0, "x").unwrap();
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(0, 1, "y")])
+        b.admit_replacements(base, vec![replacement(0, 1, "y")])
             .err(),
         Some(EditError::StaleRevision {
             expected: base,
@@ -90,19 +90,19 @@ fn a_batch_is_refused_for_readonly_before_it_is_refused_for_being_stale() {
     );
     b.readonly = true;
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(0, 1, "y")])
+        b.admit_replacements(base, vec![replacement(0, 1, "y")])
             .err(),
         Some(EditError::ReadOnly)
     );
-    assert!(b.prepare_replacements(b.revision(), vec![]).is_err());
+    assert!(b.admit_replacements(b.revision(), vec![]).is_err());
 }
 
 #[test]
 fn a_batch_keeps_only_real_edits_sorted_and_apart() {
     let b = Buffer::from_text("aé0123456789");
     let base = b.revision();
-    let prepared = b
-        .prepare_replacements(
+    let admitted = b
+        .admit_replacements(
             base,
             vec![
                 replacement(8, 9, "Z"),
@@ -112,40 +112,36 @@ fn a_batch_keeps_only_real_edits_sorted_and_apart() {
             ],
         )
         .unwrap();
-    assert!(!prepared.is_empty());
-    let starts: Vec<_> = prepared
-        .edits()
-        .iter()
-        .map(|e| e.range.start.get())
-        .collect();
+    assert!(!admitted.is_empty());
+    let starts: Vec<_> = admitted.iter().map(|e| e.range.start.get()).collect();
     assert_eq!(starts, vec![0, 5, 8], "no-op dropped, the rest sorted");
     assert!(b
-        .prepare_replacements(base, vec![replacement(4, 4, "")])
+        .admit_replacements(base, vec![replacement(4, 4, "")])
         .unwrap()
         .is_empty());
-    assert!(b.prepare_replacements(base, vec![]).unwrap().is_empty());
+    assert!(b.admit_replacements(base, vec![]).unwrap().is_empty());
     // touching is allowed, overlap is not, inside a character is not, past the end is not
     assert!(b
-        .prepare_replacements(base, vec![replacement(0, 1, "x"), replacement(1, 3, "y")])
+        .admit_replacements(base, vec![replacement(0, 1, "x"), replacement(1, 3, "y")])
         .is_ok());
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(0, 4, "x"), replacement(3, 5, "y")])
+        b.admit_replacements(base, vec![replacement(0, 4, "x"), replacement(3, 5, "y")])
             .err(),
         Some(EditError::Overlap)
     );
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(2, 3, "x")])
+        b.admit_replacements(base, vec![replacement(2, 3, "x")])
             .err(),
         Some(EditError::InvalidRange)
     );
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(0, 2, "x")])
+        b.admit_replacements(base, vec![replacement(0, 2, "x")])
             .err(),
         Some(EditError::InvalidRange),
         "ends inside é"
     );
     assert_eq!(
-        b.prepare_replacements(base, vec![replacement(10, 99, "x")])
+        b.admit_replacements(base, vec![replacement(10, 99, "x")])
             .err(),
         Some(EditError::InvalidRange)
     );
@@ -158,26 +154,26 @@ fn a_batch_keeps_only_real_edits_sorted_and_apart() {
         text: "x".into(),
     };
     assert_eq!(
-        b.prepare_replacements(base, vec![inverted]).err(),
+        b.admit_replacements(base, vec![inverted]).err(),
         Some(EditError::InvalidRange)
     );
 }
 
 #[test]
-fn a_prepared_batch_applies_in_one_step_and_moves_the_revision_by_its_edits() {
+fn a_batch_applies_in_one_step_and_moves_the_revision_by_its_edits() {
     let mut b = Buffer::from_text("0123456789");
     let base = b.revision();
-    let prepared = b
-        .prepare_replacements(
+    let after = b
+        .apply_replacements(
             base,
             vec![
                 replacement(8, 9, "Z"),
                 replacement(0, 1, "AA"),
                 replacement(4, 4, "-"),
             ],
+            false,
         )
         .unwrap();
-    let after = b.apply_prepared(prepared, false).unwrap();
     assert_eq!(text(&b), "AA123-4567Z9");
     assert_eq!(after.get(), base.get() + 3);
     assert_eq!(b.revision(), after);
@@ -191,10 +187,9 @@ fn a_prepared_batch_applies_in_one_step_and_moves_the_revision_by_its_edits() {
 #[test]
 fn an_open_undo_group_stays_open_when_the_caller_holds_it() {
     let mut b = Buffer::from_text("abc");
-    let prepared = b
-        .prepare_replacements(b.revision(), vec![replacement(0, 1, "X")])
+    let base = b.revision();
+    b.apply_replacements(base, vec![replacement(0, 1, "X")], true)
         .unwrap();
-    b.apply_prepared(prepared, true).unwrap();
     assert!(b.history().open());
     assert_eq!(b.history().depth(), 1);
     b.settle_group();
@@ -210,41 +205,56 @@ fn an_open_undo_group_stays_open_when_the_caller_holds_it() {
 }
 
 #[test]
-fn a_prepared_batch_is_bound_to_its_buffer_its_revision_and_write_authority() {
+fn a_batch_is_bound_to_its_revision_and_write_authority_when_it_applies() {
     let mut a = Buffer::from_text("abc");
-    let mut other = Buffer::from_text("abc");
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
-        .unwrap();
-    assert_eq!(
-        other.apply_prepared(prepared, false).err(),
-        Some(EditError::WrongBuffer)
-    );
-    assert_eq!(text(&other), "abc");
-    // stale by the time it applies
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
-        .unwrap();
+    let stale = a.revision();
     a.edit().insert(0, "q").unwrap();
     assert!(matches!(
-        a.apply_prepared(prepared, false),
+        a.apply_replacements(stale, vec![replacement(0, 1, "X")], false),
         Err(EditError::StaleRevision { .. })
     ));
-    // readonly by the time it applies
-    let prepared = a
-        .prepare_replacements(a.revision(), vec![replacement(0, 1, "X")])
-        .unwrap();
+    assert_eq!(text(&a), "qabc");
     a.readonly = true;
+    let base = a.revision();
     assert_eq!(
-        a.apply_prepared(prepared, false).err(),
+        a.apply_replacements(base, vec![replacement(0, 1, "X")], false)
+            .err(),
         Some(EditError::ReadOnly)
     );
     a.readonly = false;
     // an empty batch changes nothing, and reports the live revision
-    let empty = a.prepare_replacements(a.revision(), vec![]).unwrap();
     let before = a.revision();
-    assert_eq!(a.apply_prepared(empty, false).unwrap(), before);
+    assert_eq!(a.apply_replacements(before, vec![], false).unwrap(), before);
     assert_eq!(a.revision(), before);
+}
+
+#[test]
+fn a_batch_admitted_for_one_buffer_is_validated_again_against_the_buffer_it_lands_in() {
+    // Revision numbers coincide across buffers, so the base alone does not
+    // name a buffer. What guards the apply is that it validates the edits
+    // against this buffer's own text, every time.
+    let long = Buffer::from_text("0123456789");
+    let mut short = Buffer::from_text("é");
+    assert_eq!(long.revision(), short.revision());
+    let admitted = long
+        .admit_replacements(long.revision(), vec![replacement(7, 9, "X")])
+        .unwrap();
+    assert_eq!(
+        short
+            .apply_replacements(short.revision(), admitted, false)
+            .err(),
+        Some(EditError::InvalidRange),
+        "past the end of this buffer"
+    );
+    assert_eq!(
+        short
+            .apply_replacements(short.revision(), vec![replacement(1, 1, "X")], false)
+            .err(),
+        Some(EditError::InvalidRange),
+        "inside a character of this buffer"
+    );
+    assert_eq!(text(&short), "é");
+    assert_eq!(short.revision().get(), 0);
 }
 
 #[test]
@@ -447,4 +457,24 @@ fn generated(b: &mut Buffer, range: Range, text: &str) -> Result<(), EditError> 
     let base = b.revision();
     b.apply_generated(base, vec![crate::Replacement::new(range, text)])
         .map(|_| ())
+}
+
+#[test]
+fn taking_the_journal_hands_over_each_entry_once() {
+    let mut b = Buffer::from_text("0123456789");
+    assert!(b.take_changes().is_empty(), "nothing edited, nothing taken");
+    b.edit().insert(3, "xy").unwrap();
+    b.edit().delete(range(0, 1)).unwrap();
+    let taken = b.take_changes();
+    assert_eq!(taken.len(), 2);
+    assert_eq!(taken[0].extent(), (3, 3, 5));
+    assert_eq!(taken[0].origin, ChangeOrigin::User);
+    assert_eq!(taken[1].extent(), (0, 1, 0));
+    assert_eq!(taken[1].revision, b.revision());
+    // the inserted bytes are still readable from the taken entry
+    assert_eq!(b.inserted_text(&taken[0]), Some("xy"));
+    assert_eq!(b.inserted_text(&taken[1]), Some(""));
+    // the journal is the buffer's no longer: a second take is empty
+    assert!(b.take_changes().is_empty());
+    assert!(b.changes().is_empty());
 }

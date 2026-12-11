@@ -13,9 +13,7 @@ use crate::id;
 use crate::range::Range;
 #[cfg(any(test, feature = "test-support"))]
 pub use mutation::UserEdit;
-pub use mutation::{
-    Change, ChangeOrigin, EditError, HistoryMove, PreparedReplacements, Replacement, SnapshotMap,
-};
+pub use mutation::{Change, ChangeOrigin, EditError, HistoryMove, Replacement, SnapshotMap};
 use ropey::Rope;
 
 /// Why a buffer refuses edits (0056 AR14): the typed owner `:explain`

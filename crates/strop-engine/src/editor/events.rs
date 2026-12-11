@@ -68,14 +68,6 @@ impl Editor {
         if let Some(rx) = self.terminals.rx.take() {
             forward(rx, tx.clone(), Completion::TerminalUpdate);
         }
-        if let Some(rx) = self.remote_completion.rx.take() {
-            forward(rx, tx.clone(), |event| {
-                Completion::RemoteCompletion(Box::new(event))
-            });
-        }
-        if let Some(rx) = self.shell_rx.take() {
-            forward(rx, tx.clone(), Completion::Shell);
-        }
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
         }

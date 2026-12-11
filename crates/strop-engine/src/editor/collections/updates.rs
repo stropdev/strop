@@ -65,6 +65,7 @@ impl Editor {
     pub(crate) fn prepare_collection_updates(
         &self,
         source: DocumentId,
+        changes: &[strop_core::Change],
         clean: &HashSet<DocumentId>,
     ) -> Vec<ProjectionUpdate> {
         if !self.collections.iter().any(|(id, collection)| {
@@ -77,9 +78,8 @@ impl Editor {
             return Vec::new();
         }
         let buffer = &self.doc(source).buf();
-        let edits = super::journal::replacements(buffer, buffer.changes());
-        let line_change = buffer
-            .changes()
+        let edits = super::journal::replacements(buffer, changes);
+        let line_change = changes
             .iter()
             .any(|change| change.edit.old_end_point.0 != change.edit.new_end_point.0);
         let mut updates = Vec::new();
@@ -151,8 +151,7 @@ impl Editor {
             }
             if rebuild {
                 update.edits.clear();
-                update.rebuild =
-                    Some(self.capture_rebuild_positions(*id, Some((source, buffer.changes()))));
+                update.rebuild = Some(self.capture_rebuild_positions(*id, Some((source, changes))));
             }
             if update.rebuild.is_some() || !update.edits.is_empty() {
                 updates.push(update);

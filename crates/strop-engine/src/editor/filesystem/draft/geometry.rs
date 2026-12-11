@@ -1,11 +1,16 @@
 use super::*;
 impl Draft {
-    pub(crate) fn sync(&mut self, buffer: &strop_core::Buffer, intent: &EditIntent) {
+    pub(crate) fn sync(
+        &mut self,
+        buffer: &strop_core::Buffer,
+        changes: &[strop_core::Change],
+        intent: &EditIntent,
+    ) {
         if self.revision == buffer.revision() {
             return;
         }
         let mut history_move = false;
-        for (index, change) in buffer.changes().iter().enumerate() {
+        for change in changes {
             if change.revision <= self.revision {
                 continue;
             }
@@ -25,7 +30,7 @@ impl Draft {
                     }
                     if self.geometry.error.is_none() {
                         let result = buffer
-                            .change_inserted(index)
+                            .inserted_text(change)
                             .ok_or_else(|| "filename edit lost its history payload".to_string())
                             .and_then(|inserted| self.apply_geometry(change, inserted, intent));
                         if let Err(error) = result {

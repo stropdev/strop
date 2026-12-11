@@ -11,26 +11,17 @@ impl Editor {
         }
         let request = self
             .scheduler
-            .ids
-            .allocate()
-            .map_err(|error| error.message)?;
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
         let ticket = Ticket { request, key };
         self.filesystem.preparing = Some(ticket.clone());
         self.message = "preparing the changes; nothing applied yet".into();
-        let launch = self.tape.request("filesystem.prepare", &ticket);
-        match launch {
-            Ok(false) => return Ok(()),
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_filesystem(FsEvent::Prepared(Box::new(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                })));
-                return Ok(());
-            }
-        }
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "filesystem.prepare",
+            &recorded,
             "strop-fs-prepare",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
@@ -43,7 +34,7 @@ impl Editor {
             },
             work,
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
         Ok(())
     }
 }

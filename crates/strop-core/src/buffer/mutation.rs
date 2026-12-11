@@ -40,7 +40,7 @@ pub enum EditError {
     InvalidRange,
     #[error("overlapping replacements in pre-edit coordinates")]
     Overlap,
-    #[error("prepared replacement belongs to another buffer")]
+    #[error("the change names no such buffer")]
     WrongBuffer,
     #[error("stale revision: expected {expected}, found {found}")]
     StaleRevision {
@@ -81,23 +81,6 @@ impl Replacement {
     }
 }
 
-/// Validated, sorted replacements bound to one exact buffer incarnation/revision.
-/// The editor may restore prompt selection state before acquiring its write lease.
-pub struct PreparedReplacements {
-    buffer: crate::diagnostics::BufferTraceId,
-    revision: BufferRevision,
-    edits: Vec<Replacement>,
-}
-impl PreparedReplacements {
-    pub fn is_empty(&self) -> bool {
-        self.edits.is_empty()
-    }
-    /// The exact validated order shared by preview and application.
-    pub fn edits(&self) -> &[Replacement] {
-        &self.edits
-    }
-}
-
 #[cfg(any(test, feature = "test-support"))]
 /// Test fixture: a direct, unplaced edit of a buffer. Production edits go
 /// through the engine's `transact`; this exists for tests (`test-support`).
@@ -110,15 +93,24 @@ impl Buffer {
     pub fn edit(&mut self) -> UserEdit<'_> {
         UserEdit { buffer: self }
     }
+    /// The journal of the batches applied since it was last taken (tests
+    /// read it in place; production takes it, see `take_changes`).
+    #[cfg(any(test, feature = "test-support"))]
     pub fn changes(&self) -> &[Change] {
         &self.changes
     }
 
-    /// Borrow this live journal entry's inserted bytes from existing history.
+    /// Hand over the journal, leaving it empty. The engine takes it once per
+    /// settled mutation and carries the entries to every reader.
+    pub fn take_changes(&mut self) -> Vec<Change> {
+        std::mem::take(&mut self.changes)
+    }
+
+    /// The bytes one journal entry inserted, borrowed from existing history.
     /// System/history replacement invalidates these references rather than
-    /// retaining a second copy of every edited payload.
-    pub fn change_inserted(&self, index: usize) -> Option<&str> {
-        let change = self.changes.get(index)?;
+    /// retaining a second copy of every edited payload; read them before the
+    /// next replacement.
+    pub fn inserted_text(&self, change: &Change) -> Option<&str> {
         let length = change
             .edit
             .new_end_byte
@@ -129,6 +121,12 @@ impl Buffer {
         self.history
             .inserted_text(change.history?)
             .filter(|text| text.len() == length)
+    }
+
+    /// `inserted_text` of the live entry at `index`.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn change_inserted(&self, index: usize) -> Option<&str> {
+        self.inserted_text(self.changes.get(index)?)
     }
 
     pub(crate) fn adopt_history(&mut self, history: crate::history::History) {
@@ -144,6 +142,7 @@ impl Buffer {
             self.history.committed_position()
         };
     }
+    #[cfg(any(test, feature = "test-support"))]
     pub fn clear_changes(&mut self) {
         self.changes.clear();
     }
@@ -212,11 +211,14 @@ impl Buffer {
         Ok(replacements)
     }
 
-    pub fn prepare_replacements(
+    /// The batch this buffer would take at `base`, validated and in the
+    /// order it applies: the same decision `apply_replacements` makes, for
+    /// callers that preview or branch on it first. Nothing is changed.
+    pub fn admit_replacements(
         &self,
         base: BufferRevision,
         replacements: Vec<Replacement>,
-    ) -> Result<PreparedReplacements, EditError> {
+    ) -> Result<Vec<Replacement>, EditError> {
         // The verified admission decision (0057 VF18, crate::mutguard):
         // readonly refuses first, then a stale base.
         match crate::mutguard::classify_edit(self.readonly, base.get(), self.revision().get()) {
@@ -233,41 +235,23 @@ impl Buffer {
         self.epoch
             .checked_add(replacements.len() as u64)
             .ok_or(EditError::RevisionExhausted)?;
-        Ok(PreparedReplacements {
-            buffer: self.trace_id(),
-            revision: base,
-            edits: replacements,
-        })
+        Ok(replacements)
     }
 
-    pub fn apply_prepared(
+    /// Validate and apply one batch against `base` (all ranges address the
+    /// pre-edit text). `undo_open` leaves the undo group open.
+    pub fn apply_replacements(
         &mut self,
-        prepared: PreparedReplacements,
+        base: BufferRevision,
+        replacements: Vec<Replacement>,
         undo_open: bool,
     ) -> Result<BufferRevision, EditError> {
-        if prepared.buffer != self.trace_id() {
-            return Err(EditError::WrongBuffer);
-        }
-        // The same verified admission decision as preparation.
-        match crate::mutguard::classify_edit(
-            self.readonly,
-            prepared.revision.get(),
-            self.revision().get(),
-        ) {
-            crate::mutguard::EditAdmission::Admitted => {}
-            crate::mutguard::EditAdmission::Readonly => return Err(EditError::ReadOnly),
-            crate::mutguard::EditAdmission::Stale => {
-                return Err(EditError::StaleRevision {
-                    expected: prepared.revision,
-                    found: self.revision(),
-                });
-            }
-        }
-        if prepared.is_empty() {
+        let replacements = self.admit_replacements(base, replacements)?;
+        if replacements.is_empty() {
             return Ok(self.revision());
         }
         self.history.ensure_open();
-        for replacement in prepared.edits.into_iter().rev() {
+        for replacement in replacements.into_iter().rev() {
             self.replace_validated(replacement.range, &replacement.text, ChangeOrigin::User);
         }
         if !undo_open {

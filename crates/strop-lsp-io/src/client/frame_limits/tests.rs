@@ -275,3 +275,13 @@ fn any_split_of_any_frames_comes_out_admitted_in_order_or_answered() {
         }
     }
 }
+
+#[test]
+fn a_refused_header_keeps_what_the_parser_said() {
+    let utf8 = content_length(b"Content-Length: \xff\r\n").unwrap_err();
+    assert!(utf8.to_string().contains("header encoding"), "{utf8}");
+    assert!(utf8.to_string().contains("invalid utf-8"), "{utf8}");
+    let length = content_length(b"Content-Length: twelve").unwrap_err();
+    assert!(length.to_string().contains("Content-Length"), "{length}");
+    assert!(length.to_string().contains("invalid digit"), "{length}");
+}

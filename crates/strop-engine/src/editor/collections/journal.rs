@@ -97,10 +97,8 @@ mod tests {
         buffer.edit().insert(0, "!").unwrap();
         let edits = replacements(&buffer, buffer.changes());
         let mut source = Buffer::from_text("alpha beta gamma");
-        let prepared = source
-            .prepare_replacements(source.revision(), edits)
-            .unwrap();
-        source.apply_prepared(prepared, false).unwrap();
+        let base = source.revision();
+        source.apply_replacements(base, edits, false).unwrap();
         assert_eq!(source.text().to_string(), buffer.text().to_string());
         assert_eq!(source.text().to_string(), "!alpha B gamma");
     }
@@ -115,10 +113,8 @@ mod tests {
         buffer.edit().replace(Range::charwise(0, 3), "1").unwrap();
         let edits = replacements(&buffer, buffer.changes());
         let mut source = Buffer::from_text("one two one");
-        let prepared = source
-            .prepare_replacements(source.revision(), edits)
-            .unwrap();
-        source.apply_prepared(prepared, false).unwrap();
+        let base = source.revision();
+        source.apply_replacements(base, edits, false).unwrap();
         assert_eq!(source.text().to_string(), "1 two three");
     }
 }

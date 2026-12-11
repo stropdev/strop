@@ -19,6 +19,23 @@ use super::{Document, Editor};
 pub(crate) use jobs::ProcessOutput;
 pub use jobs::{ShellIntent, ShellKey, ShellResult};
 
+/// The shell jobs' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct ShellTx(crate::effect::EngineSender<super::events::EngineEvent>);
+
+impl ShellTx {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
+        Self(events)
+    }
+
+    pub(crate) fn deliver(&self, result: ShellResult) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::Shell(Box::new(result)),
+        )
+    }
+}
+
 impl Editor {
     /// `:!cmd`: run `sh -c cmd` in a job; the output buffer opens
     /// when the job lands — automatically only if nothing else
@@ -34,13 +51,17 @@ impl Editor {
             self.message = ":! needs a command".into();
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         // the display's focus token is this request: only the newest
         // display job may still switch the view when it lands
         let intent = ShellIntent {
@@ -75,7 +96,7 @@ impl Editor {
         });
         self.shell_focus = Some(request);
         self.message = format!("sh: {cmd} …");
-        self.launch_shell(intent, None);
+        self.launch_shell(intent, None, issued);
     }
 
     /// `|cmd` (visual) or `|cmd` on a normal line: pipe the range
@@ -102,13 +123,17 @@ impl Editor {
         let e = buf.clamp_boundary(raw_end);
         let original = buf.text().byte_slice(s..e).to_string();
         let revision = buf.revision();
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let intent = ShellIntent {
             ticket: Ticket {
                 request,
@@ -140,7 +165,7 @@ impl Editor {
         });
         self.message = format!("| {cmd} …");
         let input = intent.original.clone();
-        self.launch_shell(intent, input);
+        self.launch_shell(intent, input, issued);
     }
 
     /// `:r !cmd` (vim): run the command and insert its output below the
@@ -168,13 +193,17 @@ impl Editor {
         let buf = self.buf();
         let at = buf.line_end(buf.line_of(self.head()));
         let revision = buf.revision();
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let intent = ShellIntent {
             ticket: Ticket {
                 request,
@@ -204,51 +233,58 @@ impl Editor {
             }),
         });
         self.message = format!(":r !{cmd} …");
-        self.launch_shell(intent, None);
+        self.launch_shell(intent, None, issued);
     }
 
     /// Register the intent, then launch the worker against its exact
     /// ticket — registration before launch, one terminal result per
     /// request, panic and thread-start failures included.
-    fn launch_shell(&mut self, intent: ShellIntent, input: Option<String>) {
+    fn launch_shell(
+        &mut self,
+        intent: ShellIntent,
+        input: Option<String>,
+        issued: crate::effect::Ticket,
+    ) {
         let request = intent.ticket.request;
         let command = intent.command.clone();
         let cwd = intent.cwd.clone();
         let ticket = intent.ticket.clone();
-        self.shell_requests.insert(request, intent);
         let operation = match ticket.key {
             ShellKey::Display { .. } => "shell.display",
             ShellKey::Pipe { .. } => "shell.pipe",
             ShellKey::Read { .. } => "shell.read",
         };
-        match self.tape.request(operation, &self.shell_requests[&request]) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_shell_result(ShellResult {
-                    ticket,
-                    outcome: Outcome::failed(
-                        strop_core::worker::FailureKind::Protocol,
-                        error.to_string(),
-                    ),
-                });
-                return;
-            }
-        }
+        // the tape records the whole intent, as it did before tickets
+        let recorded = intent.clone();
+        self.shell_requests.insert(request, intent);
         let tx = self.shell_tx.clone();
-        let handle = worker::spawn(
-            "strop-shell",
-            move |outcome| {
-                strop_core::shutdown::send_or_shutdown(&tx, ShellResult { ticket, outcome });
-            },
-            move |token| {
-                if token.is_cancelled() {
-                    return Outcome::Cancelled(CancelReason::OwnerClosed);
-                }
-                process::run_shell(&command, &cwd, input, &token)
-            },
-        );
-        self.scheduler.handles.insert(request, handle);
+        let job = crate::effect::EngineJob::spawning(operation, &recorded, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(ShellResult {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                });
+                return None;
+            }
+            Some(worker::spawn(
+                "strop-shell",
+                move |outcome| {
+                    tx.deliver(ShellResult { ticket, outcome });
+                },
+                move |token| {
+                    if token.is_cancelled() {
+                        return Outcome::Cancelled(CancelReason::OwnerClosed);
+                    }
+                    process::run_shell(&command, &cwd, input, &token)
+                },
+            ))
+        })
+        .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// Any subsequent user input revokes a pending display switch —
@@ -286,9 +322,7 @@ impl Editor {
             .collect();
         for request in stale {
             self.shell_requests.remove(&request);
-            if let Some(handle) = self.scheduler.handles.remove(&request) {
-                handle.cancel(CancelReason::OwnerClosed);
-            }
+            self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
     }
 
@@ -299,6 +333,9 @@ impl Editor {
     pub(crate) fn handle_shell_result(&mut self, result: ShellResult) {
         trace::services::shell(&result);
         let request = result.ticket.request;
+        if !self.end_engine_ticket(request, &result.outcome) {
+            return;
+        }
         if !self
             .shell_requests
             .get(&request)
@@ -310,7 +347,6 @@ impl Editor {
         let Some(intent) = self.shell_requests.remove(&request) else {
             return;
         };
-        self.scheduler.handles.remove(&request);
         if self.docs.is_empty() {
             return;
         }
