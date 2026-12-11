@@ -87,3 +87,52 @@ pub(crate) fn rows(editor: &Editor, items: Vec<ServerLocation>, sources: Vec<Str
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use strop_lsp::{ServerColumn, ServerPosition};
+    use strop_workspace::{RemoteEndpoint, ResourceLocation};
+
+    fn at(doc: ResourceLocation) -> ServerLocation {
+        ServerLocation {
+            doc,
+            position: ServerPosition {
+                line: strop_core::id::LineIndex::new(2),
+                column: ServerColumn::new(0),
+            },
+        }
+    }
+
+    #[test]
+    fn a_local_row_filters_on_its_source_line_and_names_its_relative_path() {
+        let mut editor = Editor::new(strop_core::Buffer::from_text("x\n"));
+        editor.cwd = PathBuf::from("/work");
+        let rows = rows(
+            &editor,
+            vec![at(ResourceLocation::local(PathBuf::from("/work/src/a.rs")))],
+            vec!["  let x = 1;  ".into()],
+        );
+        let row = &rows[0];
+        assert_eq!(row.text, "src/a.rs:3  let x = 1;");
+        assert_eq!(row.facts.path.as_deref(), Some("src/a.rs"));
+        // only the source line is what content filters match
+        assert_eq!(row.facts.subject, Some(12..22));
+    }
+
+    #[test]
+    fn a_remote_row_names_its_path_for_filters() {
+        let editor = Editor::new(strop_core::Buffer::from_text("x\n"));
+        let endpoint = RemoteEndpoint::parse("ssh://example.com").unwrap();
+        let rows = rows(
+            &editor,
+            vec![at(ResourceLocation::remote(
+                endpoint,
+                PathBuf::from("/srv/a.rs"),
+            ))],
+            vec![],
+        );
+        assert_eq!(rows[0].facts.path.as_deref(), Some("/srv/a.rs"));
+    }
+}
