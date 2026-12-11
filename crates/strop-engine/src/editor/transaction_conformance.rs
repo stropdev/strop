@@ -59,7 +59,9 @@ use service::{
     gen_service_stream, multi_replacement_deliveries, run_service_stream,
     run_service_stream_skewed, ServiceOp,
 };
-use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
+use spine::{
+    branch_jump_redo_ops, gen_spine_stream, run_spine_stream, run_spine_stream_skewed, SpineOp,
+};
 
 // ---- deterministic randomness ---------------------------------------------
 
@@ -406,6 +408,37 @@ fn the_batch_runner_reports_a_model_that_is_wrong() {
         let ops = gen_batch_stream(seed, 120);
         assert!(
             run_batch_stream_skewed(seed, &ops, |revision| *revision += 1).is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
+    }
+}
+
+/// The spine generator reaches multi-replacement batches and history moves that move
+/// (in 2000 steps: about 220 multi batches, 120 undos, 55 redos, 75 jumps).
+#[test]
+fn the_spine_generator_reaches_multi_batches_and_effective_history_moves() {
+    let mut total = spine::Reached::default();
+    for seed in [1u64, 7, 42, 1337, 99991] {
+        let at = spine::reached(seed, &gen_spine_stream(seed, 400));
+        total.multi_batches += at.multi_batches;
+        total.undos += at.undos;
+        total.redos += at.redos;
+        total.jumps += at.jumps;
+    }
+    assert!(
+        total.multi_batches >= 100 && total.undos >= 60 && total.redos >= 30 && total.jumps >= 40,
+        "the spine stream no longer reaches its cases: {total:?}"
+    );
+}
+
+/// The oracle can fail: against a model whose revision is off by one after every step, the
+/// runner reports a divergence.
+#[test]
+fn the_spine_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_spine_stream(seed, 120);
+        assert!(
+            run_spine_stream_skewed(seed, &ops, |revision| *revision += 1).is_some(),
             "seed {seed}: a skewed model went unnoticed"
         );
     }
