@@ -561,3 +561,65 @@ fn tab_pages_survive_the_seed_and_a_dead_parked_document_is_refused() {
     let seed: Seed = serde_json::from_value(serialized).unwrap();
     assert!(seed.into_editor(tape()).is_err());
 }
+
+/// Every live pane's id: this tab page's panes, then the parked ones.
+fn pane_ids(e: &Editor) -> Vec<u32> {
+    e.panes
+        .iter()
+        .chain(e.tabs.panes())
+        .map(|pane| pane.id)
+        .collect()
+}
+
+/// A pane's id is its identity: splits, closes of other panes and tab moves
+/// keep each survivor's id, and an id that was closed is never handed out
+/// again (#533: `Focus.pane` is this id, not an index).
+#[test]
+fn a_pane_keeps_its_id_through_splits_closes_and_tab_moves() {
+    let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
+    let first = e.view().id;
+    let mut ever: std::collections::HashSet<u32> = pane_ids(&e).into_iter().collect();
+    let seen_new = |e: &Editor, ever: &mut std::collections::HashSet<u32>| {
+        for id in pane_ids(e) {
+            ever.insert(id);
+        }
+    };
+    // a split adds a pane with a new id; the first keeps its own
+    e.window_command('v');
+    let ids = pane_ids(&e);
+    assert_eq!(ids.len(), 2);
+    assert!(ids.contains(&first), "the split pane keeps its id");
+    assert_ne!(ids[0], ids[1]);
+    seen_new(&e, &mut ever);
+    let second = *ids.iter().find(|id| **id != first).unwrap();
+    // moving the active pane to its own tab page keeps its id
+    let active = e.view().id;
+    e.window_command('T');
+    assert_eq!(e.view().id, active, "the moved pane keeps its id");
+    let mut after_move = pane_ids(&e);
+    after_move.sort_unstable();
+    let mut want = vec![first, second];
+    want.sort_unstable();
+    assert_eq!(after_move, want, "nobody gained or lost an id");
+    // closing it ends that id: it is gone and new panes never reuse it
+    let closed = e.view().id;
+    e.window_command('c');
+    assert!(!pane_ids(&e).contains(&closed));
+    for _ in 0..4 {
+        e.window_command('v');
+        for id in pane_ids(&e) {
+            if !ever.contains(&id) {
+                assert_ne!(id, closed, "a closed pane's id is never reused");
+            }
+        }
+        seen_new(&e, &mut ever);
+    }
+    let mut unique = pane_ids(&e);
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(
+        unique.len(),
+        pane_ids(&e).len(),
+        "ids are unique among the living"
+    );
+}

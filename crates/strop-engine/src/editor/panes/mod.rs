@@ -45,6 +45,18 @@ pub struct Pane {
     /// returns to the most recent other one. View-local, never persisted.
     #[serde(skip)]
     pub focused: u64,
+    /// This pane's identity for the process: unique, never reused, kept by
+    /// splits, closes of other panes and tab moves. Never persisted: a loaded
+    /// session gets fresh ids.
+    #[serde(skip, default = "next_id")]
+    pub id: u32,
+}
+
+/// The next pane id of this process (never reused, `u32` as the bridge's
+/// `Focus.pane`).
+fn next_id() -> u32 {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Pane {
@@ -59,6 +71,7 @@ impl Pane {
             desired_column: None,
             jumps,
             focused: 0,
+            id: next_id(),
         }
     }
 
@@ -168,7 +181,11 @@ impl Editor {
         // a same-document split keeps the whole view (hscroll included);
         // a different document starts from a zero origin
         let pane = if doc == view.doc {
-            view
+            // a split makes a new window: it copies the view, not the identity
+            Pane {
+                id: next_id(),
+                ..view
+            }
         } else {
             Pane::fresh(doc, view.jumps)
         };

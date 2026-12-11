@@ -109,6 +109,7 @@ impl Editor {
                 .iter()
                 .enumerate()
                 .map(|(index, pane)| PreparedPane {
+                    id: pane.id,
                     doc: pane.doc,
                     revision: self
                         .docs
