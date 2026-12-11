@@ -35,15 +35,13 @@ pub(super) struct Applied {
 }
 
 impl Applied {
-    pub(super) fn of(buffer: &Buffer, journal: &[(usize, usize, usize)]) -> Vec<Self> {
-        buffer
-            .changes()
+    pub(super) fn of(buffer: &Buffer, changes: &[strop_core::Change]) -> Vec<Self> {
+        changes
             .iter()
-            .zip(journal)
-            .enumerate()
-            .map(|(index, (change, &(start, old_end, new_end)))| {
+            .map(|change| {
+                let (start, old_end, new_end) = change.extent();
                 let ends_in_break = buffer
-                    .change_inserted(index)
+                    .inserted_text(change)
                     .is_some_and(|text| text.ends_with('\n'));
                 Self {
                     start,
@@ -74,6 +72,7 @@ pub(super) fn remap(
     editor: &mut Editor,
     id: DocumentId,
     edits: &[Applied],
+    changes: &[strop_core::Change],
     map_active: bool,
     position_through: &impl Fn(usize, &[(usize, usize, usize)]) -> usize,
 ) {
@@ -240,9 +239,7 @@ pub(super) fn remap(
             collection.projecting,
             Some(super::collections::Projection::Splice)
         ) {
-            if let Some(document) = docs.get(id) {
-                collection.map_view_changes(document.buf().changes());
-            }
+            collection.map_view_changes(changes);
         }
     }
     for collection in collections.values_mut() {

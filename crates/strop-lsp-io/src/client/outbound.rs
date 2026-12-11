@@ -209,6 +209,7 @@ impl Outbound {
             let submission = state.requests.pop_front();
             drop(state);
             if let Some(submission) = submission {
+                // a closed receiver means the submitter stopped waiting for its id
                 let _ = submission.identity.send(id);
             }
             return Ok(None);

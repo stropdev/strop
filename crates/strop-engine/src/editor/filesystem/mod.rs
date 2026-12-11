@@ -427,11 +427,13 @@ impl Editor {
         match event {
             FsEvent::Prepared(completion) => {
                 let Completion { ticket, outcome } = *completion;
+                if !self.end_engine_ticket(ticket.request, &outcome) {
+                    return;
+                }
                 if self.filesystem.preparing.as_ref() != Some(&ticket) {
                     return;
                 }
                 self.filesystem.preparing = None;
-                self.scheduler.handles.remove(&ticket.request);
                 match outcome {
                     Outcome::Success(PreparedFilesystem {
                         batch,

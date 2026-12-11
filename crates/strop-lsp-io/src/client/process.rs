@@ -242,6 +242,7 @@ async fn settle(child: &mut tokio::process::Child) -> Option<ExitStatus> {
     match tokio::time::timeout(EXIT_GRACE, child.wait()).await {
         Ok(status) => status.ok(),
         Err(_) => {
+            // the grace expired; a kill that fails means the child is already gone
             let _ = child.start_kill();
             child.wait().await.ok()
         }

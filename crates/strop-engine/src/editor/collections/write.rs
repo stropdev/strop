@@ -219,13 +219,16 @@ impl Editor {
     /// Batches and history moves: the view's journal past what its geometry
     /// accounts for. A batch is composed and written per source; a history
     /// move is repeated in the histories of the sources it touched.
-    pub(crate) fn collection_write_pending(&mut self, document: DocumentId) {
+    pub(crate) fn collection_write_pending(
+        &mut self,
+        document: DocumentId,
+        journal: &[strop_core::Change],
+    ) {
         let (changes, writes, moved) = {
             let Some(collection) = self.collections.get(&document) else {
                 return;
             };
             let buffer = &self.doc(document).buf();
-            let journal = buffer.changes();
             let first = journal.partition_point(|change| change.revision <= collection.mapped);
             let pending = &journal[first..];
             if pending.is_empty()

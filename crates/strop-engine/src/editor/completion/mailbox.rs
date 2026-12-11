@@ -277,6 +277,7 @@ impl CompletionMailbox {
 
 fn wake_owner(sender: Option<EventSender>) {
     if let Some(sender) = sender {
-        let _ = sender.send(Completion::CompletionWake);
+        // the owner is gone only at shutdown
+        strop_core::shutdown::send_or_shutdown(&sender, Completion::CompletionWake);
     }
 }

@@ -6,7 +6,7 @@ mod tests;
 use strop_core::history::Closed;
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::selection::SelectionSet;
-use strop_core::{Change as Journaled, EditError, Replacement};
+use strop_core::{EditError, Replacement};
 
 pub(crate) use super::filesystem::draft::EditIntent;
 
@@ -496,14 +496,19 @@ impl super::Editor {
         intent: &EditIntent,
         position_through: impl Fn(usize, &[(usize, usize, usize)]) -> usize,
     ) {
-        self.sync_filename_draft(id, intent);
-        self.collection_write_pending(id);
-        let journal: Vec<(usize, usize, usize)> = match self.docs.get(id) {
-            Some(doc) if !doc.buf().changes().is_empty() => {
-                doc.buf().changes().iter().map(Journaled::extent).collect()
-            }
-            _ => return,
+        // The journal is taken once and handed to every reader below.
+        let Some(changes) = self
+            .docs
+            .get_mut(id)
+            .map(|doc| doc.text_mut().take_changes())
+        else {
+            return;
         };
+        self.sync_filename_draft(id, &changes, intent);
+        self.collection_write_pending(id, &changes);
+        if changes.is_empty() {
+            return;
+        }
         // Snapshot clean views before the mutable document borrow: source
         // refreshes never overwrite an in-flight system projection update.
         let clean_views: std::collections::HashSet<DocumentId> = self
@@ -529,29 +534,25 @@ impl super::Editor {
                 }
             }
         }
-        let collection_updates = self.prepare_collection_updates(id, &clean_views);
+        let collection_updates = self.prepare_collection_updates(id, &changes, &clean_views);
         let Some(document) = self.docs.get(id) else {
             return;
         };
-        if document.buf().changes().is_empty() {
-            return;
-        }
-        let applied = super::holders::Applied::of(document.buf(), &journal);
-        super::holders::remap(self, id, &applied, map_active, &position_through);
+        let applied = super::holders::Applied::of(document.buf(), &changes);
+        super::holders::remap(self, id, &applied, &changes, map_active, &position_through);
         let Some(document) = self.docs.get_mut(id) else {
             return;
         };
-        self.analysis.edits(id, document.buf().changes());
+        self.analysis.edits(id, &changes);
         if let Err(error) = self.completion.edits(
             &self.tape,
             id,
             document.buf().revision(),
             document.buf().text(),
-            document.buf().changes(),
+            &changes,
         ) {
             self.message = error;
         }
-        document.text_mut().clear_changes();
         self.publish_collection_updates(collection_updates);
         self.collection_settle(id);
     }

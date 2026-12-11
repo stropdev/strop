@@ -68,11 +68,6 @@ impl Editor {
         if let Some(rx) = self.terminals.rx.take() {
             forward(rx, tx.clone(), Completion::TerminalUpdate);
         }
-        if let Some(rx) = self.remote_completion.rx.take() {
-            forward(rx, tx.clone(), |event| {
-                Completion::RemoteCompletion(Box::new(event))
-            });
-        }
         if let Some(rx) = self.shell_rx.take() {
             forward(rx, tx.clone(), Completion::Shell);
         }
@@ -83,10 +78,6 @@ impl Editor {
             let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
             forward(rx, tx.clone(), Completion::Lsp);
         }
-        let rx = self.lsp_state.attach.take_rx();
-        forward(rx, tx.clone(), |record| {
-            Completion::LspAttach(Box::new(record))
-        });
         self.completion.connect_events(tx.clone());
         self.app_tx = Some(tx);
         // 0058 S7: the local scope subscription starts with the event
@@ -205,7 +196,7 @@ impl Editor {
                 }
             }
             Completion::LspAttach(record) => {
-                self.handle_lsp_attach(*record);
+                self.lsp_attach_arrived(*record);
                 self.completion_language_changed();
             }
             Completion::Shell(r) => self.handle_shell_result(r),

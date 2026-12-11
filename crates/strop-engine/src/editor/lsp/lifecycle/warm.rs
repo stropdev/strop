@@ -104,8 +104,11 @@ impl Editor {
             }
             None => {}
         }
-        let ticket = match self.scheduler.ids.allocate() {
-            Ok(ticket) => ticket,
+        let ticket = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;

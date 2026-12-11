@@ -11,7 +11,6 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, Sender};
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
@@ -211,30 +210,39 @@ fn base_of(token: &str) -> (&str, &str) {
 }
 
 /// The editor's remote-completion slot: one in-flight request, one
-/// landed cycle, one bounded fallback cache, one delivery channel.
-#[derive(Debug)]
+/// landed cycle, one bounded fallback cache; deliveries ride the
+/// scheduler's channel.
 pub(crate) struct RemoteCompletionState {
-    /// Worker deliveries; the TUI forwards this onto the app channel
-    /// (Main wires `Completion::RemoteCompletion`), headless drains it.
-    pub tx: Sender<RemoteCompletionEvent>,
-    pub rx: Option<Receiver<RemoteCompletionEvent>>,
+    pub(crate) tx: RemoteCompletionTx,
     pub(crate) pending: Option<Ticket<RemoteCompletionKey>>,
     cache: VecDeque<(String, Vec<RemoteCandidate>)>,
 }
 
-impl Default for RemoteCompletionState {
-    fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
-        Self {
-            tx,
-            rx: Some(rx),
-            pending: None,
-            cache: VecDeque::new(),
-        }
+/// The remote completion's way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct RemoteCompletionTx(
+    crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+);
+impl RemoteCompletionTx {
+    pub(crate) fn deliver(&self, event: RemoteCompletionEvent) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            crate::editor::events::EngineEvent::RemoteCompletion(Box::new(event)),
+        )
     }
 }
 
 impl RemoteCompletionState {
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
+        Self {
+            tx: RemoteCompletionTx(events),
+            pending: None,
+            cache: VecDeque::new(),
+        }
+    }
+
     fn cached(&self, canonical_dir: &str) -> Option<Vec<RemoteCandidate>> {
         self.cache
             .iter()
@@ -263,9 +271,7 @@ impl RemoteCompletionState {
 impl Editor {
     fn revoke_path_completion(&mut self) {
         if let Some(old) = self.remote_completion.pending.take() {
-            if let Some(handle) = self.scheduler.handles.remove(&old.request) {
-                handle.cancel(CancelReason::Superseded);
-            }
+            self.scheduler.cancel(old.request, CancelReason::Superseded);
         }
         self.cmdline.completion.listing = None;
     }
@@ -398,13 +404,17 @@ impl Editor {
             query: query.clone(),
             prefix_body,
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         let ticket = Ticket {
             request,
             key: key.clone(),
@@ -418,46 +428,52 @@ impl Editor {
                 "query":query.label(),
             })
         });
-        match self.tape.request("remote.completion", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_remote_completion(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
         let sources = completion_host_sources();
         let history = self.remote_history();
         let client = self.remote_client();
         let local = self.filesystem.local().clone();
         let tx = self.remote_completion.tx.clone();
-        let handle = worker::spawn(
-            "strop-remote-complete",
-            move |outcome| {
-                strop_core::shutdown::send_or_shutdown(&tx, Completion { ticket, outcome });
-            },
-            move |cancel| {
-                let job = CompletionJob {
-                    query,
-                    directory: dir_file,
-                    fallback,
-                    sources,
-                    history,
-                    client,
-                    local,
-                };
-                run_completion(job, cancel)
-            },
-        );
-        self.scheduler.handles.insert(request, handle);
+        let key = ticket.key.clone();
+        let job = crate::effect::EngineJob::spawning("remote.completion", &key, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                });
+                return None;
+            }
+            Some(worker::spawn(
+                "strop-remote-complete",
+                move |outcome| {
+                    tx.deliver(Completion { ticket, outcome });
+                },
+                move |cancel| {
+                    let job = CompletionJob {
+                        query,
+                        directory: dir_file,
+                        fallback,
+                        sources,
+                        history,
+                        client,
+                        local,
+                    };
+                    run_completion(job, cancel)
+                },
+            ))
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// One worker delivery: only the owning ticket may touch the
     /// model, and only a still-fresh prompt moment may be rewritten.
     pub(crate) fn handle_remote_completion(&mut self, event: RemoteCompletionEvent) {
+        if !self.end_engine_ticket(event.ticket.request, &event.outcome) {
+            return;
+        }
         if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
             strop_trace::record_with(
                 strop_trace::EventKind::JobRejected,
@@ -467,7 +483,6 @@ impl Editor {
         }
         let ticket = event.ticket;
         self.remote_completion.pending = None;
-        self.scheduler.handles.remove(&ticket.request);
         if !self.completion_prompt_fresh(&ticket.key) {
             strop_trace::record_with(
                 strop_trace::EventKind::JobRejected,

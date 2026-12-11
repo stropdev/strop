@@ -162,6 +162,7 @@ impl Actor {
                         self.inflight.pop_front();
                     }
                     if running {
+                        // losing the swap means the lifecycle already moved past STARTING
                         let _ = self.start.budget.lifecycle.compare_exchange(
                             STARTING,
                             RUNNING,

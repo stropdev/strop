@@ -8,9 +8,24 @@ use super::layer_suffix;
 use std::sync::mpsc::channel;
 
 impl Editor {
+    /// A discovery worker's one record ends its table ticket first (and
+    /// drops its handle), then the outcome is published.
+    pub(crate) fn lsp_attach_arrived(&mut self, record: AttachRecord) {
+        let outcome: strop_core::worker::Outcome<()> =
+            if matches!(record.outcome, attach::AttachDecision::Cancelled) {
+                strop_core::worker::Outcome::Cancelled(
+                    strop_core::worker::CancelReason::OwnerClosed,
+                )
+            } else {
+                strop_core::worker::Outcome::Success(())
+            };
+        if self.end_engine_ticket(record.ticket, &outcome) {
+            self.handle_lsp_attach(record);
+        }
+    }
+
     pub(crate) fn handle_lsp_attach(&mut self, record: AttachRecord) {
         trace_attach(&record);
-        self.scheduler.handles.remove(&record.ticket);
         let member = self
             .lsp_state
             .attach

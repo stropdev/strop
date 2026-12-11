@@ -393,3 +393,84 @@ mod engine_tickets {
         drain(&mut e);
     }
 }
+
+/// `Tickets.tla` admission (`View`, `Prepare`, `Apply`): a seeded walk of the view moving between
+/// windows of one target, preparations asked for when the stamp changed, and results landing, over
+/// the real `Admission` slot and `Editor.frame_stamp`. `NoStrandedWant`: a target whose slot is
+/// idle and whose wanted window has no answer always has a preparation owed (`frame_stamp` is
+/// `None`). `AdmissionConverges`: once nothing is owed and nothing is pending, the wanted window is
+/// answered. A result lands as the worker would post it (`Success`, or a decided `Failed`).
+#[test]
+fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
+    let seeds: u64 = std::env::var("STROP_ADMISSION_SEEDS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(300);
+    // One editor, so one analysis worker, for every seed: an editor per seed starts a real
+    // worker per seed, and the real jobs they run starve the other analysis tests of the
+    // binary on a loaded runner. A seed owns three window widths no earlier seed asked for,
+    // so what earlier seeds answered cannot answer for it.
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
+    let doc = e.current();
+    let len = e.buf().len_bytes();
+    let target = AnalysisTarget::Document(doc);
+    for seed in 1..=seeds {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut roll = move |bound: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % bound as u64) as usize
+        };
+        let base = 80 + 3 * seed as usize;
+        let windows = [base, base + 1, base + 2];
+        e.view.frame_stamp = None;
+        let mut want = windows[0];
+        let answered = |e: &Editor, width: usize| {
+            let key = e.analysis_key(doc, 0, len, 0, width).expect("a key");
+            e.exact_entry(&key).is_some()
+        };
+        let prepare = |e: &mut Editor, want: usize| {
+            if e.view.frame_stamp.is_none() {
+                e.view.frame_stamp = Some(1);
+                let _ = e.document_analysis(doc, 0, len, 0, want);
+            }
+        };
+        let land = |e: &mut Editor, failed: bool| {
+            if e.analysis.pending.get(&target).is_some() {
+                let outcome = if failed {
+                    Outcome::failed(strop_core::worker::FailureKind::Protocol, "no")
+                } else {
+                    Outcome::Success(FrameAnalysis::default())
+                };
+                complete_pending(e, &target, outcome);
+            }
+        };
+        for _ in 0..40 {
+            match roll(3) {
+                0 => {
+                    // the view moves: the stamp changes, a preparation is owed
+                    want = windows[roll(windows.len())];
+                    e.view.frame_stamp = None;
+                }
+                1 => prepare(&mut e, want),
+                _ => land(&mut e, roll(4) == 0),
+            }
+            let idle = e.analysis.pending.get(&target).is_none();
+            assert!(
+                !(idle && !answered(&e, want) && e.view.frame_stamp.is_some()),
+                "seed {seed}: NoStrandedWant, window {want} unanswered with the slot idle and no preparation owed"
+            );
+        }
+        // fair preparation and results: the window the view is on is answered
+        for _ in 0..8 {
+            prepare(&mut e, want);
+            land(&mut e, false);
+        }
+        assert!(
+            answered(&e, want),
+            "seed {seed}: AdmissionConverges, window {want} is never answered"
+        );
+    }
+}

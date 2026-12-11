@@ -9,7 +9,7 @@
 pub(super) mod member;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 
 use strop_core::worker::{CancelToken, WorkerId};
@@ -161,13 +161,26 @@ pub(crate) struct AttachState {
     pub warm_attempts: std::collections::HashSet<AttachKey>,
     /// Live transports published by discovery workers, keyed by server.
     pub transport: Arc<Mutex<HashMap<ServerId, LiveTransport>>>,
-    pub rx: Receiver<AttachRecord>,
-    tx: Sender<AttachRecord>,
+    tx: AttachTx,
+}
+
+/// The attach records' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct AttachTx(crate::effect::EngineSender<crate::editor::events::EngineEvent>);
+
+impl strop_core::shutdown::ShutdownSender<AttachRecord> for AttachTx {
+    fn deliver(&self, record: AttachRecord) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            crate::editor::events::EngineEvent::LspAttach(Box::new(record)),
+        )
+    }
 }
 
 impl AttachState {
-    pub(crate) fn new() -> Self {
-        let (tx, rx) = channel();
+    pub(crate) fn new(
+        events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+    ) -> Self {
         Self {
             enabled: false,
             pending: HashMap::new(),
@@ -179,20 +192,12 @@ impl AttachState {
             warm_queue: std::collections::VecDeque::new(),
             transport: Arc::new(Mutex::new(HashMap::new())),
             warm_attempts: std::collections::HashSet::new(),
-            rx,
-            tx,
+            tx: AttachTx(events),
         }
     }
 
-    /// Hand the completion channel to the event forwarder (TUI); the
-    /// headless drains read `rx` directly.
-    pub(crate) fn take_rx(&mut self) -> Receiver<AttachRecord> {
-        let (_, empty) = channel();
-        std::mem::replace(&mut self.rx, empty)
-    }
-
     /// A sender for one more discovery worker.
-    pub(crate) fn attach_channel(&self) -> Sender<AttachRecord> {
+    pub(crate) fn attach_channel(&self) -> AttachTx {
         self.tx.clone()
     }
 }
