@@ -281,7 +281,7 @@ pub(crate) fn moved(
                 .max(start);
             if *motion == Motion::LastNonBlank {
                 while to > start && matches!(buf.byte(to), b' ' | b'\t') {
-                    to = buf.clamp_boundary(to - 1);
+                    to = buf.clamp_boundary(to.saturating_sub(1));
                 }
             }
             inclusive(to)
