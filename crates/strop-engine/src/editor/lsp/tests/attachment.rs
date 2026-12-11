@@ -2,7 +2,6 @@ use super::*;
 
 fn attach_at(
     e: &mut Editor,
-    ticket: u64,
     server: u64,
     language: &str,
     name: &str,
@@ -14,12 +13,10 @@ fn attach_at(
         language: language.into(),
         path: root.join("main.rs"),
     };
-    e.lsp_state
-        .attach
-        .pending
-        .insert(key, WorkerId::new(ticket));
+    let ticket = issue_ticket(e);
+    e.lsp_state.attach.pending.insert(key, ticket);
     e.handle_lsp_attach(AttachRecord {
-        ticket: WorkerId::new(ticket),
+        ticket,
         server: Some(ServerId::new(server)),
         language: language.into(),
         name: name.into(),
@@ -33,13 +30,14 @@ fn attach_at(
 #[test]
 fn stale_attach_completion_is_refused() {
     let mut e = editor("a\n");
-    let current = WorkerId::new(2);
+    let stale = issue_ticket(&mut e);
+    let current = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
         .insert(attach_key(&e, "rust"), current);
     e.handle_lsp_attach(AttachRecord {
-        ticket: WorkerId::new(1),
+        ticket: stale,
         server: Some(ServerId::new(3)),
         language: "rust".into(),
         name: "rust-analyzer".into(),
@@ -59,7 +57,7 @@ fn stale_attach_completion_is_refused() {
 fn same_path_cd_rejects_a_previous_warm_attachment() {
     let mut e = editor("a\n");
     let root = e.cwd.clone();
-    let ticket = WorkerId::new(11);
+    let ticket = issue_ticket(&mut e);
     let key = super::super::attach::AttachKey {
         target: strop_workspace::Filesystem::Local,
         language: "rust".into(),
@@ -84,7 +82,7 @@ fn same_path_cd_rejects_a_previous_warm_attachment() {
 #[test]
 fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
     let mut e = editor("a\n");
-    let first = WorkerId::new(1);
+    let first = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -112,7 +110,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
     assert!(details.contains("not found on PATH"));
     assert!(details.contains("rust-analyzer"));
     assert!(details.contains("rustup component add rust-analyzer"));
-    let second = WorkerId::new(2);
+    let second = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -134,7 +132,7 @@ fn sticky_refusal_reports_once_but_trust_refusals_repeat() {
     });
     assert_eq!(e.message, "later state", "sticky refusals do not repeat");
     // Trust refusals are actionable: they re-report every attempt.
-    let third = WorkerId::new(3);
+    let third = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -165,7 +163,7 @@ fn attach_skips_unknown_languages_without_discovery() {
 #[test]
 fn refused_attach_messages_are_reported() {
     let mut e = editor("a\n");
-    let ticket = WorkerId::new(9);
+    let ticket = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -195,7 +193,7 @@ fn refused_attach_messages_are_reported() {
 fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
-    let ticket = WorkerId::new(4);
+    let ticket = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -236,7 +234,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
         e.message
     );
     // a later attach reporting the same layer does not duplicate it
-    let again = WorkerId::new(6);
+    let again = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -264,7 +262,7 @@ fn layer_diagnostic_survives_a_healthy_attach_and_ready() {
 fn multiple_layer_diagnostics_report_with_a_count() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
-    let ticket = WorkerId::new(7);
+    let ticket = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -301,7 +299,7 @@ fn multiple_layer_diagnostics_report_with_a_count() {
 fn spawn_failure_refusal_carries_its_reason() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
-    let ticket = WorkerId::new(8);
+    let ticket = issue_ticket(&mut e);
     e.lsp_state
         .attach
         .pending
@@ -407,8 +405,8 @@ fn recovery_clears_only_its_owned_failure_scope() {
         message: "bad layer — ignored".into(),
         remote: None,
     };
-    attach_at(&mut e, 30, 30, "rust", "rust-one", &one, vec![diagnostic]);
-    attach_at(&mut e, 31, 31, "rust", "rust-two", &two, Vec::new());
+    attach_at(&mut e, 30, "rust", "rust-one", &one, vec![diagnostic]);
+    attach_at(&mut e, 31, "rust", "rust-two", &two, Vec::new());
     assert!(e
         .lsp_statuses()
         .all(|status| status.phase == LspPhase::Starting));
@@ -445,7 +443,7 @@ fn recovery_clears_only_its_owned_failure_scope() {
 
     // A new attachment for one root starts recovery, but only Ready
     // retires its retained failure. The unrelated root stays untouched.
-    attach_at(&mut e, 32, 32, "rust", "rust-one-new", &one, Vec::new());
+    attach_at(&mut e, 32, "rust", "rust-one-new", &one, Vec::new());
     assert_eq!(e.lsp_state.failures.len(), 2);
     assert!(e
         .lsp_state
@@ -515,12 +513,10 @@ fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
     let mut e = editor("a\n");
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
     let key = attach_key(&e, "rust");
-    e.lsp_state
-        .attach
-        .pending
-        .insert(key.clone(), WorkerId::new(50));
+    let t50 = issue_ticket(&mut e);
+    e.lsp_state.attach.pending.insert(key.clone(), t50);
     e.handle_lsp_attach(AttachRecord {
-        ticket: WorkerId::new(50),
+        ticket: t50,
         server: None,
         language: "rust".into(),
         name: "rust-analyzer".into(),
@@ -535,12 +531,10 @@ fn successful_retry_replaces_its_refusal_with_starting_then_ready() {
         .lsp_statuses()
         .any(|status| status.phase == LspPhase::Refused));
 
-    e.lsp_state
-        .attach
-        .pending
-        .insert(key.clone(), WorkerId::new(51));
+    let t51 = issue_ticket(&mut e);
+    e.lsp_state.attach.pending.insert(key.clone(), t51);
     e.handle_lsp_attach(AttachRecord {
-        ticket: WorkerId::new(51),
+        ticket: t51,
         server: Some(ServerId::new(51)),
         language: "rust".into(),
         name: "rust-analyzer".into(),
@@ -585,10 +579,10 @@ fn an_attach_record_ends_its_ticket_once() {
         outcome: AttachDecision::Cancelled,
         layers: Vec::new(),
     };
-    e.lsp_attach_arrived(record());
+    e.handle_lsp_attach(record());
     assert!(!e.scheduler.table.is_open(issued.id));
     assert!(e.lsp_state.attach.pending.is_empty());
     let unknown = e.scheduler.table.unknown_completions();
-    e.lsp_attach_arrived(record());
+    e.handle_lsp_attach(record());
     assert_eq!(e.scheduler.table.unknown_completions(), unknown + 1);
 }

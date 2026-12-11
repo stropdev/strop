@@ -178,7 +178,7 @@ fn closing_the_last_remote_document_retires_its_server() {
         "ssh://builder.example/another-project/a.rs",
         "other workspace\n",
     );
-    let ticket = WorkerId::new(21);
+    let ticket = issue_ticket(&mut e);
     e.lsp_state.attach.pending.insert(
         super::super::attach::AttachKey {
             target: strop_workspace::Filesystem::Remote(endpoint.clone()),

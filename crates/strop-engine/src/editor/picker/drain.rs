@@ -155,7 +155,7 @@ impl Editor {
             }
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::LspAttach(
                 record,
-            )) => self.lsp_attach_arrived(*record),
+            )) => self.handle_lsp_attach(*record),
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
             crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }
