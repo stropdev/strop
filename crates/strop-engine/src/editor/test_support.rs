@@ -172,6 +172,13 @@ impl Editor {
         }
     }
 
+    /// The next resolution delivery, within `secs` (tests that settle one by hand).
+    #[cfg(test)]
+    pub(crate) fn recv_resolution(&mut self, secs: u64) -> Option<super::events::Delivery> {
+        self.scheduler
+            .recv_matching(std::time::Duration::from_secs(secs), is_resolution)
+    }
+
     /// Resolution fixture barrier: a resolution that holds input (an
     /// indent, a motion) settles, and the keys typed behind it run.
     pub fn wait_resolution(&mut self) {
@@ -180,14 +187,11 @@ impl Editor {
                 self.resume_deferred_input();
                 continue;
             }
-            let event = self
-                .resolution
-                .rx
-                .as_ref()
-                .expect("local resolution channel")
-                .recv_timeout(std::time::Duration::from_secs(60))
+            let delivery = self
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(60), is_resolution)
                 .expect("resolution settles");
-            self.handle_resolution(event);
+            self.handle_delivery(delivery);
         }
     }
 
@@ -590,9 +594,13 @@ pub mod remote {
 /// Fixture barriers wait on one family at a time; the other's deliveries stay
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
-    matches!(delivery, crate::effect::Delivery::Engine(_))
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_resolution(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_resolution())
 }
 
 fn is_not_engine(delivery: &super::events::Delivery) -> bool {
-    !is_engine(delivery)
+    !matches!(delivery, crate::effect::Delivery::Engine(_))
 }

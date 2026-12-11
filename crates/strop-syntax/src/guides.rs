@@ -41,21 +41,25 @@ impl IndentGuides {
             }
             let mut indent = 0usize;
             let mut content = false;
-            let mut prefix = 0;
+            let mut prefix = 0_usize;
             for ch in line.chars() {
-                if prefix % 2048 == 0 && cancelled() {
+                if prefix.is_multiple_of(2048) && cancelled() {
                     return None;
                 }
                 match ch {
                     ' ' => indent = indent.saturating_add(1),
-                    '\t' => indent = indent.saturating_add(tab - indent % tab),
+                    '\t' => {
+                        indent = indent.saturating_add(
+                            tab.saturating_sub(indent.checked_rem(tab).unwrap_or(0)),
+                        );
+                    }
                     '\n' | '\r' => break,
                     _ => {
                         content = true;
                         break;
                     }
                 }
-                prefix += ch.len_utf8();
+                prefix = prefix.saturating_add(ch.len_utf8());
             }
             prefixes.push(prefix);
             if !content {
@@ -77,11 +81,11 @@ impl IndentGuides {
             previous = Some(indent);
             let first = blank_start.take().unwrap_or(row);
             if let Some(last) = runs.last_mut().filter(|last| last.columns == scopes) {
-                last.end = row + 1;
+                last.end = row.saturating_add(1);
             } else {
                 runs.push(Run {
                     first,
-                    end: row + 1,
+                    end: row.saturating_add(1),
                     columns: scopes.clone(),
                 });
             }
@@ -113,7 +117,7 @@ impl IndentGuides {
         let mut run = self.runs.partition_point(|run| run.end <= first);
         for line in first..end {
             while self.runs.get(run).is_some_and(|run| run.end <= line) {
-                run += 1;
+                run = run.saturating_add(1);
             }
             result.rows.push(
                 self.runs

@@ -1552,6 +1552,7 @@ dependencies = [
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
+ "strop-lsp-io",
  "strop-paint",
  "strop-picker",
  "strop-remote",
@@ -1634,7 +1635,6 @@ name = "strop-lsp"
 version = "0.81.0"
 dependencies = [
  "async-lsp",
- "loom",
  "parking_lot",
  "ropey",
  "serde",
@@ -1644,9 +1644,27 @@ dependencies = [
  "strop-workspace",
  "tempfile",
  "thiserror",
+ "toml",
+]
+
+[[package]]
+name = "strop-lsp-io"
+version = "0.81.0"
+dependencies = [
+ "async-lsp",
+ "loom",
+ "parking_lot",
+ "ropey",
+ "serde",
+ "serde_json",
+ "strop-core",
+ "strop-lsp",
+ "strop-trace",
+ "strop-workspace",
+ "tempfile",
+ "thiserror",
  "tokio",
  "tokio-util",
- "toml",
 ]
 
 [[package]]

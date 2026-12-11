@@ -40,7 +40,8 @@ tail -n 25 "$scratch/out"
 # Growth fails. A stale entry (TAU-R001: the baseline accepts more than
 # exists, because a change removed sites) is reported, not failed: parallel
 # pull requests would otherwise all rewrite the same file. The baseline is
-# tightened on main with `cargo tauten baseline`.
+# tightened on main with `.github/scripts/tauten-baseline.sh` (needs Zig: a bare
+# `cargo tauten baseline` drops the crates it cannot build, silently).
 if [ "$status" -ne 0 ]; then
     if grep -E '^error\[' "$scratch/out" | grep -qv '^error\[TAU-R001\]'; then
         grep -E '^error\[' "$scratch/out" | grep -v '^error\[TAU-R001\]' >&2
@@ -50,7 +51,7 @@ if [ "$status" -ne 0 ]; then
         echo "tauten could not run in $root (exit $status)" >&2
         failed=1
     else
-        echo "note: the baseline has stale entries (TAU-R001); tighten it with cargo tauten baseline" >&2
+        echo "note: the baseline has stale entries (TAU-R001); tighten it with .github/scripts/tauten-baseline.sh" >&2
     fi
 fi
 if unchecked "$scratch/out"; then

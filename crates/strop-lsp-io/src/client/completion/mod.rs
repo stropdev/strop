@@ -5,22 +5,22 @@ mod run;
 use registry::AdmissionError;
 pub(super) use registry::Registry;
 
-use crate::completion::{
-    CompletionCall, CompletionSink, CompletionUsage, PendingCompletion, MAX_COMPLETION_ITEM_BYTES,
-    MAX_COMPLETION_ITEM_NODES, MAX_FILTER_BYTES,
-};
-use crate::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
 use parking_lot::Mutex;
 use std::sync::Arc;
 use strop_core::worker::CancelReason;
+use strop_lsp::completion::{
+    CompletionCall, CompletionSink, CompletionUsage, PendingCompletion, MAX_COMPLETION_ITEM_BYTES,
+    MAX_COMPLETION_ITEM_NODES, MAX_FILTER_BYTES,
+};
+use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
 
 pub(super) struct Environment {
     pub server: ServerId,
     pub socket: async_lsp::ServerSocket,
     pub handle: tokio::runtime::Handle,
-    pub caps: crate::ServerCaps,
+    pub caps: strop_lsp::ServerCaps,
     pub sync: Arc<Mutex<super::sync::SyncState>>,
-    pub workspace: crate::target::Workspace,
+    pub workspace: strop_lsp::target::Workspace,
     pub outbound: Arc<super::outbound::Outbound>,
     pub queue: super::queue::WireControl,
 }
@@ -65,7 +65,7 @@ fn captured_bytes(input: &RequestInput, call: &CompletionCall) -> Option<usize> 
             .checked_add(MAX_COMPLETION_ITEM_BYTES)?
             .checked_add(MAX_COMPLETION_ITEM_NODES * 128)
             .and_then(|bytes| {
-                bytes.checked_add(std::mem::size_of::<crate::completion::CompletionItem>())
+                bytes.checked_add(std::mem::size_of::<strop_lsp::completion::CompletionItem>())
             }),
     }
 }
@@ -165,7 +165,7 @@ impl super::Client {
     /// Arm BEFORE attempting admission, closing the refusal/retirement race.
     /// The caller retains the wake only while it owns completion. Wire progress
     /// also wakes a newest snapshot/request waiting on synchronization capacity.
-    pub fn wake_completion_when_available(&self, wake: &crate::completion::CompletionWake) {
+    pub fn wake_completion_when_available(&self, wake: &strop_lsp::completion::CompletionWake) {
         self.completion.registry.wake_when_available(wake);
     }
 

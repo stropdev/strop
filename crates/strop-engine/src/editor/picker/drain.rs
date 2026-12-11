@@ -141,6 +141,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Analysis(event)) => {
                 self.handle_analysis(event)
             }
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Resolution(
+                event,
+            )) => self.handle_resolution(event),
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
             crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }

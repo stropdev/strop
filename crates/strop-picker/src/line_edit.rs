@@ -83,7 +83,7 @@ impl LineEdit {
             !text.contains(['\r', '\n']),
             "a line field cannot contain a newline"
         );
-        if self.buf.system_edit().replace_all(&text).is_err() {
+        if self.buf.replace_all(&text).is_err() {
             // revision space exhausted: start over on a fresh buffer
             self.buf = Buffer::from_text(&text);
         }

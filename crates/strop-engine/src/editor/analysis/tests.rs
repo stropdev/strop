@@ -2,7 +2,6 @@
 //! the worker seam under interleavings (0066, 0111).
 use super::*;
 use std::path::PathBuf;
-use strop_core::worker::WorkerId;
 use strop_core::Buffer;
 use strop_syntax::Span;
 
@@ -84,11 +83,15 @@ fn a_failed_window_loses_its_provisional_coverage() {
         .analysis_key(doc, 0, e.buf().len_bytes(), 0, 100)
         .expect("syntax surface");
     let target = key.target.clone();
+    let issued = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap();
     e.analysis.pending.insert(
         target.clone(),
-        Pending {
+        crate::effect::Slot {
             ticket: Ticket {
-                request: WorkerId::new(1),
+                request: issued.id,
                 key: key.clone(),
             },
             cancel: Arc::new(AtomicBool::new(false)),
@@ -96,7 +99,7 @@ fn a_failed_window_loses_its_provisional_coverage() {
     );
     e.handle_analysis(AnalysisEvent::Completed(Box::new(Completion {
         ticket: Ticket {
-            request: WorkerId::new(1),
+            request: issued.id,
             key,
         },
         outcome: Outcome::failed(strop_core::worker::FailureKind::Io, "boom".to_string()),
@@ -270,6 +273,7 @@ fn analysis_requests_record_the_bytes_they_recorded_before_the_channel_moved() {
             .iter()
             .find(|(name, _)| name == wanted)
             .unwrap_or_else(|| panic!("{wanted} was not asked: {names:?}"));
+        assert!(e.scheduler.table.pending(), "{wanted} holds a ticket");
         let ticket = arguments.as_object().expect("the ticket itself");
         let mut keys: Vec<&str> = ticket.keys().map(String::as_str).collect();
         keys.sort_unstable();
@@ -307,4 +311,85 @@ fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
         }
     }
     assert_eq!(pair, [Some(0), Some(2)], "the edited text was matched");
+}
+
+/// Every display-worker ticket ends exactly once, whatever happened to its
+/// request: answered, superseded by an edit, or never started because the
+/// worker is gone. The table is empty once the deliveries are handled.
+mod engine_tickets {
+    use super::*;
+
+    fn drain(e: &mut Editor) {
+        for _ in 0..50 {
+            if !e.scheduler.table.pending() {
+                return;
+            }
+            let Some(delivery) = e
+                .scheduler
+                .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+                    matches!(delivery, crate::effect::Delivery::Engine(_))
+                })
+            else {
+                break;
+            };
+            e.handle_delivery(delivery);
+        }
+        assert!(!e.scheduler.table.pending(), "a ticket stayed open");
+        assert_eq!(
+            e.scheduler.table.unknown_completions(),
+            0,
+            "a ticket ended twice"
+        );
+    }
+
+    fn rust(text: &str) -> Editor {
+        let mut e = Editor::new(Buffer::from_text(text));
+        e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+        e
+    }
+
+    #[test]
+    fn an_answered_viewport_ends_its_ticket() {
+        let mut e = rust("fn main() {}\n");
+        let doc = e.current();
+        let len = e.buf().len_bytes();
+        let _ = e.document_analysis(doc, 0, len, 0, 80);
+        assert!(e.scheduler.table.pending(), "the request holds a ticket");
+        drain(&mut e);
+    }
+
+    #[test]
+    fn a_viewport_superseded_by_an_edit_ends_both_tickets() {
+        let mut e = rust("fn main() {}\n");
+        let doc = e.current();
+        let len = e.buf().len_bytes();
+        let _ = e.document_analysis(doc, 0, len, 0, 80);
+        e.feed_text("ggix<esc>");
+        let len = e.buf().len_bytes();
+        let _ = e.document_analysis(doc, 0, len, 0, 80);
+        drain(&mut e);
+    }
+
+    #[test]
+    fn a_match_superseded_by_the_next_caret_ends_both_tickets() {
+        let mut e = rust("fn main() { (a) }\n");
+        let doc = e.current();
+        let open = e.buf().text().to_string().find('(').unwrap();
+        let _ = e.pair_highlight(doc, open, false);
+        let _ = e.pair_highlight(doc, open + 4, false);
+        drain(&mut e);
+    }
+
+    #[test]
+    fn a_request_with_no_worker_fails_and_ends_its_ticket() {
+        let mut e = rust("fn main() {}\n");
+        let doc = e.current();
+        let len = e.buf().len_bytes();
+        let _ = e.analysis_fixture();
+        e.analysis.worker = None;
+        e.feed_text("ggix<esc>");
+        let len2 = e.buf().len_bytes().max(len);
+        let _ = e.document_analysis(doc, 0, len2, 0, 80);
+        drain(&mut e);
+    }
 }

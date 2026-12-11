@@ -478,4 +478,105 @@ mod tests {
         assert_eq!(event, EventKind::Replay);
         assert_eq!(value, fields);
     }
+
+    fn assemble(records: &[Vec<u8>]) -> Value {
+        let mut assembler = Assembler::new();
+        let mut done = None;
+        for (index, record) in records.iter().enumerate() {
+            let fields: Value = serde_json::from_slice(record).unwrap();
+            done = assembler.accept(index as u64 + 1, fields).unwrap();
+        }
+        done.expect("a completed run").2
+    }
+
+    #[test]
+    fn serialize_refuses_record_caps_below_the_floor_and_fits_every_record() {
+        let value = serde_json::json!({"text": "x"});
+        assert!(serialize(EventKind::Replay, &value, MIN_CHUNK_RECORD - 1).is_none());
+        assert!(serialize(EventKind::Replay, &value, MIN_CHUNK_RECORD).is_some());
+        // a value of 10000 bytes at the smallest cap: slices of (4096 - 1024) / 2
+        let big = serde_json::json!({"text": "y".repeat(10_000)});
+        let records = serialize(EventKind::Replay, &big, MIN_CHUNK_RECORD).unwrap();
+        let slice = (MIN_CHUNK_RECORD - ENVELOPE_RESERVE) / 2;
+        let total = serde_json::to_string(&big).unwrap().len();
+        assert_eq!(records.len(), total.div_ceil(slice));
+        assert!(records
+            .iter()
+            .all(|record| record.len() <= MIN_CHUNK_RECORD));
+        assert_eq!(assemble(&records), big);
+    }
+
+    #[test]
+    fn a_slice_never_cuts_a_multibyte_character() {
+        let slice = (MIN_CHUNK_RECORD - ENVELOPE_RESERVE) / 2;
+        // the one-byte prefix puts the budget inside a three-byte character
+        let text = format!("a{}", "\u{20ac}".repeat(2 * slice));
+        let value = serde_json::json!({ "text": text });
+        let records = serialize(EventKind::Replay, &value, MIN_CHUNK_RECORD).unwrap();
+        assert!(records.len() > 2);
+        for record in &records {
+            let body: Value = serde_json::from_slice(record).unwrap();
+            assert!(body["data"].as_str().unwrap().len() <= slice);
+        }
+        assert_eq!(assemble(&records), value);
+    }
+
+    fn body(capture: u64, event: &str, total: usize, chunks: u32, index: u32, data: &str) -> Value {
+        serde_json::json!({"capture": capture, "event": event, "total": total,
+            "digest": Sha256::digest(b"{}").to_vec(), "chunks": chunks, "index": index, "data": data})
+    }
+
+    #[test]
+    fn declared_bounds_are_checked_at_their_edge() {
+        // exactly the largest value is a plausible declaration (and then fails later)
+        let mut assembler = Assembler::new();
+        let error = assembler
+            .accept(1, body(1, "replay", MAX_VALUE_BYTES, 1, 0, "{}"))
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("assembled size differs"),
+            "{error}"
+        );
+        let mut assembler = Assembler::new();
+        let error = assembler
+            .accept(1, body(2, "replay", MAX_VALUE_BYTES + 1, 1, 0, "{}"))
+            .unwrap_err();
+        assert!(error.to_string().contains("impossible bounds"), "{error}");
+        let mut assembler = Assembler::new();
+        let error = assembler
+            .accept(1, body(3, "replay", 2, 0, 0, "{}"))
+            .unwrap_err();
+        assert!(error.to_string().contains("impossible bounds"), "{error}");
+    }
+
+    #[test]
+    fn every_field_of_a_chunk_declaration_must_match_its_run() {
+        for (event, total, chunks) in [("replay_chunk", 4, 2), ("replay", 5, 2), ("replay", 4, 3)] {
+            let mut assembler = Assembler::new();
+            assert!(assembler
+                .accept(1, body(9, "replay", 4, 2, 0, "{"))
+                .unwrap()
+                .is_none());
+            let error = assembler
+                .accept(2, body(9, event, total, chunks, 1, "}"))
+                .unwrap_err();
+            assert!(
+                error.to_string().contains("inconsistent chunk declaration"),
+                "{event} {total} {chunks}: {error}"
+            );
+        }
+        // a differing digest alone
+        let mut assembler = Assembler::new();
+        assert!(assembler
+            .accept(1, body(9, "replay", 4, 2, 0, "{"))
+            .unwrap()
+            .is_none());
+        let mut other = body(9, "replay", 4, 2, 1, "}");
+        other["digest"] = serde_json::json!(vec![1u8; 32]);
+        let error = assembler.accept(2, other).unwrap_err();
+        assert!(
+            error.to_string().contains("inconsistent chunk declaration"),
+            "{error}"
+        );
+    }
 }

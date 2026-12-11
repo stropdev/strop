@@ -680,4 +680,209 @@ mod tests {
         );
         assert!(matches!(result, Err(StreamError::TimedOut(_))));
     }
+
+    /// A reader that plays back scripted results.
+    struct Script(std::collections::VecDeque<io::Result<Vec<u8>>>);
+
+    impl Read for Script {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            match self.0.pop_front() {
+                None => Ok(0),
+                Some(Err(error)) => Err(error),
+                Some(Ok(bytes)) => {
+                    buffer[..bytes.len()].copy_from_slice(&bytes);
+                    Ok(bytes.len())
+                }
+            }
+        }
+    }
+
+    fn script(steps: Vec<io::Result<Vec<u8>>>) -> Script {
+        Script(steps.into())
+    }
+
+    fn interrupted() -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::Interrupted.into())
+    }
+
+    #[test]
+    fn the_default_bounds_are_64_kib_and_30_seconds() {
+        assert_eq!(LIMIT, 65_536);
+        assert_eq!(CHUNK, 65_536);
+        assert_eq!(DEADLINE, Duration::from_secs(30));
+        let policy = CapturePolicy::default();
+        assert_eq!((policy.stdout_limit, policy.stderr_limit), (65_536, 65_536));
+        assert_eq!((policy.stderr_tail, policy.deadline), (0, DEADLINE));
+        let (token, _handle) = CancelToken::standalone();
+        let output = capture(
+            &mut sh("head -c 100000 /dev/zero; head -c 70000 /dev/zero >&2"),
+            &token,
+        )
+        .map_err(|failure| failure.message)
+        .unwrap();
+        assert_eq!(
+            (output.stdout.len(), output.stdout_dropped),
+            (65_536, 34_464)
+        );
+        assert_eq!(
+            (output.stderr.len(), output.stderr_dropped),
+            (65_536, 4_464)
+        );
+    }
+
+    #[test]
+    fn a_pipe_keeps_the_head_then_the_tail_and_counts_between() {
+        let read = |steps: Vec<io::Result<Vec<u8>>>, head, tail| {
+            let kept = read_pipe(script(steps), head, tail).unwrap();
+            (kept.bytes, kept.dropped)
+        };
+        // under the head: all kept; exactly the head: all kept
+        assert_eq!(read(vec![Ok(b"abc".to_vec())], 5, 0), (b"abc".to_vec(), 0));
+        assert_eq!(
+            read(vec![Ok(b"abcde".to_vec())], 5, 0),
+            (b"abcde".to_vec(), 0)
+        );
+        // beyond it with no tail: dropped, across chunks
+        assert_eq!(
+            read(
+                vec![
+                    Ok(b"abc".to_vec()),
+                    Ok(b"defg".to_vec()),
+                    Ok(b"hi".to_vec())
+                ],
+                5,
+                0
+            ),
+            (b"abcde".to_vec(), 4)
+        );
+        // a tail keeps the last bytes, the middle is counted
+        assert_eq!(
+            read(vec![Ok(b"abcdefgh".to_vec()), Ok(b"ij".to_vec())], 3, 2),
+            (b"abcij".to_vec(), 5)
+        );
+        assert_eq!(
+            read(vec![Ok(b"abcdef".to_vec())], 3, 3),
+            (b"abcdef".to_vec(), 0)
+        );
+        assert_eq!(
+            read(vec![Ok(b"abcdefg".to_vec())], 3, 3),
+            (b"abcefg".to_vec(), 1)
+        );
+        // nothing at all
+        assert_eq!(read(vec![], 3, 2), (vec![], 0));
+        // a head of zero keeps only the tail
+        assert_eq!(
+            read(vec![Ok(b"abcdef".to_vec())], 0, 2),
+            (b"ef".to_vec(), 4)
+        );
+    }
+
+    #[test]
+    fn an_interrupted_read_is_retried_and_any_other_error_ends_the_capture() {
+        let kept = read_pipe(
+            script(vec![Ok(b"ab".to_vec()), interrupted(), Ok(b"cd".to_vec())]),
+            10,
+            0,
+        )
+        .unwrap();
+        assert_eq!(kept.bytes, b"abcd");
+        let failed = read_pipe(
+            script(vec![
+                Ok(b"ab".to_vec()),
+                Err(io::ErrorKind::BrokenPipe.into()),
+            ]),
+            10,
+            0,
+        );
+        assert_eq!(
+            failed.err().map(|e| e.kind()),
+            Some(io::ErrorKind::BrokenPipe)
+        );
+        // the same for the streaming reader
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        stream_stdout(
+            script(vec![Ok(b"ab".to_vec()), interrupted(), Ok(b"cd".to_vec())]),
+            &tx,
+        );
+        let events: Vec<_> = rx.try_iter().collect();
+        assert!(matches!(&events[0], StreamEvent::Chunk(bytes) if bytes == b"ab"));
+        assert!(matches!(&events[1], StreamEvent::Chunk(bytes) if bytes == b"cd"));
+        assert!(matches!(&events[2], StreamEvent::Stdout(Ok(()))));
+        assert_eq!(events.len(), 3);
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        stream_stdout(script(vec![Err(io::ErrorKind::BrokenPipe.into())]), &tx);
+        assert!(matches!(rx.try_recv(), Ok(StreamEvent::Stdout(Err(_)))));
+    }
+
+    #[test]
+    fn a_missing_program_is_a_spawn_error_for_both_runners() {
+        let (token, _handle) = CancelToken::standalone();
+        let result = capture_with(
+            &mut Command::new("/nonexistent/strop-test-program"),
+            &token,
+            &CapturePolicy::default(),
+        );
+        assert!(matches!(result, Err(CaptureError::Spawn(_))));
+        let result = stream_with(
+            &mut Command::new("/nonexistent/strop-test-program"),
+            &token,
+            &StreamPolicy {
+                stderr_limit: 10,
+                stderr_tail: 0,
+                deadline: Duration::from_secs(5),
+                hold_stdin: false,
+            },
+            |_| Ok::<(), ()>(()),
+        );
+        assert!(matches!(result, Err(StreamError::Spawn(_))));
+    }
+
+    #[test]
+    fn a_child_that_closes_its_pipes_early_is_still_waited_for() {
+        let output = run_capture(
+            "echo before; exec >&- 2>&-; sleep 0.3",
+            CapturePolicy::default(),
+        )
+        .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"before\n");
+    }
+
+    #[test]
+    fn input_the_child_never_reads_is_reported_not_lost() {
+        static BIG: [u8; 1 << 20] = [b'x'; 1 << 20];
+        static CHUNKS: [&[u8]; 1] = [&BIG];
+        let output = run_capture(
+            "exit 0",
+            policy(StdinPolicy::HeldInput(&CHUNKS), Duration::from_secs(10)),
+        )
+        .unwrap();
+        assert!(output.status.success());
+        assert!(
+            output.stdin_error.is_some(),
+            "the writer's failure is reported"
+        );
+    }
+
+    #[test]
+    fn a_streamed_child_that_closes_its_pipes_early_is_still_waited_for() {
+        let (token, _handle) = CancelToken::standalone();
+        let mut seen = Vec::new();
+        let result = stream_with(
+            &mut sh("echo before; exec >&- 2>&-; sleep 0.3"),
+            &token,
+            &StreamPolicy {
+                stderr_limit: 10,
+                stderr_tail: 0,
+                deadline: Duration::from_secs(10),
+                hold_stdin: false,
+            },
+            |chunk| {
+                seen.extend_from_slice(chunk);
+                Ok::<(), ()>(())
+            },
+        );
+        assert!(result.is_ok());
+        assert_eq!(seen, b"before\n");
+    }
 }

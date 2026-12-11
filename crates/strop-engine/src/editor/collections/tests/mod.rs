@@ -67,14 +67,8 @@ fn type_keys(e: &mut Editor, text: &str) {
         if !e.resolution.blocked() && !e.resolution.queue.is_empty() {
             e.resume_deferred_input();
         } else {
-            let event = e
-                .resolution
-                .rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(std::time::Duration::from_secs(10))
-                .expect("resolution settles");
-            e.handle_resolution(event);
+            let delivery = e.recv_resolution(10).expect("resolution settles");
+            e.handle_delivery(delivery);
         }
     }
 }

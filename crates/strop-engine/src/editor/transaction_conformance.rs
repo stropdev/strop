@@ -53,7 +53,10 @@ mod service;
 mod spine;
 mod traces;
 use batch::{gen_batch_stream, run_batch_stream, BatchOp};
-use service::{gen_service_stream, run_service_stream, ServiceOp};
+use service::{
+    gen_service_stream, multi_replacement_deliveries, run_service_stream,
+    run_service_stream_skewed, ServiceOp,
+};
 use spine::{branch_jump_redo_ops, gen_spine_stream, run_spine_stream, SpineOp};
 
 // ---- deterministic randomness ---------------------------------------------
@@ -343,6 +346,38 @@ fn batch_oracle_generated_streams_match_the_contract() {
                 witness("batch", seed, &minimal)
             );
         }
+    }
+}
+
+/// The service generator reaches deliveries of two or more effective replacements, and its
+/// runner reports divergences (it ended at the first op that succeeded and dropped failures).
+#[test]
+fn the_service_generator_reaches_multi_replacement_deliveries() {
+    let multi: usize = [1u64, 7, 42, 1337, 99991]
+        .iter()
+        .map(|&seed| multi_replacement_deliveries(&gen_service_stream(seed, 120)))
+        .sum();
+    assert!(
+        multi >= 15,
+        "only {multi} multi-replacement deliveries in 600 steps"
+    );
+}
+
+/// The oracle can fail: against a model whose revisions are off by one after every step, the
+/// runner reports a divergence.
+#[test]
+fn the_service_runner_reports_a_model_that_is_wrong() {
+    for seed in [1u64, 7, 42] {
+        let ops = gen_service_stream(seed, 120);
+        let skewed = run_service_stream_skewed(&ops, |revisions| {
+            for revision in revisions {
+                *revision += 1;
+            }
+        });
+        assert!(
+            skewed.is_some(),
+            "seed {seed}: a skewed model went unnoticed"
+        );
     }
 }
 
@@ -744,4 +779,119 @@ fn prepared_batches_are_bound_to_their_buffer_and_revision() {
     a.readonly = false;
     assert_eq!(a.text().to_string(), before.0);
     assert_eq!(a.revision(), before.1);
+}
+
+/// `EDIT-6`, `EDIT-7`, `EDIT-8`: a seeded walk of valid multi-replacement batches against the
+/// plain `t[..s0] x0 t[e0..s1] x1 ... t[e(n-1)..]` oracle. The text is the base text with every
+/// range replaced at once; a byte outside every replaced range is, unchanged, at `map(p)` over
+/// the journal; the journal has one entry per replacement, in application order (back to front),
+/// with `new_end = start + len(text)`.
+#[test]
+fn a_valid_batch_replaces_every_range_at_once_and_maps_the_bytes_outside_them() {
+    let seeds: u64 = std::env::var("STROP_BATCH_SEEDS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(400);
+    let alphabet = ["a", "b", "é", "\n", "γ", " ", "cd"];
+    for seed in 1..=seeds {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut roll = move |bound: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % bound as u64) as usize
+        };
+        let text: String = (0..roll(24) + 4)
+            .map(|_| alphabet[roll(alphabet.len())])
+            .collect();
+        let mut cuts: Vec<usize> = (0..=text.len())
+            .filter(|at| text.is_char_boundary(*at))
+            .collect();
+        // an even-sized, sorted pick of boundaries: ranges [c0,c1] [c2,c3] ..., which may touch
+        let mut ranges = Vec::new();
+        for _ in 0..roll(4) + 1 {
+            if cuts.len() < 2 {
+                break;
+            }
+            let a = cuts.remove(roll(cuts.len()));
+            let b = cuts.remove(roll(cuts.len()));
+            ranges.push((a.min(b), a.max(b)));
+        }
+        ranges.sort_unstable();
+        if ranges
+            .windows(2)
+            .any(|pair| pair[0].1 > pair[1].0 || pair[0].0 == pair[1].0)
+        {
+            continue;
+        }
+        let snippets: Vec<&str> = ranges
+            .iter()
+            .map(|_| SNIPPETS[roll(SNIPPETS.len())])
+            .collect();
+        let edits: Vec<Replacement> = ranges
+            .iter()
+            .zip(&snippets)
+            .map(|(&(start, end), snippet)| Replacement::new(raw_range(start, end), *snippet))
+            .collect();
+        let mut buffer = Buffer::from_text(&text);
+        let base = buffer.revision();
+        let journal_before = buffer.changes().len();
+        let prepared = buffer
+            .prepare_replacements(base, edits.clone())
+            .expect("a valid batch");
+        buffer.apply_prepared(prepared, false).expect("applies");
+
+        // the oracle
+        let mut want = String::new();
+        let mut at = 0;
+        for (&(start, end), snippet) in ranges.iter().zip(&snippets) {
+            want.push_str(&text[at..start]);
+            want.push_str(snippet);
+            at = end;
+        }
+        want.push_str(&text[at..]);
+        let after = buffer.text().to_string();
+        assert_eq!(after, want, "seed {seed}: EDIT-6");
+
+        // EDIT-8: one entry per effective replacement, back to front
+        let effective: Vec<usize> = (0..ranges.len())
+            .filter(|&i| ranges[i].0 != ranges[i].1 || !snippets[i].is_empty())
+            .collect();
+        let appended = &buffer.changes()[journal_before..];
+        assert_eq!(appended.len(), effective.len(), "seed {seed}: EDIT-8 count");
+        for (entry, &i) in appended.iter().zip(effective.iter().rev()) {
+            let edit = entry.edit;
+            assert_eq!(
+                (edit.start_byte, edit.old_end_byte, edit.new_end_byte),
+                (ranges[i].0, ranges[i].1, ranges[i].0 + snippets[i].len()),
+                "seed {seed}: EDIT-8 entry"
+            );
+        }
+
+        // EDIT-7
+        let extents: Vec<(usize, usize, usize)> = appended
+            .iter()
+            .map(|entry| {
+                (
+                    entry.edit.start_byte,
+                    entry.edit.old_end_byte,
+                    entry.edit.new_end_byte,
+                )
+            })
+            .collect();
+        for (byte, value) in text.bytes().enumerate() {
+            if ranges
+                .iter()
+                .any(|&(start, end)| start <= byte && byte < end)
+            {
+                continue;
+            }
+            let mapped = strop_kernel::editmap::map_through_edits(byte, &extents);
+            assert_eq!(
+                after.as_bytes().get(mapped),
+                Some(&value),
+                "seed {seed}: EDIT-7 byte {byte} of {text:?} is not at map({byte}) = {mapped} in {after:?}"
+            );
+        }
+    }
 }

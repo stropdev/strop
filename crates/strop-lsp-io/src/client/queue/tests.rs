@@ -23,20 +23,20 @@ fn document_id() -> strop_core::id::DocumentId {
 
 fn request() -> WireJob {
     WireJob::Request(PendingRequest {
-        stamp: crate::protocol::RequestStamp {
-            request: crate::protocol::RequestId::new(0),
+        stamp: strop_lsp::protocol::RequestStamp {
+            request: strop_lsp::protocol::RequestId::new(0),
             server: ServerId::new(1),
             document: document_id(),
             revision: strop_core::id::BufferRevision::new(0),
         },
-        input: crate::protocol::RequestInput {
+        input: strop_lsp::protocol::RequestInput {
             document: document_id(),
             revision: strop_core::id::BufferRevision::new(0),
             path: std::path::PathBuf::from("/workspace/a.rs"),
             line: strop_core::id::LineIndex::new(0),
             byte_col: strop_core::id::ByteColumn::new(0),
-            line_text: crate::FrozenLine::from(""),
-            kind: crate::protocol::RequestKind::Hover,
+            line_text: strop_lsp::FrozenLine::from(""),
+            kind: strop_lsp::protocol::RequestKind::Hover,
             rename_to: None,
             rename_files: None,
         },

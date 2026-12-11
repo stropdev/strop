@@ -101,16 +101,10 @@ impl PreparedReplacements {
 pub struct UserEdit<'a> {
     buffer: &'a mut Buffer,
 }
-pub struct SystemEdit<'a> {
-    buffer: &'a mut Buffer,
-}
 
 impl Buffer {
     pub fn edit(&mut self) -> UserEdit<'_> {
         UserEdit { buffer: self }
-    }
-    pub fn system_edit(&mut self) -> SystemEdit<'_> {
-        SystemEdit { buffer: self }
     }
     pub fn changes(&self) -> &[Change] {
         &self.changes
@@ -419,53 +413,34 @@ impl UserEdit<'_> {
     }
 }
 
-impl SystemEdit<'_> {
-    /// A partial generated-surface edit (0049 §5 collection view
-    /// splices): system origin, never undoable, and it never dirties the
-    /// buffer.
-    pub fn replace(&mut self, range: Range, text: &str) -> Result<(), EditError> {
-        self.buffer.validate_range(range)?;
-        if range.is_empty() && text.is_empty() {
-            return Ok(());
-        }
-        self.buffer
-            .epoch
-            .checked_add(1)
-            .ok_or(EditError::RevisionExhausted)?;
-        self.buffer
-            .replace_validated(range, text, ChangeOrigin::System);
-        Ok(())
-    }
-
+impl Buffer {
     /// A generated surface is a new system snapshot, never an undoable user edit.
     pub fn replace_all(&mut self, text: &str) -> Result<(), EditError> {
-        self.buffer
-            .epoch
+        self.epoch
             .checked_add(1)
             .ok_or(EditError::RevisionExhausted)?;
-        self.buffer.replace_validated(
-            Range::charwise(0, self.buffer.len_bytes()),
+        self.replace_validated(
+            Range::charwise(0, self.len_bytes()),
             text,
             ChangeOrigin::System,
         );
-        self.buffer.adopt_history(Default::default());
+        self.adopt_history(Default::default());
         Ok(())
     }
 
     /// Publish worker-built text without flattening or rebuilding a rope on the
     /// event loop. Identity, readonly policy and monotonic revision stay local.
     pub fn replace_rope(&mut self, rope: ropey::Rope) -> Result<(), EditError> {
-        self.buffer
-            .epoch
+        self.epoch
             .checked_add(1)
             .ok_or(EditError::RevisionExhausted)?;
-        let old_end_byte = self.buffer.len_bytes();
-        let old_end_point = self.buffer.point_of(old_end_byte);
+        let old_end_byte = self.len_bytes();
+        let old_end_point = self.point_of(old_end_byte);
         let new_end_byte = rope.len_bytes();
         let line = rope.byte_to_line(new_end_byte);
         let new_end_point = (line, new_end_byte - rope.line_to_byte(line));
-        self.buffer.rope = rope;
-        self.buffer.publish_change(
+        self.rope = rope;
+        self.publish_change(
             InputEdit {
                 start_byte: 0,
                 old_end_byte,
@@ -477,8 +452,8 @@ impl SystemEdit<'_> {
             ChangeOrigin::System,
             None,
         );
-        self.buffer.adopt_history(Default::default());
-        self.buffer.trace_snapshot(old_end_byte);
+        self.adopt_history(Default::default());
+        self.trace_snapshot(old_end_byte);
         Ok(())
     }
 }

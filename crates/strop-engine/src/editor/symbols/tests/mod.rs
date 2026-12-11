@@ -633,7 +633,7 @@ fn the_largest_kept_list_fits_the_decode_budget() {
     let one = r#"{"name":"function_number_0","detail":"fn(&self, value: usize) -> usize","kind":12,"tags":[],"deprecated":false,"range":{"start":{"line":0,"character":0},"end":{"line":2,"character":1}},"selectionRange":{"start":{"line":0,"character":7},"end":{"line":0,"character":24}},"children":[]}"#;
     let list = format!("[{}]", vec![one; super::store::SYMBOL_LIMIT].join(","));
     let reply = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{list}}}"#);
-    assert!(strop_lsp::structure_tokens(reply.as_bytes()) <= strop_lsp::MAX_DECODE_TOKENS);
+    assert!(strop_lsp_io::structure_tokens(reply.as_bytes()) <= strop_lsp_io::MAX_DECODE_TOKENS);
 }
 
 #[test]

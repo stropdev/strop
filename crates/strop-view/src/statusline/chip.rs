@@ -30,9 +30,13 @@ pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Color) {
 /// take its padding.
 fn pad(label: &str) -> String {
     let label: String = label.chars().take(LABEL).collect();
-    let free = WIDTH - label.chars().count();
-    let left = free / 2;
-    format!("{}{label}{}", " ".repeat(left), " ".repeat(free - left))
+    let free = WIDTH.saturating_sub(label.chars().count());
+    let left = free.checked_div(2).unwrap_or(0);
+    format!(
+        "{}{label}{}",
+        " ".repeat(left),
+        " ".repeat(free.saturating_sub(left))
+    )
 }
 
 #[cfg(test)]

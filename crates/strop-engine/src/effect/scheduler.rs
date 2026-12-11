@@ -155,6 +155,12 @@ impl<X: Send + 'static> Scheduler<X> {
                         rank,
                         Outcome::failed(FailureKind::Protocol, message),
                     ),
+                    Job::Engine(job) => {
+                        job.start(Some(strop_core::worker::Failure::new(
+                            FailureKind::Protocol,
+                            message,
+                        )));
+                    }
                     Job::Fs(_) => {
                         self.end_with(ticket.id, Outcome::failed(FailureKind::Protocol, message))
                     }
@@ -166,6 +172,10 @@ impl<X: Send + 'static> Scheduler<X> {
             Job::Search(search) => self.stream(ticket, search),
             Job::Rank(rank) => {
                 self.rank(ticket, rank);
+                Launched::default()
+            }
+            Job::Engine(job) => {
+                job.start(None);
                 Launched::default()
             }
             Job::Fs(fs) => {
