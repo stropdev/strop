@@ -84,7 +84,7 @@ CYCLE_MEMBERS: list[str] = [
 LONG_FUNCTIONS = 127
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 18  # unwrap() / expect( / panic!
-UNREACHABLE_SITES = 15
+UNREACHABLE_SITES = 14
 EDITOR_FIELDS = 91
 EDITOR_IMPL_BLOCKS = 150
 # ---------------------------------------------------------------------------------
