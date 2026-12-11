@@ -73,12 +73,12 @@ pub(crate) fn extent(
             } else if !inner {
                 if end < line_end && blank(end) {
                     while end < line_end && blank(end) {
-                        end += 1;
+                        end = end.saturating_add(1);
                     }
                 } else {
                     let line_start = buf.line_start(buf.line_of(open));
                     while start > line_start && blank(start - 1) {
-                        start -= 1;
+                        start = start.saturating_sub(1);
                     }
                 }
             }
@@ -278,7 +278,7 @@ pub(crate) fn bracket_pair(
         if o == 0 {
             return None;
         }
-        o -= 1;
+        o = o.saturating_sub(1);
     }
     let open_pos = o;
     // scan forward from just past the open for its close
@@ -297,7 +297,7 @@ pub(crate) fn bracket_pair(
             }
             depth -= 1;
         }
-        c += 1;
+        c = c.saturating_add(1);
     }
 }
 

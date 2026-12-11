@@ -60,7 +60,11 @@ pub(crate) fn paragraph(
                 }
                 break;
             }
-            line = if forward { line + 1 } else { line - 1 };
+            line = if forward {
+                line.saturating_add(1)
+            } else {
+                line.saturating_sub(1)
+            };
             first = false;
         }
     }
@@ -232,7 +236,7 @@ pub(crate) fn unmatched(
         let mut depth = 0usize;
         loop {
             if forward {
-                pos += 1;
+                pos = pos.saturating_add(1);
                 if pos >= n {
                     return None;
                 }
@@ -240,7 +244,7 @@ pub(crate) fn unmatched(
                 if pos == 0 {
                     return None;
                 }
-                pos -= 1;
+                pos = pos.saturating_sub(1);
             }
             let byte = buf.byte(pos);
             let (same, other) = if forward {
@@ -280,12 +284,12 @@ pub(crate) fn paragraph_object(
         } else if white(start - 1) || starts_paragraph(buf, start) {
             break;
         }
-        start -= 1;
+        start = start.saturating_sub(1);
     }
     // One past the white lines at the start, as Vim counts it.
     let mut end = start;
     while end <= last && white(end) {
-        end += 1;
+        end = end.saturating_add(1);
     }
     let mut end = end as isize - 1;
     let mut remaining = count;
@@ -305,7 +309,7 @@ pub(crate) fn paragraph_object(
                 && !white(end as usize + 1)
                 && !starts_paragraph(buf, end as usize + 1)
             {
-                end += 1;
+                end = end.saturating_add(1);
             }
         }
         if remaining == 0 && white_in_front && around {
@@ -313,14 +317,14 @@ pub(crate) fn paragraph_object(
         }
         if around || do_white {
             while (end as usize) < last && white(end as usize + 1) {
-                end += 1;
+                end = end.saturating_add(1);
             }
         }
     }
     let end = end.max(start as isize) as usize;
     if !white_in_front && !white(end) && around {
         while start > 0 && white(start - 1) {
-            start -= 1;
+            start = start.saturating_sub(1);
         }
     }
     Some((start, end))
@@ -341,7 +345,13 @@ pub(crate) fn paragraph_extend(
     let mut line = from;
     let forward = line >= buf.line_of(anchor);
     let edge = |line: usize| if forward { line == last } else { line == 0 };
-    let step = |line: usize| if forward { line + 1 } else { line - 1 };
+    let step = |line: usize| {
+        if forward {
+            line.saturating_add(1)
+        } else {
+            line.saturating_sub(1)
+        }
+    };
     for _ in 0..count {
         if edge(line) {
             break;
