@@ -214,10 +214,13 @@ impl Editor {
             self.message = "git is still running the previous command".into();
             return;
         }
-        let Some(ticket) = self.git_ticket(PorcelainKey {
-            repo: repo.clone(),
-            command: command.clone(),
-        }) else {
+        let Some(ticket) = self.git_ticket_as(
+            PorcelainKey {
+                repo: repo.clone(),
+                command: command.clone(),
+            },
+            crate::effect::Class::Write,
+        ) else {
             return;
         };
         self.git_work.porcelain = Some(ticket.clone());

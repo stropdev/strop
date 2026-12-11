@@ -2,6 +2,54 @@
   "version": 1,
   "entries": [
     {
+      "id": "TAU-A000",
+      "crate": "strop-core",
+      "file": "crates/strop-core/src/buffer/mutation.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::insert`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A000",
+      "crate": "strop-core",
+      "file": "crates/strop-core/src/buffer/mutation.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::remove`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A000",
+      "crate": "strop-core",
+      "file": "crates/strop-core/src/history/validate.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::insert`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A000",
+      "crate": "strop-core",
+      "file": "crates/strop-core/src/history/validate.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::remove`",
+      "count": 1
+    },
+    {
+      "id": "TAU-A000",
+      "crate": "strop-terminal",
+      "file": "crates/strop-terminal/src/projection.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::insert`",
+      "count": 2
+    },
+    {
+      "id": "TAU-A000",
+      "crate": "strop-terminal",
+      "file": "crates/strop-terminal/src/projection.rs",
+      "source": "clippy::disallowed_methods",
+      "message": "use of a disallowed method `ropey::Rope::remove`",
+      "count": 2
+    },
+    {
       "id": "TAU-A001",
       "crate": "strop-core",
       "file": "crates/strop-core/src/process/capture.rs",

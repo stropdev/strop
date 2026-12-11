@@ -113,9 +113,20 @@ impl LineEdit {
             return;
         }
         let at = self.cursor;
-        if self.buf.edit().insert(at, text).is_ok() {
+        if self.replace(Range::charwise(at, at), text) {
             self.text.insert_str(at, text);
             self.cursor = at + text.len();
+        }
+    }
+
+    /// One validated replacement of the field's buffer (the field is no
+    /// document: no history, no holders).
+    fn replace(&mut self, range: Range, text: &str) -> bool {
+        let base = self.buf.revision();
+        let replacement = strop_core::Replacement::new(range, text);
+        match self.buf.prepare_replacements(base, vec![replacement]) {
+            Ok(prepared) => self.buf.apply_prepared(prepared, false).is_ok(),
+            Err(_) => false,
         }
     }
 
@@ -141,7 +152,7 @@ impl LineEdit {
         if start == end {
             return;
         }
-        if self.buf.edit().delete(Range::charwise(start, end)).is_ok() {
+        if self.replace(Range::charwise(start, end), "") {
             self.text.drain(start..end);
             self.set_cursor(self.cursor);
         }

@@ -64,6 +64,11 @@ impl TicketTable {
         Ok(ticket)
     }
 
+    /// The open ticket `id`, as issued.
+    pub fn get(&self, id: TicketId) -> Option<Ticket> {
+        self.open.get(&id).map(|entry| entry.ticket)
+    }
+
     /// Mark an open ticket as `picker`'s ranking pass.
     pub fn mark_ranking(&mut self, id: TicketId, picker: PickerId) {
         if let Some(entry) = self.open.get_mut(&id) {

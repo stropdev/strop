@@ -71,9 +71,13 @@ fn kinds(editor: &Editor) -> Vec<Kind> {
 
 fn paint(editor: &mut Editor, columns: u16, rows: u16) -> (Buffer, (u16, u16)) {
     let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     editor.wait_analysis();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     let caret = terminal.backend_mut().get_cursor_position().unwrap();
     (terminal.backend().buffer().clone(), (caret.x, caret.y))
 }

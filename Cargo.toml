@@ -20,6 +20,19 @@ layers = ["kernel", "foundation", "io", "services", "search", "engine", "view", 
 # leave the list; crates join in `order` (foundation RFC, "The gate").
 # `presentation` crates may use only the workspace crates in `edge_deps`;
 # strop-editor joins when its startup code moves out of it.
+# EDIT-1 (docs/specs/edit.md): a document's rope changes at one site, in
+# `Buffer::replace_validated`. A rope built off to the side (history
+# validation, the terminal projection) is not a document's.
+[[workspace.metadata.tauten.ban]]
+path = "ropey::Rope::insert"
+tiers = ["core"]
+reason = "a document's rope is changed only by Buffer::replace_validated (EDIT-1)"
+
+[[workspace.metadata.tauten.ban]]
+path = "ropey::Rope::remove"
+tiers = ["core"]
+reason = "a document's rope is changed only by Buffer::replace_validated (EDIT-1)"
+
 [workspace.metadata.strop.gate]
 order = [
     "strop-kernel", "strop-bridge",

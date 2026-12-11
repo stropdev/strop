@@ -57,9 +57,13 @@ fn frame(editor: &mut Editor, (columns, rows): (u16, u16)) -> ratatui::buffer::B
     let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
     // the first paint admits the work a frame asks for (a search count);
     // the recorded one shows it landed
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     editor.wait_analysis();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 
@@ -178,7 +182,7 @@ fn the_line_is_the_bottom_row_and_owns_the_caret() {
     editor.feed_text(":wri");
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let grid = terminal.backend().buffer().clone();
     let row = row_text(&grid, 23);
@@ -200,7 +204,7 @@ fn the_line_is_the_bottom_row_and_owns_the_caret() {
     // Esc: the modeline is back
     editor.feed_text("<esc>");
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     assert!(row_text(terminal.backend().buffer(), 23).starts_with("  NORMAL"));
 }

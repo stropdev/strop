@@ -12,7 +12,7 @@ fn the_command_card_paints_over_the_welcome_card() {
     editor.feed_text(":te\t");
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     let grid = terminal.backend().buffer().clone();
     let rows: Vec<String> = (0..30)

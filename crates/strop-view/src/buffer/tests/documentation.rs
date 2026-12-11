@@ -34,7 +34,7 @@ fn embedded_documentation_languages_reach_the_cell_grid() {
             terminal.backend_mut().resize(width, 12);
             editor.analysis_fixture_width(usize::from(width - 1));
             terminal
-                .draw(|frame| crate::paint(&mut editor, frame))
+                .draw(|frame| crate::paint_editor(&mut editor, frame))
                 .unwrap();
             let inset = editor.left_inset(editor.current()) as u16;
             let grid = terminal.backend().buffer();

@@ -6,12 +6,12 @@ use strop_paint::overlays::Overlays;
 use crate::editor::{Editor, Mode, SubstitutePreviewState};
 
 /// The overlays of the pane showing `doc`; only the driven pane has any.
-pub(super) fn overlays(
-    editor: &Editor,
+pub(super) fn overlays<'a>(
+    editor: &'a Editor,
     active: bool,
-    doc: strop_core::id::DocumentId,
-    cursor: usize,
-) -> Overlays<'_> {
+    window: &strop_paint::prepared::PreparedPane,
+) -> Overlays<'a> {
+    let (doc, cursor) = (window.doc, window.cursor);
     if !active {
         return Overlays::default();
     }
@@ -37,8 +37,21 @@ pub(super) fn overlays(
         block: editor.block_rect_pub(),
         find: editor.find_candidates(),
         pair: editor.pair_highlight_cached(doc, cursor, editor.mode() == Mode::Insert),
-        extra_carets: if doc == editor.current() {
-            editor.extra_selections().iter().map(|s| s.head).collect()
+        extra_caret_cells: if doc == editor.current() {
+            editor
+                .extra_selections()
+                .iter()
+                .filter_map(|selection| {
+                    super::caret_cell(
+                        editor,
+                        window.budget,
+                        doc,
+                        selection.head,
+                        window.view_top,
+                        window.hscroll,
+                    )
+                })
+                .collect()
         } else {
             Vec::new()
         },

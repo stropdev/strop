@@ -9,9 +9,9 @@ fn pair_cells(
     width: u16,
     height: u16,
 ) -> Vec<(u16, u16)> {
-    terminal.draw(|f| crate::paint(e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(e, f)).unwrap();
     e.wait_analysis();
-    terminal.draw(|f| crate::paint(e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let mut cells = Vec::new();
     for y in 0..height {
@@ -102,7 +102,7 @@ fn moving_the_caret_off_leaves_no_stale_highlight() {
     assert_eq!(pair_cells(&mut e, &mut terminal, 40, 6).len(), 2);
     // caret onto a plain identifier: the very next frame paints nothing
     e.set_head(0);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let stale = (0..6)
         .flat_map(|y| (0..40).map(move |x| (x, y)))
@@ -190,9 +190,9 @@ fn collection_pairing_paints_the_same_sources_excerpts_only() {
     // '}' is a's — painting it would pair across sources
     let b_probe = e.buf().line_start(8) + 7;
     e.set_head(b_probe);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     e.wait_analysis();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let cells: Vec<(u16, u16)> = (0..10)
         .flat_map(|y| (0..50).map(move |x| (x, y)))

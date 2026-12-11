@@ -177,7 +177,7 @@ pub(crate) fn observe_frame(
     });
     let cursor = {
         let view = strop_engine::editor::paint_view::view(editor);
-        strop_view::paint_frame(editor, &view, painter, frame)
+        strop_view::paint(&view, painter, frame)
     };
     let grid = frame.buffer_mut();
     if let Some(started) = started {

@@ -24,7 +24,7 @@ fn gnu_style_tabs_draw_eight_wide_under_two_space_indentation() {
     assert_eq!((indent.width, indent.tab), (2, 8));
     let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
     terminal
-        .draw(|frame| crate::paint(&mut editor, frame))
+        .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
     assert_golden("indent-gnu-hone-80x18", terminal.backend().buffer());
 }

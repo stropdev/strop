@@ -34,7 +34,7 @@ fn switching_buffers_leaves_no_stale_cells() {
     let backend = ratatui::backend::TestBackend::new(40, 12);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     let draw = |e: &mut Editor, terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>| {
-        terminal.draw(|f| crate::paint(e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(e, f)).unwrap();
         let buf = terminal.backend().buffer();
         (0..12)
             .map(|y| {
@@ -91,7 +91,7 @@ fn edit_that_shortens_a_line_leaves_no_stale_cells() {
     let backend = ratatui::backend::TestBackend::new(50, 10);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     let grid = |e: &mut Editor, terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>| {
-        terminal.draw(|f| crate::paint(e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(e, f)).unwrap();
         let buf = terminal.backend().buffer();
         (0..10)
             .map(|y| {
@@ -134,7 +134,7 @@ fn zero_height_frames_do_not_panic() {
     for rows in [0u16, 1, 2] {
         let backend = ratatui::backend::TestBackend::new(20, rows);
         let mut terminal = ratatui::Terminal::new(backend).unwrap();
-        terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+        terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     }
 }
 
@@ -154,7 +154,9 @@ fn clipped_row(
     width: u16,
     style: &super::RowStyle<'_>,
 ) -> ratatui::buffer::Buffer {
+    let body = strop_engine::editor::paint_view::pane_body(e, e.current()).unwrap();
     let view = super::PaneView {
+        body: &body,
         doc: e.current(),
         cursor: e.head(),
         view_top: 0,
@@ -176,7 +178,6 @@ fn clipped_row(
     super::content::paint_content(
         &mut row,
         &mut super::paint::Scratch::default(),
-        e,
         &crate::tokens(),
         &view,
         super::content::At {

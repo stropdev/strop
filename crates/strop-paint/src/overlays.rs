@@ -42,8 +42,8 @@ pub struct Overlays<'a> {
     pub find: Option<FindPending>,
     /// The matching delimiters, in view bytes.
     pub pair: [Option<usize>; 2],
-    /// Secondary carets, as byte offsets.
-    pub extra_carets: Vec<usize>,
+    /// Secondary carets, as screen cells.
+    pub extra_caret_cells: Vec<(u16, u16)>,
     /// The `:s` being typed, sorted by line.
     pub substitution: &'a [PreviewLine],
 }

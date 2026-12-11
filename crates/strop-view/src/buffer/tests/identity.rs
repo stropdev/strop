@@ -2,7 +2,7 @@ use super::*;
 
 fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = viewport_terminal(width, height);
-    terminal.draw(|f| crate::paint(editor, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(editor, f)).unwrap();
     terminal.backend().buffer().clone()
 }
 
@@ -166,7 +166,9 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
         editor.fixture_readonly(true);
         editor.split(vertical, None);
         let mut terminal = viewport_terminal(48, 16);
-        terminal.draw(|f| crate::paint(&mut editor, f)).unwrap();
+        terminal
+            .draw(|f| crate::paint_editor(&mut editor, f))
+            .unwrap();
 
         if vertical {
             let grid = terminal.backend().buffer();
@@ -197,7 +199,9 @@ fn narrow_titles_preserve_focus_flags_geometry_and_single_vertical_rule() {
 
         for (width, height) in [(48, 16), (24, 10), (48, 16)] {
             terminal.backend_mut().resize(width, height);
-            terminal.draw(|f| crate::paint(&mut editor, f)).unwrap();
+            terminal
+                .draw(|f| crate::paint_editor(&mut editor, f))
+                .unwrap();
             let text = grid_text(terminal.backend().buffer());
             assert!(text.contains("─ 2 "), "{text}");
             assert!(text.contains('●'), "{text}");

@@ -9,7 +9,9 @@ use crate::tokens;
 
 fn grid(editor: &mut Editor, columns: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(columns, height)).unwrap();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 

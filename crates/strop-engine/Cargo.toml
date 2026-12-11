@@ -44,6 +44,7 @@ parking_lot = "0.12"
 rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
+strop-core = { path = "../strop-core", features = ["test-support"] }
 # The real PTY host for the terminal tests; production code never names it (#532).
 strop-terminal-io = { path = "../strop-terminal-io" }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }

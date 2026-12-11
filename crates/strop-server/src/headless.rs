@@ -66,7 +66,7 @@ mod diff_surface_tests {
             None,
             None,
         );
-        let frame = strop_view::frame_string(&mut e, 80, 20).unwrap();
+        let frame = crate::frame_string(&mut e, 80, 20).unwrap();
         // the file's heading: the rule, the name, `+N -M` at the edge
         let heading = frame
             .lines()

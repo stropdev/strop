@@ -6,7 +6,6 @@
 //! above it so the columns stay aligned (0100 §4.3); their lines and the
 //! cursor's row stay put.
 
-use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use strop_core::id::DocumentId;
@@ -30,7 +29,7 @@ const PAGE_INTERVAL: Duration = Duration::from_millis(30);
 /// Collects rows on the worker and posts them onto the event loop in
 /// pages; what is left when git exits goes in the final completion.
 struct Pager {
-    tx: Sender<GitJob>,
+    tx: super::GitTx,
     ticket: Ticket<LogKey>,
     started: Instant,
     last: Option<Instant>,
@@ -46,10 +45,7 @@ impl Pager {
         };
         if due && !self.rows.is_empty() {
             let page = std::mem::take(&mut self.rows);
-            strop_core::shutdown::send_or_shutdown(
-                &self.tx,
-                GitJob::LogPage(self.ticket.clone(), page),
-            );
+            self.tx.deliver(GitJob::LogPage(self.ticket.clone(), page));
             self.last = Some(Instant::now());
         }
     }
