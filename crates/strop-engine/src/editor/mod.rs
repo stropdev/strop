@@ -345,14 +345,7 @@ pub struct LastSearch {
     pub backward: bool,
 }
 
-/// A pending `f/F/t/T` awaiting its target char — the leap-style
-/// candidate overlay's input. Named fields, not a naked `(u8, bool)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FindPending {
-    pub ch: char,
-    pub backward: bool,
-}
-
+pub use strop_paint::overlays::FindPending;
 pub use strop_paint::prepared::BlockRect;
 
 impl Editor {

@@ -33,26 +33,7 @@ pub struct AnalysisKey {
     pub language: Option<strop_syntax::languages::LanguageId>,
     pub search: Option<strop_grammar::CompiledQuery>,
 }
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct FrameAnalysis {
-    pub spans: Vec<strop_syntax::Span>,
-    pub guides: strop_syntax::GuideFrame,
-    pub search: Option<Result<SearchSummary, String>>,
-    pub layouts: Vec<strop_core::layout::PreparedLineLayout>,
-    /// The tree the spans came from, published for structural indent
-    /// (#309). Native state, never on the tape: lookups on it are recorded
-    /// as their results.
-    #[serde(skip)]
-    pub tree: Option<strop_syntax::SyntaxTree>,
-}
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct SearchSummary {
-    pub count: usize,
-    pub hits: Vec<strop_grammar::SearchMatch>,
-    /// One-based global match numbers, aligned with `hits`.
-    #[serde(default)]
-    pub ordinals: Vec<usize>,
-}
+pub use strop_paint::analysis::{FrameAnalysis, SearchSummary};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum AnalysisEvent {
     Completed(Box<Completion<AnalysisKey, FrameAnalysis>>),

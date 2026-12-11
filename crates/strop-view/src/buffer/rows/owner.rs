@@ -141,7 +141,7 @@ impl<'a> Owner<'a> {
             )
             .unwrap_or_else(|| list_blank(t, row.cursor)),
             Owner::Directory(directory) => {
-                let now = editor.tape().now().unix_seconds;
+                let now = view.now;
                 let mut painted = directory::row(t, directory, now, line, row.text, row.cursor)
                     .unwrap_or_default();
                 painted.gutter = numbered(editor, t, view, row, cells.gutter);
@@ -289,22 +289,20 @@ fn mark(editor: &Editor, t: &Tokens, view: &PaneView, line_idx: usize) -> (&'sta
             return ("▌", t.accent);
         }
     }
-    if let Some(sev) = editor.diag_severity_at(view.doc, line_idx + 1) {
+    if let Some(sev) = view.marks.severity(view.doc, line_idx + 1) {
         // severity dot (VSCode/gitui lesson: color reads faster than
         // letters) — the cursor line's EOL note carries the words
         return ("●", t.severity(sev));
     }
     // git signs: add, change, deletion after (only for the working
     // buffer — surfaces have no path, so no leak)
-    if view.doc == editor.current() {
-        // the four states in one column: unstaged sign wins; staged-only
-        // lines get the committed-adjacent tint (0014 wave 4)
-        if let Some(sign) = editor.sign_at(line_idx + 1) {
-            return ("▎", t.git_sign(sign));
-        }
-        if editor.sign_at_staged(line_idx + 1) {
-            return ("▎", t.dim(t.diff_add));
-        }
+    // the four states in one column: unstaged sign wins; staged-only
+    // lines get the committed-adjacent tint (0014 wave 4)
+    if let Some(sign) = view.marks.sign(view.doc, line_idx + 1) {
+        return ("▎", t.git_sign(sign));
+    }
+    if view.marks.staged(view.doc, line_idx + 1) {
+        return ("▎", t.dim(t.diff_add));
     }
     (" ", t.muted)
 }
