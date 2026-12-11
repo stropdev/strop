@@ -9,6 +9,7 @@ use super::{tabs, Editor};
 
 mod cards;
 mod cmdline;
+mod directory;
 mod echo;
 mod focus;
 mod keycards;
@@ -16,6 +17,7 @@ mod marks;
 mod overlays;
 mod panes;
 mod picker;
+mod source;
 mod status;
 
 pub use cards::cards;
@@ -23,6 +25,7 @@ pub use cmdline::cmdline_view;
 pub use echo::{active_caret, caret_cell, echo_view};
 pub use focus::text_input;
 pub use keycards::{completion_view, which_key};
+pub use panes::pane_body;
 pub use status::{chip, status_line};
 
 /// The view of `editor` as it stands after preparation.

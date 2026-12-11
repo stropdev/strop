@@ -297,7 +297,7 @@ pub(crate) fn server_reply(
     let failed = Arc::new(parking_lot::Mutex::new(None::<String>));
     let reason = failed.clone();
     let owned = *context;
-    let job = crate::effect::EngineJob::bare("symbols.prepare_server", context, move |failure| {
+    let job = crate::effect::EngineJob::new("symbols.prepare_server", context, move |failure| {
         let error = match (failure, worker) {
             (Some(failure), _) => Some(failure.message),
             (None, Ok(worker)) => worker
@@ -307,7 +307,8 @@ pub(crate) fn server_reply(
             (None, Err(message)) => Some(message),
         };
         *reason.lock() = error;
-    });
+    })
+    .key_only();
     editor
         .analysis
         .symbols

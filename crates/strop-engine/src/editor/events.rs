@@ -77,9 +77,6 @@ impl Editor {
         if let Some(rx) = self.shell_rx.take() {
             forward(rx, tx.clone(), Completion::Shell);
         }
-        if let Some(rx) = self.git_rx.take() {
-            forward(rx, tx.clone(), |job| Completion::Git(Box::new(job)));
-        }
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
         }

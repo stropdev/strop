@@ -298,7 +298,7 @@ mod tests {
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let grid = terminal.backend().buffer();
         let preview = editor.prepared_view().picker.unwrap().preview.unwrap();
@@ -340,7 +340,7 @@ mod tests {
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         let grid = terminal.backend().buffer();
         let preview = editor.prepared_view().picker.unwrap().preview.unwrap();

@@ -15,18 +15,18 @@ fn a_number_gutter_is_sign_digits_and_the_gap() {
 fn text_starts_two_cells_after_the_number_and_the_caret_follows() {
     let mut e = Editor::new(Buffer::from_text(&"fn x() {}\n".repeat(20)));
     let mut terminal = viewport_terminal(30, 6);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     assert_eq!(
         row_symbols(terminal.backend().buffer(), 0, 0, 7),
         [" ", " ", " ", "1", " ", " ", "f"]
     );
     terminal.backend_mut().assert_cursor_position((6, 0));
     e.feed_text("l");
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     terminal.backend_mut().assert_cursor_position((7, 0));
     // G keeps the column (nostartofline, as in Neovim); 0 returns to it
     e.feed_text("G0");
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let y = terminal.get_cursor_position().unwrap().y;
     assert!(y > 0, "the caret followed G down the pane");
     terminal.backend_mut().assert_cursor_position((6, y));
@@ -36,7 +36,7 @@ fn text_starts_two_cells_after_the_number_and_the_caret_follows() {
 fn the_gap_is_blank_and_wears_the_cursor_line() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
     let mut terminal = viewport_terminal(30, 6);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     let t = crate::tokens();
     let text = e.left_inset(e.current()) as u16;

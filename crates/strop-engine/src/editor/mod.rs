@@ -95,7 +95,7 @@ pub use document::Document;
 pub use document::{DiffRow, Directory, DocumentSource, RemoteDocument, Surface};
 pub use filesystem::draft::RowChange;
 pub use git_memory::log_text::LogColumns;
-pub use git_memory::{git_channel, BlameGutter, GitJob};
+pub use git_memory::{BlameGutter, GitJob};
 pub use git_memory::{CommitFile, FilesRow, PreparedDiff, PreparedFiles};
 pub use git_work::{StatusRow, StatusView};
 pub use jumps::{JumpList, JumpRecord, JUMP_LIST_CAP};
@@ -265,8 +265,7 @@ pub struct Editor {
     /// generation they were spawned under so results for dead
     /// surfaces are dropped (0011 §2).
     pub(crate) generation: u64,
-    pub(crate) git_tx: std::sync::mpsc::Sender<GitJob>,
-    pub(crate) git_rx: Option<std::sync::mpsc::Receiver<GitJob>>,
+    pub(crate) git_tx: git_memory::GitTx,
     pub(crate) clipboard_write: Option<String>,
     clipboard_out: Option<String>,
     /// Ctrl-L requests a full repaint (vim's redraw).
@@ -354,7 +353,7 @@ impl Editor {
         )));
         let engine_sender = scheduler.engine_sender();
         let (shell_tx, shell_rx) = std::sync::mpsc::channel();
-        let (git_tx, git_rx) = git_channel();
+        let git_tx = git_memory::GitTx::new(engine_sender.clone());
         let mut docs = strop_core::id::Arena::default();
         // the source identity is set at construction, not by convention
         let file_window = buf.path.is_some();
@@ -466,7 +465,6 @@ impl Editor {
             git: None,
             blame_card: None,
             git_tx,
-            git_rx: Some(git_rx),
             needs_repaint: false,
             clipboard_write: None,
             clipboard_out: None,

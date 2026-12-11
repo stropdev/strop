@@ -154,7 +154,6 @@ pub(super) fn remap(
         blame_gutters: _,
         generation: _,
         git_tx: _,
-        git_rx: _,
         clipboard_write: _,
         clipboard_out: _,
         needs_repaint: _,

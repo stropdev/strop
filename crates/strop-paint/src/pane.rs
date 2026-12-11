@@ -25,6 +25,51 @@ pub struct PaneTitle<'a> {
     pub tab: usize,
 }
 
+/// A text pane's document, borrowed: everything its rows paint from.
+#[derive(Clone)]
+pub struct PaneBody<'a> {
+    pub buffer: &'a strop_core::Buffer,
+    /// What owns the left gutter, and its width in cells.
+    pub gutter: crate::geometry::Gutter,
+    pub number_width: usize,
+    /// The document's tab width.
+    pub tab: usize,
+    /// The blame column's lines, when it is on.
+    pub blame: Option<&'a [strop_git::memory::BlameLine]>,
+    /// A git surface's content.
+    pub surface: Option<crate::surface::SurfaceView<'a>>,
+    /// A folder listing.
+    pub directory: Option<&'a dyn crate::rows::directory::DirectoryRows>,
+    pub help: Option<&'a crate::help::HelpPage>,
+    /// The buffer is a commit message.
+    pub commit_message: bool,
+    /// An inactive pane's saved caret cell, pane-relative to the screen.
+    pub static_caret: Option<(u16, u16)>,
+    pub rows: &'a dyn crate::source::RowFacts,
+    pub analysis: &'a dyn crate::source::AnalysisSource,
+}
+
+impl<'a> PaneBody<'a> {
+    /// A plain file's body over `buffer`: no surface, no analysis, no extras.
+    #[must_use]
+    pub fn plain(buffer: &'a strop_core::Buffer) -> Self {
+        Self {
+            buffer,
+            gutter: crate::geometry::Gutter::Lines,
+            number_width: 4,
+            tab: 4,
+            blame: None,
+            surface: None,
+            directory: None,
+            help: None,
+            commit_message: false,
+            static_caret: None,
+            rows: &crate::source::NoRows,
+            analysis: &crate::source::NoRows,
+        }
+    }
+}
+
 /// One pane of the prepared view.
 #[derive(Clone)]
 pub struct PanePaint<'a> {
@@ -41,6 +86,9 @@ pub struct PanePaint<'a> {
     /// The changed lines of the pane's document, when its hunks are live:
     /// only the current document's are, another pane shows the thumb alone.
     pub signs: Option<&'a dyn crate::hunks::SignLines>,
+    /// The document the pane's rows paint from; `None` for a terminal pane
+    /// or a vanished document.
+    pub body: Option<PaneBody<'a>>,
     /// What the pane paints over its rows (only the driven pane has any).
     pub overlays: crate::overlays::Overlays<'a>,
     /// Diagnostics and Git signs, line by line.

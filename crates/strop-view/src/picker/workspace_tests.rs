@@ -9,7 +9,7 @@ fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| {
-            crate::paint(editor, frame);
+            crate::paint_editor(editor, frame);
         })
         .unwrap();
     terminal.backend().buffer().clone()

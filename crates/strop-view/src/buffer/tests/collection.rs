@@ -25,7 +25,7 @@ fn collection_view_gutters_source_line_numbers() {
     }]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let mut terminal = viewport_terminal(50, 8);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     // the gutter's number cell (after the sign bar) is the first cells
     // of the row: blank on chrome rows, the source line on body rows
@@ -75,9 +75,9 @@ fn collection_bodies_project_syntax_and_paint_hits() {
     }]);
     e.feed(strop_core::frontend_input::Key::CtrlO);
     let mut terminal = viewport_terminal(60, 8);
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     e.wait_analysis();
-    terminal.draw(|f| crate::paint(&mut e, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
     // body row 3 (title, blank, heading): "fn send_request…"
     let row2: String = row_symbols(grid, 0, 3, 40).concat();
