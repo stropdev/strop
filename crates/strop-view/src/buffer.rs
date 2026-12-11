@@ -29,6 +29,7 @@ use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::layout::{clip, RopeGraphemes};
 use strop_paint::PaneLayout;
 
+#[cfg(test)]
 use crate::editor::Editor;
 
 use super::diff;
@@ -48,6 +49,8 @@ use rows::render_pane;
 #[derive(Clone, Copy)]
 pub(crate) struct PaneView<'a> {
     pub(crate) doc: DocumentId,
+    /// The document the rows paint from.
+    pub(crate) body: &'a strop_paint::PaneBody<'a>,
     pub(crate) cursor: usize,
     pub(crate) view_top: usize,
     pub(crate) hscroll: DisplayColumn,
@@ -67,7 +70,6 @@ pub(crate) struct PaneView<'a> {
 /// clamped and admitted work for — doc, revision-keyed scroll/cursor and
 /// the exact cell rects. Paint never recomputes or adjusts them.
 pub(crate) fn render_panes(
-    editor: &Editor,
     view: &strop_paint::View<'_>,
     t: &Tokens,
     scratch: &mut Scratch,
@@ -88,8 +90,17 @@ pub(crate) fn render_panes(
             chrome::render_title_rule(t, scratch, frame, rect, i, title, active);
         }
         let window = &pane.window;
+        let Some(body) = pane.body.as_ref() else {
+            if pane.terminal_input && w != 0 && h != 0 && pane.has_document {
+                let text_rect = scrollbar::reserved(rect);
+                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
+                scrollbar::terminal(pane.terminal, t, frame, rect);
+            }
+            continue;
+        };
         let pane_view = PaneView {
             doc: window.doc,
+            body,
             cursor: window.cursor,
             view_top: window.view_top,
             hscroll: window.hscroll,
@@ -104,17 +115,12 @@ pub(crate) fn render_panes(
             // text budget the pane computes — content, carets and the
             // terminal grid all live inside it.
             let text_rect = scrollbar::reserved(rect);
-            if pane.terminal_input {
-                super::terminal::render(pane.terminal, t, frame, text_rect, active, cursor);
-                scrollbar::terminal(pane.terminal, t, frame, rect);
+            render_pane(t, scratch, frame, text_rect, &pane_view);
+            scrollbar::render(t, frame, rect, pane, &pane_view);
+            if active {
+                render_extra_cursors(t, frame, &pane_view);
             } else {
-                render_pane(editor, t, scratch, frame, text_rect, &pane_view);
-                scrollbar::render(t, frame, rect, pane, &pane_view);
-                if active {
-                    render_extra_cursors(editor, t, frame, text_rect, &pane_view);
-                } else {
-                    render_static_caret(editor, t, frame, text_rect, &pane_view);
-                }
+                render_static_caret(t, frame, &pane_view);
             }
         }
     }
@@ -152,10 +158,8 @@ pub(crate) fn layer_bounds(layout: &PaneLayout, area: Rect) -> Rect {
     bounds
 }
 
-/// A byte offset on the terminal: its row through the pane's vertical
-/// top, its column through the engine's one byte-to-screen conversion
-/// (`Editor::screen_column`), narrowed to u16 exactly once. Rows above
-/// `top` and columns outside the pane are `None`, never aliased.
+/// A byte offset on the terminal, for the tests that check carets.
+#[cfg(test)]
 pub(crate) fn caret_position(
     editor: &Editor,
     area: Rect,
@@ -181,40 +185,18 @@ pub(crate) fn caret_position(
 
 /// The inactive pane's position, unfocused: a faint block on the saved
 /// cursor cell, offsets pane-local (unlike the native cursor).
-fn render_static_caret(
-    editor: &Editor,
-    t: &Tokens,
-    frame: &mut Frame,
-    area: Rect,
-    view: &PaneView,
-) {
-    if let Some(at) = caret_position(
-        editor,
-        area,
-        view.doc,
-        view.cursor,
-        view.view_top,
-        view.hscroll,
-    ) {
+fn render_static_caret(t: &Tokens, frame: &mut Frame, view: &PaneView) {
+    if let Some(at) = view.body.static_caret {
         frame.buffer_mut()[at].set_bg(t.faint);
     }
 }
 
 /// Secondary cursors (0013 §4): solid blocks on the active pane, like
 /// the native block cursor but painted.
-fn render_extra_cursors(
-    editor: &Editor,
-    t: &Tokens,
-    frame: &mut Frame,
-    area: Rect,
-    view: &PaneView,
-) {
-    for &byte in &view.over.extra_carets {
-        if let Some(at) = caret_position(editor, area, view.doc, byte, view.view_top, view.hscroll)
-        {
-            frame.buffer_mut()[at].set_bg(t.text);
-            frame.buffer_mut()[at].set_fg(t.base);
-        }
+fn render_extra_cursors(t: &Tokens, frame: &mut Frame, view: &PaneView) {
+    for &at in &view.over.extra_caret_cells {
+        frame.buffer_mut()[at].set_bg(t.text);
+        frame.buffer_mut()[at].set_fg(t.base);
     }
 }
 

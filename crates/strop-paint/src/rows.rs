@@ -2,5 +2,6 @@
 
 pub mod collection;
 pub mod diagnostics;
+pub mod directory;
 pub mod review;
 pub mod status;

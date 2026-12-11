@@ -7,7 +7,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
-strop-engine = { path = "../strop-engine", default-features = false }
 strop-paint = { path = "../strop-paint" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }

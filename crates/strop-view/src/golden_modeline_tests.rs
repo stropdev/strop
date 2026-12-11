@@ -113,7 +113,7 @@ fn each_in(name: &str, make: impl Fn() -> Editor, scene: impl Fn(&mut Editor)) {
         scene(&mut editor);
         let mut terminal = Terminal::new(TestBackend::new(columns, ROWS)).unwrap();
         terminal
-            .draw(|frame| crate::paint(&mut editor, frame))
+            .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         assert_golden(
             &format!("modeline-{name}-hone-{columns}x{ROWS}"),

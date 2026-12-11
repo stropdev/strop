@@ -154,7 +154,9 @@ fn the_current_label_always_shows_and_the_row_fits() {
 
 fn paint(editor: &mut Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(columns, rows)).unwrap();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 

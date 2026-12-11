@@ -17,7 +17,7 @@
 //! numbers against the previous release on the same host.
 //!
 //! Two scenario families:
-//! - Buffer scenarios drive `Editor::feed` + `strop_view::frame_string`
+//! - Buffer scenarios drive `Editor::feed` + `strop_server::frame_string`
 //!   on in-memory text.
 //! - Stress scenarios (picker streams, project replace, cancel/reopen,
 //!   stale-worker drops) need the async services, so they generate
@@ -483,7 +483,7 @@ fn bench_input_frame() -> io::Result<()> {
             let c = (b'a' + (i % 26) as u8) as char;
             frame.time(|| {
                 e.feed(Key::Char(c));
-                consume(strop_view::frame_string(&mut e, 160, 50));
+                consume(strop_server::frame_string(&mut e, 160, 50));
             });
         }
         Ok(frame)
@@ -543,7 +543,7 @@ fn bench_line_1mb() {
         open.samples.push(t0.elapsed());
         end.time(|| e.feed_text("$"));
         frame.time(|| {
-            consume(strop_view::frame_string(&mut e, 120, 40));
+            consume(strop_server::frame_string(&mut e, 120, 40));
         });
         home.time(|| e.feed_text("0"));
         find.time(|| e.feed_text("fZ"));

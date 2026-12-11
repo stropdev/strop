@@ -27,10 +27,14 @@ fn frame(editor: &mut Editor, kind: Kind) -> Grid {
     }
     editor.wait_picker();
     let mut terminal = Terminal::new(TestBackend::new(SIZE.0, SIZE.1)).unwrap();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     editor.wait_previews();
     editor.wait_analysis();
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 

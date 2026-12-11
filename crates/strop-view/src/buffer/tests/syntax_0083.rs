@@ -11,7 +11,9 @@ fn draw(
     editor: &mut Editor,
     terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>,
 ) -> Grid {
-    terminal.draw(|frame| crate::paint(editor, frame)).unwrap();
+    terminal
+        .draw(|frame| crate::paint_editor(editor, frame))
+        .unwrap();
     let buffer = terminal.backend().buffer();
     (0..buffer.area.height)
         .map(|y| {
@@ -104,7 +106,7 @@ fn picker_previews_highlight_through_preparation() {
                 ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
             terminal
                 .draw(|frame| {
-                    crate::paint(editor, frame);
+                    crate::paint_editor(editor, frame);
                 })
                 .unwrap();
             let buffer = terminal.backend().buffer();

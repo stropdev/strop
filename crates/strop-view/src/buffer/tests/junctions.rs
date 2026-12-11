@@ -5,7 +5,7 @@ use super::*;
 
 fn draw(editor: &mut Editor, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = viewport_terminal(width, height);
-    terminal.draw(|f| crate::paint(editor, f)).unwrap();
+    terminal.draw(|f| crate::paint_editor(editor, f)).unwrap();
     terminal.backend().buffer().clone()
 }
 
