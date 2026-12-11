@@ -173,12 +173,9 @@ fn deliver_review_saves(e: &mut Editor, first: DocumentId, second: DocumentId) {
     use crate::editor::io::IoEvent;
     let mut receipts = std::collections::HashMap::new();
     while receipts.len() < 2 {
-        let event =
-            e.io.rx
-                .as_ref()
-                .unwrap()
-                .recv_timeout(std::time::Duration::from_secs(30))
-                .expect("both workers return their receipts");
+        let event = e
+            .recv_io(std::time::Duration::from_secs(30))
+            .expect("both workers return their receipts");
         if let IoEvent::Save(completion) = event {
             assert!(receipts
                 .insert(completion.ticket.key.document, completion)

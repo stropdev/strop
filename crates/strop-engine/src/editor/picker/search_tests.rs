@@ -237,13 +237,7 @@ fn obsolete_review_completion_cannot_publish_after_search_reentry() {
     editor.feed(Key::Tab);
     editor.paste_bracketed("new");
     editor.feed(Key::Enter);
-    let completed = editor
-        .io
-        .rx
-        .as_ref()
-        .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .unwrap();
+    let completed = editor.recv_io(std::time::Duration::from_secs(5)).unwrap();
     editor.open_search(false);
     editor.handle_io(completed);
     editor.wait_picker();

@@ -56,15 +56,21 @@ impl Editor {
     pub fn wait_io(&mut self) -> Result<(), String> {
         while self.io_pending() {
             let event = self
-                .io
-                .rx
-                .as_ref()
-                .ok_or("IO channel is forwarded")?
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .map_err(|error| error.to_string())?;
+                .recv_io(std::time::Duration::from_secs(60))
+                .ok_or("no io event arrived")?;
             self.handle_io(event);
         }
         Ok(())
+    }
+
+    /// The next io event, others' deliveries parked (local-channel fixture).
+    pub(crate) fn recv_io(&mut self, timeout: std::time::Duration) -> Option<super::io::IoEvent> {
+        let delivery = self.scheduler.recv_matching(timeout, is_io)?;
+        if let crate::effect::Delivery::Engine(super::events::EngineEvent::Io(event)) = delivery {
+            Some(*event)
+        } else {
+            None
+        }
     }
 
     /// The command line's path listing lands (local-channel fixture).
@@ -586,6 +592,10 @@ pub mod remote {
 /// parked for its own barrier.
 fn is_engine(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_analysis())
+}
+
+fn is_io(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_io())
 }
 
 fn is_git(delivery: &super::events::Delivery) -> bool {

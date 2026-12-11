@@ -548,12 +548,7 @@ impl Editor {
         request: strop_core::worker::WorkerId,
         outcome: &Outcome<T>,
     ) -> bool {
-        if self
-            .scheduler
-            .table
-            .end(request, outcome, |_| true)
-            .is_none()
-        {
+        if self.scheduler.settle(request, outcome, |_| true).is_none() {
             super::trace::services::rejected("analysis", "worker ticket not in the table");
             return false;
         }

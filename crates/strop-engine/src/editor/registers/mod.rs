@@ -369,7 +369,6 @@ impl Editor {
         }
         let destination = *destination;
         self.clipboard.pending = None;
-        self.scheduler.handles.remove(&result.ticket.request);
         // the read answers the document and surface that asked (0023
         // §4): a switch mid-read must not paste into the newly active
         // buffer, nor a closed prompt's text into the document

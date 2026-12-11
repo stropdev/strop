@@ -396,7 +396,7 @@ impl Editor {
         Self {
             docs,
             trace_documents: HashMap::new(),
-            io: io::IoState::default(),
+            io: io::IoState::new(engine_sender.clone()),
             remote: remote_state,
             directories: directory::DirectoryState::default(),
             filesystem: filesystem::FsState::default(),

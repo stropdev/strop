@@ -440,7 +440,10 @@ impl Editor {
         let handle = worker::spawn(
             "strop-recovery",
             move |outcome| {
-                let _ = tx.send(super::io::IoEvent::Recovery { request, outcome });
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    super::io::IoEvent::Recovery { request, outcome },
+                );
             },
             move |_| match publication {
                 Publication::Capture {
@@ -501,7 +504,10 @@ impl Editor {
         let handle = worker::spawn(
             "strop-recovery-load",
             move |outcome| {
-                let _ = tx.send(super::io::IoEvent::Recovery { request, outcome });
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    super::io::IoEvent::Recovery { request, outcome },
+                );
             },
             move |_| match store::load(&path) {
                 Ok(stored) => Outcome::Success(RecoveryReport::Loaded(stored.map(Box::new))),

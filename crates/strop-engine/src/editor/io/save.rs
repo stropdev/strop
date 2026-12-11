@@ -153,8 +153,11 @@ impl Editor {
                 return Err(detail);
             }
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Write)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.note_save_failure(
                     document,
@@ -182,9 +185,7 @@ impl Editor {
             },
         };
         self.message = "saving".into();
-        if !self.register_save_ticket(&ticket)? {
-            return Ok(Some(request));
-        }
+        self.register_save_ticket(&ticket);
         let tx = self.io.tx.clone();
         // The write is a Store intent through the checked kernel.
         let local = self.filesystem.local().clone();
@@ -201,14 +202,20 @@ impl Editor {
             }
             plan
         };
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "io.save",
+            &recorded,
             "strop-save",
             move |outcome| {
-                let _ = tx.send(IoEvent::Save(Box::new(Completion { ticket, outcome })));
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    IoEvent::Save(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |token| store_document(plan, &local, close, focus, &token),
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
         Ok(Some(request))
     }
 
@@ -227,9 +234,9 @@ impl Editor {
             .ok_or("no unconfirmed write to verify")?;
         let request = self
             .scheduler
-            .ids
-            .allocate()
-            .map_err(|error| error.message)?;
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Write)
+            .map_err(|error| error.message)?
+            .id;
         let ticket = Ticket {
             request,
             key: SaveKey {
@@ -242,15 +249,19 @@ impl Editor {
             },
         };
         self.message = "verifying the unconfirmed write; nothing rewrites".into();
-        if !self.register_save_ticket(&ticket)? {
-            return Ok(request);
-        }
+        self.register_save_ticket(&ticket);
         let tx = self.io.tx.clone();
         let local = self.filesystem.local().clone();
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "io.save",
+            &recorded,
             "strop-save-verify",
             move |outcome| {
-                let _ = tx.send(IoEvent::Save(Box::new(Completion { ticket, outcome })));
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    IoEvent::Save(Box::new(Completion { ticket, outcome })),
+                );
             },
             move |token| match local.verify_recovered(&token, &attempt.receipt) {
                 Ok(verified) => Outcome::Success(SaveOutcome::Verified {
@@ -265,21 +276,14 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
         Ok(request)
     }
 
-    /// Replay may suppress a launch or fail it synchronously. Only a
-    /// request that still has a future receipt is admitted to a batch.
-    fn register_save_ticket(&mut self, ticket: &Ticket<SaveKey>) -> Result<bool, String> {
+    /// The save in flight for its document: the launch itself is the
+    /// scheduler's (replay withholds it and supplies the receipt).
+    fn register_save_ticket(&mut self, ticket: &Ticket<SaveKey>) {
         self.io.saves.insert(ticket.key.document, ticket.clone());
-        self.tape.request("io.save", ticket).map_err(|error| {
-            self.handle_io(IoEvent::Save(Box::new(Completion {
-                ticket: ticket.clone(),
-                outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-            })));
-            format!("write failed: {error}")
-        })
     }
 
     /// A committed store receipt — direct or proven by verification —
