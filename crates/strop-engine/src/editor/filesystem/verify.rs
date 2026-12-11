@@ -19,29 +19,21 @@ impl Editor {
             .ok_or("that change is no longer recorded")?;
         let request = self
             .scheduler
-            .ids
-            .allocate()
-            .map_err(|error| error.message)?;
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
         let ticket = Ticket {
             request,
             key: VerifyKey { operation, step },
         };
         self.filesystem.verifying = Some(ticket.clone());
-        match self.tape.request("filesystem.verify", &ticket) {
-            Ok(false) => return Ok(()),
-            Ok(true) => {}
-            Err(error) => {
-                self.filesystem_verified(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                });
-                return Ok(());
-            }
-        }
         let tx = self.io.tx.clone();
         let local = self.filesystem.local().clone();
         let client = self.remote_client();
-        let handle = worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "filesystem.verify",
+            &recorded,
             "strop-fs-verify",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
@@ -57,7 +49,7 @@ impl Editor {
                 Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
         self.message = "checking an unconfirmed change on disk; nothing is retried".into();
         Ok(())
     }
@@ -66,11 +58,13 @@ impl Editor {
         &mut self,
         completion: Completion<VerifyKey, VerifiedOutcome>,
     ) {
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         if self.filesystem.verifying.as_ref() != Some(&completion.ticket) {
             return;
         }
         self.filesystem.verifying = None;
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         let Some(index) = self
             .filesystem
