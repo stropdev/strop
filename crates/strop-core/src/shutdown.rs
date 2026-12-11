@@ -5,9 +5,6 @@
 //!   job channel is dropped only when its owner has shut down (the editor is
 //!   closing, or the surface that asked was closed), so a send that finds it
 //!   gone has nobody to tell and nothing left to do.
-//! * [`send_reporting`]: a send whose receiver should still be alive (a wake, a
-//!   signal). A receiver found gone is recorded as a trace `Error` event naming
-//!   what was dropped, not discarded.
 //! * [`join_reporting`]: joining a worker thread. A worker that panicked is
 //!   recorded as a trace `Panic` event and returned, never discarded.
 
@@ -43,20 +40,6 @@ impl<T, S: ShutdownSender<T> + ?Sized> ShutdownSender<T> for &S {
 /// its loop on a closed channel.
 pub fn send_or_shutdown<T>(tx: &impl ShutdownSender<T>, event: T) -> bool {
     tx.deliver(event)
-}
-
-/// Send `event` where the receiver is expected to be alive. A receiver found
-/// gone is not shutdown here, so the drop is recorded as a trace `Error` event
-/// naming `what` (when a trace is running). Returns whether it was delivered.
-pub fn send_reporting<T>(tx: &impl ShutdownSender<T>, event: T, what: &str) -> bool {
-    let delivered = tx.deliver(event);
-    if !delivered {
-        strop_trace::record_with(
-            strop_trace::EventKind::Error,
-            || serde_json::json!({ "dropped_send": what }),
-        );
-    }
-    delivered
 }
 
 /// A worker thread that ended in a panic.
@@ -118,22 +101,14 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_send_at_shutdown_is_quiet_and_in_steady_state_is_reported() {
+    fn a_dropped_send_at_shutdown_is_quiet() {
         let (tx, rx) = mpsc::channel::<u8>();
         drop(rx);
         let quiet = traced(|| {
             assert!(!send_or_shutdown(&tx, 1));
         });
-        assert!(!quiet.contains("dropped_send"), "{quiet}");
-        let reported = traced(|| {
-            assert!(!send_reporting(&tx, 2, "the wake"));
-        });
-        assert!(reported.contains("dropped_send"), "{reported}");
-        assert!(reported.contains("the wake"), "{reported}");
-        let (tx, rx) = mpsc::channel::<u8>();
-        let delivered = traced(|| assert!(send_reporting(&tx, 3, "the wake")));
-        assert!(!delivered.contains("dropped_send"));
-        assert_eq!(rx.recv(), Ok(3));
+        assert!(!quiet.contains("dropped"), "{quiet}");
+        assert!(!quiet.contains("\"error\""), "{quiet}");
     }
 
     #[test]
