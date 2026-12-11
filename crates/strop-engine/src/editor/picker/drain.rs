@@ -150,6 +150,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Git(job)) => {
                 self.handle_git_job(*job)
             }
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Recovery(done)) => {
+                self.handle_recovery(*done)
+            }
             crate::effect::Delivery::Stream(event) => self.handle_picker_event(event),
             crate::effect::Delivery::Rank(event) => self.handle_picker_ranking(event),
         }

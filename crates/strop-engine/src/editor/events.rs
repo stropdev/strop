@@ -221,6 +221,7 @@ impl Editor {
             Completion::ResumeInput => self.resume_deferred_input(),
             Completion::Ended(ended) => self.handle_ended(ended),
             Completion::Clipboard(content) => self.handle_clipboard(content),
+            Completion::Recovery(done) => self.handle_recovery(*done),
         }
         self.after_event(completion_handled);
     }

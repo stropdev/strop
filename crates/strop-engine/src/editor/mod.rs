@@ -488,7 +488,7 @@ impl Editor {
             preview_loads: HashMap::new(),
             preview_cache_order: std::collections::VecDeque::new(),
             lsp_servers: Vec::new(),
-            clipboard: registers::ClipboardReads::new(engine_sender),
+            clipboard: registers::ClipboardReads::new(engine_sender.clone()),
             diags: HashMap::new(),
             pending_diags: HashMap::new(),
             hover_card: None,
@@ -507,7 +507,7 @@ impl Editor {
             config: crate::config::Config::default(),
             state_dir: None,
             session_policy: crate::session::SessionPolicy::Automatic,
-            recovery: recovery::RecoveryState::default(),
+            recovery: recovery::RecoveryState::new(engine_sender),
         }
     }
 

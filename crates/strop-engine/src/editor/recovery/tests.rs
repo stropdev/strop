@@ -569,3 +569,25 @@ fn cd_keeps_the_drafts_an_earlier_session_left_in_the_new_project() {
     assert!(drafts.iter().any(|label| label.ends_with("left.txt")));
     assert!(drafts.iter().any(|label| label.ends_with("a.txt")));
 }
+
+#[test]
+fn a_finished_publication_leaves_nothing_in_the_ticket_table() {
+    let fixture = fixture();
+    let file = fixture.write("a.txt", "alpha\n");
+    let mut editor = fixture.editor();
+    editor.open_fixture(&file).unwrap();
+    editor.feed_text("x");
+    editor.recovery_after_event();
+    let request = editor
+        .recovery
+        .in_flight
+        .expect("a publication was admitted");
+    assert!(
+        editor.scheduler.table.is_open(request),
+        "the publication holds a ticket while it runs"
+    );
+    settle(&mut editor);
+    assert!(!editor.scheduler.table.is_open(request));
+    assert!(!editor.scheduler.handles.contains_key(&request));
+    assert!(fixture.checkpoint().exists());
+}

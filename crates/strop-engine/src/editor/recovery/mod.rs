@@ -80,7 +80,27 @@ pub(crate) enum SurfaceIntent {
 /// Recovery bookkeeping: clocks, queue, consent and the last known
 /// durable store contents. The durable checkpoint file itself is the
 /// source of truth; these maps are this session's view of it.
+/// One finished recovery job: a publication or a store read.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct RecoveryDone {
+    pub request: WorkerId,
+    pub outcome: Outcome<RecoveryReport>,
+}
+
+/// The recovery jobs' way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct RecoveryTx(crate::effect::EngineSender<super::events::EngineEvent>);
+impl RecoveryTx {
+    pub(crate) fn deliver(&self, done: RecoveryDone) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::Recovery(Box::new(done)),
+        )
+    }
+}
+
 pub(crate) struct RecoveryState {
+    tx: RecoveryTx,
     pub policy: Policy,
     /// Session-scoped explicit consent to persist remote/sensitive drafts
     /// (0056 AR04 §5). Runtime-only by construction: no config layer can
@@ -114,9 +134,10 @@ pub(crate) struct RecoveryState {
     pub(crate) offer: Option<offer::Offer>,
 }
 
-impl Default for RecoveryState {
-    fn default() -> Self {
+impl RecoveryState {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
+            tx: RecoveryTx(events),
             policy: Policy::Automatic,
             consent_remote: false,
             cohort: 0,
@@ -418,49 +439,63 @@ impl Editor {
         let Some(base) = self.state_dir.clone() else {
             return;
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Write)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         self.recovery.in_flight = Some(request);
-        match self.tape.request("io.recovery", &request) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                let outcome = Outcome::failed(FailureKind::Protocol, error.to_string());
-                self.handle_recovery(request, outcome);
-                return;
-            }
-        }
         let path = store::checkpoint_path(&base, &self.cwd);
-        let tx = self.io.tx.clone();
-        let handle = worker::spawn(
-            "strop-recovery",
-            move |outcome| {
-                let _ = tx.send(super::io::IoEvent::Recovery { request, outcome });
-            },
-            move |_| match publication {
-                Publication::Capture {
-                    cohort,
-                    captured_ms,
-                    workspace,
-                    records,
-                } => match store::publish_cohort(&path, cohort, captured_ms, workspace, records) {
-                    Ok(published) => Outcome::Success(RecoveryReport::Checkpoint(published)),
-                    Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+        let tx = self.recovery.tx.clone();
+        let job = crate::effect::EngineJob::spawning("io.recovery", &request, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(RecoveryDone {
+                    request,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                });
+                return None;
+            }
+            Some(worker::spawn(
+                "strop-recovery",
+                move |outcome| {
+                    tx.deliver(RecoveryDone { request, outcome });
                 },
-                Publication::Discard { stored, index } => {
-                    match store::discard(&path, &stored, index) {
-                        Ok(kept) => Outcome::Success(RecoveryReport::Discarded(Box::new(kept))),
-                        Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                move |_| match publication {
+                    Publication::Capture {
+                        cohort,
+                        captured_ms,
+                        workspace,
+                        records,
+                    } => {
+                        match store::publish_cohort(&path, cohort, captured_ms, workspace, records)
+                        {
+                            Ok(published) => {
+                                Outcome::Success(RecoveryReport::Checkpoint(published))
+                            }
+                            Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                        }
                     }
-                }
-            },
-        );
-        self.scheduler.handles.insert(request, handle);
+                    Publication::Discard { stored, index } => {
+                        match store::discard(&path, &stored, index) {
+                            Ok(kept) => Outcome::Success(RecoveryReport::Discarded(Box::new(kept))),
+                            Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                        }
+                    }
+                },
+            ))
+        })
+        .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     /// Recovery store reads: explicit surface/restore/discard requests.
@@ -479,48 +514,65 @@ impl Editor {
             self.finish_recovery_load(None);
             return;
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         self.recovery.loading = Some(request);
-        match self.tape.request("io.recovery.load", &request) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                let outcome = Outcome::failed(FailureKind::Protocol, error.to_string());
-                self.handle_recovery(request, outcome);
-                return;
-            }
-        }
         let path = store::checkpoint_path(&base, &self.cwd);
-        let tx = self.io.tx.clone();
-        let handle = worker::spawn(
-            "strop-recovery-load",
-            move |outcome| {
-                let _ = tx.send(super::io::IoEvent::Recovery { request, outcome });
-            },
-            move |_| match store::load(&path) {
-                Ok(stored) => Outcome::Success(RecoveryReport::Loaded(stored.map(Box::new))),
-                Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
-            },
-        );
-        self.scheduler.handles.insert(request, handle);
+        let tx = self.recovery.tx.clone();
+        let job =
+            crate::effect::EngineJob::spawning("io.recovery.load", &request, move |failure| {
+                if let Some(failure) = failure {
+                    tx.deliver(RecoveryDone {
+                        request,
+                        outcome: Outcome::failed(failure.kind, failure.message),
+                    });
+                    return None;
+                }
+                Some(worker::spawn(
+                    "strop-recovery-load",
+                    move |outcome| {
+                        tx.deliver(RecoveryDone { request, outcome });
+                    },
+                    move |_| match store::load(&path) {
+                        Ok(stored) => {
+                            Outcome::Success(RecoveryReport::Loaded(stored.map(Box::new)))
+                        }
+                        Err(error) => Outcome::failed(FailureKind::Io, error.to_string()),
+                    },
+                ))
+            })
+            .key_only();
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
-    /// The io-channel completion (0056 AR04 §5): durable watermarks move
-    /// only on a completed publication; failures reach status/explain.
-    pub(crate) fn handle_recovery(&mut self, request: WorkerId, outcome: Outcome<RecoveryReport>) {
+    /// The scheduler-channel completion (0056 AR04 §5): durable watermarks
+    /// move only on a completed publication; failures reach status/explain.
+    pub(crate) fn handle_recovery(&mut self, done: RecoveryDone) {
+        super::trace::services::recovery(&done);
+        let RecoveryDone { request, outcome } = done;
+        if !self.end_engine_ticket(request, &outcome) {
+            return;
+        }
+        self.scheduler.handles.remove(&request);
         if self.recovery.in_flight == Some(request) {
-            self.finish_publication(request, outcome);
+            self.finish_publication(outcome);
             return;
         }
         if self.recovery.loading == Some(request) {
             self.recovery.loading = None;
-            self.scheduler.handles.remove(&request);
             match outcome {
                 Outcome::Success(RecoveryReport::Loaded(stored)) => {
                     self.finish_recovery_load(stored.map(|stored| *stored))
@@ -542,9 +594,8 @@ impl Editor {
         }
     }
 
-    fn finish_publication(&mut self, request: WorkerId, outcome: Outcome<RecoveryReport>) {
+    fn finish_publication(&mut self, outcome: Outcome<RecoveryReport>) {
         self.recovery.in_flight = None;
-        self.scheduler.handles.remove(&request);
         match outcome {
             Outcome::Success(RecoveryReport::Checkpoint(published)) => {
                 self.recovery.durable = published

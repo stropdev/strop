@@ -85,6 +85,7 @@ pub enum Completion {
     /// tape-recorded drain of those slots, so duplicate wakes may coalesce.
     CompletionWake,
     Clipboard(crate::editor::ClipboardResult),
+    Recovery(Box<crate::editor::recovery::RecoveryDone>),
     /// `strop -`: one read of stdin, or `None` at its end.
     Stdin(Option<String>),
 }
@@ -115,6 +116,7 @@ pub(crate) enum EngineEvent {
     Resolution(crate::editor::resolution::ResolutionEvent),
     Clipboard(crate::editor::ClipboardResult),
     Git(Box<crate::editor::GitJob>),
+    Recovery(Box<crate::editor::recovery::RecoveryDone>),
 }
 
 impl EngineEvent {
@@ -133,6 +135,10 @@ impl EngineEvent {
     pub(crate) fn is_git(&self) -> bool {
         matches!(self, Self::Git(_))
     }
+
+    pub(crate) fn is_recovery(&self) -> bool {
+        matches!(self, Self::Recovery(_))
+    }
 }
 
 /// The scheduler's delivery, with the engine's families filled in.
@@ -149,6 +155,7 @@ impl From<Delivery> for Completion {
                 Self::Clipboard(result)
             }
             crate::effect::Delivery::Engine(EngineEvent::Git(job)) => Self::Git(job),
+            crate::effect::Delivery::Engine(EngineEvent::Recovery(done)) => Self::Recovery(done),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),
             crate::effect::Delivery::Rank(event) => Self::PickerRanking(event),
