@@ -66,7 +66,7 @@ fn complete_worker(editor: &mut Editor) {
         .rx
         .as_ref()
         .unwrap()
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(crate::editor::test_support::PATIENCE)
         .unwrap();
     editor.handle_remote_completion(event);
 }

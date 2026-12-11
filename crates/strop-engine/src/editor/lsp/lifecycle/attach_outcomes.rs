@@ -354,7 +354,6 @@ fn trace_attach(record: &attach::AttachRecord) {
 mod tests {
     use super::*;
     use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
-    use std::time::Duration;
     use strop_core::{worker::WorkerId, Buffer};
     use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
     use strop_lsp_io::Client;
@@ -436,7 +435,7 @@ mod tests {
         let mut terminal = Vec::new();
         for index in 0..MAX_SEMANTIC_EVENTS + 2 {
             let event = rx
-                .recv_timeout(Duration::from_secs(5))
+                .recv_timeout(crate::editor::test_support::PATIENCE)
                 .expect("late LSP terminal events must not be stranded");
             if index < MAX_SEMANTIC_EVENTS {
                 assert!(matches!(event, Event::Request(Request::Quit)));

@@ -298,7 +298,7 @@ fn an_edit_then_an_immediate_match_analyses_the_edited_text() {
     for _ in 0..20 {
         let Some(delivery) = e
             .scheduler
-            .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+            .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
                 matches!(delivery, crate::effect::Delivery::Engine(_))
             })
         else {
@@ -326,7 +326,7 @@ mod engine_tickets {
             }
             let Some(delivery) = e
                 .scheduler
-                .recv_matching(std::time::Duration::from_secs(5), |delivery| {
+                .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
                     matches!(delivery, crate::effect::Delivery::Engine(_))
                 })
             else {

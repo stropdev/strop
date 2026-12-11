@@ -1,10 +1,10 @@
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use strop_core::{frontend_input::Input, theme::ThemeId};
 use strop_terminal::model::{Color, Palette, Rgb};
 
 fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
     while !condition(editor) {
         let session = editor
             .terminals
@@ -156,7 +156,7 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         .unwrap();
     let notifications = editor.terminals.rx.take().unwrap();
     let next = |phase: &str| {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
         loop {
             notifications
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))

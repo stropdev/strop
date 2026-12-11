@@ -62,7 +62,7 @@ fn settle_ranking(editor: &mut Editor) {
             .scheduler
             .rx()
             .unwrap()
-            .recv_timeout(std::time::Duration::from_secs(10))
+            .recv_timeout(crate::editor::test_support::PATIENCE)
             .unwrap();
         editor.handle_delivery(delivery);
     }
