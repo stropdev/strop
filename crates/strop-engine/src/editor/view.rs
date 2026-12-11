@@ -74,7 +74,7 @@ impl Editor {
     /// `cells` right or left. The cursor is pulled onto a shown cell of
     /// its line the same way; the origin never moves past that line's end.
     pub(crate) fn scroll_pane_cells(&mut self, index: usize, cells: usize, right: bool) {
-        let Some(budget) = self.prepared.panes.get(index).map(|pane| pane.budget) else {
+        let Some(budget) = self.view.prepared.panes.get(index).map(|pane| pane.budget) else {
             return;
         };
         self.on_pane(index, |editor| {
@@ -108,7 +108,8 @@ impl Editor {
         if index == self.active_pane {
             return self.view_rows();
         }
-        self.prepared
+        self.view
+            .prepared
             .panes
             .get(index)
             .map_or(0, |pane| usize::from(pane.budget.height))

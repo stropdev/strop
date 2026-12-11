@@ -223,17 +223,23 @@ impl Editor {
             Outcome::Success(prepared) => {
                 const CACHED_PREVIEWS: usize = 32;
                 let selected = self.selected_preview_path();
-                self.preview_cache_order
-                    .retain(|cached| self.previews.contains_key(cached));
-                if self.previews.len() >= CACHED_PREVIEWS && !self.previews.contains_key(&path) {
+                self.view
+                    .preview_cache_order
+                    .retain(|cached| self.view.previews.contains_key(cached));
+                if self.view.previews.len() >= CACHED_PREVIEWS
+                    && !self.view.previews.contains_key(&path)
+                {
                     let evict = self
+                        .view
                         .preview_cache_order
                         .iter()
                         .find(|cached| Some(*cached) != selected.as_ref() && *cached != &path)
                         .cloned();
                     if let Some(old) = evict {
-                        self.preview_cache_order.retain(|cached| cached != &old);
-                        self.previews.remove(&old);
+                        self.view
+                            .preview_cache_order
+                            .retain(|cached| cached != &old);
+                        self.view.previews.remove(&old);
                         self.preview_loads.remove(&old);
                         self.analysis
                             .forget(super::super::analysis::AnalysisTarget::Preview(old));
@@ -243,11 +249,13 @@ impl Editor {
                     .forget(super::super::analysis::AnalysisTarget::Preview(
                         path.clone(),
                     ));
-                self.preview_cache_order.retain(|cached| cached != &path);
-                self.preview_cache_order.push_back(path.clone());
+                self.view
+                    .preview_cache_order
+                    .retain(|cached| cached != &path);
+                self.view.preview_cache_order.push_back(path.clone());
                 let language = strop_syntax::languages::detect_id(&path.path, None)
                     .or_else(|| strop_syntax::languages::shebang_in(&prepared.rope));
-                self.previews.insert(
+                self.view.previews.insert(
                     path.clone(),
                     PreviewEntry {
                         rope: prepared.rope,

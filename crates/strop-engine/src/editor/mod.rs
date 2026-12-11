@@ -13,6 +13,7 @@ pub mod conformance;
 #[cfg(test)]
 pub mod contract_probes;
 pub mod trace;
+mod view_state;
 
 pub(crate) mod analysis;
 pub(crate) mod cache;
@@ -202,9 +203,9 @@ pub struct Editor {
     pub(crate) registers: registers::RegisterStore,
     /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
     pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
-    /// What the next frame paints beyond the documents: palette and yank
-    /// flash (0088 §3). Presentation-only state.
-    pub(crate) presentation: presentation::Presentation,
+    /// What only painting reads (#501 group 2, `docs/specs/state.md`): never
+    /// read by a command.
+    pub(crate) view: view_state::ViewState,
     pub(crate) message: String,
     pub(crate) feedback: feedback::FeedbackStore,
     pub(crate) should_quit: bool,
@@ -250,16 +251,12 @@ pub struct Editor {
     pub(crate) collection_build: Option<collections::CollectionBuild>,
     /// MRU document order (most recent first); drives `Space b`.
     pub(crate) mru: Vec<strop_core::id::DocumentId>,
-    /// Picker preview file cache.
-    pub(crate) previews: Previews,
     /// Git working surface state (M2).
     pub(crate) git: Option<strop_git::GitContext>,
     /// Preview file reads run on worker threads (0001 §3); results and
     /// the in-flight set are drained in drain_picker.
     pub(crate) preview_loads:
         HashMap<strop_workspace::ResourceLocation, strop_core::worker::Load<PreviewKey>>,
-    /// Insertion order for bounded preview cache eviction.
-    pub(crate) preview_cache_order: std::collections::VecDeque<strop_workspace::ResourceLocation>,
     /// The open blame card, if any.
     pub(crate) blame_card: Option<strop_git::memory::BlameCard>,
     /// Each full/range/tail document owns its own revision-checked gutter.
@@ -273,16 +270,6 @@ pub struct Editor {
     clipboard_out: Option<String>,
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
-    /// Last view-preparation stamp (AR01): preparation runs only when the
-    /// view-relevant state or geometry changed; unchanged repaints stay pure.
-    /// `None` until the first [`Editor::prepare_view`].
-    pub(crate) frame_stamp: Option<u64>,
-    /// Accepted-preparation generation (AR03): bumps on every meaningful
-    /// state/geometry change; the prepared view is keyed by it.
-    pub(crate) view_generation: u64,
-    /// The published prepared view (AR03), rebuilt by preparation and
-    /// borrowed by the frontend per frame.
-    pub(crate) prepared: prepare::PreparedView,
     /// Worker-ticket admission counters (AR01 evidence).
     pub(crate) admissions: prepare::AdmissionProbe,
     clipboard: registers::ClipboardReads,
@@ -436,7 +423,7 @@ impl Editor {
             registers: registers::RegisterStore::default(),
             marks: HashMap::new(),
             last_find: None,
-            presentation: presentation::Presentation::default(),
+            view: view_state::ViewState::new(),
             message: String::new(),
             feedback: feedback::FeedbackStore::default(),
             should_quit: false,
@@ -472,11 +459,7 @@ impl Editor {
             cwd,
             blame_gutters: HashMap::new(),
             generation: 0,
-            frame_stamp: None,
-            view_generation: 0,
-            prepared: prepare::PreparedView::empty(),
             admissions: prepare::AdmissionProbe::default(),
-            previews: HashMap::new(),
             shell_tx,
             shell_rx: Some(shell_rx),
             git: None,
@@ -486,7 +469,6 @@ impl Editor {
             clipboard_write: None,
             clipboard_out: None,
             preview_loads: HashMap::new(),
-            preview_cache_order: std::collections::VecDeque::new(),
             lsp_servers: Vec::new(),
             clipboard: registers::ClipboardReads::new(engine_sender),
             diags: HashMap::new(),

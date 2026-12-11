@@ -215,7 +215,7 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
             ticket: ticket.request,
             outcome: Reply::preview(Outcome::Success(String::from("body").into())),
         });
-        assert!(e.previews.contains_key(&path));
+        assert!(e.view.previews.contains_key(&path));
     }
     let selected = strop_workspace::ResourceLocation::local(e.cwd.join("selected.txt"));
     let oldest = strop_workspace::ResourceLocation::local(e.cwd.join("cached-1.txt"));
@@ -224,9 +224,9 @@ fn preview_cache_evicts_insertion_order_but_keeps_the_selection() {
         ticket: ticket.request,
         outcome: Reply::preview(Outcome::Success(String::from("new").into())),
     });
-    assert_eq!(e.previews.len(), 32);
-    assert!(e.previews.contains_key(&selected));
-    assert!(!e.previews.contains_key(&oldest));
+    assert_eq!(e.view.previews.len(), 32);
+    assert!(e.view.previews.contains_key(&selected));
+    assert!(!e.view.previews.contains_key(&oldest));
     e.close_picker();
 }
 
@@ -250,7 +250,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         "the failure is owned, not a forever-empty success"
     );
     assert!(
-        !e.previews.contains_key(&path),
+        !e.view.previews.contains_key(&path),
         "a failure is not an empty file"
     );
     assert!(matches!(
@@ -264,7 +264,10 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
     );
     // closing forgets the negative cache…
     e.close_picker();
-    assert!(!e.previews.contains_key(&path), "negative cache forgotten");
+    assert!(
+        !e.view.previews.contains_key(&path),
+        "negative cache forgotten"
+    );
     assert!(!e.preview_loads.contains_key(&path));
     // …so an explicit reopen can retry with a fresh request
     e.open_picker(strop_picker::Listing::Search);
@@ -293,13 +296,13 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
         ticket: fresh.request,
         outcome: Reply::preview(Outcome::Success(String::from("body").into())),
     });
-    let entry = e.previews.get(&path).unwrap();
+    let entry = e.view.previews.get(&path).unwrap();
     assert_eq!(entry.rope.to_string(), "body");
     // (highlighter presence is strop-syntax's language call, not
     // this lifecycle contract)
     e.close_picker();
     assert!(
-        e.previews.contains_key(&path),
+        e.view.previews.contains_key(&path),
         "positive caches survive reopen"
     );
     assert!(matches!(e.preview_loads.get(&path), Some(Load::Ready(_))));
@@ -366,7 +369,7 @@ fn preview_empty_success_is_ready_and_cancel_does_not_resubmit() {
         outcome: Reply::preview(Outcome::Success(String::new().into())),
     });
     assert!(matches!(e.preview_loads.get(&path), Some(Load::Ready(_))));
-    assert!(e.previews[&path].rope.to_string().is_empty());
+    assert!(e.view.previews[&path].rope.to_string().is_empty());
 
     // an explicit cancellation settles the load and frames do not
     // silently retry it
