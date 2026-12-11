@@ -3,7 +3,6 @@
 //! are gone.
 
 use super::*;
-use strop_core::frontend_input::Key;
 
 fn editor_with(text: &str) -> Editor {
     Editor::new(Buffer::from_text(text))
@@ -11,22 +10,6 @@ fn editor_with(text: &str) -> Editor {
 
 fn text(e: &Editor) -> String {
     e.buf().text().to_string()
-}
-
-#[test]
-fn the_filter_operator_opens_the_command_line_with_its_range() {
-    let mut e = editor_with("b\na\nc\n");
-    e.feed_text("!j");
-    assert_eq!(e.cmdline.text(), ":.,.+1!");
-    e.feed(Key::Esc);
-    e.feed(Key::Esc);
-    e.feed_text("!!");
-    assert_eq!(e.cmdline.text(), ":.!");
-    e.feed(Key::Esc);
-    e.feed(Key::Esc);
-    e.feed_text("Vj!");
-    assert_eq!(e.cmdline.text(), ":'<,'>!");
-    assert_eq!(e.mode, Mode::Normal);
 }
 
 #[test]

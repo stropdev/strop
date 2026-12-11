@@ -213,3 +213,19 @@ fn a_recording_holds_typed_keys_and_replays_the_register_it_replaces() {
         "the old `xx@a` runs until the line is empty"
     );
 }
+
+#[test]
+fn the_filter_operator_opens_the_command_line_with_its_range() {
+    let mut e = editor_with("b\na\nc\n");
+    e.feed_text("!j");
+    assert_eq!(e.observation().cmdline, ":.,.+1!");
+    e.feed(Key::Esc);
+    e.feed(Key::Esc);
+    e.feed_text("!!");
+    assert_eq!(e.observation().cmdline, ":.!");
+    e.feed(Key::Esc);
+    e.feed(Key::Esc);
+    e.feed_text("Vj!");
+    assert_eq!(e.observation().cmdline, ":'<,'>!");
+    assert_eq!(e.observation().mode, "COMMAND");
+}
