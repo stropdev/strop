@@ -85,7 +85,7 @@ LONG_FUNCTIONS = 127
 LONG_FUNCTION_LINES = 100
 PANIC_SITES = 18  # unwrap() / expect( / panic!
 UNREACHABLE_SITES = 15
-EDITOR_FIELDS = 97
+EDITOR_FIELDS = 92
 EDITOR_IMPL_BLOCKS = 150
 # ---------------------------------------------------------------------------------
 
