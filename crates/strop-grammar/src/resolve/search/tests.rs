@@ -280,3 +280,41 @@ fn forward_at_the_buffer_end() {
     assert_eq!(at("ab", 1, "ab\\|$"), None);
     assert_eq!(at("a\nab", 3, "ab\\|$"), None);
 }
+
+#[test]
+fn empty_matches_step_over_whole_characters_of_every_width() {
+    // x* matches empty at each character start, one match per character
+    let text = "a\u{e9}\u{20ac}\u{1f600}b";
+    let buf = Buffer::from_text(text);
+    assert_eq!(
+        hits(&buf, "x*"),
+        vec![(0, 0), (1, 1), (3, 3), (6, 6), (10, 10)]
+    );
+}
+
+#[test]
+fn a_literal_straddling_a_chunk_boundary_is_found_from_anywhere_before_it() {
+    let filler = "a".repeat(5000);
+    for at in (0..4000).step_by(7).chain(1000..1100) {
+        let mut text = filler.clone();
+        text.replace_range(at..at + 3, "xyz");
+        let buf = Buffer::from_text(&text);
+        assert_eq!(literal_from(&buf, 0, b"xyz"), Some((at, at + 3)), "{at}");
+        assert_eq!(literal_from(&buf, at, b"xyz"), Some((at, at + 3)), "{at}");
+        assert_eq!(literal_from(&buf, at + 1, b"xyz"), None, "{at}");
+        assert_eq!(
+            literal_from(&buf, at.saturating_sub(40), b"xyz"),
+            Some((at, at + 3))
+        );
+    }
+}
+
+#[test]
+fn a_literal_needle_that_fits_exactly_at_the_end_is_found() {
+    let buf = Buffer::from_text("abcabc");
+    assert_eq!(literal_from(&buf, 3, b"abc"), Some((3, 6)));
+    assert_eq!(literal_from(&buf, 4, b"abc"), None);
+    assert_eq!(literal_from(&buf, 0, b"c"), Some((2, 3)));
+    assert_eq!(literal_from(&buf, 3, b""), None);
+    assert_eq!(literal_from(&buf, 99, b"c"), None);
+}
