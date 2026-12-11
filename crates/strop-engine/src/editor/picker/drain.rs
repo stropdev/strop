@@ -159,6 +159,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Io(event)) => {
                 self.handle_io(*event)
             }
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Terminal(
+                session,
+            )) => self.handle_terminal_update(session),
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Shell(result)) => {
                 self.handle_shell_result(*result)
             }

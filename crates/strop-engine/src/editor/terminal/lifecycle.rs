@@ -178,7 +178,7 @@ impl Editor {
                     keyboard,
                     palette: Some(Palette::for_theme(self.view.presentation.theme)),
                     notify: std::sync::Arc::new(move |session| {
-                        strop_core::shutdown::send_or_shutdown(&sender, session);
+                        sender.wake(session);
                     }),
                 })
                 .map(|service| {
@@ -557,11 +557,7 @@ impl Editor {
     #[cfg(test)]
     pub fn drain_terminals(&mut self) {
         for _ in 0..super::super::events::EVENTS_PER_TURN {
-            let session = self
-                .terminals
-                .rx
-                .as_ref()
-                .and_then(|receiver| receiver.try_recv().ok());
+            let session = self.recv_terminal(std::time::Duration::ZERO);
             let Some(session) = session else { break };
             self.handle_terminal_update(session);
         }

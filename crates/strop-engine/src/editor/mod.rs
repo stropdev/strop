@@ -389,7 +389,7 @@ impl Editor {
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
-            terminals: terminal::State::default(),
+            terminals: terminal::State::new(engine_sender.clone()),
             resolution: resolution::ResolutionState::new(engine_sender.clone()),
             scheduler,
             focus_epoch: 0,

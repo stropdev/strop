@@ -85,6 +85,21 @@ impl Editor {
     }
 
     /// The next io event, others' deliveries parked (local-channel fixture).
+    #[cfg(test)]
+    /// The next terminal wake, others' deliveries parked (local-channel fixture).
+    pub(crate) fn recv_terminal(
+        &mut self,
+        timeout: std::time::Duration,
+    ) -> Option<strop_terminal::model::SessionId> {
+        let delivery = self.scheduler.recv_matching(timeout, is_terminal)?;
+        match delivery {
+            crate::effect::Delivery::Engine(super::events::EngineEvent::Terminal(session)) => {
+                Some(session)
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn recv_io(&mut self, timeout: std::time::Duration) -> Option<super::io::IoEvent> {
         let delivery = self.scheduler.recv_matching(timeout, is_io)?;
         if let crate::effect::Delivery::Engine(super::events::EngineEvent::Io(event)) = delivery {
@@ -638,6 +653,11 @@ fn is_shell(delivery: &super::events::Delivery) -> bool {
 
 fn is_lsp_attach(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_lsp_attach())
+}
+
+#[cfg(test)]
+fn is_terminal(delivery: &super::events::Delivery) -> bool {
+    matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_terminal())
 }
 
 fn is_io(delivery: &super::events::Delivery) -> bool {

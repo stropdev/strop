@@ -32,12 +32,7 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
 /// attached (a hung child is the test runner's to stop).
 pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
     loop {
-        while let Some(session) = editor
-            .terminals
-            .rx
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
-        {
+        while let Some(session) = editor.recv_terminal(std::time::Duration::ZERO) {
             editor.handle_terminal_update(session);
         }
         if condition(editor) {
@@ -53,11 +48,7 @@ pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bo
             editor.message
         );
         let session = editor
-            .terminals
-            .rx
-            .as_ref()
-            .expect("the session channel")
-            .recv()
+            .recv_terminal(crate::editor::test_support::PATIENCE)
             .expect("the session channel stays open while the editor lives");
         editor.handle_terminal_update(session);
     }
