@@ -9,7 +9,7 @@ A **holder** is anything that remembers a place in a document's text for longer 
 | Layer | Target | Today |
 |---|---|---|
 | kernel | `strop-kernel::editmap` (points and spans; proved) and `strop-kernel::anchors` (marks, line marks, line sets, fragile spans; #512) | `editmap.rs`; the other rules are engine code |
-| engine | `strop-engine::editor::holders`: the registry, called once from `transact` | `sync_document_positions` (`editor/transact.rs:124-297`), `map_navigation_records` (`editor/jumps.rs:49-88`) and ten sites that map their own holders |
+| engine | `strop-engine::editor::holders`: the registry, called once from `transact` | `remap` (`editor/holders.rs:71`), called once per change by `settle` (`editor/transact.rs:557`) from every `transact` write; `map_navigation_records` (`editor/jumps.rs:49`); some holders are still also moved by the command that edits (see Migration) |
 
 ## Interface
 
@@ -32,6 +32,8 @@ impl Editor {
     fn remap(&mut self, doc: DocumentId, map: &EditMap);
 }
 ```
+
+As landed, `map` is the buffer's journal entries for the change (`Committed.changes`, see [edit.md](edit.md)), turned into `holders::Applied` by `remap` itself: `remap(editor, id, &applied, &changes, &position_through)` (`editor/holders.rs:71`), with `position_through` chosen by `Positions` (journal fold, `SnapshotMap`, or a collection view's rule).
 
 `remap` destructures the state it walks without `..`. A new field does not compile until `remap` says which rule it follows or that it holds no position. A holder stores its positions next to the `DocumentId` they refer to.
 
@@ -56,7 +58,7 @@ A selection set is merged after every remap, so cursors that met are one cursor 
 
 ## Holders
 
-Every holder on `main` at `51adeb18`. "In sync" means `sync_document_positions`; anything else is one of the sites the registry absorbs.
+Every holder, as inventoried at `51adeb18` (the "today: moved at" column is that inventory). "In sync" means `remap`, run by `settle` inside `transact`; anything else was one of the sites the registry absorbs.
 
 | Holder | Declared at | Rule | today: moved at |
 |---|---|---|---|
@@ -116,10 +118,10 @@ A new cache follows this pattern. Remapping is for places the user chose.
 
 | Gap | Where | Becomes |
 |---|---|---|
-| The hand-written list in `sync_document_positions`, and `map_navigation_records` | `editor/transact.rs:124-297`, `jumps.rs:49-88` | the body of `remap`, behaviour unchanged (first pull request of #495) |
+| The hand-written list in `sync_document_positions`, and `map_navigation_records` | done: `holders::remap` (`editor/holders.rs:71`) is the body, run by `settle` (`editor/transact.rs:557`) after each write; `jumps.rs:49` | landed in #627 (#495), `settle` in #853 |
 | Selections and snippet stops are also moved by the command that edits | `cursor.rs:198-221`, `structural_indent.rs:410-456`, `snippet.rs:203-210` | `remap` moves them; the command places its cursors afterwards (D-009). The indentation site's zero-width `Span` becomes `Point` plus an explicit landing |
 | The collection rebuild publishes through `transact` as a `Change::Snapshot`; the view is a holder whose rule is its excerpt table (the old table, the source's journal, the new table), carried by `Collection::projecting` for the duration of the change. A view's own marks, jumps, selections and first line follow it, parked tabs included | `collections/view_positions.rs`, `transact.rs` (`commit_snapshot`) | done in #497 step 4; the first visible line of a pane is still read by the caller |
-| A reload publishes one whole-file entry: points use the closure, excerpt spans use the entry and widen to the whole file, matches are dropped | `transact/capability.rs:28-38`, `editor/transact.rs:249-272` | every rule goes through the `SnapshotMap` (#497 step 4) |
+| A reload publishes one whole-file entry: excerpt spans use the entry and widen to the whole file, matches are dropped | `editor/transact.rs:307` (`commit_snapshot`), `Positions` `:137` | done: points go through the `SnapshotMap` (or a collection view's rule) as `Positions::Snapshot`/`Rule` (#853, #727) |
 | `gv`, `gi`, snippet stops, block insert state, the Insert origin and the planted cursor carry no document | declarations above | each stores its `DocumentId` (`POS-2`) |
 | A `LineMark` on the row where a whole line is inserted at column 0 stays on that row, so the mark is one line above its text | `cursor.rs:36-43` | fixed to `POS-6`, with a comparison case |
 | A `Mark` is removed by any deletion that starts at column 0 and covers it, not only by a deletion of its whole line (`0dw` removes a mark inside the first word) | `editor/transact.rs:201` | fixed to `POS-5` before #512 states the theorem |
