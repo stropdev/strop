@@ -98,11 +98,15 @@ impl PreparedReplacements {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+/// Test fixture: a direct, unplaced edit of a buffer. Production edits go
+/// through the engine's `transact`; this exists for tests (`test-support`).
 pub struct UserEdit<'a> {
     buffer: &'a mut Buffer,
 }
 
 impl Buffer {
+    #[cfg(any(test, feature = "test-support"))]
     pub fn edit(&mut self) -> UserEdit<'_> {
         UserEdit { buffer: self }
     }
@@ -381,6 +385,7 @@ impl Buffer {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
 impl UserEdit<'_> {
     pub fn insert(&mut self, at: impl Into<ByteOffset>, text: &str) -> Result<(), EditError> {
         let at = at.into();

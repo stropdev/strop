@@ -33,14 +33,7 @@ impl Editor {
             return (0, 0, stale);
         }
         let base = self.doc(bi).buf().revision();
-        match self.apply(
-            bi,
-            base,
-            crate::editor::transact::ChangeSet {
-                edits,
-                undo_open: false,
-            },
-        ) {
+        match self.apply(bi, base, edits, false) {
             Ok(_) => (1, applied, stale),
             Err(_) => (0, 0, applied + stale), // raced — report all stale
         }

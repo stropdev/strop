@@ -26,6 +26,14 @@ pub(super) fn focus(editor: &Editor) -> Focus {
         geometry: editor.view_epoch().geometry,
         theme: editor.theme(),
         terminal_input: editor.terminal_input_active(),
+        text_input: text_input(editor),
+        active: prepared
+            .pane(prepared.active_pane)
+            .map(|pane| strop_paint::ActivePane {
+                document: (u64::from(pane.doc.generation()) << 32)
+                    | u64::try_from(pane.doc.index()).unwrap_or(u64::MAX),
+                revision: pane.revision.get(),
+            }),
         picker: editor.picker().map(|glue| glue.picker.kind),
         layout: PaneLayout {
             active: prepared.active_pane,

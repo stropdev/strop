@@ -178,7 +178,7 @@ impl Editor {
             // a knob that resolves to nothing is a test failure, never
             // a "?" in front of the user.
             let session_theme = if knob.key == "theme" {
-                let selected = self.presentation.theme;
+                let selected = self.view.presentation.theme;
                 (selected != self.config.theme).then_some(selected)
             } else {
                 None

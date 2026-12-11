@@ -141,3 +141,59 @@ fn small_scans_that_the_tables_missed() {
     assert_eq!(target("(()", 0, "y%"), None);
     assert_eq!(target("(())", 0, "y%"), Some((0, 4, Some(3))));
 }
+
+/// strop's own answers for a bracket search with quotes on the line; Neovim
+/// differs in places (see the issue on `[(` past a quoted bracket), so these
+/// are frozen as they are, not as Vim's.
+#[test]
+fn unmatched_brackets_with_quotes_on_the_line_are_pinned() {
+    let cases: &[(&str, usize, &str, Option<usize>)] = &[
+        ("( \"a ( b c\" )\n", 8, "y[(", Some(5)),
+        ("( \"a ( b c\" )\n", 12, "y[(", Some(5)),
+        ("x ( \"a ( b\" c\n", 12, "y[(", Some(7)),
+        ("\"a ( b\n", 6, "y[(", Some(3)),
+        ("( \"a\\\" ( b\" c\n", 9, "y[(", Some(7)),
+        ("( \"a\\\" ( b\" c\n", 12, "y[(", Some(7)),
+        ("\"( a\" b ) c )\n", 2, "y])", None),
+        ("\"( a ) b\" )\n", 2, "y])", Some(5)),
+        ("\"( a\" b ) c )\n", 9, "y])", Some(12)),
+        ("( a\n\"b ( c\" d\n", 9, "y[(", Some(7)),
+        ("( a\n\"b ( c\" d\n", 13, "y[(", Some(7)),
+        ("((\"(\" x\n", 6, "y2[(", Some(1)),
+    ];
+    for (text, at, keys, want) in cases {
+        let got = target(text, *at, keys).and_then(|t| t.2);
+        assert_eq!(got, *want, "{text:?} @{at} {keys}");
+    }
+}
+
+#[test]
+fn block_and_quote_objects_at_the_edges_of_the_text() {
+    // a second-level `{` block with only the indent before the first brace is absent
+    assert_eq!(target("  {{}", 0, "y2i{"), None);
+    // `im` from the end of the text is absent, not clamped onto the last pair
+    assert_eq!(target("{}", 2, "yim"), None);
+    // a close bracket at the very start of the text pairs with nothing
+    assert_eq!(target(")a", 0, "yi("), None);
+    // `a"` with no blank after it looks back for blanks without running off the start
+    assert_eq!(target("\"a\"", 1, "ya\""), Some((0, 3, None)));
+}
+
+#[test]
+fn character_literals_hide_their_brackets_whatever_their_width_or_escape() {
+    let cases: &[(&str, Option<usize>)] = &[
+        ("(')')\n", Some(4)),
+        ("('\u{e9}' ')')\n", Some(9)),
+        ("('\\'' ')')\n", Some(9)),
+        ("('\\n' ')')\n", Some(9)),
+        ("('\u{e9}')')\n", Some(5)),
+        ("(')\n", Some(2)),
+        ("(''')\n", Some(4)),
+        ("('\u{20ac}'')')\n", Some(9)),
+        ("('\\\u{e9}'')')\n", Some(9)),
+        ("(')'", None),
+    ];
+    for (text, want) in cases {
+        assert_eq!(target(text, 0, "y%").and_then(|t| t.2), *want, "{text:?}");
+    }
+}

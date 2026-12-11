@@ -4,7 +4,7 @@
 //! starts nothing and the recorded [`Ended`] event closes the ticket.
 use super::{
     watchdog::{self, Watchdog, PREVIEW_STALLED},
-    Class, Delivery, Effect, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
+    Class, Delivery, Effect, End, Ended, Job, Port, Reply, Scope, Ticket, TicketId, TicketTable,
 };
 use super::{PickerEvent, RankJob, SearchJob};
 use std::collections::HashMap;
@@ -316,6 +316,19 @@ impl<X: Send + 'static> Scheduler<X> {
                 outcome,
             }),
         );
+    }
+
+    /// A worker's one answer ends its ticket and drops its cancel handle in
+    /// this one place, so no family's handler has to remember the handle.
+    /// A stale answer (no open ticket) drops nothing it should keep either.
+    pub(crate) fn settle<T>(
+        &mut self,
+        id: TicketId,
+        outcome: &Outcome<T>,
+        holds: impl FnOnce(&Scope) -> bool,
+    ) -> Option<End> {
+        self.handles.remove(&id);
+        self.table.end(id, outcome, holds)
     }
 
     /// The reducer cancels a ticket: the table remembers it, and the job is

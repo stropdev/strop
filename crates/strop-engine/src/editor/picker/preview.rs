@@ -178,7 +178,7 @@ impl Editor {
             picker,
             path: full.clone(),
         };
-        self.previews.contains_key(full)
+        self.view.previews.contains_key(full)
             && matches!(
                 self.preview_loads.get(full),
                 Some(Load::Ready(owner)) if *owner == key
@@ -296,7 +296,7 @@ impl Editor {
                 if path != location {
                     return Err("preview source belongs to another resource");
                 }
-                let Some(entry) = self.previews.get(path) else {
+                let Some(entry) = self.view.previews.get(path) else {
                     return none;
                 };
                 (&entry.rope, None, Some(path))
@@ -397,7 +397,7 @@ impl Editor {
             picker,
             path: path.clone(),
         };
-        if self.previews.contains_key(path)
+        if self.view.previews.contains_key(path)
             && matches!(self.preview_loads.get(path), Some(Load::Ready(owner)) if owner == &key)
         {
             return true;

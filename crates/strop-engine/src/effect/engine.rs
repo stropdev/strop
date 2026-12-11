@@ -55,6 +55,29 @@ impl EngineJob {
         }
     }
 
+    /// A job that runs `work` on its own thread (`name`) and hands the
+    /// outcome to `emit`: the launch failure, if any, is `emit`'s outcome too.
+    pub fn worker<K: serde::Serialize, T: Send + 'static>(
+        operation: &'static str,
+        key: &K,
+        name: &'static str,
+        emit: impl FnOnce(strop_core::worker::Outcome<T>) + Send + 'static,
+        work: impl FnOnce(strop_core::worker::CancelToken) -> strop_core::worker::Outcome<T>
+            + Send
+            + 'static,
+    ) -> Self {
+        Self::spawning(operation, key, move |failure| match failure {
+            Some(failure) => {
+                emit(strop_core::worker::Outcome::Failed {
+                    failure,
+                    partial: None,
+                });
+                None
+            }
+            None => Some(strop_core::worker::spawn(name, emit, work)),
+        })
+    }
+
     /// The tape records the key alone, as the call recorded before it was a
     /// ticket (a reply context, or the request's own argument tuple).
     pub fn key_only(self) -> Self {

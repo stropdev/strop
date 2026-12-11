@@ -1,7 +1,7 @@
 //! Marks through a batch (0108 D1.10): every edit of a batch is judged in
 //! the coordinates it addressed, so a batch decides like the same edits made
 //! one by one.
-use super::ChangeSet;
+
 use crate::editor::Editor;
 use strop_core::{Buffer, Range, Replacement};
 
@@ -12,15 +12,7 @@ fn batch(e: &mut Editor, edits: &[(usize, usize, &str)]) {
         .iter()
         .map(|&(start, end, text)| Replacement::new(Range::charwise(start, end), text.to_string()))
         .collect();
-    e.apply(
-        document,
-        base,
-        ChangeSet {
-            edits,
-            undo_open: false,
-        },
-    )
-    .unwrap();
+    e.apply(document, base, edits, false).unwrap();
 }
 
 #[test]
@@ -61,20 +53,16 @@ fn an_early_return_inside_a_step_still_closes_it() {
         e.apply(
             document,
             base,
-            ChangeSet {
-                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
-                undo_open: true,
-            },
+            vec![Replacement::new(Range::charwise(0, 0), "x")],
+            true,
         )
         .unwrap();
         let base = e.doc(document).buf().revision();
         e.apply(
             document,
             base,
-            ChangeSet {
-                edits: vec![Replacement::new(Range::charwise(1, 1), "y")],
-                undo_open: true,
-            },
+            vec![Replacement::new(Range::charwise(1, 1), "y")],
+            true,
         )
         .unwrap();
         Err("stop here")
@@ -105,10 +93,8 @@ fn a_refused_change_moves_no_holder_and_records_nothing() {
     let result = e.apply(
         document,
         stale,
-        ChangeSet {
-            edits: vec![Replacement::new(Range::charwise(0, 0), "new\n")],
-            undo_open: false,
-        },
+        vec![Replacement::new(Range::charwise(0, 0), "new\n")],
+        false,
     );
     assert!(result.is_err(), "a stale base is refused");
     assert_eq!(e.marks[&'a'], (document, 9), "the mark did not move");
@@ -153,10 +139,8 @@ fn a_step_belongs_to_its_document_and_another_documents_edit_is_recorded_there()
         e.apply(
             second,
             base,
-            ChangeSet {
-                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
-                undo_open: false,
-            },
+            vec![Replacement::new(Range::charwise(0, 0), "x")],
+            false,
         )
         .unwrap();
     });
@@ -244,10 +228,8 @@ fn a_step_of_another_document_keeps_no_selections_of_this_one() {
         e.apply(
             second,
             base,
-            ChangeSet {
-                edits: vec![Replacement::new(Range::charwise(0, 0), "y")],
-                undo_open: false,
-            },
+            vec![Replacement::new(Range::charwise(0, 0), "y")],
+            false,
         )
         .unwrap();
     });
@@ -278,10 +260,10 @@ fn the_mark_listing_shows_each_mark_line_and_text_name_sorted() {
 
 /// `HIST-7`, the type half: a batch names the open step of the document it changes
 /// (`Origin::User(&Step)`, `Origin::Service(&Step)`); another document's step is refused as
-/// `ApplyError::Step` and nothing changes.
+/// `TransactError::Step` and nothing changes.
 #[test]
 fn an_edit_naming_another_documents_step_is_refused() {
-    use crate::editor::transact::{ApplyError, Change, Origin};
+    use crate::editor::transact::{Change, Origin, TransactError};
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let second = e
@@ -289,20 +271,16 @@ fn an_edit_naming_another_documents_step_is_refused() {
         .try_insert(crate::editor::Document::new(Buffer::from_text("second\n")))
         .unwrap();
     let base = e.doc(first).buf().revision();
-    let change = || {
-        Change::Batch(
-            ChangeSet {
-                edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
-                undo_open: false,
-            },
-            crate::editor::transact::EditIntent::Plain,
-        )
+    let change = || Change::Batch {
+        edits: vec![Replacement::new(Range::charwise(0, 0), "x")],
+        undo_open: false,
+        intent: crate::editor::transact::EditIntent::Plain,
     };
     e.step(second, |e, step| {
         for origin in [Origin::User(step), Origin::Service(step)] {
             assert_eq!(
                 e.transact(first, base, change(), origin),
-                Err(ApplyError::Step)
+                Err(TransactError::Step)
             );
         }
     });

@@ -1,0 +1,40 @@
+//! What only painting reads (`docs/specs/state.md`, owner "view"; #501 group 2).
+//! No command reads it; preparation and painting do.
+
+use std::collections::HashMap;
+
+use super::{prepare, presentation, Previews};
+
+/// The view's own state, held beside the reducer's until `Engine` owns both.
+pub(crate) struct ViewState {
+    /// What the next frame paints beyond the documents: palette and yank
+    /// flash (0088 §3). Presentation-only state.
+    pub(crate) presentation: presentation::Presentation,
+    /// Picker preview file cache.
+    pub(crate) previews: Previews,
+    /// Insertion order for bounded preview cache eviction.
+    pub(crate) preview_cache_order: std::collections::VecDeque<strop_workspace::ResourceLocation>,
+    /// Last view-preparation stamp (AR01): preparation runs only when the
+    /// view-relevant state or geometry changed; unchanged repaints stay pure.
+    /// `None` until the first [`Editor::prepare_view`].
+    pub(crate) frame_stamp: Option<u64>,
+    /// Accepted-preparation generation (AR03): bumps on every meaningful
+    /// state/geometry change; the prepared view is keyed by it.
+    pub(crate) view_generation: u64,
+    /// The published prepared view (AR03), rebuilt by preparation and
+    /// borrowed by the frontend per frame.
+    pub(crate) prepared: prepare::PreparedView,
+}
+
+impl ViewState {
+    pub(crate) fn new() -> Self {
+        Self {
+            presentation: presentation::Presentation::default(),
+            previews: HashMap::new(),
+            preview_cache_order: std::collections::VecDeque::new(),
+            frame_stamp: None,
+            view_generation: 0,
+            prepared: prepare::PreparedView::empty(),
+        }
+    }
+}

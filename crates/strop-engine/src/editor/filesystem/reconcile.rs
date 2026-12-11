@@ -293,6 +293,7 @@ impl Editor {
             .chain(operation.intent.destination.iter())
             .collect();
         let previews: Vec<_> = self
+            .view
             .previews
             .keys()
             .filter(|path| {
@@ -305,7 +306,7 @@ impl Editor {
             .cloned()
             .collect();
         for path in previews {
-            self.previews.remove(&path);
+            self.view.previews.remove(&path);
             if let Some(worker::Load::Running(ticket)) = self.preview_loads.remove(&path) {
                 self.scheduler
                     .cancel(ticket.request, worker::CancelReason::Superseded);

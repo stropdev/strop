@@ -118,7 +118,7 @@ pub enum HistoryError { Graph, Range, TextMismatch }   // strop-core, unchanged 
 | `tx_begin()` and `tx_commit()` paired by hand: 25 and 24 sites; the 25th begin is closed by Insert's `tx_commit` | `grep -rn "tx_begin()\|tx_commit()" crates/strop-engine/src`; `editor/insert.rs:37,209` | `Editor::step`, or `open_step` stored in the session | #496 |
 | `hold_undo_group`/`release_undo_group` and the `held` counter | `buffer/mutation.rs:143-148`, `history.rs:282-290`; `editor/selecting.rs:226-239`, `editor/ex/global.rs:209-229` | joining: an outer `Editor::step` | #496 |
 | `History::record` opens a group by itself when none is open | `history.rs:316-318` | removed: an edit without a step does not compile | #496, then #497 |
-| `ChangeSet.undo_open` | `editor/transact.rs:13`; `buffer/mutation.rs:249` | the step passed in the origin | #497 |
+| `Change::Batch.undo_open` | `editor/transact.rs:77`; `buffer/mutation.rs:249` | the step passed in the origin | #497 |
 | `Editor.selecting.step` remembers the selections a step began from, by hand | `editor/transact.rs:77-79,100-112` | captured by `open_step` and stored by the outermost `close_step` | #496 |
 | `commit` on an empty group is silent; the tree is `usize` indices | `history.rs:292-313` | `Closed::Empty`; `RevisionId` | #496, #511 |
 | The walk (`commit`, `undo_ops`, `redo_ops`, `ops_to`) is in `strop-core` | `history.rs:221-270,292-366` | `strop-kernel::history`, called from here | #511 |
