@@ -249,7 +249,6 @@ impl Editor {
         let focus = self.review.preparing.take().is_some_and(|pending| {
             pending.focus_ready && pending.focus_epoch == self.focus_epoch && !self.picker_open()
         });
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.search_stamp(key.stamp.session) != Some(key.stamp)
             || self.review.seq != key.proposal_epoch
