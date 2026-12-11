@@ -566,7 +566,6 @@ impl Editor {
         if !self.end_engine_ticket(request, &outcome) {
             return;
         }
-        self.scheduler.handles.remove(&request);
         if self.recovery.in_flight == Some(request) {
             self.finish_publication(outcome);
             return;
