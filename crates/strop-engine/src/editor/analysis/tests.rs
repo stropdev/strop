@@ -416,7 +416,7 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
             (state % bound as u64) as usize
         };
         let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
-        e.buf_mut().path = Some(PathBuf::from("/workspace/a.rs"));
+        e.fixture_path(Some(PathBuf::from("/workspace/a.rs")));
         let doc = e.current();
         let len = e.buf().len_bytes();
         let target = AnalysisTarget::Document(doc);
