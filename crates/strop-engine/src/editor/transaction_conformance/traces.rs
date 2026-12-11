@@ -66,7 +66,7 @@ fn deliver_on_moved_revision_drops_without_publication() {
     // Deliver(r): Fresh(r) fails on rev mismatch -> DROPPED, no publish.
     let got = e.apply(doc, base, cs("x"));
     assert!(
-        got == Err(ApplyError::Edit(EditError::StaleRevision {
+        got == Err(TransactError::Edit(EditError::StaleRevision {
             expected: base,
             found: moved.1,
         })),
@@ -94,7 +94,7 @@ fn deliver_on_dead_document_is_no_document() {
     // Deliver(r): the guard's dead-doc arm.
     let got = e.apply(dead, base, cs("x"));
     assert!(
-        got == Err(ApplyError::NoDocument),
+        got == Err(TransactError::NoDocument),
         "a dead id must be NoDocument, got {got:?}"
     );
     assert_eq!(
@@ -129,7 +129,7 @@ fn reincarnation_never_accepts_the_old_ticket() {
         let before = observation(&e, fresh);
         let got = e.apply(dead, base, cs("x"));
         assert!(
-            got == Err(ApplyError::NoDocument),
+            got == Err(TransactError::NoDocument),
             "the old incarnation's ticket landed on the new tenant: {got:?}"
         );
         assert_eq!(
@@ -188,7 +188,7 @@ fn consumed_ticket_never_lands_twice() {
     let landed = observation(&e, doc);
     let got = e.apply(doc, base, cs("2"));
     assert!(
-        got == Err(ApplyError::Edit(EditError::StaleRevision {
+        got == Err(TransactError::Edit(EditError::StaleRevision {
             expected: base,
             found: landed.1,
         })),
@@ -216,13 +216,13 @@ fn readonly_delivery_refused_before_freshness() {
     let fresh_base = e.buf().revision();
     let got = e.apply(doc, fresh_base, cs("x"));
     assert!(
-        got == Err(ApplyError::Edit(EditError::ReadOnly)),
+        got == Err(TransactError::Edit(EditError::ReadOnly)),
         "readonly refusal precedes a fresh base, got {got:?}"
     );
     // Stale ticket: still ReadOnly — precedence holds on the Err path.
     let got = e.apply(doc, BufferRevision::new(99), cs("y"));
     assert!(
-        got == Err(ApplyError::Edit(EditError::ReadOnly)),
+        got == Err(TransactError::Edit(EditError::ReadOnly)),
         "readonly refusal precedes the freshness check, got {got:?}"
     );
     assert_eq!(

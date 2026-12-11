@@ -11,7 +11,7 @@ pub(crate) enum SnapshotError {
     #[error(transparent)]
     Edit(#[from] strop_core::EditError),
     #[error(transparent)]
-    Transact(#[from] crate::editor::transact::ApplyError),
+    Transact(#[from] crate::editor::transact::TransactError),
     #[error("filename draft source identity changed; draft retained; discard explicitly before rebinding")]
     DraftScopeChanged,
 }

@@ -278,10 +278,10 @@ fn the_mark_listing_shows_each_mark_line_and_text_name_sorted() {
 
 /// `HIST-7`, the type half: a batch names the open step of the document it changes
 /// (`Origin::User(&Step)`, `Origin::Service(&Step)`); another document's step is refused as
-/// `ApplyError::Step` and nothing changes.
+/// `TransactError::Step` and nothing changes.
 #[test]
 fn an_edit_naming_another_documents_step_is_refused() {
-    use crate::editor::transact::{ApplyError, Change, Origin};
+    use crate::editor::transact::{Change, Origin, TransactError};
     let mut e = Editor::new(Buffer::from_text("first\n"));
     let first = e.current();
     let second = e
@@ -302,7 +302,7 @@ fn an_edit_naming_another_documents_step_is_refused() {
         for origin in [Origin::User(step), Origin::Service(step)] {
             assert_eq!(
                 e.transact(first, base, change(), origin),
-                Err(ApplyError::Step)
+                Err(TransactError::Step)
             );
         }
     });

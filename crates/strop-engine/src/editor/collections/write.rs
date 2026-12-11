@@ -10,7 +10,7 @@
 //! history of each source it touched, which holds the exact inverse.
 use super::{Collection, Editor};
 use crate::editor::transact::{
-    ApplyError, Change, ChangeSet, Committed, EditIntent, Origin, Travel,
+    Change, ChangeSet, Committed, EditIntent, Origin, TransactError, Travel,
 };
 use strop_core::id::DocumentId;
 use strop_core::{ChangeOrigin, Range, Replacement};
@@ -155,9 +155,9 @@ impl Editor {
         source: DocumentId,
         base: strop_core::id::BufferRevision,
         changes: ChangeSet,
-    ) -> Result<Committed, ApplyError> {
+    ) -> Result<Committed, TransactError> {
         if self.docs.get(source).is_none() {
-            return Err(ApplyError::NoDocument);
+            return Err(TransactError::NoDocument);
         }
         if !changes.undo_open {
             return self.step(source, |editor, step| {

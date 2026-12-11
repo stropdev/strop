@@ -420,7 +420,7 @@ impl Editor {
             },
         ) {
             self.message = match error {
-                super::transact::ApplyError::Edit(strop_core::EditError::StaleRevision {
+                super::transact::TransactError::Edit(strop_core::EditError::StaleRevision {
                     ..
                 }) => "buffer changed — reopen the hunk preview".into(),
                 other => format!("hunk discard failed: {other}"),

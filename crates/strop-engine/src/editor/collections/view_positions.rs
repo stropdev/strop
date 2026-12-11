@@ -2,7 +2,7 @@
 //! replacement of the presentation buffer. Only cold rebuilds snapshot
 //! excerpt geometry; ordinary edits use the exact projected journal instead.
 use super::Editor;
-use crate::editor::transact::{ApplyError, Change, Origin};
+use crate::editor::transact::{Change, Origin, TransactError};
 use strop_core::id::DocumentId;
 use strop_core::Change as Journaled;
 
@@ -55,7 +55,7 @@ impl Editor {
         base: strop_core::id::BufferRevision,
         change: Change,
         projection: Projection,
-    ) -> Result<crate::editor::transact::Committed, ApplyError> {
+    ) -> Result<crate::editor::transact::Committed, TransactError> {
         let guard = Projecting::set(self, document, projection);
         guard
             .editor
