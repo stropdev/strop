@@ -1,5 +1,7 @@
-//! A mutation lease is the publication boundary, independent of undo grouping.
+//! `transact`: the one path a document changes by. A write is followed by `settle`, which publishes the journal to every holder and returns it in `Committed`.
+#[cfg(test)]
 mod capability;
+#[cfg(test)]
 pub use capability::DocumentEdit;
 #[cfg(test)]
 mod tests;
@@ -104,12 +106,44 @@ pub(crate) enum Origin<'a> {
     Reload,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Committed {
     pub revision: BufferRevision,
     /// The span a history move changed; `None` when it was at the end of
     /// its history, and for a batch.
     pub moved: Option<strop_core::Range>,
+    /// What the change did to the text: the journal entries it published,
+    /// in application order (empty when nothing changed). Every holder has
+    /// already been moved through them.
+    pub changes: Vec<strop_core::Change>,
+}
+
+/// How an offset of the old text maps to the new one once a change is
+/// published.
+enum Positions {
+    /// The ordinary rule: through the journal's edits, deleted bytes
+    /// collapse to the edit start.
+    Journal,
+    /// A replacement snapshot with its own correspondence.
+    Snapshot {
+        map: strop_core::SnapshotMap,
+        before: ropey::Rope,
+        after: ropey::Rope,
+    },
+    /// A collection view's excerpt table decides.
+    Rule(crate::editor::collections::RebuildMap),
+}
+
+impl Positions {
+    fn at(&self, offset: usize, journal: &[(usize, usize, usize)]) -> usize {
+        match self {
+            Self::Journal => strop_kernel::editmap::map_through_edits(offset, journal),
+            Self::Snapshot { map, before, after } => {
+                crate::editor::document::snapshot::position(map, before, after, offset)
+            }
+            Self::Rule(rule) => rule.at(offset),
+        }
+    }
 }
 
 impl super::Editor {
@@ -179,6 +213,7 @@ impl super::Editor {
             return Ok(Committed {
                 revision: base,
                 moved: None,
+                changes: Vec::new(),
             });
         }
         if self
@@ -188,14 +223,14 @@ impl super::Editor {
         {
             self.cancel_cmdline();
         }
-        let revision = self
-            .doc_mut(document)
-            .meaning(intent)
-            .text_mut()
-            .apply_replacements(base, edits, undo_open)?;
+        let landed = self
+            .text_of(document)?
+            .apply_replacements(base, edits, undo_open);
+        let changes = self.settle(document, &intent, Positions::Journal);
         Ok(Committed {
-            revision,
+            revision: landed?,
             moved: None,
+            changes,
         })
     }
 
@@ -226,23 +261,21 @@ impl super::Editor {
             }
             (Change::Travel(travel), Origin::History) => self.travel(document, base, travel),
             (Change::Batch { edits, .. }, Origin::Generated) => {
-                let revision = self
-                    .doc_mut(document)
-                    .text_mut()
-                    .apply_generated(base, edits)?;
+                let landed = self.text_of(document)?.apply_generated(base, edits);
+                let changes = self.settle(document, &EditIntent::Plain, Positions::Journal);
                 Ok(Committed {
-                    revision,
+                    revision: landed?,
                     moved: None,
+                    changes,
                 })
             }
             (Change::Batch { edits, .. }, Origin::Reload) => {
-                let revision = self
-                    .doc_mut(document)
-                    .text_mut()
-                    .apply_generated(base, edits)?;
+                let landed = self.text_of(document)?.apply_generated(base, edits);
+                let changes = self.settle(document, &EditIntent::Plain, Positions::Journal);
                 Ok(Committed {
-                    revision,
+                    revision: landed?,
                     moved: None,
+                    changes,
                 })
             }
             (Change::Snapshot { text, map }, Origin::Generated | Origin::Reload) => {
@@ -288,14 +321,21 @@ impl super::Editor {
             Some(crate::editor::collections::Projection::Rebuild(rule)) => Some(rule.clone()),
             Some(crate::editor::collections::Projection::Splice) | None => None,
         };
-        self.doc_mut(document)
-            .replace_snapshot(text, |offset| match &rule {
-                Some(rule) => rule.at(offset),
-                None => crate::editor::document::snapshot::position(map, &before, &after, offset),
-            })?;
+        let replaced = self.text_of(document)?.replace_rope(text);
+        let positions = match rule {
+            Some(rule) => Positions::Rule(rule),
+            None => Positions::Snapshot {
+                map: map.clone(),
+                before,
+                after,
+            },
+        };
+        let changes = self.settle(document, &EditIntent::Plain, positions);
+        replaced?;
         Ok(Committed {
             revision: self.doc(document).buf().revision(),
             moved: None,
+            changes,
         })
     }
 
@@ -327,19 +367,21 @@ impl super::Editor {
             self.collection_history_move(document, direction);
         }
         let moved = {
-            let mut lease = self.doc_mut(document);
+            let buffer = self.text_of(document)?;
             match travel {
-                Travel::Undo => lease.text_mut().undo(),
-                Travel::Redo => lease.text_mut().redo(),
-                Travel::Jump(revision) => lease.text_mut().restore_revision(revision),
+                Travel::Undo => buffer.undo(),
+                Travel::Redo => buffer.redo(),
+                Travel::Jump(revision) => buffer.restore_revision(revision),
             }
         };
+        let changes = self.settle(document, &EditIntent::Plain, Positions::Journal);
         if direction.is_some() {
             self.collection_history_move(document, None);
         }
         Ok(Committed {
             revision: self.doc(document).buf().revision(),
             moved: moved?.map(|moved| strop_core::Range::charwise(moved.start, moved.end)),
+            changes,
         })
     }
 
@@ -433,7 +475,10 @@ impl super::Editor {
         let outermost = !self.doc(document).buf().history().open();
         // a step already open keeps the selections it began from
         let began = outermost.then(|| self.sels().clone());
-        let core = self.doc_mut(document).text_mut().open_step();
+        let core = match self.docs.get_mut(document) {
+            Some(doc) => doc.text_mut().open_step(),
+            None => unreachable!("a step opens on a live document"),
+        };
         Step {
             document,
             core,
@@ -474,40 +519,45 @@ impl super::Editor {
         closed
     }
 
-    /// The lease cannot be released without consuming each change exactly once.
-    /// Core records geometry BEFORE mutation; no post-edit reconstruction or
-    /// cloning deleted text to reconstruct syntax/anchor effects. Points map
-    /// through the whole journal with the proved kernel fold.
-    pub(super) fn sync_document(&mut self, id: DocumentId, map_active: bool, intent: &EditIntent) {
-        self.sync_document_positions(
-            id,
-            map_active,
-            intent,
-            strop_kernel::editmap::map_through_edits,
-        );
+    /// Tests: settle a document's journal as a transaction would.
+    #[cfg(test)]
+    pub(super) fn sync_document(&mut self, id: DocumentId, intent: &EditIntent) {
+        self.settle(id, intent, Positions::Journal);
     }
 
-    /// `position` maps one offset through a journal slice of
-    /// `(start, old_end, new_end)` entries in application order.
-    fn sync_document_positions(
+    /// The document's text, to change it. Only a transaction may reach it;
+    /// each write is followed by `settle`.
+    fn text_of(&mut self, document: DocumentId) -> Result<&mut strop_core::Buffer, TransactError> {
+        self.docs
+            .get_mut(document)
+            .map(|doc| doc.text_mut())
+            .ok_or(TransactError::NoDocument)
+    }
+
+    /// Publish what a write did: take the journal once, move every holder
+    /// of the document through it, tell the services that follow the text,
+    /// and hand the entries back for the `Committed`. Core records
+    /// geometry BEFORE mutation; no post-edit reconstruction or cloning
+    /// deleted text to reconstruct syntax/anchor effects. Points map
+    /// through the whole journal with the proved kernel fold.
+    fn settle(
         &mut self,
         id: DocumentId,
-        map_active: bool,
         intent: &EditIntent,
-        position_through: impl Fn(usize, &[(usize, usize, usize)]) -> usize,
-    ) {
+        positions: Positions,
+    ) -> Vec<strop_core::Change> {
         // The journal is taken once and handed to every reader below.
         let Some(changes) = self
             .docs
             .get_mut(id)
             .map(|doc| doc.text_mut().take_changes())
         else {
-            return;
+            return Vec::new();
         };
         self.sync_filename_draft(id, &changes, intent);
         self.collection_write_pending(id, &changes);
         if changes.is_empty() {
-            return;
+            return changes;
         }
         // Snapshot clean views before the mutable document borrow: source
         // refreshes never overwrite an in-flight system projection update.
@@ -536,12 +586,14 @@ impl super::Editor {
         }
         let collection_updates = self.prepare_collection_updates(id, &changes, &clean_views);
         let Some(document) = self.docs.get(id) else {
-            return;
+            return changes;
         };
         let applied = super::holders::Applied::of(document.buf(), &changes);
-        super::holders::remap(self, id, &applied, &changes, map_active, &position_through);
+        let position_through =
+            |offset, journal: &[(usize, usize, usize)]| positions.at(offset, journal);
+        super::holders::remap(self, id, &applied, &changes, &position_through);
         let Some(document) = self.docs.get_mut(id) else {
-            return;
+            return changes;
         };
         self.analysis.edits(id, &changes);
         if let Err(error) = self.completion.edits(
@@ -555,5 +607,6 @@ impl super::Editor {
         }
         self.publish_collection_updates(collection_updates);
         self.collection_settle(id);
+        changes
     }
 }
