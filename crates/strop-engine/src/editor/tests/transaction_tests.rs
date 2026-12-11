@@ -8,7 +8,11 @@ use crate::editor::shell::{ProcessOutput, ShellIntent, ShellKey};
 /// success result — the real handler against a real registered
 /// request.
 fn inject_pipe(e: &mut Editor, start: usize, end: usize, original: &str, output: &str) {
-    let request = e.scheduler.ids.allocate().unwrap();
+    let request = e
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     let ticket = Ticket {
         request,
         key: ShellKey::Pipe {
@@ -52,7 +56,11 @@ fn delayed_pipe_rejects_offsets_inside_new_multibyte_text() {
     let mut editor = Editor::new(Buffer::from_text("ab\n"));
     let origin = editor.current();
     let ticket = {
-        let request = editor.scheduler.ids.allocate().unwrap();
+        let request = editor
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
         let ticket = Ticket {
             request,
             key: ShellKey::Pipe {
@@ -108,7 +116,11 @@ fn gateway_refusal_leaves_the_document_untouched() {
     let mut editor = Editor::new(Buffer::from_text("prefix TARGET\n"));
     editor.feed_text("wgma");
     let ticket = {
-        let request = editor.scheduler.ids.allocate().unwrap();
+        let request = editor
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
         let ticket = Ticket {
             request,
             key: ShellKey::Pipe {

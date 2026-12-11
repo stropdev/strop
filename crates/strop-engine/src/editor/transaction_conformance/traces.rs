@@ -1,6 +1,6 @@
 //! Ticket freshness (0057 VF03): named protocol traces replayed step by step through the ACTUAL admission handlers —
 //! `Editor::apply` (the worker-ticket gateway), `Buffer::
-//! prepare_replacements` + `apply_prepared` (PublishLocal), and the
+//! apply_replacements` (PublishLocal), and the
 //! generational document arena (`docs.try_insert` / removal) — asserting
 //! the protocol invariants on the real editor state, after every
 //! step. Where the generated-stream oracles in `service.rs` quantify over

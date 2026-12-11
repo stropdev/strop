@@ -285,8 +285,7 @@ pub struct Editor {
     pub(crate) hover_card: Option<String>,
     /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
     /// in drain_shell — never a subprocess on the input path (0001 §3).
-    pub(crate) shell_tx: std::sync::mpsc::Sender<ShellResult>,
-    pub(crate) shell_rx: Option<std::sync::mpsc::Receiver<ShellResult>>,
+    pub(crate) shell_tx: shell::ShellTx,
     pub(crate) shell_focus: Option<strop_core::worker::WorkerId>,
     pub(crate) shell_requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
     /// Splits: the current tab page's panes, in reading order.
@@ -352,7 +351,6 @@ impl Editor {
             remote_state.client(),
         )));
         let engine_sender = scheduler.engine_sender();
-        let (shell_tx, shell_rx) = std::sync::mpsc::channel();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());
         let mut docs = strop_core::id::Arena::default();
         // the source identity is set at construction, not by convention
@@ -462,8 +460,7 @@ impl Editor {
             blame_gutters: HashMap::new(),
             generation: 0,
             admissions: prepare::AdmissionProbe::default(),
-            shell_tx,
-            shell_rx: Some(shell_rx),
+            shell_tx: shell::ShellTx::new(engine_sender.clone()),
             git: None,
             blame_card: None,
             git_tx,

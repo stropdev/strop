@@ -174,8 +174,8 @@ impl super::Editor {
                 &edit.text,
             )?;
         }
-        let prepared = buffer.prepare_replacements(base, edits)?;
-        if prepared.is_empty() {
+        let edits = buffer.admit_replacements(base, edits)?;
+        if edits.is_empty() {
             return Ok(Committed {
                 revision: base,
                 moved: None,
@@ -192,7 +192,7 @@ impl super::Editor {
             .doc_mut(document)
             .meaning(intent)
             .text_mut()
-            .apply_prepared(prepared, undo_open)?;
+            .apply_replacements(base, edits, undo_open)?;
         Ok(Committed {
             revision,
             moved: None,
