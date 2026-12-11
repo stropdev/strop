@@ -310,8 +310,24 @@ impl Editor {
         proposal: Proposal,
         lsp_renames: lsp_rename::RenameServers,
     ) {
-        let request = proposal.ticket.request;
-        let ticket = proposal.ticket;
+        // The apply is a job of its own: a fresh write ticket, not the prepare
+        // ticket that ended when the review opened.
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Write)
+        {
+            Ok(issued) => issued,
+            Err(error) => {
+                self.message = error.message;
+                self.filesystem.pending = Some(proposal);
+                return;
+            }
+        };
+        let request = issued.id;
+        let ticket = Ticket {
+            request,
+            key: proposal.ticket.key.clone(),
+        };
         if let Some(stamp) = &ticket.key.draft {
             self.freeze_filename_draft(ticket.key.origin, stamp, request);
         }
@@ -348,21 +364,13 @@ impl Editor {
             }
         }
         self.message = format!("applying {}", changes(proposal.batch.steps.len()));
-        match self.tape.request("filesystem.apply", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_filesystem(FsEvent::Applied(Box::new(Completion {
-                    ticket,
-                    outcome: Outcome::failed(FailureKind::Protocol, error.to_string()),
-                })));
-                return;
-            }
-        }
         let tx = self.io.tx.clone();
         let local = self.filesystem.local().clone();
         let client = self.remote_client();
-        let handle = worker::spawn_effect(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::effect_worker(
+            "filesystem.apply",
+            &recorded,
             "strop-fs-apply",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
@@ -383,7 +391,7 @@ impl Editor {
                 ))
             },
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
     }
 
     pub(crate) fn cancel_filesystem_review(&mut self) -> bool {
@@ -498,10 +506,12 @@ impl Editor {
             }
             FsEvent::Applied(completion) => {
                 let Completion { ticket, outcome } = *completion;
+                if !self.end_engine_ticket(ticket.request, &outcome) {
+                    return;
+                }
                 if self.filesystem.running != Some(ticket.request) {
                     return;
                 }
-                self.scheduler.handles.remove(&ticket.request);
                 let Some(index) = self
                     .filesystem
                     .history

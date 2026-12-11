@@ -432,3 +432,25 @@ fn another_folder_with_pending_edits_holds_its_paths() {
     );
     assert!(root.path().join("child/a.txt").exists());
 }
+
+#[test]
+fn an_apply_runs_under_its_own_write_ticket_that_ends_with_the_receipt() {
+    let (root, mut editor) = fixture();
+    std::fs::write(root.path().join("old.txt"), "stored\n").unwrap();
+    rename(&mut editor, root.path(), "old.txt", "new.txt");
+    let before = editor.scheduler.table.len();
+    assert!(editor.apply_filesystem_review());
+    assert_eq!(editor.scheduler.table.len(), before + 1);
+    let event = editor.recv_io(std::time::Duration::from_secs(30)).unwrap();
+    let IoEvent::Filesystem(event) = event else {
+        panic!("expected native filesystem completion");
+    };
+    let FsEvent::Applied(completion) = *event else {
+        panic!("expected applied receipt");
+    };
+    let id = completion.ticket.request;
+    assert!(editor.scheduler.table.is_open(id));
+    editor.handle_filesystem(FsEvent::Applied(completion));
+    assert!(!editor.scheduler.table.is_open(id));
+    assert!(root.path().join("new.txt").exists());
+}

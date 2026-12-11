@@ -368,7 +368,7 @@ fn a_sync_that_changed_nothing_leaves_a_clean_views_history_alone() {
     );
     assert_eq!(e.doc(view).buf().revision(), e.collections[&view].revision);
     // nothing was journaled for the source: no view may lose its history
-    e.sync_document(a, true, &crate::editor::transact::EditIntent::Plain);
+    e.sync_document(a, &crate::editor::transact::EditIntent::Plain);
     assert!(
         e.doc(view).buf().history().can_undo(),
         "an empty sync forgot the view's history"

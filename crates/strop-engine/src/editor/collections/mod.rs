@@ -17,7 +17,7 @@ mod quickfix;
 mod tests;
 mod updates;
 mod view_positions;
-pub(crate) use view_positions::Projection;
+pub(crate) use view_positions::{Projection, RebuildMap};
 mod write;
 
 pub use write::ExcerptRefusal;
