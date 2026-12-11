@@ -41,7 +41,9 @@ use crate::editor::{Document, Editor, Pane};
 // Version 23: a search source's stream is `Completion::Stream`, and its ticket ends on `Finished` (#499).
 // Version 24: analysis asks for the window the view moved to once a pending result lands, and the
 // active search is part of the view stamp (#672), so the requests a tape records differ.
-const SEMANTIC_VERSION: u32 = 24;
+// Version 25: `symbols.prepare_server` is a scheduler ticket and takes an id (#808), so every id a
+// tape records after one shifts by one.
+const SEMANTIC_VERSION: u32 = 25;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

@@ -209,6 +209,50 @@ fn a_tape_of_another_semantic_version_is_refused() {
     }
 }
 
+/// A tape recorded before the scheduler's `symbols.prepare_server` took an id (version 24) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_the_id_shift_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":24",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 24 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 24")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// An id that shifted is the first difference: replay compares each request's arguments, and the
+/// request id is one of them, so a session whose ids moved cannot replay wrongly by accident.
+#[test]
+fn a_shifted_request_id_fails_the_replay() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    assert!(
+        tape.contains("\"request\":1}"),
+        "the golden holds a request with id 1"
+    );
+    let edited = tape.replacen("\"request\":1}", "\"request\":2}", 1);
+    fs::write(work.path().join("shifted.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "shifted.jsonl"]);
+    assert!(!run.status.success(), "a shifted id was replayed");
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("diverged"),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
 /// The corpus is a real check: a recorded key that means something else is the first
 /// difference, and the replay stops there.
 #[test]
