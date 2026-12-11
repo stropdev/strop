@@ -146,6 +146,7 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Completion::Resolution(_) => semantic("resolution"),
             Completion::Ended(_) => semantic("ended"),
             Completion::Clipboard(_) => semantic("clipboard"),
+            Completion::Recovery(_) => semantic("recovery"),
             Completion::Stdin(_) => semantic("stdin"),
         },
     }
