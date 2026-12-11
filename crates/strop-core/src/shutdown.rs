@@ -108,6 +108,7 @@ mod tests {
 
     /// Run `body` under a trace and return the capture file's text.
     fn traced(body: impl FnOnce()) -> String {
+        let _turn = crate::diagnostics::TRACE_TURN.lock();
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.ndjson");
         let session = strop_trace::start(&path, strop_trace::TraceOptions::default()).unwrap();
