@@ -263,7 +263,7 @@ fn push_scalar(text: &mut String, codepoint: u32) -> Result<(), Error> {
     text.push(ch);
     Ok(())
 }
-fn color(kind: u32, value: u32) -> Result<Color, Error> {
+pub(super) fn color(kind: u32, value: u32) -> Result<Color, Error> {
     match kind {
         0 => Ok(Color::Default),
         1 if value <= 255 => Ok(Color::Indexed(value as u8)),

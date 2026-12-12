@@ -187,7 +187,7 @@ impl Vt {
     }
 }
 
-fn media_name(key: MediaKey) -> Result<&'static CStr, Error> {
+pub(super) fn media_name(key: MediaKey) -> Result<&'static CStr, Error> {
     match key {
         MediaKey::PlayPause => Ok(c"MediaPlayPause"),
         MediaKey::Stop => Ok(c"MediaStop"),
@@ -201,7 +201,7 @@ fn media_name(key: MediaKey) -> Result<&'static CStr, Error> {
         )),
     }
 }
-fn modifier_name(key: ModifierKey) -> Result<&'static CStr, Error> {
+pub(super) fn modifier_name(key: ModifierKey) -> Result<&'static CStr, Error> {
     match key {
         ModifierKey::LeftShift => Ok(c"LeftShift"),
         ModifierKey::RightShift => Ok(c"RightShift"),
