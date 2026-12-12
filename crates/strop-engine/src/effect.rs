@@ -9,6 +9,7 @@
 //! an [`Ended`] on the event channel.
 //! Each further family adds its variant and moves its launch site here.
 mod admission;
+mod calls;
 mod engine;
 mod host_env;
 #[cfg(all(test, strop_loom))]
@@ -23,6 +24,7 @@ mod tests;
 mod watchdog;
 
 pub use admission::{Admission, Slot};
+pub use calls::Calls;
 pub use engine::EngineJob;
 pub use host_env::HostEnv;
 pub use probe::AdmissionProbe;
