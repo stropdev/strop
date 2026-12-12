@@ -248,16 +248,6 @@ impl ProjectCatalog {
         self.projects.get(self.directories[index].1)
     }
 
-    pub(crate) fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
-        let project = self.project_for(path)?;
-        let name_at_root = project
-            .root
-            .file_name()
-            .or_else(|| self.scope.file_name())
-            .unwrap_or(self.scope.as_os_str());
-        Some(name_at_root == OsStr::new(name))
-    }
-
     /// Bound the independent delivery/attach queue, not file eligibility.
     /// The caller reports omitted warm coverage, never an empty result.
     pub(crate) fn warm_projects(&self) -> (Vec<WarmProject>, bool) {
@@ -287,6 +277,21 @@ pub(super) struct CatalogObserver {
     probe: PathBuf,
     branch: Branch,
     catalog: ProjectCatalog,
+}
+
+impl crate::ProjectFacts for ProjectCatalog {
+    fn repo_matches(&self, path: &Path, name: &str) -> Option<bool> {
+        let project = self.project_for(path)?;
+        let name_at_root = project
+            .root
+            .file_name()
+            .or_else(|| self.scope.file_name())
+            .unwrap_or(self.scope.as_os_str());
+        Some(name_at_root == OsStr::new(name))
+    }
+    fn project_root(&self, path: &Path) -> Option<&Path> {
+        Some(&self.project_for(path)?.root)
+    }
 }
 
 impl CatalogObserver {
@@ -434,6 +439,7 @@ fn inspect(probe: &mut PathBuf, relative: &Path) -> std::io::Result<Option<Proje
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ProjectFacts;
     use std::{fs, os::unix::ffi::OsStrExt};
 
     fn owner<'a>(catalog: &'a ProjectCatalog, file: &str) -> &'a Path {

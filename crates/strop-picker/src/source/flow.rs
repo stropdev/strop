@@ -145,8 +145,8 @@ struct Observation {
 struct WorkspaceScope {
     paths: Arc<Vec<std::path::PathBuf>>,
     order: Vec<usize>,
-    catalog: Arc<super::catalog::ProjectCatalog>,
-    index: Arc<super::symbols::SymbolIndex>,
+    catalog: Arc<dyn crate::ProjectFacts>,
+    index: Arc<dyn crate::SymbolEvidence>,
 }
 
 impl InventoryGuard {
@@ -177,7 +177,7 @@ impl InventoryGuard {
             .order
             .binary_search_by(|at| scope.paths[*at].as_path().cmp(relative))
             .ok()?;
-        Some(&scope.catalog.project_for(relative)?.root)
+        scope.catalog.project_root(relative)
     }
 }
 
@@ -276,8 +276,8 @@ impl StreamSender {
     pub(super) fn workspace_scope(
         &self,
         paths: Arc<Vec<std::path::PathBuf>>,
-        catalog: Arc<super::catalog::ProjectCatalog>,
-        index: Arc<super::symbols::SymbolIndex>,
+        catalog: Arc<dyn crate::ProjectFacts>,
+        index: Arc<dyn crate::SymbolEvidence>,
     ) {
         let mut order: Vec<_> = (0..paths.len()).collect();
         order.sort_unstable_by(|a, b| paths[*a].cmp(&paths[*b]));

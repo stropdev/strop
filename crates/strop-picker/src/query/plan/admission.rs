@@ -44,9 +44,9 @@ enum Test {
 #[derive(Default, Clone, Copy)]
 pub struct Evidence<'a> {
     /// The project catalog deciding `repo:` atoms.
-    pub catalog: Option<&'a crate::source::catalog::ProjectCatalog>,
+    pub catalog: Option<&'a dyn crate::ProjectFacts>,
     /// The syntax-fallback symbol index deciding `kind:` for a line.
-    pub symbols: Option<&'a crate::source::symbols::SymbolIndex>,
+    pub symbols: Option<&'a dyn crate::SymbolEvidence>,
 }
 
 /// Three-valued admission outcome.

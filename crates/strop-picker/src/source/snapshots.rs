@@ -59,8 +59,8 @@ pub(super) fn emit_snapshots(
             &location,
             content,
             Evidence {
-                catalog,
-                symbols: symbols.as_deref(),
+                catalog: catalog.map(|c| c as &dyn crate::ProjectFacts),
+                symbols: symbols.as_deref().map(|i| i as &dyn crate::SymbolEvidence),
             },
             tx,
             token,

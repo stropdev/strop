@@ -146,8 +146,8 @@ pub(super) fn search_file(
             ..RowFacts::default()
         };
         let evidence = Evidence {
-            catalog: scope.catalog,
-            symbols: scope.symbols,
+            catalog: scope.catalog.map(|c| c as &dyn crate::ProjectFacts),
+            symbols: scope.symbols.map(|i| i as &dyn crate::SymbolEvidence),
         };
         if !content.admits(&row, &evidence) {
             return Ok(true);
