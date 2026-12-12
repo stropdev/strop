@@ -12,7 +12,6 @@ use super::record::{
 use crate::session::{persistence, SessionError};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 use strop_core::id::{BufferRevision, DocumentId};
 
 const MAGIC: [u8; 8] = *b"STROPDR1";
@@ -317,9 +316,4 @@ pub(crate) fn discard(
         file.sync_all()
     })?;
     Ok(kept)
-}
-
-/// SystemTime now as unix milliseconds (checkpoint stamp).
-pub(crate) fn now_ms() -> u64 {
-    millis(SystemTime::now())
 }

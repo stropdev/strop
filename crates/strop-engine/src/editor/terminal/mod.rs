@@ -93,6 +93,11 @@ pub(crate) struct State {
     /// Where sessions start: the presentation installs the I/O crate's
     /// host; until it does, none can (#532).
     host: Arc<dyn Host>,
+    /// The shell job whose output buffer has the focus, and every shell job in flight with what
+    /// it was asked: shell commands are terminal-like output sessions (`E-term`, #501).
+    pub(crate) shell_focus: Option<strop_core::worker::WorkerId>,
+    pub(crate) shell_requests:
+        HashMap<strop_core::worker::WorkerId, crate::editor::shell::ShellIntent>,
 }
 /// The terminal services' way onto the scheduler's channel: a wake for
 /// one session, coalesced downstream like any hint.
@@ -148,6 +153,8 @@ impl State {
             keyboard: 0,
             last_session: 0,
             host: Arc::new(Unavailable),
+            shell_focus: None,
+            shell_requests: HashMap::new(),
         }
     }
 }
