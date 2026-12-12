@@ -88,6 +88,19 @@ impl Editor {
             Input::Text(text) => ("text", text.len()),
             Input::Paste(text) => ("paste", text.len()),
         };
+        if let Some(entry) = self.terminals.entries.get_mut(&session) {
+            if !entry.attached && entry.phase == Phase::Starting {
+                if entry.queued.len() >= QUEUED_INPUTS
+                    || entry.queued_bytes.saturating_add(bytes) > QUEUED_BYTES
+                {
+                    self.message = "terminal is still starting; input queue full".into();
+                } else {
+                    entry.queued_bytes = entry.queued_bytes.saturating_add(bytes);
+                    entry.queued.push(input);
+                }
+                return;
+            }
+        }
         let tape = self.tape.clone();
         let result: Result<(), String> =
             match tape.call("terminal.input", &(session, kind, bytes), || {

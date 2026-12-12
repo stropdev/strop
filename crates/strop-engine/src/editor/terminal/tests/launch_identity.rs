@@ -122,11 +122,10 @@ fn terminal_start_trace_retains_location_and_terminal_local_stays_local() {
     );
     let nodes = editor.tape.fixture_nodes();
     let start = nodes.iter().find_map(|node| match node {
-        strop_trace::replay::Node::Call {
+        strop_trace::replay::Node::Request {
             operation,
             arguments,
-            ..
-        } if operation == "terminal.start" => Some(arguments),
+        } if operation == "terminal.start" => Some(&arguments["key"]),
         _ => None,
     });
     let start = start.expect("terminal.start recorded");

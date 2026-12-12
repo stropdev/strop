@@ -32,8 +32,8 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
 /// attached (a hung child is the test runner's to stop).
 pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
     loop {
-        while let Some(session) = editor.recv_terminal(std::time::Duration::ZERO) {
-            editor.handle_terminal_update(session);
+        while let Some(delivery) = editor.recv_terminal(std::time::Duration::ZERO) {
+            editor.handle_delivery(delivery);
         }
         if condition(editor) {
             return;
@@ -47,10 +47,10 @@ pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bo
             "terminal never reached {what}, and no session is left to get there: {}",
             editor.message
         );
-        let session = editor
+        let delivery = editor
             .recv_terminal(crate::editor::test_support::PATIENCE)
             .expect("the session channel stays open while the editor lives");
-        editor.handle_terminal_update(session);
+        editor.handle_delivery(delivery);
     }
 }
 
@@ -701,4 +701,127 @@ fn wide_cells_keep_byte_mapping_and_motion_boundaries() {
     editor.feed_text("0vll");
     editor.feed_text("y");
     assert_eq!(editor.register(None).text, "ab東");
+}
+
+#[test]
+fn a_started_session_leaves_nothing_in_the_ticket_table() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut editor = real_editor(directory.path());
+    editor.launch_terminal("printf READY", false);
+    let session = editor.terminal_document(editor.current()).unwrap().session;
+    assert!(
+        editor
+            .terminals
+            .entries
+            .get(&session)
+            .is_some_and(|entry| entry.service.is_none()),
+        "the session arrives with its start ticket, not before"
+    );
+    drain_until(
+        &mut editor,
+        |editor| {
+            editor
+                .terminals
+                .entries
+                .get(&session)
+                .is_some_and(|entry| entry.service.is_some())
+        },
+        "its service",
+    );
+    assert!(editor.scheduler.handles.is_empty());
+    editor.stop_terminal_session(session);
+    drain_until(
+        &mut editor,
+        |editor| {
+            editor
+                .terminals
+                .entries
+                .get(&session)
+                .is_some_and(|entry| !entry.phase.live())
+        },
+        "an ended session",
+    );
+    assert!(editor.scheduler.handles.is_empty());
+}
+
+#[test]
+fn a_start_that_fails_is_reported_when_its_ticket_ends() {
+    let directory = tempfile::tempdir().unwrap();
+    // The default host refuses every session.
+    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.path().to_owned());
+    editor.launch_terminal("", false);
+    let session = editor.terminal_document(editor.current()).unwrap().session;
+    assert!(
+        editor
+            .terminals
+            .entries
+            .get(&session)
+            .is_some_and(|entry| entry.phase == Phase::Starting),
+        "the failure arrives with the ticket's outcome"
+    );
+    let delivery = editor
+        .recv_terminal(crate::editor::test_support::PATIENCE)
+        .expect("the start ticket ends");
+    editor.handle_delivery(delivery);
+    assert!(matches!(
+        editor.terminals.entries.get(&session).map(|e| &e.phase),
+        Some(Phase::Failed(_))
+    ));
+    assert!(
+        editor.message.contains("terminal support"),
+        "{}",
+        editor.message
+    );
+}
+
+#[test]
+fn keys_typed_while_the_session_starts_reach_the_child_in_order() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut editor = real_editor(directory.path());
+    editor.launch_terminal("stty -echo; read a; read b; printf \"GOT:$a-$b\"", false);
+    let document = editor.current();
+    let session = editor.terminal_document(document).unwrap().session;
+    assert!(
+        editor
+            .terminals
+            .entries
+            .get(&session)
+            .is_some_and(|entry| entry.service.is_none()),
+        "the session has not attached yet"
+    );
+    editor.feed_text("one\rtwo\r");
+    drain_until(
+        &mut editor,
+        |editor| live_text(editor, document).contains("GOT:one-two"),
+        "both lines, in order",
+    );
+}
+
+#[test]
+fn finishing_stops_a_session_and_settles() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut editor = real_editor(directory.path());
+    editor.launch_terminal("env PS1='STROP-PTY> ' /bin/sh -i", false);
+    let document = editor.current();
+    let session = editor.terminal_document(document).unwrap().session;
+    drain_until(
+        &mut editor,
+        |editor| live_text(editor, document).contains("STROP-PTY>"),
+        "the prompt",
+    );
+    editor.finish_background_work();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while editor.terminals.pending() {
+        let Some(delivery) =
+            editor.recv_terminal(deadline.saturating_duration_since(std::time::Instant::now()))
+        else {
+            let entry = editor.terminals.entries.get(&session).unwrap();
+            panic!(
+                "terminal never settled: phase {:?}, service {}",
+                entry.phase,
+                entry.service.is_some()
+            );
+        };
+        editor.handle_delivery(delivery);
+    }
 }
