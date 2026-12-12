@@ -306,3 +306,22 @@ fn an_exhausted_text_identity_is_an_error() {
         Err(Error::Capacity(_))
     ));
 }
+
+#[test]
+fn history_exactly_at_the_storage_budget_is_kept() {
+    let mut projection = Projection::default();
+    projection
+        .replace(0, [Ok(heavy(ROW_STORAGE_LIMIT))], [])
+        .unwrap();
+    assert_eq!(projection.history, 1);
+}
+
+#[test]
+fn history_exactly_at_the_rope_budget_is_kept() {
+    let mut projection = Projection::default();
+    projection
+        .replace(0, [Ok(bulk(MAX_PROJECTION_BYTES - 1, false))], [])
+        .unwrap();
+    assert_eq!(projection.history, 1);
+    assert_eq!(projection.rope.len_bytes(), MAX_PROJECTION_BYTES);
+}

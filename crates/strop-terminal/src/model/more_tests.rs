@@ -568,3 +568,31 @@ fn an_update_decodes_a_valid_frame_and_refuses_an_invalid_one() {
     broken["frame"]["geometry"]["columns"] = json!(0);
     assert!(serde_json::from_value::<Update>(broken).is_err());
 }
+
+#[test]
+fn the_capacity_limits_are_pinned() {
+    assert_eq!(MAX_INPUT_BYTES, 1_048_576);
+    assert_eq!(MAX_HISTORY_BYTES, 16_777_216);
+    assert_eq!(MAX_PROJECTION_BYTES, 16_777_216);
+    assert_eq!(MAX_ROW_BYTES, 65_536);
+}
+
+#[test]
+fn a_leading_continuation_cell_does_not_underflow_the_byte_lookup() {
+    let row = Row {
+        text: "a".into(),
+        cells: vec![cell(0, 0), cell(1, 1)],
+        wrapped: false,
+    };
+    assert_eq!(row.byte_at(0), 0);
+}
+
+#[test]
+fn a_frame_over_the_row_storage_budget_is_refused() {
+    let lines = vec!["x"; MAX_HISTORY_LINES + 30];
+    let frame = full_frame(MAX_COLUMNS, &lines);
+    assert!(matches!(
+        frame.validate(),
+        Err(crate::Error::Capacity("terminal row storage"))
+    ));
+}
