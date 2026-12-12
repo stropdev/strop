@@ -19,7 +19,7 @@ pub struct Slot<K> {
 }
 
 impl<K> Slot<K> {
-    pub fn cancel(&self) {
+    pub(crate) fn cancel(&self) {
         self.cancel.store(true, Ordering::Release);
     }
 }
@@ -39,11 +39,11 @@ impl<T, K> Default for Admission<T, K> {
 }
 
 impl<T: Hash + Eq + Clone, K> Admission<T, K> {
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.slots.is_empty()
     }
 
-    pub fn get(&self, target: &T) -> Option<&Slot<K>> {
+    pub(crate) fn get(&self, target: &T) -> Option<&Slot<K>> {
         self.slots.get(target)
     }
 
@@ -56,19 +56,19 @@ impl<T: Hash + Eq + Clone, K> Admission<T, K> {
     }
 
     /// Hold the target's slot.
-    pub fn insert(&mut self, target: T, slot: Slot<K>) -> Option<Slot<K>> {
+    pub(crate) fn insert(&mut self, target: T, slot: Slot<K>) -> Option<Slot<K>> {
         self.slots.insert(target, slot)
     }
 
     /// Another window of a held target was asked for: remember to answer it
     /// when the slot's result lands.
-    pub fn defer(&mut self, target: &T) {
+    pub(crate) fn defer(&mut self, target: &T) {
         self.deferred.insert(target.clone());
     }
 
     /// Free the slot without a result (the target went away). Its worker is
     /// told to stop.
-    pub fn remove(&mut self, target: &T) -> Option<Slot<K>> {
+    pub(crate) fn remove(&mut self, target: &T) -> Option<Slot<K>> {
         self.deferred.remove(target);
         let slot = self.slots.remove(target)?;
         slot.cancel();
@@ -78,7 +78,7 @@ impl<T: Hash + Eq + Clone, K> Admission<T, K> {
     /// The slot's result landed. `None` when `request` is not the one holding
     /// the slot (a superseded request's late answer). Otherwise the slot is
     /// free, and the answer says whether a deferral is waiting for it.
-    pub fn land(&mut self, target: &T, request: WorkerId) -> Option<bool> {
+    pub(crate) fn land(&mut self, target: &T, request: WorkerId) -> Option<bool> {
         if !self
             .slots
             .get(target)
@@ -91,14 +91,14 @@ impl<T: Hash + Eq + Clone, K> Admission<T, K> {
     }
 
     /// Tell every worker holding a slot to stop.
-    pub fn cancel_all(&self) {
+    pub(crate) fn cancel_all(&self) {
         for slot in self.slots.values() {
             slot.cancel();
         }
     }
 
     /// Free every slot, telling its worker to stop.
-    pub fn drain_cancel(&mut self) {
+    pub(crate) fn drain_cancel(&mut self) {
         self.deferred.clear();
         for (_, slot) in self.slots.drain() {
             slot.cancel();
