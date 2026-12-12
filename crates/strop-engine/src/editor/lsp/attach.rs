@@ -228,6 +228,8 @@ pub(crate) struct DiscoverInput {
     /// so tests never read a real HOME. Trusted local user
     /// configuration — the only local layer a remote attach reads.
     pub xdg: Option<PathBuf>,
+    /// `PATH`, from the editor's host environment.
+    pub path: Option<std::ffi::OsString>,
     pub transport: Arc<Mutex<HashMap<ServerId, LiveTransport>>>,
 }
 
@@ -274,6 +276,7 @@ fn discover_local(
         language,
         state_dir,
         xdg,
+        path,
         transport,
         ..
     } = input;
@@ -337,11 +340,7 @@ fn discover_local(
     // spawned, so no orphan probe exists and an untrusted project
     // command is never executed merely to test it.
     let probe = pin.as_ref().map(member::Pin::probe_root);
-    match registry::command_status(
-        &spec,
-        probe.as_deref().unwrap_or(&root),
-        std::env::var_os("PATH").as_deref(),
-    ) {
+    match registry::command_status(&spec, probe.as_deref().unwrap_or(&root), path.as_deref()) {
         registry::CommandStatus::Executable => {}
         registry::CommandStatus::Unrunnable(reason) => {
             let decision = AttachDecision::NotExecutable {
@@ -465,6 +464,7 @@ mod tests {
             language: "nosuchlanguage",
             state_dir: None,
             xdg: None,
+            path: None,
             transport: Arc::new(Mutex::new(HashMap::new())),
         }
     }

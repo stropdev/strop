@@ -76,11 +76,17 @@ impl Editor {
                     native, mailbox, ..
                 } = lifecycle
                 {
-                    self.completion.worker = WorkerLifecycle::Stopping {
-                        native,
-                        mailbox,
-                        stage: RetirementStage::ThreadExit,
-                    };
+                    match self.completion_stop_ticket() {
+                        Ok(ticket) => {
+                            self.completion.worker = WorkerLifecycle::Stopping {
+                                native,
+                                mailbox,
+                                stage: RetirementStage::ThreadExit,
+                                ticket,
+                            };
+                        }
+                        Err(failure) => self.message = failure.message,
+                    }
                 }
             } else if let WorkerLifecycle::Stopping { stage, .. } = &mut self.completion.worker {
                 *stage = RetirementStage::ThreadExit;

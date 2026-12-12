@@ -75,10 +75,29 @@ fn record(work: &Path, name: &str) -> (String, String) {
     (text, String::from_utf8(replay.stdout).unwrap())
 }
 
-fn work_directory() -> PathBuf {
-    let work = std::env::temp_dir().join("strop-tape-work");
-    fs::create_dir_all(&work).unwrap();
-    work
+/// The one directory a golden tape is recorded in, so it names no one's home, and an exclusive
+/// lock on it for as long as the guard lives. The directory is shared by every process that
+/// records here (the test binaries of other worktrees too), and each recording writes `script`
+/// and `tape.jsonl` there: unlocked, two recordings interleave and the tapes differ for no
+/// reason a tape could show.
+struct WorkDirectory {
+    path: PathBuf,
+    _lock: fs::File,
+}
+
+impl std::ops::Deref for WorkDirectory {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn work_directory() -> WorkDirectory {
+    let path = std::env::temp_dir().join("strop-tape-work");
+    fs::create_dir_all(&path).unwrap();
+    let lock = fs::File::create(std::env::temp_dir().join("strop-tape-work.lock")).unwrap();
+    lock.lock().unwrap();
+    WorkDirectory { path, _lock: lock }
 }
 
 fn semantic_version(tape: &str) -> u64 {
@@ -423,6 +442,75 @@ fn a_tape_recorded_before_outline_start_ticket_is_refused_with_the_version_messa
     let message = String::from_utf8_lossy(&run.stderr);
     assert!(
         message.contains("unsupported editor semantics version 31")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before the analysis actor's start and stop became tickets (version 32) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_analysis_actor_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":32",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 32 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 32")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before the completion worker's start and retirement became tickets (version 33) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_completion_worker_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":33",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 33 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 33")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before the gutter worker's start became a ticket (version 34) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_gutter_start_ticket_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":34",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 34 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 34")
             && message.contains(&format!("expected {}", current_version()))
             && message.contains("re-record"),
         "{message}"

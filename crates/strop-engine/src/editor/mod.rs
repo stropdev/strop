@@ -154,8 +154,6 @@ pub struct Editor {
     /// [`Editor::document`]/[`Editor::has_documents`] and admit new
     /// documents through [`Editor::admit_document`].
     pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
-    pub(crate) trace_documents:
-        HashMap<strop_core::id::DocumentId, strop_core::diagnostics::BufferTraceId>,
     pub(crate) remote: remote::RemoteState,
     pub(crate) directories: directory::DirectoryState,
     pub(crate) filesystem: filesystem::FsState,
@@ -206,14 +204,13 @@ pub struct Editor {
     pub(crate) view_rows: usize,
     /// The app event channel (0018): set by connect_events; late LSP
     /// attaches forward through it.
-    pub(crate) app_tx: Option<events::EventSender>,
+    pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
     pub(crate) lsp_state: lsp::state::LspState,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) terminals: terminal::State,
-    pub(crate) resolution: resolution::ResolutionState,
     pub(crate) cwd: PathBuf,
     /// Selected project contexts, keyed by exact filesystem namespace and root.
     pub(crate) workspaces: workspaces::WorkspaceRegistry,
@@ -246,7 +243,6 @@ pub struct Editor {
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
     /// Worker-ticket admission counters (AR01 evidence).
-    pub(crate) admissions: prepare::AdmissionProbe,
     clipboard: registers::ClipboardReads,
     /// LSP server pool (0014 wave 2): one client per (workspace root,
     /// server) — a rust file and a python file in one session get their
@@ -305,6 +301,11 @@ impl Editor {
         Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
+    /// Install the environment values the editor reads.
+    pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
+        self.io.host_env = env;
+    }
+
     /// Pure construction. Native services start explicitly after forensic seeding.
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
         let remote_state = remote::RemoteState::default();
@@ -329,24 +330,21 @@ impl Editor {
         let Ok(current) = docs.try_insert(doc) else {
             unreachable!("a fresh arena cannot exhaust its identity space")
         };
-        let jumps = if file_window {
-            jumps::JumpList {
-                entries: vec![jumps::JumpRecord {
-                    document: current,
-                    offset: 0,
-                    view_top: 0,
-                    hscroll: strop_core::id::DisplayColumn::new(0),
-                    anchor: 0,
-                    extras: Vec::new(),
-                }],
-                position: None,
-            }
-        } else {
-            jumps::JumpList::default()
+        // Vim starts every window with its first position in the jumplist,
+        // whether or not the buffer has a path (#897).
+        let jumps = jumps::JumpList {
+            entries: vec![jumps::JumpRecord {
+                document: current,
+                offset: 0,
+                view_top: 0,
+                hscroll: strop_core::id::DisplayColumn::new(0),
+                anchor: 0,
+                extras: Vec::new(),
+            }],
+            position: None,
         };
         Self {
             docs,
-            trace_documents: HashMap::new(),
             io: io::IoState::new(engine_sender.clone()),
             remote: remote_state,
             directories: directory::DirectoryState::default(),
@@ -359,7 +357,6 @@ impl Editor {
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
             terminals: terminal::State::new(engine_sender.clone()),
-            resolution: resolution::ResolutionState::new(engine_sender.clone()),
             scheduler,
             focus_epoch: 0,
             finishing: false,
@@ -392,7 +389,7 @@ impl Editor {
             feedback: feedback::FeedbackStore::default(),
             should_quit: false,
             view_rows: 24,
-            app_tx: None,
+            lane: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             picker: None,
             retained_search: None,
@@ -408,7 +405,6 @@ impl Editor {
             cwd,
             blame_gutters: HashMap::new(),
             generation: 0,
-            admissions: prepare::AdmissionProbe::default(),
             shell_tx: shell::ShellTx::new(engine_sender.clone()),
             git: None,
             blame_card: None,
@@ -441,21 +437,22 @@ impl Editor {
     pub fn feed(&mut self, key: Key) {
         let _trace_scope = trace::InputScope::enter(self, key);
         self.trace_state();
-        let generated = self.resolution.in_action;
-        if self.resolution.blocked()
+        let generated = self.analysis.resolution.in_action;
+        if self.analysis.resolution.blocked()
             || self.completion.defers_input()
-            || (!generated && !self.resolution.queue.is_empty())
-            || (generated && !self.resolution.staged.is_empty())
+            || (!generated && !self.analysis.resolution.queue.is_empty())
+            || (generated && !self.analysis.resolution.staged.is_empty())
         {
             if generated {
-                self.resolution
-                    .staged
-                    .push_back(resolution::DeferredInput::GeneratedKey {
+                self.analysis.resolution.staged.push_back(
+                    resolution::DeferredInput::GeneratedKey {
                         key,
                         depth: self.repeat.macro_depth,
-                    });
+                    },
+                );
             } else {
-                self.resolution
+                self.analysis
+                    .resolution
                     .queue
                     .push_back(resolution::DeferredInput::Key(key));
             }

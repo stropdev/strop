@@ -12,3 +12,11 @@ fn view_marks_readonly_and_edits_refuse() {
     assert_eq!(e.observation().text, "one\ntwo\n", "no edit landed");
     assert!(e.observation().message.contains("readonly"));
 }
+
+/// #897: `:s` records the jumplist entry whether or not the buffer has a path.
+#[test]
+fn a_substitute_enters_the_jumplist_of_a_scratch_buffer() {
+    let mut e = Editor::new(Buffer::from_text("a one\na two\na three\n"));
+    e.feed_text("j:%s/a/b/g\rG2<c-o>");
+    assert_eq!(e.observation().line, 1);
+}

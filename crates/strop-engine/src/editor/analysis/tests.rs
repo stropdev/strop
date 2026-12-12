@@ -143,17 +143,20 @@ fn a_failed_analysis_is_remembered_not_requested_every_frame() {
         Outcome::failed(strop_core::worker::FailureKind::Io, "boom".to_string()),
     );
     e.wait_analysis(); // the real worker's answer for the same ticket is dropped
-    let admitted = e.admissions.analysis;
+    let admitted = e.scheduler.admitted.analysis;
     for _ in 0..3 {
         let _ = e.document_analysis(doc, 0, len, 0, 80);
     }
-    assert_eq!(e.admissions.analysis, admitted, "no re-request per frame");
+    assert_eq!(
+        e.scheduler.admitted.analysis, admitted,
+        "no re-request per frame"
+    );
     assert!(!e.analysis.pending.contains_key(&target));
     assert!(!e.window_analysis_pending_for(doc, 0, len, 0, 80));
     // a new key (an edit) asks again
     e.feed_text("i <esc>");
     let _ = e.document_analysis(doc, 0, e.buf().len_bytes(), 0, 80);
-    assert_eq!(e.admissions.analysis, admitted + 1);
+    assert_eq!(e.scheduler.admitted.analysis, admitted + 1);
 }
 
 /// 0111 decision 7: an extensionless file's shebang is read when the
@@ -220,9 +223,9 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
     let target = AnalysisTarget::Document(doc);
     let _ = e.document_analysis(doc, 0, len, 0, 80);
     // The view moved to another window of the same revision: no second request while one is out.
-    let admitted = e.admissions.analysis;
+    let admitted = e.scheduler.admitted.analysis;
     let _ = e.document_analysis(doc, 0, len, 0, 100);
-    assert_eq!(e.admissions.analysis, admitted);
+    assert_eq!(e.scheduler.admitted.analysis, admitted);
     // A preparation that believed it had admitted everything.
     e.view.frame_stamp = Some(1);
     complete_pending(&mut e, &target, Outcome::Success(FrameAnalysis::default()));
@@ -231,7 +234,11 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
         "the next preparation admits the window the view is on"
     );
     let _ = e.document_analysis(doc, 0, len, 0, 100);
-    assert_eq!(e.admissions.analysis, admitted + 1, "and asks for it");
+    assert_eq!(
+        e.scheduler.admitted.analysis,
+        admitted + 1,
+        "and asks for it"
+    );
 }
 
 /// What the analysis families asked the tape before their events rode the
@@ -473,4 +480,51 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
             "seed {seed}: AdmissionConverges, window {want} is never answered"
         );
     }
+}
+
+/// The actor starts as a launched job whose ticket ends with the start, and its stop holds a
+/// ticket of its own until the actor says it has stopped (#499).
+#[test]
+fn a_stopping_analysis_actor_holds_a_ticket_until_it_has_stopped() {
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.start_analysis().expect("the actor starts");
+    assert!(!e.async_pending(), "a running actor is not pending work");
+    e.stop_analysis();
+    assert!(e.async_pending(), "the stop is pending until Stopped");
+    let delivery = e
+        .scheduler
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
+            matches!(
+                delivery,
+                crate::effect::Delivery::Engine(crate::editor::events::EngineEvent::Analysis(
+                    AnalysisEvent::Stopped
+                ))
+            )
+        })
+        .expect("the actor reports it stopped");
+    e.handle_delivery(delivery);
+    assert!(!e.async_pending());
+}
+
+/// A worker started under `start_worker` holds its ticket only until it is up (or has failed to
+/// come up): neither outcome leaves the table pending (#499).
+#[test]
+fn a_worker_start_ticket_ends_with_the_start_whether_it_comes_up_or_not() {
+    use super::Started;
+    let mut e = Editor::new(Buffer::from_text("a\n"));
+    let up = e
+        .start_worker("test.start", || Ok(7_u32))
+        .expect("a ticket");
+    assert!(matches!(up, Started::Up(7)));
+    assert!(!e.scheduler.table.pending());
+    let failed = e
+        .start_worker("test.start", || {
+            Err::<u32, _>(strop_core::worker::Failure::new(
+                strop_core::worker::FailureKind::ThreadStart,
+                "no thread",
+            ))
+        })
+        .expect("a ticket");
+    assert!(matches!(failed, Started::Failed(failure) if failure.message == "no thread"));
+    assert!(!e.scheduler.table.pending());
 }

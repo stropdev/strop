@@ -467,7 +467,7 @@ fn completion() {
         // completion needs the app event channel; analysis then settles
         // through it rather than the local fixture channel
         let (sender, receiver) = strop_engine::editor::events::channel();
-        editor.connect_events(sender);
+        editor.connect_events(strop_engine::editor::events::TestLane::arc(sender));
         editor.feed_text("Goi    let ch<c-n>");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while editor

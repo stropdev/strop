@@ -23,14 +23,6 @@ pub enum SessionPolicy {
     Disabled,
 }
 
-/// Resolve once at live startup. Replay receives this value in the seed;
-/// trust access does not imply automatic session restoration or persistence.
-pub fn state_root() -> Option<PathBuf> {
-    std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum SessionError {
     #[error("session I/O at {path:?}: {source}")]

@@ -4,7 +4,8 @@ mod prepared;
 #[cfg(test)]
 mod tests;
 use super::model::{CompletionDelivery, DeliveryScope};
-use crate::editor::events::{Completion, EventSender};
+use crate::editor::events::Completion;
+use crate::editor::events::Lane;
 use parking_lot::{Condvar, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -31,7 +32,7 @@ struct State {
     destroyed: u64,
     capacity_changed: bool,
     stopped: Option<Outcome<()>>,
-    wake: Option<EventSender>,
+    wake: Option<Arc<dyn Lane>>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -75,8 +76,8 @@ pub(super) struct CompletionMailbox {
     available: Condvar,
 }
 impl CompletionMailbox {
-    pub(crate) fn connect(&self, sender: EventSender) {
-        self.state.lock().wake = Some(sender);
+    pub(crate) fn connect(&self, lane: Arc<dyn Lane>) {
+        self.state.lock().wake = Some(lane);
     }
 
     pub(crate) fn query(&self, request: Option<WorkerId>) {
@@ -280,9 +281,9 @@ impl CompletionMailbox {
     }
 }
 
-fn wake_owner(sender: Option<EventSender>) {
-    if let Some(sender) = sender {
+fn wake_owner(lane: Option<Arc<dyn Lane>>) {
+    if let Some(lane) = lane {
         // the owner is gone only at shutdown
-        strop_core::shutdown::send_or_shutdown(&sender, Completion::CompletionWake);
+        lane.post(Completion::CompletionWake);
     }
 }

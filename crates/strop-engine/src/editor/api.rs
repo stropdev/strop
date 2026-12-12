@@ -219,7 +219,7 @@ impl Editor {
     /// Name-resolution state (readonly; AR02): the driver polls
     /// `pending()` on it while waiting out goto-definition turns.
     pub fn resolution(&self) -> &ResolutionState {
-        &self.resolution
+        &self.analysis.resolution
     }
 
     /// The open command line (readonly; AR02): `: / ? |` input in

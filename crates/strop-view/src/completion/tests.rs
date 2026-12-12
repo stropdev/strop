@@ -7,7 +7,7 @@ use strop_engine::editor::Editor;
 fn fixture(text: &str, keys: &str) -> Editor {
     let mut editor = Editor::new_in(Buffer::from_text(text), "/completion-cells".into());
     let (sender, receiver) = events::channel();
-    editor.connect_events(sender);
+    editor.connect_events(strop_engine::editor::events::TestLane::arc(sender));
     editor.feed_text(keys);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while editor

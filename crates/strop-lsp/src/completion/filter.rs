@@ -104,3 +104,6 @@ impl<'a> CompletionFilter<'a> {
         Ok(byte)
     }
 }
+
+#[cfg(test)]
+mod tests;

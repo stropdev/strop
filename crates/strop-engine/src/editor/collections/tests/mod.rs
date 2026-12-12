@@ -63,8 +63,8 @@ fn fixture_in(root: &std::path::Path) -> (Editor, std::path::PathBuf, std::path:
 /// substitution) land, as the event loop would.
 fn type_keys(e: &mut Editor, text: &str) {
     e.feed_text(text);
-    while e.resolution.pending() {
-        if !e.resolution.blocked() && !e.resolution.queue.is_empty() {
+    while e.analysis.resolution.pending() {
+        if !e.analysis.resolution.blocked() && !e.analysis.resolution.queue.is_empty() {
             e.resume_deferred_input();
         } else {
             let delivery = e.recv_resolution(10).expect("resolution settles");

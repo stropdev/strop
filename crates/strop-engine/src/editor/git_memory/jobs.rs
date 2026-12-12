@@ -17,6 +17,7 @@ use strop_core::worker::{
 use super::history;
 use super::types::*;
 use super::{CommitFile, Surface};
+use crate::editor::analysis::Started;
 use crate::editor::{trace, Editor};
 use strop_git::memory::{BlameCard, BlameLine};
 use strop_git::{GitContext, GitError, RepoTarget};
@@ -184,20 +185,28 @@ impl Editor {
             self.git_work.gutter = None; // its thread is gone: the next job starts a new one
         }
         if self.git_work.gutter.is_none() {
-            match super::gutter::GutterWorker::start() {
-                Ok(worker) => self.git_work.gutter = Some(worker),
-                Err(error) => {
-                    self.send_git_failure(
-                        ticket,
-                        FailureKind::ThreadStart,
-                        error.to_string(),
-                        GitJob::Hunks,
-                    );
+            match self.start_worker("git.gutter.start", super::gutter::GutterWorker::start) {
+                Ok(Started::Up(worker)) => {
+                    self.git_work.gutter = Some(super::gutter::Gutter::Running(worker));
+                }
+                Ok(Started::Replayed) => {
+                    self.git_work.gutter = Some(super::gutter::Gutter::Replayed)
+                }
+                Ok(Started::Failed(failure)) => {
+                    self.send_git_failure(ticket, failure.kind, failure.message, GitJob::Hunks);
+                    return;
+                }
+                Err(message) => {
+                    self.send_git_failure(ticket, FailureKind::Protocol, message, GitJob::Hunks);
                     return;
                 }
             }
         }
-        let queue = self.git_work.gutter.as_ref().map(|gutter| gutter.queue());
+        let queue = self
+            .git_work
+            .gutter
+            .as_ref()
+            .and_then(|gutter| gutter.queue());
         let tx = self.git_tx.clone();
         let job = crate::effect::EngineJob::spawning("git.hunks", args, move |failure| {
             let emit_ticket = ticket.clone();

@@ -96,7 +96,7 @@ impl Editor {
     }
 
     pub(crate) fn prepare_resolution_preview(&mut self) {
-        if self.resolution.blocked()
+        if self.analysis.resolution.blocked()
             || self
                 .cmdline
                 .line()
@@ -107,7 +107,7 @@ impl Editor {
         if let Some(prompt) = self.cmdline.line() {
             if let crate::editor::cmdline::Context::Ex(origin) = prompt.context() {
                 if !self.cmdline_origin_valid(origin) {
-                    self.resolution.cancel_preview();
+                    self.analysis.resolution.cancel_preview();
                     return;
                 }
                 let heads = origin.pane.sels.heads();
@@ -115,7 +115,7 @@ impl Editor {
                     Some(Ok(spec)) => {
                         self.prepare_substitute_resolution(spec.clone(), heads);
                     }
-                    Some(Err(_)) | None => self.resolution.cancel_preview(),
+                    Some(Err(_)) | None => self.analysis.resolution.cancel_preview(),
                 }
                 return;
             }
@@ -128,9 +128,9 @@ impl Editor {
                     super::super::resolution::ResolutionPurpose::Preview,
                 );
             }
-            Ok(None) => self.resolution.cancel_preview(),
+            Ok(None) => self.analysis.resolution.cancel_preview(),
             Err(error) => {
-                self.resolution.cancel_preview();
+                self.analysis.resolution.cancel_preview();
                 self.message = error;
             }
         }

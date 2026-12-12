@@ -22,7 +22,10 @@ fn reads(e: &Editor) -> Reads {
     e.git_work
         .gutter
         .as_ref()
-        .map_or_else(Reads::default, |gutter| gutter.reads())
+        .map_or_else(Reads::default, |gutter| match gutter {
+            crate::editor::git_memory::gutter::Gutter::Running(worker) => worker.reads(),
+            crate::editor::git_memory::gutter::Gutter::Replayed => Reads::default(),
+        })
 }
 
 /// The buffer gets a third line and is saved: unstaged on disk and in

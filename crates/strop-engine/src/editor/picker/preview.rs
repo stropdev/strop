@@ -425,7 +425,7 @@ impl Editor {
             }
         };
         let request = issued.id;
-        self.admissions.previews += 1;
+        self.scheduler.admitted.previews += 1;
         // registration precedes launch — replay mode stops at the tape and
         // only the recorded outcome populates the cache
         self.preview_loads.insert(

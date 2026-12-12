@@ -84,6 +84,7 @@ fn attached_server_diagnostics_survive_full_replay() {
     e.fixture_path(Some(PathBuf::from("/workspace/origin.rs")));
     e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
         "lsp.open" => Ok(serde_json::json!(true)),
+        "env.path" => Ok(serde_json::Value::Null),
         _ => Err(std::io::Error::other("unexpected native observation")),
     }));
     e.tape.seed(&Seed::capture(&e).unwrap()).unwrap();

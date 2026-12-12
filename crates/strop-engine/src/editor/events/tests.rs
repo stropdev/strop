@@ -286,7 +286,7 @@ fn refused_admission_is_surfaced_in_the_editor_message() {
     e.session_policy = crate::session::SessionPolicy::Disabled;
     let (tx, rx) = channel();
     let filler = tx.clone();
-    e.connect_events(tx);
+    e.connect_events(crate::editor::events::TestLane::arc(tx));
     let mut admitted = 0;
     while admitted < MAX_SEMANTIC_EVENTS && filler.send(key('l')).is_ok() {
         admitted += 1;
@@ -346,7 +346,7 @@ fn forwarded_semantic_event_survives_a_full_lane() {
         "the semantic lane is full: admission is refused"
     );
     let mut editor = Editor::new(strop_core::Buffer::from_text("x\n"));
-    editor.connect_events(tx.clone());
+    editor.connect_events(crate::editor::events::TestLane::arc(tx.clone()));
     let marker = strop_lsp::LspEvent::Ready {
         server: strop_lsp::ServerId::new(1),
         name: "marker".into(),

@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{Completion, Outcome, Ticket};
+use strop_core::worker::{Completion, FailureKind, Outcome, Ticket};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AnalysisTarget {
@@ -95,14 +95,21 @@ pub(crate) struct AnalysisState {
     /// and stop lifecycle below covers them.
     pub(crate) symbols: crate::editor::symbols::SymbolState,
     started: bool,
-    stopping: bool,
+    /// The stop ticket: issued when the actor is told to stop, ended by its `Stopped`.
+    stopping: Option<strop_core::worker::WorkerId>,
+    /// Keeps the actor's thread alive until it has said it stopped.
+    actor: Option<strop_core::worker::CancelHandle>,
     /// The compiled highlight queries every highlighter in the engine
     /// shares (#594): one cache, compiled lazily once per language.
     pub(crate) queries: strop_syntax::Queries,
+    /// Name and grammar resolution (the resolution actor and its deferred input): the same
+    /// kind of work, on the same trees.
+    pub(crate) resolution: super::resolution::ResolutionState,
 }
 impl AnalysisState {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
+            resolution: super::resolution::ResolutionState::new(events.clone()),
             tx: AnalysisTx(events),
             worker: None,
             registered: HashSet::new(),
@@ -114,7 +121,8 @@ impl AnalysisState {
             pair: PairState::default(),
             symbols: Default::default(),
             started: false,
-            stopping: false,
+            stopping: None,
+            actor: None,
             queries: strop_syntax::Queries::new(),
         }
     }
@@ -122,30 +130,8 @@ impl AnalysisState {
 impl AnalysisState {
     /// The worker was told to stop and has not yet said it did.
     pub(crate) fn stopping(&self) -> bool {
-        self.stopping
+        self.stopping.is_some()
     }
-    pub(crate) fn pending(&self) -> bool {
-        !self.pending.is_empty()
-            || !self.pair.pending_empty()
-            || self.symbols.pending()
-            || self.stopping
-    }
-    pub(crate) fn start(&mut self, tape: &strop_trace::replay::Tape) -> Result<(), String> {
-        if self.started {
-            return Ok(());
-        }
-        let result: Result<(), String> = tape
-            .call("analysis.start", &(), || {
-                worker::Worker::start(self.tx.clone(), self.queries.clone())
-                    .map(|worker| self.worker = Some(worker))
-                    .map_err(|error| error.to_string())
-            })
-            .map_err(|error| error.to_string())?;
-        result?;
-        self.started = true;
-        Ok(())
-    }
-
     /// Match jobs share the worker and its edit journal (0051 §7 R09).
     pub(crate) fn register(&mut self, target: AnalysisTarget) {
         self.registered.insert(target);
@@ -228,16 +214,147 @@ impl AnalysisState {
         }
     }
 
+    /// Whether an analysis, match or outline result is owed for what the view shows.
+    pub(crate) fn pending(&self) -> bool {
+        !self.pending.is_empty() || !self.pair.pending_empty() || self.symbols.pending()
+    }
+
     pub(crate) fn stop(&mut self) {
         self.pending.cancel_all();
         self.pair.cancel_all();
         self.symbols.stop();
-        self.stopping = self.started;
         self.worker = None;
     }
 }
 
+/// How a worker started under a ticket came out.
+pub(crate) enum Started<T> {
+    /// A replay runs no job: the recorded events carry on.
+    Replayed,
+    Up(T),
+    Failed(strop_core::worker::Failure),
+}
+
 impl Editor {
+    /// Start a worker as a launched job named `operation`. The ticket is the start: it ends once
+    /// `start` has brought the worker up or failed to. A replay runs nothing, so `Replayed`.
+    pub(crate) fn start_worker<T: Send + 'static>(
+        &mut self,
+        operation: &'static str,
+        start: impl FnOnce() -> Result<T, strop_core::worker::Failure> + Send + 'static,
+    ) -> Result<Started<T>, String> {
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
+        let slot = Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = slot.clone();
+        let job = crate::effect::EngineJob::new(operation, &(), move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => Started::Failed(failure),
+                None => match start() {
+                    Ok(up) => Started::Up(up),
+                    Err(failure) => Started::Failed(failure),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let started = std::mem::replace(&mut *slot.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(failure) => Outcome::failed(failure.kind, failure.message.clone()),
+            Started::Replayed | Started::Up(_) => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id, &ended);
+        Ok(started)
+    }
+
+    /// Start the analysis actor as a launched job. The ticket is the start: it
+    /// ends once the actor is up or has failed to come up. A replay starts
+    /// nothing (no job runs in one): the recorded events carry on.
+    pub(crate) fn start_analysis(&mut self) -> Result<(), String> {
+        enum Started {
+            Replayed,
+            Up(Box<(worker::Worker, strop_core::worker::CancelHandle)>),
+            Failed(String),
+        }
+        if self.analysis.started {
+            return Ok(());
+        }
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
+        let tx = self.analysis.tx.clone();
+        let queries = self.analysis.queries.clone();
+        let started = Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = started.clone();
+        let job = crate::effect::EngineJob::new("analysis.start", &(), move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => Started::Failed(failure.message),
+                None => match worker::Worker::start(tx, queries) {
+                    Ok(up) => Started::Up(Box::new(up)),
+                    Err(failure) => Started::Failed(failure.message),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let started = std::mem::replace(&mut *started.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(message) => Outcome::failed(FailureKind::Protocol, message.clone()),
+            Started::Replayed | Started::Up(_) => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id, &ended);
+        match started {
+            Started::Failed(message) => Err(message),
+            Started::Replayed => {
+                self.analysis.started = true;
+                Ok(())
+            }
+            Started::Up(up) => {
+                let (worker, handle) = *up;
+                self.analysis.worker = Some(worker);
+                self.analysis.actor = Some(handle);
+                self.analysis.started = true;
+                Ok(())
+            }
+        }
+    }
+
+    /// The actor said it stopped: its thread is gone and the stop ticket ends.
+    fn analysis_stopped(&mut self) {
+        self.analysis.started = false;
+        self.analysis.actor = None;
+        if let Some(id) = self.analysis.stopping.take() {
+            self.end_engine_ticket(id, &Outcome::Success(()));
+        }
+    }
+
+    /// Let the analysis actor go. Until its `Stopped` arrives the stop is a
+    /// ticket of its own.
+    pub(crate) fn stop_analysis(&mut self) {
+        self.analysis.stop();
+        if !self.analysis.started || self.analysis.stopping.is_some() {
+            return;
+        }
+        let id = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
+            Err(error) => {
+                self.message = error.message;
+                return;
+            }
+        };
+        self.analysis.stopping = Some(id);
+        let job = crate::effect::EngineJob::new("analysis.stop", &(), |_| {}).key_only();
+        self.launch_engine_job(id, job);
+    }
+
     /// The analysis key for one document window, or None when the
     /// document needs no analysis (no syntax, guides or search).
     fn analysis_key(
@@ -490,7 +607,7 @@ impl Editor {
     }
 
     fn request_analysis(&mut self, key: AnalysisKey, rope: ropey::Rope) {
-        if let Err(error) = self.analysis.start(&self.tape) {
+        if let Err(error) = self.start_analysis() {
             self.message = format!("analysis: {error}");
             self.analysis.remember(key, None);
             return;
@@ -509,7 +626,7 @@ impl Editor {
             request: issued.id,
             key: key.clone(),
         };
-        self.admissions.analysis += 1;
+        self.scheduler.admitted.analysis += 1;
         let cancel = Arc::new(AtomicBool::new(false));
         self.analysis.registered.insert(key.target.clone());
         self.analysis.pending.insert(
@@ -562,8 +679,7 @@ impl Editor {
     pub(crate) fn handle_analysis(&mut self, event: AnalysisEvent) {
         let completion = match event {
             AnalysisEvent::Stopped => {
-                self.analysis.stopping = false;
-                self.analysis.started = false;
+                self.analysis_stopped();
                 return;
             }
             AnalysisEvent::Matched(completion) => {

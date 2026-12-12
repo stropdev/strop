@@ -24,7 +24,7 @@ fn previewed(preview: &SubstitutionPreview<'_>, line: usize) -> String {
 
 fn settle_resolution(editor: &mut Editor) {
     for _ in 0..64 {
-        if !editor.resolution.pending() {
+        if !editor.analysis.resolution.pending() {
             return;
         }
         let delivery = editor.recv_resolution(5).expect("resolution completes");
@@ -229,7 +229,7 @@ fn large_preview_resolves_without_mutating_and_enter_waits_for_the_same_work() {
 
     let mut editor = Editor::new(Buffer::from_text(&original));
     editor.feed_text(":%s/alpha/omega/g\r");
-    assert!(editor.resolution.blocked());
+    assert!(editor.analysis.resolution.blocked());
     assert_eq!(editor.buf().text().to_string(), original);
     settle_resolution(&mut editor);
     assert_eq!(

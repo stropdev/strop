@@ -24,7 +24,13 @@ fn input_precedes_jobs_and_time_spent_between_polls_counts() {
     let editor = Editor::new(Buffer::from_text("abc"));
     let (app_tx, app) = channel();
     let (input_tx, input_lane) = channel();
-    let mut session = Session::new(editor, app, Some(input_lane), Delivery::Recorded);
+    let mut session = Session::new(
+        editor,
+        app,
+        app_tx.clone(),
+        Some(input_lane),
+        Delivery::Recorded,
+    );
     let input = input_tx.into_requests();
     app_tx.send(Request::key(Key::Char('b'))).unwrap();
     input.send(Request::key(Key::Char('l'))).unwrap();
@@ -135,7 +141,7 @@ fn dropping_the_last_sender_wakes_a_parked_owner() {
 fn a_wake_with_nothing_to_drain_never_reaches_the_tape() {
     let editor = Editor::new(Buffer::from_text("abc"));
     let (app_tx, app) = channel();
-    let mut session = Session::new(editor, app, None, Delivery::Recorded);
+    let mut session = Session::new(editor, app, app_tx.clone(), None, Delivery::Recorded);
     session.editor().tape().finish().unwrap();
     app_tx.send(Completion::Notify).unwrap();
     let now = Instant::now();

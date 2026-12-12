@@ -527,7 +527,7 @@ fn output_under_a_pending_motion_keeps_the_typed_keys() {
         .map(|row| (row.as_str(), Style::default()))
         .collect();
     let id = editor.terminal_fixture(&refs, Phase::Running);
-    editor.resolution.enabled = true;
+    editor.analysis.resolution.enabled = true;
     assert!(
         editor.buf().len_bytes() > 4096,
         "large enough to resolve asynchronously"
@@ -537,7 +537,7 @@ fn output_under_a_pending_motion_keeps_the_typed_keys() {
     editor.feed_text("gg");
     editor.feed(Key::Char('j'));
     assert!(
-        editor.resolution.blocked(),
+        editor.analysis.resolution.blocked(),
         "the motion resolves off the input thread"
     );
     editor.feed(Key::Char('i'));
@@ -546,8 +546,8 @@ fn output_under_a_pending_motion_keeps_the_typed_keys() {
     let mut more: Vec<&str> = rows.iter().map(String::as_str).collect();
     more.push("row 200 fresh");
     publish(&mut editor, id, &more, 2, 0);
-    while editor.resolution.pending() {
-        if !editor.resolution.blocked() && !editor.resolution.queue.is_empty() {
+    while editor.analysis.resolution.pending() {
+        if !editor.analysis.resolution.blocked() && !editor.analysis.resolution.queue.is_empty() {
             editor.resume_deferred_input();
         } else {
             let delivery = editor.recv_resolution(10).expect("grammar worker settles");

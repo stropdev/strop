@@ -7,6 +7,7 @@
 mod frame_capture;
 mod frames;
 mod headless;
+mod lane;
 mod replay;
 mod session;
 mod ui_stdio;

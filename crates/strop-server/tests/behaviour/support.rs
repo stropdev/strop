@@ -1,15 +1,19 @@
 //! One driver for every test: a scripted session, keys as requests, `settle`.
 use std::time::{Duration, Instant};
 
+use ratatui::{backend::TestBackend, Terminal};
 use strop_core::frontend_input::{notation, Input, KeyEvent};
 use strop_core::Buffer;
 use strop_engine::editor::events::Request;
 use strop_engine::editor::frontend::HostOutputs;
 use strop_engine::editor::{Editor, Observation};
-use strop_server::{Delivery, Session, Step, WaitError};
+use strop_server::{paint, Delivery, Session, Step, WaitError};
 
 pub struct Drive {
     session: Session,
+    /// Where frames are painted, as a presentation does after each turn: a
+    /// viewport (`H`, `M`, `L`, scrolling) exists only once a frame was drawn.
+    terminal: Terminal<TestBackend>,
     /// What the host was asked to do, accumulated: the user-visible outputs.
     pub quit: bool,
     pub clipboard: Option<String>,
@@ -24,6 +28,7 @@ impl Drive {
     pub fn of(editor: Editor) -> Self {
         Self {
             session: Session::scripted(editor, Delivery::Recorded),
+            terminal: Terminal::new(TestBackend::new(80, 23)).expect("a test terminal"),
             quit: false,
             clipboard: None,
         }
@@ -34,6 +39,18 @@ impl Drive {
         for key in notation::parse(text) {
             self.key(key);
         }
+        self
+    }
+
+    /// The terminal's size, as a presentation reports it.
+    pub fn resize(&mut self, columns: u16, rows: u16) -> &mut Self {
+        self.terminal.backend_mut().resize(columns, rows);
+        let host = self
+            .session
+            .apply_event(Request::Resize { columns, rows })
+            .expect("the resize is applied");
+        self.absorb(host);
+        self.settle();
         self
     }
 
@@ -60,6 +77,7 @@ impl Drive {
                 }
             }
             if !self.session.pending() {
+                self.paint();
                 return;
             }
             assert!(Instant::now() < deadline, "accepted work did not settle");
@@ -68,6 +86,13 @@ impl Drive {
                 Err(WaitError::Timeout) => {}
                 Err(other) => panic!("the session stopped: {other:?}"),
             }
+        }
+    }
+
+    fn paint(&mut self) {
+        if self.session.editor().has_documents() {
+            let session = &mut self.session;
+            paint(&mut self.terminal, |frame| session.draw(frame, true)).expect("a frame");
         }
     }
 

@@ -129,11 +129,23 @@ impl Worker {
     pub(crate) fn start(
         events: super::AnalysisTx,
         queries: strop_syntax::Queries,
-    ) -> std::io::Result<Self> {
+    ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
         let (sender, receiver) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("display-analysis".into())
-            .spawn(move || {
+        let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
+        let report = failed.clone();
+        let stopped = events.clone();
+        // The caller keeps the handle for as long as the actor runs: dropping
+        // it first would cancel the work before it began. The actor says it
+        // has stopped from the outcome, after its slots are gone.
+        let handle = strop_core_io::worker::spawn(
+            "display-analysis",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
+                }
+                stopped.deliver(AnalysisEvent::Stopped);
+            },
+            move |_token| {
                 let mut slots: HashMap<AnalysisTarget, Slot> = HashMap::new();
                 while let Ok(message) = receiver.recv() {
                     match message {
@@ -282,7 +294,7 @@ impl Worker {
                                 ticket: work.ticket,
                                 outcome,
                             }))) {
-                                return;
+                                break;
                             }
                         }
                         Message::Match(work) => {
@@ -321,15 +333,19 @@ impl Worker {
                                 ticket: work.ticket,
                                 outcome,
                             }))) {
-                                return;
+                                break;
                             }
                         }
                     }
                 }
-                drop(slots);
-                events.deliver(AnalysisEvent::Stopped);
-            })?;
-        Ok(Self { sender })
+                Outcome::Success(())
+            },
+        );
+        let started = failed.lock().take();
+        match started {
+            Some(failure) => Err(failure),
+            None => Ok((Self { sender }, handle)),
+        }
     }
     pub(crate) fn analyze(&self, work: Work) -> Result<(), Disconnected> {
         self.sender

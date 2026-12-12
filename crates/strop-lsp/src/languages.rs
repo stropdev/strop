@@ -319,6 +319,8 @@ fn parse_layer(
 }
 
 #[cfg(test)]
+mod mutation_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::registry;

@@ -39,14 +39,17 @@ impl Editor {
     /// Generated insert intent keeps typeahead ordering without recording an
     /// expanded dot/count sequence into a user's macro a second time.
     pub(crate) fn replay_insert_step(&mut self, step: InsertStep) {
-        if self.resolution.blocked()
-            || !self.resolution.staged.is_empty()
+        if self.analysis.resolution.blocked()
+            || !self.analysis.resolution.staged.is_empty()
             || self.completion.defers_input()
         {
-            self.resolution.staged.push_back(DeferredInput::InsertStep {
-                step,
-                depth: self.repeat.macro_depth,
-            });
+            self.analysis
+                .resolution
+                .staged
+                .push_back(DeferredInput::InsertStep {
+                    step,
+                    depth: self.repeat.macro_depth,
+                });
         } else {
             self.apply_insert_step(step);
         }

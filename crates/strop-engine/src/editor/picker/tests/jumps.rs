@@ -230,7 +230,9 @@ fn jumps_preview_tracks_selection_and_rejects_a_closed_document() {
         },
     ]);
     e.wait_picker();
-    // Opening Jumps records the current position before the two fixture rows.
+    // Opening Jumps lists the window's first position, then the live row,
+    // before the two fixture rows: two Downs reach the first fixture row.
+    e.feed(strop_core::frontend_input::Key::Down);
     e.feed(strop_core::frontend_input::Key::Down);
 
     for focus in [1, last_line] {

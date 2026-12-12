@@ -189,6 +189,11 @@ impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
 
 pub(crate) struct IoState {
     pub tx: IoTx,
+    /// The trace's name for each document: what `trace_state` has already recorded.
+    pub trace_documents: HashMap<DocumentId, strop_core::diagnostics::BufferTraceId>,
+    /// The environment values the editor reads; the presentation installs them
+    /// (`Editor::set_host_env`).
+    pub host_env: crate::effect::HostEnv,
     pub open: HashMap<WorkerId, OpenKey>,
     navigation: Option<WorkerId>,
     /// Frozen unconfirmed document stores (0058 WK09): a document with an
@@ -208,6 +213,8 @@ impl IoState {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
             tx: IoTx(events),
+            trace_documents: HashMap::new(),
+            host_env: crate::effect::HostEnv::default(),
             open: HashMap::new(),
             navigation: None,
             store_attempts: HashMap::new(),
@@ -223,6 +230,28 @@ impl IoState {
 }
 
 impl Editor {
+    /// `HOME`, as the tape sees it: recorded live, replayed from the tape.
+    pub(crate) fn host_home(&self) -> Option<PathBuf> {
+        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let read = || {
+            let home = self.io.host_env.home.clone();
+            home.map(crate::editor::trace::services::NativePath)
+        };
+        let home = calls.call("env.home", &(), read).ok().flatten();
+        home.map(|home| home.0)
+    }
+
+    /// `PATH`, as the tape sees it.
+    pub(crate) fn host_path(&self) -> Option<std::ffi::OsString> {
+        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let read = || {
+            let path = self.io.host_env.path.clone();
+            path.map(|path| crate::editor::trace::services::NativePath(path.into()))
+        };
+        let path = calls.call("env.path", &(), read).ok().flatten();
+        path.map(|path| path.0.into_os_string())
+    }
+
     /// Launch `job` under the ticket the table already holds for `id`.
     pub(crate) fn launch_engine_job(
         &mut self,

@@ -115,7 +115,7 @@ impl Editor {
     /// against — never on rejected service results.
     pub(crate) fn cancel_cmdline(&mut self) {
         if let Some(line) = self.cmdline.close() {
-            self.resolution.cancel_preview();
+            self.analysis.resolution.cancel_preview();
             self.restore_cmdline_origin(line.origin());
         }
     }
@@ -489,11 +489,11 @@ impl Editor {
         let command = match command {
             Ok(Some(command)) => command,
             Ok(None) => {
-                self.resolution.cancel_preview();
+                self.analysis.resolution.cancel_preview();
                 return;
             }
             Err(error) => {
-                self.resolution.cancel_preview();
+                self.analysis.resolution.cancel_preview();
                 self.message = error;
                 return;
             }

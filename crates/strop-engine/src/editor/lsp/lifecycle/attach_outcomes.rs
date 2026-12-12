@@ -347,7 +347,7 @@ mod tests {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
         let root = editor.cwd.clone();
         let (lane, events_rx) = crate::editor::events::channel();
-        editor.connect_events(lane);
+        editor.connect_events(crate::editor::events::TestLane::arc(lane));
         // What connecting itself posts is not this test's concern.
         while events_rx
             .recv_timeout(std::time::Duration::from_millis(100))
@@ -462,7 +462,7 @@ mod tests {
             ticket,
         );
         let (tx, rx) = crate::editor::events::channel();
-        editor.connect_events(tx.clone());
+        editor.connect_events(crate::editor::events::TestLane::arc(tx.clone()));
         // What connecting itself posts is not this test's concern.
         while rx
             .recv_timeout(std::time::Duration::from_millis(100))

@@ -5,5 +5,6 @@
 //! `Observation` out. Nothing here reads `Editor` internals, so the suite
 //! keeps its meaning while the inside of `Editor` changes.
 mod edit;
+mod oracle;
 mod search;
 mod support;
