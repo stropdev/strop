@@ -125,11 +125,21 @@ impl Worker {
     pub(crate) fn start(
         events: crate::editor::analysis::AnalysisTx,
         mut extract: Extract,
-    ) -> std::io::Result<Self> {
+    ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
         let (sender, receiver) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
-            .name("symbol-outline".into())
-            .spawn(move || {
+        let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
+        let report = failed.clone();
+        // Nothing waits for this thread: it ends with its channel. The caller
+        // keeps the handle for as long as the thread runs; dropping it first
+        // would cancel the work before it began.
+        let handle = strop_core_io::worker::spawn(
+            "symbol-outline",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
+                }
+            },
+            move |_token| {
                 while let Ok(job) = receiver.recv() {
                     let work = match job {
                         Job::Outline(work) => work,
@@ -148,7 +158,7 @@ impl Worker {
                             if !events
                                 .deliver(AnalysisEvent::ServerOutline(context, Box::new(list)))
                             {
-                                return;
+                                break;
                             }
                             continue;
                         }
@@ -181,11 +191,17 @@ impl Worker {
                         outcome,
                     };
                     if !events.deliver(AnalysisEvent::Outlined(Box::new(completion))) {
-                        return;
+                        break;
                     }
                 }
-            })?;
-        Ok(Self { sender })
+                Outcome::Success(())
+            },
+        );
+        let started = failed.lock().take();
+        match started {
+            Some(failure) => Err(failure),
+            None => Ok((Self { sender }, handle)),
+        }
     }
 
     /// Queue one job; `Err` returns it when the thread is gone.
