@@ -377,8 +377,9 @@ mod tests {
         e.set_head(e.buf().line_start(1));
         e.feed_text(":%s/foo/bar/g\r");
         assert_eq!(e.buf().text().to_string(), "bar one\nbar two\n");
-        assert_eq!(e.view().jumps.entries.len(), 1);
-        assert_eq!(e.buf().line_of(e.view().jumps.entries[0].offset), 1);
+        // the window's first position, and the line the substitution started on
+        assert_eq!(e.view().jumps.entries.len(), 2);
+        assert_eq!(e.buf().line_of(e.view().jumps.entries[1].offset), 1);
         let before = e.view().jumps.clone();
         e.feed_text(":%s/missing/nope/g\r");
         assert_eq!(e.view().jumps, before);
@@ -397,7 +398,7 @@ mod tests {
             .unwrap();
         e.accept_picker(strop_picker::Payload::Buffer(b), None);
         assert_eq!(e.current(), b);
-        assert_eq!(e.view().jumps.entries.len(), 1);
+        assert_eq!(e.view().jumps.entries.len(), 2);
         e.jump_back();
         assert_eq!((e.current(), e.head()), (source, 4));
 
@@ -659,7 +660,7 @@ mod tests {
         // insert two lines above the recorded position
         e.feed_text("ggOnew\nmore\u{1b}");
         // the entry rode the edit down: caret, anchor and viewport top
-        let record = e.view().jumps.entries[0].clone();
+        let record = e.view().jumps.entries[1].clone();
         assert_eq!(
             e.buf().line_of(record.offset),
             62,
