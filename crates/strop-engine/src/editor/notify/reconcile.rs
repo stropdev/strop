@@ -363,8 +363,11 @@ impl Editor {
             baseline: document_ref.buf().disk_stamp(),
             path,
         };
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let request = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -379,7 +382,10 @@ impl Editor {
         self.notify.reloading.insert(document, request);
         let local = self.filesystem.local().clone();
         let tx = self.io.tx.clone();
-        let handle = strop_core_io::worker::spawn(
+        let recorded = ticket.key.clone();
+        let job = crate::effect::EngineJob::worker(
+            "notify.reload",
+            &recorded,
             "fs-notify-reload",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
@@ -389,7 +395,7 @@ impl Editor {
             },
             move |cancel| reload_run(&local, &path, &cancel),
         );
-        self.scheduler.handles.insert(request, handle);
+        self.launch_engine_job(request, job);
     }
 
     /// Guarded publication (PUBLICATION): only a reload whose document,
@@ -399,11 +405,13 @@ impl Editor {
     /// in-flight reload never clears newer edits.
     pub(crate) fn notify_reload_done(&mut self, completion: Completion<ReloadKey, Option<Opened>>) {
         let request = completion.ticket.request;
+        if !self.end_engine_ticket(request, &completion.outcome) {
+            return;
+        }
         if self.notify.reloads.get(&request) != Some(&completion.ticket.key) {
             return;
         }
         self.notify.reloads.remove(&request);
-        self.scheduler.handles.remove(&request);
         let key = completion.ticket.key;
         self.notify.reloading.remove(&key.document);
         let reobserve = self.notify.reload_again.remove(&key.document);

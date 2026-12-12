@@ -373,7 +373,7 @@ impl Editor {
             || self.io.session.is_some()
             || !self.io.native.is_empty()
             || self.remote_work_pending()
-            || self.notify.pending()
+            || self.notify.reloading_any()
     }
 
     /// `strop -`: the current scratch buffer receives stdin. It reads as

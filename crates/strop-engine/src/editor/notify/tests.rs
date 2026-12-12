@@ -157,7 +157,7 @@ fn overflow_rescans_conservatively() {
     });
     editor.handle_notify();
     pump_until(&mut editor, |e| {
-        !e.notify.pending()
+        e.notify.reloads.is_empty()
             && e.doc(clean_doc).buf().text() == "clean-two\n"
             && e.doc(dirty_doc).external_change
     });
@@ -199,7 +199,7 @@ fn a_dead_generation_never_acts() {
     });
     editor.handle_notify();
     assert!(
-        !editor.notify.pending(),
+        editor.notify.reloads.is_empty(),
         "no reload was spawned for the stale generation"
     );
     assert_eq!(editor.buf().text(), "one\n", "stale events never act");
