@@ -28,11 +28,12 @@ pub(crate) fn handle(editor: &mut Editor, event: MouseEvent) {
         return;
     }
     super::trace::record_mouse(editor, event);
-    if editor.resolution.blocked()
+    if editor.analysis.resolution.blocked()
         || editor.completion.defers_input()
-        || !editor.resolution.queue.is_empty()
+        || !editor.analysis.resolution.queue.is_empty()
     {
         editor
+            .analysis
             .resolution
             .queue
             .push_back(super::resolution::DeferredInput::Mouse(event));
