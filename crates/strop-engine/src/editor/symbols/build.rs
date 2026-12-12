@@ -128,12 +128,7 @@ pub(super) fn start_outline(editor: &mut Editor, document: DocumentId, open: boo
         cancel,
     };
     let events = editor.analysis.tx.clone();
-    let worker = editor
-        .analysis
-        .symbols
-        .worker(&events)
-        .cloned()
-        .map_err(|error| error.to_string());
+    let worker = outline_worker(editor);
     let key = work.ticket.key.clone();
     let job = crate::effect::EngineJob::new("symbols.outline", &key, move |failure| {
         let ticket = work.ticket.clone();
@@ -286,13 +281,7 @@ pub(crate) fn server_reply(
         Ok(issued) => issued,
         Err(error) => return settle(editor, id, current, None, Some(error.message)),
     };
-    let events = editor.analysis.tx.clone();
-    let worker = editor
-        .analysis
-        .symbols
-        .worker(&events)
-        .cloned()
-        .map_err(|error| error.to_string());
+    let worker = outline_worker(editor);
     // The launch is synchronous: a start that failed leaves its reason here.
     let failed = Arc::new(parking_lot::Mutex::new(None::<String>));
     let reason = failed.clone();
@@ -416,5 +405,52 @@ pub(super) fn show(editor: &mut Editor, producer: Producer, symbols: SymbolList)
     editor.set_picker(glue);
     if producer == Producer::Outline {
         editor.message = "symbols from the syntax tree: no language server serves this file".into();
+    }
+}
+
+/// The outline thread, started on first use as a launched job: its ticket is
+/// the start, and ends once the thread is up or has failed to come up. A
+/// replay starts nothing (no job runs in one), so it has no thread to hand out.
+pub(super) fn outline_worker(editor: &mut Editor) -> Result<super::outline::Worker, String> {
+    if let Some(worker) = &editor.analysis.symbols.worker {
+        return Ok(worker.clone());
+    }
+    let Some(extract) = editor.analysis.symbols.extract.take() else {
+        return Err("the outline thread stopped".into());
+    };
+    let id = editor
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .map_err(|error| error.message)?
+        .id;
+    let events = editor.analysis.tx.clone();
+    let started = Arc::new(parking_lot::Mutex::new(
+        None::<Result<(super::outline::Worker, strop_core::worker::CancelHandle), String>>,
+    ));
+    let state = started.clone();
+    let job = crate::effect::EngineJob::new("symbols.start", &(), move |failure| {
+        *state.lock() = Some(match failure {
+            Some(failure) => Err(failure.message),
+            None => {
+                super::outline::Worker::start(events, extract).map_err(|failure| failure.message)
+            }
+        });
+    })
+    .key_only();
+    editor.launch_engine_job(id, job);
+    let started = started.lock().take();
+    let ended: Outcome<()> = match &started {
+        Some(Err(message)) => Outcome::failed(FailureKind::Protocol, message.clone()),
+        Some(Ok(_)) | None => Outcome::Success(()),
+    };
+    editor.end_engine_ticket(id, &ended);
+    match started {
+        Some(Ok((worker, handle))) => {
+            editor.analysis.symbols.worker = Some(worker.clone());
+            editor.analysis.symbols.actor = Some(handle);
+            Ok(worker)
+        }
+        Some(Err(message)) => Err(message),
+        None => Err("the outline thread did not start".into()),
     }
 }
