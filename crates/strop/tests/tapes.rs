@@ -337,6 +337,29 @@ fn a_tape_recorded_before_terminal_tickets_is_refused_with_the_version_message()
     );
 }
 
+/// A tape recorded before a picker close retired its model under a ticket (version 28) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_picker_retirement_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":28",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 28 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 28")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
 /// An id that shifted is the first difference: replay compares each request's arguments, and the
 /// request id is one of them, so a session whose ids moved cannot replay wrongly by accident.
 #[test]

@@ -50,7 +50,9 @@ use crate::editor::{Document, Editor, Pane};
 // Version 28: `terminal.start` and `terminal.stop` are scheduler tickets, not calls: a tape records
 // their requests and a `Completion::Terminal` outcome, and a session has its handle when its start
 // ticket ends (#532, #499).
-const SEMANTIC_VERSION: u32 = 28;
+// Version 29: closing a picker whose ranking actor is alive retires its model under a scheduler
+// ticket of its own, so every id a tape records after a close shifts (#499).
+const SEMANTIC_VERSION: u32 = 29;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
