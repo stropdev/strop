@@ -426,7 +426,7 @@ fn git_status_letters_map_to_their_statuses_and_back() {
 #[test]
 fn a_commit_header_splits_into_its_fields() {
     let summary =
-        parse_summary(b"abc123\0Ada Lovelace\01700000000\0the subject\0body line\nmore\n\n")
+        parse_summary(b"abc123\0Ada Lovelace\x001700000000\0the subject\0body line\nmore\n\n")
             .unwrap();
     assert_eq!(
         summary,
