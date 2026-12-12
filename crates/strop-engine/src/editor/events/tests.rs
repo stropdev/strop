@@ -393,3 +393,21 @@ fn dropping_the_last_sender_wakes_a_parked_owner() {
     assert!(started.elapsed() < std::time::Duration::from_secs(9));
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Disconnected)));
 }
+
+/// The ticket table is the pending work of every family that has moved onto
+/// the scheduler: an open ticket is pending, and its end is not.
+#[test]
+fn an_open_ticket_is_pending_work_and_its_end_is_not() {
+    use crate::effect::{Class, Scope};
+    use strop_core::worker::Outcome;
+    let mut editor = Editor::new(strop_core::Buffer::from_text(""));
+    assert!(!editor.async_pending());
+    let id = editor
+        .scheduler
+        .issue(Scope::Session, Class::Read)
+        .unwrap()
+        .id;
+    assert!(editor.async_pending());
+    editor.end_engine_ticket(id, &Outcome::<()>::Success(()));
+    assert!(!editor.async_pending());
+}
