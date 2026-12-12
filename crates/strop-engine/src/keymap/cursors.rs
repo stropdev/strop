@@ -5,7 +5,7 @@
 
 /// One row's answer to several cursors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Cursors {
+pub(crate) enum Cursors {
     /// Resolved and applied at every cursor as one batch and one undo step.
     Each,
     /// Acts at the primary only, for this reason; typed with several
@@ -17,7 +17,7 @@ pub enum Cursors {
 }
 
 /// The declaration for row `id`, or None for a row that has none.
-pub fn cursors(id: &str) -> Option<Cursors> {
+pub(crate) fn cursors(id: &str) -> Option<Cursors> {
     use Cursors::{Each, NoEdit, One};
     Some(match id {
         "operators"
