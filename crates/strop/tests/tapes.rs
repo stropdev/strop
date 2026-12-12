@@ -126,14 +126,29 @@ fn recording_a_script_twice_gives_the_same_tape_and_state() {
     for name in names("script") {
         let (first_tape, first_state) = record(&work, &name);
         let (second_tape, second_state) = record(&work, &name);
-        assert_eq!(
-            first_tape, second_tape,
-            "{name}.jsonl differs between two recordings"
-        );
-        assert_eq!(
-            first_state, second_state,
-            "{name}.out differs between two recordings"
-        );
+        assert_same(&name, "jsonl", &first_tape, &second_tape);
+        assert_same(&name, "out", &first_state, &second_state);
+    }
+}
+
+/// Panic naming the first line two recordings disagree on, not the whole tape.
+fn assert_same(name: &str, kind: &str, first: &str, second: &str) {
+    if first == second {
+        return;
+    }
+    let (mut left, mut right) = (first.lines(), second.lines());
+    for number in 1.. {
+        let (a, b) = (left.next(), right.next());
+        if a != b {
+            panic!(
+                "{name}.{kind} differs between two recordings at line {number}:\n  first:  {}\n  second: {}",
+                a.unwrap_or("<end>"),
+                b.unwrap_or("<end>")
+            );
+        }
+        if a.is_none() {
+            break;
+        }
     }
 }
 

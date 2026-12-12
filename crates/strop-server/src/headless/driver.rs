@@ -56,7 +56,6 @@ enum WaitTarget {
     Delay,
     Jobs,
     Analysis,
-    Completion,
     Picker,
     Input,
 }
@@ -66,7 +65,6 @@ impl WaitTarget {
             Self::Delay => true,
             Self::Jobs => editor.async_pending(),
             Self::Analysis => editor.analysis_owed(),
-            Self::Completion => editor.completion_owed(),
             Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution().pending(),
         }
@@ -105,13 +103,39 @@ impl Driver {
         let event = event.into();
         self.apply(Action::Event(event))?;
         self.drain()?;
-        // A completion request issued by this input is answered before the next one is
-        // issued: the number of requests that coalesce, and the publication counters that
-        // follow, then do not depend on worker timing (#846).
-        if self.session.editor().completion_owed() {
-            self.wait(jobs_budget(), WaitTarget::Completion, false)?;
+        self.quiesce()
+    }
+    /// Answer everything outstanding before the next step is issued. The draw that follows
+    /// may start more (an analysis of the new viewport), so draw until nothing is owed: the
+    /// number of requests that coalesce, the order the answers land in and the publication
+    /// counters that follow then do not depend on worker timing (#846, #863).
+    fn quiesce(&mut self) -> io::Result<()> {
+        loop {
+            self.wait(jobs_budget(), WaitTarget::Jobs, false)?;
+            self.await_completion_worker()?;
+            self.drain()?;
+            self.draw()?;
+            if !self.session.editor().async_pending()
+                && !self.session.editor().completion_worker_busy()
+            {
+                return Ok(());
+            }
         }
-        self.draw()
+    }
+    /// Wait for the completion worker to finish what it was woken for, applying nothing: every
+    /// event it sends is then in the queue, and the drain after this takes them together.
+    fn await_completion_worker(&mut self) -> io::Result<()> {
+        let deadline = Instant::now() + jobs_budget();
+        while self.session.editor().completion_worker_busy() {
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the completion worker did not settle",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
     }
     fn wait(&mut self, duration: Duration, target: WaitTarget, draw: bool) -> io::Result<()> {
         if target == WaitTarget::Delay {
@@ -203,15 +227,9 @@ pub fn run_script(
         seen: Seen::default(),
     };
     driver.apply(Action::Start { open })?;
-    // Start issues the git context; the first draw issues the analysis and the completion.
-    // Settling each before the next starts, and drawing once between, means no recording
-    // depends on which of them finishes first (#863).
-    driver.wait(jobs_budget(), WaitTarget::Jobs, false)?;
-    driver.draw()?;
-    for target in [WaitTarget::Analysis, WaitTarget::Completion] {
-        driver.wait(jobs_budget(), target, false)?;
-    }
-    driver.draw()?;
+    // Start issues the git context and the first draw the analysis; settling both, in
+    // order, means no recording depends on which finishes first (#863).
+    driver.quiesce()?;
     for line in steps {
         let (kind, arguments) = directives::parse(line)?;
         if driver.seen.quit && kind != DirectiveKind::Settle {
