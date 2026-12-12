@@ -427,7 +427,7 @@ impl Editor {
                 "query":query.label(),
             })
         });
-        let sources = HostSources::discover(self.io.host_env.home.as_deref());
+        let sources = HostSources::discover(self.host_home().as_deref());
         let history = self.remote_history();
         let client = self.remote_client();
         let local = self.filesystem.local().clone();

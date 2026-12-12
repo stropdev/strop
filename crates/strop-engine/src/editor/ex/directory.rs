@@ -15,7 +15,7 @@ use crate::editor::{DocumentSource, Editor};
 /// is home). The directory is resolved on a worker; the root changes
 /// when the answer lands.
 pub(crate) fn ex_cd(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
-    let home = || editor.io.host_env.home.clone();
+    let home = || editor.host_home();
     let target = match call.arg {
         "" | "~" => home(),
         "-" => editor.cmdline.ex.previous_directory.clone(),
