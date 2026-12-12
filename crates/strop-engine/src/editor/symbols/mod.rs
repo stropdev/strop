@@ -48,6 +48,8 @@ pub(crate) struct SymbolState {
     pub(crate) workspace_generation: u64,
     pub(crate) jump: Option<jump::WorkspaceJump>,
     worker: Option<outline::Worker>,
+    /// The thread's handle, held while it runs.
+    actor: Option<strop_core::worker::CancelHandle>,
     /// The outline build's cancel flag, while one is in flight.
     cancel: Option<Arc<AtomicBool>>,
     /// The document, revision and source `warm` last decided for. An equal
@@ -78,6 +80,7 @@ impl SymbolState {
             workspace_generation: 0,
             jump: None,
             worker: None,
+            actor: None,
             cancel: None,
             settled: None,
             extract: Some(extract),
@@ -145,22 +148,6 @@ impl SymbolState {
         self.cancel_outline();
         self.store.abandon();
         self.worker = None;
-    }
-
-    fn worker(
-        &mut self,
-        events: &crate::editor::analysis::AnalysisTx,
-    ) -> std::io::Result<&outline::Worker> {
-        if self.worker.is_none() {
-            let extract = self
-                .extract
-                .take()
-                .ok_or_else(|| std::io::Error::other("the outline thread stopped"))?;
-            self.worker = Some(outline::Worker::start(events.clone(), extract)?);
-        }
-        self.worker
-            .as_ref()
-            .ok_or_else(|| std::io::Error::other("the outline thread stopped"))
     }
 }
 
