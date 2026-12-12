@@ -1,5 +1,6 @@
 //! One bounded retained Search investigation, independent of its visible card.
 use super::*;
+use strop_core::worker::Outcome;
 use strop_workspace::{Filesystem, ResourceLocation};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -310,34 +311,44 @@ impl Editor {
     }
 
     pub(super) fn retire_picker_model(&mut self, picker: Picker) {
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
-        let id = PickerId(request);
+        let id = PickerId(issued.id);
         self.picker_ranking.retiring.insert(id);
-        match self.tape.request("picker.reclaim", &id) {
-            Ok(false) => return,
-            Err(error) => {
-                self.picker_ranking.retiring.remove(&id);
-                self.message = format!("search retirement failed: {error}");
-                return;
-            }
-            Ok(true) => {}
-        }
-        match self.scheduler.rank_start(id) {
-            Ok(()) => {
-                if let Err(error) = self.scheduler.port().rank_retire(id, picker) {
-                    self.message = format!("search retirement failed: {error}");
-                }
-            }
-            Err(error) => {
-                self.picker_ranking.retiring.remove(&id);
-                self.message = format!("search retirement failed: {error}");
-            }
+        let start = self.scheduler.rank_starter();
+        let port = self.scheduler.port().clone();
+        let sent = std::sync::Arc::new(parking_lot::Mutex::new(None::<String>));
+        let state = sent.clone();
+        let job = crate::effect::EngineJob::new("picker.reclaim", &id, move |failure| {
+            let error = match failure {
+                Some(failure) => Some(failure.message),
+                None => start(id)
+                    .and_then(|()| port.rank_retire(id, picker))
+                    .err()
+                    .map(|error| error.to_string()),
+            };
+            *state.lock() = error;
+        })
+        .key_only();
+        self.launch_engine_job(issued.id, job);
+        // A replay starts nothing and leaves the ticket for the recorded
+        // `Stopped`; a launch that failed ends it here.
+        let error = sent.lock().take();
+        if let Some(error) = error {
+            self.picker_ranking.retiring.remove(&id);
+            self.message = format!("search retirement failed: {error}");
+            self.end_engine_ticket(
+                issued.id,
+                &Outcome::<()>::failed(strop_core::worker::FailureKind::Protocol, error),
+            );
         }
     }
 

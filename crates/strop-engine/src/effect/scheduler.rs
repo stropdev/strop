@@ -114,16 +114,22 @@ impl<X: Send + 'static> Scheduler<X> {
         self.table.issue(&mut self.ids, scope, class)
     }
 
-    /// Start the ranking actor of `picker`; its updates ride the one channel.
-    pub(crate) fn rank_start(&self, picker: super::PickerId) -> std::io::Result<()> {
+    /// How to start the ranking actor of a picker: its updates ride the one
+    /// channel. Owned, so a job's start can carry it.
+    pub(crate) fn rank_starter(
+        &self,
+    ) -> impl FnOnce(super::PickerId) -> std::io::Result<()> + Send + 'static {
         let tx = self.tx.clone();
-        self.port.rank_start(
-            picker,
-            Box::new(move |update| {
-                tx.send(Delivery::Rank(super::RankEvent { picker, update }))
-                    .is_ok()
-            }),
-        )
+        let port = self.port.clone();
+        move |picker| {
+            port.rank_start(
+                picker,
+                Box::new(move |update| {
+                    tx.send(Delivery::Rank(super::RankEvent { picker, update }))
+                        .is_ok()
+                }),
+            )
+        }
     }
 
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
