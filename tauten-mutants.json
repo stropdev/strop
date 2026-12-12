@@ -751,6 +751,7 @@
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/convert.rs", "function": "diag_from_lsp", "mutation": "delete match arm async_lsp::lsp_types::DiagnosticSeverity::WARNING in diag_from_lsp", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/convert.rs", "function": "hover_text", "mutation": "replace hover_text -> String with \"xyzzy\".into()", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/convert.rs", "function": "hover_text", "mutation": "replace hover_text -> String with String::new()", "count": 1, "kind": "debt"},
+ {"crate": "strop-lsp", "file": "crates/strop-lsp/src/frozen_line.rs", "function": "to_server_col_slice", "mutation": "replace && with || in to_server_col_slice", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/languages.rs", "function": "Languages::load_opened", "mutation": "replace Languages::load_opened -> Self with Default::default()", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/languages.rs", "function": "Languages::merge", "mutation": "replace || with && in Languages::merge", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/languages.rs", "function": "read_layer", "mutation": "replace == with != in read_layer", "count": 1, "kind": "debt"},
