@@ -512,7 +512,7 @@ mod tests {
                 "attach-test-token",
                 |_| {},
                 move |token| {
-                    let _ = tokens.send(token);
+                    strop_core::shutdown::send_or_shutdown(&tokens, token);
                     strop_core::worker::Outcome::Success(())
                 },
             );

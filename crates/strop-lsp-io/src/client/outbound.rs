@@ -210,7 +210,7 @@ impl Outbound {
             drop(state);
             if let Some(submission) = submission {
                 // a closed receiver means the submitter stopped waiting for its id
-                let _ = submission.identity.send(id);
+                strop_core::shutdown::send_once_or_shutdown(|id| submission.identity.send(id), id);
             }
             return Ok(None);
         }
