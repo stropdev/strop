@@ -286,12 +286,14 @@ impl Editor {
     /// Whether anything is outstanding: an open ticket (every family that
     /// has moved onto the scheduler: io, directory, filesystem, recovery,
     /// clipboard, git, shell, remote completion, language-server requests and
-    /// attach, workspace symbols, the picker's ranking passes), or one of the
+    /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
     /// families that still keeps its own state until its pull request lands:
     /// terminals, analysis, completion, resolution, the watcher, remote
-    /// work, a retiring picker model, a streaming picker, and a language
-    /// server still starting.
+    /// work, a streaming picker, and a language server still starting.
     pub fn async_pending(&self) -> bool {
+        assert!(
+            !self.terminals.pending() || self.scheduler.table.pending(),
+        );
         self.scheduler.table.pending()
             || self.remote_work_pending()
             || self.notify.pending()
@@ -300,7 +302,6 @@ impl Editor {
                 .picker
                 .as_ref()
                 .is_some_and(|glue| glue.picker.streaming)
-            || !self.picker_ranking.retiring.is_empty()
             || self.analysis.pending()
             || self.completion.pending()
             || self.resolution.pending()

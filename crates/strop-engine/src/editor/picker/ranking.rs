@@ -1,8 +1,8 @@
 //! Correlated picker ranking: native CPU actors publish through the same Event
 //! and replay boundary as every other service. No scoring occurs on an input key.
 use super::{Editor, PickerId};
-use std::collections::HashSet;
-use strop_core::worker::{Outcome, Ticket};
+use std::collections::HashMap;
+use strop_core::worker::{Outcome, Ticket, WorkerId};
 use strop_picker::RankingEvent;
 
 pub use crate::effect::{RankEvent as Event, RankKey as Key};
@@ -12,7 +12,8 @@ pub use crate::effect::{RankEvent as Event, RankKey as Key};
 /// which files this project's user keeps reaching for (0093 §3.4, §3.7).
 #[derive(Default)]
 pub(crate) struct State {
-    pub retiring: HashSet<PickerId>,
+    /// A model being reclaimed, by the ticket that holds it open.
+    pub retiring: HashMap<PickerId, WorkerId>,
     pub modes: strop_picker::query::SearchModes,
     pub recent: super::RecentFiles,
 }
@@ -152,11 +153,9 @@ impl Editor {
             }
         }
         if matches!(&event.update, RankingEvent::Stopped) {
-            self.picker_ranking.retiring.remove(&event.picker);
-            // A reclaim's ticket is the model's own identity, open from the
-            // retire to this stop; a picker's has long ended.
-            if self.scheduler.table.is_open(event.picker.0) {
-                self.end_engine_ticket(event.picker.0, &Outcome::Success(()));
+            // A retirement's ticket is open from the retire to this stop.
+            if let Some(ticket) = self.picker_ranking.retiring.remove(&event.picker) {
+                self.end_engine_ticket(ticket, &Outcome::Success(()));
             }
         }
         let Some(glue) = self.picker.as_mut().filter(|glue| glue.id == event.picker) else {

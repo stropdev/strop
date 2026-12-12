@@ -273,12 +273,11 @@ impl Editor {
         glue.revoke(&mut self.scheduler, CancelReason::OwnerClosed);
         self.revoke_remote_chooser(glue.id);
         self.revoke_picker_previews(glue.id);
-        if glue.rank_alive {
-            self.picker_ranking.retiring.insert(glue.id);
-        }
         if glue.picker.kind == Kind::Search {
             self.scheduler.port().rank_drop(glue.id);
             self.retain_search(glue);
+        } else if glue.rank_alive {
+            self.retire_model(Some(glue.id), glue.picker);
         } else if let Err(error) = self.scheduler.port().rank_retire(glue.id, glue.picker) {
             self.message = format!("picker cleanup failed: {error}");
         }
