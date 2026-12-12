@@ -1,0 +1,164 @@
+use super::*;
+use strop_core::frontend_input::{
+    Input, KeyCode, KeyEvent, KeyKind, MediaKey, ModifierKey, Modifiers,
+};
+
+fn terminal() -> Vt {
+    Vt::new(
+        SessionId::new(1),
+        Geometry {
+            columns: 20,
+            rows: 4,
+            revision: 1,
+        },
+        None,
+    )
+    .unwrap()
+}
+
+fn send(event: KeyEvent) -> Result<Vec<u8>, String> {
+    terminal()
+        .input(&Input::Key(event))
+        .map(|emission| emission.reply)
+        .map_err(|error| error.to_string())
+}
+
+fn with(code: KeyCode, modifiers: Modifiers) -> KeyEvent {
+    KeyEvent {
+        modifiers,
+        ..KeyEvent::press(code)
+    }
+}
+
+fn ok(event: KeyEvent) -> Vec<u8> {
+    send(event).unwrap()
+}
+
+#[test]
+fn plain_keys_encode_as_a_terminal_expects() {
+    for (code, bytes) in [
+        (KeyCode::Char('a'), &b"a"[..]),
+        (KeyCode::Enter, b"\r"),
+        (KeyCode::Tab, b"\t"),
+        (KeyCode::Escape, b"\x1b"),
+        (KeyCode::Backspace, b"\x7f"),
+        (KeyCode::Up, b"\x1b[A"),
+        (KeyCode::Home, b"\x1b[H"),
+        (KeyCode::PageUp, b"\x1b[5~"),
+        (KeyCode::Delete, b"\x1b[3~"),
+        (KeyCode::BackTab, b"\x1b[Z"),
+        (KeyCode::Function(1), b"\x1bOP"),
+        (KeyCode::Function(12), b"\x1b[24~"),
+        (KeyCode::Function(25), b"\x1b[46~"),
+    ] {
+        assert_eq!(ok(KeyEvent::press(code)), bytes, "{code:?}");
+    }
+}
+
+#[test]
+fn modifiers_change_the_encoding() {
+    let none = Modifiers::default();
+    let ctrl = Modifiers {
+        control: true,
+        ..none
+    };
+    let alt = Modifiers { alt: true, ..none };
+    assert_eq!(ok(with(KeyCode::Char('c'), ctrl)), b"\x03");
+    assert_eq!(ok(with(KeyCode::Char('x'), alt)), b"\x1bx");
+}
+
+#[test]
+fn nul_is_control_space() {
+    assert_eq!(ok(KeyEvent::press(KeyCode::Null)), b"\0");
+    assert_eq!(ok(KeyEvent::press(KeyCode::Char('\0'))), b"\0");
+}
+
+#[test]
+fn unrepresentable_keys_are_unavailable_not_silent() {
+    for event in [
+        KeyEvent::press(KeyCode::Function(0)),
+        KeyEvent::press(KeyCode::Function(26)),
+        with(
+            KeyCode::Char('a'),
+            Modifiers {
+                hyper: true,
+                ..Modifiers::default()
+            },
+        ),
+        with(
+            KeyCode::Char('a'),
+            Modifiers {
+                meta: true,
+                ..Modifiers::default()
+            },
+        ),
+        KeyEvent::press(KeyCode::Media(MediaKey::Play)),
+        KeyEvent::press(KeyCode::Modifier(ModifierKey::LeftHyper)),
+    ] {
+        let error = send(event).unwrap_err();
+        assert!(error.contains("unavailable"), "{event:?}: {error}");
+    }
+}
+
+#[test]
+fn releases_and_bare_modifiers_send_nothing_in_legacy_mode() {
+    assert_eq!(
+        ok(KeyEvent {
+            kind: KeyKind::Release,
+            ..KeyEvent::press(KeyCode::Char('a'))
+        }),
+        b""
+    );
+    assert_eq!(
+        ok(KeyEvent::press(KeyCode::Modifier(ModifierKey::LeftShift))),
+        b""
+    );
+}
+
+#[test]
+fn every_named_media_and_modifier_key_has_a_native_name() {
+    use super::input::{media_name, modifier_name};
+    for (key, name) in [
+        (MediaKey::PlayPause, "MediaPlayPause"),
+        (MediaKey::Stop, "MediaStop"),
+        (MediaKey::TrackNext, "MediaTrackNext"),
+        (MediaKey::TrackPrevious, "MediaTrackPrevious"),
+        (MediaKey::LowerVolume, "LowerVolume"),
+        (MediaKey::RaiseVolume, "RaiseVolume"),
+        (MediaKey::MuteVolume, "MuteVolume"),
+    ] {
+        assert_eq!(media_name(key).unwrap().to_str().unwrap(), name);
+    }
+    for key in [
+        MediaKey::Play,
+        MediaKey::Pause,
+        MediaKey::Reverse,
+        MediaKey::FastForward,
+        MediaKey::Rewind,
+        MediaKey::Record,
+    ] {
+        assert!(media_name(key).is_err(), "{key:?}");
+    }
+    for (key, name) in [
+        (ModifierKey::LeftShift, "LeftShift"),
+        (ModifierKey::RightShift, "RightShift"),
+        (ModifierKey::LeftControl, "LeftControl"),
+        (ModifierKey::RightControl, "RightControl"),
+        (ModifierKey::LeftAlt, "LeftAlt"),
+        (ModifierKey::RightAlt, "RightAlt"),
+        (ModifierKey::LeftSuper, "LeftSuper"),
+        (ModifierKey::RightSuper, "RightSuper"),
+    ] {
+        assert_eq!(modifier_name(key).unwrap().to_str().unwrap(), name);
+    }
+    for key in [
+        ModifierKey::LeftHyper,
+        ModifierKey::LeftMeta,
+        ModifierKey::RightHyper,
+        ModifierKey::RightMeta,
+        ModifierKey::IsoLevel3Shift,
+        ModifierKey::IsoLevel5Shift,
+    ] {
+        assert!(modifier_name(key).is_err(), "{key:?}");
+    }
+}
