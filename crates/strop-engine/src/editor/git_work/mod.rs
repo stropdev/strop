@@ -61,6 +61,8 @@ struct Pending {
 /// branch flows.
 #[derive(Default)]
 pub(crate) struct GitWork {
+    /// What the log pager paces itself by (`Editor::set_clock`).
+    pub(crate) clock: strop_core::clock::Handle,
     /// Mutations waiting their turn — index and working-tree writes are
     /// strictly FIFO, never concurrent.
     pub(crate) mutations: VecDeque<GitMutation>,

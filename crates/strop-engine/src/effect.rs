@@ -9,7 +9,6 @@
 //! an [`Ended`] on the event channel.
 //! Each further family adds its variant and moves its launch site here.
 mod admission;
-mod clock;
 mod engine;
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
@@ -22,7 +21,6 @@ mod tests;
 mod watchdog;
 
 pub use admission::{Admission, Slot};
-pub use clock::{Clock, StepClock};
 pub use engine::EngineJob;
 pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};

@@ -309,7 +309,7 @@ impl Editor {
             .collect();
         let publication = Publication::Capture {
             cohort: self.recovery.cohort,
-            captured_ms: self.recovery_now_ms(),
+            captured_ms: self.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         };
@@ -404,18 +404,10 @@ impl Editor {
         self.recovery.captured = captured;
         Publication::Capture {
             cohort,
-            captured_ms: self.recovery_now_ms(),
+            captured_ms: self.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         }
-    }
-
-    /// The checkpoint stamp: the current action's tick, so a replay stamps
-    /// what the recording stamped.
-    fn recovery_now_ms(&self) -> u64 {
-        u64::try_from(self.tape.now().unix_seconds)
-            .unwrap_or(0)
-            .saturating_mul(1000)
     }
 
     /// The local workspace's binding epoch: registry incarnation, so a

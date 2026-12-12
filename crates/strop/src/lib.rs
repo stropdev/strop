@@ -269,7 +269,7 @@ impl SystemClock {
     }
 }
 
-impl strop_engine::effect::Clock for SystemClock {
+impl strop_core::clock::Clock for SystemClock {
     fn monotonic(&self) -> std::time::Duration {
         self.0.elapsed()
     }

@@ -63,6 +63,15 @@ pub struct Tick {
     pub unix_seconds: i64,
 }
 
+impl Tick {
+    /// Wall-clock milliseconds, at second resolution; before 1970 is 0.
+    pub fn unix_ms(&self) -> u64 {
+        u64::try_from(self.unix_seconds)
+            .unwrap_or(0)
+            .saturating_mul(1000)
+    }
+}
+
 enum Mode {
     Live,
     Replay(VecDeque<Node>),

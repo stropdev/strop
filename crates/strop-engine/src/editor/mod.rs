@@ -304,9 +304,8 @@ impl Editor {
         Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
-    /// Install the clock worker closures pace themselves by.
-    pub fn set_clock(&mut self, clock: std::sync::Arc<dyn crate::effect::Clock>) {
-        self.git_tx.set_clock(clock);
+    pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
+        self.git_work.clock.set(clock);
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.

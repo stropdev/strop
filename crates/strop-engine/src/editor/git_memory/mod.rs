@@ -332,29 +332,13 @@ impl Editor {
 
 /// The git jobs' way onto the scheduler's channel.
 #[derive(Clone)]
-pub(crate) struct GitTx(
-    crate::effect::EngineSender<crate::editor::events::EngineEvent>,
-    /// What the log pager paces itself by; the presentation installs the real
-    /// one (`Editor::set_clock`).
-    std::sync::Arc<dyn crate::effect::Clock>,
-);
+pub(crate) struct GitTx(crate::effect::EngineSender<crate::editor::events::EngineEvent>);
 
 impl GitTx {
     pub(crate) fn new(
         events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
     ) -> Self {
-        Self(
-            events,
-            std::sync::Arc::new(crate::effect::StepClock::default()),
-        )
-    }
-
-    pub(crate) fn set_clock(&mut self, clock: std::sync::Arc<dyn crate::effect::Clock>) {
-        self.1 = clock;
-    }
-
-    pub(crate) fn clock(&self) -> std::sync::Arc<dyn crate::effect::Clock> {
-        self.1.clone()
+        Self(events)
     }
 
     pub(crate) fn deliver(&self, job: GitJob) -> bool {
