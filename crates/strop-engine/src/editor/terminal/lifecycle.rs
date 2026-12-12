@@ -27,10 +27,11 @@ impl Editor {
         theme: strop_core::theme::ThemeId,
     ) -> Result<(), String> {
         let tape = self.tape.clone();
+        let calls: &dyn crate::effect::Calls = &*tape;
         for entry in self.terminals.entries.values_mut() {
             entry.theme = theme;
         }
-        match tape.call("terminal.theme", &theme.name(), || {
+        match calls.call("terminal.theme", &theme.name(), || {
             let mut result = Ok(());
             for entry in self.terminals.entries.values() {
                 if !matches!(entry.phase, Phase::Starting | Phase::Running) {
@@ -93,7 +94,7 @@ impl Editor {
         }
         let keyboard = self.terminals.keyboard;
         if !self.terminals.capture {
-            if let Err(error) = self.tape.omit_content("terminal") {
+            if let Err(error) = self.calls().omit_content("terminal") {
                 self.message = error.to_string();
                 return;
             }
@@ -244,9 +245,10 @@ impl Editor {
             return;
         }
         let tape = self.tape.clone();
+        let calls: &dyn crate::effect::Calls = &*tape;
         let count = queued.len();
         let result: Result<(), String> =
-            match tape.call("terminal.input.flush", &(session, count), || {
+            match calls.call("terminal.input.flush", &(session, count), || {
                 let service = self
                     .terminals
                     .entries
@@ -350,7 +352,8 @@ impl Editor {
             return;
         }
         let tape = self.tape.clone();
-        let result = tape.call("terminal.update", &session, || {
+        let calls: &dyn crate::effect::Calls = &*tape;
+        let result = calls.call("terminal.update", &session, || {
             self.terminals
                 .entries
                 .get(&session)
@@ -561,8 +564,9 @@ impl Editor {
             revision,
         };
         let tape = self.tape.clone();
+        let calls: &dyn crate::effect::Calls = &*tape;
         let result: Result<bool, String> =
-            match tape.call("terminal.resize", &(session, geometry), || {
+            match calls.call("terminal.resize", &(session, geometry), || {
                 let service = entry
                     .service
                     .as_ref()

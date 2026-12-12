@@ -16,9 +16,10 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::mem::{size_of, size_of_val};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use strop_core::symbol_kind::SymbolKind;
+use strop_picker::DiskShard;
 use strop_syntax::languages;
 use strop_syntax::symbols::{DeclExtractor, Declaration, DeclarationSchema};
 
@@ -34,29 +35,6 @@ const LIMITS: Limits = Limits {
     file_bytes: 2 * 1024 * 1024,
     total_bytes: 64 * 1024 * 1024,
 };
-
-/// Immutable syntax evidence, not a document revision or semantic binding.
-/// Compare the actual source and schema before adopting for another request.
-pub struct DiskShard {
-    source: Box<[u8]>,
-    schema: DeclarationSchema,
-    declarations: Box<[Declaration]>,
-    allocation: usize,
-}
-
-impl DiskShard {
-    pub fn source(&self) -> &[u8] {
-        &self.source
-    }
-
-    pub fn schema(&self) -> DeclarationSchema {
-        self.schema
-    }
-
-    pub fn declarations(&self) -> &[Declaration] {
-        &self.declarations
-    }
-}
 
 #[derive(Clone)]
 enum FileSymbols {
@@ -76,7 +54,7 @@ impl FileSymbols {
         // Two reference counts in each Arc allocation.
         2 * size_of::<usize>()
             + match self {
-                Self::Disk(shard) => shard.allocation,
+                Self::Disk(shard) => shard.allocation(),
                 Self::Buffer(rows) => declaration_bytes(rows),
             }
     }
@@ -110,7 +88,7 @@ pub(crate) struct ScanStats {
 
 /// The per-search symbol evidence for `kind:` atoms.
 #[derive(Clone)]
-pub struct SymbolIndex {
+pub(crate) struct SymbolIndex {
     files: HashMap<Arc<Path>, FileSymbols>,
     eligible: usize,
     interrupted: bool,
@@ -121,7 +99,12 @@ pub struct SymbolIndex {
 impl SymbolIndex {
     /// Extract declarations from the selection's eligible files. Paths
     /// are workspace-relative, matching admission's path vocabulary.
-    pub fn build(cwd: &Path, paths: &[PathBuf], cancelled: &dyn Fn() -> bool) -> Self {
+    #[cfg(test)]
+    pub(crate) fn build(
+        cwd: &Path,
+        paths: &[std::path::PathBuf],
+        cancelled: &dyn Fn() -> bool,
+    ) -> Self {
         Self::refresh(None, cwd, paths, &[], cancelled).0
     }
 
@@ -195,7 +178,7 @@ impl SymbolIndex {
                 if let Some((key, FileSymbols::Disk(shard))) =
                     prior.and_then(|prior| prior.files.get_key_value(path.as_path()))
                 {
-                    if shard.schema == DeclarationSchema::ByteRangesV2(language)
+                    if shard.schema() == DeclarationSchema::ByteRangesV2(language)
                         && shard.source() == scratch.as_slice()
                     {
                         index.insert(Arc::clone(key), FileSymbols::Disk(Arc::clone(shard)));
@@ -213,12 +196,12 @@ impl SymbolIndex {
             };
             let allocation =
                 size_of::<DiskShard>() + scratch.len() + declaration_bytes(&declarations);
-            let shard = DiskShard {
-                source: std::mem::take(&mut scratch).into_boxed_slice(),
-                schema: extractor.schema(),
-                declarations: declarations.into_boxed_slice(),
+            let shard = DiskShard::new(
+                std::mem::take(&mut scratch).into_boxed_slice(),
+                extractor.schema(),
+                declarations.into_boxed_slice(),
                 allocation,
-            };
+            );
             index.insert(
                 Arc::from(path.as_path()),
                 FileSymbols::Disk(Arc::new(shard)),
@@ -243,7 +226,7 @@ impl SymbolIndex {
 
     /// Look up a candidate by native path in this inventory's root. Callers
     /// may hold a single immutable shard without pinning the whole inventory.
-    pub fn disk_shard(&self, relative: &Path) -> Option<&Arc<DiskShard>> {
+    pub(crate) fn disk_shard(&self, relative: &Path) -> Option<&Arc<DiskShard>> {
         match self.files.get(relative)? {
             FileSymbols::Disk(shard) => Some(shard),
             FileSymbols::Buffer(_) => None,
@@ -285,23 +268,6 @@ impl SymbolIndex {
         }
     }
 
-    /// Decide whether `line` (1-based) lies inside a declaration of one
-    /// of `kinds`. `None` is Unknown: no entry, incomplete extraction,
-    /// or a surface without line numbers.
-    pub(crate) fn kind_decides(
-        &self,
-        relative: impl AsRef<Path>,
-        line: Option<usize>,
-        kinds: &[SymbolKind],
-    ) -> Option<bool> {
-        let entry = self.files.get(relative.as_ref())?;
-        let line = line?;
-        Some(entry.declarations().iter().any(|declaration| {
-            let (first, last) = declaration.lines();
-            kinds.contains(&declaration.kind) && first <= line && line <= last
-        }))
-    }
-
     /// Honest coverage (0063 §2): some eligible file contributed no
     /// evidence — bounds, unreadable, or a failed parse. True means
     /// the list is knowingly incomplete, never silently empty.
@@ -311,16 +277,40 @@ impl SymbolIndex {
 
     /// Iterate every complete entry, path first: `(relative path,
     /// declarations)`. Incomplete entries are absent — no evidence.
-    pub fn iter(&self) -> impl Iterator<Item = (&Path, &[Declaration])> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&Path, &[Declaration])> {
         self.files
             .iter()
             .map(|(path, entry)| (path.as_ref(), entry.declarations()))
     }
 }
 
+impl strop_picker::SymbolEvidence for SymbolIndex {
+    /// Decide whether `line` (1-based) lies inside a declaration of one
+    /// of `kinds`. `None` is Unknown: no entry, incomplete extraction,
+    /// or a surface without line numbers.
+    fn kind_decides(
+        &self,
+        relative: &Path,
+        line: Option<usize>,
+        kinds: &[SymbolKind],
+    ) -> Option<bool> {
+        let entry = self.files.get(relative)?;
+        let line = line?;
+        Some(entry.declarations().iter().any(|declaration| {
+            let (first, last) = declaration.lines();
+            kinds.contains(&declaration.kind) && first <= line && line <= last
+        }))
+    }
+    fn disk_shard(&self, relative: &Path) -> Option<&Arc<DiskShard>> {
+        SymbolIndex::disk_shard(self, relative)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+    use strop_picker::SymbolEvidence;
 
     fn write(root: &Path, relative: &str, text: &str) {
         let path = root.join(relative);
@@ -345,24 +335,33 @@ mod tests {
         let function = &[SymbolKind::Function, SymbolKind::Method];
         // Inside the fn body: Yes; struct line: No (complete evidence).
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(2), function),
+            index.kind_decides(Path::new("src/lib.rs"), Some(2), function),
             Some(true)
         );
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(4), function),
+            index.kind_decides(Path::new("src/lib.rs"), Some(4), function),
             Some(false)
         );
         // Struct kind on the struct line: Yes.
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(4), &[SymbolKind::Struct]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(4), &[SymbolKind::Struct]),
             Some(true)
         );
         // Unsupported language: absent → Unknown.
-        assert_eq!(index.kind_decides("src/plain.txt", Some(1), function), None);
+        assert_eq!(
+            index.kind_decides(Path::new("src/plain.txt"), Some(1), function),
+            None
+        );
         // Never indexed: Unknown.
-        assert_eq!(index.kind_decides("src/other.rs", Some(1), function), None);
+        assert_eq!(
+            index.kind_decides(Path::new("src/other.rs"), Some(1), function),
+            None
+        );
         // No line number (line-less surface): Unknown.
-        assert_eq!(index.kind_decides("src/lib.rs", None, function), None);
+        assert_eq!(
+            index.kind_decides(Path::new("src/lib.rs"), None, function),
+            None
+        );
     }
 
     #[test]
@@ -376,9 +375,12 @@ mod tests {
         let paths = vec![std::path::PathBuf::from("src/lib.rs")];
         let index = SymbolIndex::build(dir.path(), &paths, &|| false);
         let kinds = &[SymbolKind::Impl];
-        assert_eq!(index.kind_decides("src/lib.rs", Some(3), kinds), Some(true));
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(5), kinds),
+            index.kind_decides(Path::new("src/lib.rs"), Some(3), kinds),
+            Some(true)
+        );
+        assert_eq!(
+            index.kind_decides(Path::new("src/lib.rs"), Some(5), kinds),
             Some(false)
         );
     }
@@ -403,11 +405,11 @@ mod tests {
         );
         let function = &[SymbolKind::Function, SymbolKind::Method];
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(2), function),
+            index.kind_decides(Path::new("src/lib.rs"), Some(2), function),
             Some(true)
         );
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(4), function),
+            index.kind_decides(Path::new("src/lib.rs"), Some(4), function),
             Some(false),
             "the dirty text is authoritative: past its end is complete evidence of no span"
         );
@@ -422,7 +424,7 @@ mod tests {
         let index = SymbolIndex::build(dir.path(), &paths, &|| false);
         assert!(index.coverage_gap());
         assert_eq!(
-            index.kind_decides("big.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("big.rs"), Some(1), &[SymbolKind::Function]),
             None,
             "a source past the per-file bound stays Unknown"
         );
@@ -436,7 +438,7 @@ mod tests {
         let index = SymbolIndex::build(dir.path(), &paths, &|| true);
         assert!(index.coverage_gap());
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             None
         );
     }

@@ -1,8 +1,8 @@
 //! Grep hit rows and the rg JSON adapter for remote search.
-use crate::query::{ContentPlan, Evidence, RowFacts};
-use crate::{Item, Payload};
 use base64::Engine;
 use std::path::{Component, PathBuf};
+use strop_picker::query::{ContentPlan, Evidence, RowFacts};
+use strop_picker::{Item, Payload};
 use strop_workspace::ResourceLocation;
 pub(super) const RECORD_LIMIT: usize = 1024 * 1024;
 const MATCH_LIMIT: usize = 4096;
@@ -148,8 +148,8 @@ pub(super) fn append_matches(
             },
             facts: Default::default(),
         };
-        expanded = expanded.saturating_add(super::flow::row_bytes(&item));
-        if expanded > super::flow::BACKLOG_BYTES {
+        expanded = expanded.saturating_add(strop_picker::row_bytes(&item));
+        if expanded > strop_picker::BACKLOG_BYTES {
             return Err(format!(
                 "{display}:{line_no}: source line exceeds 4 MiB of result rows"
             ));
@@ -163,7 +163,7 @@ pub(super) fn append_matches(
 mod tests {
     use super::*;
     fn plan(query: &str) -> ContentPlan {
-        ContentPlan::compile(&crate::query::parse_search(query))
+        ContentPlan::compile(&crate::testing::parse_search(query))
             .unwrap()
             .unwrap()
     }
@@ -191,7 +191,7 @@ mod tests {
             "fn wrap() {\n    let parser = 1;\n}\nlet bare = 2;\n",
         )
         .unwrap();
-        let index = crate::source::symbols::SymbolIndex::build(
+        let index = crate::symbols::SymbolIndex::build(
             directory.path(),
             &[std::path::PathBuf::from("src/lib.rs")],
             &|| false,

@@ -292,7 +292,7 @@ fn state_root() -> Option<std::path::PathBuf> {
 pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let mut editor = editor::Editor::new_in(buffer, cwd);
-    editor.set_picker_io(std::sync::Arc::new(strop_picker::io::LocalPickerIo));
+    editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
     editor.set_clock(std::sync::Arc::new(SystemClock::start()));
     editor.set_host_env(strop_engine::effect::HostEnv {
         home: std::env::var_os("HOME").map(std::path::PathBuf::from),

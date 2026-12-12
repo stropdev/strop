@@ -199,7 +199,7 @@ impl Editor {
             Some(own) if own == language => super::lang_id(&doc.path).to_string(),
             _ => language.clone(),
         };
-        let opened = self.tape.call("lsp.open", &args, || {
+        let opened = self.calls().call("lsp.open", &args, || {
             self.lsp_live_client(server)
                 .map(|client| client.did_open(document, revision, &doc.path, &lang_id, text))
         });
@@ -254,7 +254,7 @@ impl Editor {
                 path: path.clone(),
                 bytes: text.len_bytes(),
             };
-            match self.tape.call("lsp.change", &args, || {
+            match self.calls().call("lsp.change", &args, || {
                 self.lsp_live_client(server)
                     .map(|client| client.did_change(document, revision, &path, text))
             }) {
@@ -558,7 +558,7 @@ impl Editor {
             rename_files: None,
         };
         let native_input = input.clone();
-        let prepared = self.tape.call("lsp.prepare", &input, || {
+        let prepared = self.calls().call("lsp.prepare", &input, || {
             let client = self
                 .lsp_live_client(server)
                 .ok_or(RequestRefusal::NotOpen)?;

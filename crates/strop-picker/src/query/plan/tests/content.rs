@@ -2,6 +2,8 @@
 //! pattern and its replacement target.
 
 use super::*;
+use crate::evidence::fakes::{FakeProjects, FakeSymbols};
+use strop_core::symbol_kind::SymbolKind;
 
 #[test]
 fn boolean_path_scopes_share_the_selected_case() {
@@ -193,14 +195,7 @@ fn not_never_drops_lines_through_a_pending_qualifier() {
 
 #[test]
 fn repo_atoms_decide_with_a_catalog_and_admit_without() {
-    let directory = tempfile::tempdir().unwrap();
-    let scope = directory.path();
-    std::fs::create_dir_all(scope.join("engine/src")).unwrap();
-    std::fs::create_dir(scope.join("engine/.git")).unwrap();
-    std::fs::create_dir_all(scope.join("tools")).unwrap();
-    std::fs::create_dir(scope.join("tools/.git")).unwrap();
-    std::fs::create_dir(scope.join("other")).unwrap();
-    let catalog = crate::source::catalog::ProjectCatalog::discover(scope, &|| false);
+    let catalog = FakeProjects::new(&[("engine", "engine"), ("tools", "tools"), ("", "scope")]);
     let with_catalog = Evidence {
         catalog: Some(&catalog),
         ..Evidence::default()
@@ -246,21 +241,8 @@ fn flat_kind_and_repo_stay_flat_beside_bare_text() {
 
 #[test]
 fn kind_atoms_narrow_with_symbol_evidence_and_admit_without() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
-    std::fs::create_dir_all(root.join("src")).unwrap();
-    std::fs::write(
-        root.join("src/lib.rs"),
-        "struct St;\nfn wrap() {\n    let parser = 1;\n}\nlet bare = 2;\n",
-    )
-    .unwrap();
-    fn inside(
-        plan: &ContentPlan,
-        index: &crate::source::symbols::SymbolIndex,
-        path: &str,
-        at: usize,
-        text: &str,
-    ) -> bool {
+    // `struct St;` is line 1, `fn wrap` spans lines 2-4.
+    fn inside(plan: &ContentPlan, index: &FakeSymbols, path: &str, at: usize, text: &str) -> bool {
         let row = RowFacts {
             line: Some(at),
             ..line(path, text)
@@ -271,11 +253,10 @@ fn kind_atoms_narrow_with_symbol_evidence_and_admit_without() {
         };
         plan.admits(&row, &evidence)
     }
-    let index = crate::source::symbols::SymbolIndex::build(
-        root,
-        &[std::path::PathBuf::from("src/lib.rs")],
-        &|| false,
-    );
+    let index = FakeSymbols::new(&[(
+        "src/lib.rs",
+        &[(SymbolKind::Struct, 1, 1), (SymbolKind::Function, 2, 4)],
+    )]);
 
     let plan = ContentPlan::compile(&crate::query::parse_search("kind:function parser"))
         .unwrap()
@@ -339,19 +320,20 @@ fn kind_atoms_narrow_with_symbol_evidence_and_admit_without() {
     assert!(!inside(&branches, &index, "src/lib.rs", 3, "let x = 1;"));
 
     // Methods narrow under kind:function and kind:method alike.
-    std::fs::write(
-        root.join("src/impl.rs"),
-        "struct O;\nimpl O {\n    fn m(&self) {\n        let k = 1;\n    }\n}\n",
-    )
-    .unwrap();
-    let index = crate::source::symbols::SymbolIndex::build(
-        root,
-        &[
-            std::path::PathBuf::from("src/lib.rs"),
-            std::path::PathBuf::from("src/impl.rs"),
-        ],
-        &|| false,
-    );
+    let index = FakeSymbols::new(&[
+        (
+            "src/lib.rs",
+            &[(SymbolKind::Struct, 1, 1), (SymbolKind::Function, 2, 4)],
+        ),
+        (
+            "src/impl.rs",
+            &[
+                (SymbolKind::Struct, 1, 1),
+                (SymbolKind::Impl, 2, 6),
+                (SymbolKind::Method, 3, 5),
+            ],
+        ),
+    ]);
     let methods = ContentPlan::compile(&crate::query::parse_search("kind:method AND k"))
         .unwrap()
         .unwrap();

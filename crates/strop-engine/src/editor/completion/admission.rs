@@ -1,6 +1,7 @@
 use super::context::{self, Invocation};
+use super::lifecycle::work_ticket;
 use super::model::CompletionQuery;
-use super::session::{CompletionState, ProviderState, Session, WorkerLifecycle};
+use super::session::{end_work, CompletionState, ProviderState, Session, WorkerLifecycle};
 use super::worker::WorkRefusal;
 use crate::editor::Editor;
 use std::sync::Arc;
@@ -136,6 +137,7 @@ impl Editor {
         let mut session = Session::new(query, intent.direction);
         session.cached_language = cache;
         session.trigger = intent.trigger;
+
         if let Some(key) = selection {
             let generation = match self.scheduler.ids.allocate() {
                 Ok(generation) => generation,
@@ -152,6 +154,15 @@ impl Editor {
                 mailbox.select(Some(generation));
             }
         }
+        if session.query.context.invocation.words() {
+            match work_ticket(&mut self.scheduler, &self.tape, "completion.words") {
+                Ok(ticket) => session.words_ticket = Some(ticket),
+                Err(error) => {
+                    self.message = error;
+                    return;
+                }
+            }
+        }
         self.completion.session = Some(session);
         match self.completion_offer_source() {
             Ok(()) | Err(WorkRefusal::Busy) => self.completion_query_worker(),
@@ -162,6 +173,14 @@ impl Editor {
                         refusal.to_string(),
                     ));
                     session.cached_language = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.words_ticket.take(),
+                        &strop_core::worker::Outcome::<()>::failed(
+                            FailureKind::Unavailable,
+                            "completion words unavailable",
+                        ),
+                    );
                 }
             }
         }
@@ -204,11 +223,27 @@ impl Editor {
                     FailureKind::Unavailable,
                     refusal.to_string(),
                 ));
+                end_work(
+                    &mut self.scheduler,
+                    session.words_ticket.take(),
+                    &strop_core::worker::Outcome::<()>::failed(
+                        FailureKind::Unavailable,
+                        "completion words unavailable",
+                    ),
+                );
             }
             Err(error) => {
                 session.query_waiting = false;
                 session.words =
                     ProviderState::Failed(Failure::new(FailureKind::Protocol, error.to_string()));
+                end_work(
+                    &mut self.scheduler,
+                    session.words_ticket.take(),
+                    &strop_core::worker::Outcome::<()>::failed(
+                        FailureKind::Protocol,
+                        "completion words diverged",
+                    ),
+                );
             }
         }
     }

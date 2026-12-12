@@ -102,8 +102,9 @@ impl Editor {
             }
         }
         let tape = self.tape.clone();
+        let calls: &dyn crate::effect::Calls = &*tape;
         let result: Result<(), String> =
-            match tape.call("terminal.input", &(session, kind, bytes), || {
+            match calls.call("terminal.input", &(session, kind, bytes), || {
                 self.terminals
                     .entries
                     .get(&session)
@@ -169,8 +170,9 @@ impl Editor {
     }
     fn send_terminal_focus(&mut self, session: SessionId, focused: bool) {
         let tape = self.tape.clone();
+        let calls: &dyn crate::effect::Calls = &*tape;
         let result: Result<(), String> =
-            match tape.call("terminal.focus", &(session, focused), || {
+            match calls.call("terminal.focus", &(session, focused), || {
                 self.terminals
                     .entries
                     .get(&session)

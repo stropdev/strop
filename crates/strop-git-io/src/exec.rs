@@ -419,3 +419,19 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn exec_errors_read_as_sentences() {
+        assert_eq!(GitExecError::Spawn("no git".into()).to_string(), "no git");
+        assert_eq!(GitExecError::Failed("broke".into()).to_string(), "broke");
+        assert_eq!(GitExecError::Cancelled.to_string(), "git was cancelled");
+        assert_eq!(
+            GitExecError::TimedOut(Duration::from_secs(60)).to_string(),
+            "git timed out after 60 s"
+        );
+    }
+}
