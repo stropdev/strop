@@ -269,8 +269,8 @@ impl Editor {
     /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
     /// families that still keeps its own state until its pull request lands:
     /// terminals, completion, input deferred behind a resolution, the
-    /// watcher, remote work, a streaming picker, and a language server still
-    /// starting.
+    /// watcher, remote work and a streaming picker. A language server still
+    /// starting is a ticket (`lsp.initialize`).
     pub fn async_pending(&self) -> bool {
         self.scheduler.table.pending()
             || self.remote_work_pending()
@@ -278,7 +278,6 @@ impl Editor {
             || self.terminals.pending()
             || self.completion.pending()
             || !self.analysis.resolution.queue.is_empty()
-            || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))
     }
 
     /// Finish is an explicit action in both modes. Preserve accepted writes;
@@ -286,6 +285,7 @@ impl Editor {
     pub(crate) fn finish_background_work(&mut self) {
         self.finishing = true;
         self.lsp_state.attach.enabled = false;
+        self.lsp_stop_initializing();
         self.stop_all_terminals();
         self.stop_remote_work();
         self.close_picker();

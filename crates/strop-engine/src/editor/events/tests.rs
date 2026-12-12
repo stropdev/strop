@@ -318,6 +318,7 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
         client: None,
         ready: false,
     });
+    e.lsp_begin_initialize(strop_lsp::ServerId::new(6));
     assert!(e.async_pending(), "start/handshake counts as pending work");
     // ...but shutdown quiesces and closes: settle must not wait for the
     // service to become ready or to exit.
