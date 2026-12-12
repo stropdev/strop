@@ -421,3 +421,6 @@ impl Client {
         Ok(client)
     }
 }
+
+#[cfg(test)]
+mod pure_tests;
