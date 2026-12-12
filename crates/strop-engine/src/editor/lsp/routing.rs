@@ -508,6 +508,7 @@ impl Editor {
         else {
             return;
         };
+        let calls: &dyn crate::effect::Calls = &*self.tape;
         let Some(glue) = self.picker.as_mut() else {
             return;
         };
@@ -550,7 +551,7 @@ impl Editor {
                     .flatten()
             })
             .collect();
-        let mask = self.calls().observe_owned("lsp.wsymbols_members", &(server, generation), || {
+        let mask = calls.observe_owned("lsp.wsymbols_members", &(server, generation), || {
             symbols.iter().map(|symbol| {
                 let target = &symbol.location.doc;
                 let Ok(relative) = target.path.strip_prefix(&scope.path) else { return false };
