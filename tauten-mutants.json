@@ -845,6 +845,7 @@
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "drain_wake", "mutation": "replace match guard error.kind() == io::ErrorKind::WouldBlock with true in drain_wake", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mailbox.rs", "function": "Mailbox::pending", "mutation": "replace Mailbox::pending -> bool with false", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mailbox.rs", "function": "Mailbox::publish", "mutation": "replace Mailbox::publish with ()", "count": 1, "kind": "debt"},
+ {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mailbox.rs", "function": "Mailbox::publish_with", "mutation": "delete ! in Mailbox::publish_with", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mailbox.rs", "function": "merge_effect", "mutation": "replace == with != in merge_effect", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mailbox.rs", "function": "merge_effect", "mutation": "replace merge_effect with ()", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/mod.rs", "function": "<impl Session for Service>::focus", "mutation": "replace <impl Session for Service>::focus -> Result<(), Error> with Ok(())", "count": 1, "kind": "debt"},
