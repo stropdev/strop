@@ -20,13 +20,17 @@ fn a_mark_goes_with_its_line_in_any_edit_of_a_batch() {
     let mut e = Editor::new(Buffer::from_text("aa\nbb\ncc\n"));
     let document = e.current();
     // 'a' on "cc", 'b' on "bb"
-    e.marks.insert('a', (document, 6));
-    e.marks.insert('b', (document, 3));
+    e.places.marks.insert('a', (document, 6));
+    e.places.marks.insert('b', (document, 3));
     // delete the first and the last line in one batch
     batch(&mut e, &[(0, 3, ""), (6, 9, "")]);
     assert_eq!(e.buf().text().to_string(), "bb\n");
-    assert_eq!(e.marks.get(&'a'), None, "the mark's line was deleted");
-    assert_eq!(e.marks.get(&'b'), Some(&(document, 0)));
+    assert_eq!(
+        e.places.marks.get(&'a'),
+        None,
+        "the mark's line was deleted"
+    );
+    assert_eq!(e.places.marks.get(&'b'), Some(&(document, 0)));
 }
 
 #[test]
@@ -34,11 +38,11 @@ fn a_join_in_a_batch_keeps_the_mark_on_the_joined_line() {
     let mut e = Editor::new(Buffer::from_text("aa\nbb\ncc\n"));
     let document = e.current();
     // on the newline ending "bb"
-    e.marks.insert('a', (document, 5));
+    e.places.marks.insert('a', (document, 5));
     // delete the first line, and join "bb" with "cc" (a mid-line start)
     batch(&mut e, &[(0, 3, ""), (5, 6, "")]);
     assert_eq!(e.buf().text().to_string(), "bbcc\n");
-    assert_eq!(e.marks.get(&'a'), Some(&(document, 2)));
+    assert_eq!(e.places.marks.get(&'a'), Some(&(document, 2)));
 }
 
 /// `HIST-6`: a step closes when its body returns, however it returns: an early return inside
@@ -86,7 +90,7 @@ fn an_early_return_inside_a_step_still_closes_it() {
 fn a_refused_change_moves_no_holder_and_records_nothing() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
     let document = e.current();
-    e.marks.insert('a', (document, 9));
+    e.places.marks.insert('a', (document, 9));
     let base = e.buf().revision();
     let (text, depth) = (e.buf().text().to_string(), e.buf().history().depth());
     let stale = strop_core::id::BufferRevision::new(base.get() + 1);
@@ -97,7 +101,7 @@ fn a_refused_change_moves_no_holder_and_records_nothing() {
         false,
     );
     assert!(result.is_err(), "a stale base is refused");
-    assert_eq!(e.marks[&'a'], (document, 9), "the mark did not move");
+    assert_eq!(e.places.marks[&'a'], (document, 9), "the mark did not move");
     assert_eq!(e.buf().text().to_string(), text);
     assert_eq!(e.buf().revision(), base);
     assert_eq!(e.buf().history().depth(), depth);
@@ -108,10 +112,10 @@ fn a_refused_change_moves_no_holder_and_records_nothing() {
 #[test]
 fn a_holder_is_moved_by_the_time_apply_returns() {
     let mut e = Editor::new(Buffer::from_text("one\ntwo\nthree\n"));
-    e.marks.insert('a', (e.current(), 9));
+    e.places.marks.insert('a', (e.current(), 9));
     batch(&mut e, &[(0, 0, "new\n")]);
     assert_eq!(
-        e.marks[&'a'].1, 13,
+        e.places.marks[&'a'].1, 13,
         "moved with the inserted line, before anything else ran"
     );
 }
@@ -240,10 +244,10 @@ fn a_step_of_another_document_keeps_no_selections_of_this_one() {
 fn the_mark_listing_shows_each_mark_line_and_text_name_sorted() {
     let mut e = Editor::new(Buffer::from_text("  alpha  \nbeta\ngamma\n"));
     let document = e.current();
-    e.marks.insert('b', (document, 10));
-    e.marks.insert('a', (document, 3));
+    e.places.marks.insert('b', (document, 10));
+    e.places.marks.insert('a', (document, 3));
     let long = "z".repeat(60);
-    e.marks.insert('c', (document, 0));
+    e.places.marks.insert('c', (document, 0));
     assert_eq!(
         e.mark_rows(),
         vec![

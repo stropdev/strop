@@ -312,7 +312,7 @@ pub(crate) fn ex_mark(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     }
     let line = call.lines(editor).1;
     let offset = editor.buf().line_start(line);
-    editor.marks.insert(name, (editor.current(), offset));
+    editor.places.marks.insert(name, (editor.current(), offset));
     Ok(())
 }
 
@@ -324,6 +324,7 @@ pub(crate) fn ex_delmarks(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
             return Err("invalid argument".into());
         }
         editor
+            .places
             .marks
             .retain(|name, (owner, _)| !(name.is_ascii_lowercase() && *owner == document));
         return Ok(());
@@ -348,7 +349,7 @@ pub(crate) fn ex_delmarks(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
         }
     }
     // A lowercase mark belongs to its buffer; an uppercase one is global.
-    editor.marks.retain(|name, (owner, _)| {
+    editor.places.marks.retain(|name, (owner, _)| {
         !(doomed.contains(name) && (name.is_ascii_uppercase() || *owner == document))
     });
     Ok(())

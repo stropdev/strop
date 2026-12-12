@@ -337,7 +337,7 @@ fn edits_map_marks_jumps_and_other_panes() {
     e.feed_text("ggOheader");
     e.feed(strop_core::frontend_input::Key::Esc);
     // the mark moved from line 1 to line 2
-    let (_, mpos) = e.marks[&'a'];
+    let (_, mpos) = e.places.marks[&'a'];
     assert_eq!(e.buf().line_of(mpos), 2);
     // pane 2's cursor tracked the edit: still on TARGET (line 2 now)
     let pane2 = &e.panes[1];

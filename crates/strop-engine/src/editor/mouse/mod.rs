@@ -108,7 +108,7 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
         editor.mode = Mode::Normal;
     }
     // a click is one cursor again (many-selections RFC, as built)
-    editor.selecting.occurrence = None;
+    editor.places.selecting.occurrence = None;
     editor.sels_mut().collapse_extras();
     Some(hit)
 }
