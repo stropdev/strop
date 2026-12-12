@@ -287,7 +287,8 @@ impl Editor {
             .lock()
             .ok()
             .and_then(|mut table| table.remove(&server));
-        if let Some(attach::LiveTransport { client, .. }) = transport {
+        if let Some(attach::LiveTransport { client, events }) = transport {
+            events.abandon();
             // Joining never blocks the input thread (same policy as
             // lsp_failed).
             std::thread::spawn(move || {
@@ -343,6 +344,84 @@ mod tests {
     use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
     use strop_lsp_io::{Client, EventSink, Events};
 
+    /// A server the editor never adopts (its attach was superseded) leaves
+    /// nothing behind: what it said while held, a crash included, is dropped,
+    /// its sink refuses the rest, and the attach ticket still ends.
+    #[test]
+    fn a_server_that_is_never_adopted_drops_its_held_events() {
+        let mut editor = Editor::new(Buffer::from_text("x\n"));
+        let root = editor.cwd.clone();
+        let (lane, events_rx) = crate::editor::events::channel();
+        editor.connect_events(lane);
+        // What connecting itself posts is not this test's concern.
+        while events_rx
+            .recv_timeout(std::time::Duration::from_millis(100))
+            .is_ok()
+        {}
+        let spec = ServerSpec {
+            name: "rust-analyzer",
+            command: "strop-test-no-such-lsp-server",
+            args: &[],
+            install_hint: None,
+            init_options: None,
+            project_executable: false,
+        };
+        let (client_tx, _client_rx) = std::sync::mpsc::channel();
+        let client = Client::spawn(
+            &spec,
+            Workspace::Local { root: root.clone() },
+            Events::from(client_tx),
+            spec.local_command(&root),
+        )
+        .expect("the client fixture starts");
+        let server = client.id();
+        let held = super::super::events::ServerEvents::held();
+        editor.lsp_state.attach.transport.lock().unwrap().insert(
+            server,
+            attach::LiveTransport {
+                client,
+                events: held.clone(),
+            },
+        );
+        assert!(held.post(LspEvent::Failed {
+            server,
+            name: "rust-analyzer".into(),
+            hint: "crashed before adoption".into(),
+        }));
+        let ticket = editor
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .unwrap()
+            .id;
+        // No pending key owns the ticket: the attach was superseded.
+        editor.handle_lsp_attach(AttachRecord {
+            ticket,
+            server: Some(server),
+            language: "rust".into(),
+            name: "rust-analyzer".into(),
+            root,
+            target: strop_workspace::Filesystem::Local,
+            outcome: attach::AttachDecision::Attached,
+            layers: Vec::new(),
+        });
+        assert!(!editor.scheduler.table.is_open(ticket));
+        assert!(editor.lsp_servers.is_empty());
+        assert!(editor.lsp_state.attach.transport.lock().unwrap().is_empty());
+        assert!(
+            !held.post(LspEvent::Ready {
+                server,
+                name: "rust-analyzer".into()
+            }),
+            "an abandoned sink refuses what follows"
+        );
+        assert!(
+            events_rx
+                .recv_timeout(std::time::Duration::from_millis(200))
+                .is_err(),
+            "nothing a never-adopted server said reaches the editor"
+        );
+    }
+
     #[test]
     fn late_ready_and_failed_events_survive_a_full_semantic_lane() {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
@@ -387,6 +466,11 @@ mod tests {
         );
         let (tx, rx) = crate::editor::events::channel();
         editor.connect_events(tx.clone());
+        // What connecting itself posts is not this test's concern.
+        while rx
+            .recv_timeout(std::time::Duration::from_millis(100))
+            .is_ok()
+        {}
         editor.handle_lsp_attach(AttachRecord {
             ticket,
             server: Some(server),

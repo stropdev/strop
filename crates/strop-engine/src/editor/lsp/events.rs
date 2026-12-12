@@ -16,6 +16,8 @@ use crate::effect::EngineSender;
 enum Gate {
     Held(Vec<LspEvent>),
     Open(EngineSender<EngineEvent>),
+    /// The attach was abandoned: nothing is held and nothing is taken.
+    Abandoned,
 }
 
 /// One server's sink: held until [`ServerEvents::release`], then the channel.
@@ -29,12 +31,23 @@ impl ServerEvents {
     /// Post what waited, in order, and every later event straight through.
     pub(crate) fn release(&self, channel: EngineSender<EngineEvent>) {
         let mut gate = self.0.lock();
-        if let Gate::Held(held) = &mut *gate {
-            for event in std::mem::take(held) {
-                channel.deliver(EngineEvent::Lsp(event));
+        match &mut *gate {
+            Gate::Held(held) => {
+                for event in std::mem::take(held) {
+                    channel.deliver(EngineEvent::Lsp(event));
+                }
             }
+            Gate::Open(_) | Gate::Abandoned => return,
         }
         *gate = Gate::Open(channel);
+    }
+}
+
+impl ServerEvents {
+    /// The editor will never adopt this server: drop what waited, including a
+    /// crash, and refuse what follows.
+    pub(crate) fn abandon(&self) {
+        *self.0.lock() = Gate::Abandoned;
     }
 }
 
@@ -46,6 +59,7 @@ impl EventSink for ServerEvents {
                 true
             }
             Gate::Open(channel) => channel.deliver(EngineEvent::Lsp(event)),
+            Gate::Abandoned => false,
         }
     }
 }
