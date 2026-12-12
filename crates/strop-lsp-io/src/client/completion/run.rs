@@ -331,3 +331,6 @@ fn error_message(error: impl std::fmt::Display) -> String {
     }
     message
 }
+
+#[cfg(test)]
+mod pure_tests;

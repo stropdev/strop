@@ -28,6 +28,10 @@ on:
         description: "Only these crates, space separated (a partial run that prints its survivors as list entries); empty runs every opted-in crate"
         required: false
         default: ""
+      files:
+        description: "With packages: only mutants in these files (globs, space separated), to bisect a shard that misbehaves"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -90,11 +94,13 @@ jobs:
       - name: Every opted-in crate, this shard
         env:
           PACKAGES: ${{ github.event.inputs.packages }}
+          FILES: ${{ github.event.inputs.files }}
         run: |
           # A dispatch naming crates runs just those and prints their survivors, to
           # review before the list is written (#529).
           set --
           for crate in $PACKAGES; do set -- "$@" --package "$crate"; done
+          for glob in $FILES; do set -- "$@" --file "$glob"; done
           if [ $# -gt 0 ]; then set -- "$@" --print-entries; fi
           python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4 "$@"
 
