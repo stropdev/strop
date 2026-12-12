@@ -84,14 +84,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_memory/history.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/io/native.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
@@ -143,14 +135,6 @@
       "file": "crates/strop-engine/src/editor/recovery/store.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/recovery/store.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::SystemTime::now`",
       "count": 1
     },
     {

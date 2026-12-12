@@ -304,6 +304,10 @@ impl Editor {
         Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
+    pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
+        self.git_work.clock.set(clock);
+    }
+
     /// Install the environment values the editor reads.
     pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
         self.io.host_env = env;
