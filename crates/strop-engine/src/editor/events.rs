@@ -262,6 +262,13 @@ impl Editor {
         self.analysis.pending()
     }
 
+    /// A completion request is still with its worker: its answer, and the publication
+    /// accounting that comes with it, has not landed. A script that wants the same state on
+    /// every run settles on this after each input.
+    pub fn completion_owed(&self) -> bool {
+        self.completion.pending()
+    }
+
     /// The picker is still ranking or streaming rows: a frame drawn now shows a count such as
     /// `0 of 7…` that the next one will not. A script that wants the frame a person would
     /// see settles on this first (the conformance suite's oracle, #621's sibling).
