@@ -247,26 +247,7 @@ impl Editor {
         self.retire_workspace_symbol_source(server);
         trace::services::rejected("lsp", reason);
     }
-}
 
-/// One server speaks both C and C++ (0049 §4.4); every other language
-/// is its own family.
-fn same_language_family(served: &str, language: &str) -> bool {
-    served == language || (matches!(served, "c" | "cpp") && matches!(language, "c" | "cpp"))
-}
-
-/// Modeline suffix for malformed layers: the first diagnostic's exact
-/// path, plus a count when more follow (0033 §2).
-fn layer_suffix(layers: &[strop_lsp::languages::LayerDiagnostic]) -> Option<String> {
-    let first = layers.first()?;
-    Some(if layers.len() == 1 {
-        first.display()
-    } else {
-        format!("{} (+{} more)", first.display(), layers.len() - 1)
-    })
-}
-
-impl Editor {
     /// Shut a client down and join it off the input thread, as a ticket of
     /// its own: the table holds the work until the client has gone. A table
     /// that refuses the ticket still shuts the client down, without the wait.
@@ -302,4 +283,21 @@ impl Editor {
         .key_only();
         self.launch_engine_job(request, job);
     }
+}
+
+/// One server speaks both C and C++ (0049 §4.4); every other language
+/// is its own family.
+fn same_language_family(served: &str, language: &str) -> bool {
+    served == language || (matches!(served, "c" | "cpp") && matches!(language, "c" | "cpp"))
+}
+
+/// Modeline suffix for malformed layers: the first diagnostic's exact
+/// path, plus a count when more follow (0033 §2).
+fn layer_suffix(layers: &[strop_lsp::languages::LayerDiagnostic]) -> Option<String> {
+    let first = layers.first()?;
+    Some(if layers.len() == 1 {
+        first.display()
+    } else {
+        format!("{} (+{} more)", first.display(), layers.len() - 1)
+    })
 }
