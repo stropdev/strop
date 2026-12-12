@@ -121,12 +121,16 @@ impl Editor {
         let Selection::Chosen { key, generation } = &session.selection else {
             return;
         };
-        let recorded_chars = self.recording_insert.as_ref().map_or(0, |text| {
-            text.chars()
-                .rev()
-                .take(strop_lsp::completion::MAX_FILTER_BYTES)
-                .count()
-        });
+        let recorded_chars = self
+            .insert_session
+            .recording_insert
+            .as_ref()
+            .map_or(0, |text| {
+                text.chars()
+                    .rev()
+                    .take(strop_lsp::completion::MAX_FILTER_BYTES)
+                    .count()
+            });
         let operation = match candidate {
             Candidate::Word(word) => PreparationOperation::Word {
                 text: word.text.clone(),
@@ -331,13 +335,13 @@ impl Editor {
             self.sels_mut()
                 .set_extras(plan.caret_bytes.into_iter().skip(1));
         }
-        if let Some(recording) = &mut self.recording_insert {
+        if let Some(recording) = &mut self.insert_session.recording_insert {
             for _ in 0..plan.recording.remove_chars {
                 recording.pop();
             }
             recording.push_str(&plan.recording.append);
         }
-        if let Some(replay) = &mut self.insert_replay {
+        if let Some(replay) = &mut self.insert_session.insert_replay {
             use crate::editor::insert::replay::{InsertStep, InsertTargets};
             replay.extend(std::iter::repeat_n(
                 InsertStep::Key(Key::Backspace),
