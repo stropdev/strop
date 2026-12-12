@@ -7,6 +7,51 @@ use super::super::*;
 use super::layer_suffix;
 
 impl Editor {
+    /// A spawned server is initializing until it says ready, fails or is
+    /// retired. That wait is a ticket of its own, so the table alone says
+    /// the session is not idle.
+    pub(in crate::editor) fn lsp_begin_initialize(&mut self, server: ServerId) {
+        let id = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
+            Err(error) => {
+                self.message = error.message;
+                return;
+            }
+        };
+        self.lsp_state.attach.initializing.insert(server, id);
+        let job = crate::effect::EngineJob::new("lsp.initialize", &(), |_| {}).key_only();
+        self.launch_engine_job(id, job);
+    }
+
+    /// Shutdown does not wait for a server's handshake: every initialize
+    /// ticket ends cancelled.
+    pub(in crate::editor) fn lsp_stop_initializing(&mut self) {
+        let mut tickets: Vec<_> = self.lsp_state.attach.initializing.drain().collect();
+        tickets.sort_by_key(|(_, id)| id.get());
+        for (_, id) in tickets {
+            self.end_engine_ticket(
+                id,
+                &strop_core::worker::Outcome::<()>::Cancelled(
+                    strop_core::worker::CancelReason::Shutdown,
+                ),
+            );
+        }
+    }
+
+    /// The server's initialization is over: ready, failed or retired.
+    pub(in crate::editor) fn lsp_initialized(
+        &mut self,
+        server: ServerId,
+        outcome: &strop_core::worker::Outcome<()>,
+    ) {
+        if let Some(id) = self.lsp_state.attach.initializing.remove(&server) {
+            self.end_engine_ticket(id, outcome);
+        }
+    }
+
     /// A discovery worker's one record ends its table ticket first (and
     /// drops its handle), then the outcome is published. A record whose
     /// ticket is not open is dropped unread.
@@ -187,6 +232,7 @@ impl Editor {
                         });
                     }
                 }
+                self.lsp_begin_initialize(server);
                 if let Some(job) = &member {
                     self.lsp_state
                         .attach

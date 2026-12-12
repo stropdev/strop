@@ -728,6 +728,10 @@ impl Editor {
     }
 
     pub(in crate::editor) fn lsp_failed(&mut self, server: ServerId) {
+        self.lsp_initialized(
+            server,
+            &Outcome::failed(FailureKind::Disconnected, "the language server failed"),
+        );
         self.lsp_drain_requests(
             &Outcome::failed(FailureKind::Disconnected, "the language server failed"),
             |key, _| key.server() == server,

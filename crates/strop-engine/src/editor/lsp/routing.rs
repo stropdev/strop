@@ -52,6 +52,7 @@ impl Editor {
                 if let Some(index) = self.lsp_servers.iter().position(|owner| owner.id == server) {
                     self.clear_lsp_failure(server);
                     self.lsp_servers[index].ready = true;
+                    self.lsp_initialized(server, &Outcome::Success(()));
                     let capable =
                         self.tape
                             .observe_owned("lsp.document_symbol_capability", &server, || {
