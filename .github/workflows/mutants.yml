@@ -23,6 +23,11 @@ on:
   schedule:
     - cron: "43 4 * * *"
   workflow_dispatch:
+    inputs:
+      packages:
+        description: "Only these crates, space separated (a partial run that prints its survivors as list entries); empty runs every opted-in crate"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -83,7 +88,15 @@ jobs:
       - name: cargo-mutants (the version tauten's image pins)
         run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
       - name: Every opted-in crate, this shard
-        run: python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4
+        env:
+          PACKAGES: ${{ github.event.inputs.packages }}
+        run: |
+          # A dispatch naming crates runs just those and prints their survivors, to
+          # review before the list is written (#529).
+          set --
+          for crate in $PACKAGES; do set -- "$@" --package "$crate"; done
+          if [ $# -gt 0 ]; then set -- "$@" --print-entries; fi
+          python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4 "$@"
 
   # strop-gui is its own workspace and builds only where gpui does, so its
   # ratchet (`session`, `grid`, `keys`) runs on the Windows runner. Nightly
