@@ -54,7 +54,9 @@ use crate::editor::{Document, Editor, Pane};
 // ticket of its own, so every id a tape records after a close shifts (#499).
 // Version 30: retiring a language-server client (a failed or superseded server) is a scheduler
 // ticket (`lsp.retire`) with an id of its own, so every id a tape records after one shifts (#499).
-const SEMANTIC_VERSION: u32 = 30;
+// Version 32: the outline thread starts under a `symbols.start` ticket on first use, so every id
+// a tape records after the first outline shifts by one (#499).
+const SEMANTIC_VERSION: u32 = 32;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

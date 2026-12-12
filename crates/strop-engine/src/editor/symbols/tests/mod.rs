@@ -728,3 +728,16 @@ fn the_outline_spans_a_python_class_and_its_method() {
         "a declaration spans from its first line to its last"
     );
 }
+
+/// The outline thread starts as a launched job: its ticket ends at once, and
+/// a second use finds the thread already up.
+#[test]
+fn the_outline_thread_starts_under_a_ticket_that_ends_with_the_start() {
+    let mut e = Editor::new(strop_core::Buffer::from_text("a\n"));
+    assert!(!e.async_pending());
+    super::build::outline_worker(&mut e).expect("the thread starts");
+    assert!(!e.async_pending(), "a running thread is not pending work");
+    let ids = e.scheduler.table.len();
+    super::build::outline_worker(&mut e).expect("the thread is reused");
+    assert_eq!(e.scheduler.table.len(), ids, "no second start");
+}
