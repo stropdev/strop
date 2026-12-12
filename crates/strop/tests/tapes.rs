@@ -75,10 +75,29 @@ fn record(work: &Path, name: &str) -> (String, String) {
     (text, String::from_utf8(replay.stdout).unwrap())
 }
 
-fn work_directory() -> PathBuf {
-    let work = std::env::temp_dir().join("strop-tape-work");
-    fs::create_dir_all(&work).unwrap();
-    work
+/// The one directory a golden tape is recorded in, so it names no one's home, and an exclusive
+/// lock on it for as long as the guard lives. The directory is shared by every process that
+/// records here (the test binaries of other worktrees too), and each recording writes `script`
+/// and `tape.jsonl` there: unlocked, two recordings interleave and the tapes differ for no
+/// reason a tape could show.
+struct WorkDirectory {
+    path: PathBuf,
+    _lock: fs::File,
+}
+
+impl std::ops::Deref for WorkDirectory {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn work_directory() -> WorkDirectory {
+    let path = std::env::temp_dir().join("strop-tape-work");
+    fs::create_dir_all(&path).unwrap();
+    let lock = fs::File::create(std::env::temp_dir().join("strop-tape-work.lock")).unwrap();
+    lock.lock().unwrap();
+    WorkDirectory { path, _lock: lock }
 }
 
 fn semantic_version(tape: &str) -> u64 {
