@@ -507,7 +507,7 @@ mod tests {
         let dir = std::path::Path::new("/w/definitely-not-here");
         let record = std::thread::scope(|scope| {
             let (tokens, issued) = std::sync::mpsc::channel();
-            let _handle = strop_core::worker::spawn_scoped(
+            let _handle = strop_core_io::worker::spawn_scoped(
                 scope,
                 "attach-test-token",
                 |_| {},

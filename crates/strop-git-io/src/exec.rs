@@ -15,10 +15,10 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use strop_core::process::{
+use strop_core::worker::CancelToken;
+use strop_core_io::process::{
     capture_with, stream_with, CaptureError, CapturePolicy, StdinPolicy, StreamError, StreamPolicy,
 };
-use strop_core::worker::CancelToken;
 use strop_remote::exec::ExecHost;
 
 use strop_git::RepoTarget;
@@ -343,7 +343,7 @@ fn capture(
 pub(crate) fn with_token<T>(work: impl FnOnce(CancelToken) -> T) -> T {
     let (tokens, receiver) = std::sync::mpsc::channel();
     let (release, waiting) = std::sync::mpsc::channel::<()>();
-    let owner = strop_core::worker::spawn(
+    let owner = strop_core_io::worker::spawn(
         "git-exec-test",
         |_| {},
         move |token| {

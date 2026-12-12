@@ -1,7 +1,7 @@
 //! Edit geometry (0045, 0057 VF02, 0108 D4): how anchors and spans move
 //! through an edit, and which batches of edits may be applied at all.
-//! `Buffer::prepare_replacements`, completion acceptance and the multicursor
-//! plan admit batches here; every engine remap of a point through a journal
+//! The buffer's replacement admission, completion acceptance and the
+//! multicursor plan admit batches here; every engine remap of a point through a journal
 //! calls `map_through_edits`, and every remap of a span calls `map_span`
 //! (`map_span_closed` for a symbol's extent).
 //!

@@ -10,8 +10,8 @@ use crate::query::{CaseMode, ContentPlan, Evidence, FileSelectionPlan, SearchQue
 use std::ffi::OsStr;
 use std::time::Duration;
 use std::{ffi::OsString, path::PathBuf, sync::Arc};
-use strop_core::process::{stream_with, StreamError, StreamPolicy};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
+use strop_core_io::process::{stream_with, StreamError, StreamPolicy};
 use strop_remote::exec::ExecHost;
 use strop_workspace::ResourceLocation;
 

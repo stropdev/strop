@@ -7,11 +7,8 @@ fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool) {
     let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
     while !condition(editor) {
         let session = editor
-            .terminals
-            .rx
-            .as_ref()
-            .unwrap()
-            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .recv_terminal(deadline.saturating_duration_since(Instant::now()))
+            .ok_or("timed out")
             .unwrap_or_else(|error| panic!("terminal update missing: {error}: {}", editor.message));
         editor.handle_terminal_update(session);
     }
@@ -154,13 +151,12 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         .service
         .take()
         .unwrap();
-    let notifications = editor.terminals.rx.take().unwrap();
-    let next = |phase: &str| {
+    let mut next = |phase: &str| {
         let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
         loop {
-            notifications
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .unwrap_or_else(|error| panic!("{phase}: {error}"));
+            editor
+                .recv_terminal(deadline.saturating_duration_since(Instant::now()))
+                .unwrap_or_else(|| panic!("{phase}: no terminal wake"));
             if let Some(update) = service.take_update() {
                 return update;
             }

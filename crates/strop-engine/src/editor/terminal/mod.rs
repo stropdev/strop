@@ -17,10 +17,7 @@ mod tests;
 #[cfg(test)]
 mod theme_tests;
 use super::{Editor, Pane};
-use std::{
-    collections::HashMap,
-    sync::{mpsc, Arc},
-};
+use std::{collections::HashMap, sync::Arc};
 use strop_core::id::DocumentId;
 use strop_terminal::{
     model::{Frame, Geometry, Phase, SessionId},
@@ -68,8 +65,7 @@ struct Prefix {
 }
 pub(crate) struct State {
     entries: HashMap<SessionId, Entry>,
-    tx: mpsc::Sender<SessionId>,
-    pub(super) rx: Option<mpsc::Receiver<SessionId>>,
+    tx: TerminalTx,
     prefix: Option<Prefix>,
     focused: bool,
     pub capture: bool,
@@ -82,13 +78,25 @@ pub(crate) struct State {
     /// host; until it does, none can (#532).
     host: Arc<dyn Host>,
 }
-impl Default for State {
-    fn default() -> Self {
-        let (tx, rx) = mpsc::channel();
+/// The terminal services' way onto the scheduler's channel: a wake for
+/// one session, coalesced downstream like any hint.
+#[derive(Clone)]
+pub(crate) struct TerminalTx(crate::effect::EngineSender<super::events::EngineEvent>);
+
+impl TerminalTx {
+    pub(crate) fn wake(&self, session: SessionId) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::Terminal(session),
+        )
+    }
+}
+
+impl State {
+    pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
             entries: HashMap::new(),
-            tx,
-            rx: Some(rx),
+            tx: TerminalTx(events),
             prefix: None,
             capture: false,
             focused: true,

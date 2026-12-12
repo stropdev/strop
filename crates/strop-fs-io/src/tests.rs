@@ -8,7 +8,7 @@ pub(super) fn with_token<T>(
 ) -> T {
     let (send, receive) = std::sync::mpsc::channel();
     let (release, wait) = std::sync::mpsc::channel::<()>();
-    let owner = strop_core::worker::spawn(
+    let owner = strop_core_io::worker::spawn(
         "fs-test-token",
         |_| {},
         move |token| {

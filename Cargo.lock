@@ -1481,7 +1481,6 @@ dependencies = [
 name = "strop-core"
 version = "0.81.0"
 dependencies = [
- "libc",
  "loom",
  "parking_lot",
  "ropey",
@@ -1494,6 +1493,16 @@ dependencies = [
  "thiserror",
  "unicode-segmentation",
  "unicode-width 0.2.0",
+]
+
+[[package]]
+name = "strop-core-io"
+version = "0.81.0"
+dependencies = [
+ "libc",
+ "parking_lot",
+ "strop-core",
+ "tempfile",
 ]
 
 [[package]]
@@ -1546,6 +1555,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "strop-core",
+ "strop-core-io",
  "strop-fs",
  "strop-fs-io",
  "strop-git",
@@ -1591,6 +1601,7 @@ dependencies = [
  "serde",
  "sha2",
  "strop-core",
+ "strop-core-io",
  "strop-fs",
  "strop-workspace",
  "tempfile",
@@ -1615,6 +1626,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
+ "strop-core-io",
  "strop-fs-io",
  "strop-git",
  "strop-kernel",
@@ -1713,6 +1725,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
+ "strop-core-io",
  "strop-fs",
  "strop-kernel",
  "strop-lsp",
@@ -1730,6 +1743,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "strop-core",
+ "strop-core-io",
  "strop-workspace",
  "tempfile",
  "thiserror",
@@ -1812,6 +1826,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
+ "strop-core-io",
  "strop-terminal",
  "tar",
  "tempfile",

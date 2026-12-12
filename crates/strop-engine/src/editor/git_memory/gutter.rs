@@ -1,7 +1,7 @@
 //! The gutter's worker: one thread, started by the first hunk refresh,
 //! that owns the kept bases (#315) and runs the hunk jobs in order. A
 //! keystroke used to spawn an OS thread for its refresh; now it sends one
-//! message. A job is the same prepared envelope `worker::spawn` runs, so
+//! message. A job is the same prepared envelope `strop_core_io::worker::spawn` runs, so
 //! the ticket, supersede and cancel rules are unchanged: a job cancelled
 //! before its turn never runs and its `Cancelled` is emitted at once, and
 //! the event loop never waits on the worker.

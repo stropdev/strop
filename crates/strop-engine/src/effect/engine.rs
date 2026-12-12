@@ -74,7 +74,7 @@ impl EngineJob {
                 });
                 None
             }
-            None => Some(strop_core::worker::spawn(name, emit, work)),
+            None => Some(strop_core_io::worker::spawn(name, emit, work)),
         })
     }
 
@@ -97,7 +97,7 @@ impl EngineJob {
                 });
                 None
             }
-            None => Some(strop_core::worker::spawn_effect(name, emit, work)),
+            None => Some(strop_core_io::worker::spawn_effect(name, emit, work)),
         })
     }
 

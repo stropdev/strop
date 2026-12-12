@@ -207,7 +207,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 "search-review",
                 move |outcome| {
                     tx.deliver(Completion { ticket, outcome });

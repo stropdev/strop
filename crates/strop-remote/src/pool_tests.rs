@@ -5,7 +5,7 @@ use crate::test_support::in_worker;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use strop_core::worker::{self, CancelReason, Outcome};
+use strop_core::worker::{CancelReason, Outcome};
 
 fn subsystem() -> Option<PathBuf> {
     let path = [
@@ -98,7 +98,7 @@ fn queued_cancel_preserves_shared_stream_and_last_lease_reaps() {
         // A real worker's cancellation token, cancelled while its job is queued.
         let (tokens, token_rx) = std::sync::mpsc::channel();
         let (release, waiting) = std::sync::mpsc::channel();
-        let cancelled = worker::spawn(
+        let cancelled = strop_core_io::worker::spawn(
             "queued-cancel-oracle",
             |_| {},
             move |cancel| {

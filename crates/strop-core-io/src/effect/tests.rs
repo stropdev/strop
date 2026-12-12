@@ -1,6 +1,6 @@
 use super::*;
-use crate::worker::CancelReason;
 use std::sync::mpsc::channel;
+use strop_core::worker::CancelReason;
 
 #[test]
 fn cancellation_waits_for_the_actual_committed_effect_receipt() {

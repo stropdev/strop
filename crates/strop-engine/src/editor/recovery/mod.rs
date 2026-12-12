@@ -28,7 +28,7 @@ pub use store::StoredCohort;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{self, FailureKind, Outcome, WorkerId};
+use strop_core::worker::{FailureKind, Outcome, WorkerId};
 
 use super::document::DocumentSource;
 use super::Editor;
@@ -461,7 +461,7 @@ impl Editor {
                 });
                 return None;
             }
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 "strop-recovery",
                 move |outcome| {
                     tx.deliver(RecoveryDone { request, outcome });
@@ -537,7 +537,7 @@ impl Editor {
                     });
                     return None;
                 }
-                Some(worker::spawn(
+                Some(strop_core_io::worker::spawn(
                     "strop-recovery-load",
                     move |outcome| {
                         tx.deliver(RecoveryDone { request, outcome });

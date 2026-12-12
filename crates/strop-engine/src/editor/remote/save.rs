@@ -10,7 +10,7 @@ use crate::editor::Editor;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
+use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_remote::{Expect, Stamp};
 use strop_workspace::{RemoteFile, RemoteLocation};
 
@@ -163,7 +163,7 @@ impl Editor {
         let client = self.remote_client();
         let destination = ticket.key.file.clone();
         let expect = ticket.key.expect;
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "remote-write",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
