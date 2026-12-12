@@ -60,7 +60,7 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
     // Full-content session so default-policy assertions elsewhere in
     // this crate never observe it.
     let _trace_lock = super::super::trace_io::TRACE_SESSION.lock();
-    let trace = strop_trace::start(
+    let trace = strop_trace_io::start(
         &trace_path,
         strop_trace::TraceOptions {
             content: strop_trace::ContentPolicy::Full,

@@ -57,6 +57,8 @@ pub struct DiskStamp {
 /// A text buffer. Positions are UTF-8 byte offsets, everywhere (0001 §5.1).
 pub struct Buffer {
     pub(crate) trace_identity: BufferTraceId,
+    /// Where this buffer's mutations are reported; none records nothing.
+    pub(crate) trace_sink: Option<std::sync::Arc<dyn strop_trace::EventSink>>,
     rope: Rope,
     /// Filesystem identity (0021 §3: Unix filenames aren't UTF-8 — a
     /// String path makes the filesystem model a UI model). Display via
@@ -191,6 +193,7 @@ impl Buffer {
     pub fn from_snapshot(rope: Rope) -> Self {
         Self {
             trace_identity: BufferTraceId::next(),
+            trace_sink: None,
             rope,
             path: None,
             dirty: false,
@@ -225,6 +228,7 @@ impl Buffer {
     ) -> Self {
         let mut buffer = Self {
             trace_identity: BufferTraceId::next(),
+            trace_sink: None,
             rope,
             path: Some(path),
             dirty: false,

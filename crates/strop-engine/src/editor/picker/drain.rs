@@ -162,6 +162,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Terminal(
                 session,
             )) => self.handle_terminal_update(session),
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::TerminalJob(
+                done,
+            )) => self.handle_terminal_job(*done),
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Shell(result)) => {
                 self.handle_shell_result(*result)
             }
@@ -221,7 +224,7 @@ impl Editor {
             trace::services::rejected("preview", "picker closed");
             return;
         }
-        strop_trace::record_with(strop_trace::EventKind::JobFinished, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobFinished, || {
             let outcome = match &outcome {
                 Outcome::Success(text) => {
                     serde_json::json!({"result":"success","bytes":text.rope.len_bytes()})

@@ -224,7 +224,7 @@ impl Editor {
                 again: false,
             },
         );
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"status",
                 "document":{"slot":document.index(),"generation":document.generation()},

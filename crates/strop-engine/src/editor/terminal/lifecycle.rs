@@ -27,6 +27,9 @@ impl Editor {
         theme: strop_core::theme::ThemeId,
     ) -> Result<(), String> {
         let tape = self.tape.clone();
+        for entry in self.terminals.entries.values_mut() {
+            entry.theme = theme;
+        }
         match tape.call("terminal.theme", &theme.name(), || {
             let mut result = Ok(());
             for entry in self.terminals.entries.values() {
@@ -157,51 +160,189 @@ impl Editor {
                 geometry,
                 keyboard,
                 view: None,
+                started_theme: self.view.presentation.theme,
+                theme: self.view.presentation.theme,
+                attached: false,
+                queued: Vec::new(),
+                queued_bytes: 0,
             },
         );
         self.drop_stale_scratch(id);
         self.switch_to(id);
         self.mode = Mode::Normal;
         self.view_mut().terminal_input = true;
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
+            Err(error) => {
+                self.fail_terminal_start(session, id, error.message);
+                return;
+            }
+        };
+        let request = issued.id;
         let sender = self.terminals.tx.clone();
+        let done = self.terminals.tx.clone();
+        let parked = self.terminals.parked.clone();
         let host = self.terminals.host.clone();
-        let tape = self.tape.clone();
-        let result: Result<(), String> = match tape.call(
+        let palette = Palette::for_theme(self.view.presentation.theme);
+        let key = (session, &location, command, geometry, keyboard);
+        let job = crate::effect::EngineJob::worker(
             "terminal.start",
-            &(session, &location, command, geometry, keyboard),
-            || {
-                host.start(Start {
+            &key,
+            "strop-terminal-start",
+            move |outcome| {
+                done.finished(TerminalDone {
+                    request,
+                    session,
+                    kind: TerminalJobKind::Start,
+                    outcome,
+                });
+            },
+            move |_| {
+                let started = host.start(Start {
                     session,
                     target,
                     launch,
                     geometry,
                     keyboard,
-                    palette: Some(Palette::for_theme(self.view.presentation.theme)),
+                    palette: Some(palette),
                     notify: std::sync::Arc::new(move |session| {
                         sender.wake(session);
                     }),
-                })
-                .map(|service| {
+                });
+                match started {
+                    Ok(service) => {
+                        parked.lock().insert(session, service);
+                        strop_core::worker::Outcome::Success(())
+                    }
+                    Err(error) => strop_core::worker::Outcome::failed(
+                        strop_core::worker::FailureKind::Spawn,
+                        error.to_string(),
+                    ),
+                }
+            },
+        );
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
+        self.message.clear();
+    }
+
+    /// Keys typed while the session was starting reach the child, in order.
+    /// A replay holds no child, so the tape's answer stands in.
+    fn flush_queued_terminal_input(&mut self, session: SessionId) {
+        let Some(entry) = self.terminals.entries.get_mut(&session) else {
+            return;
+        };
+        let queued = std::mem::take(&mut entry.queued);
+        entry.queued_bytes = 0;
+        if queued.is_empty() {
+            return;
+        }
+        let tape = self.tape.clone();
+        let count = queued.len();
+        let result: Result<(), String> =
+            match tape.call("terminal.input.flush", &(session, count), || {
+                let service = self
+                    .terminals
+                    .entries
+                    .get(&session)
+                    .and_then(|entry| entry.service.as_ref())
+                    .ok_or_else(|| "terminal service unavailable".to_owned())?;
+                for input in queued {
+                    service.input(input).map_err(|error| error.to_string())?;
+                }
+                Ok(())
+            }) {
+                Ok(result) => result,
+                Err(error) => Err(error.to_string()),
+            };
+        if let Err(error) = result {
+            self.message = error;
+        }
+    }
+
+    /// The session never started: the buffer says so.
+    fn fail_terminal_start(&mut self, session: SessionId, document: DocumentId, error: String) {
+        if let Some(entry) = self.terminals.entries.get_mut(&session) {
+            entry.phase = Phase::Failed(error.clone());
+        }
+        if self.current() == document {
+            self.view_mut().terminal_input = false;
+        }
+        self.message = error;
+        self.sync_terminal_feedback(document, false);
+    }
+
+    /// One terminal ticket ended: a start hands its session to the entry; a
+    /// stop hands it back.
+    pub(crate) fn handle_terminal_job(&mut self, done: TerminalDone) {
+        if !self.end_engine_ticket(done.request, &done.outcome) {
+            return;
+        }
+        let session = done.session;
+        let service = self.terminals.parked.lock().remove(&session);
+        match done.kind {
+            TerminalJobKind::Start => match done.outcome {
+                strop_core::worker::Outcome::Failed { failure, .. } => {
                     if let Some(entry) = self.terminals.entries.get_mut(&session) {
+                        entry.attached = true;
+                        entry.queued.clear();
+                        entry.queued_bytes = 0;
+                    }
+                    let Some(document) = self.terminals.entries.get(&session).map(|e| e.document)
+                    else {
+                        return;
+                    };
+                    self.fail_terminal_start(session, document, failure.message);
+                    return;
+                }
+                strop_core::worker::Outcome::Success(_)
+                | strop_core::worker::Outcome::Cancelled(_) => {
+                    // A replay holds no session: only the live run has a handle
+                    // to attach, and both take the same steps after it.
+                    let keep =
+                        self.terminals.entries.get(&session).is_some_and(|entry| {
+                            entry.phase.live() && entry.phase != Phase::Closing
+                        }) && matches!(done.outcome, strop_core::worker::Outcome::Success(_));
+                    let Some(entry) = self.terminals.entries.get_mut(&session) else {
+                        if let Some(mut service) = service {
+                            service.stop();
+                        }
+                        return;
+                    };
+                    if let Some(mut service) = service {
+                        // A session closed (or abandoned) while it started has no
+                        // child worth keeping: stop it, never leak it.
+                        if !keep {
+                            service.stop();
+                        } else if entry.theme != entry.started_theme {
+                            match service.set_theme(entry.theme) {
+                                // The child already ended: nothing left to retheme.
+                                Ok(()) | Err(strop_terminal::Error::Closed) => {}
+                                Err(error) => self.message = error.to_string(),
+                            }
+                        }
                         entry.service = Some(service);
                     }
-                })
-                .map_err(|error| error.to_string())
+                    entry.attached = true;
+                    self.flush_queued_terminal_input(session);
+                }
             },
-        ) {
-            Ok(result) => result,
-            Err(error) => Err(error.to_string()),
-        };
-        if let Err(error) = result {
-            if let Some(entry) = self.terminals.entries.get_mut(&session) {
-                entry.phase = Phase::Failed(error.clone());
+            TerminalJobKind::Stop => {
+                if let (Some(entry), Some(service)) =
+                    (self.terminals.entries.get_mut(&session), service)
+                {
+                    entry.service = Some(service);
+                }
             }
-            self.view_mut().terminal_input = false;
-            self.message = error;
-            self.sync_terminal_feedback(id, false);
-        } else {
-            self.message.clear();
         }
+        // The session may have published before its handle arrived.
+        self.handle_terminal_update(session);
     }
 
     pub(crate) fn handle_terminal_update(&mut self, session: SessionId) {
@@ -221,7 +362,7 @@ impl Editor {
                 if self.terminals.capture {
                     self.apply_terminal_update(update);
                 } else {
-                    strop_trace::without_content(|| self.apply_terminal_update(update));
+                    strop_trace_io::without_content(|| self.apply_terminal_update(update));
                 }
             }
             Ok(None) => {}
@@ -443,20 +584,48 @@ impl Editor {
     }
 
     pub(crate) fn stop_terminal_session(&mut self, session: SessionId) {
-        let tape = self.tape.clone();
-        if let Some(entry) = self.terminals.entries.get_mut(&session) {
-            if !entry.phase.live() {
+        let Some(entry) = self.terminals.entries.get_mut(&session) else {
+            return;
+        };
+        // One stop is enough: a second request would only find the handle gone.
+        if !entry.phase.live() || entry.phase == Phase::Closing {
+            return;
+        }
+        entry.phase = Phase::Closing;
+        let service = entry.service.take();
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Write)
+        {
+            Ok(issued) => issued,
+            Err(error) => {
+                if let Some(entry) = self.terminals.entries.get_mut(&session) {
+                    entry.service = service;
+                }
+                self.message = error.message;
                 return;
             }
-            entry.phase = Phase::Closing;
-            if let Err(error) = tape.call("terminal.stop", &session, || {
-                if let Some(service) = &mut entry.service {
-                    service.stop();
-                }
-            }) {
-                self.message = error.to_string();
+        };
+        let request = issued.id;
+        let done = self.terminals.tx.clone();
+        let parked = self.terminals.parked.clone();
+        let job = crate::effect::EngineJob::new("terminal.stop", &session, move |_| {
+            if let Some(mut service) = service {
+                service.stop();
+                parked.lock().insert(session, service);
             }
-        }
+            done.finished(TerminalDone {
+                request,
+                session,
+                kind: TerminalJobKind::Stop,
+                outcome: strop_core::worker::Outcome::Success(()),
+            });
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
     pub(crate) fn stop_all_terminals(&mut self) {
         let mut sessions: Vec<_> = self.terminals.entries.keys().copied().collect();
@@ -557,9 +726,10 @@ impl Editor {
     #[cfg(test)]
     pub fn drain_terminals(&mut self) {
         for _ in 0..super::super::events::EVENTS_PER_TURN {
-            let session = self.recv_terminal(std::time::Duration::ZERO);
-            let Some(session) = session else { break };
-            self.handle_terminal_update(session);
+            let Some(delivery) = self.recv_terminal(std::time::Duration::ZERO) else {
+                break;
+            };
+            self.handle_delivery(delivery);
         }
     }
 }

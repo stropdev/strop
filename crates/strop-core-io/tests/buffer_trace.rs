@@ -1,0 +1,129 @@
+//! A buffer's mutations are reported to its trace sink (the recorder lives in
+//! `strop-trace-io`; `strop-core` records nothing itself).
+use serde_json::Value;
+use strop_core::Buffer;
+use strop_trace_io::{start, ContentPolicy, TraceOptions, MAX_EXCERPT_BYTES, TRACE_TURN};
+
+/// Run `body` under a capture; the events recorded for its buffer.
+fn traced(content: ContentPolicy, body: impl FnOnce(&mut Buffer)) -> Vec<Value> {
+    let _turn = TRACE_TURN.lock();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("trace.jsonl");
+    let options = TraceOptions {
+        content,
+        ..TraceOptions::default()
+    };
+    let session = start(&path, options).unwrap();
+    let mut buffer = Buffer::from_text("hello");
+    buffer.set_trace_sink(strop_trace_io::global_events());
+    let id = serde_json::to_value(buffer.trace_id()).unwrap();
+    body(&mut buffer);
+    session.finish().unwrap();
+    std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|event| event["fields"]["buffer"] == id)
+        .collect()
+}
+
+fn big() -> String {
+    "x".repeat(MAX_EXCERPT_BYTES + 10)
+}
+
+#[test]
+fn edits_snapshots_and_history_are_recorded_with_their_bytes_and_text() {
+    let events = traced(ContentPolicy::Full, |buffer| {
+        buffer.edit().insert(5usize, " world").unwrap();
+        buffer.replace_rope(ropey::Rope::from_str("xyz")).unwrap();
+        let step = buffer.open_step();
+        buffer.edit().insert(0usize, "Z").unwrap();
+        let _ = buffer.close_step(step);
+        buffer.undo().unwrap();
+    });
+    let kinds: Vec<_> = events
+        .iter()
+        .map(|e| e["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["mutation", "mutation", "mutation", "mutation", "history"]
+    );
+    let fields = |n: usize| &events[n]["fields"];
+    assert_eq!(fields(0)["source"], "User");
+    assert_eq!(
+        (
+            &fields(0)["start_byte"],
+            &fields(0)["removed_bytes"],
+            &fields(0)["inserted_bytes"]
+        ),
+        (&Value::from(5), &Value::from(0), &Value::from(6))
+    );
+    assert_eq!(fields(0)["inserted_text"], " world");
+    assert!(fields(0).get("text_truncated").is_none());
+    // the snapshot: the whole old text out, the whole new text in
+    assert_eq!(fields(1)["source"], "System");
+    assert_eq!(fields(1)["start_byte"], 0);
+    assert_eq!(fields(1)["removed_bytes"], 11);
+    assert_eq!(fields(1)["inserted_bytes"], 3);
+    assert_eq!(fields(1)["inserted_text"], "xyz");
+    assert!(fields(1).get("text_truncated").is_none());
+    assert_eq!(fields(3)["source"], "History");
+    assert_eq!(fields(4)["edits"][0]["start_byte"], 0);
+    assert_eq!(fields(4)["edits"][0]["bytes"], 1);
+    assert_eq!(fields(4)["edits"][0]["kind"], "Delete");
+    assert_eq!(fields(4)["edits"][0]["text"], "Z");
+    assert!(fields(4)["edits"][0].get("text_truncated").is_none());
+    assert_eq!(fields(4)["revision"], fields(3)["revision"]);
+}
+
+#[test]
+fn without_content_capture_only_sizes_are_recorded() {
+    let events = traced(ContentPolicy::default(), |buffer| {
+        buffer.edit().insert(0usize, &big()).unwrap();
+        buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
+        let step = buffer.open_step();
+        buffer.edit().insert(0usize, &big()).unwrap();
+        let _ = buffer.close_step(step);
+        buffer.undo().unwrap();
+    });
+    assert_eq!(events.len(), 5);
+    for event in &events {
+        let fields = &event["fields"];
+        if event["event"] == "history" {
+            let edit = &fields["edits"][0];
+            assert_eq!(edit["bytes"], MAX_EXCERPT_BYTES + 10);
+            assert!(edit.get("text").is_none() && edit.get("text_truncated").is_none());
+        } else {
+            assert!(fields.get("inserted_text").is_none(), "{fields}");
+            assert!(fields.get("text_truncated").is_none(), "{fields}");
+        }
+    }
+}
+
+#[test]
+fn with_content_capture_a_long_text_is_cut_and_marked() {
+    let events = traced(ContentPolicy::Full, |buffer| {
+        buffer.edit().insert(0usize, &big()).unwrap();
+        buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
+        let step = buffer.open_step();
+        buffer.edit().insert(0usize, &big()).unwrap();
+        let _ = buffer.close_step(step);
+        buffer.undo().unwrap();
+    });
+    assert_eq!(events.len(), 5);
+    for event in &events {
+        let fields = &event["fields"];
+        if event["event"] == "history" {
+            let edit = &fields["edits"][0];
+            assert_eq!(edit["text"].as_str().unwrap().len(), MAX_EXCERPT_BYTES);
+            assert_eq!(edit["text_truncated"], true);
+        } else if fields["source"] != "History" {
+            assert_eq!(
+                fields["inserted_text"].as_str().unwrap().len(),
+                MAX_EXCERPT_BYTES
+            );
+            assert_eq!(fields["text_truncated"], true);
+        }
+    }
+}

@@ -6,11 +6,11 @@ use strop_terminal::model::{Color, Palette, Rgb};
 fn wait_for(editor: &mut Editor, condition: impl Fn(&Editor) -> bool) {
     let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
     while !condition(editor) {
-        let session = editor
+        let delivery = editor
             .recv_terminal(deadline.saturating_duration_since(Instant::now()))
             .ok_or("timed out")
             .unwrap_or_else(|error| panic!("terminal update missing: {error}: {}", editor.message));
-        editor.handle_terminal_update(session);
+        editor.handle_delivery(delivery);
     }
 }
 
@@ -143,6 +143,16 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         false,
     );
     let session = editor.terminal_document(editor.current()).unwrap().session;
+    let document = editor.current();
+    super::tests::drain_until(
+        &mut editor,
+        |editor| {
+            editor
+                .terminal_frame(document)
+                .is_some_and(|frame| frame.projection.to_string().starts_with("READY"))
+        },
+        "the child's first output",
+    );
     let service = editor
         .terminals
         .entries
@@ -154,25 +164,15 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
     let mut next = |phase: &str| {
         let deadline = Instant::now() + crate::editor::test_support::PATIENCE;
         loop {
-            editor
+            let delivery = editor
                 .recv_terminal(deadline.saturating_duration_since(Instant::now()))
                 .unwrap_or_else(|| panic!("{phase}: no terminal wake"));
+            drop(delivery);
             if let Some(update) = service.take_update() {
                 return update;
             }
         }
     };
-    loop {
-        let update = next("waiting for initial child output");
-        if update
-            .frame
-            .as_ref()
-            .is_some_and(|frame| frame.projection.to_string().starts_with("READY"))
-        {
-            assert_eq!(update.acknowledged_input, 0);
-            break;
-        }
-    }
     for theme in [ThemeId::Vellum, ThemeId::Carbide, ThemeId::Slate] {
         service.set_theme(theme).unwrap();
         let selected = Palette::for_theme(theme);

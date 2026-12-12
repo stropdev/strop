@@ -399,7 +399,7 @@ impl Editor {
                 return; // identity exhausted: later requests cannot fare better
             };
             self.git_work.mutation = Some((ticket.clone(), mutation.op.clone()));
-            strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+            strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
                 serde_json::json!({
                     "service":"git","request":"mutation","edge":ticket.key.kind.edge(),
                     "document":{"slot":ticket.key.document.index(),"generation":ticket.key.document.generation()},

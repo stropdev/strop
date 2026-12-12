@@ -433,7 +433,7 @@ impl Editor {
                 key: key.clone(),
             }),
         );
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"preview","request":request.get(),
                 "picker":picker.0.get(),"location":path,

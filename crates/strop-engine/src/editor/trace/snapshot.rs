@@ -2,7 +2,7 @@
 use crate::editor::Editor;
 use serde_json::json;
 use strop_core::id::DocumentId;
-use strop_trace::{capture_content, enabled, record, EventKind};
+use strop_trace_io::{capture_content, enabled, record, EventKind};
 
 pub(super) fn document_id(id: DocumentId) -> serde_json::Value {
     json!(id)
