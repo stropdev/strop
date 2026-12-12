@@ -348,8 +348,6 @@ const SERVER: ServerId = ServerId::new(7);
 
 /// The current document open on a ready server, as after `didOpen`.
 fn serve(e: &mut Editor) {
-    let (sender, rx) = mpsc::channel();
-    drop(sender);
     e.lsp_servers.push(LspServer {
         id: SERVER,
         name: "fake".into(),
@@ -357,7 +355,6 @@ fn serve(e: &mut Editor) {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx,
         ready: true,
     });
     let document = e.current();

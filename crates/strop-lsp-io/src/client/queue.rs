@@ -328,7 +328,7 @@ pub(crate) struct WireEnv {
     pub(crate) hint: String,
     pub(crate) socket: ServerSocket,
     pub(crate) handle: tokio::runtime::Handle,
-    pub(crate) tx: std::sync::mpsc::Sender<LspEvent>,
+    pub(crate) tx: super::Events,
     pub(crate) caps: ServerCaps,
     /// Where the server runs: URI mapping and failure labels are
     /// target-aware (local root or remote endpoint+root).

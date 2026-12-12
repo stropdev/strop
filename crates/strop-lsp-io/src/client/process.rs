@@ -9,10 +9,10 @@
 //! The reported exit is the child's real status (code or signal), never
 //! a guessed one.
 
+use super::Events;
 use std::future::Future;
 use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -55,7 +55,7 @@ pub(super) struct Launch {
     pub label_workspace: String,
     /// The remote endpoint, when the process is an `ssh` client.
     pub endpoint: Option<String>,
-    pub tx: Sender<LspEvent>,
+    pub tx: Events,
     pub quitting: Arc<AtomicBool>,
     /// Set once the mainloop ends: the wire queue stops framing.
     pub closed: Arc<AtomicBool>,
@@ -219,7 +219,7 @@ pub(super) async fn run(
 /// The editor is told once that a notification too large to decode was
 /// dropped; the connection goes on.
 pub(super) fn dropped(
-    tx: &Sender<LspEvent>,
+    tx: &Events,
     server: ServerId,
     name: &str,
 ) -> impl FnMut(usize) + Send + 'static {
