@@ -246,7 +246,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
     };
     let (raw, command, _) = split_pattern(&call.arg[delimiter.len_utf8()..], delimiter);
     let pattern = if raw.is_empty() {
-        match editor.last_search.as_ref() {
+        match editor.repeat.last_search.as_ref() {
             Some(search) => search.query.source().to_owned(),
             None => {
                 editor.message = "no previous regular expression".into();
@@ -291,7 +291,7 @@ pub(crate) fn ex_global(editor: &mut Editor, call: &ExCall<'_>) {
         .filter(|line| matching[line - first] != invert)
         .map(|line| (buf.line_start(line), buf.line_end(line)))
         .collect();
-    editor.last_search = Some(crate::editor::LastSearch {
+    editor.repeat.last_search = Some(crate::editor::LastSearch {
         query,
         backward: false,
     });
@@ -394,19 +394,19 @@ pub(crate) fn ex_normal(editor: &mut Editor, range: Option<(usize, usize)>, keys
 
 /// One run of typed keys, grounded afterwards.
 fn type_normal(editor: &mut Editor, keys: &[Key]) {
-    let depth = editor.macro_depth;
+    let depth = editor.repeat.macro_depth;
     if depth >= 64 {
         editor.message = ":normal recursion too deep".into();
         return;
     }
-    editor.macro_depth = depth + 1;
+    editor.repeat.macro_depth = depth + 1;
     for key in keys {
         if editor.should_quit {
             break;
         }
         editor.feed(*key);
     }
-    editor.macro_depth = depth;
+    editor.repeat.macro_depth = depth;
     if editor.cmdline.is_open() {
         editor.cancel_cmdline();
     }

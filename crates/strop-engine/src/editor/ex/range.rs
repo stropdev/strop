@@ -85,6 +85,7 @@ fn address_search(
 ) -> Result<usize, String> {
     let source = if pattern.is_empty() {
         editor
+            .repeat
             .last_search
             .as_ref()
             .map(|search| search.query.source().to_owned())

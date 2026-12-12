@@ -134,6 +134,7 @@ impl Editor {
         match self.read_register(name) {
             Ok(RegisterRead::Text(register)) => register,
             Ok(RegisterRead::Clipboard) => self
+                .repeat
                 .registers
                 .get(Some('+'))
                 .cloned()
@@ -151,10 +152,11 @@ impl Editor {
         match name {
             Some('+' | '*') => Ok(RegisterRead::Clipboard),
             // vim's read-only registers are views of editor state
-            Some('.') => computed(self.dot.insert.clone()),
+            Some('.') => computed(self.repeat.dot.insert.clone()),
             Some(':') => computed(self.cmdline.last_command_line().map(str::to_owned)),
             Some('/') => computed(
-                self.last_search
+                self.repeat
+                    .last_search
                     .as_ref()
                     .map(|search| search.query.source().to_owned()),
             ),
@@ -174,6 +176,7 @@ impl Editor {
                     .map(|path| path.to_string_lossy().into_owned()),
             ),
             name => self
+                .repeat
                 .registers
                 .get(name)
                 .map(|register| RegisterRead::Text(register.clone())),
@@ -209,7 +212,7 @@ impl Editor {
     }
 
     fn write_register(&mut self, name: Option<char>, register: Register, origin: Origin) {
-        match self.registers.write(name, register, origin) {
+        match self.repeat.registers.write(name, register, origin) {
             // A plain yank is a copy (0092 §1.4), but only an explicit
             // `"+y` may push megabytes through the terminal.
             Ok(Some(clipboard))
@@ -228,7 +231,7 @@ impl Editor {
         // the register is no longer the recording: `@a` replays what
         // `"a` now holds (vim executes register content)
         if let Some(name) = name.filter(char::is_ascii_alphabetic) {
-            self.macros.remove(&name.to_ascii_lowercase());
+            self.repeat.macros.remove(&name.to_ascii_lowercase());
         }
     }
 

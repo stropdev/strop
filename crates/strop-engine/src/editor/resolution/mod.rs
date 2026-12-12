@@ -455,7 +455,7 @@ impl Editor {
             ticket: ticket.clone(),
             purpose,
             cancel: cancel.clone(),
-            macro_depth: self.macro_depth,
+            macro_depth: self.repeat.macro_depth,
             retries: 0,
         });
         let start: Box<dyn FnOnce(Option<strop_core::worker::Failure>) + Send> =
@@ -614,8 +614,8 @@ impl Editor {
         }
         self.resolution.ready = Some((key.clone(), ready));
         if succeeded {
-            let saved_depth = self.macro_depth;
-            self.macro_depth = pending.macro_depth;
+            let saved_depth = self.repeat.macro_depth;
+            self.repeat.macro_depth = pending.macro_depth;
             self.run_input_action(|editor| {
                 if let Operation::Indentation(request) = &key.operation {
                     if editor.indentation_request(request.trigger).as_ref() == Some(request)
@@ -651,7 +651,7 @@ impl Editor {
                     ResolutionPurpose::Indentation => {}
                 }
             });
-            self.macro_depth = saved_depth;
+            self.repeat.macro_depth = saved_depth;
         }
         self.resume_deferred_input();
     }
@@ -669,16 +669,16 @@ impl Editor {
                     match input {
                         DeferredInput::Key(key) => editor.feed_inner(key),
                         DeferredInput::GeneratedKey { key, depth } => {
-                            let saved = editor.macro_depth;
-                            editor.macro_depth = depth;
+                            let saved = editor.repeat.macro_depth;
+                            editor.repeat.macro_depth = depth;
                             editor.feed_inner(key);
-                            editor.macro_depth = saved;
+                            editor.repeat.macro_depth = saved;
                         }
                         DeferredInput::InsertStep { step, depth } => {
-                            let saved = editor.macro_depth;
-                            editor.macro_depth = depth;
+                            let saved = editor.repeat.macro_depth;
+                            editor.repeat.macro_depth = depth;
                             editor.apply_insert_step(step);
-                            editor.macro_depth = saved;
+                            editor.repeat.macro_depth = saved;
                         }
                         DeferredInput::Paste(text) => editor.paste_bracketed(&text),
                         DeferredInput::Mouse(event) => crate::editor::mouse::apply(editor, event),
@@ -688,10 +688,10 @@ impl Editor {
                             remaining,
                             depth,
                         } => {
-                            let saved = editor.macro_depth;
-                            editor.macro_depth = depth;
+                            let saved = editor.repeat.macro_depth;
+                            editor.repeat.macro_depth = depth;
                             editor.run_counted_leaf(handler, key, remaining);
-                            editor.macro_depth = saved;
+                            editor.repeat.macro_depth = saved;
                         }
                         DeferredInput::Macro {
                             keys,
@@ -743,7 +743,7 @@ impl Editor {
                 handler,
                 key,
                 remaining: count - 1,
-                depth: self.macro_depth,
+                depth: self.repeat.macro_depth,
             });
         }
         self.schedule_deferred_input();
@@ -798,9 +798,9 @@ impl Editor {
                 depth,
             });
         }
-        let saved = self.macro_depth;
-        self.macro_depth = depth;
+        let saved = self.repeat.macro_depth;
+        self.repeat.macro_depth = depth;
         self.feed_inner(key);
-        self.macro_depth = saved;
+        self.repeat.macro_depth = saved;
     }
 }

@@ -339,7 +339,7 @@ pub(crate) fn ex_substitute(editor: &mut Editor, call: &super::ExCall<'_>) -> su
     remember_substitute(editor, &spec);
     // Vim: the substitute pattern is the search pattern from here on.
     if let Ok(query) = CompiledQuery::compile(&spec.pattern, false) {
-        editor.last_search = Some(crate::editor::LastSearch {
+        editor.repeat.last_search = Some(crate::editor::LastSearch {
             query,
             backward: false,
         });
