@@ -912,7 +912,8 @@ fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_st
         assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
         // The same receipt with one field of its before-state missing, or different:
         // the bytes at the name no longer prove this save landed.
-        let broken: [(&str, fn(&mut strop_workspace::Observation)); 10] = [
+        type Change = fn(&mut strop_workspace::Observation);
+        let broken: [(&str, Change); 10] = [
             ("no permissions", |value| value.permissions = None),
             ("no uid", |value| value.uid = None),
             ("no gid", |value| value.gid = None),
