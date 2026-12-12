@@ -498,7 +498,7 @@ impl Editor {
         };
         let server = binding.server;
         match self
-            .tape
+            .calls()
             .call("completion.trigger", &(server, character), || {
                 self.lsp_live_client(server)
                     .is_some_and(|client| client.caps().completion_trigger(character))

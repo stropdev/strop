@@ -47,7 +47,7 @@ impl Editor {
     }
 
     pub(crate) fn handle_completion(&mut self) {
-        let drained = self.tape.observe_owned("completion.drain", &(), || {
+        let drained = self.calls().observe_owned("completion.drain", &(), || {
             self.completion
                 .worker
                 .mailbox()
