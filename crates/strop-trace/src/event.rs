@@ -86,10 +86,25 @@ impl Limits {
     }
 }
 
+/// Where a capture's timestamps come from.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Clock {
+    /// The host's clocks: elapsed microseconds, the monotonic and unix time of every action.
+    #[default]
+    Wall,
+    /// A counter that advances by one per stamp and a fixed unix time, so two recordings of
+    /// the same script are byte-identical (a headless script has no wall time to report).
+    Logical,
+}
+
+/// The unix time a logical clock reports, in seconds.
+pub const LOGICAL_UNIX_SECONDS: i64 = 1_700_000_000;
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TraceOptions {
     pub content: ContentPolicy,
     pub limits: Limits,
+    pub clock: Clock,
 }
 
 /// UTF-8-safe bounded preview. The byte length and full text are separate fields.

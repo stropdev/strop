@@ -234,6 +234,7 @@ pub(super) fn run(shared: &Shared) {
             }
             state.wake = false;
         }
+        let seen = shared.wakes.load(Ordering::Acquire);
         tasks.pump(shared);
         if index
             .as_ref()
@@ -308,6 +309,7 @@ pub(super) fn run(shared: &Shared) {
         tasks.pump(shared);
         tasks.words(shared, index.as_ref());
         shared.mailbox.retire_native();
+        shared.settled.store(seen, Ordering::Release);
         let mut state = shared.state.lock();
         while !state.wake && !shared.stopping.load(Ordering::Acquire) {
             shared.available.wait(&mut state);

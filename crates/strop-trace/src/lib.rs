@@ -13,8 +13,8 @@ pub mod export;
 pub mod replay;
 
 pub use event::{
-    preview, ContentPolicy, EventKind, Limits, TraceOptions, MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS,
-    MAX_RECORD_BYTES, SCHEMA_VERSION, TERMINAL_RESERVE,
+    preview, Clock, ContentPolicy, EventKind, Limits, TraceOptions, LOGICAL_UNIX_SECONDS,
+    MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS, MAX_RECORD_BYTES, SCHEMA_VERSION, TERMINAL_RESERVE,
 };
 pub use replay::TapeSink;
 

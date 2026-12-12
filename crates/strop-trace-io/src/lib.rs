@@ -12,7 +12,7 @@ mod writer;
 pub use privacy::without_content;
 use strop_trace::{bounded, chunk};
 pub use strop_trace::{
-    excerpt, preview, ContentPolicy, EventKind, Limits, TraceOptions, MAX_CAPTURE_BYTES,
+    excerpt, preview, Clock, ContentPolicy, EventKind, Limits, TraceOptions, MAX_CAPTURE_BYTES,
     MAX_CAPTURE_EVENTS, MAX_EXCERPT_BYTES, MAX_RECORD_BYTES, SCHEMA_VERSION, TERMINAL_RESERVE,
 };
 #[cfg(test)]
@@ -22,7 +22,7 @@ use parking_lot::Mutex;
 use serde::Serialize;
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, LazyLock};
 use std::thread::JoinHandle;
@@ -31,6 +31,9 @@ use std::time::Instant;
 static ACTIVE: LazyLock<Mutex<Option<Arc<Recorder>>>> = LazyLock::new(|| Mutex::new(None));
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static CONTENT: AtomicBool = AtomicBool::new(false);
+/// The active capture runs on the logical clock, and how far that clock has moved (ms).
+static LOGICAL: AtomicBool = AtomicBool::new(false);
+static LOGICAL_MS: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, thiserror::Error)]
 pub enum TraceError {
@@ -122,10 +125,24 @@ impl Admission {
     }
 }
 
+impl Recorder {
+    /// The `elapsed_us` of the next record: wall microseconds since the capture began, or
+    /// under the logical clock the count of records stamped so far.
+    fn stamp(&self) -> u128 {
+        match self.clock {
+            Clock::Wall => self.started.elapsed().as_micros(),
+            Clock::Logical => u128::from(self.stamps.fetch_add(1, Ordering::Relaxed)),
+        }
+    }
+}
+
 struct Recorder {
     admission: Mutex<Admission>,
     failure: Arc<Failure>,
     started: Instant,
+    clock: Clock,
+    /// The logical clock's stamps so far (the `Logical` clock only).
+    stamps: AtomicU64,
     max_record: usize,
     /// Capture-owned output, resolved once outside the editor input path.
     path: Option<PathBuf>,
@@ -169,11 +186,15 @@ pub fn start(path: &Path, options: TraceOptions) -> Result<TraceSession, TraceEr
         admission: Mutex::new(Admission::new(sender, limits)),
         failure,
         started: Instant::now(),
+        clock: options.clock,
+        stamps: AtomicU64::new(0),
         max_record: limits.record_bytes,
         path: capture_path,
     });
     *active = Some(Arc::clone(&recorder));
     CONTENT.store(options.content == ContentPolicy::Full, Ordering::Release);
+    LOGICAL_MS.store(0, Ordering::Release);
+    LOGICAL.store(options.clock == Clock::Logical, Ordering::Release);
     ENABLED.store(true, Ordering::Release);
     Ok(TraceSession {
         recorder,
@@ -241,7 +262,7 @@ fn record_to<T: Serialize>(recorder: &Recorder, kind: EventKind, fields: &T) {
         admission.send(
             Record {
                 kind,
-                elapsed_us: recorder.started.elapsed().as_micros(),
+                elapsed_us: recorder.stamp(),
                 fields: bytes.into_vec(),
             },
             &recorder.failure,
@@ -255,7 +276,7 @@ fn record_to<T: Serialize>(recorder: &Recorder, kind: EventKind, fields: &T) {
                 if !admission.send(
                     Record {
                         kind: EventKind::ReplayChunk,
-                        elapsed_us: recorder.started.elapsed().as_micros(),
+                        elapsed_us: recorder.stamp(),
                         fields,
                     },
                     &recorder.failure,
@@ -302,6 +323,7 @@ impl TraceSession {
             {
                 ENABLED.store(false, Ordering::Release);
                 CONTENT.store(false, Ordering::Release);
+                LOGICAL.store(false, Ordering::Release);
                 *active = None;
             }
         }
@@ -349,6 +371,24 @@ impl strop_trace::EventSink for GlobalEvents {
     }
 }
 
+/// Move the logical clock on by `ms` (a script's `wait`): the editor's timers see the time a
+/// wall clock would have shown. Nothing under the wall clock.
+pub fn advance_logical_clock(ms: u64) {
+    if LOGICAL.load(Ordering::Acquire) {
+        LOGICAL_MS.fetch_add(ms, Ordering::AcqRel);
+    }
+}
+
+/// How long `since` has been running, in microseconds, for a record that reports a duration:
+/// zero under the logical clock, which reports no wall time.
+pub fn elapsed_micros(since: Instant) -> u128 {
+    if LOGICAL.load(Ordering::Acquire) {
+        0
+    } else {
+        since.elapsed().as_micros()
+    }
+}
+
 /// The recorder as a [`TapeSink`]: what a live `Tape` records into and reads the host clock from.
 pub fn global_sink() -> std::rc::Rc<dyn strop_trace::TapeSink> {
     std::rc::Rc::new(GlobalSink {
@@ -374,6 +414,13 @@ impl strop_trace::TapeSink for GlobalSink {
         mark_incomplete(message);
     }
     fn host_tick(&self) -> strop_trace::replay::Tick {
+        if LOGICAL.load(Ordering::Acquire) {
+            // one millisecond per sample, plus whatever a script's `wait` added
+            return strop_trace::replay::Tick {
+                monotonic_ms: LOGICAL_MS.fetch_add(1, Ordering::AcqRel).saturating_add(1),
+                unix_seconds: strop_trace::LOGICAL_UNIX_SECONDS,
+            };
+        }
         strop_trace::replay::Tick {
             monotonic_ms: u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX),
             unix_seconds: std::time::SystemTime::now()
