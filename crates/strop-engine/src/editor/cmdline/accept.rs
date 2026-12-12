@@ -359,7 +359,7 @@ impl Editor {
         }
         // Every typed line goes into history, a failed one too; a macro's
         // lines are not typed.
-        if self.macro_depth == 0 {
+        if self.repeat.macro_depth == 0 {
             self.cmdline.remember(line.sigil(), line.body());
         }
         match line.context() {
@@ -419,7 +419,8 @@ impl Editor {
             if !repeat_empty {
                 return Ok(None);
             }
-            self.last_search
+            self.repeat
+                .last_search
                 .as_ref()
                 .ok_or_else(|| "no previous search".to_string())?
                 .query

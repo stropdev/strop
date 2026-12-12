@@ -181,3 +181,60 @@ pub(crate) fn restore(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    fn set(file: &File, name: &str, value: &[u8]) {
+        rustix::fs::fsetxattr(
+            file,
+            OsStr::new(name),
+            value,
+            rustix::fs::XattrFlags::empty(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn restore_gives_the_stage_exactly_the_modes_times_and_attributes_of_the_original() {
+        let root = tempfile::tempdir().unwrap();
+        let original = root.path().join("original");
+        let staged = root.path().join("staged");
+        std::fs::write(&original, b"old\n").unwrap();
+        std::fs::write(&staged, b"new\n").unwrap();
+        let original_file = File::open(&original).unwrap();
+        set(&original_file, "user.strop.kept", b"one");
+        std::fs::set_permissions(&original, std::fs::Permissions::from_mode(0o640)).unwrap();
+        original_file
+            .set_times(
+                std::fs::FileTimes::new().set_modified(
+                    std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000),
+                ),
+            )
+            .unwrap();
+        let staged_file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&staged)
+            .unwrap();
+        // The stage inherited something the original never had: it must go.
+        set(&staged_file, "user.strop.inherited", b"stale");
+        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let metadata = original_file.metadata().unwrap();
+        let attributes = read(&original_file).unwrap();
+        assert_eq!(attributes.len(), 1);
+
+        restore(&staged_file, &metadata, &attributes).unwrap();
+
+        let after = staged_file.metadata().unwrap();
+        assert_eq!(after.permissions().mode() & 0o7777, 0o640);
+        assert_eq!(after.modified().unwrap(), metadata.modified().unwrap());
+        assert_eq!(read(&staged_file).unwrap(), attributes);
+        assert_eq!(
+            std::fs::read(&staged).unwrap(),
+            b"new\n",
+            "only metadata changes"
+        );
+    }
+}
