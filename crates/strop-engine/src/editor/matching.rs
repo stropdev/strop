@@ -185,7 +185,7 @@ impl Editor {
     /// Readonly paint query for the same overlay: cache lookup and view-byte
     /// mapping only. Job admission and stale-target cancellation stay in
     /// [`Self::pair_highlight`], owned by frame preparation.
-    pub fn pair_highlight_cached(
+    pub(crate) fn pair_highlight_cached(
         &self,
         doc: DocumentId,
         caret: usize,

@@ -176,7 +176,7 @@ impl Draft {
             ropey::Rope::from_str(&text),
         ))
     }
-    pub fn source(&self, line: usize) -> Option<&FileReference> {
+    pub(crate) fn source(&self, line: usize) -> Option<&FileReference> {
         if self.geometry.error.is_some() {
             return None;
         }
@@ -186,7 +186,7 @@ impl Draft {
         }
     }
     /// What row `line`, now reading `name`, does when written.
-    pub fn row_change(&self, line: usize, name: &str) -> RowChange<'_> {
+    pub(crate) fn row_change(&self, line: usize, name: &str) -> RowChange<'_> {
         if name.is_empty() {
             return RowChange::Blank;
         }
@@ -223,7 +223,7 @@ impl Draft {
             directory,
         ))
     }
-    pub fn location(&self, line: usize) -> Option<ResourceLocation> {
+    pub(crate) fn location(&self, line: usize) -> Option<ResourceLocation> {
         if self.phase == Phase::Reloading {
             if let Some(target) = self.row_id(line).and_then(|row| self.targets.get(&row)) {
                 return Some(target.clone());
@@ -231,13 +231,13 @@ impl Draft {
         }
         self.source(line).map(|source| source.location.clone())
     }
-    pub fn error(&self) -> Option<&str> {
+    pub(crate) fn error(&self) -> Option<&str> {
         self.geometry.error.as_deref()
     }
     pub(crate) fn row_id(&self, line: usize) -> Option<u64> {
         self.geometry.rows.get(line).map(|row| row.id)
     }
-    pub fn editable(&self) -> bool {
+    pub(crate) fn editable(&self) -> bool {
         self.phase == Phase::Editing
     }
     fn allocate_row(&mut self, origin: Option<Origin>, bytes: usize) -> Result<Row, String> {

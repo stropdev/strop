@@ -62,7 +62,7 @@ impl WorkspaceContext {
         }
     }
 
-    pub fn location(&self) -> ResourceLocation {
+    pub(crate) fn location(&self) -> ResourceLocation {
         ResourceLocation {
             filesystem: self.filesystem.clone(),
             path: self.root.clone(),
@@ -98,7 +98,10 @@ impl WorkspaceRegistry {
 
     /// Resolve a resource to the longest selected root that covers it in the
     /// same namespace. In particular, `/work/a` does not cover `/work/ab`.
-    pub fn resolve(&self, resource: &ResourceLocation) -> Option<(WorkspaceId, &WorkspaceContext)> {
+    pub(crate) fn resolve(
+        &self,
+        resource: &ResourceLocation,
+    ) -> Option<(WorkspaceId, &WorkspaceContext)> {
         self.resolve_path(&resource.filesystem, &resource.path)
     }
 
@@ -125,7 +128,7 @@ impl WorkspaceRegistry {
 
     /// Drop one exact selected root (`:cd` leaves the old project): files
     /// under it stop resolving to it. Other roots are untouched.
-    pub fn retire_root(&mut self, root: ResourceLocation) {
+    pub(crate) fn retire_root(&mut self, root: ResourceLocation) {
         let Ok(key) = WorkspaceKey::new(root) else {
             return;
         };
@@ -163,7 +166,7 @@ impl WorkspaceRegistry {
         }
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (WorkspaceId, &WorkspaceContext)> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (WorkspaceId, &WorkspaceContext)> {
         self.arena.iter()
     }
 }
@@ -187,7 +190,7 @@ impl super::Editor {
             .map(|(_, context)| context.location())
     }
 
-    pub fn workspace_root_path(
+    pub(crate) fn workspace_root_path(
         &self,
         filesystem: &Filesystem,
         path: &std::path::Path,

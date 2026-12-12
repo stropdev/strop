@@ -25,7 +25,7 @@ impl std::fmt::Debug for RemoteDocument {
 }
 
 impl Document {
-    pub fn remote(mut buffer: Buffer, source: RemoteDocument) -> Self {
+    pub(crate) fn remote(mut buffer: Buffer, source: RemoteDocument) -> Self {
         debug_assert!(
             buffer.path.is_none(),
             "remote identity cannot become a local file"
@@ -56,7 +56,7 @@ impl Document {
             },
         )
     }
-    pub fn remote_metadata(&self) -> Option<&RemoteDocument> {
+    pub(crate) fn remote_metadata(&self) -> Option<&RemoteDocument> {
         match &self.source {
             DocumentSource::Remote(source) => Some(source),
             _ => None,

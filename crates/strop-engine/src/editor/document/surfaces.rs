@@ -94,7 +94,7 @@ impl Surface {
 
     /// What painting reads of this surface: its content, borrowed.
     #[must_use]
-    pub fn paint(&self) -> strop_paint::surface::SurfaceView<'_> {
+    pub(crate) fn paint(&self) -> strop_paint::surface::SurfaceView<'_> {
         use strop_paint::surface::SurfaceView;
         match self {
             Surface::CommitLog { rows, columns, .. } => SurfaceView::CommitLog {

@@ -55,7 +55,7 @@ pub struct ParserState {
 }
 
 impl ParserState {
-    pub fn empty(&self) -> bool {
+    pub(crate) fn empty(&self) -> bool {
         self.count_before_register.is_none()
             && self.count1.is_none()
             && self.register.is_none()
@@ -66,7 +66,7 @@ impl ParserState {
     /// vim's count multiplication: 2d3w = 6 words. A register may
     /// separate two counts before the operator: 2"a3yy = 6 lines.
     /// Saturating: adversarial counts must not overflow (0015).
-    pub fn count(&self) -> Option<usize> {
+    pub(crate) fn count(&self) -> Option<usize> {
         match (self.count_before_register, self.count1, self.count2) {
             (None, None, None) => None,
             (before_register, before_op, after_op) => Some(
@@ -128,7 +128,7 @@ impl Walker {
     }
 
     /// Reset to ground (Esc, completion, invalid).
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.state = ParserState::default();
         self.path.clear();
         self.motion.clear();
@@ -137,7 +137,7 @@ impl Walker {
     /// Ground state: no trie prefix, count, register, operator or
     /// absorbed motion in flight. Surface interceptions (terminal-input
     /// entry) must yield to a mid-sequence walk.
-    pub fn idle(&self) -> bool {
+    pub(crate) fn idle(&self) -> bool {
         self.path.is_empty() && self.motion.is_empty() && self.state.empty()
     }
 
@@ -221,7 +221,7 @@ impl Walker {
 
     /// The pending state as a display string (statusline/which-key):
     /// the FULL structural state — register, counts, operator, path.
-    pub fn display(&self) -> String {
+    pub(crate) fn display(&self) -> String {
         let mut s = String::new();
         if let Some(n) = self.state.count_before_register {
             s.push_str(&n.to_string());
@@ -401,7 +401,7 @@ impl Walker {
     }
 
     /// One key event in, one typed step out.
-    pub fn feed(&mut self, key: Key) -> Action {
+    pub(crate) fn feed(&mut self, key: Key) -> Action {
         // Esc/Backspace abort any structural composition (including
         // clipboard yank) — Backspace never edits parser syntax
         let key = if self.at_prefix(&["ctrl-w"]) {

@@ -30,7 +30,7 @@ use super::Editor;
 impl Editor {
     /// All retained records, including recent resolved results. Frontends should
     /// use [`Editor::presented_feedback`] for the single non-focusing notice.
-    pub fn feedback(&self) -> &[FeedbackRecord] {
+    pub(crate) fn feedback(&self) -> &[FeedbackRecord] {
         self.feedback.records()
     }
 

@@ -371,7 +371,7 @@ impl EventSender {
 
     /// Refusals recorded since the last take (the visible-refusal
     /// ledger; the editor summarizes it into the status line).
-    pub fn take_refusals(&self) -> Vec<AdmissionRefusal> {
+    pub(crate) fn take_refusals(&self) -> Vec<AdmissionRefusal> {
         lock(&self.shared).refusals.drain(..).collect()
     }
 }
