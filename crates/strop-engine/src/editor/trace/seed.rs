@@ -54,7 +54,10 @@ use crate::editor::{Document, Editor, Pane};
 // ticket of its own, so every id a tape records after a close shifts (#499).
 // Version 30: retiring a language-server client (a failed or superseded server) is a scheduler
 // ticket (`lsp.retire`) with an id of its own, so every id a tape records after one shifts (#499).
-const SEMANTIC_VERSION: u32 = 30;
+// Version 31: the resolution actor starts under a `grammar.start` ticket (it was a recorded
+// call) and its stop is a `grammar.stop` ticket, so every id a tape records after either shifts
+// (#499).
+const SEMANTIC_VERSION: u32 = 31;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
