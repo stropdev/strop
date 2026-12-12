@@ -178,7 +178,7 @@ impl Editor {
         // insert's new start comes from one pass (kernel
         // `selections::offsets`, proved equal to folding `map_through_edits`
         // over the inserts before it); right affinity.
-        if self.snippet.is_some() {
+        if self.insert_session.snippet.is_some() {
             let applied: Vec<(usize, usize, usize)> =
                 positions.iter().map(|&at| (at, at, text.len())).collect();
             let mut starts = vec![0; applied.len()];

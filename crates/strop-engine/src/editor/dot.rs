@@ -71,7 +71,7 @@ pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
     if change.is_none() && insert.is_none() {
         return;
     }
-    let replay = editor.last_insert_replay.clone();
+    let replay = editor.insert_session.last_insert_replay.clone();
     match &change {
         Some(Change::Command(command)) => {
             let mut command = command.clone();

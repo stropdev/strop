@@ -70,7 +70,7 @@ impl Editor {
             }
             return;
         }
-        self.snippet = Some(session);
+        self.insert_session.snippet = Some(session);
         self.snippet_select();
     }
 
@@ -78,7 +78,7 @@ impl Editor {
     /// occurrence, extras on linked stops and mirrored targets. An empty
     /// placeholder collapses to a caret there.
     fn snippet_select(&mut self) {
-        let Some(session) = &self.snippet else {
+        let Some(session) = &self.insert_session.snippet else {
             return;
         };
         let ranges = session.active_ranges();
@@ -97,7 +97,7 @@ impl Editor {
     /// The active placeholder ranges for the renderer (active index only):
     /// `(primary, extras)` in byte offsets.
     pub fn snippet_selection_ranges(&self) -> SnippetRanges {
-        let Some(session) = &self.snippet else {
+        let Some(session) = &self.insert_session.snippet else {
             return SnippetRanges(None, Vec::new());
         };
         let mut ranges = session.active_ranges();
@@ -108,14 +108,14 @@ impl Editor {
     /// Whether a tabstop session is live (the renderer paints it in
     /// Insert mode).
     pub fn snippet_active(&self) -> bool {
-        self.snippet.is_some()
+        self.insert_session.snippet.is_some()
     }
 
     /// Map every stop endpoint through one edit mapping (the same remap
     /// cursors take through mirrored insert edits and the placeholder
     /// deletion).
     pub(crate) fn snippet_map(&mut self, map: impl Fn(usize) -> usize) {
-        let Some(session) = self.snippet.as_mut() else {
+        let Some(session) = self.insert_session.snippet.as_mut() else {
             return;
         };
         for stop in &mut session.stops {
@@ -128,7 +128,7 @@ impl Editor {
     /// One key against the session (called from the insert path before
     /// normal handling).
     pub(crate) fn snippet_key(&mut self, key: Key) -> SnippetKeyOutcome {
-        let Some(session) = self.snippet.as_mut() else {
+        let Some(session) = self.insert_session.snippet.as_mut() else {
             return SnippetKeyOutcome::EndAndForward;
         };
         match key {
@@ -151,7 +151,7 @@ impl Editor {
                     session.order[session.active] == 0 && session.active == session.order.len() - 1;
                 if final_stop {
                     let ranges = session.active_ranges();
-                    self.snippet = None;
+                    self.insert_session.snippet = None;
                     if let Some(&(start, _)) = ranges.first() {
                         self.sels_mut().collapse_primary(start);
                         self.sels_mut().set_extra_selections(Vec::new());
@@ -163,7 +163,7 @@ impl Editor {
                 SnippetKeyOutcome::Consumed
             }
             Key::Esc => {
-                self.snippet = None;
+                self.insert_session.snippet = None;
                 SnippetKeyOutcome::EndAndForward
             }
             Key::Char(_) | Key::Backspace | Key::Enter => {
@@ -201,7 +201,7 @@ impl Editor {
                     self.snippet_map(|offset| {
                         strop_kernel::editmap::map_through_edits(offset, &journal)
                     });
-                    let Some(session) = self.snippet.as_mut() else {
+                    let Some(session) = self.insert_session.snippet.as_mut() else {
                         return SnippetKeyOutcome::PassThrough;
                     };
                     let collapsed = session.active_ranges();
@@ -215,7 +215,7 @@ impl Editor {
             }
             _ => {
                 // navigation or any other key leaves the session
-                self.snippet = None;
+                self.insert_session.snippet = None;
                 SnippetKeyOutcome::EndAndForward
             }
         }

@@ -161,7 +161,7 @@ impl Editor {
                 match row.id {
                     "visible-jumps" => self.jump_visible(last, n),
                     "insert-entries" => {
-                        self.insert_count = n;
+                        self.insert_session.insert_count = n;
                         f(self, last);
                     }
                     "paste" | "paste-after" | "paste-indent-after" | "paste-indent-before" => {

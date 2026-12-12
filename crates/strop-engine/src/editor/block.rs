@@ -62,7 +62,7 @@ impl Editor {
         let (first, last) = (rect.first_line, rect.last_line);
         self.mode = Mode::Insert;
         self.set_head(self.buf().line_end(first));
-        self.block_insert_state = Some(BlockInsertState {
+        self.insert_session.block_insert_state = Some(BlockInsertState {
             rows: (first + 1..=last).collect(),
             column: DisplayColumn::new(0),
             pad: false,
@@ -309,7 +309,7 @@ impl Editor {
         self.mode = if insert { Mode::Insert } else { Mode::Normal };
         self.land_at_cell(rect.first_line, rect.left_cell);
         if insert {
-            self.block_insert_state = Some(BlockInsertState {
+            self.insert_session.block_insert_state = Some(BlockInsertState {
                 rows,
                 column: rect.left_cell,
                 pad: false,
@@ -393,7 +393,7 @@ impl Editor {
         }
         self.mode = Mode::Insert;
         self.land_at_cell(rect.first_line, column);
-        self.block_insert_state = Some(BlockInsertState {
+        self.insert_session.block_insert_state = Some(BlockInsertState {
             rows,
             column,
             pad: right,
@@ -404,7 +404,7 @@ impl Editor {
     }
 
     pub(crate) fn block_replicate(&mut self, typed: &str) {
-        let Some(state) = self.block_insert_state.take() else {
+        let Some(state) = self.insert_session.block_insert_state.take() else {
             return;
         };
         if typed.is_empty() {

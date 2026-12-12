@@ -47,6 +47,7 @@ mod holders;
 mod indent;
 mod input;
 pub(crate) mod insert;
+mod insert_session;
 pub mod interrupt;
 pub mod io;
 mod jumps;
@@ -162,9 +163,6 @@ pub struct Editor {
     pub(crate) io: io::IoState,
     pub(crate) remote_completion: ex::complete::paths::RemoteCompletionState,
     pub(crate) completion: completion::CompletionState,
-    /// 0069 D05: the live snippet tabstop session (after a snippet
-    /// acceptance; `None` otherwise).
-    pub(crate) snippet: Option<snippet::SnippetSession>,
     /// Worker numbers, the cancel handles of running jobs and the ticket
     /// table (#499).
     pub(crate) scheduler: crate::effect::Scheduler<events::EngineEvent>,
@@ -196,6 +194,9 @@ pub struct Editor {
     /// Live occurrence selection (0049 §7): needle + add-order ranges.
     /// Occurrence sessions and the selections an undo step began from.
     pub(crate) selecting: selecting::Selecting,
+    /// What an Insert session keeps: snippet, block insert, replay, count and
+    /// the keys beyond typing (#501, `docs/specs/state.md` E-insert).
+    pub(crate) insert_session: insert_session::InsertSession,
     pub(crate) registers: registers::RegisterStore,
     /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
     pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
@@ -225,8 +226,6 @@ pub struct Editor {
     pub(crate) macros: std::collections::HashMap<char, Vec<Key>>,
     /// The last replayed macro register (@@).
     pub(crate) last_macro: Option<char>,
-    /// The rows and cell edge owned by an ongoing block insert/change.
-    pub(crate) block_insert_state: Option<block::BlockInsertState>,
     /// Macro self-replay depth guard.
     pub(crate) macro_depth: usize,
     pub(crate) picker: Option<PickerGlue>,
@@ -306,17 +305,6 @@ pub struct Editor {
 
     /// What `.` repeats: the last change and its Insert's text.
     pub(crate) dot: dot::Dot,
-    /// Insert Ctrl-R waits for one register name; the resulting text is
-    /// replayed verbatim, not as document keys.
-    /// What the Insert keys beyond typing remember (`insert/keys.rs`).
-    pub(crate) insert_keys: insert::keys::InsertKeys,
-    pub(crate) recording_insert: Option<String>,
-    pub(crate) insert_replay: Option<Vec<insert::replay::InsertStep>>,
-    pub(crate) last_insert_replay: Vec<insert::replay::InsertStep>,
-    /// vim insert counts: `3i…`/`2o` repeat the session's text (o/O
-    /// repeat the opened line too — `insert_open` carries it).
-    pub(crate) insert_count: usize,
-    pub(crate) insert_open: Option<String>,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -385,7 +373,6 @@ impl Editor {
                 engine_sender.clone(),
             ),
             completion: completion::CompletionState::default(),
-            snippet: None,
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
@@ -414,6 +401,7 @@ impl Editor {
             collection_build: None,
             mode: Mode::Normal,
             selecting: selecting::Selecting::default(),
+            insert_session: insert_session::InsertSession::default(),
             cmdline: cmdline::Cmdline::default(),
             walker: input::Walker::new(),
             last_search: None,
@@ -434,15 +422,8 @@ impl Editor {
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             macros: std::collections::HashMap::new(),
             last_macro: None,
-            block_insert_state: None,
             macro_depth: 0,
             dot: dot::Dot::default(),
-            recording_insert: None,
-            insert_keys: insert::keys::InsertKeys::default(),
-            insert_replay: None,
-            last_insert_replay: Vec::new(),
-            insert_count: 1,
-            insert_open: None,
             picker: None,
             retained_search: None,
             workspaces: {

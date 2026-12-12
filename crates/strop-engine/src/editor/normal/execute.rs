@@ -191,7 +191,7 @@ impl Editor {
         else {
             return;
         };
-        self.insert_open = edits
+        self.insert_session.insert_open = edits
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());
@@ -205,7 +205,7 @@ impl Editor {
         else {
             return;
         };
-        self.insert_open = edits
+        self.insert_session.insert_open = edits
             .iter()
             .find(|edit| edit.cursor.get() == self.head())
             .map(|edit| edit.text.clone());
