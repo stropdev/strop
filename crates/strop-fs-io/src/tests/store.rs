@@ -805,6 +805,89 @@ fn a_store_names_the_object_it_replaces_and_refuses_another() {
     });
 }
 
+/// How a store is refused, at review or at execution; None when it committed.
+fn store_refusal(
+    context: &ExecutionContext,
+    root: &Path,
+    intent: OperationIntent,
+    content: &str,
+    token: &strop_core::worker::CancelToken,
+) -> Option<FsFailureKind> {
+    let plan = batch::prepare(context, &[intent], &environment(root), token).unwrap();
+    plan.refused
+        .first()
+        .map(|refused| refused.failure.kind)
+        .or_else(|| {
+            let receipts = batch::execute(
+                context,
+                &plan,
+                &std::collections::HashMap::from([(0, ropey::Rope::from_str(content))]),
+                token,
+            );
+            refusal(&receipts[0])
+        })
+}
+
+/// Inode numbers get reused. Simulate it: the replacement is given the identity the
+/// store was told to expect, so the identity check alone cannot tell it from the original.
+#[test]
+fn a_replacement_that_reuses_the_expected_identity_is_still_refused_when_its_time_differs() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    std::fs::write(&other, b"someone else's bytes\n").unwrap();
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    std::fs::File::options()
+        .write(true)
+        .open(&other)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    let reused = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, baseline, false, false, b"mine\n");
+        stale.store.as_mut().unwrap().baseline_object = reused;
+        let refused = store_refusal(context, root.path(), stale, "mine\n", &token);
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"someone else's bytes\n");
+    });
+}
+
+/// The same, with the replacement made to carry the original's modification time too:
+/// only the displayed bytes can tell it apart.
+#[test]
+fn a_replacement_that_reuses_identity_and_time_is_refused_when_the_displayed_bytes_differ() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    let original_time = std::fs::metadata(&file).unwrap().modified().unwrap();
+    std::fs::write(&other, b"someone else's bytes\n").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&other)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(original_time))
+        .unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    assert_eq!(modified(&file), baseline);
+    let reused = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, baseline, false, false, b"mine\n");
+        let policy = stale.store.as_mut().unwrap();
+        policy.baseline_object = reused;
+        policy.displayed = Some(sha2::Sha256::digest(b"before\n").into());
+        let refused = store_refusal(context, root.path(), stale, "mine\n", &token);
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"someone else's bytes\n");
+    });
+}
+
 #[test]
 fn a_store_names_the_attributes_it_replaces_and_refuses_others() {
     let root = tempfile::tempdir().unwrap();
