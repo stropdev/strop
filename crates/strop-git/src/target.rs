@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use strop_workspace::{RemoteEndpoint, RemoteFile};
+use strop_workspace::RemoteEndpoint;
 
 /// Where a Git query runs. Exactly two real backends exist (0036);
 /// there is deliberately no provider trait behind them.
@@ -42,18 +42,6 @@ impl RepoTarget {
     pub fn workdir(&self) -> &Path {
         match self {
             Self::Local { workdir } | Self::Remote { workdir, .. } => workdir,
-        }
-    }
-
-    /// The remote-file identity for a repo-relative path (SSH-remote
-    /// repositories only): endpoint plus native path, the identity an
-    /// open request routes by. Local repositories have no remote file.
-    pub fn remote_file(&self, rel: &Path) -> Option<RemoteFile> {
-        match self {
-            Self::Local { .. } => None,
-            Self::Remote { endpoint, workdir } => {
-                RemoteFile::from_path(endpoint.clone(), workdir.join(rel)).ok()
-            }
         }
     }
 
@@ -131,21 +119,6 @@ mod tests {
         assert_eq!(target.rel_of(Path::new("/home/me/src/main.rs")), None);
     }
 
-    /// remote_file rebuilds the canonical open identity: same endpoint,
-    /// native path under the remote workdir — what a dive's source open
-    /// routes to Main with.
-    #[test]
-    fn remote_file_carries_endpoint_and_native_path() {
-        let target = remote_target();
-        let file = target.remote_file(Path::new("src/a b.rs")).unwrap();
-        assert_eq!(
-            file.endpoint(),
-            &RemoteEndpoint::parse("ssh://fixture@box.example:2222").unwrap()
-        );
-        assert_eq!(file.path(), Path::new("/srv/proj/src/a b.rs"));
-        assert!(target.remote_file(Path::new("x")).is_some());
-    }
-
     /// Local repositories have no remote identity and no endpoint —
     /// refusal, not a local stand-in.
     #[test]
@@ -155,7 +128,6 @@ mod tests {
         };
         assert_eq!(target.endpoint(), None);
         assert!(!target.is_remote());
-        assert_eq!(target.remote_file(Path::new("a.rs")), None);
     }
 
     /// Provenance survives the replay wire: serde round-trips a remote
