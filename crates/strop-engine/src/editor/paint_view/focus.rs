@@ -30,6 +30,7 @@ pub(super) fn focus(editor: &Editor) -> Focus {
         active: prepared
             .pane(prepared.active_pane)
             .map(|pane| strop_paint::ActivePane {
+                pane: pane.id,
                 document: (u64::from(pane.doc.generation()) << 32)
                     | u64::try_from(pane.doc.index()).unwrap_or(u64::MAX),
                 revision: pane.revision.get(),

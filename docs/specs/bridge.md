@@ -150,7 +150,7 @@ Every failure path still runs `Session::shutdown`, so an accepted save is finish
 | `mismatch(peer)` is an equality check; `Hello { protocol }` | `strop-bridge/src/lib.rs:8,12-14,36-39,99-101` | `Hello` with a range and capabilities; `negotiate` (done) | #523, #444 |
 | The window always says to update the WSL side | `strop-gui/src/session.rs:128` | the detail names the older side (done) | #523 |
 | `Bye { reason }`, compared with `"editor quit"` | `ui_stdio/mod.rs:96-100`; `strop-gui/src/session.rs:105` | `Bye { kind, detail }` (done) | #523 |
-| `text_input` derived from `InputOwner` and `Mode`; `Focus.pane` is an index | `ui_stdio/mod.rs:119-122,135-139` | copied from the view | #533, #502 |
+| `text_input` derived from `InputOwner` and `Mode`; `Focus.pane` is an index | `ui_stdio/mod.rs:119-122,135-139` | copied from the view (done: `text_input` and the pane id come from `frame_facts`) | #533, #502 |
 | No title, theme or mouse capture on the wire; the window's palette is compiled in | `strop-gui/src/paint.rs:7-8,141` | `Facts` | #533 (#443, #450) |
 | A continuation cell is a blank with the glyph's colours (bridge path only) | `frame_capture.rs` | the empty symbol (a tape version bump) | #523 |
 | The receiver's frame checks live in the window | `strop-gui/src/grid.rs:34-70` | `strop_bridge::frames::Mirror` | #514 |
