@@ -395,7 +395,9 @@ fn jump_preview_marks_the_live_buffer_destination_line() {
         facts: Default::default(),
     }]);
     editor.wait_picker();
-    editor.feed_text("<esc>j");
+    // The list holds the window's first position (every window starts with
+    // one, as in Neovim's `:jumps`), the live row, then the fixture row.
+    editor.feed_text("<esc>jj");
 
     let grid = draw(&mut editor, 100, 30);
     let rendered: Vec<String> = (0..30)
