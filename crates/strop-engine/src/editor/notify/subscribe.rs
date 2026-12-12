@@ -161,7 +161,7 @@ impl Editor {
         self.notify.stop = Arc::clone(&stop);
         let scope = ResourceLocation::local(self.cwd.clone());
         let queue = Arc::clone(&self.notify.queue);
-        let wake = self.calls.clone();
+        let wake = self.lane.clone();
         let notify = move || {
             if let Some(wake) = &wake {
                 wake.post(Completion::Notify);

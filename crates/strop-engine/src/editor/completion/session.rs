@@ -350,9 +350,9 @@ impl CompletionState {
             commit_character: None,
         }
     }
-    pub(crate) fn connect_events(&self, calls: std::sync::Arc<dyn crate::editor::events::Calls>) {
+    pub(crate) fn connect_events(&self, lane: std::sync::Arc<dyn crate::editor::events::Lane>) {
         if let Some(mailbox) = self.worker.mailbox() {
-            mailbox.connect(calls);
+            mailbox.connect(lane);
         }
     }
     pub(crate) fn defers_input(&self) -> bool {

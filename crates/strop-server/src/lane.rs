@@ -1,10 +1,10 @@
-//! The server's side of [`Calls`]: the editor's app lane, which every worker wakes the owner on.
+//! The server's side of [`Lane`]: the editor's app lane, which every worker wakes the owner on.
 
-use strop_engine::editor::events::Calls;
+use strop_engine::editor::events::Lane;
 use strop_engine::editor::events::{AdmissionRefusal, Completion, EventSender};
 
-/// The app lane as the engine's [`Calls`]. A full lane refuses and records the refusal itself,
-/// which [`Calls::take_refusals`] hands back to the reducer's status line.
+/// The app lane as the engine's [`Lane`]. A full lane refuses and records the refusal itself,
+/// which [`Lane::take_refusals`] hands back to the reducer's status line.
 pub(crate) struct AppLane(EventSender);
 
 impl AppLane {
@@ -13,7 +13,7 @@ impl AppLane {
     }
 }
 
-impl Calls for AppLane {
+impl Lane for AppLane {
     fn post(&self, completion: Completion) -> bool {
         self.0.send(completion).is_ok()
     }
