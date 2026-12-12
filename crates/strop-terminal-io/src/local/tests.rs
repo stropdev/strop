@@ -73,3 +73,20 @@ fn unheld_typeahead_is_written_at_once() {
     let typed = shown.find("typed").expect("typeahead shown");
     assert!(typed < ready, "{shown:?}");
 }
+
+#[test]
+fn a_nudge_wakes_the_service_and_survives_a_full_buffer_or_a_closed_peer() {
+    let (wake, woken) = UnixDatagram::pair().unwrap();
+    wake.set_nonblocking(true).unwrap();
+    nudge(&wake);
+    let mut byte = [0u8; 1];
+    assert_eq!(woken.recv(&mut byte).unwrap(), 1);
+    assert_eq!(byte, [1]);
+    // a full buffer: the nudges beyond it are dropped, none blocks or panics
+    for _ in 0..200_000 {
+        nudge(&wake);
+    }
+    // the service closed its end: shutdown, still quiet
+    drop(woken);
+    nudge(&wake);
+}

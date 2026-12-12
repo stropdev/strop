@@ -59,7 +59,7 @@ impl ServiceStop {
     fn halt(&self) {
         if let Some(signal) = self.0.lock().take() {
             // a closed receiver means the service has already stopped
-            let _ = signal.send(());
+            strop_core::shutdown::send_once_or_shutdown(|()| signal.send(()), ());
         }
     }
 }

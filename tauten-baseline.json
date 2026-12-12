@@ -1191,15 +1191,7 @@
       "file": "crates/strop-lsp-io/src/client/mod.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 4
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-lsp-io",
-      "file": "crates/strop-lsp-io/src/client/outbound.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
+      "count": 2
     },
     {
       "id": "TAU-E003",
@@ -1261,14 +1253,6 @@
       "id": "TAU-E003",
       "crate": "strop-remote",
       "file": "crates/strop-remote/src/transport/process.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-terminal-io",
-      "file": "crates/strop-terminal-io/src/local.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
