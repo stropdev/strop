@@ -24,7 +24,7 @@ thiserror = "2"
 parking_lot = "0.12"
 
 tempfile = "3"
-libc = "0.2"
+
 
 # 0108 D3: Loom campaign over the worker envelope (worker.rs). Runs as
 # `RUSTFLAGS="--cfg strop_loom" cargo test -p strop-core loom` — the

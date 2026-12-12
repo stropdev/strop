@@ -23,11 +23,11 @@
 //! reports the dropped byte count on [`CommandOutput`] rather than
 //! failing: callers decide whether truncation invalidates the result.
 use super::OwnedProcess;
-use crate::worker::{CancelToken, Failure, FailureKind};
 use std::io::{self, Read, Write};
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
+use strop_core::worker::{CancelToken, Failure, FailureKind};
 
 const LIMIT: u64 = 64 * 1024;
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -227,7 +227,7 @@ pub fn capture_with(
                 .name("capture-stdin".into())
                 .spawn_scoped(scope, move || {
                     let written = chunks.iter().try_for_each(|chunk| stdin.write_all(chunk));
-                    crate::shutdown::send_or_shutdown(
+                    strop_core::shutdown::send_or_shutdown(
                         &input_tx,
                         Stream::Stdin(written.map(|()| stdin)),
                     );
@@ -237,7 +237,7 @@ pub fn capture_with(
         std::thread::Builder::new()
             .name("capture-stdout".into())
             .spawn_scoped(scope, move || {
-                crate::shutdown::send_or_shutdown(
+                strop_core::shutdown::send_or_shutdown(
                     &out_tx,
                     Stream::Stdout(read_pipe(stdout, out_limit, 0)),
                 );
@@ -246,7 +246,7 @@ pub fn capture_with(
         std::thread::Builder::new()
             .name("capture-stderr".into())
             .spawn_scoped(scope, move || {
-                crate::shutdown::send_or_shutdown(
+                strop_core::shutdown::send_or_shutdown(
                     &tx,
                     Stream::Stderr(read_pipe(stderr, err_limit, err_tail)),
                 );
@@ -359,7 +359,7 @@ fn stream_stdout(mut pipe: impl Read, tx: &std::sync::mpsc::SyncSender<StreamEve
     loop {
         match pipe.read(&mut chunk) {
             Ok(0) => {
-                crate::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Ok(())));
+                strop_core::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Ok(())));
                 return;
             }
             Ok(seen) => {
@@ -369,7 +369,7 @@ fn stream_stdout(mut pipe: impl Read, tx: &std::sync::mpsc::SyncSender<StreamEve
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => {
-                crate::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Err(error)));
+                strop_core::shutdown::send_or_shutdown(&tx, StreamEvent::Stdout(Err(error)));
                 return;
             }
         }
@@ -436,7 +436,7 @@ pub fn stream_with<E>(
         std::thread::Builder::new()
             .name("stream-stderr".into())
             .spawn_scoped(scope, move || {
-                crate::shutdown::send_or_shutdown(
+                strop_core::shutdown::send_or_shutdown(
                     &tx,
                     StreamEvent::Stderr(read_pipe(stderr, err_limit, err_tail)),
                 );
@@ -516,17 +516,17 @@ mod tests {
         let _owner = crate::worker::spawn(
             "capture-oracle",
             move |outcome| {
-                crate::shutdown::send_or_shutdown(&tx, outcome);
+                strop_core::shutdown::send_or_shutdown(&tx, outcome);
             },
             move |token| {
-                crate::worker::Outcome::Success(capture_with(&mut sh(script), &token, &policy))
+                strop_core::worker::Outcome::Success(capture_with(&mut sh(script), &token, &policy))
             },
         );
         match rx
             .recv_timeout(Duration::from_secs(10))
             .expect("capture settled")
         {
-            crate::worker::Outcome::Success(result) => result,
+            strop_core::worker::Outcome::Success(result) => result,
             _ => panic!("capture worker failed"),
         }
     }
@@ -611,7 +611,7 @@ mod tests {
         let _owner = crate::worker::spawn(
             "stream-oracle",
             move |outcome| {
-                crate::shutdown::send_or_shutdown(&tx, outcome);
+                strop_core::shutdown::send_or_shutdown(&tx, outcome);
             },
             move |token| {
                 let mut seen = Vec::new();
@@ -620,14 +620,14 @@ mod tests {
                     seen.extend_from_slice(chunk);
                     consume(chunk)
                 });
-                crate::worker::Outcome::Success(result.map(|output| (output, seen)))
+                strop_core::worker::Outcome::Success(result.map(|output| (output, seen)))
             },
         );
         match rx
             .recv_timeout(Duration::from_secs(10))
             .expect("stream settled")
         {
-            crate::worker::Outcome::Success(result) => result,
+            strop_core::worker::Outcome::Success(result) => result,
             _ => panic!("stream worker failed"),
         }
     }

@@ -1,7 +1,7 @@
 //! Admitted effects finish with their observed result, not an eager cancel fiction.
-use super::{CancelHandle, CancelToken, Failure, FailureKind, Outcome};
 use parking_lot::Mutex;
 use std::sync::Arc;
+use strop_core::worker::{CancelHandle, CancelToken, Failure, FailureKind, Outcome};
 
 type Emit<T> = Box<dyn FnOnce(Outcome<T>) + Send>;
 struct State<T> {
@@ -100,9 +100,7 @@ pub fn spawn_effect<T: Send + 'static>(
         }),
     });
     let cancellation = shared.clone();
-    let handle = CancelHandle {
-        cancel: Some(Box::new(move |_| cancellation.request_cancel())),
-    };
+    let handle = CancelHandle::new(move |_| cancellation.request_cancel());
     let worker = shared.clone();
     let started = std::thread::Builder::new()
         .name(name.into())

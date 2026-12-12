@@ -143,7 +143,7 @@ impl Editor {
                 return None;
             }
             let emit = ticket.clone();
-            Some(worker::spawn(
+            Some(strop_core_io::worker::spawn(
                 name,
                 move |outcome| {
                     tx.deliver(make(Completion {

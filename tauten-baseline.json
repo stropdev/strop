@@ -34,6 +34,54 @@
       "count": 1
     },
     {
+      "id": "TAU-E003",
+      "crate": "strop-core-io",
+      "file": "crates/strop-core-io/src/process.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 3
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-engine` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-fs-io",
+      "file": "crates/strop-fs-io/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-fs-io` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-git-io",
+      "file": "crates/strop-git-io/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-git-io` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-picker",
+      "file": "crates/strop-picker/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-picker` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-remote",
+      "file": "crates/strop-remote/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-remote` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
       "id": "TAU-A000",
       "crate": "strop-terminal",
       "file": "crates/strop-terminal/src/projection.rs",
@@ -48,14 +96,6 @@
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `ropey::Rope::remove`",
       "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process/capture.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 4
     },
     {
       "id": "TAU-A001",
@@ -779,22 +819,6 @@
     },
     {
       "id": "TAU-C001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/worker.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/worker/effect.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/analysis/worker.rs",
       "source": "clippy::disallowed_methods",
@@ -1000,14 +1024,6 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 3
     },
     {
       "id": "TAU-E003",
@@ -2392,22 +2408,6 @@
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process/capture.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 4
     },
     {
       "id": "TAU-N001",
@@ -4844,30 +4844,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-core",
-      "file": "crates/strop-core/src/process.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process/capture.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 4
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process/capture.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u64` to `usize` may truncate the value on targets with 32-bit wide pointers",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-core",
       "file": "crates/strop-core/src/theme.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -6640,14 +6616,6 @@
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 3
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process/capture.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "slicing may panic",
-      "count": 4
     },
     {
       "id": "TAU-P003",
@@ -8576,14 +8544,6 @@
       "source": "clippy::unwrap_in_result",
       "message": "`expect` used in a function that returns an `Option`",
       "count": 1
-    },
-    {
-      "id": "TAU-U001",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/process.rs",
-      "source": "unsafe_code",
-      "message": "usage of an `unsafe` block",
-      "count": 4
     },
     {
       "id": "TAU-U001",

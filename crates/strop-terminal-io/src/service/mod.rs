@@ -149,7 +149,7 @@ impl Service {
             mailbox: mailbox.clone(),
             budget: budget.clone(),
         };
-        let cancel = strop_core::worker::spawn_effect(
+        let cancel = strop_core_io::worker::spawn_effect(
             "terminal",
             move |outcome: Outcome<Update>| {
                 let update = match outcome {

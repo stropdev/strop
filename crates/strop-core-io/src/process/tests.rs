@@ -1,17 +1,17 @@
 use super::*;
-use crate::worker::{self, CancelReason, Outcome};
 use std::io::Read;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::Duration;
+use strop_core::worker::{CancelReason, Outcome};
 
 #[test]
 fn leased_cancellation_allows_helper_cleanup_before_reaping() {
     let (ready_tx, ready_rx) = mpsc::channel();
     let (done_tx, done_rx) = mpsc::channel();
-    let handle = worker::spawn_effect(
+    let handle = crate::effect::spawn_effect(
         "leased-cleanup-test",
         move |outcome| {
             done_tx.send(outcome).unwrap();
@@ -86,7 +86,10 @@ fn the_spawned_group_holds_its_lease_until_it_is_revoked() {
     assert_eq!(revoked, Ok(0), "revoking ends the lease");
 }
 
-fn standalone_process(script: &str, piped_stdin: bool) -> (OwnedProcess, worker::CancelHandle) {
+fn standalone_process(
+    script: &str,
+    piped_stdin: bool,
+) -> (OwnedProcess, strop_core::worker::CancelHandle) {
     let (token, handle) = CancelToken::standalone();
     let mut command = Command::new("/bin/sh");
     command

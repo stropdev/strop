@@ -2,7 +2,7 @@
 //! pending MRU; no contents or implicit reconnect permission enter this store.
 use super::{Editor, RemoteEvent};
 use crate::editor::io::IoEvent;
-use strop_core::worker::{self, Completion, FailureKind, Outcome, Ticket, WorkerId};
+use strop_core::worker::{Completion, FailureKind, Outcome, Ticket, WorkerId};
 use strop_workspace::RemoteFile;
 
 impl Editor {
@@ -88,7 +88,7 @@ impl Editor {
             }
         }
         let tx = self.io.tx.clone();
-        let handle = worker::spawn(
+        let handle = strop_core_io::worker::spawn(
             "remote-destination-write",
             move |outcome| {
                 strop_core::shutdown::send_or_shutdown(
