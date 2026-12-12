@@ -536,3 +536,223 @@ fn a_copy_refused_at_the_link_is_a_proven_refusal_not_an_unconfirmed_attempt() {
         "the stage was cleaned up"
     );
 }
+
+fn refusal_of(request: &OperationIntent, root: &Path) -> Result<PreparedOperation, FsFailure> {
+    with_token(|context, token| local::prepare(request, false, &environment(root), context, &token))
+}
+
+#[test]
+fn a_non_store_intent_names_the_bytes_it_expects_and_is_refused_when_the_source_differs() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "disk\n").unwrap();
+    let mut request = intent(OperationKind::Copy, Some(&source), Some(&target));
+    request.expected_content = Some(sha2::Sha256::digest(b"disk\n").into());
+    assert!(
+        refusal_of(&request, root.path()).is_ok(),
+        "the source is what the receipt intended"
+    );
+    request.expected_content = Some(sha2::Sha256::digest(b"other\n").into());
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Conflict);
+    assert!(error.detail.contains("no longer matches"), "{error}");
+}
+
+#[test]
+fn a_store_has_one_destination_and_no_source_and_a_create_has_one_destination() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("file");
+    let other = root.path().join("other");
+    std::fs::write(&file, "x").unwrap();
+    let store = |source: Option<&Path>, destination: Option<&Path>| {
+        let mut request = intent(OperationKind::Store, source, destination);
+        request.expected_content = Some([1; 32]);
+        request.store = Some(StorePolicy {
+            baseline: None,
+            baseline_object: None,
+            baseline_attributes: None,
+            force: true,
+            expect_absent: false,
+            displayed: None,
+        });
+        request
+    };
+    for (what, request) in [
+        (
+            "a source and a destination",
+            store(Some(&other), Some(&file)),
+        ),
+        ("a source alone", store(Some(&other), None)),
+        ("no destination", store(None, None)),
+    ] {
+        let error = refusal_of(&request, root.path()).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::InvalidPath, "{what}: {error}");
+    }
+    assert!(refusal_of(&store(None, Some(&file)), root.path()).is_ok());
+    for (what, request) in [
+        (
+            "a create with a source",
+            intent(OperationKind::CreateFile, Some(&file), Some(&other)),
+        ),
+        (
+            "a create without a destination",
+            intent(OperationKind::CreateDirectory, None, None),
+        ),
+    ] {
+        let error = refusal_of(&request, root.path()).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::InvalidPath, "{what}: {error}");
+    }
+}
+
+#[test]
+fn a_store_admission_compares_the_attributes_it_was_given_with_the_ones_on_disk() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let attributes = crate::attributes::fingerprint(
+        &crate::attributes::read(&std::fs::File::open(&file).unwrap()).unwrap(),
+    );
+    let mut request = intent(OperationKind::Store, None, Some(&file));
+    request.expected_content = Some(sha2::Sha256::digest(b"after\n").into());
+    request.store = Some(StorePolicy {
+        baseline: None,
+        baseline_object: None,
+        baseline_attributes: Some(attributes),
+        force: true,
+        expect_absent: false,
+        displayed: None,
+    });
+    assert!(refusal_of(&request, root.path()).is_ok());
+    request.store.as_mut().unwrap().baseline_attributes = Some([5; 32]);
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Conflict);
+    assert!(error.detail.contains("attributes changed"), "{error}");
+}
+
+#[test]
+fn only_a_copy_may_take_a_hard_linked_source_and_a_directory_may_not_move_into_itself() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("file");
+    let alias = root.path().join("alias");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::hard_link(&file, &alias).unwrap();
+    let copied = root.path().join("copied");
+    assert!(refusal_of(
+        &intent(OperationKind::Copy, Some(&file), Some(&copied)),
+        root.path()
+    )
+    .is_ok());
+    let error = refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&file),
+            Some(&root.path().join("renamed")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+    assert!(error.detail.contains("hard-linked"), "{error}");
+    let error = refusal_of(
+        &intent(OperationKind::Remove, Some(&file), None),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+
+    let directory = root.path().join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    let error = refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&directory),
+            Some(&directory.join("inside")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::InvalidPath);
+    assert!(error.detail.contains("into itself"), "{error}");
+    assert!(refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&directory),
+            Some(&root.path().join("elsewhere")),
+        ),
+        root.path()
+    )
+    .is_ok());
+    let error = refusal_of(
+        &intent(
+            OperationKind::Copy,
+            Some(&directory),
+            Some(&root.path().join("copy-of-dir")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+}
+
+#[test]
+fn a_buffer_copy_of_a_file_elsewhere_keeps_the_source_directory_among_its_parents() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("a")).unwrap();
+    std::fs::create_dir(root.path().join("b")).unwrap();
+    let source = root.path().join("a").join("source");
+    let live = root.path().join("b").join("live");
+    std::fs::write(&source, "disk\n").unwrap();
+    let mut request = intent(OperationKind::Copy, Some(&source), Some(&live));
+    request.copy_version = CopyVersion::Buffer;
+    let prepared = refusal_of(&request, root.path()).unwrap();
+    let parents: Vec<_> = prepared
+        .parents
+        .iter()
+        .map(|parent| parent.location.path.clone())
+        .collect();
+    assert_eq!(parents.len(), 2, "{parents:?}");
+    assert!(
+        parents.contains(&root.path().join("a").canonicalize().unwrap())
+            || parents.contains(&root.path().join("a"))
+    );
+    // A buffer copy of a source that does not exist yet has no source parent to pin.
+    let mut absent = intent(
+        OperationKind::Copy,
+        Some(&root.path().join("a").join("never-written")),
+        Some(&live),
+    );
+    absent.copy_version = CopyVersion::Buffer;
+    let prepared = refusal_of(&absent, root.path()).unwrap();
+    assert_eq!(prepared.parents.len(), 1);
+}
+
+#[test]
+fn saving_over_a_file_the_user_does_not_own_is_refused_at_admission() {
+    use sha2::Digest as _;
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let path = Path::new("/etc/passwd");
+    let Ok(bytes) = std::fs::read(path) else {
+        return;
+    };
+    let owner = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata(path).unwrap());
+    if owner == rustix::process::geteuid().as_raw() {
+        return;
+    }
+    let mut request = intent(OperationKind::Store, None, Some(path));
+    request.store = Some(StorePolicy {
+        baseline: None,
+        baseline_object: None,
+        baseline_attributes: None,
+        force: true,
+        expect_absent: false,
+        displayed: Some(sha2::Sha256::digest(&bytes).into()),
+    });
+    let root = tempfile::tempdir().unwrap();
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Permission, "{error}");
+}
