@@ -153,11 +153,6 @@ impl Buffer {
     }
 }
 
-/// `strop_trace::start` is process-global: every test in this crate that opens a trace
-/// session takes this turn first.
-#[cfg(test)]
-pub(crate) static TRACE_TURN: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
-
 #[cfg(test)]
 mod tests {
     use super::*;
