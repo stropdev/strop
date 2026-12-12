@@ -211,7 +211,18 @@ fn a_file_diff_counts_additions_and_deletions_apart() {
             line(Addition, "a3", true),
         ],
     );
-    let other = Hunk::build(9, 1, 10, 1, vec![line(Deletion, "d2", true)]);
+    // context lines are neither: with these two the three origins count 1, 3 and 2 lines
+    let other = Hunk::build(
+        9,
+        3,
+        10,
+        2,
+        vec![
+            line(Context, "c2", true),
+            line(Context, "c3", true),
+            line(Deletion, "d2", true),
+        ],
+    );
     let diff = FileDiff::from_hunks(PathBuf::from("f"), vec![hunk, other]);
     assert_eq!((diff.added, diff.deleted), (3, 2));
     assert_eq!(diff.hunks.len(), 2);
