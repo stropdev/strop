@@ -104,7 +104,7 @@ jobs:
   # `--print-entries` output is reviewed and added to tauten-mutants.json,
   # the job does not fail the workflow (continue-on-error).
   gui-windows:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event.inputs.packages == ''
     runs-on: windows-latest
     timeout-minutes: 240
     continue-on-error: true
