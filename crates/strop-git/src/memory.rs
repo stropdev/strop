@@ -63,7 +63,7 @@ pub enum FileStatus {
 }
 
 impl FileStatus {
-    pub fn from_letter(letter: u8) -> Self {
+    pub(crate) fn from_letter(letter: u8) -> Self {
         match letter {
             b'A' => Self::Added,
             b'C' => Self::Copied,
