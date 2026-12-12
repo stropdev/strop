@@ -8,9 +8,9 @@ use grep::regex::{RegexMatcher, RegexMatcherBuilder};
 use grep::searcher::{sinks::UTF8, Searcher, SearcherBuilder};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 
-use super::super::flow::StreamSender;
-use crate::query::{CaseMode, ContentPlan, Evidence, RowFacts};
-use crate::source::{catalog::ProjectCatalog, symbols::SymbolIndex};
+use crate::{catalog::ProjectCatalog, symbols::SymbolIndex};
+use strop_picker::query::{CaseMode, ContentPlan, Evidence, RowFacts};
+use strop_picker::StreamSender;
 
 /// ripgrep stops adding threads at twelve; past eight a warm tree is
 /// bound by memory, not cores, and an editor shares the machine.
@@ -107,7 +107,7 @@ pub(super) fn search_file(
     searcher: &mut Searcher,
     path: &Path,
     first: &AtomicBool,
-    send: &impl Fn(Vec<crate::Item>) -> Result<(), Outcome<()>>,
+    send: &impl Fn(Vec<strop_picker::Item>) -> Result<(), Outcome<()>>,
 ) -> Result<bool, Outcome<()>> {
     let Scope {
         cwd,
@@ -127,7 +127,7 @@ pub(super) fn search_file(
         if cancel.is_cancelled() || !tx.inventory_current() {
             return Ok(false);
         }
-        if text.len() > super::super::query::RECORD_LIMIT {
+        if text.len() > crate::rows::RECORD_LIMIT {
             terminal = Some(Outcome::failed(
                 FailureKind::Protocol,
                 format!(
@@ -146,15 +146,17 @@ pub(super) fn search_file(
             ..RowFacts::default()
         };
         let evidence = Evidence {
-            catalog: scope.catalog,
-            symbols: scope.symbols,
+            catalog: scope.catalog.map(|c| c as &dyn strop_picker::ProjectFacts),
+            symbols: scope
+                .symbols
+                .map(|i| i as &dyn strop_picker::SymbolEvidence),
         };
         if !content.admits(&row, &evidence) {
             return Ok(true);
         }
         let text = std::sync::Arc::from(text);
         let previous = items.len();
-        if let Err(error) = super::super::query::append_matches(
+        if let Err(error) = crate::rows::append_matches(
             &mut items,
             content,
             &location,

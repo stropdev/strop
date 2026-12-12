@@ -8,8 +8,10 @@
 
 #[cfg(test)]
 mod tests {
-    use super::super::symbols::SymbolIndex;
+    use crate::symbols::SymbolIndex;
+    use std::path::Path;
     use strop_core::symbol_kind::SymbolKind;
+    use strop_picker::SymbolEvidence;
 
     /// Trace: extract rows against the disk revision, bump the source
     /// revision (a dirty buffer overlays the path), then re-check
@@ -23,7 +25,7 @@ mod tests {
         // Extraction against revision 0 (the disk pass).
         let mut index = SymbolIndex::build(&dir, &["src/lib.rs".into()], &|| false);
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             Some(true),
             "the disk revision's evidence answers"
         );
@@ -46,12 +48,12 @@ mod tests {
             "kernel: a moved source is never current"
         );
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             Some(false),
             "StaleAcceptsNever: the pre-edit answer is never consumed"
         );
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Struct]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Struct]),
             Some(true),
             "the overlaid revision's evidence answers"
         );
@@ -68,7 +70,7 @@ mod tests {
         std::fs::write(dir.join("src/lib.rs"), "fn disk_fn() {}\n").unwrap();
         let mut index = SymbolIndex::build(&dir, &["src/lib.rs".into()], &|| false);
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             Some(true)
         );
         // EditBuffer with the extraction cancelled mid-flight: the
@@ -80,7 +82,7 @@ mod tests {
             &|| true,
         );
         assert_eq!(
-            index.kind_decides("src/lib.rs", Some(1), &[SymbolKind::Function]),
+            index.kind_decides(Path::new("src/lib.rs"), Some(1), &[SymbolKind::Function]),
             None,
             "StaleAcceptsNever: incomplete evidence is Unknown — it admits, never claims"
         );

@@ -296,7 +296,7 @@ mod tests {
 
     fn request(root: &Path, target: &str, warm: bool) -> Request {
         Request {
-            io: Some(Arc::new(strop_picker::io::LocalPickerIo)),
+            io: Some(Arc::new(strop_picker_io::LocalPickerIo)),
             target: root.join(target),
             warm,
             witness: Arc::default(),

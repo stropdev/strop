@@ -10,7 +10,7 @@ fn read_inventory(
     token: &CancelToken,
     tick: &(impl Fn() + Sync),
 ) -> Delivery {
-    let query = Arc::new(crate::query::parse_search(text));
+    let query = Arc::new(crate::testing::parse_search(text));
     let plan = FileSelectionPlan::compile(&query).unwrap();
     inventory(
         owner,
@@ -203,7 +203,7 @@ fn narrower_and_include_ignored_requests_never_borrow_default_membership() {
         ] {
             let (token, _handle) = CancelToken::standalone();
             let selected = read_inventory(&owner, cwd, text, &token, &|| {}).unwrap();
-            let plan = FileSelectionPlan::compile(&crate::query::parse_search(text)).unwrap();
+            let plan = FileSelectionPlan::compile(&crate::testing::parse_search(text)).unwrap();
             let mut reference = Vec::new();
             selection::walk(cwd, &plan, selection::DISCOVERY_POLICY, &|| false, |p| {
                 reference.push(p);

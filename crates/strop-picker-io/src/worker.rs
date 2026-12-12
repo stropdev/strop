@@ -1,9 +1,4 @@
 //! One physical source job and one replaceable pending request per editor.
-use super::{
-    flow::{BatchProgress, Flow, SourceSink, StreamSender},
-    PickerMsg, SelectionPolicy, SourceSnapshot,
-};
-use crate::query::SearchQuery;
 use parking_lot::{Condvar, Mutex};
 use std::{
     path::PathBuf,
@@ -17,12 +12,12 @@ use std::{
 use strop_core::worker::{
     self, CancelHandle, CancelReason, CancelToken, Failure, FailureKind, Outcome, PreparedWork,
 };
-use strop_remote::exec::ExecHost;
+use strop_picker::query::SearchQuery;
+use strop_picker::{
+    BatchProgress, Flow, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy, SourceSink,
+    SourceSnapshot, StreamSender,
+};
 use strop_workspace::{Filesystem, ResourceLocation};
-
-/// Where a non-local search runs: resolved on the source thread (it may
-/// connect), never on input. There is no local fallback.
-pub type SearchHost = Box<dyn FnOnce(&CancelToken) -> Result<ExecHost, Failure> + Send>;
 
 const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 const STALL_WARNING: &str = "source made no batch progress for 20s; cancelled the stalled request";
@@ -62,7 +57,7 @@ struct Shared {
     /// Retained per-scope baselines (0063 residual): hint invalidation
     /// from the editor lands here; the source thread refreshes against
     /// it. Never locked across filesystem I/O.
-    cache: Arc<Mutex<super::cache::Caches>>,
+    cache: Arc<Mutex<crate::cache::Caches>>,
 }
 
 pub struct SourceWorker {
@@ -236,16 +231,16 @@ impl SourceWorker {
     }
 
     /// Capture the root incarnation before dispatching a read.
-    pub fn inventory_root(&self, root: &std::path::Path) -> Option<super::InventoryRoot> {
+    pub fn inventory_root(&self, root: &std::path::Path) -> Option<InventoryRoot> {
         self.shared.cache.lock().root_ticket(root)
     }
 
     /// Candidate for off-thread verification against a frozen document.
     pub fn disk_shard(
         &self,
-        root: &super::InventoryRoot,
+        root: &InventoryRoot,
         absolute: &std::path::Path,
-    ) -> Option<Arc<crate::DiskShard>> {
+    ) -> Option<Arc<strop_picker::DiskShard>> {
         self.shared.cache.lock().disk_shard(root, absolute)
     }
 
@@ -265,7 +260,7 @@ impl SourceWorker {
 
     /// Last refresh accounting for a scope (0058 S7 test evidence).
     #[cfg(test)]
-    pub(crate) fn scan_stats(&self, root: &std::path::Path) -> Option<super::cache::BaselineStats> {
+    pub(crate) fn scan_stats(&self, root: &std::path::Path) -> Option<crate::cache::BaselineStats> {
         self.shared.cache.lock().stats(root)
     }
 
@@ -330,7 +325,7 @@ impl SourceWorker {
         sender: impl Into<SourceSink>,
     ) -> CancelHandle {
         self.submit(sender, move |tx, token| {
-            super::run_files(root, query, policy, tx, token)
+            crate::jobs::run_files(root, query, policy, tx, token)
         })
     }
 
@@ -346,7 +341,7 @@ impl SourceWorker {
     ) -> CancelHandle {
         let cache = Arc::clone(&self.shared.cache);
         self.submit(sender, move |tx, token| {
-            super::run_workspace_symbols(root, query, policy, snapshots, cache, tx, token)
+            crate::jobs::run_workspace_symbols(root, query, policy, snapshots, cache, tx, token)
         })
     }
 

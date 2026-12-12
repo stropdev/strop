@@ -9,7 +9,9 @@ pub mod query;
 pub use query::{ItemFacts, SymbolRow};
 pub mod rank;
 pub use rank::{FilterRequest, Ranking, RankingEvent, RankingWorker, Row};
+mod evidence;
 pub mod io;
+pub use evidence::{ProjectFacts, SymbolEvidence};
 mod line_edit;
 mod replacer;
 pub use replacer::{replace_span, Replacer};
@@ -21,11 +23,11 @@ pub use workset::WorksetSnapshot;
 pub use line_edit::LineEdit;
 
 pub use score::fuzzy_score;
-pub use source::catalog::{Project, ProjectCatalog, WarmHint, WarmProject};
-pub use source::symbols::DiskShard;
+pub use source::catalog::{GitBoundary, Project, WarmHint, WarmProject, FAMILIES};
 pub use source::{
-    display_path, InventoryGuard, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy,
-    SourceSink, SourceSnapshot, SourceWorker,
+    display_path, row_bytes, BatchError, BatchProgress, DiskShard, Flow, InventoryGuard,
+    InventoryRoot, ItemBatch, PickerMsg, SearchHost, SelectionPolicy, SourceSink, SourceSnapshot,
+    StreamSender, BACKLOG_BYTES, RG_PROTECTED_ARGS,
 };
 
 use std::path::PathBuf;

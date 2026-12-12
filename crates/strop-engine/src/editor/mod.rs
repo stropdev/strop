@@ -313,7 +313,7 @@ impl Editor {
         #[cfg(any(test, feature = "test-support"))]
         crate::effect::Port::set_picker_io(
             &port,
-            std::sync::Arc::new(strop_picker::io::LocalPickerIo),
+            std::sync::Arc::new(strop_picker_io::LocalPickerIo),
         );
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
