@@ -65,9 +65,6 @@ impl Editor {
     /// (TUI only — headless keeps the raw channels for its drains).
     /// Late-attaching LSP servers forward through the retained sender.
     pub fn connect_events(&mut self, tx: EventSender) {
-        if let Some(rx) = self.terminals.rx.take() {
-            forward(rx, tx.clone(), Completion::TerminalUpdate);
-        }
         if let Some(rx) = self.scheduler.take_rx() {
             forward(rx, tx.clone(), Completion::from);
         }

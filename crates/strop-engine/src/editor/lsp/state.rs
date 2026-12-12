@@ -3,8 +3,10 @@
 //! identically live and replayed; only the native wire work is gated.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, ByteColumn, DocumentId, LineIndex};
+use strop_core::worker::{FailureKind, Outcome};
 use strop_lsp::{ReplyContext, RequestInput, RequestKind, RequestRefusal, RequestStamp, ServerId};
 use strop_lsp_io::Client;
 
@@ -67,7 +69,41 @@ pub(crate) enum AfterFormat {
     },
 }
 
+/// How a request's launch ended, as its start reports it (the launch is
+/// synchronous): `Replayed` is a start that never ran.
+enum Sent {
+    Replayed,
+    Out,
+    NoServer,
+    Refused(String),
+}
+
+/// What one outstanding server request is answered under: a stamped request
+/// by its id, a workspace-symbol request by the query generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ReplyKey {
+    Stamp(ServerId, strop_lsp::RequestId),
+    Workspace(ServerId, u64),
+}
+
+impl ReplyKey {
+    fn server(self) -> ServerId {
+        match self {
+            Self::Stamp(server, _) | Self::Workspace(server, _) => server,
+        }
+    }
+}
+
+/// The table ticket of every server request still waiting for its reply (and
+/// the document it was asked for, when it has one). A reply, a document
+/// close or a server failure ends the ticket, and takes the entry out.
+#[derive(Default)]
+pub(crate) struct RequestTickets {
+    open: HashMap<ReplyKey, (crate::effect::TicketId, Option<DocumentId>)>,
+}
+
 pub(crate) struct LspState {
+    pub requests: RequestTickets,
     pub bindings: HashMap<DocumentId, Binding>,
     pub after_format: Option<AfterFormat>,
     /// Carried contexts for jumped-to documents not yet opened on the
@@ -87,6 +123,7 @@ impl LspState {
         events: crate::effect::EngineSender<crate::editor::events::EngineEvent>,
     ) -> Self {
         Self {
+            requests: RequestTickets::default(),
             bindings: HashMap::new(),
             after_format: None,
             jump_contexts: HashMap::new(),
@@ -234,6 +271,10 @@ impl Editor {
 
     pub(crate) fn lsp_close_document(&mut self, document: DocumentId) {
         self.lsp_state.attach.members.documents.remove(&document);
+        self.lsp_drain_requests(
+            &Outcome::Cancelled(strop_core::worker::CancelReason::OwnerClosed),
+            |_, owner| owner == Some(document),
+        );
         self.cancel_lsp_open_from(document);
         if matches!(self.lsp_state.after_format.as_ref(), Some(AfterFormat::Save { document: owner, .. }) if *owner == document)
         {
@@ -262,15 +303,7 @@ impl Editor {
                 document,
                 path: binding.path.clone(),
             };
-            match self.tape.request("lsp.close", &args) {
-                Ok(true) => {
-                    if let Some(client) = self.lsp_live_client(binding.server) {
-                        client.did_close(document, &binding.path);
-                    }
-                }
-                Ok(false) => {}
-                Err(error) => self.message = format!("lsp close diverged from trace: {error}"),
-            }
+            self.lsp_send_close(args);
         }
         if self.lsp_state.hover.is_some_and(|r| r.document == document) {
             self.lsp_state.hover = None;
@@ -566,25 +599,139 @@ impl Editor {
         }
     }
 
-    /// Send a prepared request. The caller owns its stamp already.
+    /// Send a prepared request. The caller owns its stamp already. The
+    /// request is a table ticket from here until its reply (or the close of
+    /// its document, or the failure of its server) ends it.
     pub(in crate::editor) fn lsp_launch(
         &mut self,
         server: ServerId,
         prepared: strop_lsp::PendingRequest,
     ) -> Result<(), String> {
-        match self.tape.request("lsp.launch", &prepared) {
-            Ok(true) => {
-                if let Some(client) = self.lsp_live_client(server) {
+        let stamp = prepared.stamp;
+        let key = ReplyKey::Stamp(server, stamp.request);
+        let id = self.lsp_track_request(key, Some(stamp.document))?;
+        let client = self.lsp_live_client(server);
+        let sent = Arc::new(parking_lot::Mutex::new(Sent::Replayed));
+        let state = sent.clone();
+        let recorded = prepared.clone();
+        let job = crate::effect::EngineJob::new("lsp.launch", &recorded, move |failure| {
+            *state.lock() = match (failure, client) {
+                (Some(failure), _) => Sent::Refused(failure.message),
+                (None, Some(client)) => {
                     client.launch_request(prepared);
+                    Sent::Out
                 }
+                (None, None) => Sent::NoServer,
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let sent = std::mem::replace(&mut *sent.lock(), Sent::Replayed);
+        match sent {
+            // A replay starts nothing: the recorded reply ends the ticket.
+            Sent::Replayed | Sent::Out => Ok(()),
+            Sent::NoServer => {
+                self.lsp_untrack(key, Outcome::failed(FailureKind::Disconnected, "no server"));
                 Ok(())
             }
-            Ok(false) => Ok(()),
-            Err(error) => Err(format!("lsp request diverged from trace: {error}")),
+            Sent::Refused(error) => {
+                self.lsp_untrack(key, Outcome::failed(FailureKind::Protocol, error.clone()));
+                Err(format!("lsp request diverged from trace: {error}"))
+            }
+        }
+    }
+
+    /// `didClose` is a notification: its ticket is open for the length of the
+    /// launch, since no reply will end it.
+    fn lsp_send_close(&mut self, args: CloseArgs) {
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
+            Err(failure) => {
+                self.message = format!("lsp close failed: {}", failure.message);
+                return;
+            }
+        };
+        let client = self.lsp_live_client(args.server);
+        let refused = Arc::new(parking_lot::Mutex::new(None::<String>));
+        let reason = refused.clone();
+        let sent = args.document;
+        let path = args.path.clone();
+        let job = crate::effect::EngineJob::new("lsp.close", &args, move |failure| {
+            match (failure, client) {
+                (Some(failure), _) => *reason.lock() = Some(failure.message),
+                (None, Some(client)) => client.did_close(sent, &path),
+                (None, None) => {}
+            }
+        })
+        .key_only();
+        self.launch_engine_job(issued, job);
+        let error = refused.lock().take();
+        let outcome = match &error {
+            Some(error) => Outcome::failed(FailureKind::Protocol, error.clone()),
+            None => Outcome::Success(()),
+        };
+        self.end_engine_ticket(issued, &outcome);
+        if let Some(error) = error {
+            self.message = format!("lsp close diverged from trace: {error}");
+        }
+    }
+
+    /// Open the ticket of a request about to leave.
+    pub(in crate::editor) fn lsp_track_request(
+        &mut self,
+        key: ReplyKey,
+        document: Option<DocumentId>,
+    ) -> Result<crate::effect::TicketId, String> {
+        let issued = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|failure| failure.message)?;
+        self.lsp_state
+            .requests
+            .open
+            .insert(key, (issued.id, document));
+        Ok(issued.id)
+    }
+
+    /// End the ticket of `key` once, whatever ended it. A key that holds none
+    /// (a reply to a request this editor never ticketed) ends nothing.
+    pub(in crate::editor) fn lsp_untrack(&mut self, key: ReplyKey, outcome: Outcome<()>) {
+        if let Some((id, _)) = self.lsp_state.requests.open.remove(&key) {
+            self.end_engine_ticket(id, &outcome);
+        }
+    }
+
+    /// End every outstanding request `ends` names: its reply can no longer
+    /// be delivered, or no longer has an owner.
+    pub(in crate::editor) fn lsp_drain_requests(
+        &mut self,
+        outcome: &Outcome<()>,
+        ends: impl Fn(ReplyKey, Option<DocumentId>) -> bool,
+    ) {
+        let mut keys: Vec<(u64, ReplyKey)> = self
+            .lsp_state
+            .requests
+            .open
+            .iter()
+            .filter(|(key, (_, document))| ends(**key, *document))
+            .map(|(key, (id, _))| (id.get(), *key))
+            .collect();
+        keys.sort_by_key(|(id, _)| *id);
+        for (_, key) in keys {
+            if let Some((id, _)) = self.lsp_state.requests.open.remove(&key) {
+                self.end_engine_ticket(id, outcome);
+            }
         }
     }
 
     pub(in crate::editor) fn lsp_failed(&mut self, server: ServerId) {
+        self.lsp_drain_requests(
+            &Outcome::failed(FailureKind::Disconnected, "the language server failed"),
+            |key, _| key.server() == server,
+        );
         self.lsp_state.attach.members.servers.remove(&server);
         self.lsp_state
             .attach
