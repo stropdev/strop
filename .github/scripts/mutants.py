@@ -26,6 +26,7 @@ import collections
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -34,6 +35,20 @@ import tomllib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIST = os.path.join(ROOT, "tauten-mutants.json")
 POLICIES = ("strict", "ratchet")
+# Address space one test process may reserve, in GiB, per crate. A mutant that
+# allocates without bound then aborts its test process, which cargo-mutants
+# records as a caught mutant like any other failing test (a crash is caught),
+# instead of starving the runner (#529: strop-lsp-io shard 0 lost its runner).
+# Only crates whose whole suite was run under the cap are listed; strop-engine's
+# lib tests alone reserve more than 16 GiB of address space (thread stacks and
+# lazily touched tables), so a virtual-memory cap cannot protect them: list a
+# crate here only after its tests pass under the cap. STROP_MUTANTS_TEST_GIB
+# overrides every crate (0 turns the cap off).
+TEST_MEMORY_GIB = {name: 4 for name in (
+    "strop-bridge", "strop-core", "strop-fs", "strop-fs-io", "strop-git",
+    "strop-git-io", "strop-kernel", "strop-lsp", "strop-lsp-io", "strop-terminal",
+    "strop-terminal-io", "strop-trace", "strop-workspace",
+)}
 
 
 def fail(msg):
@@ -89,6 +104,27 @@ def load_list(path):
     return entries
 
 
+def cap_test_memory(env, out, name):
+    """Run every test binary under `prlimit --as`, through cargo's target
+    runner: only the tests are capped, never rustc or the linker. Allocation
+    beyond the cap fails inside the test process (Rust aborts), the test
+    fails, and the mutant counts as caught, as a crash does."""
+    gib = int(os.environ.get("STROP_MUTANTS_TEST_GIB", TEST_MEMORY_GIB.get(name, 0)))
+    if gib <= 0 or shutil.which("prlimit") is None:
+        return
+    host = next((l.split(": ", 1)[1] for l in subprocess.run(
+        ["rustc", "-vV"], capture_output=True, text=True, check=True).stdout.splitlines()
+        if l.startswith("host: ")), None)
+    if host is None:
+        return
+    runner = os.path.join(os.path.abspath(out), "capped-runner.sh")
+    with open(runner, "w") as f:
+        f.write(f'#!/bin/sh\nexec prlimit --as={gib << 30} -- "$@"\n')
+    os.chmod(runner, 0o755)
+    key = "CARGO_TARGET_" + host.upper().replace("-", "_") + "_RUNNER"
+    env.setdefault(key, runner)
+
+
 def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
               skip_baseline=False):
     """One cargo-mutants run; `only` re-runs just those mutant names.
@@ -130,6 +166,7 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
     if "TMPDIR" not in env:
         env["TMPDIR"] = os.path.join(os.path.expanduser("~"), ".cache", "mutants-tmp")
     os.makedirs(env["TMPDIR"], exist_ok=True)
+    cap_test_memory(env, out, name)
     start = time.time()
     status = subprocess.run(cmd, cwd=args.dir, env=env).returncode
     if status == 4:
