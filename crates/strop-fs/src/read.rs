@@ -44,3 +44,14 @@ pub struct Read {
     /// The path with its links resolved: the file's identity.
     pub canonical: PathBuf,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_preview_reads_at_most_512_kib_and_a_document_has_no_limit() {
+        assert_eq!(Limits::PREVIEW.max_bytes, 524_288);
+        assert_eq!(Limits::DOCUMENT.max_bytes, u64::MAX);
+    }
+}
