@@ -248,6 +248,12 @@ def judge(name, policy, outcomes, seconds, listed, full):
     problems = []
     accepted = 0
     mine = {k: e for k, e in listed.items() if k[0] == name}
+    # One entry holds every mutant of its key, and a mutant whose run is slow
+    # may land on a timeout or a miss from one run to the next. A timeout is
+    # a survivor like a miss, so against an entry that is not listed as a
+    # timeout it counts with the misses.
+    for k in [k for k in timeouts if k in mine and mine[k]["kind"] != "timeout"]:
+        missed[k] += timeouts.pop(k)
     for label, found in (("missed", missed), ("timeout", timeouts)):
         for k, n in sorted(found.items()):
             e = mine.get(k)
