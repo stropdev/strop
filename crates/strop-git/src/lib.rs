@@ -23,3 +23,6 @@ pub use status::{
     Branch, Change, FileDelta, LineStat, LineStats, Section, StatusEntry, Tracking, WorkingTree,
 };
 pub use target::RepoTarget;
+
+#[cfg(test)]
+mod tests;
