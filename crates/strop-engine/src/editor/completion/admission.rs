@@ -173,13 +173,14 @@ impl Editor {
     }
 
     pub(super) fn completion_query_worker(&mut self) {
+        let calls: &dyn crate::effect::Calls = &*self.tape;
         let Some(session) = &mut self.completion.session else {
             return;
         };
         if !session.query.context.invocation.words() && session.cached_language.is_none() {
             return;
         }
-        let admitted = (&*self.tape as &dyn crate::effect::Calls).call(
+        let admitted = calls.call(
             "completion.query",
             &(session.query.request, session.cached_language.is_some()),
             || {

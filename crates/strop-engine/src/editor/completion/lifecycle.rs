@@ -297,6 +297,7 @@ impl Editor {
                 language_context: None,
             });
         }
+        let calls: &dyn crate::effect::Calls = &*self.tape;
         let Some(source) = &mut self.completion.source else {
             return Err(WorkRefusal::WrongSource);
         };
@@ -311,7 +312,7 @@ impl Editor {
             document.buf().len_bytes(),
             words,
         );
-        let admitted = (&*self.tape as &dyn crate::effect::Calls)
+        let admitted = calls
             .call("completion.source", &args, || {
                 self.completion
                     .worker
