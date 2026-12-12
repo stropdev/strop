@@ -268,14 +268,13 @@ impl Editor {
     /// clipboard, git, shell, remote completion, language-server requests and
     /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
     /// families that still keeps its own state until its pull request lands:
-    /// terminals, completion, input deferred behind a resolution,
+    /// terminals, input deferred behind a resolution,
     /// remote work and a streaming picker. A language server still
     /// starting is a ticket (`lsp.initialize`).
     pub fn async_pending(&self) -> bool {
         self.scheduler.table.pending()
             || self.remote_work_pending()
             || self.terminals.pending()
-            || self.completion.pending()
             || !self.analysis.resolution.queue.is_empty()
     }
 

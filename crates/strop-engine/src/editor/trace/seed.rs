@@ -70,7 +70,10 @@ use crate::editor::{Document, Editor, Pane};
 // is retired, so every id a tape records after the first server attach shifts (#499).
 // Version 37: a guarded notify reload is a `notify.reload` table ticket (its id came from the id
 // allocator beside the table), so every id a tape records after a reload shifts (#499).
-const SEMANTIC_VERSION: u32 = 37;
+// Version 38: a completion words query, a documentation preparation and an acceptance preparation
+// are `completion.words` / `completion.documentation` / `completion.prepare` table tickets (their
+// ids came from the id allocator), so every id a tape records after one shifts (#499).
+const SEMANTIC_VERSION: u32 = 38;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

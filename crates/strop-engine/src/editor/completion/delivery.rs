@@ -1,6 +1,8 @@
 use super::mailbox::CompletionDrain;
 use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope};
-use super::session::{Acceptance, ProviderState, RetirementStage, Selection, WorkerLifecycle};
+use super::session::{
+    end_work, Acceptance, ProviderState, RetirementStage, Selection, WorkerLifecycle,
+};
 use crate::editor::Editor;
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Outcome};
@@ -103,6 +105,11 @@ impl Editor {
                 CompletionPayload::Words { .. } if delivery.scope == DeliveryScope::Query => {
                     if let Some(session) = &mut self.completion.session {
                         session.words = ProviderState::Settled(delivery);
+                        end_work(
+                            &mut self.scheduler,
+                            session.words_ticket.take(),
+                            &Outcome::Success(()),
+                        );
                     }
                 }
                 CompletionPayload::Language(outcome) if delivery.scope == DeliveryScope::Query => {
@@ -170,6 +177,13 @@ impl Editor {
                             .selected()
                             .is_some_and(|(_, selected)| selected.matches(candidate))
                     }) {
+                        // The id stays (it is how later deliveries prove ownership); only the
+                        // ticket ends, a second end being a no-op.
+                        if let DeliveryScope::Preparation { work, .. } = delivery.scope {
+                            if session.preparation == Some(work) {
+                                end_work(&mut self.scheduler, Some(work), &Outcome::Success(()));
+                            }
+                        }
                         session.documentation = Some(delivery);
                     }
                 }

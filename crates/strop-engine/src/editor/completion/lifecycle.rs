@@ -1,5 +1,5 @@
 use super::mailbox::CompletionMailbox;
-use super::session::{InsertPrefix, RequestIntent, WorkerLifecycle};
+use super::session::{end_work, InsertPrefix, RequestIntent, WorkerLifecycle};
 use super::worker::{WorkRefusal, Worker};
 use crate::editor::Editor;
 use std::sync::Arc;
@@ -126,7 +126,12 @@ impl Editor {
         if let Some(mailbox) = self.completion.worker.mailbox() {
             mailbox.query(None);
         }
-        let session = self.completion.session.take();
+        let mut session = self.completion.session.take();
+        if let Some(session) = &mut session {
+            let cancelled = strop_core::worker::Outcome::Cancelled(reason);
+            end_work(&mut self.scheduler, session.words_ticket.take(), &cancelled);
+            end_work(&mut self.scheduler, session.preparation.take(), &cancelled);
+        }
         if let Some(session) = &session {
             for stamp in [session.request, session.resolve.request()]
                 .into_iter()
@@ -334,4 +339,24 @@ impl Editor {
         source.snapshot_waiting = admitted == Err(WorkRefusal::Busy);
         admitted
     }
+}
+
+/// A ticket for work the completion worker owes the session: it ends with the delivery, or when
+/// the session stops waiting for it. Free so a caller holding the session can issue one.
+pub(super) fn work_ticket(
+    scheduler: &mut crate::effect::Scheduler<crate::editor::events::EngineEvent>,
+    tape: &strop_trace::replay::Tape,
+    operation: &'static str,
+) -> Result<WorkerId, String> {
+    let issued = scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .map_err(|error| error.message)?;
+    let id = issued.id;
+    let job = crate::effect::EngineJob::new(operation, &(), |_| {}).key_only();
+    let effect = crate::effect::Effect::Launch {
+        ticket: issued,
+        job: crate::effect::Job::Engine(job),
+    };
+    scheduler.launch(effect, tape);
+    Ok(id)
 }
