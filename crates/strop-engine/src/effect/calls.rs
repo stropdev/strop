@@ -32,6 +32,9 @@ pub trait Calls {
         arguments: &Value,
         observe: &mut dyn FnMut() -> Value,
     ) -> io::Result<Value>;
+    /// Classify the next boundary as private: live execution goes on, but the recording no
+    /// longer captures content, and a replay that reaches it fails.
+    fn omit_content(&self, scope: &'static str) -> io::Result<()>;
     /// The action's logical time.
     fn now(&self) -> Tick;
     /// Whether this run replays a recording.
@@ -57,6 +60,9 @@ impl Calls for Tape {
         observe: &mut dyn FnMut() -> Value,
     ) -> io::Result<Value> {
         self.observe_owned(operation, arguments, observe)
+    }
+    fn omit_content(&self, scope: &'static str) -> io::Result<()> {
+        Tape::omit_content(self, scope)
     }
     fn now(&self) -> Tick {
         Tape::now(self)
@@ -177,5 +183,14 @@ mod tests {
         let tape = Tape::default();
         let calls: &dyn Calls = &tape;
         assert!(calls.request("probe", &(1, 2)).unwrap());
+    }
+
+    #[test]
+    fn omitting_content_is_the_tapes_classification() {
+        let tape = Tape::default();
+        let calls: &dyn Calls = &tape;
+        assert!(!tape.content_omitted());
+        calls.omit_content("probe").unwrap();
+        assert!(tape.content_omitted());
     }
 }
