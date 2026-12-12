@@ -259,7 +259,7 @@ impl Editor {
     /// a staged hunk's new side, its index line mapped to this buffer row
     /// through the unstaged regions (#293). The gutter's rule: unstaged
     /// wins, staged marks what's already in the index.
-    pub fn sign_at_staged(&self, line_1based: usize) -> bool {
+    pub(crate) fn sign_at_staged(&self, line_1based: usize) -> bool {
         self.staged_hunks().addition(line_1based)
     }
 

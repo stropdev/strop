@@ -48,7 +48,7 @@ const STACKED_UNIT: usize = 2;
 
 impl Layout {
     /// The number of windows.
-    pub fn leaves(&self) -> usize {
+    pub(crate) fn leaves(&self) -> usize {
         match self {
             Layout::Leaf => 1,
             Layout::Split { children, .. } => children.iter().map(Layout::leaves).sum(),
@@ -57,7 +57,7 @@ impl Layout {
 
     /// Windows across along `axis` (vim's frame width in windows): a split
     /// along it adds its children's, a split across it takes the widest.
-    pub fn tracks(&self, axis: Axis) -> usize {
+    pub(crate) fn tracks(&self, axis: Axis) -> usize {
         match self {
             Layout::Leaf => 1,
             Layout::Split {
@@ -144,7 +144,7 @@ impl Layout {
     /// Remove leaf `leaf` (two or more windows) and return the window that
     /// takes its cells, numbered after the removal: the first window of the
     /// previous sibling, or with none the first of the next (vim).
-    pub fn remove(&mut self, leaf: usize) -> usize {
+    pub(crate) fn remove(&mut self, leaf: usize) -> usize {
         let path = self.path(leaf);
         let Some((&index, parent_path)) = path.split_last() else {
             debug_assert!(false, "the last window is never removed");
@@ -184,7 +184,7 @@ impl Layout {
 
     /// The tree as vim's `winlayout()` with window numbers: a leaf is its
     /// 1-based number, a split `["row" | "col", [children…]]`.
-    pub fn outline(&self) -> serde_json::Value {
+    pub(crate) fn outline(&self) -> serde_json::Value {
         fn node(layout: &Layout, next: &mut usize) -> serde_json::Value {
             match layout {
                 Layout::Leaf => {
@@ -205,7 +205,7 @@ impl Layout {
     }
 
     /// Place every window in `area` (its last row is the modeline).
-    pub fn place(&self, area: CellRect) -> Placement {
+    pub(crate) fn place(&self, area: CellRect) -> Placement {
         let canvas = CellRect::new(area.x, area.y, area.width, area.height.saturating_sub(1));
         let mut placement = Placement::default();
         if let Layout::Leaf = self {

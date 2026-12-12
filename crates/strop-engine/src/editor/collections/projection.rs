@@ -127,7 +127,7 @@ impl Editor {
     /// and for body rows the source document + this row's source byte
     /// span + the query hits inside it (source bytes) + whether the
     /// caret sits in this block.
-    pub fn collection_row_info(
+    pub(crate) fn collection_row_info(
         &self,
         doc: strop_core::id::DocumentId,
         line: usize,
@@ -221,7 +221,7 @@ impl Editor {
     /// Some(Some(n)) for body rows, Some(None) for chrome (title,
     /// headers — the gutter stays blank there), None for ordinary
     /// buffers.
-    pub fn collection_source_lineno(
+    pub(crate) fn collection_source_lineno(
         &self,
         doc: strop_core::id::DocumentId,
         line: usize,
@@ -246,7 +246,7 @@ impl Editor {
 
     /// What a collection was made from (`search token`): the subject at
     /// the start of its title row.
-    pub fn collection_title(&self, doc: DocumentId) -> Option<&str> {
+    pub(crate) fn collection_title(&self, doc: DocumentId) -> Option<&str> {
         self.collections
             .get(&doc)
             .map(|collection| collection.title.as_str())
