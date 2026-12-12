@@ -402,42 +402,24 @@ impl Editor {
     }
 }
 
-/// One local document save: prepare the Store intent, apply the frozen
-/// content and classify the receipt — committed, refused, cancelled, or
-/// unconfirmed with frozen evidence retained. The kernel does the
-/// filesystem work.
-fn store_document(
-    plan: strop_core::SavePlan,
-    local: &crate::editor::namespace::LocalFs,
-    close: bool,
-    focus: u64,
-    token: &worker::CancelToken,
-) -> Outcome<SaveOutcome> {
-    use sha2::Digest;
-    use strop_workspace::operation::{
-        FsFailureKind, OperationIntent, OperationKind, StepOutcome, StorePolicy,
-    };
-    // Write-path parity with the in-process writer: a plain `:w` resolves
-    // the target's canonical spelling; save-as writes the name as given.
-    let write_target = if plan.new_name {
-        plan.target.clone()
-    } else {
-        std::fs::canonicalize(&plan.target).unwrap_or_else(|_| plan.target.clone())
-    };
-    let mut bytes = Vec::with_capacity(plan.text.len_bytes());
-    for chunk in plan.text.chunks() {
-        bytes.extend_from_slice(chunk.as_bytes());
-    }
-    let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+/// The Store intent for one local document save: the baseline the buffer was
+/// based on (time, object and content), the intended bytes' digest, and whether
+/// the save may overwrite (`:w!`) or must create a new name.
+fn store_intent(
+    plan: &strop_core::SavePlan,
+    write_target: &std::path::Path,
+    digest: [u8; 32],
+) -> strop_workspace::operation::OperationIntent {
+    use strop_workspace::operation::{OperationIntent, OperationKind, StorePolicy};
     let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
     // the object is the buffer's own file: a save to another name has no
     // claim on whatever is already there
     let baseline_object = baseline_object.filter(|_| !plan.new_name);
-    let intent = OperationIntent {
+    OperationIntent {
         kind: OperationKind::Store,
         source: None,
         destination: Some(strop_workspace::ResourceLocation::local(
-            write_target.clone(),
+            write_target.to_path_buf(),
         )),
         copy_version: strop_workspace::operation::CopyVersion::Stored,
         expected_content: Some(digest),
@@ -453,7 +435,35 @@ fn store_document(
             expect_absent: plan.new_name,
             displayed: None,
         }),
+    }
+}
+
+/// One local document save: prepare the Store intent, apply the frozen
+/// content and classify the receipt — committed, refused, cancelled, or
+/// unconfirmed with frozen evidence retained. The kernel does the
+/// filesystem work.
+fn store_document(
+    plan: strop_core::SavePlan,
+    local: &crate::editor::namespace::LocalFs,
+    close: bool,
+    focus: u64,
+    token: &worker::CancelToken,
+) -> Outcome<SaveOutcome> {
+    use sha2::Digest;
+    use strop_workspace::operation::{FsFailureKind, StepOutcome};
+    // Write-path parity with the in-process writer: a plain `:w` resolves
+    // the target's canonical spelling; save-as writes the name as given.
+    let write_target = if plan.new_name {
+        plan.target.clone()
+    } else {
+        std::fs::canonicalize(&plan.target).unwrap_or_else(|_| plan.target.clone())
     };
+    let mut bytes = Vec::with_capacity(plan.text.len_bytes());
+    for chunk in plan.text.chunks() {
+        bytes.extend_from_slice(chunk.as_bytes());
+    }
+    let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+    let intent = store_intent(&plan, &write_target, digest);
     let operation = match local.prepare_store(token, intent) {
         Ok(operation) => operation,
         Err(error) if error.kind == FsFailureKind::Cancelled => {

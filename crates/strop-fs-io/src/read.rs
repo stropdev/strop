@@ -147,21 +147,27 @@ fn read_with(
             "the file changed while it was read",
         ));
     }
-    // The digest of exactly the bytes read, so a later save can tell whether the
-    // file is still what the buffer is based on.
+    Ok(Some(Read {
+        observation: with_digest_of(before, &rope),
+        rope,
+        canonical,
+    }))
+}
+
+/// The observation with the digest of exactly the bytes read, so a later save can
+/// tell whether the file is still what the buffer is based on.
+fn with_digest_of(
+    observation: strop_workspace::Observation,
+    rope: &ropey::Rope,
+) -> strop_workspace::Observation {
     let mut digest = <sha2::Sha256 as sha2::Digest>::new();
     for chunk in rope.chunks() {
         sha2::Digest::update(&mut digest, chunk.as_bytes());
     }
-    let digest: [u8; 32] = sha2::Digest::finalize(digest).into();
-    Ok(Some(Read {
-        rope,
-        observation: strop_workspace::Observation {
-            digest: Some(digest),
-            ..before
-        },
-        canonical,
-    }))
+    strop_workspace::Observation {
+        digest: Some(sha2::Digest::finalize(digest).into()),
+        ..observation
+    }
 }
 
 /// The path with its links resolved; `None` when nothing is there. A link
