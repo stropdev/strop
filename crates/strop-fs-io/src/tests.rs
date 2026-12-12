@@ -514,6 +514,7 @@ fn a_directory_removal_without_stale_locks_has_nothing_to_report() {
         };
         assert!(warnings.is_empty(), "{warnings:?}");
     });
+}
 
 #[test]
 fn an_io_error_maps_to_the_failure_kind_a_caller_acts_on() {
