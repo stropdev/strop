@@ -59,7 +59,9 @@ use crate::editor::{Document, Editor, Pane};
 // (#499).
 // Version 32: the outline thread starts under a `symbols.start` ticket on first use, so every id
 // a tape records after the first outline shifts by one (#499).
-const SEMANTIC_VERSION: u32 = 32;
+// Version 33: the analysis actor starts under an `analysis.start` ticket (it was a recorded call)
+// and its stop is an `analysis.stop` ticket, so every id a tape records after either shifts (#499).
+const SEMANTIC_VERSION: u32 = 33;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

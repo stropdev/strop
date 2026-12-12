@@ -269,7 +269,7 @@ impl Editor {
     /// clipboard, git, shell, remote completion, language-server requests and
     /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
     /// families that still keeps its own state until its pull request lands:
-    /// terminals, analysis, completion, input deferred behind a resolution, the
+    /// terminals, completion, input deferred behind a resolution, the
     /// watcher, remote work, a streaming picker, and a language server still
     /// starting.
     pub fn async_pending(&self) -> bool {
@@ -281,7 +281,6 @@ impl Editor {
                 .picker
                 .as_ref()
                 .is_some_and(|glue| glue.picker.streaming)
-            || self.analysis.pending()
             || self.completion.pending()
             || !self.resolution.queue.is_empty()
             || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))
@@ -299,7 +298,7 @@ impl Editor {
         self.notify.stop();
         self.scheduler.port().close();
         self.cancel_review_preparation();
-        self.analysis.stop();
+        self.stop_analysis();
         self.stop_completion();
         self.stop_resolution();
         self.git_work.mutations.clear();
