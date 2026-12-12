@@ -35,3 +35,4 @@ tempfile = "3"
 [package.metadata.tauten]
 tier = "edge"
 layer = "server"
+mutants = "ratchet"
