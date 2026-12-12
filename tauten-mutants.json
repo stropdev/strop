@@ -712,7 +712,7 @@
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "<impl PartialEq for RankedItem>::eq", "mutation": "replace == with != in <impl PartialEq for RankedItem>::eq", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace % with / in decode_list", "count": 1, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace && with || in decode_list", "count": 1, "kind": "debt"},
- {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace + with * in decode_list", "count": 1, "kind": "debt"},
+ {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace + with * in decode_list", "count": 2, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace += with *= in decode_list", "count": 2, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace < with <= in decode_list", "count": 2, "kind": "debt"},
  {"crate": "strop-lsp", "file": "crates/strop-lsp/src/completion/decode.rs", "function": "decode_list", "mutation": "replace == with != in decode_list", "count": 1, "kind": "debt"},
