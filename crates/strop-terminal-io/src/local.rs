@@ -73,9 +73,16 @@ fn io_error(operation: &'static str, error: io::Error) -> Error {
     }
 }
 
+/// Wake the service. A failed nudge costs at most one park: the service
+/// re-checks everything after [`PARK_MS`], so no failure here loses data.
+/// `WouldBlock` means the datagram buffer is full (a wake is already
+/// pending); the refused, broken and not-connected kinds mean the service
+/// closed its end (shutdown). Any other kind is dropped the same way, by the
+/// same bound.
 fn nudge(wake: &UnixDatagram) {
-    // A full datagram buffer means the service is already awake.
-    let _ = wake.send(&[1]);
+    if wake.send(&[1]).is_err() {
+        // nothing to do: the next park timeout is the retry
+    }
 }
 
 impl LocalPty {
