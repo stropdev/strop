@@ -48,7 +48,7 @@ impl RepoTarget {
     /// The remote-file identity for a repo-relative path (SSH-remote
     /// repositories only): endpoint plus native path, the identity an
     /// open request routes by. Local repositories have no remote file.
-    pub(crate) fn remote_file(&self, rel: &Path) -> Option<RemoteFile> {
+    pub fn remote_file(&self, rel: &Path) -> Option<RemoteFile> {
         match self {
             Self::Local { .. } => None,
             Self::Remote { endpoint, workdir } => {
