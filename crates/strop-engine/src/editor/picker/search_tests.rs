@@ -238,10 +238,13 @@ fn obsolete_review_completion_cannot_publish_after_search_reentry() {
     editor.paste_bracketed("new");
     editor.feed(Key::Enter);
     let completed = editor
-        .recv_io(crate::editor::test_support::PATIENCE)
+        .scheduler
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
+            matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_review())
+        })
         .unwrap();
     editor.open_search(false);
-    editor.handle_io(completed);
+    editor.handle_delivery(completed);
     editor.wait_picker();
     assert!(editor.picker_open());
     assert!(editor
@@ -562,4 +565,26 @@ fn a_key_after_an_early_ctrl_o_takes_it_back() {
     editor.wait_picker();
     assert!(editor.picker_open());
     assert!(editor.collections.is_empty());
+}
+
+#[test]
+fn a_finished_review_preparation_leaves_nothing_in_the_ticket_table() {
+    let (_root, mut editor) = fixture();
+    editor.open_search(true);
+    editor.paste_bracketed("needle");
+    editor.wait_picker();
+    editor.feed(Key::Tab);
+    editor.paste_bracketed("new");
+    editor.feed(Key::Enter);
+    let request = editor
+        .review
+        .preparing
+        .as_ref()
+        .expect("a preparation was admitted")
+        .ticket
+        .request;
+    assert!(editor.scheduler.table.is_open(request));
+    editor.wait_io().unwrap();
+    assert!(!editor.scheduler.table.is_open(request));
+    assert!(!editor.scheduler.handles.contains_key(&request));
 }

@@ -3,7 +3,7 @@
 //! Publication installs real buffers and refuses observations that moved meanwhile.
 use super::{render, ReviewBuffer, ReviewRow};
 use crate::editor::changes::{ChangePlan, ChangeProducer, PlannedDocument};
-use crate::editor::io::{IoEvent, Opened};
+use crate::editor::io::Opened;
 use crate::editor::picker::search::{SearchScope, SearchStamp};
 use crate::editor::picker::{checked_hit_range, ReplacementHit};
 use crate::editor::{Document, Editor};
@@ -22,6 +22,19 @@ pub struct PreparationKey {
     scope: SearchScope,
     proposal_epoch: usize,
     versions: Vec<(DocumentId, BufferRevision)>,
+}
+/// The preparation job's way onto the scheduler's channel.
+#[derive(Clone)]
+pub(crate) struct ReviewTx(
+    pub(crate) crate::effect::EngineSender<crate::editor::events::EngineEvent>,
+);
+impl ReviewTx {
+    pub(crate) fn deliver(&self, completion: Completion<PreparationKey, PreparedReview>) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            crate::editor::events::EngineEvent::Review(Box::new(completion)),
+        )
+    }
 }
 pub(crate) struct Preparation {
     pub ticket: Ticket<PreparationKey>,
@@ -148,13 +161,17 @@ impl Editor {
             .iter()
             .map(|snapshot| (snapshot.document, snapshot.revision))
             .collect();
-        let request = match self.scheduler.ids.allocate() {
-            Ok(request) => request,
+        let issued = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued,
             Err(error) => {
                 self.message = error.message;
                 return;
             }
         };
+        let request = issued.id;
         self.cancel_review_preparation();
         self.close_picker();
         let ticket = Ticket {
@@ -172,17 +189,6 @@ impl Editor {
             focus_epoch: self.focus_epoch,
         });
         self.message = "preparing replacement review".into();
-        match self.tape.request("search.review", &ticket) {
-            Ok(false) => return,
-            Ok(true) => {}
-            Err(error) => {
-                self.handle_review_prepared(Completion {
-                    ticket,
-                    outcome: Outcome::failed(worker::FailureKind::Protocol, error.to_string()),
-                });
-                return;
-            }
-        }
         let input = Input {
             scope,
             catalog,
@@ -191,25 +197,35 @@ impl Editor {
             target,
             snapshots,
         };
-        let tx = self.io.tx.clone();
-        let handle = worker::spawn(
-            "search-review",
-            move |outcome| {
-                strop_core::shutdown::send_or_shutdown(
-                    &tx,
-                    IoEvent::Review(Box::new(Completion { ticket, outcome })),
-                );
-            },
-            move |cancel| prepare(input, &cancel),
-        );
-        self.scheduler.handles.insert(request, handle);
+        let tx = self.review.tx.clone();
+        let key = ticket.key.clone();
+        let job = crate::effect::EngineJob::spawning("search.review", &key, move |failure| {
+            if let Some(failure) = failure {
+                tx.deliver(Completion {
+                    ticket,
+                    outcome: Outcome::failed(failure.kind, failure.message),
+                });
+                return None;
+            }
+            Some(worker::spawn(
+                "search-review",
+                move |outcome| {
+                    tx.deliver(Completion { ticket, outcome });
+                },
+                move |cancel| prepare(input, &cancel),
+            ))
+        });
+        let effect = crate::effect::Effect::Launch {
+            ticket: issued,
+            job: crate::effect::Job::Engine(job),
+        };
+        self.scheduler.launch(effect, &self.tape);
     }
 
     pub(crate) fn cancel_review_preparation(&mut self) {
         if let Some(pending) = self.review.preparing.take() {
-            if let Some(handle) = self.scheduler.handles.remove(&pending.ticket.request) {
-                handle.cancel(CancelReason::Superseded);
-            }
+            self.scheduler
+                .cancel(pending.ticket.request, CancelReason::Superseded);
         }
     }
 
@@ -217,6 +233,7 @@ impl Editor {
         &mut self,
         completion: Completion<PreparationKey, PreparedReview>,
     ) {
+        crate::editor::trace::services::review(&completion);
         if self
             .review
             .preparing
@@ -226,10 +243,12 @@ impl Editor {
         {
             return;
         }
+        if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
+            return;
+        }
         let focus = self.review.preparing.take().is_some_and(|pending| {
             pending.focus_ready && pending.focus_epoch == self.focus_epoch && !self.picker_open()
         });
-        self.scheduler.handles.remove(&completion.ticket.request);
         let key = completion.ticket.key;
         if self.search_stamp(key.stamp.session) != Some(key.stamp)
             || self.review.seq != key.proposal_epoch
