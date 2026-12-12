@@ -132,6 +132,7 @@ impl Editor {
         });
         if self.resolution.blocked()
             || self.completion.defers_input()
+            // Input the reducer deferred behind a resolution: not a job.
             || !self.resolution.queue.is_empty()
         {
             self.resolution
