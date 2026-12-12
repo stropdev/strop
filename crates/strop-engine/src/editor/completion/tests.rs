@@ -1,5 +1,7 @@
 use super::session::{Selection, WorkerLifecycle};
+use super::worker::Worker;
 use crate::editor::{events, Editor, Mode};
+use std::sync::Arc;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 mod language;
@@ -277,4 +279,34 @@ fn a_retiring_completion_worker_holds_a_ticket_until_it_is_retired() {
     );
     until(&mut editor, &events, |editor| !editor.completion_retiring());
     assert!(!editor.scheduler.table.pending());
+}
+
+/// A panic in the worker's driver is reported on the message line and the worker still retires
+/// (#482: a worker's panic is never silent), now that no join observes it.
+#[test]
+fn a_panicking_completion_worker_is_reported_and_retired() {
+    let (mut editor, events) = fixture("abc", 0);
+    let mailbox = Arc::new(super::mailbox::CompletionMailbox::default());
+    mailbox.connect(editor.app_tx.clone().expect("the fixture's event wake"));
+    let worker = Worker::start_running(
+        mailbox.clone(),
+        editor.analysis.queries.clone(),
+        |_shared| panic!("the driver failed"),
+    )
+    .expect("the thread starts");
+    editor.completion.worker = WorkerLifecycle::Running {
+        native: Some(worker),
+        mailbox,
+        wake: Arc::new(|| {}),
+    };
+    until(&mut editor, &events, |editor| {
+        !matches!(editor.completion.worker, WorkerLifecycle::Running { .. })
+    });
+    assert!(
+        editor.message.contains("completion worker panicked"),
+        "{:?}",
+        editor.message
+    );
+    until(&mut editor, &events, |editor| !editor.completion_retiring());
+    assert!(matches!(editor.completion.worker, WorkerLifecycle::Idle));
 }

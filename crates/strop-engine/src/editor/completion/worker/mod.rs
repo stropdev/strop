@@ -164,7 +164,7 @@ impl State {
         Ok(())
     }
 }
-struct Shared {
+pub(in crate::editor::completion) struct Shared {
     /// Wakes asked of the worker, and how many it has finished acting on: equal means the
     /// worker is parked with nothing left to do (a driver that wants a reproducible
     /// recording waits for it, #863).
@@ -226,6 +226,14 @@ impl Worker {
         mailbox: Arc<CompletionMailbox>,
         queries: strop_syntax::Queries,
     ) -> Result<Self, strop_core::worker::Failure> {
+        Self::start_running(mailbox, queries, drive::run)
+    }
+    /// Start a worker that runs `run` as its driver: the production driver, or a test's.
+    pub(in crate::editor::completion) fn start_running(
+        mailbox: Arc<CompletionMailbox>,
+        queries: strop_syntax::Queries,
+        run: impl FnOnce(&Shared) + Send + 'static,
+    ) -> Result<Self, strop_core::worker::Failure> {
         let shared = Arc::new(Shared {
             wakes: AtomicU64::new(0),
             settled: AtomicU64::new(0),
@@ -238,6 +246,7 @@ impl Worker {
             queries,
         });
         let worker = shared.clone();
+        let exited = shared.clone();
         let failed = Arc::new(Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
         // The caller keeps the handle until the worker has been retired:
@@ -245,13 +254,24 @@ impl Worker {
         let handle = strop_core_io::worker::spawn(
             "strop-completion",
             move |outcome: Outcome<()>| {
-                if let Outcome::Failed { failure, .. } = outcome {
+                let Outcome::Failed { failure, .. } = outcome else {
+                    return;
+                };
+                if failure.kind == FailureKind::ThreadStart {
                     *report.lock() = Some(failure);
+                    return;
                 }
+                // The thread died outside the driver (its epilogue): the owner
+                // still hears of it, and the worker still retires.
+                exited.stopping.store(true, Ordering::Release);
+                exited
+                    .mailbox
+                    .finish_native(Outcome::failed(failure.kind, failure.message));
+                exited.finished.store(true, Ordering::Release);
             },
             move |_token| {
                 let result =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drive::run(&worker)));
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&worker)));
                 worker.stopping.store(true, Ordering::Release);
                 worker.clear_native();
                 worker.mailbox.finish_native(match result {
