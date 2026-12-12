@@ -400,6 +400,14 @@ fn jump_preview_marks_the_live_buffer_destination_line() {
     editor.feed_text("<esc>jj");
 
     let grid = draw(&mut editor, 100, 30);
+    // The selected row is the fixture row the preview is about, not the live
+    // row or the first position.
+    let (_, selected) = selected_band(&grid, 100, 30);
+    let selected_row: String = (0..55).map(|x| grid[(x, selected)].symbol()).collect();
+    assert!(
+        selected_row.contains("jump to dispatch"),
+        "the selected row is the fixture jump: {selected_row:?}"
+    );
     let rendered: Vec<String> = (0..30)
         .map(|y| (55..100).map(|x| grid[(x, y)].symbol()).collect())
         .collect();
