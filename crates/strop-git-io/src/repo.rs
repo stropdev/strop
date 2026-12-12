@@ -104,16 +104,6 @@ impl Repo {
         Some(blob.content().to_vec())
     }
 
-    /// A commit's blob bytes for a repo-relative path.
-    pub fn commit_bytes(&self, sha: &str, rel: &Path) -> Option<Vec<u8>> {
-        let oid = self.inner.revparse_single(sha).ok()?.id();
-        let commit = self.inner.find_commit(oid).ok()?;
-        let tree = commit.tree().ok()?;
-        let entry = tree.get_path(rel).ok()?;
-        let blob = self.inner.find_blob(entry.id()).ok()?;
-        Some(blob.content().to_vec())
-    }
-
     /// The index's blob bytes for a repo-relative path (reloads — never
     /// a stale snapshot).
     pub fn index_bytes(&self, rel: &Path) -> Option<Vec<u8>> {
@@ -122,14 +112,6 @@ impl Repo {
         let entry = index.get_path(rel, 0)?;
         let blob = self.inner.find_blob(entry.id).ok()?;
         Some(blob.content().to_vec())
-    }
-
-    /// Merge-base oid of two revisions.
-    pub fn merge_base(&self, a: &str, b: &str) -> Option<String> {
-        let a = self.inner.revparse_single(a).ok()?.id();
-        let b = self.inner.revparse_single(b).ok()?.id();
-        let base = self.inner.merge_base(a, b).ok()?;
-        Some(base.to_string())
     }
 
     #[cfg(test)]
