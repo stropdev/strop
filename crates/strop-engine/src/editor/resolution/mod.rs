@@ -136,7 +136,12 @@ pub struct ResolutionState {
     pub in_action: bool,
     resume_scheduled: bool,
     started: bool,
-    stopping: bool,
+    /// The actor keeps running until its `Stopped` arrives; its handle is
+    /// held until then, since dropping it would report a stop that has not
+    /// happened.
+    actor: Option<strop_core::worker::CancelHandle>,
+    /// The ticket that holds a stop open until the actor's `Stopped`.
+    stopping: Option<strop_core::worker::WorkerId>,
     pub enabled: bool,
 }
 impl ResolutionState {
@@ -151,7 +156,8 @@ impl ResolutionState {
             in_action: false,
             resume_scheduled: false,
             started: false,
-            stopping: false,
+            actor: None,
+            stopping: None,
             enabled: false,
         }
     }
@@ -163,7 +169,7 @@ impl ResolutionState {
             .is_some_and(|pending| pending.purpose.blocks_input())
     }
     pub fn pending(&self) -> bool {
-        self.pending.is_some() || self.stopping || !self.queue.is_empty()
+        self.pending.is_some() || self.stopping.is_some() || !self.queue.is_empty()
     }
     pub fn cancel(&mut self) {
         if let Some(pending) = self.pending.take() {
@@ -179,16 +185,84 @@ impl ResolutionState {
             self.cancel();
         }
     }
-    pub fn stop(&mut self) {
-        self.cancel();
-        self.queue.clear();
-        self.staged.clear();
-        self.stopping = self.started;
-        self.worker = None;
-    }
 }
 
 impl Editor {
+    /// Let the resolution actor go: it finishes what it holds and stops. Until
+    /// its `Stopped` arrives the stop is a ticket of its own.
+    pub(crate) fn stop_resolution(&mut self) {
+        self.resolution.cancel();
+        self.resolution.queue.clear();
+        self.resolution.staged.clear();
+        self.resolution.worker = None;
+        if !self.resolution.started || self.resolution.stopping.is_some() {
+            return;
+        }
+        let id = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
+            Err(error) => {
+                self.message = error.message;
+                return;
+            }
+        };
+        self.resolution.stopping = Some(id);
+        let job = crate::effect::EngineJob::new("grammar.stop", &(), |_| {}).key_only();
+        self.launch_engine_job(id, job);
+    }
+
+    /// Start the resolution actor as a launched job. The ticket is the start:
+    /// it ends once the actor is up or has failed to come up.
+    fn start_resolution_actor(&mut self) -> Result<(), String> {
+        enum Started {
+            Replayed,
+            Up(Box<(worker::ResolutionWorker, strop_core::worker::CancelHandle)>),
+            Failed(String),
+        }
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
+        let tx = self.resolution.tx.clone();
+        let started = Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = started.clone();
+        let job = crate::effect::EngineJob::new("grammar.start", &(), move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => Started::Failed(failure.message),
+                None => match worker::ResolutionWorker::start(tx) {
+                    Ok(up) => Started::Up(Box::new(up)),
+                    Err(failure) => Started::Failed(failure.message),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let started = std::mem::replace(&mut *started.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(message) => Outcome::failed(FailureKind::Protocol, message.clone()),
+            Started::Replayed | Started::Up(_) => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id, &ended);
+        match started {
+            Started::Failed(message) => Err(message),
+            // A replay starts nothing: the recorded events carry on.
+            Started::Replayed => {
+                self.resolution.started = true;
+                Ok(())
+            }
+            Started::Up(up) => {
+                let (worker, handle) = *up;
+                self.resolution.worker = Some(worker);
+                self.resolution.actor = Some(handle);
+                self.resolution.started = true;
+                Ok(())
+            }
+        }
+    }
+
     /// Small pure reads have a fixed source bound. Larger scans and counts never
     /// run on input/render. This is a work bound, not a second grammar dialect.
     pub(crate) fn resolution_is_large(&self, command: &Command) -> bool {
@@ -413,19 +487,10 @@ impl Editor {
                 return true;
             }
         } else if !self.resolution.started {
-            let started: Result<(), String> = match self.tape.call("grammar.start", &(), || {
-                worker::ResolutionWorker::start(self.resolution.tx.clone())
-                    .map(|worker| self.resolution.worker = Some(worker))
-                    .map_err(|error| error.to_string())
-            }) {
-                Ok(result) => result,
-                Err(error) => Err(error.to_string()),
-            };
-            if let Err(error) = started {
+            if let Err(error) = self.start_resolution_actor() {
                 self.message = format!("grammar: {error}");
                 return true;
             }
-            self.resolution.started = true;
         }
         let issued = match self
             .scheduler
@@ -523,7 +588,10 @@ impl Editor {
     pub(crate) fn handle_resolution(&mut self, event: ResolutionEvent) {
         let ResolutionEvent::Completed(completion) = event else {
             self.resolution.started = false;
-            self.resolution.stopping = false;
+            self.resolution.actor = None;
+            if let Some(id) = self.resolution.stopping.take() {
+                self.end_engine_ticket(id, &Outcome::<()>::Success(()));
+            }
             return;
         };
         if !self.end_engine_ticket(completion.ticket.request, &completion.outcome) {
@@ -802,5 +870,38 @@ impl Editor {
         self.repeat.macro_depth = depth;
         self.feed_inner(key);
         self.repeat.macro_depth = saved;
+    }
+}
+
+#[cfg(test)]
+mod actor_tests {
+    use super::*;
+
+    /// The actor's start ends its own ticket at once; its stop holds a ticket
+    /// until the actor's `Stopped` arrives, and the table alone answers
+    /// whether anything is pending.
+    #[test]
+    fn a_stopping_resolution_actor_holds_a_ticket_until_it_has_stopped() {
+        let mut editor = Editor::new(strop_core::Buffer::from_text("a\n"));
+        editor.start_resolution_actor().expect("the actor starts");
+        assert!(
+            !editor.async_pending(),
+            "a running actor is not pending work"
+        );
+        editor.stop_resolution();
+        assert!(editor.async_pending(), "the stop is pending until Stopped");
+        let delivery = editor
+            .scheduler
+            .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
+                matches!(
+                    delivery,
+                    crate::effect::Delivery::Engine(
+                        crate::editor::events::EngineEvent::Resolution(ResolutionEvent::Stopped)
+                    )
+                )
+            })
+            .expect("the actor reports it stopped");
+        editor.handle_delivery(delivery);
+        assert!(!editor.async_pending());
     }
 }
