@@ -46,7 +46,7 @@ POLICIES = ("strict", "ratchet")
 # overrides every crate (0 turns the cap off).
 TEST_MEMORY_GIB = {name: 4 for name in (
     "strop-bridge", "strop-core", "strop-fs", "strop-fs-io", "strop-git",
-    "strop-git-io", "strop-kernel", "strop-lsp", "strop-lsp-io", "strop-terminal",
+    "strop-git-io", "strop-kernel", "strop-lsp", "strop-lsp-io", "strop-picker", "strop-picker-io", "strop-terminal",
     "strop-terminal-io", "strop-trace", "strop-workspace",
 )}
 
