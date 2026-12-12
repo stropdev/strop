@@ -7,10 +7,10 @@
 //! the event loop never waits on the worker.
 
 use std::sync::mpsc;
-use std::thread::JoinHandle;
+use std::sync::Arc;
 use std::time::Duration;
 
-use strop_core::worker::{CancelToken, Outcome, PreparedWork};
+use strop_core::worker::{CancelHandle, CancelToken, FailureKind, Outcome, PreparedWork};
 
 use super::{GutterBases, HunkData};
 
@@ -34,7 +34,40 @@ pub(crate) struct GutterWorker {
     sender: Option<mpsc::Sender<Message>>,
     /// Closed when the thread ends.
     done: mpsc::Receiver<()>,
-    thread: Option<JoinHandle<()>>,
+    /// Held for the thread's life: dropping it first would cancel the work before it began.
+    _actor: CancelHandle,
+}
+
+/// The gutter's worker as the editor holds it: running, or a replay's stand-in (no job runs in
+/// a replay, so no thread does, but the start was still a ticket and is not issued again).
+pub(crate) enum Gutter {
+    Replayed,
+    Running(GutterWorker),
+}
+
+impl Gutter {
+    /// Whether the worker's thread still runs; a replay's stand-in always does.
+    pub(crate) fn is_alive(&self) -> bool {
+        match self {
+            Self::Replayed => true,
+            Self::Running(worker) => worker.is_alive(),
+        }
+    }
+
+    pub(crate) fn queue(&self) -> Option<GutterQueue> {
+        match self {
+            Self::Replayed => None,
+            Self::Running(worker) => Some(worker.queue()),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn reads(&self) -> super::bases::Reads {
+        match self {
+            Self::Replayed => super::bases::Reads::default(),
+            Self::Running(worker) => worker.reads(),
+        }
+    }
 }
 
 /// A handle for queueing jobs on the gutter worker.
@@ -62,31 +95,53 @@ impl GutterQueue {
 }
 
 impl GutterWorker {
-    pub(crate) fn start() -> std::io::Result<Self> {
+    pub(crate) fn start() -> Result<Self, strop_core::worker::Failure> {
         let (sender, messages) = mpsc::channel::<Message>();
         let (finished, done) = mpsc::channel::<()>();
-        let thread = std::thread::Builder::new()
-            .name("git-gutter".into())
-            .spawn(move || {
-                let _finished = finished;
-                let mut bases = GutterBases::default();
-                while let Ok(message) = messages.recv() {
-                    match message {
-                        Message::Job((prepared, work)) => {
-                            prepared.run(|cancel| work(&mut bases, cancel));
-                        }
-                        #[cfg(test)]
-                        Message::Reads(reply) => {
-                            strop_core::shutdown::send_or_shutdown(&reply, bases.reads());
-                        }
-                    }
+        let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
+        let report = failed.clone();
+        let actor = strop_core_io::worker::spawn(
+            "git-gutter",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
                 }
-            })?;
-        Ok(Self {
-            sender: Some(sender),
-            done,
-            thread: Some(thread),
-        })
+            },
+            move |_token| {
+                let _finished = finished;
+                // a panic is recorded as a trace `Panic` event, as the join used to
+                let ran = strop_core_io::shutdown::catch_reporting(
+                    "git-gutter",
+                    std::panic::AssertUnwindSafe(|| {
+                        let mut bases = GutterBases::default();
+                        while let Ok(message) = messages.recv() {
+                            match message {
+                                Message::Job((prepared, work)) => {
+                                    prepared.run(|cancel| work(&mut bases, cancel));
+                                }
+                                #[cfg(test)]
+                                Message::Reads(reply) => {
+                                    strop_core::shutdown::send_or_shutdown(&reply, bases.reads());
+                                }
+                            }
+                        }
+                    }),
+                );
+                match ran {
+                    Ok(()) => Outcome::Success(()),
+                    Err(panic) => Outcome::failed(FailureKind::Panic, panic.message),
+                }
+            },
+        );
+        let started = failed.lock().take();
+        match started {
+            Some(failure) => Err(failure),
+            None => Ok(Self {
+                sender: Some(sender),
+                done,
+                _actor: actor,
+            }),
+        }
     }
 
     /// The way to queue a job from a launch closure. A worker whose thread
@@ -116,13 +171,9 @@ impl GutterWorker {
 impl Drop for GutterWorker {
     fn drop(&mut self) {
         // the queue closes; the running job was cancelled with every
-        // other owned request by `Editor::drop`
+        // other owned request by `Editor::drop`. The thread ends with its queue; a panic was
+        // reported by the thread itself.
         self.sender = None;
-        if let Err(mpsc::RecvTimeoutError::Disconnected) = self.done.recv_timeout(JOIN) {
-            if let Some(thread) = self.thread.take() {
-                // a panic is recorded as a trace `Panic` event at the join
-                strop_core_io::shutdown::join_reporting("git-gutter", thread).ok();
-            }
-        }
+        let _ended = self.done.recv_timeout(JOIN);
     }
 }
