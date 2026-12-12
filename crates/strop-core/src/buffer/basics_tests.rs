@@ -284,3 +284,27 @@ fn a_cluster_with_several_marks_starts_at_its_base() {
     // a mark that begins a line has no base to go back to
     assert_eq!(buf.cluster_start(8), 8);
 }
+
+#[test]
+fn a_disk_stamp_is_its_time_and_object_and_carries_its_content_without_being_it() {
+    let stamp = |seconds: u64, object: Option<(u64, u64)>, content: Option<[u8; 32]>| DiskStamp {
+        modified: std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds),
+        object,
+        content,
+    };
+    let base = stamp(5, Some((1, 2)), Some([7; 32]));
+    assert_eq!(base, stamp(5, Some((1, 2)), Some([7; 32])));
+    assert_eq!(
+        base,
+        stamp(5, Some((1, 2)), None),
+        "the content is evidence, not identity"
+    );
+    assert_eq!(base, stamp(5, Some((1, 2)), Some([8; 32])));
+    assert_ne!(base, stamp(6, Some((1, 2)), Some([7; 32])), "another time");
+    assert_ne!(
+        base,
+        stamp(5, Some((1, 3)), Some([7; 32])),
+        "another object"
+    );
+    assert_ne!(base, stamp(5, None, Some([7; 32])), "no object");
+}
