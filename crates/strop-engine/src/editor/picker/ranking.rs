@@ -16,6 +16,14 @@ pub(crate) struct State {
     pub modes: strop_picker::query::SearchModes,
     pub recent: super::RecentFiles,
 }
+/// How a ranking actor's start went, as the job's start reports it (the
+/// launch is synchronous): `Replayed` is a start that never ran.
+enum Started {
+    Replayed,
+    Up,
+    Failed(String),
+}
+
 impl Editor {
     /// Whether the open picker has a ranking pass out. The ticket table
     /// answers, not the picker's own idea of which pass it wants.
@@ -25,36 +33,51 @@ impl Editor {
             .is_some_and(|glue| self.scheduler.table.ranking_open(glue.id))
     }
 
+    /// Start the open picker's ranking actor. The picker's own ticket is the
+    /// start: it ends once the actor is up or has failed to come up, and
+    /// between the start and the stop the service is not pending work.
     pub(super) fn start_picker_ranking(&mut self) {
         let Some(glue) = self.picker.as_mut() else {
             return;
         };
         let id = glue.id;
         glue.rank_alive = true;
-        match self.tape.request("picker.ranker", &id) {
-            Ok(false) => {
+        let start = self.scheduler.rank_starter();
+        let started = std::sync::Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = started.clone();
+        let job = crate::effect::EngineJob::new("picker.ranker", &id, move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => Started::Failed(failure.message),
+                None => match start(id) {
+                    Ok(()) => Started::Up,
+                    Err(error) => Started::Failed(format!("picker ranking unavailable: {error}")),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id.0, job);
+        let started = std::mem::replace(&mut *started.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(message) => {
+                Outcome::failed(strop_core::worker::FailureKind::Protocol, message.clone())
+            }
+            Started::Replayed | Started::Up => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id.0, &ended);
+        let Some(glue) = self.picker.as_mut() else {
+            return;
+        };
+        match started {
+            Started::Failed(message) => {
+                glue.rank_alive = false;
+                glue.picker.error = Some(message);
+            }
+            // A replay starts nothing: the recorded events carry on.
+            Started::Replayed | Started::Up => {
                 if glue.ranked_query.is_none() {
                     self.request_picker_ranking();
                 }
-                return;
             }
-            Err(error) => {
-                glue.rank_alive = false;
-                glue.picker.error = Some(error.to_string());
-                return;
-            }
-            Ok(true) => {}
-        }
-        match self.scheduler.rank_start(id) {
-            Ok(()) => {}
-            Err(error) => {
-                glue.rank_alive = false;
-                glue.picker.error = Some(format!("picker ranking unavailable: {error}"));
-                return;
-            }
-        }
-        if glue.ranked_query.is_none() {
-            self.request_picker_ranking();
         }
     }
 
@@ -130,6 +153,11 @@ impl Editor {
         }
         if matches!(&event.update, RankingEvent::Stopped) {
             self.picker_ranking.retiring.remove(&event.picker);
+            // A reclaim's ticket is the model's own identity, open from the
+            // retire to this stop; a picker's has long ended.
+            if self.scheduler.table.is_open(event.picker.0) {
+                self.end_engine_ticket(event.picker.0, &Outcome::Success(()));
+            }
         }
         let Some(glue) = self.picker.as_mut().filter(|glue| glue.id == event.picker) else {
             return;
