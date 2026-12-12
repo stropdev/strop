@@ -52,14 +52,16 @@ impl Editor {
                 if let Some(index) = self.lsp_servers.iter().position(|owner| owner.id == server) {
                     self.clear_lsp_failure(server);
                     self.lsp_servers[index].ready = true;
-                    let capable =
-                        self.tape
-                            .observe_owned("lsp.document_symbol_capability", &server, || {
-                                self.lsp_servers[index]
-                                    .client
-                                    .as_ref()
-                                    .is_some_and(|c| c.caps().document_symbols())
-                            });
+                    let capable = self.calls().observe_owned(
+                        "lsp.document_symbol_capability",
+                        &server,
+                        || {
+                            self.lsp_servers[index]
+                                .client
+                                .as_ref()
+                                .is_some_and(|c| c.caps().document_symbols())
+                        },
+                    );
                     if !matches!(capable, Ok(true)) {
                         self.analysis.symbols.incapable.insert(server);
                     }
@@ -446,17 +448,19 @@ impl Editor {
             Some(Ok(())) => true,
             None => false,
         };
-        let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
-            let client = self.lsp_live_client(server)?;
-            if !launch {
-                return None;
-            }
-            Some(
-                client
-                    .workspace_symbols(generation, query)
-                    .map(|()| client.caps().encoding()),
-            )
-        });
+        let admitted = self
+            .calls()
+            .observe_owned("lsp.wsymbols_admitted", &args, || {
+                let client = self.lsp_live_client(server)?;
+                if !launch {
+                    return None;
+                }
+                Some(
+                    client
+                        .workspace_symbols(generation, query)
+                        .map(|()| client.caps().encoding()),
+                )
+            });
         if !matches!(admitted, Ok(Some(Ok(_)))) {
             self.lsp_untrack(
                 key,
@@ -546,7 +550,7 @@ impl Editor {
                     .flatten()
             })
             .collect();
-        let mask = self.tape.observe_owned("lsp.wsymbols_members", &(server, generation), || {
+        let mask = self.calls().observe_owned("lsp.wsymbols_members", &(server, generation), || {
             symbols.iter().map(|symbol| {
                 let target = &symbol.location.doc;
                 let Ok(relative) = target.path.strip_prefix(&scope.path) else { return false };

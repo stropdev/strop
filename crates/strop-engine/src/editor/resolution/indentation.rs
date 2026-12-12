@@ -174,7 +174,7 @@ impl Editor {
             .analysis
             .tree(source.document, revision)
             .filter(|tree| tree.language() == language);
-        let looked = self.tape.call(
+        let looked = self.calls().call(
             "indent.contexts",
             &(source.document, revision, positions),
             || {
