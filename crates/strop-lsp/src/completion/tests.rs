@@ -3,7 +3,7 @@ use crate::{FrozenLine, PositionEncoding, RequestInput, RequestKind, ServerColum
 use serde_json::json;
 use strop_core::id::{Arena, BufferRevision, ByteColumn, DocumentKind, LineIndex};
 
-fn input(text: &str, caret: usize) -> RequestInput {
+pub(super) fn input(text: &str, caret: usize) -> RequestInput {
     let mut documents: Arena<DocumentKind, ()> = Arena::default();
     RequestInput {
         document: documents.try_insert(()).unwrap(),
@@ -304,5 +304,49 @@ fn cancelled_decoding_stops_before_an_unvisited_malformed_tail() {
             observations > 2
         }),
         Err(CompletionDecodeError::Cancelled)
+    );
+}
+
+#[test]
+fn the_completion_limits_are_pinned() {
+    assert_eq!(MAX_COMPLETION_ITEM_BYTES, 65_536);
+    assert_eq!(MAX_COMPLETION_BYTES, 524_288);
+    assert_eq!(MAX_COMPLETION_NODES, 32_768);
+    assert_eq!(MAX_COMPLETION_ITEM_NODES, 4_096);
+    assert_eq!(MAX_COMPLETION_ITEMS, 128);
+}
+
+#[test]
+fn an_item_exposes_the_protocol_item_it_wraps() {
+    let item: CompletionItem =
+        serde_json::from_value(json!({"label": "wrapped", "detail": "d"})).unwrap();
+    assert_eq!(item.protocol().label, "wrapped");
+    assert_eq!(item.protocol().detail.as_deref(), Some("d"));
+}
+
+#[test]
+fn the_advertised_item_capabilities_are_exactly_the_supported_contract() {
+    let capabilities = client_capabilities();
+    let item = capabilities.completion_item.unwrap();
+    assert_eq!(item.snippet_support, Some(true));
+    assert_eq!(item.commit_characters_support, Some(true));
+    assert_eq!(item.deprecated_support, Some(false));
+    assert_eq!(item.preselect_support, Some(false));
+    assert_eq!(item.insert_replace_support, Some(true));
+    assert_eq!(item.label_details_support, Some(false));
+    assert_eq!(
+        item.documentation_format,
+        Some(vec![
+            async_lsp::lsp_types::MarkupKind::Markdown,
+            async_lsp::lsp_types::MarkupKind::PlainText
+        ])
+    );
+    assert_eq!(
+        item.resolve_support.unwrap().properties,
+        ["detail", "documentation", "additionalTextEdits"]
+    );
+    assert_eq!(
+        item.insert_text_mode_support.unwrap().value_set,
+        [async_lsp::lsp_types::InsertTextMode::AS_IS]
     );
 }

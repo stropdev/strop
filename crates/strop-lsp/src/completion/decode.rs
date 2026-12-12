@@ -225,3 +225,6 @@ impl PartialEq for RankedItem {
     }
 }
 impl Eq for RankedItem {}
+
+#[cfg(test)]
+mod tests;
