@@ -64,9 +64,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 34: the completion worker starts under a `completion.start` ticket (it was a recorded
 // call) and its retirement is a `completion.stop` ticket, so every id a tape records after either
 // shifts (#499).
-// Version 35: the git gutter worker and the notify watcher start under `git.gutter.start` and
-// `notify.start` tickets (a replay starts the watcher no more than it did, but the start is a
-// request now), so every id a tape records after either shifts (#499).
+// Version 35: the git gutter worker starts under a `git.gutter.start` ticket on the first hunk
+// refresh, so every id a tape records after it shifts (#499).
 const SEMANTIC_VERSION: u32 = 35;
 
 /// One seeded document: its buffer plus whether it came from a file.

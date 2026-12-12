@@ -11,7 +11,6 @@ use strop_fs::notify::{NotifyConfig, Subscription};
 use strop_fs_io::notify::NotifyManager;
 use strop_workspace::ResourceLocation;
 
-use super::super::analysis::Started;
 use super::super::events::Completion;
 use super::super::io::Opened;
 use super::super::{Document, Editor};
@@ -145,6 +144,62 @@ pub(super) fn reload_run(
     }))
 }
 
+/// The watcher thread's body: subscribe, settle onto the notify queue, then pump hints there
+/// until stopped. It owns the inotify manager.
+fn watch(
+    scope: &ResourceLocation,
+    queue: &super::NotifyQueue,
+    notify: &impl Fn(),
+    stop: &AtomicBool,
+) {
+    let root = std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
+    let owned_trace = strop_trace_io::active_path().and_then(|path| {
+        path.strip_prefix(&root)
+            .ok()
+            .map(|relative| strop_workspace::addr::uri::path_bytes(relative).to_vec())
+    });
+    let mut manager = NotifyManager::new(NotifyConfig::default());
+    let settled = match manager.subscribe(scope, true) {
+        Ok(subscription) => {
+            // Before the first hint can be queued: this capture's own writes
+            // start the moment the watch does, and a hint that slipped in
+            // ahead of the settlement would put the trace file in the tape.
+            queue.set_owned_trace(owned_trace.clone().map(|path| (subscription, path)));
+            Outcome::Success(SubscribedScope {
+                subscription,
+                root,
+                owned_trace,
+            })
+        }
+        Err(error) => Outcome::failed(FailureKind::Unavailable, error.to_string()),
+    };
+    let watching = matches!(settled, Outcome::Success(_));
+    queue.push_record(Record::Settled(settled));
+    notify();
+    while watching && !stop.load(Ordering::Acquire) {
+        let events = manager.poll(Some(WATCH_TICK)).and_then(|_| manager.drain());
+        match events {
+            Ok(events) => {
+                let mut woke = false;
+                for event in events {
+                    woke |= queue.push_event(event);
+                }
+                if woke {
+                    notify();
+                }
+            }
+            Err(error) => {
+                queue.push_record(Record::Settled(Outcome::failed(
+                    FailureKind::Io,
+                    error.to_string(),
+                )));
+                notify();
+                break;
+            }
+        }
+    }
+}
+
 impl Editor {
     /// Watch the editor's directory recursively on one thread that owns
     /// the inotify manager: it subscribes, settles onto the notify queue,
@@ -156,6 +211,7 @@ impl Editor {
             || self.notify.disabled
             || self.notify.subscribing
             || self.notify.subscription.is_some()
+            || self.tape.is_replay()
         {
             return;
         }
@@ -180,56 +236,7 @@ impl Editor {
                     }
                 },
                 move |_token| {
-                    let stop = thread_stop;
-                    let root =
-                        std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
-                    let owned_trace = strop_trace_io::active_path().and_then(|path| {
-                        path.strip_prefix(&root).ok().map(|relative| {
-                            strop_workspace::addr::uri::path_bytes(relative).to_vec()
-                        })
-                    });
-                    let mut manager = NotifyManager::new(NotifyConfig::default());
-                    let settled = match manager.subscribe(&scope, true) {
-                        Ok(subscription) => {
-                            // Before the first hint can be queued: this capture's own writes
-                            // start the moment the watch does, and a hint that slipped in
-                            // ahead of the settlement would put the trace file in the tape.
-                            queue.set_owned_trace(
-                                owned_trace.clone().map(|path| (subscription, path)),
-                            );
-                            Outcome::Success(SubscribedScope {
-                                subscription,
-                                root,
-                                owned_trace,
-                            })
-                        }
-                        Err(error) => Outcome::failed(FailureKind::Unavailable, error.to_string()),
-                    };
-                    let watching = matches!(settled, Outcome::Success(_));
-                    queue.push_record(Record::Settled(settled));
-                    notify();
-                    while watching && !stop.load(Ordering::Acquire) {
-                        let events = manager.poll(Some(WATCH_TICK)).and_then(|_| manager.drain());
-                        match events {
-                            Ok(events) => {
-                                let mut woke = false;
-                                for event in events {
-                                    woke |= queue.push_event(event);
-                                }
-                                if woke {
-                                    notify();
-                                }
-                            }
-                            Err(error) => {
-                                queue.push_record(Record::Settled(Outcome::failed(
-                                    FailureKind::Io,
-                                    error.to_string(),
-                                )));
-                                notify();
-                                break;
-                            }
-                        }
-                    }
+                    watch(&scope, &queue, &notify, &thread_stop);
                     Outcome::Success(())
                 },
             );
@@ -239,19 +246,16 @@ impl Editor {
                 None => Ok(actor),
             }
         };
-        // The ticket is the start; a replay runs nothing and the recorded settlement carries on.
-        match self.start_worker("notify.start", start) {
-            Ok(Started::Up(actor)) => {
+        // Not a ticket: this start is called from `connect_events`, which a replay never runs, so
+        // a recorded start request would have nothing to meet in a replay (#499 keeps it open).
+        match start() {
+            Ok(actor) => {
                 self.notify.subscribing = true;
                 self.notify.stop = stop;
                 self.notify.actor = Some(actor);
             }
-            Ok(Started::Replayed) => {}
-            Ok(Started::Failed(failure)) => {
+            Err(failure) => {
                 self.message = format!("filesystem notifications unavailable: {}", failure.message);
-            }
-            Err(message) => {
-                self.message = format!("filesystem notifications unavailable: {message}");
             }
         }
     }

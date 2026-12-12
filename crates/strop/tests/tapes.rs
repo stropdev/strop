@@ -494,10 +494,10 @@ fn a_tape_recorded_before_completion_worker_tickets_is_refused_with_the_version_
     );
 }
 
-/// A tape recorded before the gutter and watcher starts became tickets (version 34) would
+/// A tape recorded before the gutter worker's start became a ticket (version 34) would
 /// replay with its later ids shifted; it is refused by version instead, with the way out.
 #[test]
-fn a_tape_recorded_before_gutter_and_watcher_start_tickets_is_refused_with_the_version_message() {
+fn a_tape_recorded_before_gutter_start_ticket_is_refused_with_the_version_message() {
     let work = tempfile::tempdir().unwrap();
     let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
     let edited = tape.replacen(

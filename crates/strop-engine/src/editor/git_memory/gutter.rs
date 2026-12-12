@@ -23,22 +23,15 @@ pub(crate) type Work = Box<dyn FnOnce(&mut GutterBases, CancelToken) -> Outcome<
 
 type Job = (PreparedWork<HunkData>, Work);
 
-enum Message {
-    Job(Job),
-    /// What the kept bases had to read so far.
-    #[cfg(test)]
-    Reads(mpsc::Sender<super::bases::Reads>),
-}
-
 pub(crate) struct GutterWorker {
-    sender: Option<mpsc::Sender<Message>>,
+    sender: Option<mpsc::Sender<Job>>,
     /// Closed when the thread ends.
     done: mpsc::Receiver<()>,
     /// Held for the thread's life: dropping it first would cancel the work before it began.
     _actor: CancelHandle,
 }
 
-/// The gutter's worker as the editor holds it: running, or a replay's stand-in (no job runs in
+/// The gutter worker as the editor holds it: running, or the stand-in a replay gets (no job runs in
 /// a replay, so no thread does, but the start was still a ticket and is not issued again).
 pub(crate) enum Gutter {
     Replayed,
@@ -46,7 +39,7 @@ pub(crate) enum Gutter {
 }
 
 impl Gutter {
-    /// Whether the worker's thread still runs; a replay's stand-in always does.
+    /// Whether the worker's thread still runs; the replay stand-in always does.
     pub(crate) fn is_alive(&self) -> bool {
         match self {
             Self::Replayed => true,
@@ -60,18 +53,10 @@ impl Gutter {
             Self::Running(worker) => Some(worker.queue()),
         }
     }
-
-    #[cfg(test)]
-    pub(crate) fn reads(&self) -> super::bases::Reads {
-        match self {
-            Self::Replayed => super::bases::Reads::default(),
-            Self::Running(worker) => worker.reads(),
-        }
-    }
 }
 
 /// A handle for queueing jobs on the gutter worker.
-pub(crate) struct GutterQueue(Option<mpsc::Sender<Message>>);
+pub(crate) struct GutterQueue(Option<mpsc::Sender<Job>>);
 
 impl GutterQueue {
     pub(crate) fn send(
@@ -80,23 +65,25 @@ impl GutterQueue {
         work: Work,
     ) -> Result<(), (PreparedWork<HunkData>, Work)> {
         match &self.0 {
-            Some(sender) => {
-                sender
-                    .send(Message::Job((prepared, work)))
-                    .map_err(|mpsc::SendError(message)| match message {
-                        Message::Job(job) => job,
-                        #[cfg(test)]
-                        Message::Reads(_) => unreachable!("a job was sent"),
-                    })
-            }
+            Some(sender) => sender
+                .send((prepared, work))
+                .map_err(|mpsc::SendError(job)| job),
             None => Err((prepared, work)),
         }
     }
 }
 
+/// The worker's loop: jobs run in order against the kept bases until the queue closes.
+fn serve(jobs: &mpsc::Receiver<Job>) {
+    let mut bases = GutterBases::default();
+    while let Ok((prepared, work)) = jobs.recv() {
+        prepared.run(|cancel| work(&mut bases, cancel));
+    }
+}
+
 impl GutterWorker {
     pub(crate) fn start() -> Result<Self, strop_core::worker::Failure> {
-        let (sender, messages) = mpsc::channel::<Message>();
+        let (sender, messages) = mpsc::channel::<Job>();
         let (finished, done) = mpsc::channel::<()>();
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
         let report = failed.clone();
@@ -112,20 +99,7 @@ impl GutterWorker {
                 // a panic is recorded as a trace `Panic` event, as the join used to
                 let ran = strop_core_io::shutdown::catch_reporting(
                     "git-gutter",
-                    std::panic::AssertUnwindSafe(|| {
-                        let mut bases = GutterBases::default();
-                        while let Ok(message) = messages.recv() {
-                            match message {
-                                Message::Job((prepared, work)) => {
-                                    prepared.run(|cancel| work(&mut bases, cancel));
-                                }
-                                #[cfg(test)]
-                                Message::Reads(reply) => {
-                                    strop_core::shutdown::send_or_shutdown(&reply, bases.reads());
-                                }
-                            }
-                        }
-                    }),
+                    std::panic::AssertUnwindSafe(|| serve(&messages)),
                 );
                 match ran {
                     Ok(()) => Outcome::Success(()),
@@ -159,11 +133,16 @@ impl GutterWorker {
     #[cfg(test)]
     pub(crate) fn reads(&self) -> super::bases::Reads {
         let (reply, answer) = mpsc::channel();
-        self.sender
-            .as_ref()
-            .expect("a running worker")
-            .send(Message::Reads(reply))
-            .expect("the worker is alive");
+        // A probe is a job like any other: it runs after every job queued before it.
+        let probe: Work = Box::new(move |bases, _cancel| {
+            strop_core::shutdown::send_or_shutdown(&reply, bases.reads());
+            Outcome::Cancelled(strop_core::worker::CancelReason::Superseded)
+        });
+        let prepared = strop_core::worker::prepare(|_outcome: Outcome<HunkData>| {});
+        self.queue()
+            .send(prepared, probe)
+            .map_err(|_| "the worker is alive")
+            .expect("the probe is queued");
         answer.recv().expect("the worker answers")
     }
 }
