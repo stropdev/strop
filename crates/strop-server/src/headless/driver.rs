@@ -56,6 +56,7 @@ enum WaitTarget {
     Delay,
     Jobs,
     Analysis,
+    Completion,
     Picker,
     Input,
 }
@@ -65,6 +66,7 @@ impl WaitTarget {
             Self::Delay => true,
             Self::Jobs => editor.async_pending(),
             Self::Analysis => editor.analysis_owed(),
+            Self::Completion => editor.completion_owed(),
             Self::Picker => editor.picker_settling(),
             Self::Input => editor.resolution().pending(),
         }
@@ -103,6 +105,12 @@ impl Driver {
         let event = event.into();
         self.apply(Action::Event(event))?;
         self.drain()?;
+        // A completion request issued by this input is answered before the next one is
+        // issued: the number of requests that coalesce, and the publication counters that
+        // follow, then do not depend on worker timing (#846).
+        if self.session.editor().completion_owed() {
+            self.wait(jobs_budget(), WaitTarget::Completion, false)?;
+        }
         self.draw()
     }
     fn wait(&mut self, duration: Duration, target: WaitTarget, draw: bool) -> io::Result<()> {

@@ -271,7 +271,7 @@ fn close_retires_the_subscription() {
 #[test]
 fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
     let directory = tempfile::tempdir().unwrap();
-    let trace = strop_trace::start(
+    let trace = strop_trace_io::start(
         &directory.path().join("capture.jsonl"),
         strop_trace::TraceOptions::default(),
     )

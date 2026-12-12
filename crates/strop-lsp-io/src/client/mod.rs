@@ -118,7 +118,7 @@ impl Client {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             // a panic is recorded as a trace `Panic` event at the join
-            strop_core::shutdown::join_reporting("lsp-client", handle).ok();
+            strop_core_io::shutdown::join_reporting("lsp-client", handle).ok();
             strop_core::shutdown::send_or_shutdown(&tx, ());
         });
         if rx.recv_timeout(timeout).is_err() {

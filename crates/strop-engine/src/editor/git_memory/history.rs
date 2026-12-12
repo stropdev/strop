@@ -111,7 +111,7 @@ pub(super) fn open(
             published: false,
         },
     );
-    strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+    strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
         serde_json::json!({
             "service":"git","request":"log",
             "target":if repo.is_remote() { "remote" } else { "local" },

@@ -1501,7 +1501,11 @@ version = "0.81.0"
 dependencies = [
  "libc",
  "parking_lot",
+ "ropey",
+ "serde_json",
  "strop-core",
+ "strop-trace",
+ "strop-trace-io",
  "tempfile",
 ]
 
@@ -1532,6 +1536,7 @@ dependencies = [
  "strop-terminal",
  "strop-terminal-io",
  "strop-trace",
+ "strop-trace-io",
  "strop-view",
  "strop-workspace",
  "tempfile",
@@ -1571,6 +1576,7 @@ dependencies = [
  "strop-terminal",
  "strop-terminal-io",
  "strop-trace",
+ "strop-trace-io",
  "strop-workspace",
  "tempfile",
  "thiserror",
@@ -1681,8 +1687,10 @@ dependencies = [
  "serde",
  "serde_json",
  "strop-core",
+ "strop-core-io",
  "strop-lsp",
  "strop-trace",
+ "strop-trace-io",
  "strop-workspace",
  "tempfile",
  "thiserror",
@@ -1764,6 +1772,7 @@ dependencies = [
  "strop-paint",
  "strop-terminal",
  "strop-trace",
+ "strop-trace-io",
  "strop-view",
 ]
 
@@ -1837,10 +1846,20 @@ dependencies = [
 name = "strop-trace"
 version = "0.81.0"
 dependencies = [
- "parking_lot",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "strop-trace-io"
+version = "0.81.0"
+dependencies = [
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "strop-trace",
  "tempfile",
  "thiserror",
 ]

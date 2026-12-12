@@ -524,7 +524,7 @@ impl super::Editor {
         if !matches!(closed, Closed::Joined) {
             self.collection_commit_sources(document);
         }
-        strop_trace::record_with(strop_trace::EventKind::History, || {
+        strop_trace_io::record_with(strop_trace::EventKind::History, || {
             serde_json::json!({
                 "operation":"commit","buffer":self.doc(document).buf().trace_id(),"document":document,
                 "revision":self.doc(document).buf().revision(),"history_nodes":self.doc(document).buf().history().depth(),

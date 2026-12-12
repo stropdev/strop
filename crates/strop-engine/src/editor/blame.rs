@@ -105,7 +105,7 @@ impl Editor {
             );
             return;
         };
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_gutter",
                 "repository":if repo.is_remote() { "remote" } else { "local" },
@@ -225,7 +225,7 @@ impl Editor {
             return;
         };
         self.card_request = Some(ticket.clone());
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
                 "repository":"local",
@@ -278,7 +278,7 @@ impl Editor {
             return;
         };
         self.card_request = Some(ticket.clone());
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"blame_line",
                 "repository":"remote",

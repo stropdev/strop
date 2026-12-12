@@ -2,8 +2,7 @@ use std::io;
 
 use super::*;
 
-/// `start` is process-global; tests that open a session serialize on this.
-static SESSION: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+use crate::TRACE_TURN as SESSION;
 
 #[path = "bounds_tests.rs"]
 mod bounds;
@@ -428,7 +427,9 @@ fn replay_nodes_require_complete_full_content_capture() {
     // Metadata capture: forensic nodes were never recorded.
     let meta = directory.path().join("meta.jsonl");
     let session = start(&meta, TraceOptions::default()).unwrap();
-    replay::Tape::live().finish().unwrap();
+    replay::Tape::with_sink(crate::global_sink())
+        .finish()
+        .unwrap();
     session.finish().unwrap();
     let error =
         export::replay_nodes(io::BufReader::new(std::fs::File::open(&meta).unwrap())).unwrap_err();
@@ -448,7 +449,7 @@ fn replay_nodes_require_complete_full_content_capture() {
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let mut tick = replay::Tick::default();
     tick.monotonic_ms += 1;
@@ -505,7 +506,7 @@ fn oversize_forensic_value_chunks_and_replays_completely() {
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let huge = "xyzzy".repeat(100_000); // 500_000 bytes, well over the record cap
     tape.check(&serde_json::json!({"completion": huge}))
@@ -701,7 +702,7 @@ fn tape_divergences_are_sticky_and_never_reach_native() {
 fn live_tape_without_capture_runs_native_and_records_nothing() {
     let _session = SESSION.lock();
     assert!(!capture_content());
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"n":1})).unwrap();
     assert!(tape
         .request("shell.display", &serde_json::json!({"ticket":1}))
@@ -990,7 +991,7 @@ mod tape_divergence {
             },
         )
         .unwrap();
-        let tape = Tape::live();
+        let tape = Tape::with_sink(crate::global_sink());
         tape.omit_content("scope").unwrap();
         tape.omit_content("scope").unwrap();
         assert!(tape.content_omitted());

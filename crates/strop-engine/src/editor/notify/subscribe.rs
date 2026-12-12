@@ -163,7 +163,7 @@ impl Editor {
             .spawn(move || {
                 let root =
                     std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
-                let owned_trace = strop_trace::active_path().and_then(|path| {
+                let owned_trace = strop_trace_io::active_path().and_then(|path| {
                     path.strip_prefix(&root)
                         .ok()
                         .map(|relative| strop_workspace::addr::uri::path_bytes(relative).to_vec())

@@ -72,7 +72,7 @@ impl Editor {
             return;
         };
         self.git_discovery = Load::Running(ticket.clone());
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"local","from":from.to_string_lossy(),
             })
@@ -121,7 +121,7 @@ impl Editor {
             return;
         };
         self.git_discovery = Load::Running(ticket.clone());
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"discover","target":"remote",
                 "endpoint":endpoint.to_string(),"from":from_dir.to_string_lossy(),
