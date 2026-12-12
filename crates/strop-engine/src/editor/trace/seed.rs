@@ -66,7 +66,9 @@ use crate::editor::{Document, Editor, Pane};
 // shifts (#499).
 // Version 35: the git gutter worker starts under a `git.gutter.start` ticket on the first hunk
 // refresh, so every id a tape records after it shifts (#499).
-const SEMANTIC_VERSION: u32 = 35;
+// Version 36: a spawned language server holds an `lsp.initialize` ticket until it is ready, fails or
+// is retired, so every id a tape records after the first server attach shifts (#499).
+const SEMANTIC_VERSION: u32 = 36;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
