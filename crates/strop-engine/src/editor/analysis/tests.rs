@@ -474,3 +474,27 @@ fn a_seeded_walk_of_view_moves_never_strands_the_window_the_view_is_on() {
         );
     }
 }
+
+/// The actor starts as a launched job whose ticket ends with the start, and its stop holds a
+/// ticket of its own until the actor says it has stopped (#499).
+#[test]
+fn a_stopping_analysis_actor_holds_a_ticket_until_it_has_stopped() {
+    let mut e = Editor::new(Buffer::from_text("fn main() {}\n"));
+    e.start_analysis().expect("the actor starts");
+    assert!(!e.async_pending(), "a running actor is not pending work");
+    e.stop_analysis();
+    assert!(e.async_pending(), "the stop is pending until Stopped");
+    let delivery = e
+        .scheduler
+        .recv_matching(crate::editor::test_support::PATIENCE, |delivery| {
+            matches!(
+                delivery,
+                crate::effect::Delivery::Engine(crate::editor::events::EngineEvent::Analysis(
+                    AnalysisEvent::Stopped
+                ))
+            )
+        })
+        .expect("the actor reports it stopped");
+    e.handle_delivery(delivery);
+    assert!(!e.async_pending());
+}
