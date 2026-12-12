@@ -66,8 +66,8 @@ impl Dot {
 /// keeps its own count and extent, and a numbered put takes the next
 /// register, as Vim's do.
 pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
-    let insert = editor.dot.insert.clone();
-    let change = editor.dot.change.clone();
+    let insert = editor.repeat.dot.insert.clone();
+    let change = editor.repeat.dot.change.clone();
     if change.is_none() && insert.is_none() {
         return;
     }
@@ -77,7 +77,7 @@ pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
             let mut command = command.clone();
             if let Some(count) = count {
                 command.count = Some(count);
-                editor.dot.change = Some(Change::Command(command.clone()));
+                editor.repeat.dot.change = Some(Change::Command(command.clone()));
             }
             if editor.defer_resolution(
                 &command,

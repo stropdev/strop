@@ -103,9 +103,9 @@ fn visual_line_deletes_whole_lines() {
 fn noh_clears_search_highlight() {
     let mut e = Editor::new(Buffer::from_text("foo bar\n"));
     e.feed_text("/foo\r");
-    assert!(e.last_search.is_some());
+    assert!(e.repeat.last_search.is_some());
     e.feed_text(":noh\r");
-    assert!(e.last_search.is_none());
+    assert!(e.repeat.last_search.is_none());
 }
 
 #[test]
