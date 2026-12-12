@@ -10,7 +10,6 @@
 //! aliases.
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{self, CancelReason, Completion, FailureKind, Outcome, Ticket};
@@ -428,7 +427,7 @@ impl Editor {
                 "query":query.label(),
             })
         });
-        let sources = completion_host_sources();
+        let sources = HostSources::discover(self.io.host_env.home.as_deref());
         let history = self.remote_history();
         let client = self.remote_client();
         let local = self.filesystem.local().clone();
@@ -638,13 +637,6 @@ fn classify_remote_operand(typed: &str) -> Result<RemoteCompletionQuery, String>
         directory,
         segment,
     })
-}
-
-/// Standard local host-data locations for this process's home. Only
-/// path names are resolved here — reading happens on the worker.
-fn completion_host_sources() -> HostSources {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    HostSources::discover(home.as_deref())
 }
 
 /// The worker side of one completion request. Host completion reads

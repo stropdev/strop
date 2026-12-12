@@ -189,6 +189,9 @@ impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
 
 pub(crate) struct IoState {
     pub tx: IoTx,
+    /// The environment values the editor reads; the presentation installs them
+    /// (`Editor::set_host_env`).
+    pub host_env: crate::effect::HostEnv,
     pub open: HashMap<WorkerId, OpenKey>,
     navigation: Option<WorkerId>,
     /// Frozen unconfirmed document stores (0058 WK09): a document with an
@@ -208,6 +211,7 @@ impl IoState {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
             tx: IoTx(events),
+            host_env: crate::effect::HostEnv::default(),
             open: HashMap::new(),
             navigation: None,
             store_attempts: HashMap::new(),

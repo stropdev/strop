@@ -84,22 +84,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/ex/complete/paths/mod.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/ex/directory.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/git_memory/history.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
@@ -128,14 +112,6 @@
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
       "count": 3
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
     },
     {
       "id": "TAU-A001",
@@ -239,14 +215,6 @@
       "file": "crates/strop-engine/src/effect/watchdog.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/session.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
       "count": 2
     },
     {

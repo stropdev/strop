@@ -57,6 +57,7 @@ impl Editor {
             language,
             state_dir: self.state_dir.clone(),
             xdg: strop_lsp::languages::xdg_path(),
+            path: self.io.host_env.path.clone(),
             transport: self.lsp_state.attach.transport.clone(),
         };
         let cancelled = attach::AttachRecord {
