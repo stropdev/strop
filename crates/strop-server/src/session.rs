@@ -387,10 +387,53 @@ impl Session {
 
     /// [`Session::shutdown`] with its own limit on how long accepted work
     /// may take to settle.
-    pub(crate) fn shutdown_within(mut self, limit: Duration) -> io::Result<()> {
+    pub(crate) fn shutdown_within(self, limit: Duration) -> io::Result<()> {
+        self.shutdown_with(limit, false)
+    }
+
+    /// Shutdown with one fixed order for the two stop reports that race: the analysis
+    /// worker's `Stopped` is applied before the completion worker's wake, whichever
+    /// arrived first, so a recording of the shutdown is reproducible (#863).
+    pub(crate) fn shutdown_in_order(self, limit: Duration) -> io::Result<()> {
+        self.shutdown_with(limit, true)
+    }
+
+    fn shutdown_with(mut self, limit: Duration, ordered: bool) -> io::Result<()> {
         self.editor.begin_shutdown()?;
         let deadline = Instant::now() + limit;
-        while self.editor.async_pending() {
+        let mut held = Vec::new();
+        while self.editor.async_pending() || !held.is_empty() {
+            if ordered {
+                if !self.editor.analysis_stopping() {
+                    // the analysis report is in: what waited behind it goes now
+                    for event in held.drain(..) {
+                        Delivery::Recorded.apply(&mut self.editor, event)?;
+                    }
+                }
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "editor jobs did not settle",
+                    ));
+                }
+                match self.app.recv_timeout(remaining.min(QUIESCENCE_POLL)) {
+                    Ok(event @ Event::Completion(Completion::CompletionWake))
+                        if self.editor.analysis_stopping() =>
+                    {
+                        held.push(event);
+                    }
+                    Ok(event) => {
+                        Delivery::Recorded.apply(&mut self.editor, event)?;
+                    }
+                    Err(RecvTimeoutError::Timeout) if !self.editor.analysis_stopping() => {
+                        self.completion_wake()?;
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(error) => return Err(io::Error::other(error)),
+                }
+                continue;
+            }
             self.settle_step(deadline, Instant::now())?;
         }
         self.editor.tape().finish()?;

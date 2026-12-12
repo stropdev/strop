@@ -123,6 +123,22 @@ impl Editor {
 
     /// Drivers include a retirement wake while this is true. A stopped record
     /// can precede the final native thread epilogue; no input path joins it.
+    /// The completion worker was woken and has not finished acting on it: it may still
+    /// drop a source, free a snapshot and wake the editor about either. A script driver
+    /// waits for this to clear before it issues its next step, so those wakes land in a
+    /// fixed place in the recording (#863).
+    pub fn completion_worker_busy(&self) -> bool {
+        self.completion
+            .worker
+            .native()
+            .is_some_and(|worker| worker.is_busy())
+    }
+
+    /// The analysis worker was told to stop and has not yet reported it.
+    pub fn analysis_stopping(&self) -> bool {
+        self.analysis.stopping()
+    }
+
     pub fn completion_retiring(&self) -> bool {
         matches!(self.completion.worker, WorkerLifecycle::Stopping { .. })
     }

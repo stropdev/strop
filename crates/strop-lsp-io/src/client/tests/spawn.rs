@@ -65,6 +65,7 @@ fn initialize_carries_workspace_folders_and_config_answers_pulls() {
         strop_trace::TraceOptions {
             content: strop_trace::ContentPolicy::Full,
             limits: strop_trace::Limits::default(),
+            clock: strop_trace::Clock::Wall,
         },
     )
     .unwrap();

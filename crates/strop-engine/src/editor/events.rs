@@ -283,6 +283,14 @@ impl Editor {
             || self.ranking_open()
             || !self.picker_ranking.retiring.is_empty()
     }
+
+    /// Never start the filesystem watch: its records (the settlement, the reconcile boundary,
+    /// hints) arrive on wall-clock time, so a recording that must be reproducible, a headless
+    /// script, runs without it (#863). A running watch is not stopped.
+    pub fn disable_notifications(&mut self) {
+        self.notify.disable();
+    }
+
     /// Whether anything is outstanding: an open ticket (every family that
     /// has moved onto the scheduler: io, directory, filesystem, recovery,
     /// clipboard, git, shell, remote completion, language-server requests and

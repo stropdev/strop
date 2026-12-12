@@ -172,6 +172,11 @@ impl NotifyQueue {
     }
 
     /// Drain everything recorded so far plus the rescan latch.
+    #[cfg(test)]
+    pub(crate) fn owned_trace(&self) -> Option<(Subscription, Vec<u8>)> {
+        self.state.lock().owned_trace.clone()
+    }
+
     pub(crate) fn drain(&self) -> (Vec<Record>, bool) {
         let mut state = self.state.lock();
         let mut records = Vec::with_capacity(state.settlements.len() + state.records.len());

@@ -179,10 +179,15 @@ impl CompletionMailbox {
                 deliveries.push(slot.retained.delivery.clone());
             }
         }
+        let capacity_changed = std::mem::take(&mut state.capacity_changed);
+        let stopped = state.stopped.take();
         CompletionDrain {
             deliveries,
-            capacity_changed: std::mem::take(&mut state.capacity_changed),
-            stopped: state.stopped.take(),
+            // A stopped worker has no admission left to retry, and whether the hint landed
+            // before the stop is the worker's timing (#863): the drain that reports the
+            // stop reports no capacity change.
+            capacity_changed: capacity_changed && stopped.is_none(),
+            stopped,
             usage: PublicationUsage {
                 retained_deliveries: state.retired.len()
                     + state.slots.iter().flatten().count()

@@ -221,7 +221,7 @@ pub(crate) fn observe_frame_facts(
         record(
             EventKind::Render,
             &json!({
-                "duration_us":started.elapsed().as_micros(),"columns":area.width,"rows":area.height,
+                "duration_us":strop_trace_io::elapsed_micros(started),"columns":area.width,"rows":area.height,
                 "cursor":cursor.map(|(column,row)|json!({"column":column,"row":row})),
                 "cell_hash":cell_hash,"active_pane":editor.active_pane(),
             }),

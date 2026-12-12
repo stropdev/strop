@@ -116,6 +116,42 @@ fn bless_the_golden_tapes() {
     }
 }
 
+/// #863: recording a script is deterministic. The headless recording has no wall time (a
+/// logical clock), the session's own trace file is never watched into the tape, and the startup
+/// jobs settle in one order, so two recordings of one script are byte for byte the same, and so
+/// is what they replay to.
+#[test]
+fn recording_a_script_twice_gives_the_same_tape_and_state() {
+    let work = work_directory();
+    for name in names("script") {
+        let (first_tape, first_state) = record(&work, &name);
+        let (second_tape, second_state) = record(&work, &name);
+        assert_same(&name, "jsonl", &first_tape, &second_tape);
+        assert_same(&name, "out", &first_state, &second_state);
+    }
+}
+
+/// Panic naming the first line two recordings disagree on, not the whole tape.
+fn assert_same(name: &str, kind: &str, first: &str, second: &str) {
+    if first == second {
+        return;
+    }
+    let (mut left, mut right) = (first.lines(), second.lines());
+    for number in 1.. {
+        let (a, b) = (left.next(), right.next());
+        if a != b {
+            panic!(
+                "{name}.{kind} differs between two recordings at line {number}:\n  first:  {}\n  second: {}",
+                a.unwrap_or("<end>"),
+                b.unwrap_or("<end>")
+            );
+        }
+        if a.is_none() {
+            break;
+        }
+    }
+}
+
 #[test]
 fn every_script_has_a_golden_tape_and_nothing_is_left_over() {
     let scripts = names("script");

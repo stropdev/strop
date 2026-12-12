@@ -120,6 +120,10 @@ impl AnalysisState {
     }
 }
 impl AnalysisState {
+    /// The worker was told to stop and has not yet said it did.
+    pub(crate) fn stopping(&self) -> bool {
+        self.stopping
+    }
     pub(crate) fn pending(&self) -> bool {
         !self.pending.is_empty()
             || !self.pair.pending_empty()
