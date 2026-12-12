@@ -160,6 +160,9 @@ pub(crate) struct AttachState {
     pub warm_attempts: std::collections::HashSet<AttachKey>,
     /// Live transports published by discovery workers, keyed by server.
     pub transport: Arc<Mutex<HashMap<ServerId, LiveTransport>>>,
+    /// Servers spawned but not yet ready: server -> the `lsp.initialize`
+    /// ticket held until the server reports ready, fails or is retired.
+    pub initializing: HashMap<ServerId, WorkerId>,
     tx: AttachTx,
 }
 
@@ -191,6 +194,7 @@ impl AttachState {
             warm_queue: std::collections::VecDeque::new(),
             transport: Arc::new(Mutex::new(HashMap::new())),
             warm_attempts: std::collections::HashSet::new(),
+            initializing: HashMap::new(),
             tx: AttachTx(events),
         }
     }
@@ -370,18 +374,7 @@ fn discover_local(
                 }
                 return refused(AttachDecision::Reused(server), name, root);
             }
-            match pin.command(&spec, &root) {
-                Ok(command) => (command, Some(check)),
-                Err(error) => {
-                    return refused(
-                        AttachDecision::SpawnFailed {
-                            reason: error.to_string(),
-                        },
-                        name,
-                        root,
-                    )
-                }
-            }
+            (pin.command(&spec), Some(check))
         }
         _ => (spec.local_command(&root), None),
     };

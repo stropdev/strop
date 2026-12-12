@@ -206,6 +206,10 @@ impl Editor {
     /// Remove one server's placements, bindings and connection with a
     /// graceful shutdown that never blocks the input thread.
     fn lsp_retire_server(&mut self, server: ServerId, reason: &str) {
+        self.lsp_initialized(
+            server,
+            &strop_core::worker::Outcome::Cancelled(strop_core::worker::CancelReason::OwnerClosed),
+        );
         self.analysis.symbols.server_gone(server);
         self.lsp_state.attach.members.servers.remove(&server);
         self.lsp_state

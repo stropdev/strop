@@ -154,8 +154,6 @@ pub struct Editor {
     /// [`Editor::document`]/[`Editor::has_documents`] and admit new
     /// documents through [`Editor::admit_document`].
     pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
-    pub(crate) trace_documents:
-        HashMap<strop_core::id::DocumentId, strop_core::diagnostics::BufferTraceId>,
     pub(crate) remote: remote::RemoteState,
     pub(crate) directories: directory::DirectoryState,
     pub(crate) filesystem: filesystem::FsState,
@@ -245,7 +243,6 @@ pub struct Editor {
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
     /// Worker-ticket admission counters (AR01 evidence).
-    pub(crate) admissions: prepare::AdmissionProbe,
     clipboard: registers::ClipboardReads,
     /// LSP server pool (0014 wave 2): one client per (workspace root,
     /// server) — a rust file and a python file in one session get their
@@ -260,8 +257,6 @@ pub struct Editor {
     /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
     /// in drain_shell — never a subprocess on the input path (0001 §3).
     pub(crate) shell_tx: shell::ShellTx,
-    pub(crate) shell_focus: Option<strop_core::worker::WorkerId>,
-    pub(crate) shell_requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
     /// Splits: the current tab page's panes, in reading order.
     /// Frontends read through [`Editor::panes`]/[`Editor::active_pane`]/
     /// [`Editor::layout`] and act through admitted actions (0056 AR02).
@@ -302,6 +297,10 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn new(buf: Buffer) -> Self {
         Self::new_in(buf, PathBuf::from("/workspace"))
+    }
+
+    pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
+        self.git_work.clock.set(clock);
     }
 
     /// Install the environment values the editor reads.
@@ -348,7 +347,6 @@ impl Editor {
         };
         Self {
             docs,
-            trace_documents: HashMap::new(),
             io: io::IoState::new(engine_sender.clone()),
             remote: remote_state,
             directories: directory::DirectoryState::default(),
@@ -375,8 +373,6 @@ impl Editor {
             card_request: None,
             dive_requests: HashMap::new(),
             git_work: git_work::GitWork::default(),
-            shell_requests: HashMap::new(),
-            shell_focus: None,
             mru: vec![current],
             changes: changes::ChangeState::default(),
             review: changes::review::ReviewState::new(engine_sender.clone()),
@@ -409,7 +405,6 @@ impl Editor {
             cwd,
             blame_gutters: HashMap::new(),
             generation: 0,
-            admissions: prepare::AdmissionProbe::default(),
             shell_tx: shell::ShellTx::new(engine_sender.clone()),
             git: None,
             blame_card: None,

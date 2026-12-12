@@ -66,10 +66,9 @@ impl Drop for NotifyState {
 }
 
 impl NotifyState {
-    /// Finite notify work in flight (guarded reloads). The subscription
-    /// settles onto the notify queue, not the io channel, so it never
-    /// parks an io drain.
-    pub(crate) fn pending(&self) -> bool {
+    /// A guarded reload is in flight: its result arrives on the io channel.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn reloading_any(&self) -> bool {
         !self.reloads.is_empty()
     }
 

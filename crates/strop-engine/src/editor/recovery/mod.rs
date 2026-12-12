@@ -309,7 +309,7 @@ impl Editor {
             .collect();
         let publication = Publication::Capture {
             cohort: self.recovery.cohort,
-            captured_ms: store::now_ms(),
+            captured_ms: self.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         };
@@ -404,7 +404,7 @@ impl Editor {
         self.recovery.captured = captured;
         Publication::Capture {
             cohort,
-            captured_ms: store::now_ms(),
+            captured_ms: self.tape.now().unix_ms(),
             workspace: self.recovery_workspace(),
             records,
         }

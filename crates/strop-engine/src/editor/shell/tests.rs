@@ -37,7 +37,7 @@ fn register_display(e: &mut Editor) -> Ticket<ShellKey> {
             focus: request,
         },
     };
-    e.shell_requests.insert(
+    e.terminals.shell_requests.insert(
         request,
         ShellIntent {
             ticket: ticket.clone(),
@@ -67,7 +67,7 @@ fn register_pipe(e: &mut Editor, start: usize, end: usize) -> Ticket<ShellKey> {
             end,
         },
     };
-    e.shell_requests.insert(
+    e.terminals.shell_requests.insert(
         request,
         ShellIntent {
             ticket: ticket.clone(),
@@ -133,7 +133,7 @@ fn display_reorder_cannot_steal_focus_and_duplicates_die() {
     let mut e = editor_with("source\n");
     let a = register_display(&mut e);
     let b = register_display(&mut e);
-    e.shell_focus = Some(b.request);
+    e.terminals.shell_focus = Some(b.request);
     deliver(&mut e, b.clone(), success("B\n"));
     assert!(e.buf().text().to_string().lines().any(|line| line == "B"));
     assert!(e.buf().readonly);
@@ -151,14 +151,14 @@ fn display_reorder_cannot_steal_focus_and_duplicates_die() {
     assert!(!sh_outputs(&e)
         .iter()
         .any(|text| text.lines().any(|line| line == "dup")));
-    assert!(e.shell_requests.is_empty());
+    assert!(e.terminals.shell_requests.is_empty());
 }
 
 #[test]
 fn display_failure_keeps_partial_output_and_explains_itself() {
     let mut e = editor_with("source\n");
     let a = register_display(&mut e);
-    e.shell_focus = Some(a.request);
+    e.terminals.shell_focus = Some(a.request);
     deliver(
         &mut e,
         a,
@@ -183,11 +183,11 @@ fn display_failure_keeps_partial_output_and_explains_itself() {
 fn display_cancellation_publishes_nothing() {
     let mut e = editor_with("source\n");
     let a = register_display(&mut e);
-    e.shell_focus = Some(a.request);
+    e.terminals.shell_focus = Some(a.request);
     deliver(&mut e, a, Outcome::Cancelled(CancelReason::Dismissed));
     assert!(sh_outputs(&e).is_empty());
-    assert!(e.shell_requests.is_empty());
-    assert_eq!(e.shell_focus, None);
+    assert!(e.terminals.shell_requests.is_empty());
+    assert_eq!(e.terminals.shell_focus, None);
 }
 
 #[test]
@@ -227,7 +227,10 @@ fn pipe_failure_never_mutates_and_reports_stderr() {
     );
     assert_eq!(e.buf().text().to_string(), "keep me\n");
     assert_eq!(e.message, "pipe failed: boom");
-    assert!(e.shell_requests.is_empty(), "failed request is consumed");
+    assert!(
+        e.terminals.shell_requests.is_empty(),
+        "failed request is consumed"
+    );
 }
 
 #[test]
@@ -274,7 +277,7 @@ fn pipe_range_mismatch_rejects_at_same_revision() {
         },
     };
     // registry says the captured original was different bytes
-    e.shell_requests.insert(
+    e.terminals.shell_requests.insert(
         request,
         ShellIntent {
             ticket: ticket.clone(),
@@ -341,7 +344,7 @@ fn closed_document_invalidation_kills_pipe_owner() {
     e.switch_to(main);
     e.shell_document_closed(other);
     assert!(
-        e.shell_requests.is_empty(),
+        e.terminals.shell_requests.is_empty(),
         "owner invalidated synchronously"
     );
     // a late success for the dead owner is rejected by the registry
@@ -377,7 +380,12 @@ fn failed_exit_never_touches_source() {
 fn a_finished_shell_job_leaves_nothing_in_the_ticket_table() {
     let mut e = editor_with("x\n");
     e.shell_run("true");
-    let request = *e.shell_requests.keys().next().expect("a job was admitted");
+    let request = *e
+        .terminals
+        .shell_requests
+        .keys()
+        .next()
+        .expect("a job was admitted");
     assert!(e.scheduler.table.is_open(request));
     let result = next_shell_result(&mut e);
     e.handle_shell_result(result);
@@ -418,6 +426,7 @@ fn multibyte_offsets_clamp_to_char_boundaries() {
                                      // raw 1..3 straddles é's tail: registration clamps to 0..3
     e.pipe_run(1, 3, "tr x Z");
     let captured = e
+        .terminals
         .shell_requests
         .values()
         .next()
@@ -455,13 +464,13 @@ fn big_cat_pipe_does_not_deadlock() {
 fn cancellation_settles_promptly_then_next_command_progresses() {
     let mut e = editor_with("x\n");
     e.shell_run("sleep 10");
-    let request = *e.shell_requests.keys().next().unwrap();
+    let request = *e.terminals.shell_requests.keys().next().unwrap();
     let handle = e.scheduler.handles.remove(&request).unwrap();
     handle.cancel(CancelReason::Dismissed);
     let result = next_shell_result(&mut e); // settle is synchronous — no wait needed
     e.handle_shell_result(result);
     assert!(sh_outputs(&e).is_empty());
-    assert!(e.shell_requests.is_empty());
+    assert!(e.terminals.shell_requests.is_empty());
     // the killed job leaves the path clear for the next command
     e.shell_run("echo ok");
     let result = next_shell_result(&mut e);
@@ -542,5 +551,5 @@ fn read_command_without_a_bang_or_command_explains_itself() {
     assert!(e.message.contains(":r !cmd"), "{}", e.message);
     e.feed_text(":r !\r");
     assert!(e.message.contains("needs a command"), "{}", e.message);
-    assert!(e.shell_requests.is_empty());
+    assert!(e.terminals.shell_requests.is_empty());
 }
