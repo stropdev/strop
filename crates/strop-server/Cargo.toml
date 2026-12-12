@@ -32,6 +32,7 @@ strop-engine = { path = "../strop-engine", default-features = false, features = 
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
 strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
 strop-terminal = { path = "../strop-terminal" }
+tempfile = "3"
 
 # Tier and layer checked by `cargo tauten check`.
 [package.metadata.tauten]
