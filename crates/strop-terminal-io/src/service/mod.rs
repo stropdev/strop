@@ -238,6 +238,17 @@ impl Service {
             || self.mailbox.pending()
             || self.budget.theme.load(Ordering::Acquire) != 0
     }
+    /// What the session owes the frontend once started: queued input, an update not yet taken, a
+    /// theme not yet applied. Starting and closing are the caller's tickets, not part of it.
+    pub fn owed(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        let budget = self.budget.clone();
+        let mailbox = self.mailbox.clone();
+        Arc::new(move || {
+            budget.count.load(Ordering::Acquire) != 0
+                || mailbox.pending()
+                || budget.theme.load(Ordering::Acquire) != 0
+        })
+    }
     /// Consume only after the corresponding notification; a contended slot
     /// requeues that notification so the frontend never waits on publication.
     pub fn take_update(&self) -> Option<Update> {
@@ -300,6 +311,9 @@ impl Session for Service {
     }
     fn pending(&self) -> bool {
         Service::pending(self)
+    }
+    fn owed(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        Service::owed(self)
     }
     fn take_update(&self) -> Option<Update> {
         Service::take_update(self)

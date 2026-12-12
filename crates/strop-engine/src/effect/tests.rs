@@ -176,7 +176,7 @@ fn finish_cancels_reads_and_leaves_writes() {
     assert!(!f.table.pending());
 }
 
-/// SCHED-6: "pending" is "the table is not empty", and nothing else.
+/// SCHED-6: "pending" is "an open ticket is owed": any ticket but a service's.
 #[test]
 fn pending_is_a_non_empty_table() {
     let mut f = Fixture::new();
@@ -189,6 +189,34 @@ fn pending_is_a_non_empty_table() {
     assert!(f.table.pending());
     f.table.end(b.id, &success(), |_| true);
     assert!(!f.table.pending());
+}
+
+/// SCHED-6: a service's ticket stays open for the service's life and is pending only while the
+/// service owes the reducer something; it ends exactly once like any other.
+#[test]
+fn a_service_ticket_is_pending_only_while_it_is_owed() {
+    let mut f = Fixture::new();
+    let owed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let probe = owed.clone();
+    let service = f
+        .table
+        .issue(&mut f.ids, Scope::Session, Class::Read)
+        .unwrap();
+    f.table.mark_service(
+        service.id,
+        std::sync::Arc::new(move || probe.load(std::sync::atomic::Ordering::Acquire)),
+    );
+    assert!(f.table.is_open(service.id));
+    assert!(!f.table.pending(), "a running service is not pending");
+    owed.store(true, std::sync::atomic::Ordering::Release);
+    assert!(f.table.pending(), "an update it owes is");
+    let job = f.issue(Scope::Session, Class::Read);
+    owed.store(false, std::sync::atomic::Ordering::Release);
+    assert!(f.table.pending(), "a job beside the service still is");
+    f.table.end(job.id, &success(), |_| true);
+    assert!(!f.table.pending());
+    f.table.end(service.id, &success(), |_| true);
+    assert!(f.table.is_empty());
 }
 
 /// Ticket numbers come from one counter and are never reused.

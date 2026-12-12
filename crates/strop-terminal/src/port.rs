@@ -53,6 +53,9 @@ pub trait Session: Send {
     fn set_theme(&self, theme: ThemeId) -> Result<(), Error>;
     fn stop(&mut self);
     fn pending(&self) -> bool;
+    /// What the session owes the frontend beyond its start and stop: queued input, an update
+    /// not yet taken, a theme not yet applied. Read live from the session's own counters.
+    fn owed(&self) -> Arc<dyn Fn() -> bool + Send + Sync>;
     fn take_update(&self) -> Option<Update>;
 }
 

@@ -274,7 +274,6 @@ impl Editor {
     pub fn async_pending(&self) -> bool {
         self.scheduler.table.pending()
             || self.remote_work_pending()
-            || self.terminals.pending()
             || !self.analysis.resolution.queue.is_empty()
     }
 
