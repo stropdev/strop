@@ -276,10 +276,6 @@ impl Editor {
             || self.remote_work_pending()
             || self.notify.pending()
             || self.terminals.pending()
-            || self
-                .picker
-                .as_ref()
-                .is_some_and(|glue| glue.picker.streaming)
             || self.completion.pending()
             || !self.analysis.resolution.queue.is_empty()
             || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))

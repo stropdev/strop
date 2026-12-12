@@ -361,8 +361,6 @@ impl CompletionState {
     pub(crate) fn pending(&self) -> bool {
         self.session.as_ref().is_some_and(|session| {
             session.words.pending()
-                || session.language.pending()
-                || session.resolve.request().is_some()
                 || !matches!(session.acceptance, Acceptance::Idle)
                 || session.documentation_pending()
         })
