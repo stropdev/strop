@@ -336,7 +336,7 @@ pub(crate) fn run_ex_in_batch(editor: &mut Editor, command: &str) {
 /// Whether `Ctrl-C` stops the running compound command before its next
 /// line (vim's `got_int`); it says so.
 fn interrupted(editor: &mut Editor) -> bool {
-    match editor.cmdline.ex.interrupt.raised(&editor.tape) {
+    match editor.cmdline.ex.interrupt.raised(&*editor.tape) {
         Ok(false) => false,
         Ok(true) => {
             editor.message = "Interrupted".into();

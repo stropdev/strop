@@ -28,8 +28,8 @@ impl Interrupt {
 
     /// Whether a `Ctrl-C` is waiting behind the running command. The
     /// answer is recorded, so a replay stops where the live run did.
-    pub(crate) fn raised(&self, tape: &strop_trace::replay::Tape) -> std::io::Result<bool> {
-        tape.call("input.interrupt", &(), || self.0.load(Ordering::Acquire))
+    pub(crate) fn raised(&self, calls: &dyn crate::effect::Calls) -> std::io::Result<bool> {
+        calls.call("input.interrupt", &(), || self.0.load(Ordering::Acquire))
     }
 }
 
