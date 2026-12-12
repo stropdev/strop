@@ -143,17 +143,20 @@ fn a_failed_analysis_is_remembered_not_requested_every_frame() {
         Outcome::failed(strop_core::worker::FailureKind::Io, "boom".to_string()),
     );
     e.wait_analysis(); // the real worker's answer for the same ticket is dropped
-    let admitted = e.admissions.analysis;
+    let admitted = e.scheduler.admitted.analysis;
     for _ in 0..3 {
         let _ = e.document_analysis(doc, 0, len, 0, 80);
     }
-    assert_eq!(e.admissions.analysis, admitted, "no re-request per frame");
+    assert_eq!(
+        e.scheduler.admitted.analysis, admitted,
+        "no re-request per frame"
+    );
     assert!(!e.analysis.pending.contains_key(&target));
     assert!(!e.window_analysis_pending_for(doc, 0, len, 0, 80));
     // a new key (an edit) asks again
     e.feed_text("i <esc>");
     let _ = e.document_analysis(doc, 0, e.buf().len_bytes(), 0, 80);
-    assert_eq!(e.admissions.analysis, admitted + 1);
+    assert_eq!(e.scheduler.admitted.analysis, admitted + 1);
 }
 
 /// 0111 decision 7: an extensionless file's shebang is read when the
@@ -220,9 +223,9 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
     let target = AnalysisTarget::Document(doc);
     let _ = e.document_analysis(doc, 0, len, 0, 80);
     // The view moved to another window of the same revision: no second request while one is out.
-    let admitted = e.admissions.analysis;
+    let admitted = e.scheduler.admitted.analysis;
     let _ = e.document_analysis(doc, 0, len, 0, 100);
-    assert_eq!(e.admissions.analysis, admitted);
+    assert_eq!(e.scheduler.admitted.analysis, admitted);
     // A preparation that believed it had admitted everything.
     e.view.frame_stamp = Some(1);
     complete_pending(&mut e, &target, Outcome::Success(FrameAnalysis::default()));
@@ -231,7 +234,11 @@ fn a_result_for_an_older_window_has_the_next_preparation_ask_for_the_current_one
         "the next preparation admits the window the view is on"
     );
     let _ = e.document_analysis(doc, 0, len, 0, 100);
-    assert_eq!(e.admissions.analysis, admitted + 1, "and asks for it");
+    assert_eq!(
+        e.scheduler.admitted.analysis,
+        admitted + 1,
+        "and asks for it"
+    );
 }
 
 /// What the analysis families asked the tape before their events rode the

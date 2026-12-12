@@ -3,14 +3,14 @@
 use super::{ServerId, ServerSpec, WorkerId};
 use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::fs::File;
 use std::io;
-use std::os::unix::{ffi::OsStrExt, fs::MetadataExt, process::CommandExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
 use strop_core::{id::DocumentId, worker::CancelToken};
+use strop_core_io::process::{PinnedDirectory, ProcessRequest};
 use strop_lsp::languages::Languages;
 use strop_picker::io::PickerIo;
 use strop_picker::Project;
@@ -82,10 +82,8 @@ pub(super) struct Resolved {
 }
 pub(super) struct Pin {
     pub project: PathBuf,
-    cwd: File,
     identity: (u64, u64),
-    target: File,
-    target_path: CString,
+    pinned: PinnedDirectory,
 }
 impl Request {
     fn observe(&self, workspace: &Path, cancelled: &dyn Fn() -> bool) -> Option<Project> {
@@ -168,10 +166,8 @@ impl Request {
         let meta = cwd.metadata()?;
         let pin = Pin {
             project: owner.root,
-            cwd,
             identity: (meta.dev(), meta.ino()),
-            target,
-            target_path: CString::new(self.target.as_os_str().as_bytes())?,
+            pinned: PinnedDirectory::new(&root, cwd, &self.target, target)?,
         };
         pin.check(&root)?;
         Ok(Some(Resolved {
@@ -233,49 +229,25 @@ impl Request {
 
 impl Pin {
     pub(super) fn probe_root(&self) -> PathBuf {
-        use std::os::fd::AsRawFd;
-        format!("/proc/self/fd/{}", self.cwd.as_raw_fd()).into()
+        self.pinned.probe_root()
     }
     fn check(&self, root: &Path) -> io::Result<()> {
         let native = open_directory(root)?.metadata()?;
         if (native.dev(), native.ino()) != self.identity {
             return Err(denied("project directory was replaced"));
         }
-        same_file(&self.target_path, &self.target)
+        self.pinned.target_unchanged()
     }
-    pub(super) fn command(self, spec: &ServerSpec<'_>, root: &Path) -> io::Result<Command> {
-        let root = CString::new(root.as_os_str().as_bytes())?;
-        let mut command = Command::new(spec.command);
-        command.args(spec.args);
-        // SAFETY: only raw filesystem syscalls and atomics after fork. All
-        // C strings and file handles are prepared before entering the child.
-        // fchdir uses the retained fd even if the logical path changes after
-        // the comparison: exec never traverses a substituted cwd symlink.
-        unsafe {
-            command.pre_exec(move || {
-                same_file(&root, &self.cwd)?;
-                same_file(&self.target_path, &self.target)?;
-                rustix::process::fchdir(&self.cwd)?;
-                Ok(())
-            });
+    /// The server's launch, as data: the pinned directory and the spec's program and arguments.
+    pub(super) fn command(self, spec: &ServerSpec<'_>) -> Command {
+        ProcessRequest {
+            program: spec.command.into(),
+            args: spec.args.iter().map(Into::into).collect(),
+            cwd: None,
+            pin: Some(self.pinned),
+            input: None,
         }
-        Ok(command)
-    }
-}
-fn same_file(path: &CString, expected: &File) -> io::Result<()> {
-    let fd = openat2(
-        CWD,
-        path.as_c_str(),
-        OFlags::PATH | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::NO_SYMLINKS,
-    )?;
-    let a = rustix::fs::fstat(fd)?;
-    let b = rustix::fs::fstat(expected)?;
-    if a.st_dev == b.st_dev && a.st_ino == b.st_ino {
-        Ok(())
-    } else {
-        Err(rustix::io::Errno::STALE.into())
+        .command()
     }
 }
 
@@ -392,7 +364,7 @@ mod tests {
             project_executable: false,
             install_hint: None,
         };
-        let mut command = resolved.pin.command(&spec, &resolved.root).unwrap();
+        let mut command = resolved.pin.command(&spec);
         let output = command.output().unwrap();
         assert!(output.status.success());
         assert_eq!(

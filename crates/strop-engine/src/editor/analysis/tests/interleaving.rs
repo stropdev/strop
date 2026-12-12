@@ -167,9 +167,12 @@ fn the_worker_seam_settles_under_interleavings() {
         let Some(value) = e.exact_entry(&key).map(|entry| entry.value.clone()) else {
             panic!("quiescent window undecided: {context}");
         };
-        let admitted = e.admissions.analysis;
+        let admitted = e.scheduler.admitted.analysis;
         let _ = e.document_analysis(doc, first, last, 0, WIDTH);
-        assert_eq!(e.admissions.analysis, admitted, "re-request: {context}");
+        assert_eq!(
+            e.scheduler.admitted.analysis, admitted,
+            "re-request: {context}"
+        );
         if let Some(frame) = value {
             let rope = e.buf().snapshot();
             let mut fresh = strop_syntax::Highlighter::for_language(

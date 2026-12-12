@@ -3,6 +3,7 @@
 #![deny(unreachable_pub)]
 
 mod buffer;
+pub mod clock;
 pub mod cohortguard;
 pub mod diagnostics;
 pub mod frontend_input;

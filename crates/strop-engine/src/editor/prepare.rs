@@ -43,21 +43,7 @@ pub struct ViewEpoch {
     pub geometry: ViewGeometry,
 }
 
-/// Worker-ticket admissions since startup (AR01 evidence): a repaint
-/// without an engine/view change moves none of these counters.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct AdmissionProbe {
-    /// Hunk diff jobs admitted by [`Editor::refresh_hunks`].
-    pub hunks: usize,
-    /// Viewport/preview analysis tickets (syntax, guides, search).
-    pub analysis: usize,
-    /// Picker preview bounded reads.
-    pub previews: usize,
-    /// Matching-delimiter scans.
-    pub pairs: usize,
-    /// Grammar-resolution jobs: work too large for the input path.
-    pub resolutions: usize,
-}
+pub use crate::effect::AdmissionProbe;
 impl Editor {
     /// The current view epoch: the last accepted preparation's generation
     /// and geometry.
@@ -76,7 +62,7 @@ impl Editor {
     /// Worker-ticket admissions since startup (AR01 evidence; the
     /// `strop-dev bench` budgets read it too).
     pub fn admission_probe(&self) -> AdmissionProbe {
-        self.admissions
+        self.scheduler.admitted
     }
 
     /// AR01: the admitted engine update that owns every preparation-side
