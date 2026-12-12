@@ -153,7 +153,7 @@ impl Line {
 
 /// The kind of a text line, named by the key that opens it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Sigil {
+pub(crate) enum Sigil {
     Ex,
     Search,
     SearchBackward,
@@ -217,7 +217,7 @@ impl Cmdline {
         self.active.as_ref()
     }
 
-    pub fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         self.active.is_some()
     }
 
@@ -227,12 +227,12 @@ impl Cmdline {
     }
 
     /// Caret byte offset into `text()`; 0 when no line is open.
-    pub fn cursor(&self) -> usize {
+    pub(crate) fn cursor(&self) -> usize {
         self.line().map_or(0, Line::cursor)
     }
 
     /// The open line's sigil (`: / ? |`); None when closed.
-    pub fn sigil(&self) -> Option<char> {
+    pub(crate) fn sigil(&self) -> Option<char> {
         self.line().map(Line::sigil)
     }
 

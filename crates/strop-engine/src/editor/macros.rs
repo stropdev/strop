@@ -18,7 +18,7 @@ pub(crate) struct Recording {
 impl Editor {
     /// The register a macro is being recorded into, from `q{reg}` until
     /// the closing `q`.
-    pub fn recording(&self) -> Option<char> {
+    pub(crate) fn recording(&self) -> Option<char> {
         self.recording.as_ref().map(|recording| recording.register)
     }
 

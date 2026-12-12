@@ -11,7 +11,7 @@ use strop_core::frontend_input::Key;
 
 /// Live browser state: which buffer is the browser, which buffer it
 /// describes, and the revision index per text row (after the header).
-pub struct UndoBrowser {
+pub(crate) struct UndoBrowser {
     pub browser: strop_core::id::DocumentId,
     pub origin: strop_core::id::DocumentId,
     /// revision index per browser line (line 0 is the header).

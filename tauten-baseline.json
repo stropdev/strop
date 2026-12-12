@@ -748,14 +748,6 @@
     {
       "id": "TAU-C001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/events.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/git_memory/gutter.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::Builder::spawn`",
@@ -767,7 +759,7 @@
       "file": "crates/strop-engine/src/editor/lsp/lifecycle/attach_outcomes.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::spawn`",
-      "count": 2
+      "count": 1
     },
     {
       "id": "TAU-C001",

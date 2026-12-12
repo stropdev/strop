@@ -107,7 +107,7 @@ impl HunkSet {
     /// Allocation identity for frame-preparation stamps: every published set
     /// is a fresh allocation (the previous set is dropped only after the
     /// swap), so equal identities mean the same published hunks.
-    pub fn identity(&self) -> usize {
+    pub(crate) fn identity(&self) -> usize {
         Arc::as_ptr(&self.0) as *const () as usize
     }
     /// Sparse changed-line iteration for the scrollbar overview
