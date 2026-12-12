@@ -316,7 +316,6 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
         root: std::path::PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: false,
     });
     assert!(e.async_pending(), "start/handshake counts as pending work");
@@ -330,13 +329,14 @@ fn shutdown_settles_owned_work_without_waiting_for_service_liveness() {
     assert!(e.take_shutdown_error().is_none());
 }
 
-/// 0057 VF19, the UiSessionModel storm finding: a forwarded job-channel
-/// event is a one-shot fact — a full semantic lane must backpressure the
-/// forwarder, never strand the event. Pre-fix, a storm-full lane refused
+/// 0057 VF19, the UiSessionModel storm finding: a job's result is a
+/// one-shot fact. A full semantic lane must backpressure the scheduler's
+/// delivery pump, never strand the event. Pre-fix, a storm-full lane refused
 /// the forwarded picker-ranking `Stopped`, the forwarder died and
 /// `picker_ranking.retiring` wedged shutdown past its jobs budget.
 #[test]
 fn forwarded_semantic_event_survives_a_full_lane() {
+    use strop_core::shutdown::ShutdownSender;
     let (tx, rx) = channel();
     for _ in 0..MAX_SEMANTIC_EVENTS {
         tx.send(Request::Quit).unwrap();
@@ -345,25 +345,21 @@ fn forwarded_semantic_event_survives_a_full_lane() {
         tx.send(Request::Quit).is_err(),
         "the semantic lane is full: admission is refused"
     );
-    let (job_tx, job_rx) = std::sync::mpsc::channel::<&'static str>();
-    let (picked_up_tx, picked_up) = std::sync::mpsc::channel();
-    forward(job_rx, tx.clone(), move |marker| {
-        picked_up_tx.send(()).ok();
-        Completion::Stdin(Some(marker.into()))
-    });
-    job_tx.send("marker").unwrap();
-    // Wait until the forwarder holds the marker and is about to deliver
-    // it into the still-full lane: armed, that attempt is the refusal
-    // that kills it. A parked (honest) forwarder is unobservable from
-    // here, so this is a deadline-bounded condition, never a sleep.
-    picked_up
-        .recv_timeout(crate::editor::test_support::PATIENCE)
-        .expect("the forwarder never picked the marker up");
+    let mut editor = Editor::new(strop_core::Buffer::from_text("x\n"));
+    editor.connect_events(tx.clone());
+    let marker = strop_lsp::LspEvent::Ready {
+        server: strop_lsp::ServerId::new(1),
+        name: "marker".into(),
+    };
+    assert!(editor
+        .scheduler
+        .engine_sender()
+        .deliver(crate::editor::events::EngineEvent::Lsp(marker)));
     let mut events = Vec::new();
     loop {
         match rx.recv_timeout(crate::editor::test_support::PATIENCE) {
             Ok(event) => {
-                let marker = matches!(&event, Event::Completion(Completion::Stdin(Some(text))) if text == "marker");
+                let marker = matches!(&event, Event::Completion(Completion::Lsp(strop_lsp::LspEvent::Ready { name, .. })) if name == "marker");
                 events.push(event);
                 if marker {
                     break;
@@ -372,7 +368,13 @@ fn forwarded_semantic_event_survives_a_full_lane() {
             Err(error) => panic!("the forwarded event was stranded: {error}"),
         }
     }
-    assert_eq!(events.len(), MAX_SEMANTIC_EVENTS + 1);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event, Event::Request(Request::Quit)))
+            .count(),
+        MAX_SEMANTIC_EVENTS
+    );
     assert!(
         events[..MAX_SEMANTIC_EVENTS]
             .iter()

@@ -3,13 +3,13 @@
 use async_lsp::lsp_types::Url;
 use async_lsp::ServerSocket;
 use std::path::Path;
-use std::sync::mpsc::Sender;
-use strop_lsp::protocol::{LspEvent, ServerId};
+use strop_lsp::protocol::ServerId;
 use strop_lsp::target::Workspace;
 use strop_lsp::ServerCaps;
 
 mod api;
 mod completion;
+mod events;
 mod frame_limits;
 mod outbound;
 mod process;
@@ -23,6 +23,7 @@ mod tests;
 mod trace_io;
 mod wire;
 
+pub use events::{EventSink, Events};
 pub use frame_limits::{
     structure_tokens, DECODE_BYTES_PER_TOKEN, MAX_DECODE_BYTES, MAX_DECODE_TOKENS,
 };
@@ -38,7 +39,7 @@ pub struct Client {
     sync: std::sync::Arc<parking_lot::Mutex<sync::SyncState>>,
     socket: ServerSocket,
     handle: tokio::runtime::Handle,
-    tx: Sender<LspEvent>,
+    tx: Events,
     /// Where this server runs and which filesystem its paths name:
     /// local disk or one remote endpoint (0036 RW8).
     workspace: Workspace,

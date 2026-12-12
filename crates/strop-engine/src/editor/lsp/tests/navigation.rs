@@ -169,7 +169,6 @@ fn symbols_picker(e: &mut Editor, symbols: Vec<strop_lsp::protocol::ProtoSymbol>
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     // a symbols request is a build owned by the symbols component (0099)
@@ -607,7 +606,6 @@ while True:
         root: unrelated_root.clone(),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::Failed {

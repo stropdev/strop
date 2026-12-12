@@ -171,6 +171,9 @@ impl Editor {
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::LspAttach(
                 record,
             )) => self.handle_lsp_attach(*record),
+            crate::effect::Delivery::Engine(super::super::events::EngineEvent::Lsp(event)) => {
+                self.handle_completion_event(super::super::events::Completion::Lsp(event))
+            }
             crate::effect::Delivery::Engine(super::super::events::EngineEvent::Review(done)) => {
                 self.handle_review_prepared(*done)
             }

@@ -7,13 +7,13 @@
 use super::cmdline::Sigil;
 use super::{trace, Editor};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Receiver;
 
 use strop_lsp::registry;
-use strop_lsp::{LspEvent, ServerId};
+use strop_lsp::ServerId;
 use strop_workspace::{Filesystem, ResourceLocation};
 
 pub(crate) mod attach;
+mod events;
 mod lifecycle;
 pub(crate) mod locations;
 mod navigation;
@@ -36,7 +36,6 @@ pub struct LspServer {
     /// None for replayed servers: identity and replies come from the
     /// injected record/event stream — never a fake client.
     pub client: Option<strop_lsp_io::Client>,
-    pub rx: Receiver<LspEvent>,
     pub ready: bool,
 }
 

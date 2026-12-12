@@ -5,7 +5,6 @@ use super::super::super::picker::ProjectStatus;
 use super::super::attach::AttachRecord;
 use super::super::*;
 use super::layer_suffix;
-use std::sync::mpsc::channel;
 
 impl Editor {
     /// A discovery worker's one record ends its table ticket first (and
@@ -160,45 +159,19 @@ impl Editor {
                     .ok()
                     .and_then(|mut table| table.remove(&server));
                 match transport {
-                    Some(attach::LiveTransport { client, rx }) => {
-                        // TUI: forward like every late-attaching server.
-                        if let Some(app_tx) = &self.app_tx {
-                            let tx = app_tx.clone();
-                            std::thread::spawn(move || {
-                                while let Ok(event) = rx.recv() {
-                                    if tx
-                                        .send_blocking(crate::editor::events::Completion::Lsp(
-                                            event,
-                                        ))
-                                        .is_err()
-                                    {
-                                        break;
-                                    }
-                                }
-                            });
-                            let (_, empty) = channel();
-                            self.lsp_servers.push(LspServer {
-                                id: server,
-                                name: name.clone(),
-                                language: language.clone(),
-                                root: root.clone(),
-                                target: target.clone(),
-                                client: Some(client),
-                                rx: empty,
-                                ready: false,
-                            });
-                        } else {
-                            self.lsp_servers.push(LspServer {
-                                id: server,
-                                name: name.clone(),
-                                language: language.clone(),
-                                root: root.clone(),
-                                target: target.clone(),
-                                client: Some(client),
-                                rx,
-                                ready: false,
-                            });
-                        }
+                    Some(attach::LiveTransport { client, events }) => {
+                        self.lsp_servers.push(LspServer {
+                            id: server,
+                            name: name.clone(),
+                            language: language.clone(),
+                            root: root.clone(),
+                            target: target.clone(),
+                            client: Some(client),
+                            ready: false,
+                        });
+                        // The server is known: what it said while the editor
+                        // did not know it follows, in order.
+                        events.release(self.scheduler.engine_sender());
                     }
                     None => {
                         // Replayed server: identity only, replies arrive
@@ -210,7 +183,6 @@ impl Editor {
                             root: root.clone(),
                             target: target.clone(),
                             client: None,
-                            rx: channel().1,
                             ready: false,
                         });
                     }
@@ -369,7 +341,7 @@ mod tests {
     use crate::editor::events::{Completion, Event, Request, MAX_SEMANTIC_EVENTS};
     use strop_core::Buffer;
     use strop_lsp::{registry::ServerSpec, LspEvent, Workspace};
-    use strop_lsp_io::Client;
+    use strop_lsp_io::{Client, EventSink, Events};
 
     #[test]
     fn late_ready_and_failed_events_survive_a_full_semantic_lane() {
@@ -383,21 +355,21 @@ mod tests {
             init_options: None,
             project_executable: false,
         };
-        let (client_tx, _client_rx) = channel();
+        let (client_tx, _client_rx) = std::sync::mpsc::channel();
         let client = Client::spawn(
             &spec,
             Workspace::Local { root: root.clone() },
-            client_tx,
+            Events::from(client_tx),
             spec.local_command(&root),
         )
         .expect("the late-attaching client fixture starts");
         let server = client.id();
-        let (server_tx, server_rx) = channel();
+        let events = super::super::events::ServerEvents::held();
         editor.lsp_state.attach.transport.lock().unwrap().insert(
             server,
             attach::LiveTransport {
                 client,
-                rx: server_rx,
+                events: events.clone(),
             },
         );
         let ticket = editor
@@ -414,7 +386,7 @@ mod tests {
             ticket,
         );
         let (tx, rx) = crate::editor::events::channel();
-        editor.app_tx = Some(tx.clone());
+        editor.connect_events(tx.clone());
         editor.handle_lsp_attach(AttachRecord {
             ticket,
             server: Some(server),
@@ -431,20 +403,15 @@ mod tests {
             tx.send(Request::Quit).unwrap();
         }
         assert!(tx.send(Request::Quit).is_err());
-        server_tx
-            .send(LspEvent::Ready {
-                server,
-                name: "rust-analyzer".into(),
-            })
-            .unwrap();
-        server_tx
-            .send(LspEvent::Failed {
-                server,
-                name: "rust-analyzer".into(),
-                hint: "install rust-analyzer".into(),
-            })
-            .unwrap();
-        drop(server_tx);
+        events.post(LspEvent::Ready {
+            server,
+            name: "rust-analyzer".into(),
+        });
+        events.post(LspEvent::Failed {
+            server,
+            name: "rust-analyzer".into(),
+            hint: "install rust-analyzer".into(),
+        });
         // Let the late forwarder attempt while the lane is still full. An
         // honest producer parks; draining below releases it without sleeps.
         std::thread::yield_now();
