@@ -257,8 +257,6 @@ pub struct Editor {
     /// Shell jobs (`:!cmd` output buffers, `|cmd` pipes): results land
     /// in drain_shell — never a subprocess on the input path (0001 §3).
     pub(crate) shell_tx: shell::ShellTx,
-    pub(crate) shell_focus: Option<strop_core::worker::WorkerId>,
-    pub(crate) shell_requests: HashMap<strop_core::worker::WorkerId, ShellIntent>,
     /// Splits: the current tab page's panes, in reading order.
     /// Frontends read through [`Editor::panes`]/[`Editor::active_pane`]/
     /// [`Editor::layout`] and act through admitted actions (0056 AR02).
@@ -299,6 +297,10 @@ impl Editor {
     #[cfg(any(test, feature = "test-support"))]
     pub fn new(buf: Buffer) -> Self {
         Self::new_in(buf, PathBuf::from("/workspace"))
+    }
+
+    pub fn set_clock(&mut self, clock: std::sync::Arc<dyn strop_core::clock::Clock>) {
+        self.git_work.clock.set(clock);
     }
 
     /// Install the environment values the editor reads.
@@ -371,8 +373,6 @@ impl Editor {
             card_request: None,
             dive_requests: HashMap::new(),
             git_work: git_work::GitWork::default(),
-            shell_requests: HashMap::new(),
-            shell_focus: None,
             mru: vec![current],
             changes: changes::ChangeState::default(),
             review: changes::review::ReviewState::new(engine_sender.clone()),

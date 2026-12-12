@@ -341,18 +341,34 @@ impl Editor {
 /// on-disk repositories, real discovery, real job pumping.
 pub mod git {
     use super::super::{Editor, Surface};
-    use std::process::Command;
+    use strop_core::worker::{CancelToken, Outcome};
+    use strop_core_io::process::{run_bounded, ProcessRequest};
+
+    /// Run `git` in `root` through the engine's one process runner and return its stdout. A
+    /// non-zero exit is not an error here: fixtures read what git printed, as `output()` did.
+    fn run_git(root: &std::path::Path, args: &[&str]) -> Vec<u8> {
+        let request = ProcessRequest {
+            program: "git".into(),
+            args: args.iter().map(Into::into).collect(),
+            cwd: Some(root.to_path_buf()),
+            pin: None,
+            input: None,
+        };
+        match run_bounded(request, 8 * 1024 * 1024, &CancelToken::fresh()) {
+            Outcome::Success(output) => output.stdout,
+            Outcome::Failed { partial, .. } => {
+                partial.map(|output| output.stdout).unwrap_or_default()
+            }
+            Outcome::Cancelled(_) => Vec::new(),
+        }
+    }
 
     /// Repo with two commits; second adds a line to f.rs.
     pub fn fixture() -> (tempfile::TempDir, Editor) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let git = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
-                .current_dir(root)
-                .output()
-                .unwrap();
+            run_git(root, args);
         };
         git(&["init", "-q"]);
         git(&["config", "user.email", "t@t.t"]);
@@ -376,11 +392,7 @@ pub mod git {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let git = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
-                .current_dir(root)
-                .output()
-                .unwrap();
+            run_git(root, args);
         };
         git(&["init", "-q"]);
         git(&["config", "user.email", "t@t.t"]);
@@ -408,11 +420,7 @@ pub mod git {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let git = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
-                .current_dir(root)
-                .output()
-                .unwrap();
+            run_git(root, args);
         };
         git(&["init", "-q", "-b", "main"]);
         git(&["config", "user.email", "t@t.t"]);
@@ -522,16 +530,9 @@ pub mod git {
     }
 
     pub fn git_out(root: &std::path::Path, args: &[&str]) -> String {
-        String::from_utf8_lossy(
-            &Command::new("git")
-                .args(args)
-                .current_dir(root)
-                .output()
-                .unwrap()
-                .stdout,
-        )
-        .trim()
-        .to_string()
+        String::from_utf8_lossy(&run_git(root, args))
+            .trim()
+            .to_string()
     }
 }
 
