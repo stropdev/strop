@@ -321,7 +321,10 @@ impl Editor {
         let port = picker::LocalPort::new(remote_state.client());
         // Fixtures walk the real file system; frontends install theirs.
         #[cfg(any(test, feature = "test-support"))]
-        crate::effect::Port::set_picker_io(&port, std::sync::Arc::new(strop_picker::io::LocalPickerIo));
+        crate::effect::Port::set_picker_io(
+            &port,
+            std::sync::Arc::new(strop_picker::io::LocalPickerIo),
+        );
         let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());
