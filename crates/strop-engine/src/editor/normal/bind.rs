@@ -12,6 +12,15 @@ use crate::editor::Editor;
 
 /// `command` with its editor-bound target filled in; `Err` is the
 /// message for a target that names nothing (an unset mark).
+/// The search `n` and `N` repeat.
+fn previous_search(editor: &Editor) -> Result<&super::super::LastSearch, &'static str> {
+    editor
+        .repeat
+        .last_search
+        .as_ref()
+        .ok_or("no previous search")
+}
+
 pub(crate) fn bind_command<'a>(
     editor: &Editor,
     command: &'a Command,
@@ -71,7 +80,7 @@ pub(crate) fn bind_command<'a>(
             })
         }
         Target::Motion(Motion::RepeatFind { reverse }) => {
-            let (ch, backward, till) = editor.last_find.ok_or("no previous find")?;
+            let (ch, backward, till) = editor.repeat.last_find.ok_or("no previous find")?;
             let backward = backward ^ reverse;
             let mut bound = command.clone();
             bound.target = Target::Motion(Motion::FindChar { ch, till, backward });
@@ -83,7 +92,7 @@ pub(crate) fn bind_command<'a>(
             return Ok(Cow::Owned(bound));
         }
         Target::Motion(Motion::RepeatSearch { reverse }) => {
-            let search = editor.last_search.as_ref().ok_or("no previous search")?;
+            let search = previous_search(editor)?;
             Target::Motion(if search.backward ^ reverse {
                 Motion::SearchBackward(search.query.clone())
             } else {
@@ -95,14 +104,7 @@ pub(crate) fn bind_command<'a>(
             query: None,
         } => Target::Match {
             backward: *backward,
-            query: Some(
-                editor
-                    .last_search
-                    .as_ref()
-                    .ok_or("no previous search")?
-                    .query
-                    .clone(),
-            ),
+            query: Some(previous_search(editor)?.query.clone()),
         },
         _ => return Ok(Cow::Borrowed(command)),
     };

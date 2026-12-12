@@ -45,7 +45,7 @@ impl Editor {
         {
             self.resolution.staged.push_back(DeferredInput::InsertStep {
                 step,
-                depth: self.macro_depth,
+                depth: self.repeat.macro_depth,
             });
         } else {
             self.apply_insert_step(step);

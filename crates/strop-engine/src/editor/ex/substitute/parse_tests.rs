@@ -35,7 +35,7 @@ fn remembering(pattern: &str, replacement: &str, flags: Flags) -> Editor {
 }
 
 fn searching(e: &mut Editor, pattern: &str) {
-    e.last_search = Some(LastSearch {
+    e.repeat.last_search = Some(LastSearch {
         query: compile_pattern(pattern, None).unwrap(),
         backward: false,
     });

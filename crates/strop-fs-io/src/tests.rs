@@ -453,6 +453,7 @@ fn an_io_error_maps_to_the_failure_kind_a_caller_acts_on() {
     }
 }
 
+<<<<<<< HEAD
 #[test]
 fn a_prepared_step_is_not_run_by_another_session() {
     let root = tempfile::tempdir().unwrap();
@@ -515,10 +516,163 @@ fn a_step_takes_the_lock_of_every_name_it_touches() {
             assert!(!target.exists());
             lock.release().unwrap();
         }
+=======
+fn copy_with_fault(
+    fault: local::test_support::Fault,
+) -> (StepOutcome, std::path::PathBuf, tempfile::TempDir) {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "disk\n").unwrap();
+    let outcome = with_token(|context, token| {
+        let plan = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Copy, Some(&source), Some(&target)),
+            &token,
+        );
+        local::test_support::with_fault(fault, || local::execute(&plan, None, &[], context, &token))
+    });
+    (outcome, target, root)
+}
+
+#[test]
+fn a_copy_that_fails_at_the_link_is_unconfirmed_and_keeps_its_private_stage() {
+    let (outcome, target, root) = copy_with_fault(local::test_support::Fault::BeforeRename);
+    let StepOutcome::Unconfirmed { detail, .. } = outcome else {
+        panic!("a native failure after the attempt began is not a proven refusal: {outcome:?}");
+    };
+    assert!(detail.contains("private bookkeeping retained"), "{detail}");
+    assert!(!target.exists(), "nothing was published");
+    assert_eq!(
+        std::fs::read(root.path().join("source")).unwrap(),
+        b"disk\n"
+    );
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().any(|entry| entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage is kept as evidence"
+    );
+}
+
+#[test]
+fn a_copy_that_fails_after_publication_is_unconfirmed_with_the_bytes_in_place() {
+    let (outcome, target, root) = copy_with_fault(local::test_support::Fault::BeforeDirectorySync);
+    let StepOutcome::Unconfirmed {
+        detail,
+        publication,
+        ..
+    } = outcome
+    else {
+        panic!("{outcome:?}");
+    };
+    assert!(detail.contains("cleanup:"), "{detail}");
+    assert!(publication.is_some(), "the owned version is reported");
+    assert_eq!(std::fs::read(target).unwrap(), b"disk\n");
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage was cleaned up"
+    );
+}
+
+#[test]
+fn a_copy_refused_at_the_link_is_a_proven_refusal_not_an_unconfirmed_attempt() {
+    let (outcome, target, root) =
+        copy_with_fault(local::test_support::Fault::ConflictAtPublication);
+    let StepOutcome::Refused(failure) = &outcome else {
+        panic!("nothing was published, so the refusal is proven: {outcome:?}");
+    };
+    assert_eq!(failure.kind, FsFailureKind::Conflict, "{failure}");
+    assert!(!target.exists());
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage was cleaned up"
+    );
+}
+
+fn refusal_of(request: &OperationIntent, root: &Path) -> Result<PreparedOperation, FsFailure> {
+    with_token(|context, token| local::prepare(request, false, &environment(root), context, &token))
+}
+
+#[test]
+fn a_non_store_intent_names_the_bytes_it_expects_and_is_refused_when_the_source_differs() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "disk\n").unwrap();
+    let mut request = intent(OperationKind::Copy, Some(&source), Some(&target));
+    request.expected_content = Some(sha2::Sha256::digest(b"disk\n").into());
+    assert!(
+        refusal_of(&request, root.path()).is_ok(),
+        "the source is what the receipt intended"
+    );
+    request.expected_content = Some(sha2::Sha256::digest(b"other\n").into());
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Conflict);
+    assert!(error.detail.contains("no longer matches"), "{error}");
+}
+
+#[test]
+fn a_store_has_one_destination_and_no_source_and_a_create_has_one_destination() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("file");
+    let other = root.path().join("other");
+    std::fs::write(&file, "x").unwrap();
+    let store = |source: Option<&Path>, destination: Option<&Path>| {
+        let mut request = intent(OperationKind::Store, source, destination);
+        request.expected_content = Some([1; 32]);
+        request.store = Some(StorePolicy {
+            baseline: None,
+            baseline_object: None,
+            baseline_attributes: None,
+            force: true,
+            expect_absent: false,
+            displayed: None,
+        });
+        request
+    };
+    for (what, request) in [
+        (
+            "a source and a destination",
+            store(Some(&other), Some(&file)),
+        ),
+        ("a source alone", store(Some(&other), None)),
+        ("no destination", store(None, None)),
+    ] {
+        let error = refusal_of(&request, root.path()).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::InvalidPath, "{what}: {error}");
+    }
+    assert!(refusal_of(&store(None, Some(&file)), root.path()).is_ok());
+    for (what, request) in [
+        (
+            "a create with a source",
+            intent(OperationKind::CreateFile, Some(&file), Some(&other)),
+        ),
+        (
+            "a create without a destination",
+            intent(OperationKind::CreateDirectory, None, None),
+        ),
+    ] {
+        let error = refusal_of(&request, root.path()).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::InvalidPath, "{what}: {error}");
+>>>>>>> origin/main
     }
 }
 
 #[test]
+<<<<<<< HEAD
 fn a_step_that_expects_a_vacated_destination_needs_the_committed_step_that_vacated_it() {
     use strop_workspace::operation::StepReceipt;
     let root = tempfile::tempdir().unwrap();
@@ -712,3 +866,349 @@ fn a_move_across_filesystems_is_a_proven_refusal_that_leaves_the_source_alone() 
         assert!(failure.detail.contains("cross-filesystem"), "{failure}");
     }
 }
+=======
+fn a_store_admission_compares_the_attributes_it_was_given_with_the_ones_on_disk() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let attributes = crate::attributes::fingerprint(
+        &crate::attributes::read(&std::fs::File::open(&file).unwrap()).unwrap(),
+    );
+    let mut request = intent(OperationKind::Store, None, Some(&file));
+    request.expected_content = Some(sha2::Sha256::digest(b"after\n").into());
+    request.store = Some(StorePolicy {
+        baseline: None,
+        baseline_object: None,
+        baseline_attributes: Some(attributes),
+        force: true,
+        expect_absent: false,
+        displayed: None,
+    });
+    assert!(refusal_of(&request, root.path()).is_ok());
+    request.store.as_mut().unwrap().baseline_attributes = Some([5; 32]);
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Conflict);
+    assert!(error.detail.contains("attributes changed"), "{error}");
+}
+
+#[test]
+fn only_a_copy_may_take_a_hard_linked_source_and_a_directory_may_not_move_into_itself() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("file");
+    let alias = root.path().join("alias");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::hard_link(&file, &alias).unwrap();
+    let copied = root.path().join("copied");
+    assert!(refusal_of(
+        &intent(OperationKind::Copy, Some(&file), Some(&copied)),
+        root.path()
+    )
+    .is_ok());
+    let error = refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&file),
+            Some(&root.path().join("renamed")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+    assert!(error.detail.contains("hard-linked"), "{error}");
+    let error = refusal_of(
+        &intent(OperationKind::Remove, Some(&file), None),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+
+    let directory = root.path().join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    let error = refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&directory),
+            Some(&directory.join("inside")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::InvalidPath);
+    assert!(error.detail.contains("into itself"), "{error}");
+    assert!(refusal_of(
+        &intent(
+            OperationKind::Rename,
+            Some(&directory),
+            Some(&root.path().join("elsewhere")),
+        ),
+        root.path()
+    )
+    .is_ok());
+    let error = refusal_of(
+        &intent(
+            OperationKind::Copy,
+            Some(&directory),
+            Some(&root.path().join("copy-of-dir")),
+        ),
+        root.path(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Unsupported);
+}
+
+#[test]
+fn a_buffer_copy_of_a_file_elsewhere_keeps_the_source_directory_among_its_parents() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("a")).unwrap();
+    std::fs::create_dir(root.path().join("b")).unwrap();
+    let source = root.path().join("a").join("source");
+    let live = root.path().join("b").join("live");
+    std::fs::write(&source, "disk\n").unwrap();
+    let mut request = intent(OperationKind::Copy, Some(&source), Some(&live));
+    request.copy_version = CopyVersion::Buffer;
+    let prepared = refusal_of(&request, root.path()).unwrap();
+    let parents: Vec<_> = prepared
+        .parents
+        .iter()
+        .map(|parent| parent.location.path.clone())
+        .collect();
+    assert_eq!(parents.len(), 2, "{parents:?}");
+    assert!(
+        parents.contains(&root.path().join("a").canonicalize().unwrap())
+            || parents.contains(&root.path().join("a"))
+    );
+    // A buffer copy of a source that does not exist yet has no source parent to pin.
+    let mut absent = intent(
+        OperationKind::Copy,
+        Some(&root.path().join("a").join("never-written")),
+        Some(&live),
+    );
+    absent.copy_version = CopyVersion::Buffer;
+    let prepared = refusal_of(&absent, root.path()).unwrap();
+    assert_eq!(prepared.parents.len(), 1);
+}
+
+#[test]
+fn saving_over_a_file_the_user_does_not_own_is_refused_at_admission() {
+    use sha2::Digest as _;
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let path = Path::new("/etc/passwd");
+    let Ok(bytes) = std::fs::read(path) else {
+        return;
+    };
+    let owner = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata(path).unwrap());
+    if owner == rustix::process::geteuid().as_raw() {
+        return;
+    }
+    let mut request = intent(OperationKind::Store, None, Some(path));
+    request.store = Some(StorePolicy {
+        baseline: None,
+        baseline_object: None,
+        baseline_attributes: None,
+        force: true,
+        expect_absent: false,
+        displayed: Some(sha2::Sha256::digest(&bytes).into()),
+    });
+    let root = tempfile::tempdir().unwrap();
+    let error = refusal_of(&request, root.path()).unwrap_err();
+    assert_eq!(error.kind, FsFailureKind::Permission, "{error}");
+}
+
+fn plan(root: &Path, intents: &[OperationIntent]) -> batch::PreparedBatch {
+    with_token(|context, token| {
+        batch::prepare(context, intents, &environment(root), &token).unwrap()
+    })
+}
+
+fn refusal_details(plan: &batch::PreparedBatch) -> Vec<String> {
+    plan.refused
+        .iter()
+        .map(|refusal| refusal.failure.detail.clone())
+        .collect()
+}
+
+#[test]
+fn a_batch_may_hold_512_steps_and_no_more() {
+    let root = tempfile::tempdir().unwrap();
+    let intents = |count: usize| -> Vec<OperationIntent> {
+        (0..count)
+            .map(|index| {
+                intent(
+                    OperationKind::CreateFile,
+                    None,
+                    Some(&root.path().join(format!("f{index}"))),
+                )
+            })
+            .collect()
+    };
+    let full = plan(root.path(), &intents(batch::STEP_LIMIT));
+    assert_eq!(full.steps.len(), batch::STEP_LIMIT);
+    assert!(full.refused.is_empty());
+    let error = with_token(|context, token| {
+        batch::prepare(
+            context,
+            &intents(batch::STEP_LIMIT + 1),
+            &environment(root.path()),
+            &token,
+        )
+        .unwrap_err()
+    });
+    assert_eq!(error.kind, FsFailureKind::Incomplete);
+}
+
+#[test]
+fn a_batch_that_needs_a_parent_step_beyond_the_step_bound_is_refused_whole() {
+    let root = tempfile::tempdir().unwrap();
+    let mut intents: Vec<_> = (0..batch::STEP_LIMIT - 1)
+        .map(|index| {
+            intent(
+                OperationKind::CreateFile,
+                None,
+                Some(&root.path().join(format!("f{index}"))),
+            )
+        })
+        .collect();
+    intents.push(intent(
+        OperationKind::CreateFile,
+        None,
+        Some(&root.path().join("missing").join("file")),
+    ));
+    let plan = plan(root.path(), &intents);
+    assert!(plan.steps.is_empty(), "{} steps", plan.steps.len());
+    assert_eq!(plan.refused.len(), batch::STEP_LIMIT);
+    assert!(refusal_details(&plan)[0].contains("exceeds the operation bound"));
+}
+
+#[test]
+fn a_missing_parent_chain_is_bounded_at_128_components() {
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let depth = base.components().count();
+    let nested = |parent_components: usize| {
+        let mut path = base.clone();
+        for index in 0..parent_components - depth {
+            path.push(format!("d{index}"));
+        }
+        path.join("file")
+    };
+    let allowed = plan(
+        root.path(),
+        &[intent(OperationKind::CreateFile, None, Some(&nested(128)))],
+    );
+    assert!(
+        allowed.refused.is_empty(),
+        "{:?}",
+        refusal_details(&allowed)
+    );
+    assert_eq!(allowed.steps.len(), 128 - depth + 1);
+    let refused = plan(
+        root.path(),
+        &[intent(OperationKind::CreateFile, None, Some(&nested(129)))],
+    );
+    assert!(refused.steps.is_empty());
+    assert!(refusal_details(&refused)[0].contains("exceeds the operation bound"));
+}
+
+#[test]
+fn an_explicit_directory_step_is_the_parent_a_later_file_waits_for_not_a_second_creation() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("new");
+    let plan = plan(
+        root.path(),
+        &[
+            intent(OperationKind::CreateDirectory, None, Some(&directory)),
+            intent(
+                OperationKind::CreateFile,
+                None,
+                Some(&directory.join("file")),
+            ),
+        ],
+    );
+    assert!(plan.refused.is_empty(), "{:?}", refusal_details(&plan));
+    assert_eq!(plan.steps.len(), 2);
+}
+
+#[test]
+fn two_steps_may_read_one_source_but_not_one_that_another_takes_away() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    std::fs::write(&source, "x").unwrap();
+    let copy = |name: &str| {
+        intent(
+            OperationKind::Copy,
+            Some(&source),
+            Some(&root.path().join(name)),
+        )
+    };
+    let readers = plan(root.path(), &[copy("one"), copy("two")]);
+    assert!(
+        readers.refused.is_empty(),
+        "{:?}",
+        refusal_details(&readers)
+    );
+    assert_eq!(readers.steps.len(), 2);
+    for order in [
+        [
+            copy("one"),
+            intent(OperationKind::Remove, Some(&source), None),
+        ],
+        [
+            intent(OperationKind::Remove, Some(&source), None),
+            copy("one"),
+        ],
+    ] {
+        let conflicting = plan(root.path(), &order);
+        assert!(conflicting.steps.is_empty());
+        assert!(
+            refusal_details(&conflicting)[0].contains("conflicting operations own one source"),
+            "{:?}",
+            refusal_details(&conflicting)
+        );
+    }
+}
+
+#[test]
+fn work_inside_a_directory_that_moves_needs_its_own_review() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    std::fs::write(directory.join("inner"), "x").unwrap();
+    let moved = intent(
+        OperationKind::Rename,
+        Some(&directory),
+        Some(&root.path().join("moved")),
+    );
+    for inside in [
+        intent(
+            OperationKind::CreateFile,
+            None,
+            Some(&directory.join("new")),
+        ),
+        intent(OperationKind::Remove, Some(&directory.join("inner")), None),
+    ] {
+        for order in [
+            [moved.clone(), inside.clone()],
+            [inside.clone(), moved.clone()],
+        ] {
+            let overlapping = plan(root.path(), &order);
+            assert!(overlapping.steps.is_empty(), "{:?}", order);
+            assert!(
+                refusal_details(&overlapping)[0].contains("parent/child operation overlap"),
+                "{:?}",
+                refusal_details(&overlapping)
+            );
+        }
+    }
+    // Siblings of the directory are not inside it.
+    let sibling = intent(
+        OperationKind::CreateFile,
+        None,
+        Some(&root.path().join("dir-sibling")),
+    );
+    let apart = plan(root.path(), &[moved, sibling]);
+    assert!(apart.refused.is_empty(), "{:?}", refusal_details(&apart));
+}
+>>>>>>> origin/main
