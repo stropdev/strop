@@ -55,7 +55,7 @@ impl Editor {
             preparation.scope(),
             preparation.candidate.clone(),
         );
-        let result = self.tape.call("completion.documentation", &args, || {
+        let result = self.calls().call("completion.documentation", &args, || {
             self.completion
                 .worker
                 .native()
@@ -197,7 +197,7 @@ impl Editor {
                 preview,
             };
         }
-        let result = self.tape.call(
+        let result = self.calls().call(
             "completion.accept.prepare",
             &(preparation.query.request, preparation.scope(), &candidate),
             || {
@@ -276,7 +276,7 @@ impl Editor {
             }
             return;
         }
-        let plan = self.tape.call(
+        let plan = self.calls().call(
             "completion.accept.take",
             &(delivery.query.request, delivery.scope),
             || {

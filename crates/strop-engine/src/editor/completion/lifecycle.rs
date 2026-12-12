@@ -108,7 +108,7 @@ impl Editor {
         stamp: strop_lsp::RequestStamp,
         reason: CancelReason,
     ) {
-        match self.tape.request("completion.cancel", &(stamp, reason)) {
+        match self.calls().request("completion.cancel", &(stamp, reason)) {
             Ok(true) => {
                 if let Some(client) = self.lsp_live_client(stamp.server) {
                     client.cancel_completion(stamp, reason);
@@ -207,7 +207,7 @@ impl Editor {
         else {
             return;
         };
-        match self.tape.call("completion.retired", &(), || {
+        match self.calls().call("completion.retired", &(), || {
             native.as_ref().is_none_or(Worker::is_finished)
         }) {
             Ok(true) => {
@@ -311,8 +311,7 @@ impl Editor {
             document.buf().len_bytes(),
             words,
         );
-        let admitted = self
-            .tape
+        let admitted = (&*self.tape as &dyn crate::effect::Calls)
             .call("completion.source", &args, || {
                 self.completion
                     .worker
