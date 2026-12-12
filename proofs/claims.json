@@ -6,7 +6,7 @@
     "version": "0.10.0",
     "revision": "0d2586d27f11"
   },
-  "level": "full",
+  "level": "ship",
   "claims": [
     {
       "crate": "strop-kernel",
@@ -40,7 +40,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-admit-moved-attachment": "fnv1a64:08a914536eab9ccc",
         "exact:index-admit-old-manifest": "fnv1a64:08a914536eab9ccc",
@@ -143,7 +143,7 @@
         "lean:admission.same_answer": "fnv1a64:f81af3c928167e1a",
         "lean:admission.same_resource": "fnv1a64:cd19e6f895708ccd",
         "lean:admission.settle": "fnv1a64:44707c0b68bebc44",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-admit-moved-attachment": "fnv1a64:c01c183765a66835",
         "mutant:index-admit-old-manifest": "fnv1a64:121e0f8b425bb12d",
@@ -200,7 +200,7 @@
             "Strop.Kernel.admit_live_answer",
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -212,7 +212,7 @@
             "Strop.Kernel.admit_live_answer",
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -222,7 +222,7 @@
             "Strop.Kernel.admission_stamp_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -232,7 +232,7 @@
             "Strop.Kernel.admission_stamp_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -242,7 +242,7 @@
             "Strop.Kernel.admission_stamp_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -252,7 +252,7 @@
             "Strop.Kernel.admission_stamp_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -261,7 +261,7 @@
           "broken": [
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -271,7 +271,7 @@
             "Strop.Kernel.admission_origin_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -281,7 +281,7 @@
             "Strop.Kernel.admission_origin_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -291,7 +291,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -301,7 +301,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -311,7 +311,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -321,7 +321,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -331,7 +331,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -341,7 +341,7 @@
             "Strop.Kernel.admission_authorized_producer",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -365,7 +365,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-use-disk-after-empty-buffer": "fnv1a64:08a914536eab9ccc",
         "exact:index-use-disk-while-buffer-pending": "fnv1a64:08a914536eab9ccc",
@@ -429,7 +429,7 @@
         "lean:admission.same_answer": "fnv1a64:f81af3c928167e1a",
         "lean:admission.same_resource": "fnv1a64:cd19e6f895708ccd",
         "lean:admission.settle": "fnv1a64:44707c0b68bebc44",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-use-disk-after-empty-buffer": "fnv1a64:0b998e6e99f563c8",
         "mutant:index-use-disk-while-buffer-pending": "fnv1a64:f7270b1c1ec9cdee",
@@ -471,7 +471,7 @@
             "Strop.Kernel.admission_origin_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -481,7 +481,7 @@
             "Strop.Kernel.admission_origin_exact",
             "Strop.Kernel.admit_live_answer"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -507,7 +507,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-clear-newer-invalidation": "fnv1a64:08a914536eab9ccc",
         "exact:index-omit-root-incarnation": "fnv1a64:08a914536eab9ccc",
@@ -577,7 +577,7 @@
         "lean:admission.same_answer": "fnv1a64:f81af3c928167e1a",
         "lean:admission.same_resource": "fnv1a64:cd19e6f895708ccd",
         "lean:admission.settle": "fnv1a64:44707c0b68bebc44",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-clear-newer-invalidation": "fnv1a64:063aebdd4b8d59f6",
         "mutant:index-omit-root-incarnation": "fnv1a64:d66d0498633d40ca",
@@ -623,7 +623,7 @@
             "Strop.Kernel.admit_live_answer",
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -635,7 +635,7 @@
             "Strop.Kernel.admit_live_answer",
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -644,7 +644,7 @@
           "broken": [
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -653,7 +653,7 @@
           "broken": [
             "Strop.Kernel.refresh_settles_only_captured"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -677,7 +677,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:boundary-accept-component-mismatch": "fnv1a64:08a914536eab9ccc",
         "exact:boundary-keep-shallower-ancestor": "fnv1a64:08a914536eab9ccc",
@@ -719,7 +719,7 @@
         "lean:boundary.encloses": "fnv1a64:6708f562a24e2887",
         "lean:boundary.encloses_loop": "fnv1a64:35115bb87639322a",
         "lean:boundary.encloses_loop.body": "fnv1a64:37e012a0b957d8b8",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:boundary-accept-component-mismatch": "fnv1a64:d0fbc293ffef31d9",
         "mutant:boundary-keep-shallower-ancestor": "fnv1a64:af5743a3ba0a7c5b",
@@ -761,7 +761,7 @@
             "Strop.Kernel.consider_preserves_maximality",
             "Strop.Kernel.deepest_boundary"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -771,7 +771,7 @@
             "Strop.Kernel.deepest_boundary",
             "Strop.Kernel.enclosing_components"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -798,7 +798,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-dead-served": "fnv1a64:08a914536eab9ccc",
         "exact:cache-retire-revives": "fnv1a64:08a914536eab9ccc",
@@ -859,7 +859,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-dead-served": "fnv1a64:e2214a44f4d77edb",
         "mutant:cache-retire-revives": "fnv1a64:6290ecba092f6538",
@@ -902,7 +902,7 @@
             "Strop.Kernel.find_spec",
             "Strop.Kernel.holds_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -912,7 +912,7 @@
             "Strop.Kernel.find_spec",
             "Strop.Kernel.holds_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -926,7 +926,7 @@
             "Strop.Kernel.placed_entries",
             "Strop.Kernel.retired_not_holds"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -950,7 +950,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-dead-served": "fnv1a64:08a914536eab9ccc",
         "exact:cache-version-ignored": "fnv1a64:08a914536eab9ccc",
@@ -1008,7 +1008,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-dead-served": "fnv1a64:e2214a44f4d77edb",
         "mutant:cache-version-ignored": "fnv1a64:0b25da208e824771",
@@ -1050,7 +1050,7 @@
             "Strop.Kernel.find_spec",
             "Strop.Kernel.holds_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1060,7 +1060,7 @@
             "Strop.Kernel.find_spec",
             "Strop.Kernel.holds_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1088,7 +1088,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-cost-unbounded": "fnv1a64:08a914536eab9ccc",
         "exact:cache-evicts-newest": "fnv1a64:08a914536eab9ccc",
@@ -1158,7 +1158,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-cost-unbounded": "fnv1a64:6c5646667783c5f6",
         "mutant:cache-evicts-newest": "fnv1a64:622cd836a54aa01b",
@@ -1205,7 +1205,7 @@
             "Strop.Kernel.retire_spec",
             "Strop.Kernel.selects_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1216,7 +1216,7 @@
             "Strop.Kernel.retire_loop_spec",
             "Strop.Kernel.retire_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1227,7 +1227,7 @@
             "Strop.Kernel.victim_loop_spec",
             "Strop.Kernel.victim_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1236,7 +1236,7 @@
           "broken": [
             "Strop.Kernel.place_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1245,7 +1245,7 @@
           "broken": [
             "Strop.Kernel.place_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1257,7 +1257,7 @@
             "Strop.Kernel.victim_loop_spec",
             "Strop.Kernel.victim_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1283,7 +1283,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-retire-keeps-live": "fnv1a64:08a914536eab9ccc",
         "exact:cache-retire-overreach": "fnv1a64:08a914536eab9ccc",
@@ -1344,7 +1344,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-retire-keeps-live": "fnv1a64:25707a05dfbd5d3c",
         "mutant:cache-retire-overreach": "fnv1a64:b3a2d6a29cfff4ea",
@@ -1381,28 +1381,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "cache-retire-overreach",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.place_spec",
-            "Strop.Kernel.retire_spec",
-            "Strop.Kernel.selects_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "cache-retire-keeps-live",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.place_spec",
-            "Strop.Kernel.retire_loop_spec",
-            "Strop.Kernel.retire_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "cache-retire-revives",
           "status": "killed",
           "broken": [
@@ -1413,7 +1391,29 @@
             "Strop.Kernel.placed_entries",
             "Strop.Kernel.retired_not_holds"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "cache-retire-overreach",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.place_spec",
+            "Strop.Kernel.retire_spec",
+            "Strop.Kernel.selects_spec"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "cache-retire-keeps-live",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.place_spec",
+            "Strop.Kernel.retire_loop_spec",
+            "Strop.Kernel.retire_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1436,7 +1436,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-retire-overreach": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -1491,7 +1491,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-retire-overreach": "fnv1a64:b3a2d6a29cfff4ea",
         "proof:Kernel/Cache.lean": "fnv1a64:6c5574a7c983bb32",
@@ -1533,7 +1533,7 @@
             "Strop.Kernel.retire_spec",
             "Strop.Kernel.selects_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1556,7 +1556,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-touch-revives": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -1611,7 +1611,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-touch-revives": "fnv1a64:5298c878da149ee2",
         "proof:Kernel/Cache.lean": "fnv1a64:6c5574a7c983bb32",
@@ -1651,7 +1651,7 @@
           "broken": [
             "Strop.Kernel.touch_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1674,7 +1674,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-vacant-live": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -1729,7 +1729,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-vacant-live": "fnv1a64:44758a5192558b8c",
         "proof:Kernel/Cache.lean": "fnv1a64:6c5574a7c983bb32",
@@ -1769,7 +1769,7 @@
           "broken": [
             "Strop.Kernel.vacant_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1793,7 +1793,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cache-evicts-newest": "fnv1a64:08a914536eab9ccc",
         "exact:cache-evicts-newest-paired": "fnv1a64:08a914536eab9ccc",
@@ -1851,7 +1851,7 @@
         "lean:cache.victim": "fnv1a64:4e494b058c64a513",
         "lean:cache.victim_loop": "fnv1a64:20a1941318eb8e5d",
         "lean:cache.victim_loop.body": "fnv1a64:cfed313ec89bc9d0",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cache-evicts-newest": "fnv1a64:622cd836a54aa01b",
         "mutant:cache-evicts-newest-paired": "fnv1a64:0ea482ac5b227ecf",
@@ -1894,7 +1894,7 @@
             "Strop.Kernel.victim_loop_spec",
             "Strop.Kernel.victim_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -1906,7 +1906,7 @@
             "Strop.Kernel.victim_loop_spec",
             "Strop.Kernel.victim_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -1930,7 +1930,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-exclude-unverified-candidate": "fnv1a64:08a914536eab9ccc",
         "exact:index-members-only-walk": "fnv1a64:08a914536eab9ccc",
@@ -1996,7 +1996,7 @@
         "lean:coverage.workspace_complete": "fnv1a64:661a41909835b43e",
         "lean:coverage.workspace_complete_loop": "fnv1a64:7245828839459679",
         "lean:coverage.workspace_complete_loop.body": "fnv1a64:e54894dc42d8a91f",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-exclude-unverified-candidate": "fnv1a64:cccf0f561267f3b5",
         "mutant:index-members-only-walk": "fnv1a64:15b8588ff13df63e",
@@ -2037,7 +2037,7 @@
           "broken": [
             "Strop.Kernel.candidate_hints_only_prioritize"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2046,7 +2046,7 @@
           "broken": [
             "Strop.Kernel.candidate_hints_only_prioritize"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2072,7 +2072,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-cap-or-error-completes-query": "fnv1a64:08a914536eab9ccc",
         "exact:index-complete-before-walk-exhaustion": "fnv1a64:08a914536eab9ccc",
@@ -2144,7 +2144,7 @@
         "lean:coverage.workspace_complete": "fnv1a64:661a41909835b43e",
         "lean:coverage.workspace_complete_loop": "fnv1a64:7245828839459679",
         "lean:coverage.workspace_complete_loop.body": "fnv1a64:e54894dc42d8a91f",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-cap-or-error-completes-query": "fnv1a64:42ca480d976c8b8f",
         "mutant:index-complete-before-walk-exhaustion": "fnv1a64:be90dade6debeaff",
@@ -2187,7 +2187,7 @@
           "broken": [
             "Strop.Kernel.settle_certifies_verified_walk"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2197,7 +2197,7 @@
             "Strop.Kernel.all_paths_verified",
             "Strop.Kernel.settle_certifies_verified_walk"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2206,7 +2206,7 @@
           "broken": [
             "Strop.Kernel.settle_certifies_verified_walk"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2215,7 +2215,7 @@
           "broken": [
             "Strop.Kernel.settle_certifies_verified_walk"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2240,7 +2240,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-complete-after-any-sibling": "fnv1a64:08a914536eab9ccc",
         "exact:index-omit-loose-paths": "fnv1a64:08a914536eab9ccc",
@@ -2309,7 +2309,7 @@
         "lean:coverage.workspace_complete": "fnv1a64:661a41909835b43e",
         "lean:coverage.workspace_complete_loop": "fnv1a64:7245828839459679",
         "lean:coverage.workspace_complete_loop.body": "fnv1a64:e54894dc42d8a91f",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-complete-after-any-sibling": "fnv1a64:7103ea8a016cc1ed",
         "mutant:index-omit-loose-paths": "fnv1a64:1fe661d8ba4e031b",
@@ -2352,7 +2352,7 @@
             "Strop.Kernel.certificate_current",
             "Strop.Kernel.workspace_all_and_loose"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2362,7 +2362,7 @@
             "Strop.Kernel.every_required_child",
             "Strop.Kernel.workspace_all_and_loose"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2371,7 +2371,7 @@
           "broken": [
             "Strop.Kernel.workspace_all_and_loose"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2397,7 +2397,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:keep-against-previous-input": "fnv1a64:08a914536eab9ccc",
         "exact:keep-index-unchecked": "fnv1a64:08a914536eab9ccc",
@@ -2455,7 +2455,7 @@
         "lean:editmap.validate_batch": "fnv1a64:5b779ad6d4305084",
         "lean:editmap.validate_batch_loop": "fnv1a64:3666abef0caf76c4",
         "lean:editmap.validate_batch_loop.body": "fnv1a64:7455f3056019725e",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:keep-against-previous-input": "fnv1a64:b91d027bc75311b2",
         "mutant:keep-index-unchecked": "fnv1a64:875255f1eef80a60",
@@ -2501,7 +2501,7 @@
             "Strop.Kernel.keep_disjoint_spec",
             "Strop.Kernel.keep_disjoint_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2511,7 +2511,7 @@
             "Strop.Kernel.keep_disjoint_loop_spec",
             "Strop.Kernel.keep_disjoint_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2521,7 +2521,7 @@
             "Strop.Kernel.keep_disjoint_loop_spec",
             "Strop.Kernel.keep_disjoint_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2545,7 +2545,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:map-collapse-to-end": "fnv1a64:08a914536eab9ccc",
         "exact:map-left-affinity": "fnv1a64:08a914536eab9ccc",
@@ -2589,7 +2589,7 @@
         "lean:editmap.validate_batch": "fnv1a64:5b779ad6d4305084",
         "lean:editmap.validate_batch_loop": "fnv1a64:3666abef0caf76c4",
         "lean:editmap.validate_batch_loop.body": "fnv1a64:7455f3056019725e",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:map-collapse-to-end": "fnv1a64:713b4fdded0074ee",
         "mutant:map-left-affinity": "fnv1a64:d1ff41debb759b37",
@@ -2633,7 +2633,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2645,7 +2645,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2672,7 +2672,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:span-end-claimed": "fnv1a64:08a914536eab9ccc",
         "exact:span-shift-wraps": "fnv1a64:08a914536eab9ccc",
@@ -2730,7 +2730,7 @@
         "lean:editmap.validate_batch": "fnv1a64:5b779ad6d4305084",
         "lean:editmap.validate_batch_loop": "fnv1a64:3666abef0caf76c4",
         "lean:editmap.validate_batch_loop.body": "fnv1a64:7455f3056019725e",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:span-end-claimed": "fnv1a64:0848253eb8057c0d",
         "mutant:span-shift-wraps": "fnv1a64:b7fa77fe7a583985",
@@ -2775,7 +2775,7 @@
             "Strop.Kernel.map_span_keeps_order",
             "Strop.Kernel.map_span_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2786,7 +2786,7 @@
             "Strop.Kernel.map_span_keeps_order",
             "Strop.Kernel.map_span_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2796,7 +2796,7 @@
             "Strop.Kernel.map_span_spec",
             "Strop.Kernel.map_span_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -2824,7 +2824,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:map-collapse-to-end": "fnv1a64:08a914536eab9ccc",
         "exact:map-collapse-to-end-paired": "fnv1a64:08a914536eab9ccc",
@@ -2888,7 +2888,7 @@
         "lean:editmap.validate_batch": "fnv1a64:5b779ad6d4305084",
         "lean:editmap.validate_batch_loop": "fnv1a64:3666abef0caf76c4",
         "lean:editmap.validate_batch_loop.body": "fnv1a64:7455f3056019725e",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:map-collapse-to-end": "fnv1a64:713b4fdded0074ee",
         "mutant:map-collapse-to-end-paired": "fnv1a64:764ebc2233670506",
@@ -2936,7 +2936,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2948,7 +2948,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2957,7 +2957,7 @@
           "broken": [
             "Strop.Kernel.map_span_closed_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2973,7 +2973,7 @@
             "Strop.Kernel.offsets_agrees",
             "Strop.Kernel.offsets_landing"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -2982,7 +2982,7 @@
           "broken": [
             "Strop.Kernel.map_span_closed_keeps_order"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3013,7 +3013,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:journal-reversed": "fnv1a64:08a914536eab9ccc",
         "exact:map-collapse-to-end": "fnv1a64:08a914536eab9ccc",
@@ -3096,7 +3096,7 @@
         "lean:selections.offsets": "fnv1a64:00cc022cde908651",
         "lean:selections.offsets_loop": "fnv1a64:88e6d8daecc2b80a",
         "lean:selections.offsets_loop.body": "fnv1a64:665efb4f0b99b101",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:journal-reversed": "fnv1a64:d4d3687a0addf565",
         "mutant:map-collapse-to-end": "fnv1a64:713b4fdded0074ee",
@@ -3145,7 +3145,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3157,30 +3157,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "journal-reversed",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.map_through_edits_loop_spec",
-            "Strop.Kernel.map_through_edits_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "offsets-forgets-removed-paired",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.offsets_agrees",
-            "Strop.Kernel.offsets_landing",
-            "Strop.Kernel.offsets_loop_spec",
-            "Strop.Kernel.offsets_spec",
-            "Strop.Kernel.satOffset_eq"
-          ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3196,7 +3173,30 @@
             "Strop.Kernel.offsets_agrees",
             "Strop.Kernel.offsets_landing"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "journal-reversed",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.map_through_edits_loop_spec",
+            "Strop.Kernel.map_through_edits_spec"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "offsets-forgets-removed-paired",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.offsets_agrees",
+            "Strop.Kernel.offsets_landing",
+            "Strop.Kernel.offsets_loop_spec",
+            "Strop.Kernel.offsets_spec",
+            "Strop.Kernel.satOffset_eq"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3221,7 +3221,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:batch-end-unbounded": "fnv1a64:08a914536eab9ccc",
         "exact:batch-reach-ignored": "fnv1a64:08a914536eab9ccc",
@@ -3268,7 +3268,7 @@
         "lean:editmap.validate_batch": "fnv1a64:5b779ad6d4305084",
         "lean:editmap.validate_batch_loop": "fnv1a64:3666abef0caf76c4",
         "lean:editmap.validate_batch_loop.body": "fnv1a64:7455f3056019725e",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:batch-end-unbounded": "fnv1a64:21d6c37de2abe5d3",
         "mutant:batch-reach-ignored": "fnv1a64:13a69dbaa7057933",
@@ -3311,7 +3311,7 @@
             "Strop.Kernel.validate_batch_loop_spec",
             "Strop.Kernel.validate_batch_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3321,7 +3321,7 @@
             "Strop.Kernel.validate_batch_loop_spec",
             "Strop.Kernel.validate_batch_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3331,7 +3331,7 @@
             "Strop.Kernel.validate_batch_loop_spec",
             "Strop.Kernel.validate_batch_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3355,7 +3355,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:excerpt-end-unbounded": "fnv1a64:08a914536eab9ccc",
         "exact:excerpt-terminator-ignored": "fnv1a64:08a914536eab9ccc",
@@ -3406,7 +3406,7 @@
         "lean:excerpt.admits": "fnv1a64:4005659d3ba1f8bc",
         "lean:excerpt.clamp": "fnv1a64:c6413063936dc17e",
         "lean:excerpt.source_edit": "fnv1a64:d1828bfa9f286d12",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:excerpt-end-unbounded": "fnv1a64:d8259704b8c81a60",
         "mutant:excerpt-terminator-ignored": "fnv1a64:25ce70aa8d399473",
@@ -3449,7 +3449,7 @@
             "Strop.Kernel.admits_spec",
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3459,7 +3459,7 @@
             "Strop.Kernel.admits_spec",
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3487,7 +3487,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:excerpt-end-unbounded": "fnv1a64:08a914536eab9ccc",
         "exact:excerpt-half-shown-paired": "fnv1a64:08a914536eab9ccc",
@@ -3550,7 +3550,7 @@
         "lean:excerpt.admits": "fnv1a64:4005659d3ba1f8bc",
         "lean:excerpt.clamp": "fnv1a64:c6413063936dc17e",
         "lean:excerpt.source_edit": "fnv1a64:d1828bfa9f286d12",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:excerpt-end-unbounded": "fnv1a64:d8259704b8c81a60",
         "mutant:excerpt-half-shown-paired": "fnv1a64:eff7047a5fa0c6a0",
@@ -3597,7 +3597,7 @@
             "Strop.Kernel.admits_spec",
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3607,7 +3607,7 @@
             "Strop.Kernel.admits_spec",
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3616,7 +3616,7 @@
           "broken": [
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3625,7 +3625,7 @@
           "broken": [
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3636,7 +3636,7 @@
             "Strop.Kernel.source_edit_spec",
             "Strop.Kernel.toSource_in_span"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -3646,7 +3646,7 @@
             "Strop.Kernel.source_edit_commutes",
             "Strop.Kernel.source_edit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3669,7 +3669,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:index-space-short": "fnv1a64:08a914536eab9ccc",
         "lean:generation.index_for_len": "fnv1a64:986e24040eb748a8",
@@ -3698,7 +3698,7 @@
         "gate": "fnv1a64:7e86fef0d09325bf",
         "lean:generation.index_for_len": "fnv1a64:986e24040eb748a8",
         "lean:generation.next_generation": "fnv1a64:748fcc1a02607051",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:index-space-short": "fnv1a64:0413d342d2245b8f",
         "proof:Kernel/Generation.lean": "fnv1a64:ea9f6616aa69cc1f",
@@ -3738,7 +3738,7 @@
           "broken": [
             "Strop.Kernel.index_for_len_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3761,7 +3761,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:generation-early-retire": "fnv1a64:08a914536eab9ccc",
         "lean:generation.index_for_len": "fnv1a64:986e24040eb748a8",
@@ -3790,7 +3790,7 @@
         "gate": "fnv1a64:7e86fef0d09325bf",
         "lean:generation.index_for_len": "fnv1a64:986e24040eb748a8",
         "lean:generation.next_generation": "fnv1a64:748fcc1a02607051",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:generation-early-retire": "fnv1a64:dafe0360451cfc03",
         "proof:Kernel/Generation.lean": "fnv1a64:ea9f6616aa69cc1f",
@@ -3830,7 +3830,7 @@
           "broken": [
             "Strop.Kernel.next_generation_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -3853,7 +3853,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:indent-layout-drops-remainder": "fnv1a64:08a914536eab9ccc",
         "lean:indent.Indent": "fnv1a64:7f4d7a11abe83bd0",
@@ -3992,7 +3992,7 @@
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
         "lean:viewport.least": "fnv1a64:8b3fdd764b2efad3",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:indent-layout-drops-remainder": "fnv1a64:4246222364c67b24",
         "proof:Kernel/Indent.lean": "fnv1a64:4a00dc5e340ae1fd",
@@ -4034,7 +4034,7 @@
           "broken": [
             "Strop.Kernel.Indent.layout_reach"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -4057,7 +4057,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:indent-tab-fixed-advance": "fnv1a64:08a914536eab9ccc",
         "lean:indent.Indent": "fnv1a64:7f4d7a11abe83bd0",
@@ -4196,7 +4196,7 @@
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
         "lean:viewport.least": "fnv1a64:8b3fdd764b2efad3",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:indent-tab-fixed-advance": "fnv1a64:758a883467eb9fb2",
         "proof:Kernel/Indent.lean": "fnv1a64:4a00dc5e340ae1fd",
@@ -4238,7 +4238,7 @@
           "broken": [
             "Strop.Kernel.Indent.reach_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -4265,7 +4265,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:indent-last-say-wins": "fnv1a64:08a914536eab9ccc",
         "exact:indent-tabs-keep-width": "fnv1a64:08a914536eab9ccc",
@@ -4410,7 +4410,7 @@
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
         "lean:viewport.least": "fnv1a64:8b3fdd764b2efad3",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:indent-last-say-wins": "fnv1a64:dd6130a750b16f5b",
         "mutant:indent-tabs-keep-width": "fnv1a64:b95cac091ca35c38",
@@ -4457,7 +4457,7 @@
             "Strop.Kernel.Indent.resolve_first_say",
             "Strop.Kernel.Indent.resolve_tabs_one_width"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4467,7 +4467,7 @@
             "Strop.Kernel.Indent.finish_tabs_one_width",
             "Strop.Kernel.Indent.resolve_tabs_one_width"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4478,7 +4478,7 @@
             "Strop.Kernel.Indent.finish_bounds",
             "Strop.Kernel.Indent.resolve_bounds"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -4510,7 +4510,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:indent-coverage-half": "fnv1a64:08a914536eab9ccc",
         "exact:indent-narrowest-first": "fnv1a64:08a914536eab9ccc",
@@ -4641,7 +4641,7 @@
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
         "lean:viewport.least": "fnv1a64:8b3fdd764b2efad3",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:indent-coverage-half": "fnv1a64:b424ffe399d8d3d9",
         "mutant:indent-narrowest-first": "fnv1a64:25324c2ef2d1a3ff",
@@ -4690,7 +4690,7 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4704,7 +4704,7 @@
             "Strop.Kernel.Indent.width_widest",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4716,7 +4716,7 @@
             "Strop.Kernel.Indent.verdict_width_witnessed",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4730,7 +4730,7 @@
             "Strop.Kernel.Indent.width_widest",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4743,7 +4743,7 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -4756,7 +4756,7 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -4792,7 +4792,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:indent-any-tab-majority": "fnv1a64:08a914536eab9ccc",
         "exact:indent-coverage-half": "fnv1a64:08a914536eab9ccc",
@@ -4929,7 +4929,7 @@
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
         "lean:viewport.least": "fnv1a64:8b3fdd764b2efad3",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:indent-any-tab-majority": "fnv1a64:0a28930a26d7aaae",
         "mutant:indent-coverage-half": "fnv1a64:b424ffe399d8d3d9",
@@ -4980,16 +4980,7 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "indent-no-evidence-tabs",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Indent.verdict_no_evidence"
-          ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5003,7 +4994,7 @@
             "Strop.Kernel.Indent.width_widest",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5015,7 +5006,7 @@
             "Strop.Kernel.Indent.verdict_width_witnessed",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5029,16 +5020,7 @@
             "Strop.Kernel.Indent.width_widest",
             "Strop.Kernel.Indent.width_witnessed"
           ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "indent-any-tab-majority",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Indent.verdict_mixed_majority"
-          ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5051,7 +5033,7 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5064,7 +5046,25 @@
             "Strop.Kernel.Indent.verdict_widest",
             "Strop.Kernel.Indent.verdict_width_witnessed"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "indent-no-evidence-tabs",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Indent.verdict_no_evidence"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "indent-any-tab-majority",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Indent.verdict_mixed_majority"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -5089,7 +5089,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:clip-unclamped": "fnv1a64:08a914536eab9ccc",
         "exact:clip-unguarded": "fnv1a64:08a914536eab9ccc",
@@ -5443,7 +5443,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:clip-unclamped": "fnv1a64:3fc2d372705c82b4",
         "mutant:clip-unguarded": "fnv1a64:ee02332ec70994bd",
@@ -5489,7 +5489,7 @@
             "Strop.Kernel.clip_spec",
             "Strop.Kernel.clip_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5500,7 +5500,7 @@
             "Strop.Kernel.clip_spec",
             "Strop.Kernel.clip_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -5526,7 +5526,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:cover-drops-merged": "fnv1a64:08a914536eab9ccc",
         "exact:cover-touching-kept-apart": "fnv1a64:08a914536eab9ccc",
@@ -5851,7 +5851,7 @@
         "lean:viewport.glyph_at_loop.body": "fnv1a64:f5fb52a31801acdf",
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:cover-drops-merged": "fnv1a64:6cc5df7916fe0e19",
         "mutant:cover-touching-kept-apart": "fnv1a64:23dcfee78dff4cda",
@@ -5896,7 +5896,7 @@
             "Strop.Kernel.cover_spec",
             "Strop.Kernel.cover_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5907,7 +5907,7 @@
             "Strop.Kernel.cover_spec",
             "Strop.Kernel.cover_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -5917,7 +5917,7 @@
             "Strop.Kernel.cover_merge_spec",
             "Strop.Kernel.cover_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -5946,7 +5946,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:map-collapse-to-end": "fnv1a64:08a914536eab9ccc",
         "exact:map-left-affinity": "fnv1a64:08a914536eab9ccc",
@@ -6280,7 +6280,7 @@
         "lean:viewport.glyph_at_loop.body": "fnv1a64:f5fb52a31801acdf",
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:map-collapse-to-end": "fnv1a64:713b4fdded0074ee",
         "mutant:map-left-affinity": "fnv1a64:d1ff41debb759b37",
@@ -6330,7 +6330,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6342,7 +6342,7 @@
             "Strop.Kernel.map_through_edits_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6352,7 +6352,7 @@
             "Strop.Kernel.project_spec",
             "Strop.Kernel.project_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6362,7 +6362,7 @@
             "Strop.Kernel.project_loop_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6372,7 +6372,7 @@
             "Strop.Kernel.project_loop_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6382,7 +6382,7 @@
             "Strop.Kernel.project_loop_spec",
             "Strop.Kernel.project_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -6408,7 +6408,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:replace-above-overlaps": "fnv1a64:08a914536eab9ccc",
         "exact:replace-below-overlaps": "fnv1a64:08a914536eab9ccc",
@@ -6733,7 +6733,7 @@
         "lean:viewport.glyph_at_loop.body": "fnv1a64:f5fb52a31801acdf",
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:replace-above-overlaps": "fnv1a64:e129415625dcf605",
         "mutant:replace-below-overlaps": "fnv1a64:7b1b8d8023541c7a",
@@ -6778,7 +6778,7 @@
             "Strop.Kernel.replace_window_spec",
             "Strop.Kernel.replace_window_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6788,7 +6788,7 @@
             "Strop.Kernel.replace_below_spec",
             "Strop.Kernel.replace_window_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -6798,7 +6798,7 @@
             "Strop.Kernel.replace_above_spec",
             "Strop.Kernel.replace_window_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -6823,7 +6823,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:uncover-empty-part": "fnv1a64:08a914536eab9ccc",
         "exact:uncover-unguarded": "fnv1a64:08a914536eab9ccc",
@@ -7145,7 +7145,7 @@
         "lean:viewport.glyph_at_loop.body": "fnv1a64:f5fb52a31801acdf",
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:uncover-empty-part": "fnv1a64:d69c5dae66687eeb",
         "mutant:uncover-unguarded": "fnv1a64:ef877b5b5eae802d",
@@ -7189,7 +7189,7 @@
             "Strop.Kernel.uncover_spec",
             "Strop.Kernel.uncover_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7199,7 +7199,7 @@
             "Strop.Kernel.uncover_loop_spec",
             "Strop.Kernel.uncover_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -7224,7 +7224,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:layout-minimum-no-gaps": "fnv1a64:08a914536eab9ccc",
         "exact:layout-minimum-wraps": "fnv1a64:08a914536eab9ccc",
@@ -7274,7 +7274,7 @@
         "lean:layout.total": "fnv1a64:e0e2def64d3cefbb",
         "lean:layout.total_loop": "fnv1a64:31ca00ede6772384",
         "lean:layout.total_loop.body": "fnv1a64:a3123b41f0745e66",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:layout-minimum-no-gaps": "fnv1a64:cb7507d47b087e6f",
         "mutant:layout-minimum-wraps": "fnv1a64:a8577cad4952a8f1",
@@ -7323,7 +7323,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7340,7 +7340,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -7365,7 +7365,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:layout-share-unweighted": "fnv1a64:08a914536eab9ccc",
         "exact:layout-share-wraps": "fnv1a64:08a914536eab9ccc",
@@ -7415,7 +7415,7 @@
         "lean:layout.total": "fnv1a64:e0e2def64d3cefbb",
         "lean:layout.total_loop": "fnv1a64:31ca00ede6772384",
         "lean:layout.total_loop.body": "fnv1a64:a3123b41f0745e66",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:layout-share-unweighted": "fnv1a64:80f82dcb59eaf024",
         "mutant:layout-share-wraps": "fnv1a64:cce65f48310501e1",
@@ -7464,7 +7464,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7481,7 +7481,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -7522,7 +7522,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:layout-gap-dropped": "fnv1a64:08a914536eab9ccc",
         "exact:layout-gap-dropped-paired": "fnv1a64:08a914536eab9ccc",
@@ -7605,7 +7605,7 @@
         "lean:layout.total": "fnv1a64:e0e2def64d3cefbb",
         "lean:layout.total_loop": "fnv1a64:31ca00ede6772384",
         "lean:layout.total_loop.body": "fnv1a64:a3123b41f0745e66",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:layout-gap-dropped": "fnv1a64:c2dd857427c5a396",
         "mutant:layout-gap-dropped-paired": "fnv1a64:9050d3dab7a80d1b",
@@ -7652,55 +7652,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "layout-gap-dropped",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.tile_loop_body_spec",
-            "Strop.Kernel.tile_loop_total",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-minimum-forgotten",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.tile_loop_body_spec",
-            "Strop.Kernel.tile_loop_spec",
-            "Strop.Kernel.tile_loop_total",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-overrun",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.tile_loop_body_spec",
-            "Strop.Kernel.tile_loop_total",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-last-not-remainder",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.tile_loop_body_spec",
-            "Strop.Kernel.tile_loop_total",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "layout-minimum-no-gaps",
           "status": "killed",
           "broken": [
@@ -7714,41 +7665,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-share-unweighted",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.share_sat",
-            "Strop.Kernel.share_spec",
-            "Strop.Kernel.tile_exact",
-            "Strop.Kernel.tile_fair",
-            "Strop.Kernel.tile_fair_leaves",
-            "Strop.Kernel.tile_in_bounds",
-            "Strop.Kernel.tile_minimum",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-total-skips-first",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.tile_exact",
-            "Strop.Kernel.tile_fair",
-            "Strop.Kernel.tile_fair_leaves",
-            "Strop.Kernel.tile_in_bounds",
-            "Strop.Kernel.tile_minimum",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total",
-            "Strop.Kernel.total_sat",
-            "Strop.Kernel.total_spec"
-          ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7765,7 +7682,107 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-share-unweighted",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.share_sat",
+            "Strop.Kernel.share_spec",
+            "Strop.Kernel.tile_exact",
+            "Strop.Kernel.tile_fair",
+            "Strop.Kernel.tile_fair_leaves",
+            "Strop.Kernel.tile_in_bounds",
+            "Strop.Kernel.tile_minimum",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-share-wraps",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.share_sat",
+            "Strop.Kernel.share_spec",
+            "Strop.Kernel.tile_exact",
+            "Strop.Kernel.tile_fair",
+            "Strop.Kernel.tile_fair_leaves",
+            "Strop.Kernel.tile_in_bounds",
+            "Strop.Kernel.tile_minimum",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-gap-dropped",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.tile_loop_body_spec",
+            "Strop.Kernel.tile_loop_total",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-minimum-forgotten",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.tile_loop_body_spec",
+            "Strop.Kernel.tile_loop_spec",
+            "Strop.Kernel.tile_loop_total",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-overrun",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.tile_loop_body_spec",
+            "Strop.Kernel.tile_loop_total",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-last-not-remainder",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.tile_loop_body_spec",
+            "Strop.Kernel.tile_loop_total",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "layout-total-skips-first",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.tile_exact",
+            "Strop.Kernel.tile_fair",
+            "Strop.Kernel.tile_fair_leaves",
+            "Strop.Kernel.tile_in_bounds",
+            "Strop.Kernel.tile_minimum",
+            "Strop.Kernel.tile_spec",
+            "Strop.Kernel.tile_total",
+            "Strop.Kernel.total_sat",
+            "Strop.Kernel.total_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7783,24 +7800,7 @@
             "Strop.Kernel.total_sat",
             "Strop.Kernel.total_spec"
           ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "layout-share-wraps",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.share_sat",
-            "Strop.Kernel.share_spec",
-            "Strop.Kernel.tile_exact",
-            "Strop.Kernel.tile_fair",
-            "Strop.Kernel.tile_fair_leaves",
-            "Strop.Kernel.tile_in_bounds",
-            "Strop.Kernel.tile_minimum",
-            "Strop.Kernel.tile_spec",
-            "Strop.Kernel.tile_total"
-          ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7810,7 +7810,7 @@
             "Strop.Kernel.tile_loop_total",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7829,7 +7829,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7846,7 +7846,7 @@
             "Strop.Kernel.tile_spec",
             "Strop.Kernel.tile_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -7871,7 +7871,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:layout-total-skips-first": "fnv1a64:08a914536eab9ccc",
         "exact:layout-total-wraps": "fnv1a64:08a914536eab9ccc",
@@ -7921,7 +7921,7 @@
         "lean:layout.total": "fnv1a64:e0e2def64d3cefbb",
         "lean:layout.total_loop": "fnv1a64:31ca00ede6772384",
         "lean:layout.total_loop.body": "fnv1a64:a3123b41f0745e66",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:layout-total-skips-first": "fnv1a64:f99500f48c80349b",
         "mutant:layout-total-wraps": "fnv1a64:1f52d0f46a95e99c",
@@ -7970,7 +7970,7 @@
             "Strop.Kernel.total_sat",
             "Strop.Kernel.total_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -7988,7 +7988,7 @@
             "Strop.Kernel.total_sat",
             "Strop.Kernel.total_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8012,7 +8012,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-coherent-accepts-skew": "fnv1a64:08a914536eab9ccc",
         "exact:lines-coherent-forgets-old-order": "fnv1a64:08a914536eab9ccc",
@@ -8102,7 +8102,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-coherent-accepts-skew": "fnv1a64:50a86388b4bd26ae",
         "mutant:lines-coherent-forgets-old-order": "fnv1a64:3fea3ecbd48ad9bc",
@@ -8146,7 +8146,7 @@
             "Strop.Kernel.coherent_loop_spec",
             "Strop.Kernel.coherent_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8163,7 +8163,7 @@
             "Strop.Kernel.old_span_spec",
             "Strop.Kernel.runs_coherent"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8188,7 +8188,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-coherent-forgets-old-order": "fnv1a64:08a914536eab9ccc",
         "exact:lines-new-line-admits-deleted": "fnv1a64:08a914536eab9ccc",
@@ -8281,7 +8281,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-coherent-forgets-old-order": "fnv1a64:3fea3ecbd48ad9bc",
         "mutant:lines-new-line-admits-deleted": "fnv1a64:c94e22726423b079",
@@ -8320,26 +8320,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "lines-new-line-admits-deleted",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.new_line_loop_spec",
-            "Strop.Kernel.new_line_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "lines-new-line-forgets-additions",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.new_line_loop_spec",
-            "Strop.Kernel.new_line_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "lines-coherent-forgets-old-order",
           "status": "killed",
           "broken": [
@@ -8353,7 +8333,27 @@
             "Strop.Kernel.old_span_spec",
             "Strop.Kernel.runs_coherent"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "lines-new-line-admits-deleted",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.new_line_loop_spec",
+            "Strop.Kernel.new_line_spec"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "lines-new-line-forgets-additions",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.new_line_loop_spec",
+            "Strop.Kernel.new_line_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8378,7 +8378,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-old-line-admits-added": "fnv1a64:08a914536eab9ccc",
         "exact:lines-old-line-forgets-deletions": "fnv1a64:08a914536eab9ccc",
@@ -8471,7 +8471,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-old-line-admits-added": "fnv1a64:fc314c5ea89426ae",
         "mutant:lines-old-line-forgets-deletions": "fnv1a64:f48b73636edb278f",
@@ -8516,7 +8516,7 @@
             "Strop.Kernel.old_line_loop_spec",
             "Strop.Kernel.old_line_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8526,7 +8526,7 @@
             "Strop.Kernel.old_line_loop_spec",
             "Strop.Kernel.old_line_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8536,7 +8536,7 @@
             "Strop.Kernel.old_line_loop_spec",
             "Strop.Kernel.old_line_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8560,7 +8560,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-coherent-forgets-old-order": "fnv1a64:08a914536eab9ccc",
         "exact:lines-old-span-straddles-region": "fnv1a64:08a914536eab9ccc",
@@ -8650,7 +8650,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-coherent-forgets-old-order": "fnv1a64:3fea3ecbd48ad9bc",
         "mutant:lines-old-span-straddles-region": "fnv1a64:9d6bb6e2ea8168f3",
@@ -8688,16 +8688,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "lines-old-span-straddles-region",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.old_span_loop_spec",
-            "Strop.Kernel.old_span_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "lines-coherent-forgets-old-order",
           "status": "killed",
           "broken": [
@@ -8711,7 +8701,17 @@
             "Strop.Kernel.old_span_spec",
             "Strop.Kernel.runs_coherent"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "lines-old-span-straddles-region",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.old_span_loop_spec",
+            "Strop.Kernel.old_span_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8738,7 +8738,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-runs-deletion-at-hunk-end": "fnv1a64:08a914536eab9ccc",
         "exact:lines-runs-merge-across-context": "fnv1a64:08a914536eab9ccc",
@@ -8834,7 +8834,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-runs-deletion-at-hunk-end": "fnv1a64:cba1b98c5c1d46fa",
         "mutant:lines-runs-merge-across-context": "fnv1a64:6fa091605e4f2e54",
@@ -8882,7 +8882,7 @@
             "Strop.Kernel.runs_spec",
             "Strop.Kernel.runs_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8892,7 +8892,7 @@
             "Strop.Kernel.close_spec",
             "Strop.Kernel.runs_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8902,7 +8902,7 @@
             "Strop.Kernel.runs_spec",
             "Strop.Kernel.runs_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -8914,7 +8914,7 @@
             "Strop.Kernel.runs_coherent",
             "Strop.Kernel.runs_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -8937,7 +8937,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-sign-row-unclamped": "fnv1a64:08a914536eab9ccc",
         "lean:editmap.BatchRefusal": "fnv1a64:23a1a7a332e8db07",
@@ -9024,7 +9024,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-sign-row-unclamped": "fnv1a64:2611a8c64f1a5353",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -9066,7 +9066,7 @@
           "broken": [
             "Strop.Kernel.sign_row_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9089,7 +9089,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:lines-span-keeps-direction": "fnv1a64:08a914536eab9ccc",
         "lean:editmap.BatchRefusal": "fnv1a64:23a1a7a332e8db07",
@@ -9176,7 +9176,7 @@
         "lean:lines.sign_row": "fnv1a64:e1308941989163d6",
         "lean:lines.span": "fnv1a64:f6994cdf603dbd33",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:lines-span-keeps-direction": "fnv1a64:c2b80d18d87f6d02",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -9218,7 +9218,7 @@
           "broken": [
             "Strop.Kernel.span_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9241,7 +9241,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:rank-lower-score-first": "fnv1a64:08a914536eab9ccc",
         "lean:rank.Key": "fnv1a64:6bd546864659147e",
@@ -9287,7 +9287,7 @@
         "lean:rank.merge_loop2": "fnv1a64:0909f0c0b423b78e",
         "lean:rank.merge_loop2.body": "fnv1a64:ae1cac71053a05d6",
         "lean:roomy": "fnv1a64:413d29e5953adb4a",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:rank-lower-score-first": "fnv1a64:a5cfce34e844051b",
         "proof:Kernel/Rank.lean": "fnv1a64:3a5d09a09f3f7e77",
@@ -9329,7 +9329,7 @@
             "Strop.Kernel.Rank.before_spec",
             "Strop.Kernel.Rank.merge_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9356,7 +9356,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:merge-unguarded": "fnv1a64:08a914536eab9ccc",
         "exact:rank-lower-score-first": "fnv1a64:08a914536eab9ccc",
@@ -9435,7 +9435,7 @@
         "lean:selections.merge": "fnv1a64:e32f5c3e48f72541",
         "lean:selections.merge_loop": "fnv1a64:200b8835e544ba7f",
         "lean:selections.merge_loop.body": "fnv1a64:f58885aae9837170",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:merge-unguarded": "fnv1a64:cb958cf9aa69caf3",
         "mutant:rank-lower-score-first": "fnv1a64:a5cfce34e844051b",
@@ -9476,23 +9476,23 @@
       },
       "mutant_results": [
         {
-          "mutant": "merge-unguarded",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Rank.merge_spec",
-            "Strop.Kernel.Rank.merge_total"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "rank-lower-score-first",
           "status": "killed",
           "broken": [
             "Strop.Kernel.Rank.before_spec",
             "Strop.Kernel.Rank.merge_spec"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "merge-unguarded",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Rank.merge_spec",
+            "Strop.Kernel.Rank.merge_total"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -9502,7 +9502,7 @@
             "Strop.Kernel.Rank.merge_loop0_spec",
             "Strop.Kernel.Rank.merge_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -9514,7 +9514,7 @@
             "Strop.Kernel.Rank.merge_spec",
             "Strop.Kernel.Rank.merge_total"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9540,7 +9540,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:innermost-first-not-shortest": "fnv1a64:08a914536eab9ccc",
         "exact:innermost-not-strict": "fnv1a64:08a914536eab9ccc",
@@ -9576,7 +9576,7 @@
         "lean:selections.innermost_loop": "fnv1a64:5a6d8a5a624396de",
         "lean:selections.innermost_loop.body": "fnv1a64:ebd8ee0506949ad8",
         "lean:selections.qualifies": "fnv1a64:b2102d8da24ad01f",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:innermost-first-not-shortest": "fnv1a64:9a4666478988c2c2",
         "mutant:innermost-not-strict": "fnv1a64:b14d420c23ec2f2b",
@@ -9621,7 +9621,7 @@
             "Strop.Kernel.innermost_loop_spec",
             "Strop.Kernel.innermost_none"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -9634,7 +9634,7 @@
             "Strop.Kernel.innermost_none",
             "Strop.Kernel.qualifies_iff"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9665,7 +9665,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:merge-drops-reach": "fnv1a64:08a914536eab9ccc",
         "exact:merge-primary-stale": "fnv1a64:08a914536eab9ccc",
@@ -9741,7 +9741,7 @@
         "lean:selections.merge": "fnv1a64:e32f5c3e48f72541",
         "lean:selections.merge_loop": "fnv1a64:200b8835e544ba7f",
         "lean:selections.merge_loop.body": "fnv1a64:f58885aae9837170",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:merge-drops-reach": "fnv1a64:3c0cbe67be927a00",
         "mutant:merge-primary-stale": "fnv1a64:2242458b24a75bf0",
@@ -9796,7 +9796,7 @@
             "Strop.Kernel.merge_primary",
             "Strop.Kernel.merge_sorted"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -9808,7 +9808,7 @@
             "Strop.Kernel.merge_fixed",
             "Strop.Kernel.merge_loop_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -9819,7 +9819,7 @@
             "Strop.Kernel.merge_primary",
             "Strop.Kernel.merge_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -9847,7 +9847,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:map-collapse-to-end-paired": "fnv1a64:08a914536eab9ccc",
         "exact:offsets-forgets-removed": "fnv1a64:08a914536eab9ccc",
@@ -9924,7 +9924,7 @@
         "lean:selections.offsets": "fnv1a64:00cc022cde908651",
         "lean:selections.offsets_loop": "fnv1a64:88e6d8daecc2b80a",
         "lean:selections.offsets_loop.body": "fnv1a64:665efb4f0b99b101",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:map-collapse-to-end-paired": "fnv1a64:764ebc2233670506",
         "mutant:offsets-forgets-removed": "fnv1a64:2a10405274d4cdc8",
@@ -9963,29 +9963,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "offsets-forgets-removed",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.offsets_loop_spec",
-            "Strop.Kernel.offsets_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
-          "mutant": "offsets-forgets-removed-paired",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.offsets_agrees",
-            "Strop.Kernel.offsets_landing",
-            "Strop.Kernel.offsets_loop_spec",
-            "Strop.Kernel.offsets_spec",
-            "Strop.Kernel.satOffset_eq"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "map-collapse-to-end-paired",
           "status": "killed",
           "broken": [
@@ -9998,7 +9975,30 @@
             "Strop.Kernel.offsets_agrees",
             "Strop.Kernel.offsets_landing"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "offsets-forgets-removed-paired",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.offsets_agrees",
+            "Strop.Kernel.offsets_landing",
+            "Strop.Kernel.offsets_loop_spec",
+            "Strop.Kernel.offsets_spec",
+            "Strop.Kernel.satOffset_eq"
+          ],
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "offsets-forgets-removed",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.offsets_loop_spec",
+            "Strop.Kernel.offsets_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10024,7 +10024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:piece-always-first": "fnv1a64:08a914536eab9ccc",
         "exact:piece-more-pieces-split": "fnv1a64:08a914536eab9ccc",
@@ -10054,7 +10054,7 @@
         "exact:piece-more-pieces-split": "fnv1a64:08a914536eab9ccc",
         "gate": "fnv1a64:7e86fef0d09325bf",
         "lean:selections.piece": "fnv1a64:1b5eaa387f514c9f",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:piece-always-first": "fnv1a64:c4e113362cb5dd8a",
         "mutant:piece-more-pieces-split": "fnv1a64:47934017eacf05e8",
@@ -10095,7 +10095,7 @@
           "broken": [
             "Strop.Kernel.piece_whole"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -10104,7 +10104,7 @@
           "broken": [
             "Strop.Kernel.piece_own"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10128,7 +10128,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:tabline-current-unnamed": "fnv1a64:08a914536eab9ccc",
         "exact:tabline-grow-past-width": "fnv1a64:08a914536eab9ccc",
@@ -10229,7 +10229,7 @@
         "lean:tabline.label_cells": "fnv1a64:8be715adbe35766a",
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:tabline-current-unnamed": "fnv1a64:12f15d84c935d402",
         "mutant:tabline-grow-past-width": "fnv1a64:c19f137fb3d58a66",
@@ -10272,7 +10272,7 @@
             "Strop.Kernel.Tabline.fit_spec",
             "Strop.Kernel.Tabline.named_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -10282,7 +10282,7 @@
             "Strop.Kernel.Tabline.fit_loop1_spec",
             "Strop.Kernel.Tabline.fit_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10305,7 +10305,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:tabline-current-unnamed": "fnv1a64:08a914536eab9ccc",
         "lean:coverage.Certificate": "fnv1a64:6630e663bd23260e",
@@ -10403,7 +10403,7 @@
         "lean:tabline.label_cells": "fnv1a64:8be715adbe35766a",
         "lean:tabline.named": "fnv1a64:47dd807497af689d",
         "lean:tabline.run": "fnv1a64:ed8e21b7983666dd",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:tabline-current-unnamed": "fnv1a64:12f15d84c935d402",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -10445,7 +10445,7 @@
             "Strop.Kernel.Tabline.fit_spec",
             "Strop.Kernel.Tabline.named_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10468,7 +10468,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-cell-at-ignores-origin": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -10613,7 +10613,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-cell-at-ignores-origin": "fnv1a64:2b450aea901a229e",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -10655,7 +10655,7 @@
           "broken": [
             "Strop.Kernel.Viewport.cell_at_clip"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10680,7 +10680,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-keep-one-row-low": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-top-past-content": "fnv1a64:08a914536eab9ccc",
@@ -10828,7 +10828,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-keep-one-row-low": "fnv1a64:14f03cd702ab4cc6",
         "mutant:viewport-top-past-content": "fnv1a64:edcd0928f8802e7e",
@@ -10871,7 +10871,7 @@
           "broken": [
             "Strop.Kernel.Viewport.clamp_top_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -10881,7 +10881,7 @@
             "Strop.Kernel.Viewport.keep_follow",
             "Strop.Kernel.Viewport.keep_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -10908,7 +10908,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-cell-at-ignores-origin": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-clip-no-left-clamp": "fnv1a64:08a914536eab9ccc",
@@ -11265,7 +11265,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-cell-at-ignores-origin": "fnv1a64:2b450aea901a229e",
         "mutant:viewport-clip-no-left-clamp": "fnv1a64:f393059f41a02cd4",
@@ -11306,21 +11306,21 @@
       },
       "mutant_results": [
         {
-          "mutant": "viewport-clip-no-left-clamp",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Viewport.clip_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "viewport-cell-at-ignores-origin",
           "status": "killed",
           "broken": [
             "Strop.Kernel.Viewport.cell_at_clip"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "viewport-clip-no-left-clamp",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Viewport.clip_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -11329,7 +11329,7 @@
           "broken": [
             "Strop.Kernel.Viewport.clip_crop"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -11352,7 +11352,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-covers-origin-only": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -11497,7 +11497,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-covers-origin-only": "fnv1a64:003d7d2e63801011",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -11539,7 +11539,7 @@
           "broken": [
             "Strop.Kernel.Viewport.covers_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -11564,7 +11564,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-keep-one-row-low": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-selection-off-screen": "fnv1a64:08a914536eab9ccc",
@@ -11712,7 +11712,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-keep-one-row-low": "fnv1a64:14f03cd702ab4cc6",
         "mutant:viewport-selection-off-screen": "fnv1a64:0293d3887b16a0f8",
@@ -11750,22 +11750,22 @@
       },
       "mutant_results": [
         {
-          "mutant": "viewport-selection-off-screen",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Viewport.follow_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "viewport-keep-one-row-low",
           "status": "killed",
           "broken": [
             "Strop.Kernel.Viewport.keep_follow",
             "Strop.Kernel.Viewport.keep_spec"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "viewport-selection-off-screen",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Viewport.follow_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -11792,7 +11792,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-glyph-at-past-end-always": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-glyph-at-past-end-first": "fnv1a64:08a914536eab9ccc",
@@ -11943,7 +11943,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-glyph-at-past-end-always": "fnv1a64:75f4708352e32f73",
         "mutant:viewport-glyph-at-past-end-first": "fnv1a64:7059a3418972582b",
@@ -11988,7 +11988,7 @@
             "Strop.Kernel.Viewport.glyph_at_loop_spec",
             "Strop.Kernel.Viewport.glyph_at_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -11997,7 +11997,7 @@
           "broken": [
             "Strop.Kernel.Viewport.glyph_at_bound"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -12007,7 +12007,7 @@
             "Strop.Kernel.Viewport.glyph_at_bound",
             "Strop.Kernel.Viewport.glyph_at_monotone"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -12031,7 +12031,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-keep-one-row-low": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -12176,7 +12176,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-keep-one-row-low": "fnv1a64:14f03cd702ab4cc6",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -12219,7 +12219,7 @@
             "Strop.Kernel.Viewport.keep_follow",
             "Strop.Kernel.Viewport.keep_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -12243,7 +12243,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-line-at-past-end": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-window-one-short": "fnv1a64:08a914536eab9ccc",
@@ -12391,7 +12391,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-line-at-past-end": "fnv1a64:f4f1cdfac535f00f",
         "mutant:viewport-window-one-short": "fnv1a64:c934dccce1301c63",
@@ -12434,7 +12434,7 @@
           "broken": [
             "Strop.Kernel.Viewport.line_at_rows"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -12444,7 +12444,7 @@
             "Strop.Kernel.Viewport.line_at_rows",
             "Strop.Kernel.Viewport.rows_crop"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -12467,7 +12467,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-pick-edge-inclusive": "fnv1a64:08a914536eab9ccc",
         "lean:cache.Slot": "fnv1a64:c4676a35e9b2fe90",
@@ -12612,7 +12612,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-pick-edge-inclusive": "fnv1a64:3d4d0e096f90aa49",
         "proof:Kernel/EditMap.lean": "fnv1a64:52cf7de679192367",
@@ -12655,7 +12655,7 @@
             "Strop.Kernel.Viewport.pick_loop_spec",
             "Strop.Kernel.Viewport.pick_spec"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
@@ -12682,7 +12682,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:68b8aa5148c48e83",
+      "fingerprint": "fnv1a64:8684561229c2002a",
       "inputs": {
         "exact:viewport-line-at-past-end": "fnv1a64:08a914536eab9ccc",
         "exact:viewport-window-one-short": "fnv1a64:08a914536eab9ccc",
@@ -12833,7 +12833,7 @@
         "lean:viewport.pick_loop": "fnv1a64:9e5862d2ff052621",
         "lean:viewport.pick_loop.body": "fnv1a64:0516e84d59d3f0e9",
         "lean:viewport.rows": "fnv1a64:e984cf74e2d73fad",
-        "manifest:Cargo.toml": "fnv1a64:93719334e345c71d",
+        "manifest:Cargo.toml": "fnv1a64:ae3579db0ecfce7a",
         "manifest:crates/strop-kernel/Cargo.toml": "fnv1a64:0d34195028a20b99",
         "mutant:viewport-line-at-past-end": "fnv1a64:f4f1cdfac535f00f",
         "mutant:viewport-window-one-short": "fnv1a64:c934dccce1301c63",
@@ -12872,21 +12872,12 @@
       },
       "mutant_results": [
         {
-          "mutant": "viewport-window-past-end",
-          "status": "killed",
-          "broken": [
-            "Strop.Kernel.Viewport.rows_spec"
-          ],
-          "source": "observed",
-          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
-        },
-        {
           "mutant": "viewport-line-at-past-end",
           "status": "killed",
           "broken": [
             "Strop.Kernel.Viewport.line_at_rows"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         },
         {
@@ -12896,11 +12887,20 @@
             "Strop.Kernel.Viewport.line_at_rows",
             "Strop.Kernel.Viewport.rows_crop"
           ],
-          "source": "observed",
+          "source": "carried",
+          "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+        },
+        {
+          "mutant": "viewport-window-past-end",
+          "status": "killed",
+          "broken": [
+            "Strop.Kernel.Viewport.rows_spec"
+          ],
+          "source": "carried",
           "observed_at": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
         }
       ]
     }
   ],
-  "commit": "8d7f4cbba0948fd81310af819447a0543ed8ab09"
+  "commit": "6191d5628357340d9b01797450a30fe3d9c67d81"
 }
