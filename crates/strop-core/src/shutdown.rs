@@ -61,7 +61,11 @@ mod tests {
     fn a_send_to_a_dropped_receiver_is_shutdown_not_a_failure() {
         let (tx, rx) = mpsc::channel();
         assert!(send_or_shutdown(&tx, 1));
-        assert_eq!(rx.recv(), Ok(1));
+        assert_eq!(
+            rx.try_recv(),
+            Ok(1),
+            "the event was sent, not just reported"
+        );
         drop(rx);
         assert!(!send_or_shutdown(&tx, 2));
     }
@@ -71,7 +75,11 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let once = tx.clone();
         assert!(send_once_or_shutdown(|v| once.send(v), 5));
-        assert_eq!(rx.recv(), Ok(5));
+        assert_eq!(
+            rx.try_recv(),
+            Ok(5),
+            "the event was sent, not just reported"
+        );
         drop(rx);
         assert!(!send_once_or_shutdown(|v| tx.send(v), 6));
     }
