@@ -101,3 +101,44 @@ pub fn preview(text: &str) -> String {
     }
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn limits(bytes: usize, events: u64, record_bytes: usize) -> Limits {
+        Limits {
+            bytes,
+            events,
+            record_bytes,
+        }
+    }
+
+    #[test]
+    fn the_defaults_are_valid_and_each_bound_is_checked_at_both_ends() {
+        assert!(Limits::default().valid());
+        let ok = |l: Limits| l.valid();
+        // bytes: at least twice the terminal reserve, at most the cap
+        assert!(ok(limits(TERMINAL_RESERVE * 2, 1, 1)));
+        assert!(!ok(limits(TERMINAL_RESERVE * 2 - 1, 1, 1)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, 1, 1)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES + 1, 1, 1)));
+        // events: positive, at most the cap
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 0, 1)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS, 1)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS + 1, 1)));
+        // record bytes: positive, at most the cap
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 1, 0)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, 1, MAX_RECORD_BYTES)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 1, MAX_RECORD_BYTES + 1)));
+    }
+
+    #[test]
+    fn a_preview_keeps_120_characters_and_marks_a_cut() {
+        let exact = "é".repeat(120);
+        assert_eq!(preview(&exact), exact);
+        let longer = "é".repeat(121);
+        assert_eq!(preview(&longer), format!("{exact}…"));
+        assert_eq!(preview(""), "");
+    }
+}

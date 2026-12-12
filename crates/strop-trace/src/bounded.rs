@@ -46,4 +46,14 @@ mod tests {
         assert!(bytes.write(b"defghij").is_err());
         assert_eq!(bytes.into_vec(), b"abc".to_vec());
     }
+
+    #[test]
+    fn a_write_that_exactly_fills_the_limit_is_accepted() {
+        let mut bytes = Bytes::new(4);
+        assert_eq!(bytes.write(b"ab").unwrap(), 2);
+        assert_eq!(bytes.write(b"cd").unwrap(), 2);
+        assert!(bytes.write(b"e").is_err());
+        assert!(bytes.flush().is_ok());
+        assert_eq!(bytes.into_vec(), b"abcd".to_vec());
+    }
 }

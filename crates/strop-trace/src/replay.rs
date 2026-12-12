@@ -807,4 +807,157 @@ mod tests {
         let other = Tape::replay(vec![request("a", json!(null))]);
         assert!(other.request("a", &json!({"n": 1})).is_err());
     }
+
+    /// A sink that keeps what it is handed and answers from settable state.
+    struct Probe {
+        captures: Cell<bool>,
+        nodes: RefCell<Vec<Node>>,
+        stops: Cell<u32>,
+        host: Tick,
+    }
+
+    impl Probe {
+        fn new(captures: bool) -> Rc<Self> {
+            Rc::new(Self {
+                captures: Cell::new(captures),
+                nodes: RefCell::new(Vec::new()),
+                stops: Cell::new(0),
+                host: Tick {
+                    monotonic_ms: 50,
+                    unix_seconds: 1_000,
+                },
+            })
+        }
+        fn count(&self, pick: impl Fn(&Node) -> bool) -> usize {
+            self.nodes.borrow().iter().filter(|n| pick(n)).count()
+        }
+    }
+
+    impl TapeSink for Probe {
+        fn captures_content(&self) -> bool {
+            self.captures.get()
+        }
+        fn record_node(&self, node: &Node) {
+            self.nodes.borrow_mut().push(node.clone());
+        }
+        fn stop_content_capture(&self) {
+            self.stops.set(self.stops.get() + 1);
+            self.captures.set(false);
+        }
+        fn mark_incomplete(&self, _message: &'static str) {}
+        fn host_tick(&self) -> Tick {
+            self.host
+        }
+    }
+
+    #[test]
+    fn with_sink_installs_a_sink_that_emit_reaches() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        tape.seed(&json!({"s": 1})).unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Seed { .. })), 1);
+        // a tape without a sink records nothing and still succeeds
+        let bare = Tape::new();
+        bare.seed(&json!({"s": 1})).unwrap();
+        bare.finish().unwrap();
+    }
+
+    #[test]
+    fn captures_follows_the_sinks_capture_setting_both_ways() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        assert!(tape.observes());
+        probe.captures.set(false);
+        assert!(!tape.observes());
+        assert!(!Tape::new().observes(), "no sink, nothing observed");
+    }
+
+    #[test]
+    fn emit_records_content_only_while_the_sink_captures() {
+        let probe = Probe::new(false);
+        let tape = Tape::with_sink(probe.clone());
+        tape.finish().unwrap();
+        assert_eq!(probe.nodes.borrow().len(), 0, "not capturing: End dropped");
+
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        tape.finish().unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
+    }
+
+    #[test]
+    fn emit_records_the_opaque_marker_even_when_capture_is_off() {
+        let probe = Probe::new(false);
+        let tape = Tape::with_sink(probe.clone());
+        tape.omit_content("private").unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
+    }
+
+    #[test]
+    fn omit_content_marks_once_stops_capture_and_blocks_later_content() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        assert!(!tape.content_omitted());
+        tape.omit_content("private").unwrap();
+        tape.omit_content("private").unwrap();
+        assert!(tape.content_omitted());
+        assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
+        assert_eq!(probe.stops.get(), 1, "capture stops once");
+        // content after the boundary is withheld, the End still lands
+        probe.captures.set(true);
+        assert!(!tape.observes());
+        tape.seed(&json!(1)).unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Seed { .. })), 0);
+        tape.finish().unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
+    }
+
+    #[test]
+    fn omit_content_is_refused_in_replay_and_after_a_fault() {
+        let replaying = Tape::replay(vec![]);
+        refused(
+            replaying.omit_content("private"),
+            "unrecorded private boundary",
+        );
+        let tape = Tape::new();
+        tape.set_tick(Tick {
+            monotonic_ms: 5,
+            unix_seconds: 0,
+        })
+        .unwrap();
+        assert!(tape.set_tick(Tick::default()).is_err());
+        assert!(tape.omit_content("private").is_err());
+        assert!(!tape.content_omitted());
+    }
+
+    #[cfg(feature = "test-support")]
+    #[test]
+    fn a_fixture_tape_records_its_own_nodes_and_never_stops_a_sink() {
+        let tape = Tape::fixture(|_, _| Ok(json!(null)));
+        tape.omit_content("private").unwrap();
+        assert!(matches!(
+            tape.fixture_nodes().as_slice(),
+            [Node::Opaque { .. }]
+        ));
+        assert!(!tape.observes(), "opaque beats the fixture");
+        assert!(Tape::fixture(|_, _| Ok(json!(null))).observes());
+    }
+
+    #[test]
+    fn sample_tick_takes_the_host_clock_but_never_runs_backwards() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        let sampled = tape.sample_tick();
+        assert_eq!(sampled, probe.host);
+        tape.set_tick(Tick {
+            monotonic_ms: 80,
+            unix_seconds: 7,
+        })
+        .unwrap();
+        let sampled = tape.sample_tick();
+        assert_eq!(sampled.monotonic_ms, 80);
+        assert_eq!(sampled.unix_seconds, 1_000);
+        // without a sink the logical clock answers
+        assert_eq!(Tape::new().sample_tick(), Tick::default());
+    }
 }
