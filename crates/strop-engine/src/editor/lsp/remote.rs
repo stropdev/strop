@@ -4,7 +4,6 @@
 //! project layer never stand in for the host. All I/O is on the
 //! discovery job.
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::channel;
 
 use strop_core::worker::CancelToken;
 use strop_remote::exec::ExecHost;
@@ -264,20 +263,20 @@ pub(super) fn discover(
         return None;
     }
     // 5. Spawn on the host; a missing program is the host's own answer.
-    let (tx, rx) = channel();
+    let events = super::events::ServerEvents::held();
     match Client::spawn(
         &spec,
         Workspace::Remote {
             endpoint: endpoint.clone(),
             root: root.clone(),
         },
-        tx,
+        strop_lsp_io::Events::shared(events.clone()),
         host.command(&spec.argv(), Some(&root)),
     ) {
         Ok(client) => {
             let server = client.id();
             if let Ok(mut table) = transport.lock() {
-                table.insert(server, LiveTransport { client, rx });
+                table.insert(server, LiveTransport { client, events });
             }
             Some(record(
                 Some(server),

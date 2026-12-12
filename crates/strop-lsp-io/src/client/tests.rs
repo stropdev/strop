@@ -54,13 +54,14 @@ impl Wire {
     fn with_router<St: Send + 'static>(
         build: impl FnOnce(
             async_lsp::ServerSocket,
-            Sender<LspEvent>,
+            Events,
             ServerId,
             ServerCaps,
             Arc<parking_lot::Mutex<sync::SyncState>>,
         ) -> Router<St>,
     ) -> (Client, Receiver<LspEvent>, Self) {
-        let (tx, rx) = channel();
+        let (raw, rx) = channel();
+        let tx = Events::from(raw);
         let id = ServerId::allocate();
         let caps = ServerCaps::default();
         let sync = Arc::new(parking_lot::Mutex::new(sync::SyncState::default()));

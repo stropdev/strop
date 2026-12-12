@@ -270,13 +270,6 @@ impl Editor {
     }
 
     pub fn drain_lsp(&mut self) {
-        let mut events = Vec::new();
-        for server in &self.lsp_servers {
-            events.extend(server.rx.try_iter());
-        }
-        for event in events {
-            self.handle_lsp_event(event);
-        }
         while let Some(delivery) = self
             .scheduler
             .recv_matching(std::time::Duration::ZERO, is_lsp_attach)

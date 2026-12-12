@@ -2,8 +2,8 @@
 //! the initialize handshake. The server process itself is the caller's
 //! `Command`, run to settlement by [`super::process`].
 
+use super::Events;
 use std::ops::ControlFlow;
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
 use async_lsp::lsp_types::notification::{LogMessage, PublishDiagnostics, ShowMessage};
@@ -20,7 +20,7 @@ use strop_lsp::target::Workspace;
 use strop_lsp::ServerCaps;
 
 pub(crate) struct ClientState {
-    tx: Sender<LspEvent>,
+    tx: Events,
     id: ServerId,
     caps: ServerCaps,
     sync: Arc<parking_lot::Mutex<sync::SyncState>>,
@@ -59,7 +59,7 @@ impl std::error::Error for SpawnError {}
 /// tolerant catch-all. A free function (not a closure inline in
 /// `spawn`) so tests drive the exact handlers a spawned client uses.
 pub(crate) fn client_router(
-    tx: Sender<LspEvent>,
+    tx: Events,
     id: ServerId,
     caps: ServerCaps,
     sync: Arc<parking_lot::Mutex<sync::SyncState>>,
@@ -173,7 +173,7 @@ impl Client {
     pub fn spawn(
         spec: &registry::ServerSpec<'_>,
         workspace: Workspace,
-        tx: Sender<LspEvent>,
+        tx: impl Into<Events>,
         command: std::process::Command,
     ) -> Result<Self, SpawnError> {
         Self::spawn_checked(spec, workspace, tx, command, || Ok(()))
@@ -185,10 +185,11 @@ impl Client {
     pub fn spawn_checked(
         spec: &registry::ServerSpec<'_>,
         workspace: Workspace,
-        tx: Sender<LspEvent>,
+        tx: impl Into<Events>,
         command: std::process::Command,
         check: impl FnOnce() -> std::io::Result<()> + Send + 'static,
     ) -> Result<Self, SpawnError> {
+        let tx = tx.into();
         let root_uri = workspace.uri(workspace.root()).ok_or(SpawnError::RootUri)?;
         let label_workspace = workspace.label();
         // The thread is 'static: it gets owned copies, never borrows

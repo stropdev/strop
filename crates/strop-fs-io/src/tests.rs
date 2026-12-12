@@ -514,4 +514,22 @@ fn a_directory_removal_without_stale_locks_has_nothing_to_report() {
         };
         assert!(warnings.is_empty(), "{warnings:?}");
     });
+
+#[test]
+fn an_io_error_maps_to_the_failure_kind_a_caller_acts_on() {
+    use std::io::{Error, ErrorKind};
+    for (kind, expected) in [
+        (ErrorKind::PermissionDenied, FsFailureKind::Permission),
+        (ErrorKind::AlreadyExists, FsFailureKind::Conflict),
+        (ErrorKind::NotFound, FsFailureKind::Conflict),
+        (ErrorKind::InvalidInput, FsFailureKind::InvalidPath),
+        (ErrorKind::DirectoryNotEmpty, FsFailureKind::Unsupported),
+        (ErrorKind::Other, FsFailureKind::Io),
+    ] {
+        assert_eq!(
+            crate::io_failure(Error::from(kind)).kind,
+            expected,
+            "{kind:?}"
+        );
+    }
 }

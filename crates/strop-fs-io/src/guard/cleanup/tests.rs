@@ -115,3 +115,21 @@ fn new_arrivals_are_not_rescanned_or_deleted() {
         );
     });
 }
+
+#[test]
+fn only_a_lock_name_with_a_64_digit_lowercase_hex_hash_is_a_protocol_name() {
+    let hash = "0123456789abcdef".repeat(4);
+    assert!(protocol_name(format!(".strop-lock-{hash}").as_bytes()));
+    assert!(!protocol_name(
+        format!(".strop-lock-{}", &hash[..63]).as_bytes()
+    ));
+    assert!(!protocol_name(format!(".strop-lock-{hash}0").as_bytes()));
+    assert!(!protocol_name(
+        format!(".strop-lock-{}G", &hash[..63]).as_bytes()
+    ));
+    assert!(!protocol_name(
+        format!(".strop-lock-{}A", &hash[..63]).as_bytes()
+    ));
+    assert!(!protocol_name(format!(".strop-save-{hash}").as_bytes()));
+    assert!(!protocol_name(hash.as_bytes()));
+}
