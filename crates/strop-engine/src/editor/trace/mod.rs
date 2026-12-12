@@ -44,7 +44,7 @@ impl InputScope {
             key: Key,
             replay: String,
         }
-        let source = if editor.macro_depth > 0 {
+        let source = if editor.repeat.macro_depth > 0 {
             InputSource::Macro
         } else if depth > 0 {
             InputSource::Synthetic

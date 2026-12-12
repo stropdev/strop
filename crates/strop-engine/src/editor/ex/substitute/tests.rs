@@ -43,7 +43,7 @@ fn preview_apply_and_cancel_share_one_plan_without_composition_effects() {
     assert_eq!(editor.buf().text().to_string(), original);
     assert_eq!(editor.buf().revision(), revision);
     assert!(!editor.buf().is_dirty());
-    assert!(editor.last_search.is_none());
+    assert!(editor.repeat.last_search.is_none());
     assert!(editor.register(None).text.is_empty());
     let preview = ready(&editor);
     assert_eq!(preview.count(), 3);
@@ -63,7 +63,7 @@ fn preview_apply_and_cancel_share_one_plan_without_composition_effects() {
     assert!(!editor.cmdline.is_open());
     assert_eq!(editor.buf().text().to_string(), original);
     assert_eq!(editor.buf().revision(), revision);
-    assert!(editor.last_search.is_none());
+    assert!(editor.repeat.last_search.is_none());
     assert!(editor.register(None).text.is_empty());
 
     editor.feed_text(":%s/alpha/omega/g\r");
