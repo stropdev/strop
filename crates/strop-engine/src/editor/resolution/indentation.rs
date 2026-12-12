@@ -100,7 +100,7 @@ impl Editor {
         };
         let cursors = self.all_cursors();
         let operation = Operation::Indentation(request.clone());
-        if let Some((key, ready)) = &self.resolution.ready {
+        if let Some((key, ready)) = &self.analysis.resolution.ready {
             if self.resolution_matches(key, &operation, &cursors) {
                 return ready.as_ref().ok()?.indentation.clone();
             }
@@ -230,7 +230,7 @@ impl Editor {
             batch,
             ropes,
             cancel,
-            events: self.resolution.tx.clone(),
+            events: self.analysis.resolution.tx.clone(),
         };
         let worker = self.analysis.worker().cloned();
         let events = job.events.clone();

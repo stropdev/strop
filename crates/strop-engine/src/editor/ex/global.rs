@@ -208,10 +208,10 @@ fn typed_key(c: char) -> Key {
 /// what `compound_end` needs.
 fn compound_begin(editor: &mut Editor) -> (DocumentId, bool) {
     let document = editor.current();
-    let deferring = editor.resolution.enabled;
+    let deferring = editor.analysis.resolution.enabled;
     if editor.cmdline.ex.compound == 0 {
         editor.cmdline.ex.compound_step = Some(editor.open_step(document));
-        editor.resolution.enabled = false;
+        editor.analysis.resolution.enabled = false;
     }
     editor.cmdline.ex.compound += 1;
     (document, deferring)
@@ -220,7 +220,7 @@ fn compound_begin(editor: &mut Editor) -> (DocumentId, bool) {
 fn compound_end(editor: &mut Editor, (_, deferring): (DocumentId, bool)) {
     editor.cmdline.ex.compound -= 1;
     if editor.cmdline.ex.compound == 0 {
-        editor.resolution.enabled = deferring;
+        editor.analysis.resolution.enabled = deferring;
         if let Some(step) = editor.cmdline.ex.compound_step.take() {
             editor.close_step(step);
         }

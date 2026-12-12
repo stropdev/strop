@@ -191,11 +191,11 @@ impl Editor {
     /// Let the resolution actor go: it finishes what it holds and stops. Until
     /// its `Stopped` arrives the stop is a ticket of its own.
     pub(crate) fn stop_resolution(&mut self) {
-        self.resolution.cancel();
-        self.resolution.queue.clear();
-        self.resolution.staged.clear();
-        self.resolution.worker = None;
-        if !self.resolution.started || self.resolution.stopping.is_some() {
+        self.analysis.resolution.cancel();
+        self.analysis.resolution.queue.clear();
+        self.analysis.resolution.staged.clear();
+        self.analysis.resolution.worker = None;
+        if !self.analysis.resolution.started || self.analysis.resolution.stopping.is_some() {
             return;
         }
         let id = match self
@@ -208,7 +208,7 @@ impl Editor {
                 return;
             }
         };
-        self.resolution.stopping = Some(id);
+        self.analysis.resolution.stopping = Some(id);
         let job = crate::effect::EngineJob::new("grammar.stop", &(), |_| {}).key_only();
         self.launch_engine_job(id, job);
     }
@@ -226,7 +226,7 @@ impl Editor {
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
             .map_err(|error| error.message)?
             .id;
-        let tx = self.resolution.tx.clone();
+        let tx = self.analysis.resolution.tx.clone();
         let started = Arc::new(parking_lot::Mutex::new(Started::Replayed));
         let state = started.clone();
         let job = crate::effect::EngineJob::new("grammar.start", &(), move |failure| {
@@ -250,14 +250,14 @@ impl Editor {
             Started::Failed(message) => Err(message),
             // A replay starts nothing: the recorded events carry on.
             Started::Replayed => {
-                self.resolution.started = true;
+                self.analysis.resolution.started = true;
                 Ok(())
             }
             Started::Up(up) => {
                 let (worker, handle) = *up;
-                self.resolution.worker = Some(worker);
-                self.resolution.actor = Some(handle);
-                self.resolution.started = true;
+                self.analysis.resolution.worker = Some(worker);
+                self.analysis.resolution.actor = Some(handle);
+                self.analysis.resolution.started = true;
                 Ok(())
             }
         }
@@ -267,7 +267,7 @@ impl Editor {
     /// run on input/render. This is a work bound, not a second grammar dialect.
     pub(crate) fn resolution_is_large(&self, command: &Command) -> bool {
         const INLINE_BYTES: usize = 4096;
-        self.resolution.enabled
+        self.analysis.resolution.enabled
             && (self.buf().len_bytes() > INLINE_BYTES || command.count.unwrap_or(1) > INLINE_BYTES)
     }
     fn resolution_matches(
@@ -289,7 +289,7 @@ impl Editor {
         command: &Command,
         cursors: &[usize],
     ) -> Option<Result<&ResolutionData, &str>> {
-        let (key, ready) = self.resolution.ready.as_ref()?;
+        let (key, ready) = self.analysis.resolution.ready.as_ref()?;
         self.resolution_matches(key, &Operation::Grammar(command.clone()), cursors)
             .then(|| ready.as_ref().map_err(String::as_str))
     }
@@ -340,7 +340,7 @@ impl Editor {
         spec: &SubstituteSpec,
         cursors: &[usize],
     ) -> Option<Result<&SubstitutionPlan, &str>> {
-        let (key, ready) = self.resolution.ready.as_ref()?;
+        let (key, ready) = self.analysis.resolution.ready.as_ref()?;
         if !self.resolution_matches(key, &Operation::Substitute(spec.clone()), cursors) {
             return None;
         }
@@ -356,13 +356,17 @@ impl Editor {
     }
 
     pub(crate) fn substitution_resolving(&self, spec: &SubstituteSpec, cursors: &[usize]) -> bool {
-        self.resolution.pending.as_ref().is_some_and(|pending| {
-            self.resolution_matches(
-                &pending.ticket.key,
-                &Operation::Substitute(spec.clone()),
-                cursors,
-            )
-        })
+        self.analysis
+            .resolution
+            .pending
+            .as_ref()
+            .is_some_and(|pending| {
+                self.resolution_matches(
+                    &pending.ticket.key,
+                    &Operation::Substitute(spec.clone()),
+                    cursors,
+                )
+            })
     }
 
     pub(crate) fn prepare_substitute_resolution(
@@ -377,7 +381,7 @@ impl Editor {
             self.defer_substitute(spec, cursors, ResolutionPurpose::Preview);
             return;
         }
-        self.resolution.cancel_preview();
+        self.analysis.resolution.cancel_preview();
         let key = self.substitution_key(&spec, &cursors);
         let ready = substitute::plan(self.buf(), &spec).map(|substitution| ResolutionData {
             resolved: Vec::new(),
@@ -386,7 +390,7 @@ impl Editor {
             indentation: None,
             substitution: Some(substitution),
         });
-        self.resolution.ready = Some((key, ready));
+        self.analysis.resolution.ready = Some((key, ready));
     }
 
     /// A search line resolved on the input thread (a small buffer, or an
@@ -416,7 +420,7 @@ impl Editor {
             cursors,
             tab: self.cur_indent().tab.max(1),
         };
-        self.resolution.ready = Some((key, ready));
+        self.analysis.resolution.ready = Some((key, ready));
     }
 
     pub(crate) fn defer_substitute(
@@ -436,13 +440,23 @@ impl Editor {
         spec: &SubstituteSpec,
         cursors: &[usize],
     ) -> Option<Result<SubstitutionPlan, String>> {
-        let matches = self.resolution.ready.as_ref().is_some_and(|(key, _)| {
-            self.resolution_matches(key, &Operation::Substitute(spec.clone()), cursors)
-        });
+        let matches = self
+            .analysis
+            .resolution
+            .ready
+            .as_ref()
+            .is_some_and(|(key, _)| {
+                self.resolution_matches(key, &Operation::Substitute(spec.clone()), cursors)
+            });
         if !matches {
             return None;
         }
-        let (_, ready) = self.resolution.ready.take().expect("matching ready plan");
+        let (_, ready) = self
+            .analysis
+            .resolution
+            .ready
+            .take()
+            .expect("matching ready plan");
         Some(ready.and_then(|data| {
             data.substitution
                 .ok_or_else(|| "substitution resolution returned no plan".into())
@@ -467,17 +481,17 @@ impl Editor {
         cursors: Vec<usize>,
         purpose: ResolutionPurpose,
     ) -> bool {
-        if let Some(pending) = self.resolution.pending.as_ref() {
+        if let Some(pending) = self.analysis.resolution.pending.as_ref() {
             if self.resolution_matches(&pending.ticket.key, &operation, &cursors) {
                 if purpose.blocks_input() {
-                    if let Some(pending) = self.resolution.pending.as_mut() {
+                    if let Some(pending) = self.analysis.resolution.pending.as_mut() {
                         pending.purpose = purpose;
                     }
                 }
                 return true;
             }
         }
-        self.resolution.cancel();
+        self.analysis.resolution.cancel();
         let indentation = matches!(operation, Operation::Indentation(_));
         if indentation {
             // the tree's owner runs it (launch_indentation); started before
@@ -486,7 +500,7 @@ impl Editor {
                 self.message = format!("analysis: {error}");
                 return true;
             }
-        } else if !self.resolution.started {
+        } else if !self.analysis.resolution.started {
             if let Err(error) = self.start_resolution_actor() {
                 self.message = format!("grammar: {error}");
                 return true;
@@ -516,7 +530,7 @@ impl Editor {
         };
         self.admissions.resolutions += 1;
         let cancel = Arc::new(AtomicBool::new(false));
-        self.resolution.pending = Some(Pending {
+        self.analysis.resolution.pending = Some(Pending {
             ticket: ticket.clone(),
             purpose,
             cancel: cancel.clone(),
@@ -555,8 +569,8 @@ impl Editor {
         cancel: Arc<AtomicBool>,
     ) -> Box<dyn FnOnce(Option<strop_core::worker::Failure>) + Send> {
         let rope = self.buf().snapshot();
-        let worker = self.resolution.worker.clone();
-        let events = self.resolution.tx.clone();
+        let worker = self.analysis.resolution.worker.clone();
+        let events = self.analysis.resolution.tx.clone();
         Box::new(move |failure| {
             let work = worker::Work {
                 ticket: ticket.clone(),
@@ -587,9 +601,9 @@ impl Editor {
 
     pub(crate) fn handle_resolution(&mut self, event: ResolutionEvent) {
         let ResolutionEvent::Completed(completion) = event else {
-            self.resolution.started = false;
-            self.resolution.actor = None;
-            if let Some(id) = self.resolution.stopping.take() {
+            self.analysis.resolution.started = false;
+            self.analysis.resolution.actor = None;
+            if let Some(id) = self.analysis.resolution.stopping.take() {
                 self.end_engine_ticket(id, &Outcome::<()>::Success(()));
             }
             return;
@@ -598,6 +612,7 @@ impl Editor {
             return;
         }
         if !self
+            .analysis
             .resolution
             .pending
             .as_ref()
@@ -605,7 +620,7 @@ impl Editor {
         {
             return;
         }
-        let Some(pending) = self.resolution.pending.take() else {
+        let Some(pending) = self.analysis.resolution.pending.take() else {
             return;
         };
         let key = completion.ticket.key;
@@ -644,13 +659,13 @@ impl Editor {
             if live_terminal {
                 let cursors = self.all_cursors();
                 self.defer_operation(key.operation, cursors, pending.purpose);
-                if let Some(again) = self.resolution.pending.as_mut() {
+                if let Some(again) = self.analysis.resolution.pending.as_mut() {
                     again.retries = pending.retries + 1;
                     again.macro_depth = pending.macro_depth;
                 }
                 return;
             }
-            self.resolution.queue.clear();
+            self.analysis.resolution.queue.clear();
             if !self.finishing {
                 self.message =
                     "resolution cancelled: source, cursor, mode or settings changed".into();
@@ -665,7 +680,7 @@ impl Editor {
                         .install_line_layouts(key.revision, &data.layouts)
                 }) {
                     self.message = "invalid layout publication".into();
-                    self.resolution.queue.clear();
+                    self.analysis.resolution.queue.clear();
                     return;
                 }
                 Ok(data)
@@ -680,7 +695,7 @@ impl Editor {
         if let Err(error) = &ready {
             self.message = error.clone();
         }
-        self.resolution.ready = Some((key.clone(), ready));
+        self.analysis.resolution.ready = Some((key.clone(), ready));
         if succeeded {
             let saved_depth = self.repeat.macro_depth;
             self.repeat.macro_depth = pending.macro_depth;
@@ -725,14 +740,14 @@ impl Editor {
     }
 
     pub(crate) fn resume_deferred_input(&mut self) {
-        self.resolution.resume_scheduled = false;
+        self.analysis.resolution.resume_scheduled = false;
         // Exactly one queued input per delivery keeps replay independent of
         // host timing. The outer event loop owns the render/time budget.
-        if !self.resolution.blocked()
+        if !self.analysis.resolution.blocked()
             && !self.completion.blocks_deferred_input()
             && !self.should_quit
         {
-            if let Some(input) = self.resolution.queue.pop_front() {
+            if let Some(input) = self.analysis.resolution.queue.pop_front() {
                 self.run_input_action(|editor| {
                     match input {
                         DeferredInput::Key(key) => editor.feed_inner(key),
@@ -778,13 +793,13 @@ impl Editor {
     }
 
     pub(crate) fn run_input_action(&mut self, action: impl FnOnce(&mut Editor)) {
-        let nested = self.resolution.in_action;
-        self.resolution.in_action = true;
+        let nested = self.analysis.resolution.in_action;
+        self.analysis.resolution.in_action = true;
         action(self);
-        self.resolution.in_action = nested;
+        self.analysis.resolution.in_action = nested;
         if !nested {
-            while let Some(input) = self.resolution.staged.pop_back() {
-                self.resolution.queue.push_front(input);
+            while let Some(input) = self.analysis.resolution.staged.pop_back() {
+                self.analysis.resolution.queue.push_front(input);
             }
             self.completion_after_action();
             self.schedule_deferred_input();
@@ -796,7 +811,7 @@ impl Editor {
         key: char,
         count: usize,
     ) {
-        if !self.resolution.enabled {
+        if !self.analysis.resolution.enabled {
             for _ in 0..count {
                 handler(self, key);
             }
@@ -807,22 +822,25 @@ impl Editor {
         }
         handler(self, key);
         if count > 1 {
-            self.resolution.queue.push_front(DeferredInput::Leaf {
-                handler,
-                key,
-                remaining: count - 1,
-                depth: self.repeat.macro_depth,
-            });
+            self.analysis
+                .resolution
+                .queue
+                .push_front(DeferredInput::Leaf {
+                    handler,
+                    key,
+                    remaining: count - 1,
+                    depth: self.repeat.macro_depth,
+                });
         }
         self.schedule_deferred_input();
     }
     pub(super) fn schedule_deferred_input(&mut self) {
-        if !self.resolution.blocked()
+        if !self.analysis.resolution.blocked()
             && !self.completion.blocks_deferred_input()
-            && !self.resolution.queue.is_empty()
-            && !self.resolution.resume_scheduled
+            && !self.analysis.resolution.queue.is_empty()
+            && !self.analysis.resolution.resume_scheduled
         {
-            self.resolution.resume_scheduled = true;
+            self.analysis.resolution.resume_scheduled = true;
             if let Some(sender) = &self.app_tx {
                 if sender.send(super::events::Completion::ResumeInput).is_err() {
                     self.message = "deferred input channel closed".into();
@@ -834,12 +852,15 @@ impl Editor {
         if keys.is_empty() || repetitions == 0 {
             return;
         }
-        self.resolution.queue.push_front(DeferredInput::Macro {
-            keys: keys.into(),
-            position: 0,
-            repetitions,
-            depth,
-        });
+        self.analysis
+            .resolution
+            .queue
+            .push_front(DeferredInput::Macro {
+                keys: keys.into(),
+                position: 0,
+                repetitions,
+                depth,
+            });
         self.schedule_deferred_input();
     }
     fn run_macro_step(
@@ -852,19 +873,25 @@ impl Editor {
         let key = keys[position];
         let next = position + 1;
         if next < keys.len() {
-            self.resolution.queue.push_front(DeferredInput::Macro {
-                keys,
-                position: next,
-                repetitions,
-                depth,
-            });
+            self.analysis
+                .resolution
+                .queue
+                .push_front(DeferredInput::Macro {
+                    keys,
+                    position: next,
+                    repetitions,
+                    depth,
+                });
         } else if repetitions > 1 {
-            self.resolution.queue.push_front(DeferredInput::Macro {
-                keys,
-                position: 0,
-                repetitions: repetitions - 1,
-                depth,
-            });
+            self.analysis
+                .resolution
+                .queue
+                .push_front(DeferredInput::Macro {
+                    keys,
+                    position: 0,
+                    repetitions: repetitions - 1,
+                    depth,
+                });
         }
         let saved = self.repeat.macro_depth;
         self.repeat.macro_depth = depth;
