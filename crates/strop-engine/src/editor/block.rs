@@ -71,7 +71,7 @@ impl Editor {
         });
         self.enter_insert_from("<c-v>I", None);
     }
-    pub fn block_rect_pub(&self) -> Option<BlockRect> {
+    pub(crate) fn block_rect_pub(&self) -> Option<BlockRect> {
         self.block_rect()
     }
 

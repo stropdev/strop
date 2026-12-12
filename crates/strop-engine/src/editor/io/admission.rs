@@ -9,7 +9,7 @@ impl Editor {
         self.request_target(FileTarget::Local(path), intent);
     }
 
-    pub fn request_target(&mut self, target: FileTarget, intent: OpenIntent) {
+    pub(crate) fn request_target(&mut self, target: FileTarget, intent: OpenIntent) {
         self.remember_directory_view();
         if target
             .resource_location()

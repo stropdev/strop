@@ -132,7 +132,7 @@ impl PickerGlue {
     /// instance identity before the glue is installed; Files/grep
     /// requests are launched afterwards by `Editor::open_picker` and
     /// `picker_input_changed`. (LSP location lists never launch one.)
-    pub fn diagnostics(picker: Picker) -> Self {
+    pub(crate) fn diagnostics(picker: Picker) -> Self {
         Self {
             picker,
             field_keys: super::field::FieldMachine::default(),
@@ -170,7 +170,7 @@ impl PickerGlue {
 
     /// The field holds a query that is not Ready: its first diagnostic
     /// is on the card and the list stays as it was (0109 decision 3).
-    pub fn query_diagnosed(&self) -> bool {
+    pub(crate) fn query_diagnosed(&self) -> bool {
         self.query
             .as_ref()
             .is_some_and(|query| query.state != strop_picker::query::QueryState::Ready)
@@ -289,7 +289,7 @@ impl Editor {
 
     /// What With puts in place of each hit, while the With field shows:
     /// the same replacer the review is prepared with.
-    pub fn search_replacer(&self) -> Option<strop_picker::Replacer> {
+    pub(crate) fn search_replacer(&self) -> Option<strop_picker::Replacer> {
         let glue = self.picker.as_ref()?;
         glue.picker.replacement_visible.then(|| {
             strop_picker::Replacer::new(
@@ -633,21 +633,24 @@ pub struct PreviewTitle {
 }
 
 impl PreviewTitle {
-    pub fn local(path: impl Into<String>) -> Self {
+    pub(crate) fn local(path: impl Into<String>) -> Self {
         Self {
             authority: None,
             path: path.into(),
         }
     }
 
-    pub fn remote(endpoint: &strop_workspace::RemoteEndpoint, path: &std::path::Path) -> Self {
+    pub(crate) fn remote(
+        endpoint: &strop_workspace::RemoteEndpoint,
+        path: &std::path::Path,
+    ) -> Self {
         Self {
             authority: Some(format!("ssh:{}", endpoint.host())),
             path: strop_workspace::directory::display_path(path),
         }
     }
 
-    pub fn of(location: &strop_workspace::ResourceLocation) -> Self {
+    pub(crate) fn of(location: &strop_workspace::ResourceLocation) -> Self {
         match location.filesystem.endpoint() {
             Some(endpoint) => Self::remote(endpoint, &location.path),
             None => Self::local(strop_workspace::directory::display_path(&location.path)),
