@@ -156,6 +156,193 @@ impl Buffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use parking_lot::Mutex;
+    use serde_json::{json, Value};
+    use std::sync::Arc;
+    use strop_trace::{EventSink, MAX_EXCERPT_BYTES};
+
+    /// A sink that keeps what it is given.
+    struct Capture {
+        enabled: bool,
+        content: bool,
+        seen: Mutex<Vec<(EventKind, Value)>>,
+    }
+
+    impl Capture {
+        fn new(enabled: bool, content: bool) -> Arc<Self> {
+            Arc::new(Self {
+                enabled,
+                content,
+                seen: Mutex::new(Vec::new()),
+            })
+        }
+
+        fn events(&self) -> Vec<(EventKind, Value)> {
+            self.seen.lock().clone()
+        }
+    }
+
+    impl EventSink for Capture {
+        fn enabled(&self) -> bool {
+            self.enabled
+        }
+        fn capture_content(&self) -> bool {
+            self.content
+        }
+        fn record(&self, kind: EventKind, fields: Value) {
+            self.seen.lock().push((kind, fields));
+        }
+    }
+
+    fn traced(text: &str, sink: &Arc<Capture>) -> Buffer {
+        let mut buffer = Buffer::from_text(text);
+        buffer.set_trace_sink(sink.clone());
+        buffer
+    }
+
+    fn big() -> String {
+        "x".repeat(MAX_EXCERPT_BYTES + 10)
+    }
+
+    #[test]
+    fn an_edit_reports_its_geometry_and_its_text_when_content_is_captured() {
+        let sink = Capture::new(true, true);
+        let mut buffer = traced("hello", &sink);
+        buffer.edit().insert(5usize, " world").unwrap();
+        let events = sink.events();
+        assert_eq!(events.len(), 1, "{events:?}");
+        let (kind, fields) = &events[0];
+        assert_eq!(*kind, EventKind::Mutation);
+        assert_eq!(fields["buffer"], json!(buffer.trace_id()));
+        assert_eq!(fields["start_byte"], 5);
+        assert_eq!(fields["removed_bytes"], 0);
+        assert_eq!(fields["inserted_bytes"], 6);
+        assert_eq!(fields["inserted_text"], " world");
+        assert_eq!(fields["revision"], buffer.revision().get());
+        assert!(fields.get("text_truncated").is_none(), "{fields}");
+    }
+
+    #[test]
+    fn an_edit_without_content_capture_carries_no_text() {
+        let sink = Capture::new(true, false);
+        let mut buffer = traced("hello", &sink);
+        buffer.edit().insert(5usize, " world").unwrap();
+        let events = sink.events();
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(events[0].1["inserted_bytes"], 6);
+        assert!(events[0].1.get("inserted_text").is_none());
+    }
+
+    #[test]
+    fn a_long_edit_is_cut_only_when_its_text_is_captured() {
+        let on = Capture::new(true, true);
+        traced("", &on).edit().insert(0usize, &big()).unwrap();
+        let fields = &on.events()[0].1;
+        assert_eq!(fields["inserted_bytes"], MAX_EXCERPT_BYTES + 10);
+        assert_eq!(
+            fields["inserted_text"].as_str().unwrap().len(),
+            MAX_EXCERPT_BYTES
+        );
+        assert_eq!(fields["text_truncated"], true);
+        // the size is true, the text is not kept: nothing is cut that was not captured
+        let off = Capture::new(true, false);
+        traced("", &off).edit().insert(0usize, &big()).unwrap();
+        let fields = &off.events()[0].1;
+        assert_eq!(fields["inserted_bytes"], MAX_EXCERPT_BYTES + 10);
+        assert!(fields.get("inserted_text").is_none());
+        assert!(fields.get("text_truncated").is_none(), "{fields}");
+    }
+
+    #[test]
+    fn a_buffer_with_no_sink_or_a_disabled_one_records_nothing() {
+        let mut bare = Buffer::from_text("a");
+        bare.edit().insert(1usize, "b").unwrap();
+        bare.replace_all("c").unwrap();
+        bare.replace_rope(ropey::Rope::from_str("d")).unwrap();
+        bare.undo().unwrap();
+        let idle = Capture::new(false, true);
+        let mut buffer = traced("a", &idle);
+        buffer.edit().insert(1usize, "b").unwrap();
+        buffer.replace_all("c").unwrap();
+        buffer.replace_rope(ropey::Rope::from_str("d")).unwrap();
+        buffer.undo().unwrap();
+        assert!(idle.events().is_empty(), "{:?}", idle.events());
+    }
+
+    #[test]
+    fn a_whole_text_replacement_reports_a_system_snapshot() {
+        let sink = Capture::new(true, true);
+        let mut buffer = traced("old text", &sink);
+        buffer.replace_rope(ropey::Rope::from_str("new")).unwrap();
+        let events = sink.events();
+        assert_eq!(events.len(), 1, "{events:?}");
+        let (kind, fields) = &events[0];
+        assert_eq!(*kind, EventKind::Mutation);
+        assert_eq!(fields["buffer"], json!(buffer.trace_id()));
+        assert_eq!(fields["source"], json!(crate::ChangeOrigin::System));
+        assert_eq!(fields["start_byte"], 0);
+        assert_eq!(fields["removed_bytes"], 8);
+        assert_eq!(fields["inserted_bytes"], 3);
+        assert_eq!(fields["inserted_text"], "new");
+        assert!(fields.get("text_truncated").is_none(), "{fields}");
+        let plain = Capture::new(true, false);
+        traced("old text", &plain)
+            .replace_rope(ropey::Rope::from_str("new"))
+            .unwrap();
+        assert!(plain.events()[0].1.get("inserted_text").is_none());
+    }
+
+    #[test]
+    fn a_history_step_reports_the_edits_it_applied() {
+        let sink = Capture::new(true, true);
+        let mut buffer = traced("hello", &sink);
+        buffer.edit().insert(5usize, "!").unwrap();
+        buffer.undo().unwrap();
+        let events = sink.events();
+        let history: Vec<_> = events
+            .iter()
+            .filter(|(kind, _)| *kind == EventKind::History)
+            .collect();
+        assert_eq!(history.len(), 1, "{events:?}");
+        let fields = &history[0].1;
+        assert_eq!(fields["buffer"], json!(buffer.trace_id()));
+        assert_eq!(fields["revision"], buffer.revision().get());
+        let edit = &fields["edits"][0];
+        assert_eq!(edit["start_byte"], 5);
+        assert_eq!(edit["bytes"], 1);
+        assert_eq!(edit["text"], "!");
+        assert!(edit.get("text_truncated").is_none(), "{edit}");
+        let plain = Capture::new(true, false);
+        let mut buffer = traced("hello", &plain);
+        buffer.edit().insert(5usize, "!").unwrap();
+        buffer.undo().unwrap();
+        let seen = plain.events();
+        let edit = &seen.last().unwrap().1["edits"][0];
+        assert_eq!(edit["bytes"], 1);
+        assert!(edit.get("text").is_none());
+    }
+
+    #[test]
+    fn a_long_history_edit_is_cut_only_when_its_text_is_captured() {
+        let on = Capture::new(true, true);
+        let mut buffer = traced("", &on);
+        buffer.edit().insert(0usize, &big()).unwrap();
+        buffer.undo().unwrap();
+        let seen = on.events();
+        let edit = &seen.last().unwrap().1["edits"][0];
+        assert_eq!(edit["bytes"], MAX_EXCERPT_BYTES + 10);
+        assert_eq!(edit["text"].as_str().unwrap().len(), MAX_EXCERPT_BYTES);
+        assert_eq!(edit["text_truncated"], true);
+        let off = Capture::new(true, false);
+        let mut buffer = traced("", &off);
+        buffer.edit().insert(0usize, &big()).unwrap();
+        buffer.undo().unwrap();
+        let seen = off.events();
+        let edit = &seen.last().unwrap().1["edits"][0];
+        assert_eq!(edit["bytes"], MAX_EXCERPT_BYTES + 10);
+        assert!(edit.get("text").is_none());
+        assert!(edit.get("text_truncated").is_none(), "{edit}");
+    }
 
     #[test]
     fn buffer_ids_count_up_and_serialize_as_numbers() {

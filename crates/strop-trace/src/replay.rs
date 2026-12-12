@@ -673,6 +673,27 @@ mod tests {
     }
 
     #[test]
+    fn next_returns_each_recorded_action_then_none_at_the_end() {
+        let tick = Tick {
+            monotonic_ms: 7,
+            unix_seconds: 9,
+        };
+        let tape = Tape::replay(vec![
+            Node::Action {
+                tick,
+                value: json!({"key": "x"}),
+            },
+            Node::End,
+        ]);
+        let first: Option<Value> = tape.next().unwrap();
+        assert_eq!(first, Some(json!({"key": "x"})));
+        // the action's tick is the replay's clock from here on
+        assert_eq!(tape.sample_tick(), tick);
+        let end: Option<Value> = tape.next().unwrap();
+        assert_eq!(end, None);
+    }
+
+    #[test]
     fn a_matching_request_suppresses_the_native_launch() {
         let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
         assert!(!tape.request("git.status", &json!({"root": "/w"})).unwrap());
