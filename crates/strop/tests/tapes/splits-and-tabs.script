@@ -1,5 +1,5 @@
 buffer "left\nright\n"
-resize 40 10
+resize 40 8
 keys :vsplit<cr>
 keys ix<esc>
 frame

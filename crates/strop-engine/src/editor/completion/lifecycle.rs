@@ -4,7 +4,7 @@ use super::worker::{WorkRefusal, Worker};
 use crate::editor::Editor;
 use std::sync::Arc;
 use strop_core::frontend_input::Key;
-use strop_core::worker::{CancelReason, Failure, FailureKind};
+use strop_core::worker::{CancelReason, Failure, FailureKind, Outcome, WorkerId};
 
 impl Editor {
     pub(super) fn completion_worker(&mut self) -> Result<(), Failure> {
@@ -23,20 +23,13 @@ impl Editor {
         if let Some(sender) = &self.app_tx {
             mailbox.connect(sender.clone());
         }
-        let mut native = None;
-        let started = self
-            .tape
-            .call("completion.start", &(), || {
-                Worker::start(mailbox.clone(), self.analysis.queries.clone())
-                    .map(|worker| native = Some(worker))
-                    .map_err(|error| error.to_string())
-            })
-            .map_err(|error| Failure::new(FailureKind::Protocol, error.to_string()))?;
-        if let Err(error) = started {
-            let failure = Failure::new(FailureKind::ThreadStart, error);
-            self.completion.worker = WorkerLifecycle::Failed(failure.clone());
-            return Err(failure);
-        }
+        let native = match self.start_completion_worker(&mailbox) {
+            Ok(native) => native,
+            Err(failure) => {
+                self.completion.worker = WorkerLifecycle::Failed(failure.clone());
+                return Err(failure);
+            }
+        };
         let weak = Arc::downgrade(&mailbox);
         let wake = Arc::new(move || {
             if let Some(mailbox) = weak.upgrade() {
@@ -49,6 +42,65 @@ impl Editor {
             wake,
         };
         Ok(())
+    }
+
+    /// Start the worker as a launched job. The ticket is the start: it ends once the thread is up
+    /// or has failed to come up. A replay starts nothing (no job runs in one), so it has no
+    /// native worker: the recorded events carry on.
+    fn start_completion_worker(
+        &mut self,
+        mailbox: &Arc<CompletionMailbox>,
+    ) -> Result<Option<Worker>, Failure> {
+        enum Started {
+            Replayed,
+            Up(Box<Worker>),
+            Failed(Failure),
+        }
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| Failure::new(FailureKind::Protocol, error.message))?
+            .id;
+        let started = std::sync::Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = started.clone();
+        let mailbox = mailbox.clone();
+        let queries = self.analysis.queries.clone();
+        let job = crate::effect::EngineJob::new("completion.start", &(), move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => {
+                    Started::Failed(Failure::new(FailureKind::ThreadStart, failure.message))
+                }
+                None => match Worker::start(mailbox, queries) {
+                    Ok(worker) => Started::Up(Box::new(worker)),
+                    Err(failure) => Started::Failed(failure),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let started = std::mem::replace(&mut *started.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(failure) => Outcome::failed(failure.kind, failure.message.clone()),
+            Started::Replayed | Started::Up(_) => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id, &ended);
+        match started {
+            Started::Failed(failure) => Err(failure),
+            Started::Replayed => Ok(None),
+            Started::Up(worker) => Ok(Some(*worker)),
+        }
+    }
+
+    /// The stop is a ticket of its own, ended when the worker has been retired.
+    pub(super) fn completion_stop_ticket(&mut self) -> Result<WorkerId, Failure> {
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| Failure::new(FailureKind::Protocol, error.message))?
+            .id;
+        let job = crate::effect::EngineJob::new("completion.stop", &(), |_| {}).key_only();
+        self.launch_engine_job(id, job);
+        Ok(id)
     }
 
     pub(super) fn completion_cancel_request(
@@ -101,19 +153,21 @@ impl Editor {
             WorkerLifecycle::Running {
                 native, mailbox, ..
             } => {
-                match self.tape.request("completion.stop", &()) {
-                    Ok(true) => {
-                        if let Some(worker) = &native {
-                            worker.stop();
-                        }
-                    }
-                    Ok(false) => {}
-                    Err(error) => self.message = format!("completion shutdown diverged: {error}"),
+                // A replay has no native worker: the stop ticket is the recorded request.
+                if let Some(worker) = &native {
+                    worker.stop();
                 }
-                WorkerLifecycle::Stopping {
-                    native,
-                    mailbox,
-                    stage: super::session::RetirementStage::Record,
+                match self.completion_stop_ticket() {
+                    Ok(ticket) => WorkerLifecycle::Stopping {
+                        native,
+                        mailbox,
+                        stage: super::session::RetirementStage::Record,
+                        ticket,
+                    },
+                    Err(failure) => {
+                        self.message = failure.message;
+                        WorkerLifecycle::Idle
+                    }
                 }
             }
             WorkerLifecycle::Failed(_) => WorkerLifecycle::Idle,
@@ -147,6 +201,7 @@ impl Editor {
         let WorkerLifecycle::Stopping {
             native,
             stage: super::session::RetirementStage::ThreadExit,
+            ticket,
             ..
         } = &self.completion.worker
         else {
@@ -155,7 +210,11 @@ impl Editor {
         match self.tape.call("completion.retired", &(), || {
             native.as_ref().is_none_or(Worker::is_finished)
         }) {
-            Ok(true) => self.completion.worker = WorkerLifecycle::Idle,
+            Ok(true) => {
+                let ticket = *ticket;
+                self.completion.worker = WorkerLifecycle::Idle;
+                self.end_engine_ticket(ticket, &Outcome::Success(()));
+            }
             Ok(false) => {}
             Err(error) => self.message = format!("completion retirement diverged: {error}"),
         }

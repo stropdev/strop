@@ -66,7 +66,7 @@ impl Editor {
     pub(crate) fn apply_recorded(&mut self, action: Action) -> io::Result<()> {
         match action {
             Action::Start { open } => {
-                self.resolution.enabled = true;
+                self.analysis.resolution.enabled = true;
                 let startup_message = self.message.clone();
                 self.recovery_read_prior();
                 if let Some(open) = open {
