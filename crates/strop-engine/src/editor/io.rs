@@ -230,9 +230,14 @@ impl IoState {
 }
 
 impl Editor {
+    /// The host's synchronous answers: recorded live, replayed from the tape.
+    pub(crate) fn calls(&self) -> &dyn crate::effect::Calls {
+        &*self.tape
+    }
+
     /// `HOME`, as the tape sees it: recorded live, replayed from the tape.
     pub(crate) fn host_home(&self) -> Option<PathBuf> {
-        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let calls = self.calls();
         let read = || {
             let home = self.io.host_env.home.clone();
             home.map(crate::editor::trace::services::NativePath)
@@ -243,7 +248,7 @@ impl Editor {
 
     /// `PATH`, as the tape sees it.
     pub(crate) fn host_path(&self) -> Option<std::ffi::OsString> {
-        let calls: &dyn crate::effect::Calls = &*self.tape;
+        let calls = self.calls();
         let read = || {
             let path = self.io.host_env.path.clone();
             path.map(|path| crate::editor::trace::services::NativePath(path.into()))

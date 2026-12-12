@@ -19,7 +19,7 @@ impl Editor {
                 || self.current() != source.binding.document
         }) {
             if let Some(source) = self.completion.source.take() {
-                match self.tape.request(
+                match self.calls().request(
                     "completion.forget",
                     &(source.generation, source.binding.document),
                 ) {
@@ -173,13 +173,14 @@ impl Editor {
     }
 
     pub(super) fn completion_query_worker(&mut self) {
+        let calls: &dyn crate::effect::Calls = &*self.tape;
         let Some(session) = &mut self.completion.session else {
             return;
         };
         if !session.query.context.invocation.words() && session.cached_language.is_none() {
             return;
         }
-        let admitted = self.tape.call(
+        let admitted = calls.call(
             "completion.query",
             &(session.query.request, session.cached_language.is_some()),
             || {
@@ -219,7 +220,7 @@ impl CompletionState {
     /// refused snapshots remain explicitly pending in the UI model.
     pub(crate) fn edits(
         &mut self,
-        tape: &strop_trace::replay::Tape,
+        calls: &dyn crate::effect::Calls,
         document: DocumentId,
         revision: BufferRevision,
         text: &ropey::Rope,
@@ -261,7 +262,7 @@ impl CompletionState {
             text.len_bytes(),
             changes.len(),
         );
-        let admitted = tape
+        let admitted = calls
             .call("completion.edits", &args, || {
                 self.worker
                     .native()
