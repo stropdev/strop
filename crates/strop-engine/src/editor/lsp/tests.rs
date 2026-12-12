@@ -782,6 +782,48 @@ fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
     );
 }
 
+/// A client's shutdown and join is a ticket of its own: open until the
+/// worker has joined it, ended once by the recorded outcome.
+#[test]
+fn a_retired_client_holds_a_ticket_until_it_is_joined() {
+    use strop_lsp::registry::ServerSpec;
+    let mut e = editor("a\n");
+    let root = e.cwd.clone();
+    let spec = ServerSpec {
+        name: "rust-analyzer",
+        command: "strop-test-no-such-lsp-server",
+        args: &[],
+        install_hint: None,
+        init_options: None,
+        project_executable: false,
+    };
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let client = strop_lsp_io::Client::spawn(
+        &spec,
+        strop_lsp::Workspace::Local { root: root.clone() },
+        tx,
+        spec.local_command(&root),
+    )
+    .expect("the client fixture starts");
+    let server = client.id();
+    assert!(!e.async_pending());
+    e.lsp_retire_client(server, client);
+    assert!(e.async_pending(), "the retirement is pending work");
+    let event = e
+        .recv_io(crate::editor::test_support::PATIENCE)
+        .expect("the join reports");
+    assert!(matches!(
+        event,
+        crate::editor::io::IoEvent::LspRetired { .. }
+    ));
+    assert!(
+        e.async_pending(),
+        "the ticket outlives the join until its event is handled"
+    );
+    e.handle_io(event);
+    assert!(!e.async_pending());
+}
+
 #[test]
 fn a_document_close_ends_the_tickets_asked_of_it() {
     let mut e = editor("a\n");
