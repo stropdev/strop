@@ -475,6 +475,12 @@ impl Port for LocalPort {
     ) -> Result<worker::CancelHandle, worker::Failure> {
         self.sources.stream(job, sink)
     }
+    fn set_picker_io(&self, io: std::sync::Arc<dyn strop_picker::io::PickerIo>) {
+        self.sources.install(io);
+    }
+    fn picker_io(&self) -> Option<std::sync::Arc<dyn strop_picker::io::PickerIo>> {
+        self.sources.io()
+    }
     fn watching(&self, root: &std::path::Path, watching: bool) {
         self.sources.watching(root, watching);
     }

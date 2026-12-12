@@ -191,6 +191,18 @@ impl PickerGlue {
 }
 
 impl Editor {
+    /// The installed picker I/O, for a replacement editor to carry over.
+    pub fn picker_io(&self) -> Option<std::sync::Arc<dyn strop_picker::io::PickerIo>> {
+        self.scheduler.port().picker_io()
+    }
+
+    /// Install the file system access the picker's sources and project
+    /// discovery run on: the presentation passes the I/O crate's. Without
+    /// one, source runs fail as unavailable.
+    pub fn set_picker_io(&mut self, io: std::sync::Arc<dyn strop_picker::io::PickerIo>) {
+        self.scheduler.port().set_picker_io(io);
+    }
+
     /// Revoke publication before moving the workspace or its declarations.
     /// Leave the worker's completion channel intact: a process already
     /// spawned must still report its server ID so its transport is retired.

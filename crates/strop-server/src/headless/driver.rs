@@ -325,8 +325,12 @@ pub(super) fn replace_buffer(editor: Editor, text: &str) -> io::Result<Editor> {
     let terminal_capture = editor.terminal_capture_enabled();
     let terminal_keyboard = editor.terminal_keyboard_flags();
     let terminal_host = editor.terminal_host();
+    let picker_io = editor.picker_io();
     let mut editor = Editor::new_in(strop_core::Buffer::from_text(text), cwd);
     editor.set_terminal_host(terminal_host);
+    if let Some(io) = picker_io {
+        editor.set_picker_io(io);
+    }
     editor.set_config(configuration);
     editor.set_theme(theme);
     editor.set_state_dir(state_dir);
