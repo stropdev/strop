@@ -52,10 +52,10 @@ pub(super) fn emit_snapshots(
             &location,
             content,
             Evidence {
-                catalog: catalog.map(|c| c as &dyn strop_picker::ProjectFacts),
+                catalog: catalog.map(|c| -> &dyn strop_picker::ProjectFacts { c }),
                 symbols: symbols
                     .as_deref()
-                    .map(|i| i as &dyn strop_picker::SymbolEvidence),
+                    .map(|i| -> &dyn strop_picker::SymbolEvidence { i }),
             },
             tx,
             token,

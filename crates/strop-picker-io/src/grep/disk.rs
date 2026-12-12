@@ -146,10 +146,12 @@ pub(super) fn search_file(
             ..RowFacts::default()
         };
         let evidence = Evidence {
-            catalog: scope.catalog.map(|c| c as &dyn strop_picker::ProjectFacts),
+            catalog: scope
+                .catalog
+                .map(|c| -> &dyn strop_picker::ProjectFacts { c }),
             symbols: scope
                 .symbols
-                .map(|i| i as &dyn strop_picker::SymbolEvidence),
+                .map(|i| -> &dyn strop_picker::SymbolEvidence { i }),
         };
         if !content.admits(&row, &evidence) {
             return Ok(true);

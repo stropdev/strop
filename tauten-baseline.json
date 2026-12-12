@@ -523,48 +523,48 @@
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::File::options`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/catalog.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/catalog.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::path::Path::symlink_metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/selection.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/selection.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/symbols.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/symbols.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::File::open`",
       "count": 1
     },
     {
       "id": "TAU-A001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/worker.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/worker.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
       "count": 1
@@ -755,8 +755,8 @@
     },
     {
       "id": "TAU-C001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/worker.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/worker.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::thread::Builder::spawn`",
       "count": 2
@@ -923,8 +923,8 @@
     },
     {
       "id": "TAU-E003",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/stream.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/stream.rs",
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 1
@@ -1052,14 +1052,6 @@
     {
       "id": "TAU-G001",
       "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache/search.rs",
-      "source": "clippy::disallowed_types",
-      "message": "use of a disallowed type `std::sync::OnceLock`",
-      "count": 1
-    },
-    {
-      "id": "TAU-G001",
-      "crate": "strop-picker",
       "file": "crates/strop-picker/src/source/flow.rs",
       "source": "clippy::disallowed_types",
       "message": "use of a disallowed type `std::sync::OnceLock`",
@@ -1067,8 +1059,16 @@
     },
     {
       "id": "TAU-G001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/stream.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache/search.rs",
+      "source": "clippy::disallowed_types",
+      "message": "use of a disallowed type `std::sync::OnceLock`",
+      "count": 1
+    },
+    {
+      "id": "TAU-G001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/stream.rs",
       "source": "clippy::disallowed_types",
       "message": "use of a disallowed type `std::sync::OnceLock`",
       "count": 2
@@ -1955,8 +1955,8 @@
     },
     {
       "id": "TAU-M001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/stream.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/stream.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
       "count": 2
@@ -3980,30 +3980,6 @@
     {
       "id": "TAU-N001",
       "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache/walk.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/catalog.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 6
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
       "file": "crates/strop-picker/src/source/flow.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
@@ -4012,63 +3988,87 @@
     {
       "id": "TAU-N001",
       "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/disk.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/stream.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/query.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/remote.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 7
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/selection.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 1
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/snapshots.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 2
-    },
-    {
-      "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/symbols.rs",
+      "file": "crates/strop-picker/src/workset.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 12
     },
     {
       "id": "TAU-N001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/workset.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache.rs",
+      "source": "clippy::integer_division",
+      "message": "integer division",
+      "count": 1
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache/walk.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 1
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/catalog.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 6
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/disk.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 1
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/stream.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 2
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/remote.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 7
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/rows.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 1
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/selection.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 1
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/snapshots.rs",
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 2
+    },
+    {
+      "id": "TAU-N001",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/symbols.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
       "count": 12
@@ -5452,22 +5452,6 @@
     {
       "id": "TAU-N002",
       "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/catalog.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-picker",
       "file": "crates/strop-picker/src/source/flow.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
@@ -5475,48 +5459,64 @@
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/disk.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/disk.rs",
-      "source": "clippy::cast_possible_truncation",
-      "message": "casting `u64` to `usize` may truncate the value on targets with 32-bit wide pointers",
-      "count": 2
-    },
-    {
-      "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/stream.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 1
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/mod.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/catalog.rs",
+      "source": "clippy::as_conversions",
+      "message": "using a potentially dangerous silent `as` conversion",
+      "count": 1
+    },
+    {
+      "id": "TAU-N002",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/disk.rs",
+      "source": "clippy::as_conversions",
+      "message": "using a potentially dangerous silent `as` conversion",
+      "count": 2
+    },
+    {
+      "id": "TAU-N002",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/disk.rs",
+      "source": "clippy::cast_possible_truncation",
+      "message": "casting `u64` to `usize` may truncate the value on targets with 32-bit wide pointers",
+      "count": 2
+    },
+    {
+      "id": "TAU-N002",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/stream.rs",
+      "source": "clippy::as_conversions",
+      "message": "using a potentially dangerous silent `as` conversion",
+      "count": 1
+    },
+    {
+      "id": "TAU-N002",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/jobs.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 3
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/symbols.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/symbols.rs",
       "source": "clippy::as_conversions",
       "message": "using a potentially dangerous silent `as` conversion",
       "count": 3
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/symbols.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/symbols.rs",
       "source": "clippy::cast_possible_truncation",
       "message": "casting `u64` to `usize` may truncate the value on targets with 32-bit wide pointers",
       "count": 1
@@ -5899,8 +5899,8 @@
     },
     {
       "id": "TAU-P001",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/worker.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/worker.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
       "count": 1
@@ -7660,30 +7660,6 @@
     {
       "id": "TAU-P003",
       "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 7
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/cache/search.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 1
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/catalog.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 3
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-picker",
       "file": "crates/strop-picker/src/source/flow.rs",
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
@@ -7691,16 +7667,40 @@
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/grep/disk.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "indexing may panic",
+      "count": 7
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/cache/search.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "indexing may panic",
+      "count": 1
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/catalog.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "indexing may panic",
+      "count": 3
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/grep/disk.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/src/source/remote.rs",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/src/remote.rs",
       "source": "clippy::indexing_slicing",
       "message": "slicing may panic",
       "count": 1
@@ -7979,10 +7979,10 @@
     },
     {
       "id": "TAU-T002",
-      "crate": "strop-picker",
-      "file": "crates/strop-picker/Cargo.toml",
+      "crate": "strop-picker-io",
+      "file": "crates/strop-picker-io/Cargo.toml",
       "source": "tauten",
-      "message": "core crate `strop-picker` depends on edge crate `strop-core-io`",
+      "message": "core crate `strop-picker-io` depends on edge crate `strop-core-io`",
       "count": 1
     },
     {
