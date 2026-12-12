@@ -344,3 +344,6 @@ pub(super) async fn request_locations(
         }
     }
 }
+
+#[cfg(test)]
+mod pure_tests;
