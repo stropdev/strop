@@ -473,7 +473,10 @@ fn missing_rows_do_not_dispatch() {
                 "{sequence} changed the text"
             );
             assert_eq!(e.buf().line_of(e.head()), 1, "{sequence} moved the cursor");
-            assert!(e.recording.is_none(), "{sequence} started a recording");
+            assert!(
+                e.repeat.recording.is_none(),
+                "{sequence} started a recording"
+            );
         }
     }
 }

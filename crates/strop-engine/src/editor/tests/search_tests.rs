@@ -21,7 +21,10 @@ fn enter_uses_the_preview_origin_for_every_counted_cursor() {
     assert_eq!(e.all_cursors(), vec![8, 14]);
     e.feed(Key::Enter);
     assert_eq!(e.all_cursors(), vec![8, 14]);
-    assert_eq!(e.last_search.as_ref().map(|s| s.query.source()), Some("hi"));
+    assert_eq!(
+        e.repeat.last_search.as_ref().map(|s| s.query.source()),
+        Some("hi")
+    );
     assert!(!e.cmdline.is_open());
     e.feed(Key::CtrlO);
     assert_eq!(e.head(), 8, "same-line dedup leaves the live position");
@@ -79,7 +82,7 @@ fn unmatched_and_invalid_queries_do_not_edit_or_leave_jumped_cursors() {
         assert_eq!(e.buf().text().to_string(), "aa foo\nbb\n");
         assert!(!e.message.is_empty());
         if query == "[" {
-            assert!(e.last_search.is_none());
+            assert!(e.repeat.last_search.is_none());
         }
     }
 }

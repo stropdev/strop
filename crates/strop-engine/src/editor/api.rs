@@ -260,7 +260,7 @@ impl Editor {
     /// The armed search, when `n`/`N` have something to replay
     /// (readonly; AR02).
     pub fn last_search(&self) -> Option<&LastSearch> {
-        self.last_search.as_ref()
+        self.repeat.last_search.as_ref()
     }
 
     /// Fixture hook (tests only): admit an attach completion through its real
