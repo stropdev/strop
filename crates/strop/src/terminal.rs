@@ -32,6 +32,11 @@ pub(crate) fn best_effort<T, E>(result: Result<T, E>) {
     }
 }
 
+/// Save and restore the terminal's title on its stack (xterm `CSI 22/23 ; 2 t`), so the
+/// title set while running does not outlive the editor.
+const PUSH_TITLE: &str = "\x1b[22;2t";
+const POP_TITLE: &str = "\x1b[23;2t";
+
 fn restore_terminal() {
     if RESTORED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
@@ -41,6 +46,8 @@ fn restore_terminal() {
     // withdrawn whether or not it was asked for: a report after exit
     // would land in the shell as text
     best_effort(stdout.write_all(mouse::RELEASE.as_bytes()));
+    // give the terminal its own title back (the stack entry `run` pushed)
+    best_effort(stdout.write_all(POP_TITLE.as_bytes()));
     best_effort(crossterm::execute!(
         stdout,
         PopKeyboardEnhancementFlags,
@@ -86,6 +93,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
     ));
+    best_effort(output.write_all(PUSH_TITLE.as_bytes()));
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = Session::live(editor);
     let host = session.host_outputs();
@@ -139,6 +147,8 @@ struct TerminalEffects {
     captured: bool,
     repaint: bool,
     sent_shape: Option<std::mem::Discriminant<crossterm::cursor::SetCursorStyle>>,
+    /// The window title last written (OSC 2), so it is sent only when it changes.
+    sent_title: Option<String>,
 }
 
 impl TerminalEffects {
@@ -148,6 +158,9 @@ impl TerminalEffects {
         terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
         cursor: CursorStyle,
     ) -> io::Result<()> {
+        let (name, dirty) = strop_engine::editor::paint_view::window_title(session.editor());
+        let title = strop_bridge::Title::new(&name, dirty);
+        set_title(terminal.backend_mut(), &title, &mut self.sent_title)?;
         present::present(
             terminal,
             cursor_escape(cursor),
@@ -201,6 +214,28 @@ fn event_output(
         output.flush()?;
     }
     effects.repaint |= host.repaint;
+    Ok(())
+}
+
+/// The terminal's window title for the document `title` names (#533, #450): the file
+/// name, the unsaved marker, and the program, the same words the window shows.
+fn title_text(title: &strop_bridge::Title) -> String {
+    let dirty = if title.dirty { " ●" } else { "" };
+    format!("{}{dirty} — strop", title.name)
+}
+
+/// Set the terminal's title (OSC 2) when it differs from the one last written.
+fn set_title(
+    output: &mut impl Write,
+    title: &strop_bridge::Title,
+    sent: &mut Option<String>,
+) -> io::Result<()> {
+    let text = title_text(title);
+    if sent.as_deref() != Some(text.as_str()) {
+        write!(output, "\x1b]2;{text}\x07")?;
+        output.flush()?;
+        *sent = Some(text);
+    }
     Ok(())
 }
 
