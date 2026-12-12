@@ -685,3 +685,96 @@ mod warm_up {
         );
     }
 }
+
+fn owned_server(e: &mut Editor, id: u64) -> ServerId {
+    let server = ServerId::new(id);
+    e.lsp_servers.push(LspServer {
+        id: server,
+        name: "pyright".into(),
+        language: "python".into(),
+        root: PathBuf::from("/workspace"),
+        target: strop_workspace::Filesystem::Local,
+        client: None,
+        rx: std::sync::mpsc::channel().1,
+        ready: true,
+    });
+    server
+}
+
+#[test]
+fn a_server_crash_ends_every_ticket_it_still_owed_a_reply_for() {
+    let mut e = editor("a\n");
+    let context = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf16);
+    let server = context.stamp.server;
+    owned_server(&mut e, 7);
+    let other = owned_server(&mut e, 8);
+    let document = context.stamp.document;
+    let stamped = [1, 2].map(|request| {
+        e.lsp_track_request(
+            state::ReplyKey::Stamp(server, RequestId::new(request)),
+            Some(document),
+        )
+        .unwrap()
+    });
+    let workspace = e
+        .lsp_track_request(state::ReplyKey::Workspace(server, 9), None)
+        .unwrap();
+    let elsewhere = e
+        .lsp_track_request(state::ReplyKey::Workspace(other, 1), None)
+        .unwrap();
+    e.handle_lsp_event(LspEvent::Failed {
+        server,
+        name: "pyright".into(),
+        hint: "crashed".into(),
+    });
+    for id in stamped.into_iter().chain([workspace]) {
+        assert!(
+            !e.scheduler.table.is_open(id),
+            "ticket {id:?} outlived its server"
+        );
+    }
+    assert!(
+        e.scheduler.table.is_open(elsewhere),
+        "another server's request is not this crash's to end"
+    );
+    // The reply the crash made impossible, arriving anyway, ends nothing twice.
+    hover(&mut e, context, "late");
+    assert!(e.scheduler.table.is_open(elsewhere));
+}
+
+#[test]
+fn a_document_close_ends_the_tickets_asked_of_it() {
+    let mut e = editor("a\n");
+    let context = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf16);
+    let document = context.stamp.document;
+    let id = e
+        .lsp_track_request(
+            state::ReplyKey::Stamp(context.stamp.server, context.stamp.request),
+            Some(document),
+        )
+        .unwrap();
+    e.lsp_close_document(document);
+    assert!(!e.scheduler.table.is_open(id));
+}
+
+#[test]
+fn quiescence_is_false_while_a_reply_is_outstanding() {
+    let mut e = editor("a\n");
+    let server = owned_server(&mut e, 7);
+    assert!(!e.async_pending(), "nothing is owed before the request");
+    let id = e
+        .lsp_track_request(state::ReplyKey::Workspace(server, 3), None)
+        .unwrap();
+    assert!(
+        e.async_pending(),
+        "a request awaiting its reply is pending work"
+    );
+    e.handle_lsp_event(LspEvent::WorkspaceSymbols {
+        server,
+        encoding: PositionEncoding::Utf16,
+        generation: 3,
+        symbols: Vec::new(),
+    });
+    assert!(!e.scheduler.table.is_open(id));
+    assert!(!e.async_pending(), "the reply settled it");
+}

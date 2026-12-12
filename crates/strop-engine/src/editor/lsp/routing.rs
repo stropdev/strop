@@ -1,11 +1,52 @@
 //! Reply admission and presentation, guarded by request ownership.
+use super::state::ReplyKey;
 use crate::editor::{trace, Editor};
+use strop_core::worker::{FailureKind, Outcome};
 use strop_lsp::{protocol::ResolvedDiag, LspEvent};
 use strop_workspace::ResourceLocation;
 
 impl Editor {
+    /// The one place a server's answer ends its request's ticket, before
+    /// anyone decides whether the answer is still wanted.
+    fn lsp_reply_arrived(&mut self, event: &LspEvent) {
+        let (key, outcome) = match event {
+            LspEvent::HoverText { context, .. }
+            | LspEvent::GotoLocation { context, .. }
+            | LspEvent::Locations { context, .. }
+            | LspEvent::Edits { context, .. }
+            | LspEvent::WorkspaceEdits { context, .. }
+            | LspEvent::ActionList { context, .. }
+            | LspEvent::Symbols { context, .. }
+            | LspEvent::Note { context, .. } => (
+                ReplyKey::Stamp(context.stamp.server, context.stamp.request),
+                Outcome::Success(()),
+            ),
+            LspEvent::WorkspaceSymbols {
+                server, generation, ..
+            } => (
+                ReplyKey::Workspace(*server, *generation),
+                Outcome::Success(()),
+            ),
+            LspEvent::WorkspaceSymbolsFailed {
+                server,
+                generation,
+                reason,
+            } => (
+                ReplyKey::Workspace(*server, *generation),
+                Outcome::failed(FailureKind::Protocol, reason.clone()),
+            ),
+            LspEvent::Diagnostics { .. }
+            | LspEvent::Ready { .. }
+            | LspEvent::Failed { .. }
+            | LspEvent::NotificationDropped { .. }
+            | LspEvent::ServerMessage { .. } => return,
+        };
+        self.lsp_untrack(key, outcome);
+    }
+
     pub(crate) fn handle_lsp_event(&mut self, event: LspEvent) {
         trace::services::lsp(&event);
+        self.lsp_reply_arrived(&event);
         match event {
             LspEvent::Ready { server, name } => {
                 if let Some(index) = self.lsp_servers.iter().position(|owner| owner.id == server) {
@@ -343,36 +384,21 @@ impl Editor {
             {
                 continue;
             }
-            let args = serde_json::json!({
-                "server": attachment.server,
-                "generation": generation,
-                "query": query,
-            });
-            let launch = match self.tape.request("lsp.wsymbols", &args) {
-                Ok(launch) => launch,
-                Err(error) => {
-                    self.message = format!("workspace symbols diverged from trace: {error}");
-                    return;
-                }
-            };
-            let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
-                let client = self.lsp_live_client(attachment.server)?;
-                if !launch {
-                    return None;
-                }
-                Some(
-                    client
-                        .workspace_symbols(generation, &query)
-                        .map(|()| client.caps().encoding()),
-                )
-            });
+            let admitted =
+                match self.launch_workspace_symbols(attachment.server, generation, &query) {
+                    Ok(admitted) => admitted,
+                    Err(message) => {
+                        self.message = message;
+                        return;
+                    }
+                };
             match admitted {
-                Ok(Some(Ok(encoding))) => {
+                Some(Ok(encoding)) => {
                     if let Some(glue) = self.picker.as_mut() {
                         glue.wsources.insert(attachment.server, (encoding, true));
                     }
                 }
-                Ok(Some(Err(refusal))) => {
+                Some(Err(refusal)) => {
                     if let Some(glue) = self.picker.as_mut() {
                         glue.partial_coverage = true;
                         if refusal == strop_lsp::RequestRefusal::Unsupported {
@@ -383,13 +409,61 @@ impl Editor {
                         }
                     }
                 }
-                Ok(None) => {}
-                Err(error) => {
-                    self.message = error.to_string();
-                    return;
-                }
+                None => {}
             }
         }
+    }
+
+    /// Send one server a workspace-symbol request under a ticket of its own.
+    /// `Err` is the message to show; an answer other than an admission ends
+    /// the ticket here, since no reply is coming.
+    fn launch_workspace_symbols(
+        &mut self,
+        server: strop_lsp::ServerId,
+        generation: u64,
+        query: &str,
+    ) -> Result<Option<Result<strop_lsp::PositionEncoding, strop_lsp::RequestRefusal>>, String>
+    {
+        let args = serde_json::json!({
+            "server": server,
+            "generation": generation,
+            "query": query,
+        });
+        let key = ReplyKey::Workspace(server, generation);
+        let id = self.lsp_track_request(key, None)?;
+        let launched = std::sync::Arc::new(parking_lot::Mutex::new(None::<Result<(), String>>));
+        let state = launched.clone();
+        let job = crate::effect::EngineJob::new("lsp.wsymbols", &args, move |failure| {
+            *state.lock() = Some(failure.map_or(Ok(()), |failure| Err(failure.message)));
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let launch = match launched.lock().take() {
+            Some(Err(error)) => {
+                self.lsp_untrack(key, Outcome::failed(FailureKind::Protocol, error.clone()));
+                return Err(format!("workspace symbols diverged from trace: {error}"));
+            }
+            Some(Ok(())) => true,
+            None => false,
+        };
+        let admitted = self.tape.observe_owned("lsp.wsymbols_admitted", &args, || {
+            let client = self.lsp_live_client(server)?;
+            if !launch {
+                return None;
+            }
+            Some(
+                client
+                    .workspace_symbols(generation, query)
+                    .map(|()| client.caps().encoding()),
+            )
+        });
+        if !matches!(admitted, Ok(Some(Ok(_)))) {
+            self.lsp_untrack(
+                key,
+                Outcome::Cancelled(strop_core::worker::CancelReason::Superseded),
+            );
+        }
+        admitted.map_err(|error| error.to_string())
     }
 
     /// Merge one server's workspace-symbol reply into the open picker
