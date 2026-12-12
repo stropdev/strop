@@ -289,12 +289,7 @@ impl Editor {
             .and_then(|mut table| table.remove(&server));
         if let Some(attach::LiveTransport { client, events }) = transport {
             events.abandon();
-            // Joining never blocks the input thread (same policy as
-            // lsp_failed).
-            std::thread::spawn(move || {
-                client.shutdown();
-                client.wait(std::time::Duration::from_secs(2));
-            });
+            self.lsp_retire_client(server, client);
         }
     }
 }
