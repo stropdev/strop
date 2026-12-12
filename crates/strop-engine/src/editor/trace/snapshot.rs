@@ -32,10 +32,14 @@ impl Editor {
         if !enabled() {
             return;
         }
-        self.trace_documents
+        self.io
+            .trace_documents
             .retain(|id, _| self.docs.get(*id).is_some());
         for (id, document) in self.docs.iter() {
-            if self.trace_documents.insert(id, document.buf().trace_id())
+            if self
+                .io
+                .trace_documents
+                .insert(id, document.buf().trace_id())
                 != Some(document.buf().trace_id())
             {
                 #[derive(serde::Serialize)]

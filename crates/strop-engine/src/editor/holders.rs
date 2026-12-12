@@ -104,7 +104,6 @@ pub(super) fn remap(
         directories: _,
         // hold no position of a document's text, or are derived state
         // keyed by revision, or are moved by their own service
-        trace_documents: _,
         remote: _,
         filesystem: _,
         notify: _,
@@ -155,7 +154,6 @@ pub(super) fn remap(
         clipboard_write: _,
         clipboard_out: _,
         needs_repaint: _,
-        admissions: _,
         clipboard: _,
         lsp_servers: _,
         diags: _,

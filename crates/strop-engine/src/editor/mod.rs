@@ -154,8 +154,6 @@ pub struct Editor {
     /// [`Editor::document`]/[`Editor::has_documents`] and admit new
     /// documents through [`Editor::admit_document`].
     pub(crate) docs: strop_core::id::Arena<strop_core::id::DocumentKind, Document>,
-    pub(crate) trace_documents:
-        HashMap<strop_core::id::DocumentId, strop_core::diagnostics::BufferTraceId>,
     pub(crate) remote: remote::RemoteState,
     pub(crate) directories: directory::DirectoryState,
     pub(crate) filesystem: filesystem::FsState,
@@ -245,7 +243,6 @@ pub struct Editor {
     /// Ctrl-L requests a full repaint (vim's redraw).
     pub(crate) needs_repaint: bool,
     /// Worker-ticket admission counters (AR01 evidence).
-    pub(crate) admissions: prepare::AdmissionProbe,
     clipboard: registers::ClipboardReads,
     /// LSP server pool (0014 wave 2): one client per (workspace root,
     /// server) — a rust file and a python file in one session get their
@@ -348,7 +345,6 @@ impl Editor {
         };
         Self {
             docs,
-            trace_documents: HashMap::new(),
             io: io::IoState::new(engine_sender.clone()),
             remote: remote_state,
             directories: directory::DirectoryState::default(),
@@ -409,7 +405,6 @@ impl Editor {
             cwd,
             blame_gutters: HashMap::new(),
             generation: 0,
-            admissions: prepare::AdmissionProbe::default(),
             shell_tx: shell::ShellTx::new(engine_sender.clone()),
             git: None,
             blame_card: None,

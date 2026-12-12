@@ -528,7 +528,7 @@ impl Editor {
             request: issued.id,
             key,
         };
-        self.admissions.resolutions += 1;
+        self.scheduler.admitted.resolutions += 1;
         let cancel = Arc::new(AtomicBool::new(false));
         self.analysis.resolution.pending = Some(Pending {
             ticket: ticket.clone(),

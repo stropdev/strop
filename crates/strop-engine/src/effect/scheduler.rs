@@ -41,6 +41,8 @@ pub struct Scheduler<X = ()> {
     watchdog: Watchdog,
     /// The delivery pump's cancel handle, kept for the scheduler's life.
     pump: Option<CancelHandle>,
+    /// What the reducer admitted since startup (AR01 evidence); the commands never read it.
+    pub(crate) admitted: super::AdmissionProbe,
 }
 
 impl<X: Send + 'static> Scheduler<X> {
@@ -62,6 +64,7 @@ impl<X: Send + 'static> Scheduler<X> {
             rx: Some(rx),
             watchdog: Watchdog::default(),
             pump: None,
+            admitted: Default::default(),
         }
     }
 

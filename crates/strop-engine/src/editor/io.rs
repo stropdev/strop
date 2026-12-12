@@ -189,6 +189,8 @@ impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
 
 pub(crate) struct IoState {
     pub tx: IoTx,
+    /// The trace's name for each document: what `trace_state` has already recorded.
+    pub trace_documents: HashMap<DocumentId, strop_core::diagnostics::BufferTraceId>,
     /// The environment values the editor reads; the presentation installs them
     /// (`Editor::set_host_env`).
     pub host_env: crate::effect::HostEnv,
@@ -211,6 +213,7 @@ impl IoState {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
             tx: IoTx(events),
+            trace_documents: HashMap::new(),
             host_env: crate::effect::HostEnv::default(),
             open: HashMap::new(),
             navigation: None,

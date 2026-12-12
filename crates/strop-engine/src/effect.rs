@@ -13,6 +13,7 @@ mod engine;
 mod host_env;
 #[cfg(all(test, strop_loom))]
 mod loom_tests;
+mod probe;
 mod rank;
 mod scheduler;
 mod search;
@@ -24,6 +25,7 @@ mod watchdog;
 pub use admission::{Admission, Slot};
 pub use engine::EngineJob;
 pub use host_env::HostEnv;
+pub use probe::AdmissionProbe;
 pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
