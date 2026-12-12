@@ -39,6 +39,8 @@ pub struct Scheduler<X = ()> {
     parked: std::collections::VecDeque<Delivery<X>>,
     rx: Option<Receiver<Delivery<X>>>,
     watchdog: Watchdog,
+    /// The delivery pump's cancel handle, kept for the scheduler's life.
+    pump: Option<CancelHandle>,
 }
 
 impl<X: Send + 'static> Scheduler<X> {
@@ -59,6 +61,7 @@ impl<X: Send + 'static> Scheduler<X> {
             parked: Default::default(),
             rx: Some(rx),
             watchdog: Watchdog::default(),
+            pump: None,
         }
     }
 
@@ -78,7 +81,7 @@ impl<X: Send + 'static> Scheduler<X> {
         // failed outcome, inline: it is read back right after the spawn.
         let failed = Arc::new(parking_lot::Mutex::new(None::<Failure>));
         let report = failed.clone();
-        strop_core_io::worker::spawn(
+        let pump = strop_core_io::worker::spawn(
             "strop-deliveries",
             move |outcome: Outcome<()>| {
                 if let Outcome::Failed { failure, .. } = outcome {
@@ -94,6 +97,8 @@ impl<X: Send + 'static> Scheduler<X> {
                 Outcome::Success(())
             },
         );
+        // The handle stays: dropping it would cancel the pump.
+        self.pump = Some(pump);
         let started = failed.lock().take();
         started.map_or(Ok(()), Err)
     }
