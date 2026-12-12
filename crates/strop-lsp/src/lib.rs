@@ -21,6 +21,8 @@ pub use convert::{diag_from_lsp, hover_text};
 pub use protocol::*;
 pub use target::Workspace;
 #[cfg(test)]
+mod mutation_tests;
+#[cfg(test)]
 mod tests {
     use super::{to_byte_col, to_server_col, PositionEncoding, ServerColumn};
     use strop_core::id::ByteColumn;

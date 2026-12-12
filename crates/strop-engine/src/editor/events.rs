@@ -130,12 +130,13 @@ impl Editor {
             }),
             None => serde_json::json!({"bytes": bytes}),
         });
-        if self.resolution.blocked()
+        if self.analysis.resolution.blocked()
             || self.completion.defers_input()
             // Input the reducer deferred behind a resolution: not a job.
-            || !self.resolution.queue.is_empty()
+            || !self.analysis.resolution.queue.is_empty()
         {
-            self.resolution
+            self.analysis
+                .resolution
                 .queue
                 .push_back(super::resolution::DeferredInput::Paste(text));
             return;
@@ -282,7 +283,7 @@ impl Editor {
                 .as_ref()
                 .is_some_and(|glue| glue.picker.streaming)
             || self.completion.pending()
-            || !self.resolution.queue.is_empty()
+            || !self.analysis.resolution.queue.is_empty()
             || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))
     }
 

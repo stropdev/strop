@@ -111,7 +111,7 @@ pub(crate) fn repeat(editor: &mut Editor, count: Option<usize>) {
     }
     if let Some(text) = insert {
         let was_insert = editor.mode == Mode::Insert;
-        if !was_insert && !editor.resolution.blocked() {
+        if !was_insert && !editor.analysis.resolution.blocked() {
             editor.enter_insert_from("i", None);
         }
         if replay.is_empty() {

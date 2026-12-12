@@ -281,6 +281,8 @@ pub(super) enum WorkerLifecycle {
         native: Option<Worker>,
         mailbox: Arc<CompletionMailbox>,
         stage: RetirementStage,
+        /// The stop is a ticket of its own, ended when the worker is retired.
+        ticket: WorkerId,
     },
 }
 impl WorkerLifecycle {
@@ -357,14 +359,13 @@ impl CompletionState {
         self.commit_character.is_some()
     }
     pub(crate) fn pending(&self) -> bool {
-        matches!(self.worker, WorkerLifecycle::Stopping { .. })
-            || self.session.as_ref().is_some_and(|session| {
-                session.words.pending()
-                    || session.language.pending()
-                    || session.resolve.request().is_some()
-                    || !matches!(session.acceptance, Acceptance::Idle)
-                    || session.documentation_pending()
-            })
+        self.session.as_ref().is_some_and(|session| {
+            session.words.pending()
+                || session.language.pending()
+                || session.resolve.request().is_some()
+                || !matches!(session.acceptance, Acceptance::Idle)
+                || session.documentation_pending()
+        })
     }
     pub(crate) fn blocks_deferred_input(&self) -> bool {
         if self.commit_character.is_some() {

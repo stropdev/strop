@@ -213,7 +213,6 @@ pub struct Editor {
     pub(crate) picker_ranking: picker::ranking::State,
     pub(crate) analysis: analysis::AnalysisState,
     pub(crate) terminals: terminal::State,
-    pub(crate) resolution: resolution::ResolutionState,
     pub(crate) cwd: PathBuf,
     /// Selected project contexts, keyed by exact filesystem namespace and root.
     pub(crate) workspaces: workspaces::WorkspaceRegistry,
@@ -362,7 +361,6 @@ impl Editor {
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
             terminals: terminal::State::new(engine_sender.clone()),
-            resolution: resolution::ResolutionState::new(engine_sender.clone()),
             scheduler,
             focus_epoch: 0,
             finishing: false,
@@ -444,21 +442,22 @@ impl Editor {
     pub fn feed(&mut self, key: Key) {
         let _trace_scope = trace::InputScope::enter(self, key);
         self.trace_state();
-        let generated = self.resolution.in_action;
-        if self.resolution.blocked()
+        let generated = self.analysis.resolution.in_action;
+        if self.analysis.resolution.blocked()
             || self.completion.defers_input()
-            || (!generated && !self.resolution.queue.is_empty())
-            || (generated && !self.resolution.staged.is_empty())
+            || (!generated && !self.analysis.resolution.queue.is_empty())
+            || (generated && !self.analysis.resolution.staged.is_empty())
         {
             if generated {
-                self.resolution
-                    .staged
-                    .push_back(resolution::DeferredInput::GeneratedKey {
+                self.analysis.resolution.staged.push_back(
+                    resolution::DeferredInput::GeneratedKey {
                         key,
                         depth: self.repeat.macro_depth,
-                    });
+                    },
+                );
             } else {
-                self.resolution
+                self.analysis
+                    .resolution
                     .queue
                     .push_back(resolution::DeferredInput::Key(key));
             }
