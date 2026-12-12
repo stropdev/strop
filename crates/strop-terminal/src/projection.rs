@@ -140,3 +140,6 @@ pub(crate) fn cost(row: &Row) -> usize {
         + std::mem::size_of::<Row>()
         + 64
 }
+
+#[cfg(test)]
+mod tests;
