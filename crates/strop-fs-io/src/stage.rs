@@ -167,3 +167,121 @@ impl<'a> Stage<'a> {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    fn names(directory: &std::path::Path) -> Vec<String> {
+        let mut found: Vec<_> = std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn a_stage_is_a_private_directory_holding_one_new_empty_file_and_cleanup_removes_both() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let stage = Stage::create(&parent).unwrap();
+        assert!(stage.name.starts_with(".strop-fs-"));
+        let directory = root.path().join(&stage.name);
+        let metadata = std::fs::metadata(&directory).unwrap();
+        assert!(metadata.is_dir());
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
+        assert_eq!(metadata.uid(), rustix::process::geteuid().as_raw());
+        let contents = std::fs::metadata(directory.join("contents")).unwrap();
+        assert!(contents.is_file());
+        assert_eq!(contents.len(), 0);
+        // Created with 0666 under the umask: readable and writable by its owner.
+        assert_eq!(contents.permissions().mode() & 0o600, 0o600);
+        stage.cleanup().unwrap();
+        assert!(names(root.path()).is_empty(), "{:?}", names(root.path()));
+    }
+
+    #[test]
+    fn two_stages_in_one_directory_never_share_a_name() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let first = Stage::create(&parent).unwrap();
+        let second = Stage::create(&parent).unwrap();
+        assert_ne!(first.name, second.name);
+        first.cleanup().unwrap();
+        second.cleanup().unwrap();
+    }
+
+    #[test]
+    fn cleanup_accepts_a_stage_whose_contents_were_published_away() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let stage = Stage::create(&parent).unwrap();
+        std::fs::rename(
+            root.path().join(&stage.name).join("contents"),
+            root.path().join("published"),
+        )
+        .unwrap();
+        stage.cleanup().unwrap();
+        assert_eq!(names(root.path()), ["published"]);
+    }
+
+    #[test]
+    fn cleanup_refuses_a_stage_directory_that_was_swapped_and_removes_nothing_else() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let stage = Stage::create(&parent).unwrap();
+        let path = root.path().join(&stage.name);
+        std::fs::rename(&path, root.path().join("moved")).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        let error = stage.cleanup().unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Conflict);
+        assert!(error.detail.contains("changed identity"), "{error}");
+        assert!(root.path().join("moved").join("contents").exists());
+    }
+
+    #[test]
+    fn cleanup_refuses_contents_that_are_no_longer_the_staged_file() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let stage = Stage::create(&parent).unwrap();
+        let contents = root.path().join(&stage.name).join("contents");
+        std::fs::remove_file(&contents).unwrap();
+        std::fs::write(&contents, "someone else's\n").unwrap();
+        let error = stage.cleanup().unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Conflict);
+        assert!(
+            error.detail.contains("contents changed identity"),
+            "{error}"
+        );
+        assert_eq!(std::fs::read(&contents).unwrap(), b"someone else's\n");
+    }
+
+    #[test]
+    fn cleanup_retries_while_something_else_empties_the_stage_and_gives_up_if_nothing_does() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = Parent::open(root.path()).unwrap();
+        let stage = Stage::create(&parent).unwrap();
+        let extra = root.path().join(&stage.name).join("extra");
+        std::fs::write(&extra, "x").unwrap();
+        let remover = {
+            let extra = extra.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                std::fs::remove_file(extra).unwrap();
+            })
+        };
+        stage.cleanup().expect("the retry outlasts a short delay");
+        remover.join().unwrap();
+        assert!(names(root.path()).is_empty());
+
+        let stage = Stage::create(&parent).unwrap();
+        let path = root.path().join(&stage.name);
+        std::fs::write(path.join("extra"), "x").unwrap();
+        let error = stage.cleanup().unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Io);
+        assert!(error.detail.contains("cleanup retained"), "{error}");
+        assert!(path.join("extra").exists(), "nothing foreign is deleted");
+    }
+}
