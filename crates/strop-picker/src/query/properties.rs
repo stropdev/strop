@@ -8,6 +8,8 @@ use super::parser::{BooleanExpr, ContentAtom, ContentExpr, MetadataAtom, QuerySt
 use super::plan::{ContentPlan, Evidence};
 use super::schema::{self, Field, SURFACES};
 use super::{SearchModes, SearchQuery};
+use crate::evidence::fakes::{FakeProjects, FakeSymbols};
+use strop_core::symbol_kind::SymbolKind;
 
 /// A tiny deterministic generator (Knuth LCG): reproducible corpora in
 /// CI, release builds and replay alike.
@@ -427,24 +429,10 @@ fn random_expr(rand: &mut Lcg, depth: usize) -> BooleanExpr {
 
 #[test]
 fn admission_agrees_with_the_reference_interpreter() {
-    let directory = tempfile::tempdir().unwrap();
-    // The plan's evidence is built for real: one indexed rust file and
-    // a two-project catalog.
-    std::fs::create_dir_all(directory.path().join("a/src")).unwrap();
-    std::fs::write(
-        directory.path().join("a/src/x.rs"),
-        "fn covered() {\n    let parser = 1;\n}\nlet bare = 2;\n",
-    )
-    .unwrap();
-    std::fs::create_dir(directory.path().join("a/.git")).unwrap();
-    std::fs::create_dir_all(directory.path().join("b/.git")).unwrap();
-    std::fs::create_dir(directory.path().join("b/loose")).unwrap();
-    let index = crate::source::symbols::SymbolIndex::build(
-        directory.path(),
-        &[std::path::PathBuf::from("a/src/x.rs")],
-        &|| false,
-    );
-    let catalog = crate::source::catalog::ProjectCatalog::discover(directory.path(), &|| false);
+    // The plan's evidence is stated by hand, from the same ground truth
+    // the reference reads: one indexed rust file and a two-project catalog.
+    let index = FakeSymbols::new(&[("a/src/x.rs", &[(SymbolKind::Function, 1, 3)])]);
+    let catalog = FakeProjects::new(&[("a", "a"), ("b", "b"), ("", "scope")]);
 
     // The reference's evidence is the fixture's GROUND TRUTH, stated
     // by reading the fixture — never by calling the code under test:
@@ -452,12 +440,7 @@ fn admission_agrees_with_the_reference_interpreter() {
     // projects a and b are named by their directory basenames, and the
     // scope itself encloses everything else (a decided miss for any
     // other repo name, 0063 §2 — never Unknown with a catalog).
-    let scope_name = directory
-        .path()
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+    let scope_name = "scope";
     let kind_truth = |path: &str, value: &str, line: usize| -> Option<bool> {
         match path {
             // The file declares exactly one function (lines 1-3);
@@ -473,7 +456,7 @@ fn admission_agrees_with_the_reference_interpreter() {
         } else if path.starts_with("b/") {
             "b"
         } else {
-            scope_name.as_str()
+            scope_name
         };
         Some(name == value)
     };

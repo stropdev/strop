@@ -1,17 +1,14 @@
 //! Search on an SSH host: `rg` runs there as a channel on the endpoint's
 //! master (plan 0090 §5). Select native paths first, then search bounded
 //! argv batches.
-use super::{
-    flow::StreamSender,
-    query::{parse_json_match_with, scoped_path, RECORD_LIMIT},
-    PickerMsg, SelectionPolicy, SourceSnapshot,
-};
-use crate::query::{CaseMode, ContentPlan, Evidence, FileSelectionPlan, SearchQuery};
+use crate::rows::{parse_json_match_with, scoped_path, RECORD_LIMIT};
 use std::ffi::OsStr;
 use std::time::Duration;
 use std::{ffi::OsString, path::PathBuf, sync::Arc};
 use strop_core::worker::{CancelReason, CancelToken, FailureKind, Outcome};
 use strop_core_io::process::{stream_with, StreamError, StreamPolicy};
+use strop_picker::query::{CaseMode, ContentPlan, Evidence, FileSelectionPlan, SearchQuery};
+use strop_picker::{PickerMsg, SelectionPolicy, SourceSnapshot, StreamSender};
 use strop_remote::exec::ExecHost;
 use strop_workspace::ResourceLocation;
 
@@ -82,7 +79,7 @@ fn search(
     if !effective.respect_ignore {
         common.push("--no-ignore".into());
     }
-    common.extend(super::RG_PROTECTED_ARGS.iter().map(OsString::from));
+    common.extend(strop_picker::RG_PROTECTED_ARGS.iter().map(OsString::from));
     let mut arguments = common.clone();
     arguments.extend(["--files".into(), "--null".into(), "--".into(), ".".into()]);
     let mut records = Records::new(0);
@@ -95,11 +92,11 @@ fn search(
                 .path
                 .strip_prefix(&root.path)
                 .map_err(|error| format!("rg listed a file outside the scope: {error}"))?;
-            if !selection.allows(&super::display_path(relative)) {
+            if !selection.allows(&strop_picker::display_path(relative)) {
                 return Ok(());
             }
             bytes = bytes.saturating_add(relative.as_os_str().as_encoded_bytes().len());
-            if paths.len() >= super::selection::PATH_LIMIT || bytes > super::selection::PATH_BYTES {
+            if paths.len() >= crate::selection::PATH_LIMIT || bytes > crate::selection::PATH_BYTES {
                 return Err(
                     "remote search file selection exceeds 100000 paths or 16 MiB; narrow the scope"
                         .into(),
@@ -112,14 +109,14 @@ fn search(
     records.finish()?;
     // Remote project discovery and symbol evidence are not built:
     // `repo:` atoms admit (overfetch), never drop.
-    super::snapshots::emit_snapshots(
+    crate::snapshots::emit_snapshots(
         root,
         &content,
         snapshots,
         &mut paths,
         tx,
         token,
-        super::snapshots::Sources {
+        crate::snapshots::Sources {
             catalog: None,
             symbols: None,
         },
@@ -279,7 +276,7 @@ mod tests {
             ("case:smart NEEDLE", "--smart-case"),
             ("case:smart text:foo OR text:Bar", "--ignore-case"),
         ] {
-            let query = crate::query::parse_search(input);
+            let query = crate::testing::parse_search(input);
             let plan = ContentPlan::compile(&query).unwrap().unwrap();
             assert_eq!(case_flag(plan.provider_case()), expected, "{input}");
         }

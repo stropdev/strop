@@ -6,7 +6,7 @@ use super::{
 
 /// Worker-only. Joining receives the entire physical walk, including its
 /// beginning; a later press cannot subscribe to a completed path list.
-pub(in crate::source) fn inventory(
+pub(crate) fn inventory(
     cache: &Mutex<Caches>,
     request: ScanRequest<'_>,
     threads: usize,

@@ -13,14 +13,13 @@ use strop_kernel::{
 };
 
 use super::{disk, SourceSnapshot};
-use crate::query::{Evidence as RowEvidence, FileSelectionPlan};
-use crate::source::{
+use crate::{
     cache::{Caches, InventoryError, SearchScan},
-    flow,
-    selection::{self, SelectionPolicy},
+    selection,
     snapshots::emit_rope,
 };
-use crate::{Item, Payload};
+use strop_picker::query::{Evidence as RowEvidence, FileSelectionPlan};
+use strop_picker::{Item, Payload, SelectionPolicy};
 
 /// Coalesce short file tails so a common one-hit-per-file query doesn't post
 /// thousands of individual ranking requests. The first row never waits for a
@@ -41,7 +40,7 @@ impl Group {
         let bytes: usize = items
             .iter()
             .map(|item| {
-                flow::row_bytes(item)
+                strop_picker::row_bytes(item)
                     + match &item.payload {
                         Payload::Grep { line_text, .. } => line_text.len(),
                         _ => 0,

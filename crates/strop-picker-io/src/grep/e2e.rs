@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 use strop_core::worker::{CancelHandle, CancelReason, Outcome};
 use strop_workspace::ResourceLocation;
 
-use super::super::selection::SelectionPolicy;
-use super::super::{PickerMsg, SourceSnapshot, SourceWorker};
+use crate::worker::SourceWorker;
+use strop_picker::{PickerMsg, SelectionPolicy, SourceSnapshot};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -83,7 +83,7 @@ fn spawn_search(
 ) -> (SourceWorker, CancelHandle) {
     let worker = SourceWorker::new().unwrap();
     let request = worker.search(
-        std::sync::Arc::new(crate::query::parse_search(query)),
+        std::sync::Arc::new(crate::testing::parse_search(query)),
         SelectionPolicy {
             hidden: true,
             respect_ignore: true,
@@ -98,7 +98,7 @@ fn spawn_search(
 
 /// Drain one search to its terminal event and return the published
 /// rows; any terminal shape other than success fails the test.
-fn collect_items(rx: &Receiver<PickerMsg>, query: &str) -> Vec<crate::Item> {
+fn collect_items(rx: &Receiver<PickerMsg>, query: &str) -> Vec<strop_picker::Item> {
     let mut items = Vec::new();
     let deadline = Instant::now() + TIMEOUT;
     loop {
@@ -123,7 +123,7 @@ fn run_items(
     root: &std::path::Path,
     query: &str,
     snapshots: Vec<SourceSnapshot>,
-) -> Vec<crate::Item> {
+) -> Vec<strop_picker::Item> {
     let (tx, rx) = channel();
     let (worker, _request) = spawn_search(query, root, snapshots, tx);
     let items = collect_items(&rx, query);
@@ -205,7 +205,7 @@ fn repo_filters_use_the_same_native_boundary_for_disk_and_dirty_hits() {
     ] {
         let items = run_items(root, "repo:member AND needle", snapshots);
         assert!(
-            matches!(&items[..], [crate::Item {payload: crate::Payload::Grep {location,..},..}] if location.path == wanted)
+            matches!(&items[..], [strop_picker::Item {payload: strop_picker::Payload::Grep {location,..},..}] if location.path == wanted)
         );
     }
 }
@@ -280,7 +280,7 @@ fn non_utf8_symbol_jumps_and_dirty_kind_search_keep_distinct_native_targets() {
     let (tx, rx) = channel();
     let _request = worker.workspace_symbols(
         root.to_owned(),
-        std::sync::Arc::new(crate::query::SearchQuery::default()),
+        std::sync::Arc::new(strop_picker::query::SearchQuery::default()),
         SelectionPolicy {
             hidden: true,
             respect_ignore: true,
@@ -291,7 +291,7 @@ fn non_utf8_symbol_jumps_and_dirty_kind_search_keep_distinct_native_targets() {
     let mut targets = Vec::new();
     for item in collect_items(&rx, "workspace symbols") {
         assert_eq!(item.facts().text, "needle");
-        let crate::Payload::Symbol {
+        let strop_picker::Payload::Symbol {
             location,
             line,
             column,
@@ -303,7 +303,7 @@ fn non_utf8_symbol_jumps_and_dirty_kind_search_keep_distinct_native_targets() {
         assert_eq!(line.get(), 0);
         assert_eq!(
             column,
-            crate::SymbolColumn::Byte(strop_core::id::ByteColumn::new(expected_column))
+            strop_picker::SymbolColumn::Byte(strop_core::id::ByteColumn::new(expected_column))
         );
         targets.push(location.path);
     }
@@ -313,7 +313,7 @@ fn non_utf8_symbol_jumps_and_dirty_kind_search_keep_distinct_native_targets() {
     let query = "kind:function AND needle";
     let hits = run_items(root, query, vec![]);
     assert!(
-        matches!(&hits[..], [crate::Item { payload: crate::Payload::Grep { location, .. }, .. }] if location.path == function)
+        matches!(&hits[..], [strop_picker::Item { payload: strop_picker::Payload::Grep { location, .. }, .. }] if location.path == function)
     );
     let snapshots = vec![SourceSnapshot {
         path: function,
@@ -348,7 +348,7 @@ fn boolean_spans_preserve_per_atom_case_and_overlaps_on_disk_and_overlays() {
         let mut disk = Vec::new();
         let mut dirty = Vec::new();
         for item in hits {
-            let crate::Payload::Grep {
+            let strop_picker::Payload::Grep {
                 location,
                 col,
                 match_len,
@@ -426,7 +426,7 @@ fn a_superseded_generation_never_publishes() {
     // Generation A is provably running once its buffer row arrives.
     let (tx_a, rx_a) = channel();
     let handle_a = worker.search(
-        std::sync::Arc::new(crate::query::parse_search("gena_hit")),
+        std::sync::Arc::new(crate::testing::parse_search("gena_hit")),
         policy(),
         ResourceLocation::local(root.to_path_buf()),
         vec![busy_snapshot(root, "gena_hit in the buffer")],
@@ -442,7 +442,7 @@ fn a_superseded_generation_never_publishes() {
     // Generation B supersedes A on the one source worker.
     let (tx_b, rx_b) = channel();
     let _handle_b = worker.search(
-        std::sync::Arc::new(crate::query::parse_search("parser")),
+        std::sync::Arc::new(crate::testing::parse_search("parser")),
         policy(),
         ResourceLocation::local(root.to_path_buf()),
         Vec::new(),
@@ -504,7 +504,7 @@ fn unicode_names_and_symbols_keep_exact_locations_end_to_end() {
         ]
     );
     for item in &items {
-        let crate::Payload::Grep {
+        let strop_picker::Payload::Grep {
             location,
             line,
             col,
@@ -548,23 +548,23 @@ fn remote_hits_carry_the_remote_namespace_and_never_escape_the_scope() {
         .unwrap()
     };
     // Only a scope-relative path can match this plan.
-    let plan = crate::query::ContentPlan::compile(&crate::query::parse_search(
+    let plan = strop_picker::query::ContentPlan::compile(&crate::testing::parse_search(
         "glob:src/lib.rs AND needle",
     ))
     .unwrap()
     .unwrap();
     let parse = |record: &[u8]| {
-        super::super::query::parse_json_match_with(
+        crate::rows::parse_json_match_with(
             record,
             &root,
             &plan,
-            &crate::query::Evidence::default(),
+            &strop_picker::query::Evidence::default(),
         )
     };
     let items = parse(&record(serde_json::json!({ "text": "src/lib.rs" }))).unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].text, "src/lib.rs:7 · needle on the remote");
-    let crate::Payload::Grep { location, line, .. } = &items[0].payload else {
+    let strop_picker::Payload::Grep { location, line, .. } = &items[0].payload else {
         panic!("grep rows only")
     };
     assert_eq!(location.filesystem, root.filesystem);
@@ -600,7 +600,7 @@ fn workspace_symbol_texts(
     let (tx, rx) = channel();
     let _request = worker.workspace_symbols(
         root.to_path_buf(),
-        std::sync::Arc::new(crate::query::parse_search(query)),
+        std::sync::Arc::new(crate::testing::parse_search(query)),
         SelectionPolicy {
             hidden: true,
             respect_ignore: true,
