@@ -498,3 +498,26 @@ fn a_stopping_analysis_actor_holds_a_ticket_until_it_has_stopped() {
     e.handle_delivery(delivery);
     assert!(!e.async_pending());
 }
+
+/// A worker started under `start_worker` holds its ticket only until it is up (or has failed to
+/// come up): neither outcome leaves the table pending (#499).
+#[test]
+fn a_worker_start_ticket_ends_with_the_start_whether_it_comes_up_or_not() {
+    use super::Started;
+    let mut e = Editor::new(Buffer::from_text("a\n"));
+    let up = e
+        .start_worker("test.start", || Ok(7_u32))
+        .expect("a ticket");
+    assert!(matches!(up, Started::Up(7)));
+    assert!(!e.scheduler.table.pending());
+    let failed = e
+        .start_worker("test.start", || {
+            Err::<u32, _>(strop_core::worker::Failure::new(
+                strop_core::worker::FailureKind::ThreadStart,
+                "no thread",
+            ))
+        })
+        .expect("a ticket");
+    assert!(matches!(failed, Started::Failed(failure) if failure.message == "no thread"));
+    assert!(!e.scheduler.table.pending());
+}

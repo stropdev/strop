@@ -33,6 +33,10 @@ use super::Editor;
 mod types;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use types::Delivery;
+mod lane;
+pub use lane::Lane;
+#[cfg(any(test, feature = "test-support"))]
+pub use lane::TestLane;
 pub(crate) use types::EngineEvent;
 pub use types::{Completion, Event, Notice, Request};
 
@@ -40,26 +44,20 @@ impl Editor {
     /// Connect the editor's job channels to the app event channel
     /// (TUI only — headless keeps the raw channels for its drains).
     /// Late-attaching LSP servers forward through the retained sender.
-    pub fn connect_events(&mut self, tx: EventSender) {
-        let lane = tx.clone();
+    pub fn connect_events(&mut self, lane: std::sync::Arc<dyn crate::editor::events::Lane>) {
+        let sink = std::sync::Arc::clone(&lane);
         if let Err(failure) = self
             .scheduler
-            .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok())
+            .connect(move |delivery| sink.post_blocking(Completion::from(delivery)))
         {
             self.message = format!("job results unavailable: {}", failure.message);
         }
-        self.completion.connect_events(tx.clone());
-        self.app_tx = Some(tx);
+        self.completion.connect_events(std::sync::Arc::clone(&lane));
+        self.lane = Some(lane);
         // 0058 S7: the local scope subscription starts with the event
         // loop, never at construction (pure seeding) — readiness is the
         // subscribe settle on the notify queue.
         self.start_notifications();
-    }
-
-    /// The handle the `strop -` reader delivers stdin through. It needs
-    /// `connect_events` to have run.
-    pub fn stdin_sink(&self) -> Option<StdinSink> {
-        self.app_tx.clone().map(StdinSink)
     }
 
     /// A quit may remove the last pane before the drivers have drained the
@@ -208,8 +206,8 @@ impl Editor {
     /// records every refusal and the loop reports it rather than
     /// pretending the event landed.
     fn surface_event_refusals(&mut self) {
-        let Some(tx) = &self.app_tx else { return };
-        let refusals = tx.take_refusals();
+        let Some(lane) = &self.lane else { return };
+        let refusals = lane.take_refusals();
         if refusals.is_empty() {
             return;
         }
