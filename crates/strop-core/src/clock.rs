@@ -68,3 +68,61 @@ impl Handle {
         Stopwatch::start(&self.0.read())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// A clock the test moves by hand.
+    #[derive(Default)]
+    struct Manual(AtomicU64);
+
+    impl Manual {
+        fn set(&self, ms: u64) {
+            self.0.store(ms, Ordering::Relaxed);
+        }
+    }
+
+    impl Clock for Manual {
+        fn monotonic(&self) -> Duration {
+            Duration::from_millis(self.0.load(Ordering::Relaxed))
+        }
+    }
+
+    #[test]
+    fn the_step_clock_advances_one_millisecond_per_read() {
+        let clock = StepClock::default();
+        assert_eq!(clock.monotonic(), Duration::from_millis(0));
+        assert_eq!(clock.monotonic(), Duration::from_millis(1));
+        assert_eq!(clock.monotonic(), Duration::from_millis(2));
+    }
+
+    #[test]
+    fn a_stopwatch_reads_the_time_since_it_started_or_restarted() {
+        let manual = Arc::new(Manual::default());
+        manual.set(5);
+        let clock: Arc<dyn Clock> = manual.clone();
+        let watch = Stopwatch::start(&clock);
+        assert_eq!(watch.elapsed(), Duration::ZERO);
+        manual.set(12);
+        assert_eq!(watch.elapsed(), Duration::from_millis(7));
+        let again = watch.restarted();
+        assert_eq!(again.elapsed(), Duration::ZERO);
+        manual.set(20);
+        assert_eq!(again.elapsed(), Duration::from_millis(8));
+        assert_eq!(watch.elapsed(), Duration::from_millis(15));
+    }
+
+    #[test]
+    fn a_handle_serves_the_clock_last_set_to_every_clone() {
+        let handle = Handle::default();
+        let other = handle.clone();
+        let manual = Arc::new(Manual::default());
+        manual.set(100);
+        handle.set(manual.clone());
+        let watch = other.stopwatch();
+        manual.set(130);
+        assert_eq!(watch.elapsed(), Duration::from_millis(30));
+    }
+}

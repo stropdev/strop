@@ -953,6 +953,20 @@ mod tests {
     }
 
     #[test]
+    fn a_tick_converts_unix_seconds_to_milliseconds() {
+        let at = |unix_seconds| Tick {
+            monotonic_ms: 9,
+            unix_seconds,
+        };
+        assert_eq!(at(0).unix_ms(), 0);
+        assert_eq!(at(3).unix_ms(), 3000);
+        assert_eq!(at(1_700_000_000).unix_ms(), 1_700_000_000_000);
+        // before 1970 is clamped, and a huge value saturates
+        assert_eq!(at(-5).unix_ms(), 0);
+        assert_eq!(at(i64::MAX).unix_ms(), u64::MAX);
+    }
+
+    #[test]
     fn sample_tick_takes_the_host_clock_but_never_runs_backwards() {
         let probe = Probe::new(true);
         let tape = Tape::with_sink(probe.clone());
