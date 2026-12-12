@@ -623,3 +623,36 @@ fn a_pane_keeps_its_id_through_splits_closes_and_tab_moves() {
         "ids are unique among the living"
     );
 }
+
+/// The view's focus names the driven pane by its id, not its index: after a
+/// split the new pane is driven and the id is its own; closing it returns
+/// the first pane's id, whatever the pane's position.
+#[test]
+fn the_view_focus_carries_the_driven_panes_id() {
+    use crate::editor::paint_view::view;
+    use strop_paint::ViewGeometry;
+    let geometry = ViewGeometry {
+        columns: 60,
+        rows: 12,
+    };
+    let driven = |e: &mut Editor| {
+        e.prepare_view(geometry);
+        view(e).focus.active.expect("a driven pane").pane
+    };
+    let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
+    let first = e.view().id;
+    assert_eq!(driven(&mut e), first);
+    e.window_command('v');
+    let split = e.view().id;
+    assert_ne!(split, first);
+    assert_eq!(
+        driven(&mut e),
+        split,
+        "the new pane is driven, by its own id"
+    );
+    e.window_command('w');
+    assert_eq!(driven(&mut e), e.view().id);
+    e.window_command('c');
+    let survivor = e.view().id;
+    assert_eq!(driven(&mut e), survivor);
+}

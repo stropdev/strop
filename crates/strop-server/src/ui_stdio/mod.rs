@@ -137,13 +137,12 @@ fn paint(
     let (drawn, cursor) = frame_capture::paint(terminal, |frame| session.draw(frame, true))?;
     let editor = session.editor();
     editor.tape().healthy()?;
-    let view = editor.prepared_view();
     let frame_facts = session.frame_facts();
     let active = frame_facts
         .active
         .ok_or_else(|| io::Error::other("no prepared active pane"))?;
     let focus = Focus {
-        pane: u32::try_from(view.active_pane).map_err(io::Error::other)?,
+        pane: active.pane,
         document: active.document,
         revision: active.revision,
     };
