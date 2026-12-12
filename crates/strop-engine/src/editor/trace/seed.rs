@@ -52,7 +52,9 @@ use crate::editor::{Document, Editor, Pane};
 // ticket ends (#532, #499).
 // Version 29: closing a picker whose ranking actor is alive retires its model under a scheduler
 // ticket of its own, so every id a tape records after a close shifts (#499).
-const SEMANTIC_VERSION: u32 = 29;
+// Version 30: retiring a language-server client (a failed or superseded server) is a scheduler
+// ticket (`lsp.retire`) with an id of its own, so every id a tape records after one shifts (#499).
+const SEMANTIC_VERSION: u32 = 30;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

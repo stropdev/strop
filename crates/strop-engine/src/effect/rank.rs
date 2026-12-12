@@ -28,19 +28,19 @@ pub struct RankJob {
 }
 
 impl RankJob {
-    pub fn new(key: Key, filter: strop_picker::FilterRequest) -> Self {
+    pub(crate) fn new(key: Key, filter: strop_picker::FilterRequest) -> Self {
         Self {
             key,
             filter: std::sync::Arc::new(parking_lot::Mutex::new(Some(filter))),
         }
     }
 
-    pub fn take(&self) -> Option<strop_picker::FilterRequest> {
+    pub(crate) fn take(&self) -> Option<strop_picker::FilterRequest> {
         self.filter.lock().take()
     }
 
     /// The request the tape records: the legacy `{request, key}` ticket.
-    pub fn request(&self, id: super::TicketId) -> serde_json::Value {
+    pub(crate) fn request(&self, id: super::TicketId) -> serde_json::Value {
         serde_json::json!({"request": id, "key": self.key})
     }
 }

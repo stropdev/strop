@@ -36,7 +36,7 @@ pub struct TicketTable {
 impl TicketTable {
     /// Issue a ticket and open it. After [`finish`](Self::finish) only a
     /// `Write` can be issued.
-    pub fn issue(
+    pub(crate) fn issue(
         &mut self,
         ids: &mut WorkerIds,
         scope: Scope,
@@ -65,19 +65,19 @@ impl TicketTable {
     }
 
     /// The open ticket `id`, as issued.
-    pub fn get(&self, id: TicketId) -> Option<Ticket> {
+    pub(crate) fn get(&self, id: TicketId) -> Option<Ticket> {
         self.open.get(&id).map(|entry| entry.ticket)
     }
 
     /// Mark an open ticket as `picker`'s ranking pass.
-    pub fn mark_ranking(&mut self, id: TicketId, picker: PickerId) {
+    pub(crate) fn mark_ranking(&mut self, id: TicketId, picker: PickerId) {
         if let Some(entry) = self.open.get_mut(&id) {
             entry.ranking = Some(picker);
         }
     }
 
     /// Whether `picker` has a ranking pass out: the one fact settle waits on.
-    pub fn ranking_open(&self, picker: PickerId) -> bool {
+    pub(crate) fn ranking_open(&self, picker: PickerId) -> bool {
         self.open
             .values()
             .any(|entry| entry.ranking == Some(picker))
@@ -85,7 +85,7 @@ impl TicketTable {
 
     /// The reducer cancels a ticket. The cancel is delivered to the job; the
     /// end is the outcome's. `false` when the ticket is not open.
-    pub fn cancel(&mut self, id: TicketId) -> bool {
+    pub(crate) fn cancel(&mut self, id: TicketId) -> bool {
         self.open.get_mut(&id).is_some_and(|entry| {
             entry.cancelled = true;
             true
@@ -95,7 +95,7 @@ impl TicketTable {
     /// Shutdown has begun: every open `Read` is cancelled (the ids to
     /// deliver [`CancelReason::Shutdown`] to are returned); every `Write`
     /// keeps running; no `Read` is issued from now on.
-    pub fn finish(&mut self) -> Vec<TicketId> {
+    pub(crate) fn finish(&mut self) -> Vec<TicketId> {
         self.finishing = true;
         let mut cancelled = Vec::new();
         for entry in self.open.values_mut() {
@@ -111,7 +111,7 @@ impl TicketTable {
     /// Apply a job's one outcome and close its ticket. `holds` decides
     /// whether the scope still holds. `None` for an outcome whose ticket is
     /// not open: dropped and counted (a bug in a port).
-    pub fn end<T>(
+    pub(crate) fn end<T>(
         &mut self,
         id: TicketId,
         outcome: &Outcome<T>,
@@ -134,7 +134,7 @@ impl TicketTable {
     /// (ended, or never issued) or that the reducer cancelled is dropped and
     /// counted, like an outcome for a ticket not in the table. The cancelled
     /// ticket still ends on its `Finished`. `true` when the chunk may be applied.
-    pub fn chunk(&mut self, id: TicketId) -> bool {
+    pub(crate) fn chunk(&mut self, id: TicketId) -> bool {
         let live = self.open.get(&id).is_some_and(|entry| !entry.cancelled);
         if !live {
             self.unknown = self.unknown.saturating_add(1);
@@ -143,7 +143,7 @@ impl TicketTable {
     }
 
     /// "Is anything pending" is "is the table not empty" (SCHED-6).
-    pub fn pending(&self) -> bool {
+    pub(crate) fn pending(&self) -> bool {
         !self.open.is_empty()
     }
 

@@ -127,7 +127,7 @@ struct BufferState {
 
 /// Fully owned work item: move this to a blocking persistence worker.
 #[derive(Debug)]
-pub struct SaveRequest {
+pub(crate) struct SaveRequest {
     path: PathBuf,
     /// No restorable documents remain: remove the previous capture.
     session: Option<Session>,
@@ -153,7 +153,7 @@ fn session_path(base_dir: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
 }
 
 /// Capture owns all paths and history; it never borrows the editor afterward.
-pub fn capture(editor: &Editor) -> Option<Session> {
+pub(crate) fn capture(editor: &Editor) -> Option<Session> {
     let mut buffers = Vec::new();
     let mut current = 0;
     let mut captured = Vec::new();
@@ -267,7 +267,7 @@ pub(crate) fn capture_save(editor: &Editor) -> Option<SaveRequest> {
 
 impl SaveRequest {
     /// Blocking I/O; schedule on a worker, not the async executor thread.
-    pub fn persist(self) -> Result<(), SessionError> {
+    pub(crate) fn persist(self) -> Result<(), SessionError> {
         if let Some(mut session) = self.session {
             session.finish_capture();
             session.validate()?;

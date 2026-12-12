@@ -241,14 +241,47 @@ impl Editor {
         }
         if let Some(connection) = connection {
             if let Some(client) = connection.client {
-                std::thread::spawn(move || {
-                    client.shutdown();
-                    client.wait(std::time::Duration::from_secs(2));
-                });
+                self.lsp_retire_client(server, client);
             }
         }
         self.retire_workspace_symbol_source(server);
         trace::services::rejected("lsp", reason);
+    }
+
+    /// Shut a client down and join it off the input thread, as a ticket of
+    /// its own: the table holds the work until the client has gone. A table
+    /// that refuses the ticket still shuts the client down, without the wait.
+    pub(crate) fn lsp_retire_client(&mut self, server: ServerId, client: strop_lsp_io::Client) {
+        let request = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
+            Err(error) => {
+                self.message = error.message;
+                client.shutdown();
+                return;
+            }
+        };
+        let tx = self.io.tx.clone();
+        let job = crate::effect::EngineJob::worker(
+            "lsp.retire",
+            &server,
+            "strop-lsp-retire",
+            move |outcome| {
+                strop_core::shutdown::ShutdownSender::deliver(
+                    &tx,
+                    crate::editor::io::IoEvent::LspRetired { request, outcome },
+                );
+            },
+            move |_| {
+                client.shutdown();
+                client.wait(std::time::Duration::from_secs(2));
+                strop_core::worker::Outcome::Success(())
+            },
+        )
+        .key_only();
+        self.launch_engine_job(request, job);
     }
 }
 

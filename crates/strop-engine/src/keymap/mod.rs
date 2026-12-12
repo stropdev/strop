@@ -141,7 +141,7 @@ pub use strop_paint::LABEL_CELLS;
 
 /// A help/which-key group: the stable id rows name and the title the
 /// help buffer prints. Order here is the curated reading order.
-pub struct Section {
+pub(crate) struct Section {
     pub id: &'static str,
     pub title: &'static str,
 }
@@ -199,7 +199,7 @@ pub(crate) const SECTIONS: &[Section] = &[
 
 impl Section {
     /// Look a section up by id or title, case-insensitively (`:help git`).
-    pub fn find(name: &str) -> Option<&'static Section> {
+    pub(crate) fn find(name: &str) -> Option<&'static Section> {
         let name = name.trim();
         SECTIONS.iter().find(|section| {
             section.id.eq_ignore_ascii_case(name) || section.title.eq_ignore_ascii_case(name)

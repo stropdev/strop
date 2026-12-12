@@ -88,6 +88,12 @@ pub fn io(event: &crate::editor::io::IoEvent) {
                 }
             }
         }
+        IoEvent::LspRetired {
+            request,
+            outcome: value,
+        } => {
+            json!({"service":"lsp","result":"retired","request":request,"outcome":outcome(value)})
+        }
         IoEvent::Session {
             request,
             outcome: value,
