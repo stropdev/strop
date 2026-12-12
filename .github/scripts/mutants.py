@@ -105,7 +105,7 @@ def load_list(path):
 
 
 def cap_test_memory(env, out, name):
-    """Run every test binary under `prlimit --as`, through cargo's target
+    """Run every test binary under `nice` and `prlimit --as`, through cargo's target
     runner: only the tests are capped, never rustc or the linker. Allocation
     beyond the cap fails inside the test process (Rust aborts), the test
     fails, and the mutant counts as caught, as a crash does."""
@@ -119,7 +119,7 @@ def cap_test_memory(env, out, name):
         return
     runner = os.path.join(os.path.abspath(out), "capped-runner.sh")
     with open(runner, "w") as f:
-        f.write(f'#!/bin/sh\nexec prlimit --as={gib << 30} -- "$@"\n')
+        f.write(f'#!/bin/sh\nexec nice -n 15 prlimit --as={gib << 30} -- "$@"\n')
     os.chmod(runner, 0o755)
     key = "CARGO_TARGET_" + host.upper().replace("-", "_") + "_RUNNER"
     env.setdefault(key, runner)
