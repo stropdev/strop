@@ -358,6 +358,8 @@ pub(crate) mod test_support {
         ExternalWrite,
         BeforeRename,
         BeforeDirectorySync,
+        /// A refusal (not an I/O failure) at the moment of publication.
+        ConflictAtPublication,
     }
 
     thread_local! {
@@ -379,7 +381,7 @@ pub(crate) mod test_support {
         work()
     }
 
-    pub(super) fn check(point: Fault, path: &Path) -> Result<(), FsFailure> {
+    pub(in crate::local) fn check(point: Fault, path: &Path) -> Result<(), FsFailure> {
         let active = ACTIVE.with(|active| {
             if active.get() == Some(point) {
                 active.set(None);
@@ -393,6 +395,11 @@ pub(crate) mod test_support {
         }
         if point == Fault::ExternalWrite {
             std::fs::write(path, b"third-party\n").map_err(super::super::io_failure)
+        } else if point == Fault::ConflictAtPublication {
+            Err(failure(
+                FsFailureKind::Conflict,
+                "injected conflict at publication",
+            ))
         } else {
             Err(failure(
                 FsFailureKind::Io,

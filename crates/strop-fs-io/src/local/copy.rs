@@ -129,6 +129,16 @@ pub(super) fn copy(
             )
         })?;
         attempted = true;
+        #[cfg(test)]
+        store::test_support::check(
+            store::test_support::Fault::BeforeRename,
+            &destination.location.path,
+        )?;
+        #[cfg(test)]
+        store::test_support::check(
+            store::test_support::Fault::ConflictAtPublication,
+            &destination.location.path,
+        )?;
         {
             rustix::fs::linkat(
                 &stage.directory,
@@ -158,6 +168,11 @@ pub(super) fn copy(
             }
             public_file = Some(file);
         }
+        #[cfg(test)]
+        store::test_support::check(
+            store::test_support::Fault::BeforeDirectorySync,
+            &destination.location.path,
+        )?;
         destination_parent.file.sync_all().map_err(io_failure)?;
         Ok(())
     })();
