@@ -646,3 +646,144 @@ impl Tape {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn request(operation: &str, arguments: Value) -> Node {
+        Node::Request {
+            operation: operation.into(),
+            arguments,
+        }
+    }
+
+    fn call(operation: &str, arguments: Value, result: Value) -> Node {
+        Node::Call {
+            operation: operation.into(),
+            arguments,
+            result,
+        }
+    }
+
+    fn refused<T: std::fmt::Debug>(result: io::Result<T>, why: &str) {
+        let error = result.expect_err("a diverged replay is refused");
+        assert!(error.to_string().contains(why), "{error}");
+    }
+
+    #[test]
+    fn a_matching_request_suppresses_the_native_launch() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        assert!(!tape.request("git.status", &json!({"root": "/w"})).unwrap());
+        // the recorded request is consumed: nothing is left to answer another
+        assert!(tape.request("git.status", &json!({"root": "/w"})).is_err());
+    }
+
+    #[test]
+    fn a_request_with_another_operation_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        refused(
+            tape.request("git.log", &json!({"root": "/w"})),
+            "request identity or arguments diverged",
+        );
+        assert!(tape.healthy().is_err(), "the first failure stays put");
+    }
+
+    #[test]
+    fn a_request_with_other_arguments_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        refused(
+            tape.request("git.status", &json!({"root": "/elsewhere"})),
+            "request identity or arguments diverged",
+        );
+    }
+
+    #[test]
+    fn a_request_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![call("git.status", json!(1), json!(2))]);
+        refused(
+            tape.request("git.status", &json!(1)),
+            "request identity or arguments diverged",
+        );
+    }
+
+    #[test]
+    fn a_matching_call_returns_the_recorded_answer_without_the_host() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        let answer: String = tape
+            .call("fs.read", &json!({"path": "a"}), || {
+                panic!("replay never asks the host")
+            })
+            .unwrap();
+        assert_eq!(answer, "text");
+    }
+
+    #[test]
+    fn a_call_with_another_operation_is_refused() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        refused(
+            tape.call("fs.stat", &json!({"path": "a"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_call_with_other_arguments_is_refused() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        refused(
+            tape.call("fs.read", &json!({"path": "b"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_call_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![request("fs.read", json!({"path": "a"}))]);
+        refused(
+            tape.call("fs.read", &json!({"path": "a"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_check_accepts_the_state_it_recorded_and_refuses_another() {
+        let state = json!({"mode": "NORMAL", "cursor": 3});
+        let tape = Tape::replay(vec![
+            Node::Check {
+                value: state.clone(),
+            },
+            Node::Check {
+                value: state.clone(),
+            },
+        ]);
+        tape.check(&state).unwrap();
+        refused(
+            tape.check(&json!({"mode": "INSERT", "cursor": 3})),
+            "replay editor mode diverged",
+        );
+    }
+
+    #[test]
+    fn a_check_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!(1))]);
+        refused(
+            tape.check(&json!({"mode": "NORMAL"})),
+            "editor state diverged",
+        );
+    }
+
+    #[test]
+    fn values_are_compared_as_recorded_not_as_nothing() {
+        // a request whose arguments serialise to something other than null matches only
+        // the record holding exactly that value
+        let tape = Tape::replay(vec![
+            request("a", json!({"n": 1})),
+            request("b", json!(null)),
+        ]);
+        assert!(!tape.request("a", &json!({"n": 1})).unwrap());
+        assert!(!tape.request("b", &json!(null)).unwrap());
+        let other = Tape::replay(vec![request("a", json!(null))]);
+        assert!(other.request("a", &json!({"n": 1})).is_err());
+    }
+}
