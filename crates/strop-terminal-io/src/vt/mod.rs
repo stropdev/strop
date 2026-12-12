@@ -5,6 +5,10 @@ mod frame;
 mod input;
 
 #[cfg(test)]
+mod frame_tests;
+#[cfg(test)]
+mod key_tests;
+#[cfg(test)]
 mod tests;
 
 use std::cell::RefCell;
