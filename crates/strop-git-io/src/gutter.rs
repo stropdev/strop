@@ -80,15 +80,6 @@ impl IndexSnapshot {
             .ok()?;
         Some(BlobId(self.entries[at].2))
     }
-
-    /// How many stage-0 entries the index holds.
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }
 
 /// Where an index entry's flags keep its merge stage (`GIT_INDEX_ENTRY_STAGESHIFT`).
