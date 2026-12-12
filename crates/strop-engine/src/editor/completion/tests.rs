@@ -38,10 +38,16 @@ fn until(editor: &mut Editor, events: &events::EventReceiver, ready: impl Fn(&Ed
 #[test]
 fn the_completion_wake_retires_the_worker() {
     let (mut editor, _events) = fixture("abc", 0);
+    let ticket = editor
+        .scheduler
+        .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        .unwrap()
+        .id;
     editor.completion.worker = WorkerLifecycle::Stopping {
         native: None,
         mailbox: Default::default(),
         stage: super::session::RetirementStage::ThreadExit,
+        ticket,
     };
     assert!(editor.completion_retiring());
     editor.handle_app_event(events::Completion::CompletionWake);
@@ -206,7 +212,7 @@ fn escape_revokes_a_cold_query_without_a_second_escape_or_text_change() {
     assert_eq!(editor.mode, Mode::Normal);
     assert!(editor.completion.session.is_none());
     editor.stop_completion();
-    until(&mut editor, &events, |editor| !editor.completion.pending());
+    until(&mut editor, &events, |editor| !editor.completion_retiring());
     assert_eq!(editor.buf().text().to_string(), text);
     assert!(matches!(editor.completion.worker, WorkerLifecycle::Idle));
 }
@@ -214,18 +220,21 @@ fn escape_revokes_a_cold_query_without_a_second_escape_or_text_change() {
 #[test]
 fn failed_worker_start_does_not_retry_on_every_keystroke() {
     let (mut editor, _events) = fixture("result\n\n", 7);
-    let starts = std::rc::Rc::new(std::cell::Cell::new(0));
-    let observed = starts.clone();
-    editor.tape = std::rc::Rc::new(strop_trace::replay::Tape::fixture(move |operation, _| {
-        assert_eq!(operation, "completion.start");
-        observed.set(observed.get() + 1);
-        Ok(serde_json::json!({"Err": "completion thread unavailable"}))
-    }));
+    editor.completion.worker = WorkerLifecycle::Failed(strop_core::worker::Failure::new(
+        strop_core::worker::FailureKind::ThreadStart,
+        "completion thread unavailable",
+    ));
     editor.feed_text("result");
     assert_eq!(editor.buf().text().to_string(), "result\nresult\n");
-    assert_eq!(starts.get(), 1);
+    assert!(
+        matches!(editor.completion.worker, WorkerLifecycle::Failed(_)),
+        "typing does not retry a failed start"
+    );
     editor.feed(Key::CtrlN); // A fresh deliberate request may retry.
-    assert_eq!(starts.get(), 2);
+    assert!(
+        !matches!(editor.completion.worker, WorkerLifecycle::Failed(_)),
+        "a deliberate request retries"
+    );
 }
 
 #[test]
@@ -251,4 +260,21 @@ fn macro_completion_waits_for_its_query_and_acceptance_without_overtaking_escape
             && editor.completion.session.is_none()
     });
     assert_eq!(editor.buf().text().to_string(), "result\nresult\nresult\n");
+}
+
+#[test]
+fn a_retiring_completion_worker_holds_a_ticket_until_it_is_retired() {
+    let (mut editor, events) = fixture("abc", 0);
+    editor.completion_worker().expect("the worker starts");
+    assert!(
+        !editor.scheduler.table.pending(),
+        "a running worker holds no ticket: its start ended with the thread coming up"
+    );
+    editor.stop_completion();
+    assert!(
+        editor.scheduler.table.pending(),
+        "the stop is a ticket until the worker is retired"
+    );
+    until(&mut editor, &events, |editor| !editor.completion_retiring());
+    assert!(!editor.scheduler.table.pending());
 }
