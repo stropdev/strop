@@ -6,7 +6,7 @@
 //! above it so the columns stay aligned (0100 §4.3); their lines and the
 //! cursor's row stay put.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
@@ -31,22 +31,22 @@ const PAGE_INTERVAL: Duration = Duration::from_millis(30);
 struct Pager {
     tx: super::GitTx,
     ticket: Ticket<LogKey>,
-    started: Instant,
-    last: Option<Instant>,
+    started: strop_core::clock::Stopwatch,
+    last: Option<strop_core::clock::Stopwatch>,
     rows: Vec<LogRow>,
 }
 
 impl Pager {
     fn take(&mut self, mut rows: Vec<LogRow>) {
         self.rows.append(&mut rows);
-        let due = match self.last {
+        let due = match &self.last {
             None => self.rows.len() >= FIRST_PAGE_ROWS || self.started.elapsed() >= PAGE_INTERVAL,
             Some(last) => last.elapsed() >= PAGE_INTERVAL,
         };
         if due && !self.rows.is_empty() {
             let page = std::mem::take(&mut self.rows);
             self.tx.deliver(GitJob::LogPage(self.ticket.clone(), page));
-            self.last = Some(Instant::now());
+            self.last = Some(self.started.restarted());
         }
     }
 }
@@ -127,6 +127,7 @@ pub(super) fn open(
     );
     let client = editor.remote_client();
     let tx = editor.git_tx.clone();
+    let clock = editor.git_work.clock.clone();
     let pager_ticket = ticket.clone();
     editor.launch_git_job(
         "git-log",
@@ -145,7 +146,7 @@ pub(super) fn open(
                 Ok(exec) => exec,
                 Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
             };
-            let started = Instant::now();
+            let started = clock.stopwatch();
             let mut pager = Pager {
                 tx,
                 ticket: pager_ticket,

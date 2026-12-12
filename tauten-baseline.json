@@ -84,14 +84,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_memory/history.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/io/native.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
@@ -116,14 +108,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::process::Command::new`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/namespace/local.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
@@ -143,14 +127,6 @@
       "file": "crates/strop-engine/src/editor/recovery/store.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::metadata`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/recovery/store.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::SystemTime::now`",
       "count": 1
     },
     {
@@ -184,14 +160,6 @@
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::write`",
       "count": 8
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/test_support.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::process::Command::new`",
-      "count": 4
     },
     {
       "id": "TAU-A001",
@@ -5879,7 +5847,7 @@
       "file": "crates/strop-engine/src/editor/test_support.rs",
       "source": "clippy::unwrap_used",
       "message": "used `unwrap()` on a `Result` value",
-      "count": 22
+      "count": 18
     },
     {
       "id": "TAU-P001",
@@ -8016,14 +7984,6 @@
       "source": "unsafe_code",
       "message": "usage of an `unsafe` block",
       "count": 3
-    },
-    {
-      "id": "TAU-U001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach/member.rs",
-      "source": "unsafe_code",
-      "message": "usage of an `unsafe` block",
-      "count": 1
     },
     {
       "id": "TAU-U001",

@@ -63,6 +63,15 @@ pub struct Tick {
     pub unix_seconds: i64,
 }
 
+impl Tick {
+    /// Wall-clock milliseconds, at second resolution; before 1970 is 0.
+    pub fn unix_ms(&self) -> u64 {
+        u64::try_from(self.unix_seconds)
+            .unwrap_or(0)
+            .saturating_mul(1000)
+    }
+}
+
 enum Mode {
     Live,
     Replay(VecDeque<Node>),
@@ -941,6 +950,20 @@ mod tests {
         ));
         assert!(!tape.observes(), "opaque beats the fixture");
         assert!(Tape::fixture(|_, _| Ok(json!(null))).observes());
+    }
+
+    #[test]
+    fn a_tick_converts_unix_seconds_to_milliseconds() {
+        let at = |unix_seconds| Tick {
+            monotonic_ms: 9,
+            unix_seconds,
+        };
+        assert_eq!(at(0).unix_ms(), 0);
+        assert_eq!(at(3).unix_ms(), 3000);
+        assert_eq!(at(1_700_000_000).unix_ms(), 1_700_000_000_000);
+        // before 1970 is clamped, and a huge value saturates
+        assert_eq!(at(-5).unix_ms(), 0);
+        assert_eq!(at(i64::MAX).unix_ms(), u64::MAX);
     }
 
     #[test]
