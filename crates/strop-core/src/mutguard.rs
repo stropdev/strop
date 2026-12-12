@@ -6,7 +6,7 @@
 /// The batch-admission decision as data; the guard sites map it onto
 /// the typed `EditError` callers already see.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EditAdmission {
+pub(crate) enum EditAdmission {
     /// Writable buffer and the caller's base is the live revision.
     Admitted,
     /// A readonly buffer refuses before any revision question.
@@ -19,7 +19,7 @@ pub enum EditAdmission {
 /// `Buffer::apply_replacements` consult this exact decision; the refusal
 /// order (readonly before stale) is the error precedence callers
 /// observe.
-pub fn classify_edit(readonly: bool, base: u64, live: u64) -> EditAdmission {
+pub(crate) fn classify_edit(readonly: bool, base: u64, live: u64) -> EditAdmission {
     if readonly {
         EditAdmission::Readonly
     } else if base != live {
@@ -37,7 +37,7 @@ pub(crate) fn writable(readonly: bool) -> bool {
 
 /// May this save proceed? `:w!` is the explicit authority override; a
 /// readonly buffer without it refuses before any path is resolved.
-pub fn save_admitted(readonly: bool, force: bool) -> bool {
+pub(crate) fn save_admitted(readonly: bool, force: bool) -> bool {
     !readonly || force
 }
 
@@ -45,7 +45,7 @@ pub fn save_admitted(readonly: bool, force: bool) -> bool {
 /// it retire dirty text; a receipt for an older snapshot leaves edits
 /// made after that snapshot dirty (the retirement rule of 0056 AR04 §5
 /// at the buffer clock).
-pub fn save_ack_is_current(saved: u64, live: u64) -> bool {
+pub(crate) fn save_ack_is_current(saved: u64, live: u64) -> bool {
     saved == live
 }
 

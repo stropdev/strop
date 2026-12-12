@@ -11,7 +11,7 @@ pub use validate::HistoryError;
 /// One buffer mutation as seen by history. Both directions are stored so
 /// redo replays exactly what undo undid — no re-derivation.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Edit {
+pub(crate) struct Edit {
     pub at: usize,
     /// Text inserted (for Insert) or removed (for Delete) by this edit.
     pub text: String,
@@ -37,7 +37,7 @@ pub struct EditRef {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum EditKind {
+pub(crate) enum EditKind {
     Insert,
     Delete,
 }
@@ -228,7 +228,7 @@ impl History {
     /// Edits that move the buffer from `current` to `target`: undo up to
     /// the fork, redo down the target's branch. None when target is
     /// unknown. `current` is updated; the caller applies the ops.
-    pub fn ops_to(&mut self, target: usize) -> Option<Vec<Edit>> {
+    pub(crate) fn ops_to(&mut self, target: usize) -> Option<Vec<Edit>> {
         if target >= self.revisions.len() {
             return None;
         }
@@ -390,7 +390,7 @@ impl History {
     }
 
     /// The edits to apply to the buffer (in order) for one undo step.
-    pub fn undo_ops(&mut self) -> Option<Vec<Edit>> {
+    pub(crate) fn undo_ops(&mut self) -> Option<Vec<Edit>> {
         if self.current == 0 {
             return None;
         }
@@ -403,7 +403,7 @@ impl History {
         Some(ops)
     }
 
-    pub fn redo_ops(&mut self) -> Option<Vec<Edit>> {
+    pub(crate) fn redo_ops(&mut self) -> Option<Vec<Edit>> {
         let child = self.revisions.get(self.current)?.last_child?;
         let ops = self.revisions[child].redo.clone();
         self.current = child;
