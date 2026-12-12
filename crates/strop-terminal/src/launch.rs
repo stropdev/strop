@@ -90,3 +90,6 @@ impl Launch {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
