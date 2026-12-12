@@ -16,16 +16,6 @@ pub enum Severity {
 }
 
 impl Severity {
-    /// The LSP wire code (1=error … 4=hint) — display/trace boundary only.
-    pub const fn code(self) -> u8 {
-        match self {
-            Self::Error => 1,
-            Self::Warning => 2,
-            Self::Information => 3,
-            Self::Hint => 4,
-        }
-    }
-
     /// Gutter/picker letter.
     pub(crate) const fn char(self) -> char {
         match self {
