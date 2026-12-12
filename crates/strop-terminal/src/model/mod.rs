@@ -5,6 +5,8 @@ mod validation;
 mod wire;
 
 #[cfg(test)]
+mod more_tests;
+#[cfg(test)]
 mod tests;
 
 pub const MAX_COLUMNS: u16 = 512;

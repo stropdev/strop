@@ -129,7 +129,7 @@ fn run_expansion_is_bounded_and_shape_consistent() {
 }
 
 /// A frame of full-width ASCII rows exactly as read_row produces them.
-fn full_frame(columns: u16, lines: &[&str]) -> Frame {
+pub(super) fn full_frame(columns: u16, lines: &[&str]) -> Frame {
     let screen = u16::try_from(lines.len()).unwrap_or(30).min(30);
     let mut projection = String::new();
     let mut rows = imbl::Vector::new();
