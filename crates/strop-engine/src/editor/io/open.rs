@@ -298,6 +298,7 @@ pub(crate) fn disk_stamp(observation: &strop_workspace::Observation) -> Option<D
         object: observation
             .identity
             .map(|identity| (identity.device, identity.inode)),
+        content: observation.digest,
     })
 }
 

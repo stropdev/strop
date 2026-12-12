@@ -142,6 +142,23 @@ pub fn prepare(
                         FsFailureKind::Conflict,
                         "file changed on disk — :w! to force",
                     ));
+                } else if let Some(content) = policy.baseline_content {
+                    // The bytes are read here, for this check only: the prepared
+                    // observation stays as verification will see it.
+                    let actual = destination
+                        .as_ref()
+                        .map(|destination| {
+                            observation::observe(&destination.location.path, true, false, token)
+                        })
+                        .transpose()?
+                        .flatten()
+                        .and_then(|value| value.digest);
+                    if actual != Some(content) {
+                        return Err(failure(
+                            FsFailureKind::Conflict,
+                            "file changed on disk — :w! to force",
+                        ));
+                    }
                 }
             }
         }

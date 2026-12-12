@@ -351,7 +351,11 @@ impl Editor {
                 let stamp = change
                     .destination_after
                     .as_ref()
-                    .and_then(super::open::disk_stamp);
+                    .and_then(super::open::disk_stamp)
+                    .map(|stamp| strop_core::DiskStamp {
+                        content: attempt.receipt.operation.intent.expected_content,
+                        ..stamp
+                    });
                 let receipt = SaveReceipt::from_store(
                     attempt.origin.clone(),
                     attempt.target.clone(),
@@ -398,6 +402,42 @@ impl Editor {
     }
 }
 
+/// The Store intent for one local document save: the baseline the buffer was
+/// based on (time, object and content), the intended bytes' digest, and whether
+/// the save may overwrite (`:w!`) or must create a new name.
+fn store_intent(
+    plan: &strop_core::SavePlan,
+    write_target: &std::path::Path,
+    digest: [u8; 32],
+) -> strop_workspace::operation::OperationIntent {
+    use strop_workspace::operation::{OperationIntent, OperationKind, StorePolicy};
+    let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
+    // the object is the buffer's own file: a save to another name has no
+    // claim on whatever is already there
+    let baseline_object = baseline_object.filter(|_| !plan.new_name);
+    OperationIntent {
+        kind: OperationKind::Store,
+        source: None,
+        destination: Some(strop_workspace::ResourceLocation::local(
+            write_target.to_path_buf(),
+        )),
+        copy_version: strop_workspace::operation::CopyVersion::Stored,
+        expected_content: Some(digest),
+        store: Some(StorePolicy {
+            baseline,
+            baseline_object,
+            baseline_attributes: None,
+            baseline_content: plan
+                .baseline
+                .and_then(|stamp| stamp.content)
+                .filter(|_| !plan.new_name),
+            force: plan.force,
+            expect_absent: plan.new_name,
+            displayed: None,
+        }),
+    }
+}
+
 /// One local document save: prepare the Store intent, apply the frozen
 /// content and classify the receipt — committed, refused, cancelled, or
 /// unconfirmed with frozen evidence retained. The kernel does the
@@ -410,9 +450,7 @@ fn store_document(
     token: &worker::CancelToken,
 ) -> Outcome<SaveOutcome> {
     use sha2::Digest;
-    use strop_workspace::operation::{
-        FsFailureKind, OperationIntent, OperationKind, StepOutcome, StorePolicy,
-    };
+    use strop_workspace::operation::{FsFailureKind, StepOutcome};
     // Write-path parity with the in-process writer: a plain `:w` resolves
     // the target's canonical spelling; save-as writes the name as given.
     let write_target = if plan.new_name {
@@ -425,27 +463,7 @@ fn store_document(
         bytes.extend_from_slice(chunk.as_bytes());
     }
     let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
-    let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
-    // the object is the buffer's own file: a save to another name has no
-    // claim on whatever is already there
-    let baseline_object = baseline_object.filter(|_| !plan.new_name);
-    let intent = OperationIntent {
-        kind: OperationKind::Store,
-        source: None,
-        destination: Some(strop_workspace::ResourceLocation::local(
-            write_target.clone(),
-        )),
-        copy_version: strop_workspace::operation::CopyVersion::Stored,
-        expected_content: Some(digest),
-        store: Some(StorePolicy {
-            baseline,
-            baseline_object,
-            baseline_attributes: None,
-            force: plan.force,
-            expect_absent: plan.new_name,
-            displayed: None,
-        }),
-    };
+    let intent = store_intent(&plan, &write_target, digest);
     let operation = match local.prepare_store(token, intent) {
         Ok(operation) => operation,
         Err(error) if error.kind == FsFailureKind::Cancelled => {
@@ -481,7 +499,13 @@ fn store_document(
                     attempt: attempt(receipt),
                 });
             }
-            let stamp = destination_after.as_ref().and_then(super::open::disk_stamp);
+            let stamp = destination_after
+                .as_ref()
+                .and_then(super::open::disk_stamp)
+                .map(|stamp| strop_core::DiskStamp {
+                    content: Some(digest),
+                    ..stamp
+                });
             Outcome::Success(SaveOutcome::Written(SaveReceipt::from_store(
                 plan.origin.clone(),
                 plan.target.clone(),

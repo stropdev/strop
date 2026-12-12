@@ -27,6 +27,7 @@ fn store_intent(editor: &Editor, path: &std::path::Path) -> OperationIntent {
             baseline,
             baseline_object,
             baseline_attributes: None,
+            baseline_content: buffer.disk_stamp().and_then(|stamp| stamp.content),
             force: false,
             expect_absent: false,
             displayed: None,

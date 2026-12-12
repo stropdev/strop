@@ -168,6 +168,7 @@ mod tests {
         DiskStamp {
             modified: UNIX_EPOCH + Duration::from_secs(seconds),
             object: Some((1, seconds)),
+            content: None,
         }
     }
 

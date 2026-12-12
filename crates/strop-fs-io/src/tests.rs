@@ -654,6 +654,7 @@ fn a_store_has_one_destination_and_no_source_and_a_create_has_one_destination() 
         request.store = Some(StorePolicy {
             baseline: None,
             baseline_object: None,
+            baseline_content: None,
             baseline_attributes: None,
             force: true,
             expect_absent: false,
@@ -702,6 +703,7 @@ fn a_store_admission_compares_the_attributes_it_was_given_with_the_ones_on_disk(
     request.store = Some(StorePolicy {
         baseline: None,
         baseline_object: None,
+        baseline_content: None,
         baseline_attributes: Some(attributes),
         force: true,
         expect_absent: false,
@@ -829,6 +831,7 @@ fn saving_over_a_file_the_user_does_not_own_is_refused_at_admission() {
     request.store = Some(StorePolicy {
         baseline: None,
         baseline_object: None,
+        baseline_content: None,
         baseline_attributes: None,
         force: true,
         expect_absent: false,

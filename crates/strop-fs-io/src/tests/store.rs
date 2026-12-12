@@ -21,6 +21,7 @@ fn store_intent(
         store: Some(StorePolicy {
             baseline,
             baseline_object: None,
+            baseline_content: None,
             baseline_attributes: None,
             force,
             expect_absent,
@@ -1112,4 +1113,116 @@ fn verification_with_a_witness_needs_the_owned_version_and_the_intended_bytes() 
 #[test]
 fn verification_without_a_witness_needs_the_intended_bytes_under_the_preserved_metadata() {
     verification_laps(false);
+}
+
+fn digest_of(bytes: &[u8]) -> [u8; 32] {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(bytes).into()
+}
+
+/// Rewrite `file` in place (same object) and put its modification time back.
+fn rewrite_in_place(file: &Path, bytes: &[u8]) {
+    let modified = std::fs::metadata(file).unwrap().modified().unwrap();
+    std::fs::write(file, bytes).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+}
+
+#[test]
+fn a_store_that_names_its_baseline_content_refuses_bytes_changed_under_the_same_object_and_time() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    let object = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    let intent = |content: &[u8]| {
+        let mut request = store_intent(&file, baseline, false, false, b"after\n");
+        let policy = request.store.as_mut().unwrap();
+        policy.baseline_object = object;
+        policy.baseline_content = Some(digest_of(content));
+        request
+    };
+    with_token(|context, token| {
+        // The bytes the buffer was based on are the bytes on disk: the save commits.
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &intent(b"before\n"),
+            "after\n",
+            &token,
+        );
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+    // Another writer changes the bytes in place and restores the time.
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    let object = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    let intent = |content: &[u8]| {
+        let mut request = store_intent(&file, baseline, false, false, b"mine\n");
+        let policy = request.store.as_mut().unwrap();
+        policy.baseline_object = object;
+        policy.baseline_content = Some(digest_of(content));
+        request
+    };
+    rewrite_in_place(&file, b"theirs\n");
+    assert_eq!(modified(&file), baseline);
+    assert_eq!(
+        observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity,
+        object
+    );
+    with_token(|context, token| {
+        let refused = store_refusal(context, root.path(), intent(b"before\n"), "mine\n", &token);
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"theirs\n");
+        // `:w!` is an explicit decision to overwrite, and names no baseline to keep.
+        let mut forced = intent(b"before\n");
+        forced.store.as_mut().unwrap().force = true;
+        let receipt = store_apply(context, root.path(), &forced, "mine\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"mine\n");
+    });
+}
+
+#[test]
+fn a_store_whose_bytes_change_between_review_and_execution_is_refused_by_its_baseline_content() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    let object = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    let mut request = store_intent(&file, baseline, false, false, b"mine\n");
+    let policy = request.store.as_mut().unwrap();
+    policy.baseline_object = object;
+    policy.baseline_content = Some(digest_of(b"before\n"));
+    with_token(|context, token| {
+        let plan = batch::prepare(context, &[request], &environment(root.path()), &token).unwrap();
+        assert_eq!(plan.steps.len(), 1, "{:?}", plan.refused);
+        rewrite_in_place(&file, b"theirs\n");
+        let receipts = batch::execute(
+            context,
+            &plan,
+            &std::collections::HashMap::from([(0, ropey::Rope::from_str("mine\n"))]),
+            &token,
+        );
+        assert_eq!(refusal(&receipts[0]), Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"theirs\n");
+    });
+}
+
+#[test]
+fn a_save_as_ignores_the_baseline_content_of_the_name_it_did_not_have() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("new.txt");
+    let mut request = store_intent(&file, None, false, true, b"fresh\n");
+    request.store.as_mut().unwrap().baseline_content = Some(digest_of(b"old buffer\n"));
+    with_token(|context, token| {
+        let receipt = store_apply(context, root.path(), &request, "fresh\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+    });
+    assert_eq!(std::fs::read(&file).unwrap(), b"fresh\n");
 }
