@@ -1,11 +1,13 @@
 //! Worker-only child ownership. Cancellation revokes a private Unix process group
 //! or a helper's lease; only its owner may revoke the capability and reap the PID.
 mod capture;
+mod run;
 pub use capture::{
     capture, capture_with, stream_with, CaptureError, CapturePolicy, CommandOutput, StdinPolicy,
     StreamError, StreamOutput, StreamPolicy,
 };
 use parking_lot::Mutex;
+pub use run::{run_bounded, ProcessRequest, RunOutput};
 use std::io;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus};
 use std::sync::Arc;
