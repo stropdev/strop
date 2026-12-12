@@ -315,12 +315,14 @@ impl Editor {
         }
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn io_pending(&self) -> bool {
         self.io_channel_pending() || self.recovery.pending() || self.review.preparing.is_some()
     }
 
     /// Work whose result arrives on the io channel (recovery rides the
     /// scheduler's).
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn io_channel_pending(&self) -> bool {
         !self.io.open.is_empty()
             || !self.directories.filters.is_empty()
