@@ -47,6 +47,7 @@ mod holders;
 mod indent;
 mod input;
 pub(crate) mod insert;
+mod insert_session;
 pub mod interrupt;
 pub mod io;
 mod jumps;
@@ -163,9 +164,6 @@ pub struct Editor {
     pub(crate) io: io::IoState,
     pub(crate) remote_completion: ex::complete::paths::RemoteCompletionState,
     pub(crate) completion: completion::CompletionState,
-    /// 0069 D05: the live snippet tabstop session (after a snippet
-    /// acceptance; `None` otherwise).
-    pub(crate) snippet: Option<snippet::SnippetSession>,
     /// Worker numbers, the cancel handles of running jobs and the ticket
     /// table (#499).
     pub(crate) scheduler: crate::effect::Scheduler<events::EngineEvent>,
@@ -192,6 +190,9 @@ pub struct Editor {
     /// Live occurrence selection (0049 §7): needle + add-order ranges.
     /// Occurrence sessions and the selections an undo step began from.
     pub(crate) selecting: selecting::Selecting,
+    /// What an Insert session keeps: snippet, block insert, replay, count and
+    /// the keys beyond typing (#501, `docs/specs/state.md` E-insert).
+    pub(crate) insert_session: insert_session::InsertSession,
     /// What the repeat keys replay: `.`, `;`, `n`, `@`, and the registers
     /// they read (#501, `docs/specs/state.md` E-repeat).
     pub(crate) repeat: repeat::Repeat,
@@ -217,8 +218,6 @@ pub struct Editor {
     /// attaches forward through it.
     pub(crate) app_tx: Option<events::EventSender>,
     pub(crate) lsp_state: lsp::state::LspState,
-    /// The rows and cell edge owned by an ongoing block insert/change.
-    pub(crate) block_insert_state: Option<block::BlockInsertState>,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
@@ -293,18 +292,6 @@ pub struct Editor {
     /// Draft checkpoint/recovery (0056 AR04): durable dirty/scratch draft
     /// bytes in private state storage — a different product from session.
     pub(crate) recovery: recovery::RecoveryState,
-
-    /// Insert Ctrl-R waits for one register name; the resulting text is
-    /// replayed verbatim, not as document keys.
-    /// What the Insert keys beyond typing remember (`insert/keys.rs`).
-    pub(crate) insert_keys: insert::keys::InsertKeys,
-    pub(crate) recording_insert: Option<String>,
-    pub(crate) insert_replay: Option<Vec<insert::replay::InsertStep>>,
-    pub(crate) last_insert_replay: Vec<insert::replay::InsertStep>,
-    /// vim insert counts: `3i…`/`2o` repeat the session's text (o/O
-    /// repeat the opened line too — `insert_open` carries it).
-    pub(crate) insert_count: usize,
-    pub(crate) insert_open: Option<String>,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -375,7 +362,6 @@ impl Editor {
                 engine_sender.clone(),
             ),
             completion: completion::CompletionState::default(),
-            snippet: None,
             notify: notify::NotifyState::default(),
             picker_ranking: picker::ranking::State::default(),
             analysis: analysis::AnalysisState::new(engine_sender.clone()),
@@ -404,6 +390,7 @@ impl Editor {
             collection_build: None,
             mode: Mode::Normal,
             selecting: selecting::Selecting::default(),
+            insert_session: insert_session::InsertSession::default(),
             repeat: repeat::Repeat::default(),
             cmdline: cmdline::Cmdline::default(),
             walker: input::Walker::new(),
@@ -419,13 +406,6 @@ impl Editor {
             view_rows: 24,
             app_tx: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
-            block_insert_state: None,
-            recording_insert: None,
-            insert_keys: insert::keys::InsertKeys::default(),
-            insert_replay: None,
-            last_insert_replay: Vec::new(),
-            insert_count: 1,
-            insert_open: None,
             picker: None,
             retained_search: None,
             workspaces: {
