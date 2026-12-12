@@ -149,7 +149,7 @@ fn execute(
             editor.set_theme(theme_flag.unwrap_or(configuration.theme));
             editor.set_config(configuration);
             editor.reresolve_indents();
-            editor.set_state_dir(session::state_root());
+            editor.set_state_dir(state_root());
             if let Some(message) = refusal.or(error) {
                 editor.set_message(message);
             }
@@ -187,7 +187,7 @@ fn execute(
             editor.set_theme(theme_flag.unwrap_or(configuration.theme));
             editor.set_config(configuration);
             editor.reresolve_indents();
-            editor.set_state_dir(session::state_root());
+            editor.set_state_dir(state_root());
             if stdin {
                 editor.adopt_stdin();
             } else if path.is_none() {
@@ -275,6 +275,17 @@ impl strop_core::clock::Clock for SystemClock {
     }
 }
 
+/// Where session state lives, resolved once at live startup. Replay receives
+/// this value in the seed; trust access does not imply automatic session
+/// restoration or persistence.
+fn state_root() -> Option<std::path::PathBuf> {
+    std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".local/state"))
+        })
+}
+
 /// An editor rooted at the process directory (project-wide: pickers walk
 /// it, LSP and git resolve against it). The engine does not read the
 /// environment, so the binaries do.
@@ -283,6 +294,10 @@ pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let mut editor = editor::Editor::new_in(buffer, cwd);
     editor.set_picker_io(std::sync::Arc::new(strop_picker::io::LocalPickerIo));
     editor.set_clock(std::sync::Arc::new(SystemClock::start()));
+    editor.set_host_env(strop_engine::effect::HostEnv {
+        home: std::env::var_os("HOME").map(std::path::PathBuf::from),
+        path: std::env::var_os("PATH"),
+    });
     // The terminal's PTYs and emulator live in the I/O crate; the engine only
     // knows the port (#532).
     #[cfg(feature = "terminal")]

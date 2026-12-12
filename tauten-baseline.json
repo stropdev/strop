@@ -84,22 +84,6 @@
     {
       "id": "TAU-A001",
       "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/ex/complete/paths/mod.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/ex/directory.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/io/native.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
@@ -120,14 +104,6 @@
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::fs::canonicalize`",
       "count": 3
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/lsp/attach.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
-      "count": 1
     },
     {
       "id": "TAU-A001",
@@ -223,14 +199,6 @@
       "file": "crates/strop-engine/src/effect/watchdog.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/session.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::env::var_os`",
       "count": 2
     },
     {
@@ -711,22 +679,6 @@
       "file": "crates/strop-remote/src/transport/session.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `tokio::time::sleep`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/git_memory/gutter.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-engine",
-      "file": "crates/strop-engine/src/editor/notify/subscribe.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
       "count": 1
     },
     {

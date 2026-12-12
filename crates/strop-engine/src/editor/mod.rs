@@ -206,7 +206,7 @@ pub struct Editor {
     pub(crate) view_rows: usize,
     /// The app event channel (0018): set by connect_events; late LSP
     /// attaches forward through it.
-    pub(crate) app_tx: Option<events::EventSender>,
+    pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
     pub(crate) lsp_state: lsp::state::LspState,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
@@ -308,6 +308,11 @@ impl Editor {
         self.git_work.clock.set(clock);
     }
 
+    /// Install the environment values the editor reads.
+    pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
+        self.io.host_env = env;
+    }
+
     /// Pure construction. Native services start explicitly after forensic seeding.
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
         let remote_state = remote::RemoteState::default();
@@ -392,7 +397,7 @@ impl Editor {
             feedback: feedback::FeedbackStore::default(),
             should_quit: false,
             view_rows: 24,
-            app_tx: None,
+            lane: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             picker: None,
             retained_search: None,

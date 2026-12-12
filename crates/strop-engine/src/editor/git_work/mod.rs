@@ -78,7 +78,7 @@ pub(crate) struct GitWork {
     pub(crate) held: Option<super::git_memory::HeldLines>,
     /// The gutter's worker, owning its kept bases (#315); started by the
     /// first hunk refresh.
-    pub(crate) gutter: Option<super::git_memory::gutter::GutterWorker>,
+    pub(crate) gutter: Option<super::git_memory::gutter::Gutter>,
 }
 
 impl GitWork {

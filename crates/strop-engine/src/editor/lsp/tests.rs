@@ -746,7 +746,7 @@ fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
     use strop_lsp_io::EventSink;
     let mut e = editor("a\n");
     let (lane, events) = crate::editor::events::channel();
-    e.connect_events(lane);
+    e.connect_events(crate::editor::events::TestLane::arc(lane));
     let context = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf16);
     let server = context.stamp.server;
     owned_server(&mut e, 7);
