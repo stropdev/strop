@@ -433,3 +433,22 @@ fn completed_operations_leave_no_protocol_file_and_listings_hide_leftovers() {
 }
 
 mod store;
+
+#[test]
+fn an_io_error_maps_to_the_failure_kind_a_caller_acts_on() {
+    use std::io::{Error, ErrorKind};
+    for (kind, expected) in [
+        (ErrorKind::PermissionDenied, FsFailureKind::Permission),
+        (ErrorKind::AlreadyExists, FsFailureKind::Conflict),
+        (ErrorKind::NotFound, FsFailureKind::Conflict),
+        (ErrorKind::InvalidInput, FsFailureKind::InvalidPath),
+        (ErrorKind::DirectoryNotEmpty, FsFailureKind::Unsupported),
+        (ErrorKind::Other, FsFailureKind::Io),
+    ] {
+        assert_eq!(
+            crate::io_failure(Error::from(kind)).kind,
+            expected,
+            "{kind:?}"
+        );
+    }
+}
