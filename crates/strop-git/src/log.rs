@@ -12,7 +12,7 @@
 pub const FIELDS: &str = "%H%x1f%h%x1f%an%x1f%at%x1f%D%x1f%s";
 /// Starts the fields of a commit row; never part of a graph.
 pub const RECORD: char = '\x1e';
-pub const FIELD: char = '\x1f';
+pub(crate) const FIELD: char = '\x1f';
 
 /// One commit as the log shows it (0100 §7).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
