@@ -219,6 +219,7 @@ impl Editor {
                             .map(|modified| strop_core::DiskStamp {
                                 modified,
                                 object: None,
+                                content: None,
                             })
                     } else {
                         None

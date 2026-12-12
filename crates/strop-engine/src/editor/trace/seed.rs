@@ -54,6 +54,9 @@ use crate::editor::{Document, Editor, Pane};
 // ticket of its own, so every id a tape records after a close shifts (#499).
 // Version 30: retiring a language-server client (a failed or superseded server) is a scheduler
 // ticket (`lsp.retire`) with an id of its own, so every id a tape records after one shifts (#499).
+// Version 31: the resolution actor starts under a `grammar.start` ticket (it was a recorded
+// call) and its stop is a `grammar.stop` ticket, so every id a tape records after either shifts
+// (#499).
 // Version 32: the outline thread starts under a `symbols.start` ticket on first use, so every id
 // a tape records after the first outline shifts by one (#499).
 const SEMANTIC_VERSION: u32 = 32;

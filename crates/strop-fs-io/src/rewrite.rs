@@ -54,6 +54,7 @@ fn store(
         store: Some(StorePolicy {
             baseline,
             baseline_object: None,
+            baseline_content: None,
             baseline_attributes: None,
             force: false,
             expect_absent: false,

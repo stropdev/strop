@@ -172,6 +172,69 @@ fn a_save_after_the_file_was_replaced_is_a_conflict_even_with_the_same_mtime() {
     assert!(editor.buf().is_dirty());
 }
 
+#[test]
+fn a_save_after_the_bytes_changed_in_place_under_the_same_object_and_mtime_is_refused() {
+    // Inode reuse on a coarse-timestamp filesystem looks like this to the store:
+    // the same object and the same modification time, with other bytes. Only
+    // the content the buffer was based on tells them apart.
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let mut editor = Editor::new(Buffer::from_text(""));
+    editor.open_fixture(&path).unwrap();
+    assert!(editor.buf().disk_stamp().unwrap().content.is_some());
+    let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    let before = std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap());
+    std::fs::write(&path, "two\n").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let metadata = std::fs::metadata(&path).unwrap();
+    assert_eq!(std::os::unix::fs::MetadataExt::ino(&metadata), before);
+    assert_eq!(metadata.modified().unwrap(), modified);
+    editor.feed_text("ix");
+    editor.feed(strop_core::frontend_input::Key::Esc);
+    editor.feed_text(":w\r");
+    let _ = editor.wait_io();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "two\n",
+        "the foreign bytes are not overwritten"
+    );
+    assert!(editor.buf().is_dirty());
+    assert!(
+        editor.message.contains("changed on disk"),
+        "{}",
+        editor.message
+    );
+    // `:w!` is the user's explicit decision to overwrite.
+    editor.feed_text(":w!\r");
+    let _ = editor.wait_io();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "xone\n");
+    assert!(!editor.buf().is_dirty());
+}
+
+#[test]
+fn consecutive_saves_keep_the_content_baseline_current() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let mut editor = Editor::new(Buffer::from_text(""));
+    editor.open_fixture(&path).unwrap();
+    for (typed, expected) in [("ia", "aone\n"), ("ib", "baone\n")] {
+        editor.feed_text(typed);
+        editor.feed(strop_core::frontend_input::Key::Esc);
+        editor.feed_text(":w\r");
+        let _ = editor.wait_io();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+        assert!(!editor.buf().is_dirty(), "{}", editor.message);
+        assert!(editor.buf().disk_stamp().unwrap().content.is_some());
+    }
+}
+
 /// A tape that can no longer record or replay refuses the launch. The save
 /// is then refused through its own failed completion, so the user reads the
 /// same `write failed: <reason>` message a failed write shows, one tick

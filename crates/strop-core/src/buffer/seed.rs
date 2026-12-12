@@ -150,6 +150,7 @@ mod tests {
         buffer.disk_stamp = Some(crate::DiskStamp {
             modified: std::time::UNIX_EPOCH,
             object: None,
+            content: None,
         });
         let seed = buffer.seed();
         let mut restored = seed.into_buffer().unwrap();

@@ -154,6 +154,7 @@ fn a_live_rename_reports_the_renamed_state() {
         .map(|modified| strop_core::DiskStamp {
             modified,
             object: None,
+            content: None,
         });
     let canonical = std::fs::canonicalize(&renamed).unwrap();
     editor
