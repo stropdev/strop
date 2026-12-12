@@ -92,7 +92,7 @@ impl Editor {
             self.message = "macro recursion too deep".into();
             return;
         }
-        if self.resolution.enabled {
+        if self.analysis.resolution.enabled {
             self.queue_macro(keys, count, depth + 1);
             return;
         }

@@ -232,8 +232,8 @@ impl Editor {
     /// Resolution fixture barrier: a resolution that holds input (an
     /// indent, a motion) settles, and the keys typed behind it run.
     pub fn wait_resolution(&mut self) {
-        while self.resolution.pending() {
-            if !self.resolution.blocked() && !self.resolution.queue.is_empty() {
+        while self.analysis.resolution.pending() {
+            if !self.analysis.resolution.blocked() && !self.analysis.resolution.queue.is_empty() {
                 self.resume_deferred_input();
                 continue;
             }

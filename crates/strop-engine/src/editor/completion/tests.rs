@@ -242,7 +242,7 @@ fn failed_worker_start_does_not_retry_on_every_keystroke() {
 #[test]
 fn macro_completion_waits_for_its_query_and_acceptance_without_overtaking_escape() {
     let (mut editor, events) = fixture("result\n\n\n", 7);
-    editor.resolution.enabled = true;
+    editor.analysis.resolution.enabled = true;
     editor.feed_text("<esc>2Gqaire");
     editor.feed(Key::CtrlN);
     until(&mut editor, &events, selected);
@@ -257,7 +257,7 @@ fn macro_completion_waits_for_its_query_and_acceptance_without_overtaking_escape
         editor.handle_app_event(events::Completion::ResumeInput);
     }
     until(&mut editor, &events, |editor| {
-        !editor.resolution.pending()
+        !editor.analysis.resolution.pending()
             && editor.mode == Mode::Normal
             && editor.completion.session.is_none()
     });

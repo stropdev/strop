@@ -1,8 +1,8 @@
 use super::*;
 
 pub(super) fn settle_indentation(editor: &mut Editor) {
-    while editor.resolution.pending() {
-        if !editor.resolution.blocked() && !editor.resolution.queue.is_empty() {
+    while editor.analysis.resolution.pending() {
+        if !editor.analysis.resolution.blocked() && !editor.analysis.resolution.queue.is_empty() {
             editor.resume_deferred_input();
         } else {
             let delivery = editor
@@ -340,7 +340,7 @@ fn large_source_structural_enter_orders_typeahead_and_keeps_one_undo_unit() {
     let mut editor = code_editor(&text, "large.rs");
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>x<esc>");
-    assert!(editor.resolution.blocked());
+    assert!(editor.analysis.resolution.blocked());
     settle_indentation(&mut editor);
     assert!(editor
         .buf()
@@ -357,7 +357,7 @@ fn stale_indentation_delivery_cannot_edit_a_new_revision() {
     let mut editor = code_editor(&text, "large.rs");
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>");
-    assert!(editor.resolution.blocked());
+    assert!(editor.analysis.resolution.blocked());
     editor.fixture_insert(0, "// external change\n");
     settle_indentation(&mut editor);
     assert_eq!(
@@ -373,7 +373,7 @@ fn readonly_transition_revokes_pending_indentation_without_moving_caret() {
     let mut editor = code_editor(&text, "large.rs");
     editor.set_head(text.rfind('}').unwrap());
     editor.feed_text("i<cr>");
-    assert!(editor.resolution.blocked());
+    assert!(editor.analysis.resolution.blocked());
     let head = editor.head();
     editor
         .docs

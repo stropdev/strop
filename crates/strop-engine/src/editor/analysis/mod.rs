@@ -102,10 +102,14 @@ pub(crate) struct AnalysisState {
     /// The compiled highlight queries every highlighter in the engine
     /// shares (#594): one cache, compiled lazily once per language.
     pub(crate) queries: strop_syntax::Queries,
+    /// Name and grammar resolution (the resolution actor and its deferred input): the same
+    /// kind of work, on the same trees.
+    pub(crate) resolution: super::resolution::ResolutionState,
 }
 impl AnalysisState {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
+            resolution: super::resolution::ResolutionState::new(events.clone()),
             tx: AnalysisTx(events),
             worker: None,
             registered: HashSet::new(),

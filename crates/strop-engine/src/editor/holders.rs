@@ -140,7 +140,6 @@ pub(super) fn remap(
         picker_ranking: _,
         analysis: _,
         terminals: _,
-        resolution: _,
         cwd: _,
         workspaces: _,
         changes: _,
