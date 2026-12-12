@@ -160,8 +160,6 @@ pub(super) fn remap(
         pending_diags: _,
         hover_card: _,
         shell_tx: _,
-        shell_focus: _,
-        shell_requests: _,
         config: _,
         state_dir: _,
         session_policy: _,
