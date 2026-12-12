@@ -301,7 +301,8 @@ impl Editor {
                     self.fail_terminal_start(session, document, failure.message);
                     return;
                 }
-                _ => {
+                strop_core::worker::Outcome::Success(_)
+                | strop_core::worker::Outcome::Cancelled(_) => {
                     // A replay holds no session: only the live run has a handle
                     // to attach, and both take the same steps after it.
                     let keep =
@@ -320,7 +321,11 @@ impl Editor {
                         if !keep {
                             service.stop();
                         } else if entry.theme != entry.started_theme {
-                            let _ = service.set_theme(entry.theme);
+                            match service.set_theme(entry.theme) {
+                                // The child already ended: nothing left to retheme.
+                                Ok(()) | Err(strop_terminal::Error::Closed) => {}
+                                Err(error) => self.message = error.to_string(),
+                            }
                         }
                         entry.service = Some(service);
                     }
