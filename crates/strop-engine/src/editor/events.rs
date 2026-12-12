@@ -66,8 +66,12 @@ impl Editor {
     /// Late-attaching LSP servers forward through the retained sender.
     pub fn connect_events(&mut self, tx: EventSender) {
         let lane = tx.clone();
-        self.scheduler
-            .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok());
+        if let Err(failure) = self
+            .scheduler
+            .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok())
+        {
+            self.message = format!("job results unavailable: {}", failure.message);
+        }
         for srv in &mut self.lsp_servers {
             let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
             forward(rx, tx.clone(), Completion::Lsp);

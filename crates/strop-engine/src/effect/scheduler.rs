@@ -67,17 +67,24 @@ impl<X: Send + 'static> Scheduler<X> {
     /// full, so a flood of job results backpressures this thread and never
     /// refuses a key. Once, and after it the fixtures' receive finds
     /// nothing: the lane carries the deliveries.
-    pub(crate) fn connect(&mut self, sink: impl Fn(Delivery<X>) -> bool + Send + 'static) {
+    pub(crate) fn connect(
+        &mut self,
+        sink: impl Fn(Delivery<X>) -> bool + Send + 'static,
+    ) -> Result<(), Failure> {
         let Some(rx) = self.rx.take() else {
-            return;
+            return Ok(());
         };
-        std::thread::spawn(move || {
-            while let Ok(delivery) = rx.recv() {
-                if !sink(delivery) {
-                    break;
+        std::thread::Builder::new()
+            .name("strop-deliveries".into())
+            .spawn(move || {
+                while let Ok(delivery) = rx.recv() {
+                    if !sink(delivery) {
+                        break;
+                    }
                 }
-            }
-        });
+            })
+            .map(drop)
+            .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))
     }
 
     #[cfg(test)]
