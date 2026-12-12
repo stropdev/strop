@@ -74,17 +74,28 @@ impl<X: Send + 'static> Scheduler<X> {
         let Some(rx) = self.rx.take() else {
             return Ok(());
         };
-        std::thread::Builder::new()
-            .name("strop-deliveries".into())
-            .spawn(move || {
+        // The envelope reports a thread that could not start as the work's own
+        // failed outcome, inline: it is read back right after the spawn.
+        let failed = Arc::new(parking_lot::Mutex::new(None::<Failure>));
+        let report = failed.clone();
+        strop_core_io::worker::spawn(
+            "strop-deliveries",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
+                }
+            },
+            move |_token| {
                 while let Ok(delivery) = rx.recv() {
                     if !sink(delivery) {
                         break;
                     }
                 }
-            })
-            .map(drop)
-            .map_err(|error| Failure::new(FailureKind::ThreadStart, error.to_string()))
+                Outcome::Success(())
+            },
+        );
+        let started = failed.lock().take();
+        started.map_or(Ok(()), Err)
     }
 
     #[cfg(test)]
