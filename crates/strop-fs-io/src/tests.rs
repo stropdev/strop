@@ -452,3 +452,87 @@ fn an_io_error_maps_to_the_failure_kind_a_caller_acts_on() {
         );
     }
 }
+
+fn copy_with_fault(
+    fault: local::test_support::Fault,
+) -> (StepOutcome, std::path::PathBuf, tempfile::TempDir) {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "disk\n").unwrap();
+    let outcome = with_token(|context, token| {
+        let plan = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Copy, Some(&source), Some(&target)),
+            &token,
+        );
+        local::test_support::with_fault(fault, || local::execute(&plan, None, &[], context, &token))
+    });
+    (outcome, target, root)
+}
+
+#[test]
+fn a_copy_that_fails_at_the_link_is_unconfirmed_and_keeps_its_private_stage() {
+    let (outcome, target, root) = copy_with_fault(local::test_support::Fault::BeforeRename);
+    let StepOutcome::Unconfirmed { detail, .. } = outcome else {
+        panic!("a native failure after the attempt began is not a proven refusal: {outcome:?}");
+    };
+    assert!(detail.contains("private bookkeeping retained"), "{detail}");
+    assert!(!target.exists(), "nothing was published");
+    assert_eq!(
+        std::fs::read(root.path().join("source")).unwrap(),
+        b"disk\n"
+    );
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().any(|entry| entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage is kept as evidence"
+    );
+}
+
+#[test]
+fn a_copy_that_fails_after_publication_is_unconfirmed_with_the_bytes_in_place() {
+    let (outcome, target, root) = copy_with_fault(local::test_support::Fault::BeforeDirectorySync);
+    let StepOutcome::Unconfirmed {
+        detail,
+        publication,
+        ..
+    } = outcome
+    else {
+        panic!("{outcome:?}");
+    };
+    assert!(detail.contains("cleanup:"), "{detail}");
+    assert!(publication.is_some(), "the owned version is reported");
+    assert_eq!(std::fs::read(target).unwrap(), b"disk\n");
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage was cleaned up"
+    );
+}
+
+#[test]
+fn a_copy_refused_at_the_link_is_a_proven_refusal_not_an_unconfirmed_attempt() {
+    let (outcome, target, root) =
+        copy_with_fault(local::test_support::Fault::ConflictAtPublication);
+    let StepOutcome::Refused(failure) = &outcome else {
+        panic!("nothing was published, so the refusal is proven: {outcome:?}");
+    };
+    assert_eq!(failure.kind, FsFailureKind::Conflict, "{failure}");
+    assert!(!target.exists());
+    assert!(
+        std::fs::read_dir(root.path()).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b".strop-fs-")),
+        "the stage was cleaned up"
+    );
+}
