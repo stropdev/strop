@@ -7,7 +7,7 @@ use imbl::Vector;
 use ropey::Rope;
 use std::sync::Arc;
 
-pub const ROW_STORAGE_LIMIT: usize = 32 * 1024 * 1024;
+pub(crate) const ROW_STORAGE_LIMIT: usize = 32 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct Projection {
@@ -134,7 +134,7 @@ impl Projection {
     }
 }
 
-pub fn cost(row: &Row) -> usize {
+pub(crate) fn cost(row: &Row) -> usize {
     row.text.capacity()
         + row.cells.capacity() * std::mem::size_of::<crate::model::Cell>()
         + std::mem::size_of::<Row>()
