@@ -18,10 +18,12 @@ use parking_lot::{Condvar, Mutex};
 use strop_core::worker::CancelToken;
 use strop_kernel::admission::{self, Refresh, Resource, Scan};
 
-use super::catalog::{CatalogStats, ProjectCatalog};
-use super::selection::{self, SelectionPolicy};
-use super::symbols::{ScanStats, SymbolIndex};
-use crate::query::{FileSelectionPlan, SearchQuery};
+use crate::catalog::{CatalogStats, ProjectCatalog};
+use crate::selection;
+use crate::symbols::{ScanStats, SymbolIndex};
+use strop_picker::query::{FileSelectionPlan, SearchQuery};
+use strop_picker::SelectionPolicy;
+use strop_picker::{DiskShard, InventoryRoot};
 
 const INVALIDATION_LIMIT: usize = 512;
 const SCOPE_LIMIT: usize = 4;
@@ -90,10 +92,6 @@ impl InventoryError {
     }
 }
 
-/// Opaque host ticket: a load issued for a previous incarnation cannot
-/// publish into the same native root after `:cd` or watch loss.
-#[derive(Clone)]
-pub struct InventoryRoot(Arc<PathBuf>, Arc<()>);
 type Delivery = Result<Inventory, InventoryError>;
 
 // These are native allocation identities, not path hashes. A live ticket
@@ -426,22 +424,22 @@ impl Caches {
         self.pinned
             .as_ref()
             .filter(|(p, _)| p.as_path() == root)
-            .map(|(p, _)| InventoryRoot(p.clone(), self.epoch.clone()))
+            .map(|(p, _)| InventoryRoot::new(p.clone(), self.epoch.clone()))
     }
 
     pub(crate) fn disk_shard(
         &self,
         owner: &InventoryRoot,
         absolute: &Path,
-    ) -> Option<Arc<super::symbols::DiskShard>> {
-        if !Arc::ptr_eq(&owner.1, &self.epoch) {
+    ) -> Option<Arc<DiskShard>> {
+        if !Arc::ptr_eq(owner.epoch(), &self.epoch) {
             return None;
         }
         self.scopes.iter().rev().find_map(|scope| {
             if scope.retired
                 || scope.rescan
                 || !scope.watching
-                || !Arc::ptr_eq(&scope.root, &owner.0)
+                || !Arc::ptr_eq(&scope.root, owner.root())
             {
                 return None;
             }
@@ -539,7 +537,7 @@ impl Caches {
             .filter(|(p, _)| folder.starts_with(p.as_path()));
         match (pinned, &directories.pinned) {
             (Some((p, watching)), Some((ticket, observed)))
-                if Arc::ptr_eq(p, &ticket.0) && Arc::ptr_eq(&self.epoch, &ticket.1) =>
+                if Arc::ptr_eq(p, ticket.root()) && Arc::ptr_eq(&self.epoch, ticket.epoch()) =>
             {
                 if self
                     .pinned_directory
@@ -547,8 +545,8 @@ impl Caches {
                     .is_some_and(|old| old.id != observed.id)
                 {
                     let watching = *watching;
-                    self.retire_root(&ticket.0);
-                    self.set_watching(&ticket.0, watching);
+                    self.retire_root(ticket.root());
+                    self.set_watching(ticket.root(), watching);
                     return (Err(InventoryError::Cancelled), None);
                 }
                 self.pinned_directory

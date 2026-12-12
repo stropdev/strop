@@ -12,15 +12,15 @@ impl Directories {
                 .pinned
                 .as_ref()
                 .filter(|(p, _)| root.starts_with(p.as_path()))
-                .map(|(p, _)| InventoryRoot(p.clone(), owner.epoch.clone()))
+                .map(|(p, _)| InventoryRoot::new(p.clone(), owner.epoch.clone()))
         };
         let folder = Directory::open(root)?;
         let pinned = pinned
             .map(|ticket| {
-                let directory = if ticket.0.as_path() == root {
+                let directory = if ticket.root().as_path() == root {
                     folder.clone()
                 } else {
-                    Directory::open(&ticket.0)?
+                    Directory::open(ticket.root())?
                 };
                 Ok::<_, InventoryError>((ticket, directory))
             })
@@ -35,8 +35,8 @@ impl Directories {
             current = false;
         }
         if let Some((ticket, dir)) = &self.pinned {
-            if ticket.0.as_path() != root && !dir.still_at(&ticket.0) {
-                cache.lock().replaced_directory(&ticket.0, dir);
+            if ticket.root().as_path() != root && !dir.still_at(ticket.root()) {
+                cache.lock().replaced_directory(ticket.root(), dir);
                 current = false;
             }
         }
@@ -48,7 +48,7 @@ impl Directories {
 /// Bound payloads independently of the walk (at most four retained scopes).
 const HINT_BYTES: usize = 4096;
 
-pub(in crate::source) struct SearchScan {
+pub(crate) struct SearchScan {
     directories: Directories,
     folder: Arc<PathBuf>,
     pub epoch: Arc<AtomicBool>,
@@ -57,10 +57,7 @@ pub(in crate::source) struct SearchScan {
 }
 
 impl SearchScan {
-    pub(in crate::source) fn begin(
-        cache: &Mutex<Caches>,
-        root: &Path,
-    ) -> Result<Self, InventoryError> {
+    pub(crate) fn begin(cache: &Mutex<Caches>, root: &Path) -> Result<Self, InventoryError> {
         let directories = Directories::open(cache, root)?;
         let mut owner = cache.lock();
         let (slot, evicted) = owner.scope_for(root, &directories);
@@ -77,7 +74,7 @@ impl SearchScan {
         Ok(scan)
     }
 
-    pub(in crate::source) fn note_hit(&self, path: &Path) {
+    pub(crate) fn note_hit(&self, path: &Path) {
         if path.as_os_str().as_encoded_bytes().len() <= HINT_BYTES {
             self.first_hit.get_or_init(|| match &self.hint {
                 Some(prior) if prior.as_ref() == path => prior.clone(),
@@ -86,11 +83,11 @@ impl SearchScan {
         }
     }
 
-    pub(in crate::source) fn current(&self, cache: &Mutex<Caches>) -> bool {
+    pub(crate) fn current(&self, cache: &Mutex<Caches>) -> bool {
         self.epoch.load(Ordering::Acquire) && self.directories.current(cache, &self.folder)
     }
 
-    pub(in crate::source) fn finish(self, cache: &Mutex<Caches>) -> bool {
+    pub(crate) fn finish(self, cache: &Mutex<Caches>) -> bool {
         let mut owner = cache.lock();
         let Some(scope) = owner
             .scopes

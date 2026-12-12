@@ -1,0 +1,36 @@
+[package]
+name = "strop-picker-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "strop picker edge: the file walk, grep, project catalog and symbol scan behind the picker's port"
+
+[dependencies]
+strop-picker = { path = "../strop-picker" }
+strop-core = { path = "../strop-core" }
+strop-core-io = { path = "../strop-core-io" }
+strop-kernel = { path = "../strop-kernel" }
+strop-fs = { path = "../strop-fs" }
+strop-remote = { path = "../strop-remote" }
+strop-syntax = { path = "../strop-syntax" }
+strop-workspace = { path = "../strop-workspace" }
+ignore = "0.4"
+libc = "0.2"
+grep = "0.3"
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+globset = "0.4"
+regex = "1"
+ropey.workspace = true
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+flate2 = "1"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "core"
+layer = "search"

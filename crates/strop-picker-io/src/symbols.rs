@@ -19,6 +19,7 @@ use std::mem::{size_of, size_of_val};
 use std::path::Path;
 use std::sync::Arc;
 use strop_core::symbol_kind::SymbolKind;
+use strop_picker::DiskShard;
 use strop_syntax::languages;
 use strop_syntax::symbols::{DeclExtractor, Declaration, DeclarationSchema};
 
@@ -34,29 +35,6 @@ const LIMITS: Limits = Limits {
     file_bytes: 2 * 1024 * 1024,
     total_bytes: 64 * 1024 * 1024,
 };
-
-/// Immutable syntax evidence, not a document revision or semantic binding.
-/// Compare the actual source and schema before adopting for another request.
-pub struct DiskShard {
-    source: Box<[u8]>,
-    schema: DeclarationSchema,
-    declarations: Box<[Declaration]>,
-    allocation: usize,
-}
-
-impl DiskShard {
-    pub fn source(&self) -> &[u8] {
-        &self.source
-    }
-
-    pub fn schema(&self) -> DeclarationSchema {
-        self.schema
-    }
-
-    pub fn declarations(&self) -> &[Declaration] {
-        &self.declarations
-    }
-}
 
 #[derive(Clone)]
 enum FileSymbols {
@@ -76,7 +54,7 @@ impl FileSymbols {
         // Two reference counts in each Arc allocation.
         2 * size_of::<usize>()
             + match self {
-                Self::Disk(shard) => shard.allocation,
+                Self::Disk(shard) => shard.allocation(),
                 Self::Buffer(rows) => declaration_bytes(rows),
             }
     }
@@ -200,7 +178,7 @@ impl SymbolIndex {
                 if let Some((key, FileSymbols::Disk(shard))) =
                     prior.and_then(|prior| prior.files.get_key_value(path.as_path()))
                 {
-                    if shard.schema == DeclarationSchema::ByteRangesV2(language)
+                    if shard.schema() == DeclarationSchema::ByteRangesV2(language)
                         && shard.source() == scratch.as_slice()
                     {
                         index.insert(Arc::clone(key), FileSymbols::Disk(Arc::clone(shard)));
@@ -218,12 +196,12 @@ impl SymbolIndex {
             };
             let allocation =
                 size_of::<DiskShard>() + scratch.len() + declaration_bytes(&declarations);
-            let shard = DiskShard {
-                source: std::mem::take(&mut scratch).into_boxed_slice(),
-                schema: extractor.schema(),
-                declarations: declarations.into_boxed_slice(),
+            let shard = DiskShard::new(
+                std::mem::take(&mut scratch).into_boxed_slice(),
+                extractor.schema(),
+                declarations.into_boxed_slice(),
                 allocation,
-            };
+            );
             index.insert(
                 Arc::from(path.as_path()),
                 FileSymbols::Disk(Arc::new(shard)),
@@ -306,7 +284,7 @@ impl SymbolIndex {
     }
 }
 
-impl crate::SymbolEvidence for SymbolIndex {
+impl strop_picker::SymbolEvidence for SymbolIndex {
     /// Decide whether `line` (1-based) lies inside a declaration of one
     /// of `kinds`. `None` is Unknown: no entry, incomplete extraction,
     /// or a surface without line numbers.
@@ -331,8 +309,8 @@ impl crate::SymbolEvidence for SymbolIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SymbolEvidence;
     use std::path::PathBuf;
+    use strop_picker::SymbolEvidence;
 
     fn write(root: &Path, relative: &str, text: &str) {
         let path = root.join(relative);

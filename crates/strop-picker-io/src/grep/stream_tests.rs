@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
 
-use crate::source::{PickerMsg, SelectionPolicy, SourceSink, SourceSnapshot, SourceWorker};
+use crate::worker::SourceWorker;
 use strop_core::worker::Outcome;
+use strop_picker::{PickerMsg, SelectionPolicy, SourceSink, SourceSnapshot};
 use strop_workspace::ResourceLocation;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -22,7 +23,7 @@ fn start(
     sink: impl Into<SourceSink>,
 ) -> strop_core::worker::CancelHandle {
     worker.search(
-        Arc::new(crate::query::parse_search(query)),
+        Arc::new(crate::testing::parse_search(query)),
         POLICY,
         ResourceLocation::local(root.to_owned()),
         dirty,
@@ -37,7 +38,7 @@ fn drain(rx: &mpsc::Receiver<PickerMsg>, root: &Path) -> Vec<Hit> {
         match rx.recv_timeout(TIMEOUT).unwrap() {
             PickerMsg::Items(batch) => {
                 for row in batch.into_items() {
-                    let crate::Payload::Grep {
+                    let strop_picker::Payload::Grep {
                         location,
                         line,
                         col,
@@ -295,7 +296,8 @@ fn priority_hint_and_dirty_mask_use_native_bytes_not_lossy_names() {
 /// serial file-finder walk, mask dirty paths, then run the full disk pass.
 #[test]
 fn priority_stream_matches_gathered_exhaustive_native_spans() {
-    use crate::source::{flow::StreamSender, selection, snapshots};
+    use crate::{selection, snapshots};
+    use strop_picker::StreamSender;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     fs::create_dir(root.join("pkg")).unwrap();
@@ -326,9 +328,9 @@ fn priority_stream_matches_gathered_exhaustive_native_spans() {
         "absent",
         "text:needle NOT text:next",
     ] {
-        let parsed = crate::query::parse_search(query);
-        let plan = crate::query::FileSelectionPlan::compile(&parsed).unwrap();
-        let content = crate::query::ContentPlan::compile(&parsed)
+        let parsed = crate::testing::parse_search(query);
+        let plan = strop_picker::query::FileSelectionPlan::compile(&parsed).unwrap();
+        let content = strop_picker::query::ContentPlan::compile(&parsed)
             .unwrap()
             .unwrap();
         let mut paths = Vec::new();

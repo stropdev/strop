@@ -4,23 +4,23 @@
 
 use strop_core::worker::{CancelReason, FailureKind, Outcome};
 
-use super::PickerMsg;
-use super::SourceSnapshot;
+use strop_picker::PickerMsg;
+use strop_picker::SourceSnapshot;
 
 /// Execute one local source request on the editor-owned source worker.
 pub(super) fn run(
-    query: std::sync::Arc<crate::query::SearchQuery>,
-    policy: super::selection::SelectionPolicy,
+    query: std::sync::Arc<strop_picker::query::SearchQuery>,
+    policy: strop_picker::SelectionPolicy,
     cwd: std::path::PathBuf,
     snapshots: Vec<SourceSnapshot>,
-    cache: std::sync::Arc<parking_lot::Mutex<super::cache::Caches>>,
-    tx: super::flow::StreamSender,
+    cache: std::sync::Arc<parking_lot::Mutex<crate::cache::Caches>>,
+    tx: strop_picker::StreamSender,
     cancel: strop_core::worker::CancelToken,
 ) -> Outcome<()> {
     if cancel.is_cancelled() {
         return Outcome::Cancelled(CancelReason::OwnerClosed);
     }
-    let plan = match crate::query::FileSelectionPlan::compile(&query) {
+    let plan = match strop_picker::query::FileSelectionPlan::compile(&query) {
         Ok(plan) => plan,
         Err(diagnostic) => {
             let message = diagnostic.message.clone();
@@ -28,7 +28,7 @@ pub(super) fn run(
             return Outcome::failed(FailureKind::Protocol, message);
         }
     };
-    let content = match crate::query::ContentPlan::compile(&query) {
+    let content = match strop_picker::query::ContentPlan::compile(&query) {
         Ok(Some(content)) => content,
         Ok(None) => {
             return Outcome::failed(
@@ -72,9 +72,9 @@ pub(super) fn run(
             threads,
         );
     }
-    let (mut paths, catalog, mut symbols) = match super::cache::inventory(
+    let (mut paths, catalog, mut symbols) = match crate::cache::inventory(
         &cache,
-        super::cache::ScanRequest {
+        crate::cache::ScanRequest {
             root: &cwd,
             query: &query,
             plan: &plan,
@@ -105,14 +105,14 @@ pub(super) fn run(
     let dirty_symbols = (!snapshots.is_empty())
         .then(|| symbols.as_mut().map(std::sync::Arc::make_mut))
         .flatten();
-    if let Err(error) = super::snapshots::emit_snapshots(
+    if let Err(error) = crate::snapshots::emit_snapshots(
         &strop_workspace::ResourceLocation::local(cwd.clone()),
         &content,
         snapshots,
         &mut paths,
         &tx,
         &cancel,
-        super::snapshots::Sources {
+        crate::snapshots::Sources {
             catalog: catalog.as_deref(),
             symbols: dirty_symbols,
         },
@@ -136,7 +136,7 @@ pub(super) fn run(
     // them and rows grow at the bottom instead of shuffling. The list's
     // order itself is decided where rows are ranked (0093 §4.2).
     paths.sort_unstable_by(|a, b| {
-        crate::rank::tree_order(
+        strop_picker::rank::tree_order(
             a.as_os_str().as_encoded_bytes(),
             b.as_os_str().as_encoded_bytes(),
         )
@@ -169,12 +169,15 @@ mod tests {
         text: &str,
         cwd: &std::path::Path,
         tx: Sender<PickerMsg>,
-    ) -> (super::super::SourceWorker, strop_core::worker::CancelHandle) {
-        let query = crate::query::parse_search(text);
-        let worker = super::super::SourceWorker::new().unwrap();
+    ) -> (
+        crate::worker::SourceWorker,
+        strop_core::worker::CancelHandle,
+    ) {
+        let query = crate::testing::parse_search(text);
+        let worker = crate::worker::SourceWorker::new().unwrap();
         let request = worker.search(
             std::sync::Arc::new(query),
-            super::super::selection::SelectionPolicy {
+            strop_picker::SelectionPolicy {
                 hidden: true,
                 respect_ignore: true,
             },
@@ -200,10 +203,10 @@ mod tests {
         )
         .unwrap();
         let (tx, rx) = channel();
-        let worker = super::super::SourceWorker::new().unwrap();
+        let worker = crate::worker::SourceWorker::new().unwrap();
         let _request = worker.search(
-            std::sync::Arc::new(crate::query::parse_search("needle")),
-            super::super::selection::SelectionPolicy {
+            std::sync::Arc::new(crate::testing::parse_search("needle")),
+            strop_picker::SelectionPolicy {
                 hidden: true,
                 respect_ignore: false,
             },
@@ -300,8 +303,8 @@ mod tests {
 
     #[test]
     fn an_invalid_regex_is_a_diagnostic_at_plan_time() {
-        let query = crate::query::parse_search("regex:\"x [\"");
-        let error = crate::query::ContentPlan::compile(&query).unwrap_err();
+        let query = crate::testing::parse_search("regex:\"x [\"");
+        let error = strop_picker::query::ContentPlan::compile(&query).unwrap_err();
         assert!(error.message.contains("invalid regex"), "{}", error.message);
     }
 
@@ -387,7 +390,7 @@ mod tests {
             }
         }
         // tree order: a/deep/* (a directory's children) before a/f*, then a-b, then b
-        expected.sort_by(|a, b| crate::rank::tree_order(a.as_bytes(), b.as_bytes()));
+        expected.sort_by(|a, b| strop_picker::rank::tree_order(a.as_bytes(), b.as_bytes()));
         let (tx, rx) = channel();
         let (_worker, _request) = spawn_query("needle", root, tx);
         let mut items = Vec::new();
@@ -400,15 +403,15 @@ mod tests {
             }
         }
         assert_eq!(items.len(), expected.len() * 3);
-        let picker = crate::Picker::search(items, false, false);
-        let ranking = crate::rank::rank(&picker.filter_request(), || false)
+        let picker = strop_picker::Picker::search(items, false, false);
+        let ranking = strop_picker::rank::rank(&picker.filter_request(), || false)
             .unwrap()
             .unwrap();
         let listed: Vec<(String, usize, usize)> = ranking
             .rows
             .iter()
             .map(|row| match &picker.items[row.item].payload {
-                crate::Payload::Grep {
+                strop_picker::Payload::Grep {
                     location,
                     line,
                     col,

@@ -8,10 +8,10 @@
 
 #[cfg(test)]
 mod tests {
-    use super::super::symbols::SymbolIndex;
-    use crate::SymbolEvidence;
+    use crate::symbols::SymbolIndex;
     use std::path::Path;
     use strop_core::symbol_kind::SymbolKind;
+    use strop_picker::SymbolEvidence;
 
     /// Trace: extract rows against the disk revision, bump the source
     /// revision (a dirty buffer overlays the path), then re-check

@@ -8,12 +8,12 @@ use std::sync::{mpsc, Arc, OnceLock};
 use std::time::Duration;
 use strop_core::worker::CancelToken;
 
-pub(super) const BACKLOG_BYTES: usize = 4 * 1024 * 1024;
+pub const BACKLOG_BYTES: usize = 4 * 1024 * 1024;
 const CATALOG_BYTES: usize = 64 * 1024 * 1024;
 const CATALOG_ITEMS: usize = 100_000;
 const CANCEL_POLL: Duration = Duration::from_millis(10);
 #[derive(Default)]
-pub(super) struct Flow {
+pub struct Flow {
     used: AtomicUsize,
     waiting: Mutex<()>,
     available: Condvar,
@@ -69,20 +69,20 @@ impl From<Vec<Item>> for ItemBatch {
 }
 
 #[derive(Debug)]
-pub(super) enum BatchError {
+pub enum BatchError {
     Cancelled,
     Closed,
     Bound(&'static str),
 }
 impl BatchError {
-    pub(super) fn message(&self) -> &'static str {
+    pub fn message(&self) -> &'static str {
         match self {
             Self::Cancelled => "search cancelled",
             Self::Closed => "search consumer closed",
             Self::Bound(message) => message,
         }
     }
-    pub(super) fn outcome(self) -> strop_core::worker::Outcome<()> {
+    pub fn outcome(self) -> strop_core::worker::Outcome<()> {
         use strop_core::worker::{CancelReason, FailureKind, Outcome};
         match self {
             Self::Cancelled => Outcome::Cancelled(CancelReason::Superseded),
@@ -95,7 +95,7 @@ impl BatchError {
     /// results that already streamed stay ranked and openable, and the
     /// honest note — not a red error — says why the catalog is partial.
     /// Real source failures keep their error outcome.
-    pub(super) fn finish(self, tx: &StreamSender) -> strop_core::worker::Outcome<()> {
+    pub fn finish(self, tx: &StreamSender) -> strop_core::worker::Outcome<()> {
         match self {
             Self::Bound(message) => {
                 tx.mark_partial();
@@ -108,7 +108,7 @@ impl BatchError {
 }
 
 /// Owned row allocation, excluding shared source text (charged once per run).
-pub(super) fn row_bytes(item: &Item) -> usize {
+pub fn row_bytes(item: &Item) -> usize {
     let path = match &item.payload {
         Payload::File(path) => path.capacity(),
         Payload::Grep { location, .. } | Payload::Symbol { location, .. } => {
@@ -203,20 +203,20 @@ impl From<mpsc::Sender<PickerMsg>> for SourceSink {
 }
 
 #[derive(Default)]
-pub(super) struct BatchProgress {
+pub struct BatchProgress {
     ticks: AtomicUsize,
     /// Producers currently blocked on delivery credit. A count, not a
     /// flag: parallel search threads wait and resume independently.
     delivery_waiting: AtomicUsize,
 }
 impl BatchProgress {
-    pub(super) fn get(&self) -> usize {
+    pub fn get(&self) -> usize {
         self.ticks.load(Ordering::Acquire)
     }
     fn advance(&self) {
         self.ticks.fetch_add(1, Ordering::AcqRel);
     }
-    pub(super) fn delivery_waiting(&self) -> bool {
+    pub fn delivery_waiting(&self) -> bool {
         self.delivery_waiting.load(Ordering::Acquire) > 0
     }
     fn wait_for_delivery(&self) -> DeliveryWait<'_> {
@@ -242,14 +242,14 @@ impl Drop for DeliveryWait<'_> {
 }
 
 #[derive(Clone)]
-pub(crate) struct StreamSender {
+pub struct StreamSender {
     sender: SourceSink,
     flow: Arc<Flow>,
     budget: Arc<Budget>,
     progress: Arc<BatchProgress>,
 }
 impl StreamSender {
-    pub(super) fn new(sender: SourceSink, flow: Arc<Flow>, progress: Arc<BatchProgress>) -> Self {
+    pub fn new(sender: SourceSink, flow: Arc<Flow>, progress: Arc<BatchProgress>) -> Self {
         Self {
             sender,
             flow,
@@ -261,19 +261,19 @@ impl StreamSender {
 impl StreamSender {
     /// Process-local identity, valid only while this request or one of its
     /// worker clones owns the progress allocation. Never persist this token.
-    pub(super) fn request_id(&self) -> u64 {
+    pub fn request_id(&self) -> u64 {
         Arc::as_ptr(&self.progress) as usize as u64
     }
 
-    pub(super) fn mark_partial(&self) {
+    pub fn mark_partial(&self) {
         let _ = self.control(crate::source::PickerMsg::PartialCoverage);
     }
 
-    pub(super) fn bind_inventory(&self, epoch: Arc<AtomicBool>) -> bool {
+    pub fn bind_inventory(&self, epoch: Arc<AtomicBool>) -> bool {
         self.sender.1 .0.epoch.set(epoch).is_ok() && self.inventory_current()
     }
 
-    pub(super) fn workspace_scope(
+    pub fn workspace_scope(
         &self,
         paths: Arc<Vec<std::path::PathBuf>>,
         catalog: Arc<dyn crate::ProjectFacts>,
@@ -289,11 +289,11 @@ impl StreamSender {
         });
     }
 
-    pub(super) fn inventory_current(&self) -> bool {
+    pub fn inventory_current(&self) -> bool {
         self.sender.1.is_current()
     }
 
-    pub(super) fn batch(&self, items: Vec<Item>, cancel: &CancelToken) -> Result<(), BatchError> {
+    pub fn batch(&self, items: Vec<Item>, cancel: &CancelToken) -> Result<(), BatchError> {
         if !self.inventory_current() {
             return Err(BatchError::Cancelled);
         }
@@ -380,17 +380,17 @@ impl StreamSender {
     }
     /// Filesystem walks and matchless file scans are live even when they
     /// produce no batches. Delivery backpressure is tracked separately.
-    pub(super) fn heartbeat(&self) {
+    pub fn heartbeat(&self) {
         self.progress.advance();
     }
     /// Remote admission and execution have worker/network timeout ownership.
     /// Their silence is not evidence of a local filesystem stall.
-    pub(super) fn remote_work(&self) -> impl Drop + use<'_> {
+    pub fn remote_work(&self) -> impl Drop + use<'_> {
         self.progress.wait_for_delivery()
     }
     /// Control/terminal publication never waits for data credit, including when
     /// invoked by the cancellation handle on the editor thread.
-    pub(crate) fn control(&self, message: PickerMsg) -> bool {
+    pub fn control(&self, message: PickerMsg) -> bool {
         debug_assert!(!matches!(message, PickerMsg::Items(_)));
         if !self.inventory_current() {
             return matches!(message, PickerMsg::Finished(_))

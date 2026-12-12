@@ -1530,6 +1530,7 @@ dependencies = [
  "strop-lsp",
  "strop-paint",
  "strop-picker",
+ "strop-picker-io",
  "strop-remote",
  "strop-server",
  "strop-syntax",
@@ -1571,6 +1572,7 @@ dependencies = [
  "strop-lsp-io",
  "strop-paint",
  "strop-picker",
+ "strop-picker-io",
  "strop-remote",
  "strop-syntax",
  "strop-terminal",
@@ -1719,14 +1721,34 @@ dependencies = [
 name = "strop-picker"
 version = "0.81.0"
 dependencies = [
+ "flate2",
+ "globset",
+ "imbl",
+ "nucleo-matcher",
+ "parking_lot",
+ "regex",
+ "ropey",
+ "serde",
+ "serde_json",
+ "strop-core",
+ "strop-kernel",
+ "strop-lsp",
+ "strop-remote",
+ "strop-syntax",
+ "strop-workspace",
+ "tempfile",
+]
+
+[[package]]
+name = "strop-picker-io"
+version = "0.81.0"
+dependencies = [
  "base64",
  "flate2",
  "globset",
  "grep",
  "ignore",
- "imbl",
  "libc",
- "nucleo-matcher",
  "parking_lot",
  "regex",
  "ropey",
@@ -1736,7 +1758,7 @@ dependencies = [
  "strop-core-io",
  "strop-fs",
  "strop-kernel",
- "strop-lsp",
+ "strop-picker",
  "strop-remote",
  "strop-syntax",
  "strop-workspace",

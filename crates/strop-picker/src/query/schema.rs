@@ -205,7 +205,7 @@ pub(crate) const FILES: Schema = Schema {
     noun: "files",
     surface: "space f",
 };
-pub(crate) const SEARCH: Schema = Schema {
+pub const SEARCH: Schema = Schema {
     fields: &Field::ALL,
     bare: Bare::Phrase,
     noun: "search hits",
