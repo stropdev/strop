@@ -778,3 +778,19 @@ fn quiescence_is_false_while_a_reply_is_outstanding() {
     assert!(!e.scheduler.table.is_open(id));
     assert!(!e.async_pending(), "the reply settled it");
 }
+
+#[test]
+fn shutdown_does_not_wait_for_a_reply_a_closed_server_will_never_send() {
+    let mut e = editor("a\n");
+    let server = owned_server(&mut e, 7);
+    let id = e
+        .lsp_track_request(state::ReplyKey::Workspace(server, 3), None)
+        .unwrap();
+    assert!(e.async_pending());
+    e.finish_background_work();
+    assert!(!e.scheduler.table.is_open(id));
+    assert!(
+        !e.async_pending(),
+        "an outstanding language-server reply held shutdown open"
+    );
+}
