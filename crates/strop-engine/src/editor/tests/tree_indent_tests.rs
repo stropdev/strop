@@ -22,7 +22,7 @@ fn a_published_tree_answers_o_and_enter_on_the_input_path() {
     editor.set_head(line - 1);
     editor.feed_text("o");
     assert!(
-        !editor.resolution.blocked(),
+        !editor.analysis.resolution.blocked(),
         "the tree answered without a job"
     );
     editor.feed_text("y<esc>");
@@ -33,7 +33,7 @@ fn a_published_tree_answers_o_and_enter_on_the_input_path() {
     let at = opened.find("call(x,\n            300)").unwrap() + "call(".len();
     editor.set_head(at);
     editor.feed_text("i<cr><esc>");
-    assert!(!editor.resolution.blocked());
+    assert!(!editor.analysis.resolution.blocked());
     assert!(editor
         .buf()
         .text()
@@ -53,7 +53,7 @@ fn a_tree_behind_the_buffer_defers_and_keeps_typeahead_in_order() {
     editor.feed_text("a <esc>");
     let admitted = editor.admission_probe().resolutions;
     editor.feed_text("oxyz<esc>");
-    assert!(editor.resolution.blocked());
+    assert!(editor.analysis.resolution.blocked());
     settle_indentation(&mut editor);
     assert_eq!(editor.admission_probe().resolutions, admitted + 1);
     assert!(editor
@@ -70,7 +70,7 @@ fn a_file_too_large_to_parse_indents_from_the_previous_line_and_says_so_once() {
     let mut editor = code_editor(&text, "huge.rs");
     editor.set_head(text.len() - 1);
     editor.feed_text("o");
-    assert!(!editor.resolution.blocked(), "no parse starts");
+    assert!(!editor.analysis.resolution.blocked(), "no parse starts");
     assert!(editor.message.contains("too large to parse"));
     editor.feed_text("z<esc>");
     assert!(editor
@@ -106,6 +106,6 @@ fn edits_during_analysis_still_leave_the_next_frame_a_current_tree() {
     editor.wait_analysis();
     let admitted = editor.admission_probe().resolutions;
     editor.feed_text("o");
-    assert!(!editor.resolution.blocked());
+    assert!(!editor.analysis.resolution.blocked());
     assert_eq!(editor.admission_probe().resolutions, admitted);
 }
