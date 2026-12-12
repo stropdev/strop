@@ -830,7 +830,7 @@
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/pty/supervisor.rs", "function": "sleep_grace", "mutation": "replace sleep_grace with ()", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/pty/supervisor.rs", "function": "spawn_with_handshake", "mutation": "replace || with && in spawn_with_handshake", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "<impl Drop for Actor>::drop", "mutation": "replace <impl Drop for Actor>::drop with ()", "count": 1, "kind": "debt"},
- {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "Actor::drive", "mutation": "delete ! in Actor::drive", "count": 2, "kind": "debt"},
+ {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "Actor::drive", "mutation": "delete ! in Actor::drive", "count": 3, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "Actor::drive", "mutation": "replace && with || in Actor::drive", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "Actor::drive", "mutation": "replace - with + in Actor::drive", "count": 1, "kind": "debt"},
  {"crate": "strop-terminal-io", "file": "crates/strop-terminal-io/src/service/actor.rs", "function": "Actor::drive", "mutation": "replace - with / in Actor::drive", "count": 1, "kind": "debt"},
