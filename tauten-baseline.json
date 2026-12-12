@@ -46,6 +46,14 @@
       "crate": "strop-engine",
       "file": "crates/strop-engine/Cargo.toml",
       "source": "tauten",
+      "message": "core crate `strop-engine` depends on edge crate `strop-trace-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-engine",
+      "file": "crates/strop-engine/Cargo.toml",
+      "source": "tauten",
       "message": "core crate `strop-engine` depends on edge crate `strop-core-io`",
       "count": 1
     },
@@ -63,6 +71,22 @@
       "file": "crates/strop-git-io/Cargo.toml",
       "source": "tauten",
       "message": "core crate `strop-git-io` depends on edge crate `strop-core-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-lsp-io",
+      "file": "crates/strop-lsp-io/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-lsp-io` depends on edge crate `strop-trace-io`",
+      "count": 1
+    },
+    {
+      "id": "TAU-T002",
+      "crate": "strop-lsp-io",
+      "file": "crates/strop-lsp-io/Cargo.toml",
+      "source": "tauten",
+      "message": "core crate `strop-lsp-io` depends on edge crate `strop-core-io`",
       "count": 1
     },
     {
@@ -778,46 +802,6 @@
       "count": 1
     },
     {
-      "id": "TAU-A001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::fs::OpenOptions::new`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::path::Path::canonicalize`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/replay.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::Instant::now`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/replay.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::time::SystemTime::now`",
-      "count": 1
-    },
-    {
       "id": "TAU-C001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/analysis/worker.rs",
@@ -983,14 +967,6 @@
       "file": "crates/strop-remote/src/transport/stderr.rs",
       "source": "clippy::disallowed_methods",
       "message": "use of a disallowed method `tokio::task::spawn`",
-      "count": 1
-    },
-    {
-      "id": "TAU-C001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `std::thread::Builder::spawn`",
       "count": 1
     },
     {
@@ -1290,14 +1266,6 @@
       "count": 2
     },
     {
-      "id": "TAU-E003",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
       "id": "TAU-G001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/ex/complete/rank.rs",
@@ -1392,22 +1360,6 @@
       "source": "clippy::disallowed_types",
       "message": "use of a disallowed type `std::sync::OnceLock`",
       "count": 2
-    },
-    {
-      "id": "TAU-G001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::disallowed_types",
-      "message": "use of a disallowed type `std::sync::LazyLock`",
-      "count": 3
-    },
-    {
-      "id": "TAU-G001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/privacy.rs",
-      "source": "clippy::disallowed_macros",
-      "message": "use of a disallowed macro `std::thread_local`",
-      "count": 1
     },
     {
       "id": "TAU-M001",
@@ -2328,14 +2280,6 @@
       "source": "clippy::match_wildcard_for_single_variants",
       "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/replay.rs",
-      "source": "clippy::wildcard_enum_match_arm",
-      "message": "wildcard match will also match any future added variants",
-      "count": 5
     },
     {
       "id": "TAU-N001",
@@ -4573,17 +4517,25 @@
       "id": "TAU-N001",
       "crate": "strop-trace",
       "file": "crates/strop-trace/src/chunk.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 3
+      "source": "clippy::integer_division",
+      "message": "integer division",
+      "count": 1
     },
     {
       "id": "TAU-N001",
       "crate": "strop-trace",
       "file": "crates/strop-trace/src/chunk.rs",
-      "source": "clippy::integer_division",
-      "message": "integer division",
-      "count": 1
+      "source": "clippy::arithmetic_side_effects",
+      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "count": 3
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-trace",
+      "file": "crates/strop-trace/src/chunk.rs",
+      "source": "clippy::string_slice",
+      "message": "indexing into a string may panic if the index is within a UTF-8 character",
+      "count": 2
     },
     {
       "id": "TAU-N001",
@@ -4594,20 +4546,52 @@
       "count": 1
     },
     {
-      "id": "TAU-N001",
+      "id": "TAU-N002",
       "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::arithmetic_side_effects",
-      "message": "arithmetic operation that can potentially result in unexpected side-effects",
+      "file": "crates/strop-trace/src/export.rs",
+      "source": "clippy::as_conversions",
+      "message": "using a potentially dangerous silent `as` conversion",
+      "count": 1
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-trace",
+      "file": "crates/strop-trace/src/export.rs",
+      "source": "clippy::indexing_slicing",
+      "message": "indexing may panic",
       "count": 2
     },
     {
       "id": "TAU-N001",
       "crate": "strop-trace",
-      "file": "crates/strop-trace/src/writer.rs",
+      "file": "crates/strop-trace/src/lib.rs",
       "source": "clippy::arithmetic_side_effects",
       "message": "arithmetic operation that can potentially result in unexpected side-effects",
-      "count": 5
+      "count": 1
+    },
+    {
+      "id": "TAU-P003",
+      "crate": "strop-trace",
+      "file": "crates/strop-trace/src/lib.rs",
+      "source": "clippy::string_slice",
+      "message": "indexing into a string may panic if the index is within a UTF-8 character",
+      "count": 1
+    },
+    {
+      "id": "TAU-P001",
+      "crate": "strop-trace",
+      "file": "crates/strop-trace/src/replay.rs",
+      "source": "clippy::expect_used",
+      "message": "used `expect()` on an `Option` value",
+      "count": 1
+    },
+    {
+      "id": "TAU-E003",
+      "crate": "strop-trace-io",
+      "file": "crates/strop-trace-io/src/lib.rs",
+      "source": "clippy::let_underscore_must_use",
+      "message": "non-binding `let` on an expression with `#[must_use]` type",
+      "count": 1
     },
     {
       "id": "TAU-N001",
@@ -6115,14 +6099,6 @@
     },
     {
       "id": "TAU-N002",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/export.rs",
-      "source": "clippy::as_conversions",
-      "message": "using a potentially dangerous silent `as` conversion",
-      "count": 1
-    },
-    {
-      "id": "TAU-N002",
       "crate": "strop-view",
       "file": "crates/strop-view/src/buffer/chrome.rs",
       "source": "clippy::as_conversions",
@@ -6389,14 +6365,6 @@
       "id": "TAU-P001",
       "crate": "strop-picker",
       "file": "crates/strop-picker/src/source/worker.rs",
-      "source": "clippy::expect_used",
-      "message": "used `expect()` on an `Option` value",
-      "count": 1
-    },
-    {
-      "id": "TAU-P001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/replay.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
       "count": 1
@@ -8376,30 +8344,6 @@
       "source": "clippy::indexing_slicing",
       "message": "indexing may panic",
       "count": 2
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/chunk.rs",
-      "source": "clippy::string_slice",
-      "message": "indexing into a string may panic if the index is within a UTF-8 character",
-      "count": 2
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/export.rs",
-      "source": "clippy::indexing_slicing",
-      "message": "indexing may panic",
-      "count": 2
-    },
-    {
-      "id": "TAU-P003",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/lib.rs",
-      "source": "clippy::string_slice",
-      "message": "indexing into a string may panic if the index is within a UTF-8 character",
-      "count": 1
     },
     {
       "id": "TAU-P003",
