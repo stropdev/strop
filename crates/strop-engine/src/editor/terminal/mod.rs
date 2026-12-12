@@ -56,7 +56,22 @@ struct Entry {
     geometry: Geometry,
     keyboard: u8,
     view: Option<SavedView>,
+    /// The theme the session started with, and the one it should now have: a
+    /// change while the start ticket is open reaches the session on arrival.
+    started_theme: strop_core::theme::ThemeId,
+    theme: strop_core::theme::ThemeId,
+    /// The start ticket has ended (also true in a replay, which holds no
+    /// session): until then input waits here, in order, and is written to
+    /// the child when the session attaches.
+    attached: bool,
+    queued: Vec<strop_core::frontend_input::Input>,
+    queued_bytes: usize,
 }
+
+/// What a session still starting will hold for the child: bounded, so a
+/// start that never ends cannot grow without limit.
+const QUEUED_INPUTS: usize = 256;
+const QUEUED_BYTES: usize = 64 * 1024;
 struct Prefix {
     session: SessionId,
     focus: u64,
@@ -66,6 +81,7 @@ struct Prefix {
 pub(crate) struct State {
     entries: HashMap<SessionId, Entry>,
     tx: TerminalTx,
+    parked: Parked,
     prefix: Option<Prefix>,
     focused: bool,
     pub capture: bool,
@@ -90,13 +106,42 @@ impl TerminalTx {
             super::events::EngineEvent::Terminal(session),
         )
     }
+
+    pub(crate) fn finished(&self, done: TerminalDone) -> bool {
+        strop_core::shutdown::ShutdownSender::deliver(
+            &self.0,
+            super::events::EngineEvent::TerminalJob(Box::new(done)),
+        )
+    }
 }
+
+/// Which terminal ticket ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum TerminalJobKind {
+    Start,
+    Stop,
+}
+
+/// One terminal ticket's outcome. The live session is not part of it: it
+/// never reaches the tape, and travels in [`State::parked`] instead, so a
+/// replay (which launches nothing) records and reads only this.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct TerminalDone {
+    pub(crate) request: strop_core::worker::WorkerId,
+    pub(crate) session: SessionId,
+    pub(crate) kind: TerminalJobKind,
+    pub(crate) outcome: strop_core::worker::Outcome<()>,
+}
+
+/// Sessions in flight between a job's thread and the reducer.
+pub(crate) type Parked = Arc<parking_lot::Mutex<HashMap<SessionId, Box<dyn Session>>>>;
 
 impl State {
     pub(crate) fn new(events: crate::effect::EngineSender<super::events::EngineEvent>) -> Self {
         Self {
             entries: HashMap::new(),
             tx: TerminalTx(events),
+            parked: Parked::default(),
             prefix: None,
             capture: false,
             focused: true,
@@ -334,6 +379,11 @@ impl Editor {
                 geometry,
                 keyboard: 0,
                 view: None,
+                started_theme: self.view.presentation.theme,
+                theme: self.view.presentation.theme,
+                attached: true,
+                queued: Vec::new(),
+                queued_bytes: 0,
             },
         );
         self.switch_to(id);

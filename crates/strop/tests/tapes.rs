@@ -278,6 +278,29 @@ fn a_tape_recorded_before_lsp_requests_took_ids_is_refused_with_the_version_mess
     );
 }
 
+/// A tape recorded before `terminal.start` and `terminal.stop` became tickets (version 27) records
+/// them as calls, which this editor no longer replays; it is refused by version instead.
+#[test]
+fn a_tape_recorded_before_terminal_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":27",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 27 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 27")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
 /// An id that shifted is the first difference: replay compares each request's arguments, and the
 /// request id is one of them, so a session whose ids moved cannot replay wrongly by accident.
 #[test]
