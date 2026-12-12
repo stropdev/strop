@@ -94,7 +94,7 @@ impl Editor {
                 "command_bytes":cmd.len(),"cwd":self.cwd.to_string_lossy(),
             }),
         });
-        self.shell_focus = Some(request);
+        self.terminals.shell_focus = Some(request);
         self.message = format!("sh: {cmd} …");
         self.launch_shell(intent, None, issued);
     }
@@ -256,7 +256,7 @@ impl Editor {
         };
         // the tape records the whole intent, as it did before tickets
         let recorded = intent.clone();
-        self.shell_requests.insert(request, intent);
+        self.terminals.shell_requests.insert(request, intent);
         let tx = self.shell_tx.clone();
         let job = crate::effect::EngineJob::spawning(operation, &recorded, move |failure| {
             if let Some(failure) = failure {
@@ -292,7 +292,7 @@ impl Editor {
     /// calls this at `feed_inner` entry; the `:!`/`|` dispatch that
     /// wants the switch registers afterwards and re-arms it).
     pub(crate) fn revoke_shell_focus(&mut self) {
-        self.shell_focus = None;
+        self.terminals.shell_focus = None;
     }
 
     /// A closed document invalidates its pipe owners (a reused arena
@@ -301,18 +301,20 @@ impl Editor {
     /// buffers are editor-owned. Main calls this from the document
     /// close path before removal.
     pub(crate) fn shell_document_closed(&mut self, document: strop_core::id::DocumentId) {
-        if let Some(focus) = self.shell_focus {
+        if let Some(focus) = self.terminals.shell_focus {
             let origin_lost = self
+                .terminals
                 .shell_requests
                 .get(&focus)
                 .is_some_and(|intent| {
                     matches!(&intent.ticket.key, ShellKey::Display { origin, .. } if *origin == document)
                 });
             if origin_lost {
-                self.shell_focus = None;
+                self.terminals.shell_focus = None;
             }
         }
         let stale: Vec<_> = self
+            .terminals
             .shell_requests
             .values()
             .filter(|intent| {
@@ -321,7 +323,7 @@ impl Editor {
             .map(|intent| intent.ticket.request)
             .collect();
         for request in stale {
-            self.shell_requests.remove(&request);
+            self.terminals.shell_requests.remove(&request);
             self.scheduler.cancel(request, CancelReason::OwnerClosed);
         }
     }
@@ -337,6 +339,7 @@ impl Editor {
             return;
         }
         if !self
+            .terminals
             .shell_requests
             .get(&request)
             .is_some_and(|intent| intent.ticket == result.ticket)
@@ -344,7 +347,7 @@ impl Editor {
             trace::services::rejected("shell", "request already settled or cancelled");
             return;
         }
-        let Some(intent) = self.shell_requests.remove(&request) else {
+        let Some(intent) = self.terminals.shell_requests.remove(&request) else {
             return;
         };
         if self.docs.is_empty() {
@@ -356,14 +359,14 @@ impl Editor {
                 revision,
                 focus,
             } => {
-                let may_focus = self.shell_focus == Some(focus)
+                let may_focus = self.terminals.shell_focus == Some(focus)
                     && self.current() == origin
                     && self
                         .docs
                         .get(origin)
                         .is_some_and(|d| d.buf().revision() == revision);
-                if self.shell_focus == Some(focus) {
-                    self.shell_focus = None;
+                if self.terminals.shell_focus == Some(focus) {
+                    self.terminals.shell_focus = None;
                 }
                 let (output, status) = match result.outcome {
                     Outcome::Success(output) => (output, "completed (exit 0)".to_string()),

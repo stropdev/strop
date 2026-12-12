@@ -159,6 +159,7 @@ fn a_range_before_a_shell_command_filters_those_lines() {
     let mut e = editor("b\na\nc\n");
     e.feed_text(":1,2!sort<cr>");
     let pipes: Vec<_> = e
+        .terminals
         .shell_requests
         .values()
         .filter_map(|intent| match intent.ticket.key {
