@@ -31,3 +31,4 @@ flate2 = "1"
 [package.metadata.tauten]
 tier = "core"
 layer = "search"
+mutants = "ratchet"
