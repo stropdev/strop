@@ -139,10 +139,8 @@ impl GutterWorker {
             Outcome::Cancelled(strop_core::worker::CancelReason::Superseded)
         });
         let prepared = strop_core::worker::prepare(|_outcome: Outcome<HunkData>| {});
-        self.queue()
-            .send(prepared, probe)
-            .map_err(|_| "the worker is alive")
-            .expect("the probe is queued");
+        let queued = self.queue().send(prepared, probe).is_ok();
+        assert!(queued, "the worker is alive");
         answer.recv().expect("the worker answers")
     }
 }
