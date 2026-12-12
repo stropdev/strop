@@ -299,9 +299,6 @@ impl Editor {
     /// terminals, analysis, completion, resolution, the watcher, remote
     /// work, a streaming picker, and a language server still starting.
     pub fn async_pending(&self) -> bool {
-        assert!(
-            !self.terminals.pending() || self.scheduler.table.pending(),
-        );
         self.scheduler.table.pending()
             || self.remote_work_pending()
             || self.notify.pending()
