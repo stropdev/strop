@@ -248,6 +248,17 @@ def judge(name, policy, outcomes, seconds, listed, full):
     problems = []
     accepted = 0
     mine = {k: e for k, e in listed.items() if k[0] == name}
+    # One entry holds every mutant of its key, and a mutant whose run is slow
+    # may land on a timeout or a miss from one run to the next. A timeout is
+    # a survivor like a miss, so against a `debt` entry it counts with the
+    # misses. An `equivalent` entry that starts to time out still fails: its
+    # claim was that the mutant changes nothing, and it now changes something.
+    for k in [k for k in timeouts if k in mine and mine[k]["kind"] == "debt"]:
+        missed[k] += timeouts.pop(k)
+    # And the other way: a mutant listed as a timeout that a run happens to
+    # finish (and miss) is the same survivor, not a new one.
+    for k in [k for k in missed if k in mine and mine[k]["kind"] == "timeout"]:
+        timeouts[k] += missed.pop(k)
     for label, found in (("missed", missed), ("timeout", timeouts)):
         for k, n in sorted(found.items()):
             e = mine.get(k)
