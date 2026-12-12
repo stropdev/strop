@@ -34,6 +34,7 @@ impl Editor {
             },
         );
         Some(Request {
+            io: self.scheduler.port().picker_io(),
             target: args.path.clone(),
             warm: document.is_none(),
             witness,

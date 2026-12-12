@@ -12,7 +12,8 @@ use std::process::Command;
 use std::sync::{Arc, OnceLock};
 use strop_core::{id::DocumentId, worker::CancelToken};
 use strop_lsp::languages::Languages;
-use strop_picker::ProjectCatalog;
+use strop_picker::io::PickerIo;
+use strop_picker::Project;
 
 #[derive(Default)]
 pub(in crate::editor::lsp) struct Placements {
@@ -38,6 +39,7 @@ pub(in crate::editor::lsp) struct Instance {
     options: Option<serde_json::Value>,
 }
 pub(crate) struct Request {
+    pub(in crate::editor::lsp) io: Option<Arc<dyn PickerIo>>,
     pub(in crate::editor::lsp) target: PathBuf,
     pub(in crate::editor::lsp) warm: bool,
     pub(in crate::editor::lsp) witness: Witness,
@@ -86,6 +88,12 @@ pub(super) struct Pin {
     target_path: CString,
 }
 impl Request {
+    fn observe(&self, workspace: &Path, cancelled: &dyn Fn() -> bool) -> Option<Project> {
+        self.io
+            .as_ref()?
+            .observe_target(workspace, &self.target, cancelled)
+    }
+
     pub(super) fn resolve(
         &self,
         workspace: &Path,
@@ -95,7 +103,7 @@ impl Request {
         token: &CancelToken,
     ) -> io::Result<Option<Resolved>> {
         let cancelled = || token.is_cancelled();
-        let owner = ProjectCatalog::observe_target(workspace, &self.target, &cancelled);
+        let owner = self.observe(workspace, &cancelled);
         if !self.warm && owner.as_ref().is_none_or(|p| !p.discovered()) {
             // Ordinary loose/new files keep the config/Git/file-directory
             // resolver. An ignored target cannot adopt a warmed project.
@@ -184,8 +192,10 @@ impl Request {
     ) -> impl FnOnce() -> io::Result<()> + Send + 'static {
         let (workspace, project) = (workspace.to_owned(), project.to_owned());
         let (target, warm) = (self.target.clone(), self.warm);
+        let io = self.io.clone();
         move || {
-            let eligible = ProjectCatalog::observe_target(&workspace, &target, &|| false)
+            let eligible = io
+                .and_then(|io| io.observe_target(&workspace, &target, &|| false))
                 .is_some_and(|owner| {
                     owner.root == project
                         && owner.discovered()
@@ -286,6 +296,7 @@ mod tests {
 
     fn request(root: &Path, target: &str, warm: bool) -> Request {
         Request {
+            io: Some(Arc::new(strop_picker::io::LocalPickerIo)),
             target: root.join(target),
             warm,
             witness: Arc::default(),

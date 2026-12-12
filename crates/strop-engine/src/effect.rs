@@ -215,6 +215,14 @@ pub(crate) trait Port: Send + Sync {
     ) -> Option<Arc<strop_picker::DiskShard>> {
         None
     }
+    /// Install the file system access sources and project discovery run on.
+    /// Without one, a source run fails as unavailable and nothing observes a
+    /// project.
+    fn set_picker_io(&self, _io: Arc<dyn strop_picker::io::PickerIo>) {}
+    /// The installed file system access, for work that runs off the port.
+    fn picker_io(&self) -> Option<Arc<dyn strop_picker::io::PickerIo>> {
+        None
+    }
     /// Shutdown: stop accepting runs and cancel what runs.
     fn close(&self) {}
 
