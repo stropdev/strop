@@ -133,7 +133,7 @@ pub(super) fn open(
     let client = editor.remote_client();
     let tx = editor.git_tx.clone();
     let pager_ticket = ticket.clone();
-    let clock = editor.clock.clone();
+    let clock = tx.clock();
     editor.launch_git_job(
         "git-log",
         "git.log",

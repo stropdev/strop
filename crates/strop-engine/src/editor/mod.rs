@@ -171,9 +171,6 @@ pub struct Editor {
     pub(crate) focus_epoch: u64,
     pub(crate) finishing: bool,
     pub(crate) tape: std::rc::Rc<strop_trace::replay::Tape>,
-    /// What worker closures pace themselves by; the presentation installs the
-    /// real one (`set_clock`).
-    pub(crate) clock: std::sync::Arc<dyn crate::effect::Clock>,
     pub(crate) git_view: strop_core::worker::WorkerId,
     pub(crate) git_discovery: strop_core::worker::Load<git_memory::ContextKey>,
     pub(crate) hunk_load: strop_core::worker::Load<git_memory::HunkKey>,
@@ -310,7 +307,7 @@ impl Editor {
 
     /// Install the clock worker closures pace themselves by.
     pub fn set_clock(&mut self, clock: std::sync::Arc<dyn crate::effect::Clock>) {
-        self.clock = clock;
+        self.git_tx.set_clock(clock);
     }
 
     /// Pure construction. Native services start explicitly after forensic seeding.
@@ -369,7 +366,6 @@ impl Editor {
             scheduler,
             focus_epoch: 0,
             finishing: false,
-            clock: std::sync::Arc::new(crate::effect::StepClock::default()),
             tape: std::rc::Rc::new(strop_trace::replay::Tape::with_sink(
                 strop_trace_io::global_sink(),
             )),
