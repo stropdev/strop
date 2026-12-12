@@ -2,7 +2,7 @@
 //! completion card's compact hints read their keys, so both agree.
 use super::{Binding, Handler};
 
-pub const REQUEST: Binding = Binding {
+pub(crate) const REQUEST: Binding = Binding {
     keys: "ctrl-space",
     desc: "code completion: language service + current source words",
     labels: &[],
@@ -12,7 +12,7 @@ pub const REQUEST: Binding = Binding {
     id: "completion-request",
     handler: Handler::Contextual,
 };
-pub const LANGUAGE: Binding = Binding {
+pub(crate) const LANGUAGE: Binding = Binding {
     keys: "ctrl-x ctrl-o",
     desc: "language-service completion",
     labels: &[],
@@ -22,7 +22,7 @@ pub const LANGUAGE: Binding = Binding {
     id: "completion-language",
     handler: Handler::Contextual,
 };
-pub const WORDS: Binding = Binding {
+pub(crate) const WORDS: Binding = Binding {
     keys: "ctrl-n ctrl-p",
     desc: "source words; choose next/previous completion",
     labels: &[],
@@ -42,7 +42,7 @@ pub(crate) const ARROWS: Binding = Binding {
     id: "completion-arrows",
     handler: Handler::Contextual,
 };
-pub const ACCEPT: Binding = Binding {
+pub(crate) const ACCEPT: Binding = Binding {
     keys: strop_paint::chords::ACCEPT,
     desc: "accept choice",
     labels: &[],
@@ -52,7 +52,7 @@ pub const ACCEPT: Binding = Binding {
     id: "completion-accept",
     handler: Handler::Contextual,
 };
-pub const DISMISS: Binding = Binding {
+pub(crate) const DISMISS: Binding = Binding {
     keys: strop_paint::chords::DISMISS,
     desc: "dismiss",
     labels: &[],
@@ -62,7 +62,7 @@ pub const DISMISS: Binding = Binding {
     id: "completion-dismiss",
     handler: Handler::Contextual,
 };
-pub const CYCLE: Binding = Binding {
+pub(crate) const CYCLE: Binding = Binding {
     keys: strop_paint::chords::CYCLE,
     desc: "indent/dedent; with the menu open, cycle candidates with a live preview",
     labels: &[],

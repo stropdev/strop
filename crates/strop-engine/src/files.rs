@@ -51,7 +51,7 @@ impl FileTarget {
             _ => None,
         }
     }
-    pub fn from_location(
+    pub(crate) fn from_location(
         location: &strop_workspace::ResourceLocation,
     ) -> Result<Self, AddressError> {
         use strop_workspace::Filesystem;
@@ -79,7 +79,7 @@ impl FileTarget {
     }
     /// Only textual user-entry boundaries interpret the scheme. Filesystem/LSP
     /// callers construct Local directly, including filenames containing `ssh:`.
-    pub fn parse(value: PathBuf) -> Result<Self, AddressError> {
+    pub(crate) fn parse(value: PathBuf) -> Result<Self, AddressError> {
         if let Some(text) = value.to_str() {
             if text.starts_with("ssh://") {
                 return RemoteLocation::parse(text).map(Self::Remote);

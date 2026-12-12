@@ -289,12 +289,7 @@ impl Editor {
             .and_then(|mut table| table.remove(&server));
         if let Some(attach::LiveTransport { client, events }) = transport {
             events.abandon();
-            // Joining never blocks the input thread (same policy as
-            // lsp_failed).
-            std::thread::spawn(move || {
-                client.shutdown();
-                client.wait(std::time::Duration::from_secs(2));
-            });
+            self.lsp_retire_client(server, client);
         }
     }
 }
@@ -414,12 +409,14 @@ mod tests {
             }),
             "an abandoned sink refuses what follows"
         );
-        assert!(
-            events_rx
-                .recv_timeout(std::time::Duration::from_millis(200))
-                .is_err(),
-            "nothing a never-adopted server said reaches the editor"
-        );
+        // The client's retirement reports on the lane; the server's own
+        // events never do.
+        while let Ok(event) = events_rx.recv_timeout(std::time::Duration::from_millis(200)) {
+            assert!(
+                !matches!(event, Event::Completion(Completion::Lsp(_))),
+                "nothing a never-adopted server said reaches the editor"
+            );
+        }
     }
 
     #[test]

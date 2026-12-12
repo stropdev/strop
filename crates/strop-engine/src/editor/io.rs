@@ -167,6 +167,11 @@ pub enum IoEvent {
     /// notification hint (0058 S7): observation rides the worker lease;
     /// publication re-checks document/binding/revision at completion.
     NotifyReload(Box<Completion<super::notify::ReloadKey, Option<Opened>>>),
+    /// A language-server client has been shut down and joined (`lsp.retire`).
+    LspRetired {
+        request: WorkerId,
+        outcome: Outcome<()>,
+    },
 }
 
 /// The io events' way onto the scheduler's channel.
@@ -312,6 +317,9 @@ impl Editor {
                 self.finish_save_feedback(request, key.document, result);
             }
             IoEvent::Session { request, outcome } => self.handle_session(request, outcome),
+            IoEvent::LspRetired { request, outcome } => {
+                self.end_engine_ticket(request, &outcome);
+            }
         }
     }
 
