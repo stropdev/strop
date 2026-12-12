@@ -311,6 +311,13 @@ impl Editor {
     }
 
     pub(super) fn retire_picker_model(&mut self, picker: Picker) {
+        self.retire_model(None, picker);
+    }
+
+    /// Hand `picker` to its ranking actor to reclaim off the event loop, under
+    /// a ticket of its own that ends on the actor's `Stopped`. `actor` is the
+    /// live actor of a closed picker; without one a reclaim actor is started.
+    pub(super) fn retire_model(&mut self, actor: Option<PickerId>, picker: Picker) {
         let issued = match self
             .scheduler
             .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
@@ -321,8 +328,8 @@ impl Editor {
                 return;
             }
         };
-        let id = PickerId(issued.id);
-        self.picker_ranking.retiring.insert(id);
+        let id = actor.unwrap_or(PickerId(issued.id));
+        self.picker_ranking.retiring.insert(id, issued.id);
         let start = self.scheduler.rank_starter();
         let port = self.scheduler.port().clone();
         let sent = std::sync::Arc::new(parking_lot::Mutex::new(None::<String>));
@@ -330,7 +337,8 @@ impl Editor {
         let job = crate::effect::EngineJob::new("picker.reclaim", &id, move |failure| {
             let error = match failure {
                 Some(failure) => Some(failure.message),
-                None => start(id)
+                None => actor
+                    .map_or_else(|| start(id), |_| Ok(()))
                     .and_then(|()| port.rank_retire(id, picker))
                     .err()
                     .map(|error| error.to_string()),
