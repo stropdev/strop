@@ -79,7 +79,7 @@ impl Editor {
     /// outside the pane's `columns` text columns or while the layout is
     /// cold. A click on that column lands back on the byte's glyph
     /// (`cell_at_clip`).
-    pub fn screen_column(
+    pub(crate) fn screen_column(
         &self,
         doc: DocumentId,
         byte: usize,

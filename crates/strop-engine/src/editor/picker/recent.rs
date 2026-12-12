@@ -71,7 +71,7 @@ impl RecentFiles {
         order.into_iter().map(|entry| entry.path.clone()).collect()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 

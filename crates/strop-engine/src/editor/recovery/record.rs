@@ -33,7 +33,7 @@ pub enum DraftOrigin {
 
 impl DraftOrigin {
     /// The original location as the user knows it.
-    pub fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         match self {
             Self::LocalFile { path, .. } => path.display().to_string(),
             Self::RemoteFile { label } => label.clone(),
@@ -103,7 +103,7 @@ pub struct CohortHeader {
 }
 
 impl CohortHeader {
-    pub fn validate(&self) -> Result<(), crate::session::SessionError> {
+    pub(crate) fn validate(&self) -> Result<(), crate::session::SessionError> {
         if self.version != FORMAT_VERSION {
             return Err(invalid(format!(
                 "unsupported recovery format version {}",

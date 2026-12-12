@@ -72,13 +72,13 @@ impl Editor {
     }
 
     /// The live `:s` preview: the plan Enter would apply.
-    pub fn substitute_preview(&self) -> Option<SubstitutePreviewState<'_>> {
+    pub(crate) fn substitute_preview(&self) -> Option<SubstitutePreviewState<'_>> {
         substitute_preview(self)
     }
 
     /// The zero-based lines the open line's range names, or why it names
     /// none (`mark not set`); `None` while no range is typed.
-    pub fn cmdline_range(&self) -> Option<Result<(usize, usize), &str>> {
+    pub(crate) fn cmdline_range(&self) -> Option<Result<(usize, usize), &str>> {
         self.cmdline
             .parsed
             .range
@@ -98,7 +98,7 @@ impl Editor {
     }
 
     /// The match a `:s///c` question is about (painted while it waits).
-    pub fn confirm_range(&self) -> Option<strop_core::Range> {
+    pub(crate) fn confirm_range(&self) -> Option<strop_core::Range> {
         confirm_range(self)
     }
 }

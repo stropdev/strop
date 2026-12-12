@@ -11,7 +11,7 @@ use crate::config::IndentStyle;
 
 impl Editor {
     /// One effective setting for source editing, projected rows and carets.
-    pub fn indentation_at(
+    pub(crate) fn indentation_at(
         &self,
         document: strop_core::id::DocumentId,
         byte: usize,
@@ -62,7 +62,10 @@ impl Editor {
         }
     }
 
-    pub fn tab_width_for_location(&self, location: &strop_workspace::ResourceLocation) -> usize {
+    pub(crate) fn tab_width_for_location(
+        &self,
+        location: &strop_workspace::ResourceLocation,
+    ) -> usize {
         let Ok(target) = crate::files::FileTarget::from_location(location) else {
             return self.config.tab_size;
         };

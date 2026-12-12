@@ -79,7 +79,7 @@ impl Editor {
     }
 
     /// The document is the commit message being edited.
-    pub fn is_commit_message(&self, document: DocumentId) -> bool {
+    pub(crate) fn is_commit_message(&self, document: DocumentId) -> bool {
         self.git_work
             .commit
             .as_ref()

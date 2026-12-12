@@ -13,7 +13,7 @@ use crate::editor::terminal::actions::TerminalAction;
 pub struct FeedbackId(u64);
 
 impl FeedbackId {
-    pub const fn get(self) -> u64 {
+    pub(crate) const fn get(self) -> u64 {
         self.0
     }
 
@@ -30,7 +30,7 @@ pub enum FeedbackSeverity {
 }
 
 impl FeedbackSeverity {
-    pub const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Info => "info",
             Self::Warning => "warning",
@@ -49,7 +49,7 @@ pub enum FeedbackLifecycle {
 }
 
 impl FeedbackLifecycle {
-    pub const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Active => "active",
             Self::Dismissed => "dismissed",
@@ -57,7 +57,7 @@ impl FeedbackLifecycle {
         }
     }
 
-    pub const fn unresolved(self) -> bool {
+    pub(crate) const fn unresolved(self) -> bool {
         !matches!(self, Self::Resolved)
     }
 }
@@ -91,7 +91,7 @@ pub enum FeedbackOwner {
 }
 
 impl FeedbackOwner {
-    pub fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         match self {
             Self::Save { document, remote } => format!(
                 "{} document {}:{}",
@@ -133,7 +133,7 @@ pub enum FeedbackReference {
 }
 
 impl FeedbackReference {
-    pub fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         match self {
             Self::LocalStore { document, revision } => format!(
                 "local StoreAttempt for document {}:{}, revision {} (receipt retained by save machinery)",
@@ -211,31 +211,31 @@ impl FeedbackRecord {
         }
     }
 
-    pub const fn id(&self) -> FeedbackId {
+    pub(crate) const fn id(&self) -> FeedbackId {
         self.id
     }
-    pub const fn severity(&self) -> FeedbackSeverity {
+    pub(crate) const fn severity(&self) -> FeedbackSeverity {
         self.severity
     }
-    pub const fn owner(&self) -> &FeedbackOwner {
+    pub(crate) const fn owner(&self) -> &FeedbackOwner {
         &self.owner
     }
-    pub fn summary(&self) -> &str {
+    pub(crate) fn summary(&self) -> &str {
         &self.summary
     }
-    pub fn detail(&self) -> &str {
+    pub(crate) fn detail(&self) -> &str {
         &self.detail
     }
-    pub const fn reference(&self) -> Option<FeedbackReference> {
+    pub(crate) const fn reference(&self) -> Option<FeedbackReference> {
         self.reference
     }
-    pub const fn lifecycle(&self) -> FeedbackLifecycle {
+    pub(crate) const fn lifecycle(&self) -> FeedbackLifecycle {
         self.lifecycle
     }
-    pub const fn occurrences(&self) -> u64 {
+    pub(crate) const fn occurrences(&self) -> u64 {
         self.occurrences
     }
-    pub const fn unresolved(&self) -> bool {
+    pub(crate) const fn unresolved(&self) -> bool {
         self.lifecycle.unresolved()
     }
 

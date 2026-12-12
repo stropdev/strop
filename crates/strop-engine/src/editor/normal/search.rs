@@ -188,7 +188,7 @@ impl Editor {
     /// The WALKER owns that state — the old check read the free-text
     /// line's last byte, so any pattern ending in `f`/`t` (`/const`)
     /// lit candidates over the cursor line (issue 13's "stale match").
-    pub fn find_candidates(&self) -> Option<FindPending> {
+    pub(crate) fn find_candidates(&self) -> Option<FindPending> {
         let m = self.walker.pending_motion();
         let ch = m.chars().next()?;
         (m.chars().count() == 1 && matches!(ch, 'f' | 'F' | 't' | 'T')).then_some(FindPending {
