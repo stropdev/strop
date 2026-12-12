@@ -19,9 +19,28 @@ const POLL: Duration = Duration::from_millis(20);
 pub struct ProcessRequest {
     pub program: OsString,
     pub args: Vec<OsString>,
-    pub cwd: PathBuf,
+    /// Where the child starts; `None` when a `pin` decides.
+    pub cwd: Option<PathBuf>,
+    /// A directory held open across the exec: the child starts in that one, whatever its path
+    /// names by then. Mutually exclusive with `cwd`.
+    pub pin: Option<super::PinnedDirectory>,
     /// Written to the child's stdin, which is then closed; `None` gives it `/dev/null`.
     pub input: Option<Vec<u8>>,
+}
+
+impl ProcessRequest {
+    /// The `Command` for this request. A pin is consumed: its descriptors move into the command.
+    pub fn command(&mut self) -> Command {
+        let mut command = Command::new(&self.program);
+        command.args(&self.args);
+        if let Some(cwd) = &self.cwd {
+            command.current_dir(cwd);
+        }
+        if let Some(pin) = self.pin.take() {
+            pin.apply(&mut command);
+        }
+        command
+    }
 }
 
 /// What a child wrote, bounded per pipe.
@@ -140,20 +159,13 @@ fn reader(
 /// process group that cancellation kills, and no thread joined on the way out. Streams drain
 /// concurrently; a child that exits early does not strand the writer.
 pub fn run_bounded(
-    request: ProcessRequest,
+    mut request: ProcessRequest,
     limit: usize,
     token: &CancelToken,
 ) -> Outcome<RunOutput> {
-    let ProcessRequest {
-        program,
-        args,
-        cwd,
-        input,
-    } = request;
-    let mut command = Command::new(program);
+    let mut command = request.command();
+    let input = request.input.take();
     command
-        .args(args)
-        .current_dir(cwd)
         .stdin(if input.is_some() {
             Stdio::piped()
         } else {
@@ -305,7 +317,8 @@ mod tests {
         ProcessRequest {
             program: "sh".into(),
             args: vec!["-c".into(), command.into()],
-            cwd: Path::new(".").into(),
+            cwd: Some(Path::new(".").into()),
+            pin: None,
             input,
         }
     }
