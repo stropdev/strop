@@ -219,10 +219,10 @@ impl Editor {
         let thread_stop = Arc::clone(&stop);
         let scope = ResourceLocation::local(self.cwd.clone());
         let queue = Arc::clone(&self.notify.queue);
-        let wake = self.app_tx.clone();
+        let wake = self.lane.clone();
         let notify = move || {
             if let Some(wake) = &wake {
-                strop_core::shutdown::send_or_shutdown(wake, Completion::Notify);
+                wake.post(Completion::Notify);
             }
         };
         let start = move || {

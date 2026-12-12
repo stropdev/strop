@@ -312,7 +312,7 @@ fn preview_failure_is_visible_and_retryable_after_reopen() {
 fn close_with_a_full_semantic_lane_still_publishes_terminal() {
     let (tx, rx) = crate::editor::events::channel();
     let mut e = editor();
-    e.connect_events(tx.clone());
+    e.connect_events(crate::editor::events::TestLane::arc(tx.clone()));
     e.open_picker(strop_picker::Listing::Files);
     // Fill the semantic lane. The source worker may already have queued
     // events of its own, so fill until a send is refused rather than to an

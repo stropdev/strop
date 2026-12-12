@@ -228,7 +228,7 @@ fn grep_respawns_reach_the_production_event_source() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.cwd = dir.path().to_path_buf();
     let (tx, rx) = crate::editor::events::channel();
-    e.connect_events(tx);
+    e.connect_events(crate::editor::events::TestLane::arc(tx));
     e.open_picker(strop_picker::Listing::Search);
     // type the query: respawns flow through the forwarded channel
     for c in "needle".chars() {

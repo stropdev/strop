@@ -206,7 +206,7 @@ pub struct Editor {
     pub(crate) view_rows: usize,
     /// The app event channel (0018): set by connect_events; late LSP
     /// attaches forward through it.
-    pub(crate) app_tx: Option<events::EventSender>,
+    pub(crate) lane: Option<std::sync::Arc<dyn crate::editor::events::Lane>>,
     pub(crate) lsp_state: lsp::state::LspState,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
@@ -393,7 +393,7 @@ impl Editor {
             feedback: feedback::FeedbackStore::default(),
             should_quit: false,
             view_rows: 24,
-            app_tx: None,
+            lane: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
             picker: None,
             retained_search: None,

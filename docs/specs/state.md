@@ -25,6 +25,14 @@ pub(crate) struct Ctx<'a> {                                // what a feature mod
 }
 ```
 
+## The event lane (amendment, #501 PR 6)
+
+`Editor.app_tx` (an `EventSender`) is now `Editor.lane: Option<Arc<dyn Lane>>`. The server implements `Lane` over its app lane (`strop_server::lane::AppLane`). `Calls` stays reserved for the tape port, the next family to move.
+
+- **A wake is a post to the lane, not an `Effect`.** It has no ticket and no result to record, and a worker thread (the completion mailbox, fs-notify) must be able to post without the reducer. The reducer's own wake (`ResumeInput`) is a post too. `Lane` carries `post`, `post_blocking` and `take_refusals`.
+- **`Ctx` lands with its first group.** `Documents`, `Panes`, `Tickets` and `Status` do not exist as types yet, and an unused `Ctx` would be dead code. The struct above is the target shape; it is added by the first pull request that moves a group onto it.
+- **`Lane` lives in `editor::events`.** A top-level module for it joined the module cycle (ratchet 39 to 40), so it sits beside the channel it wraps.
+
 ## Rules
 
 **One owner.** A field with two kinds of content is split: the table names the part that leaves.
