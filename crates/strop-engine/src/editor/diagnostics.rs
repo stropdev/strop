@@ -107,7 +107,7 @@ impl Editor {
 
     /// The worst diagnostic's (severity, message) on a 1-based line —
     /// the cursor line's end-of-line note (0009 UX).
-    pub fn diag_message_at(
+    pub(crate) fn diag_message_at(
         &self,
         idx: strop_core::id::DocumentId,
         line_1based: usize,
@@ -122,7 +122,7 @@ impl Editor {
     /// Worst diagnostic severity for a 1-based line of buffer `idx`, if
     /// any (0001 pillar 4: merges with the git gutter). Per-buffer, so
     /// panes show their own diagnostics.
-    pub fn diag_severity_at(
+    pub(crate) fn diag_severity_at(
         &self,
         idx: strop_core::id::DocumentId,
         line_1based: usize,

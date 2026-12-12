@@ -11,7 +11,7 @@ use super::completion::acceptance::SnippetStop;
 
 /// The renderer's view of the active tabstop: primary range plus linked
 /// stops and mirrored targets.
-pub struct SnippetRanges(pub Option<(usize, usize)>, pub Vec<(usize, usize)>);
+pub(crate) struct SnippetRanges(pub Option<(usize, usize)>, pub Vec<(usize, usize)>);
 use super::Editor;
 
 /// The live tabstop session: every stop of the snippet, the unique
@@ -96,7 +96,7 @@ impl Editor {
 
     /// The active placeholder ranges for the renderer (active index only):
     /// `(primary, extras)` in byte offsets.
-    pub fn snippet_selection_ranges(&self) -> SnippetRanges {
+    pub(crate) fn snippet_selection_ranges(&self) -> SnippetRanges {
         let Some(session) = &self.snippet else {
             return SnippetRanges(None, Vec::new());
         };

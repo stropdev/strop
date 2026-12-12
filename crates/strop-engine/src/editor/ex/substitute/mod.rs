@@ -106,7 +106,7 @@ pub struct SubstitutionPreview<'a> {
     pub(crate) below: usize,
 }
 impl<'a> SubstitutionPreview<'a> {
-    pub fn ranges(&self) -> impl Iterator<Item = Range> + '_ {
+    pub(crate) fn ranges(&self) -> impl Iterator<Item = Range> + '_ {
         self.plan.edits.iter().map(|edit| edit.range)
     }
     /// `line` as it will read, when a replacement starts on it.
@@ -119,10 +119,10 @@ impl<'a> SubstitutionPreview<'a> {
         self.plan.lines.get(at)
     }
     /// Every changed line, sorted by line.
-    pub fn lines(&self) -> &'a [PreviewLine] {
+    pub(crate) fn lines(&self) -> &'a [PreviewLine] {
         &self.plan.lines
     }
-    pub fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.plan.edits.len()
     }
     pub fn changed_line_count(&self) -> usize {
@@ -137,7 +137,7 @@ impl<'a> SubstitutionPreview<'a> {
         self.plan.scope
     }
     /// `4 changes · 1 below`: what the command line's right side says.
-    pub fn summary(&self) -> String {
+    pub(crate) fn summary(&self) -> String {
         let count = self.count();
         let mut summary = format!("{count} change{}", if count == 1 { "" } else { "s" });
         if self.above > 0 {
@@ -339,7 +339,7 @@ pub(crate) fn ex_substitute(editor: &mut Editor, call: &super::ExCall<'_>) -> su
     remember_substitute(editor, &spec);
     // Vim: the substitute pattern is the search pattern from here on.
     if let Ok(query) = CompiledQuery::compile(&spec.pattern, false) {
-        editor.last_search = Some(crate::editor::LastSearch {
+        editor.repeat.last_search = Some(crate::editor::LastSearch {
             query,
             backward: false,
         });

@@ -59,7 +59,7 @@ impl Document {
     /// file's URI, a terminal's or a scratch's name. Borrowed where the
     /// document already holds the text, so a frame naming it allocates
     /// nothing.
-    pub fn label(&self, cwd: &std::path::Path) -> std::borrow::Cow<'_, str> {
+    pub(crate) fn label(&self, cwd: &std::path::Path) -> std::borrow::Cow<'_, str> {
         use std::borrow::Cow;
         if let DocumentSource::Terminal(terminal) = &self.source {
             // `term://{cwd}//{N}:{program}` — the buffer carries its own
@@ -118,11 +118,12 @@ impl Document {
     }
 
     /// The buffer, by value.
-    pub fn into_buffer(self) -> Buffer {
+    pub(crate) fn into_buffer(self) -> Buffer {
         self.buf
     }
 
-    pub fn new(buf: Buffer) -> Self {
+    pub fn new(mut buf: Buffer) -> Self {
+        buf.set_trace_sink(strop_trace_io::global_events());
         let detection = Some(detect_indent(buf.text()));
         let shebang = strop_syntax::languages::shebang_in(buf.text());
         Self {
@@ -139,7 +140,8 @@ impl Document {
     }
 
     /// A scratch document (no file).
-    pub fn scratch(buf: Buffer) -> Self {
+    pub(crate) fn scratch(mut buf: Buffer) -> Self {
+        buf.set_trace_sink(strop_trace_io::global_events());
         let detection = Some(detect_indent(buf.text()));
         let shebang = strop_syntax::languages::shebang_in(buf.text());
         Self {
@@ -158,6 +160,7 @@ impl Document {
     /// A git-memory surface: job-owned content, readonly derived from
     /// the source — not set by hand (0021 §4).
     pub fn surface(mut buf: Buffer, surface: Surface, context: strop_git::GitContext) -> Self {
+        buf.set_trace_sink(strop_trace_io::global_events());
         buf.set_readonly(strop_core::ReadonlyReason::GitSurface);
         Self {
             buf,
@@ -179,7 +182,8 @@ impl Document {
     /// readonly derived from the source. Temporary surfaces opened
     /// through [`Editor::open_temporary_output`] also carry the return
     /// point `:q` restores (0051 §7 R07).
-    pub fn output(mut buf: Buffer) -> Self {
+    pub(crate) fn output(mut buf: Buffer) -> Self {
+        buf.set_trace_sink(strop_trace_io::global_events());
         buf.set_readonly(strop_core::ReadonlyReason::Output);
         Self {
             buf,
@@ -286,7 +290,7 @@ impl Document {
     }
 
     /// The surface payload, when this document is one.
-    pub fn surface_payload(&self) -> Option<&Surface> {
+    pub(crate) fn surface_payload(&self) -> Option<&Surface> {
         match &self.source {
             DocumentSource::Surface(s) => Some(&s.content),
             _ => None,
@@ -350,7 +354,7 @@ impl Editor {
         }
     }
 
-    pub(crate) fn mark_modified(&mut self) {
+    pub fn mark_modified(&mut self) {
         if let Some(buf) = self.current_buffer_flags() {
             buf.mark_modified();
         }
@@ -621,69 +625,75 @@ impl Editor {
 pub struct BufferMeta<'a>(&'a mut Buffer);
 
 impl BufferMeta<'_> {
-    pub fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
+    pub(crate) fn set_readonly(&mut self, reason: strop_core::ReadonlyReason) {
         self.0.set_readonly(reason);
     }
-    pub fn clear_readonly(&mut self) {
+    pub(crate) fn clear_readonly(&mut self) {
         self.0.clear_readonly();
     }
-    pub fn set_readonly_flag(&mut self, readonly: bool) {
+    pub(crate) fn set_readonly_flag(&mut self, readonly: bool) {
         self.0.readonly = readonly;
     }
-    pub fn mark_clean(&mut self) {
+    pub(crate) fn mark_clean(&mut self) {
         self.0.mark_clean();
     }
-    pub fn mark_dirty(&mut self) {
+    pub(crate) fn mark_dirty(&mut self) {
         self.0.mark_dirty();
     }
     pub fn mark_modified(&mut self) {
         self.0.mark_modified();
     }
-    pub fn set_name(&mut self, name: Option<String>) {
+    pub(crate) fn set_name(&mut self, name: Option<String>) {
         self.0.name = name;
     }
-    pub fn path_mut(&mut self) -> &mut Option<std::path::PathBuf> {
+    pub(crate) fn path_mut(&mut self) -> &mut Option<std::path::PathBuf> {
         &mut self.0.path
     }
-    pub fn install_line_layouts(
+    pub(crate) fn install_line_layouts(
         &mut self,
         revision: strop_core::id::BufferRevision,
         layouts: &[strop_core::layout::PreparedLineLayout],
     ) -> bool {
         self.0.install_line_layouts(revision, layouts)
     }
-    pub fn relocate_file_binding(
+    pub(crate) fn relocate_file_binding(
         &mut self,
         canonical: std::path::PathBuf,
         stamp: Option<strop_core::DiskStamp>,
     ) {
         self.0.relocate_file_binding(canonical, stamp);
     }
-    pub fn settle_group(&mut self) {
+    pub(crate) fn settle_group(&mut self) {
         self.0.settle_group();
     }
-    pub fn detach_file_binding(&mut self) {
+    pub(crate) fn detach_file_binding(&mut self) {
         self.0.detach_file_binding();
     }
     pub fn adopt_file_binding(&mut self, observed: &Buffer) {
         self.0.adopt_file_binding(observed);
     }
-    pub fn accept_save(&mut self, receipt: strop_core::SaveReceipt) -> bool {
+    pub(crate) fn accept_save(&mut self, receipt: strop_core::SaveReceipt) -> bool {
         self.0.accept_save(receipt)
     }
-    pub fn acknowledge_saved_revision(&mut self, revision: strop_core::id::BufferRevision) -> bool {
+    pub(crate) fn acknowledge_saved_revision(
+        &mut self,
+        revision: strop_core::id::BufferRevision,
+    ) -> bool {
         self.0.acknowledge_saved_revision(revision)
     }
-    pub fn forget_history(&mut self) {
+    pub(crate) fn forget_history(&mut self) {
         self.0.forget_history();
     }
     pub fn open_step(&mut self) -> strop_core::history::Step {
         self.0.open_step()
     }
-    pub fn close_step(&mut self, step: strop_core::history::Step) -> strop_core::history::Closed {
+    pub(crate) fn close_step(
+        &mut self,
+        step: strop_core::history::Step,
+    ) -> strop_core::history::Closed {
         self.0.close_step(step)
     }
-    pub fn keep_selections(
+    pub(crate) fn keep_selections(
         &mut self,
         depth: usize,
         before: strop_core::selection::SelectionSet,

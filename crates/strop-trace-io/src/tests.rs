@@ -2,8 +2,7 @@ use std::io;
 
 use super::*;
 
-/// `start` is process-global; tests that open a session serialize on this.
-static SESSION: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+use crate::TRACE_TURN as SESSION;
 
 #[path = "bounds_tests.rs"]
 mod bounds;
@@ -115,6 +114,8 @@ fn in_budget_burst_is_complete_when_the_writer_runs_after_producers() {
         admission: Mutex::new(Admission::new(sender, limits)),
         failure: Arc::clone(&failure),
         started: Instant::now(),
+        clock: Clock::Wall,
+        stamps: AtomicU64::new(0),
         max_record: limits.record_bytes,
         path: None,
     };
@@ -159,6 +160,8 @@ fn delayed_writer_still_reports_the_real_capture_byte_limit() {
         admission: Mutex::new(Admission::new(sender, limits)),
         failure: Arc::clone(&failure),
         started: Instant::now(),
+        clock: Clock::Wall,
+        stamps: AtomicU64::new(0),
         max_record: limits.record_bytes,
         path: None,
     };
@@ -428,7 +431,9 @@ fn replay_nodes_require_complete_full_content_capture() {
     // Metadata capture: forensic nodes were never recorded.
     let meta = directory.path().join("meta.jsonl");
     let session = start(&meta, TraceOptions::default()).unwrap();
-    replay::Tape::live().finish().unwrap();
+    replay::Tape::with_sink(crate::global_sink())
+        .finish()
+        .unwrap();
     session.finish().unwrap();
     let error =
         export::replay_nodes(io::BufReader::new(std::fs::File::open(&meta).unwrap())).unwrap_err();
@@ -448,7 +453,7 @@ fn replay_nodes_require_complete_full_content_capture() {
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let mut tick = replay::Tick::default();
     tick.monotonic_ms += 1;
@@ -505,7 +510,7 @@ fn oversize_forensic_value_chunks_and_replays_completely() {
         EventKind::SessionStart,
         &serde_json::json!({"full_content":true}),
     );
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"documents":1})).unwrap();
     let huge = "xyzzy".repeat(100_000); // 500_000 bytes, well over the record cap
     tape.check(&serde_json::json!({"completion": huge}))
@@ -701,7 +706,7 @@ fn tape_divergences_are_sticky_and_never_reach_native() {
 fn live_tape_without_capture_runs_native_and_records_nothing() {
     let _session = SESSION.lock();
     assert!(!capture_content());
-    let tape = replay::Tape::live();
+    let tape = replay::Tape::with_sink(crate::global_sink());
     tape.seed(&serde_json::json!({"n":1})).unwrap();
     assert!(tape
         .request("shell.display", &serde_json::json!({"ticket":1}))
@@ -990,7 +995,7 @@ mod tape_divergence {
             },
         )
         .unwrap();
-        let tape = Tape::live();
+        let tape = Tape::with_sink(crate::global_sink());
         tape.omit_content("scope").unwrap();
         tape.omit_content("scope").unwrap();
         assert!(tape.content_omitted());
@@ -1001,4 +1006,88 @@ mod tape_divergence {
         let replayed = Tape::replay(Vec::new());
         assert!(replayed.omit_content("scope").is_err());
     }
+}
+
+/// Record three events and one render duration under `clock`, return the file text and the
+/// host ticks the sink reported.
+fn recorded_under(clock: Clock) -> (String, Vec<strop_trace::replay::Tick>) {
+    let _turn = SESSION.lock();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("clock.jsonl");
+    let session = start(
+        &path,
+        TraceOptions {
+            clock,
+            ..TraceOptions::default()
+        },
+    )
+    .unwrap();
+    let sink = global_sink();
+    let mut ticks = vec![sink.host_tick()];
+    advance_logical_clock(40);
+    ticks.push(sink.host_tick());
+    ticks.push(sink.host_tick());
+    for n in 0..3 {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        record(EventKind::Input, &serde_json::json!({ "n": n }));
+    }
+    let duration = elapsed_micros(Instant::now() - std::time::Duration::from_millis(5));
+    record(
+        EventKind::Render,
+        &serde_json::json!({ "duration_us": duration }),
+    );
+    drop(session);
+    (std::fs::read_to_string(path).unwrap(), ticks)
+}
+
+#[test]
+fn a_logical_clock_records_the_same_file_twice() {
+    let (first, first_ticks) = recorded_under(Clock::Logical);
+    let (second, second_ticks) = recorded_under(Clock::Logical);
+    assert_eq!(first, second, "no wall time in a logical recording");
+    assert_eq!(first_ticks, second_ticks);
+    let stamps: Vec<u64> = first
+        .lines()
+        .map(|line| {
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
+            row["elapsed_us"].as_u64().unwrap()
+        })
+        .collect();
+    assert_eq!(
+        stamps,
+        [0, 1, 2, 3, 3],
+        "one stamp per record, the end marker last"
+    );
+    assert!(first.contains("\"duration_us\":0"));
+}
+
+#[test]
+fn the_logical_host_clock_counts_samples_and_a_wait_moves_it() {
+    let (_, ticks) = recorded_under(Clock::Logical);
+    let ms: Vec<u64> = ticks.iter().map(|tick| tick.monotonic_ms).collect();
+    // one per sample; the 40 ms wait between the first and second sample shows
+    assert_eq!(ms, [1, 42, 43]);
+    assert!(ticks
+        .iter()
+        .all(|tick| tick.unix_seconds == strop_trace::LOGICAL_UNIX_SECONDS));
+}
+
+#[test]
+fn the_wall_clock_stays_the_wall_clock() {
+    let (text, ticks) = recorded_under(Clock::Wall);
+    // a wait moves nothing here, and the real clocks answer
+    assert!(ticks
+        .iter()
+        .all(|tick| tick.unix_seconds != strop_trace::LOGICAL_UNIX_SECONDS));
+    let last: u64 = text
+        .lines()
+        .nth(3)
+        .map(|line| {
+            serde_json::from_str::<serde_json::Value>(line).unwrap()["elapsed_us"]
+                .as_u64()
+                .unwrap()
+        })
+        .unwrap();
+    assert!(last >= 4_000, "three 2 ms sleeps passed: {last}");
+    assert!(!text.contains("\"duration_us\":0"));
 }

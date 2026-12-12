@@ -451,7 +451,7 @@ impl Editor {
             self.retire_text_review_for_filesystem();
         }
     }
-    pub fn review_row(&self, document: DocumentId, row: usize) -> Option<ReviewRow> {
+    pub(crate) fn review_row(&self, document: DocumentId, row: usize) -> Option<ReviewRow> {
         self.review.rows.get(&document)?.get(row).copied()
     }
 }

@@ -96,7 +96,7 @@ impl Buffer {
     }
 
     /// SHA-256 over the buffer text, streamed chunk-wise without a copy.
-    pub fn text_digest(&self) -> String {
+    pub(crate) fn text_digest(&self) -> String {
         use sha2::{Digest, Sha256};
         use std::fmt::Write as _;
         let mut hasher = Sha256::new();

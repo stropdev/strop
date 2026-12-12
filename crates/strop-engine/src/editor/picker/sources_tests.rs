@@ -357,14 +357,14 @@ mod rank_tickets {
             false,
         ));
         assert!(!editor.picker_ranking.retiring.is_empty());
-        let retiring = *editor.picker_ranking.retiring.iter().next().unwrap();
+        let retiring = *editor.picker_ranking.retiring.values().next().unwrap();
         assert!(
-            editor.scheduler.table.is_open(retiring.0),
+            editor.scheduler.table.is_open(retiring),
             "the retirement is a ticket until the stop"
         );
         settle(&mut editor);
         assert!(editor.picker_ranking.retiring.is_empty());
-        assert!(!editor.scheduler.table.is_open(retiring.0));
+        assert!(!editor.scheduler.table.is_open(retiring));
     }
 
     /// Launch one ranking pass the way the editor does.

@@ -1,0 +1,27 @@
+[package]
+name = "strop-trace-io"
+description = "The diagnostic trace recorder for strop: the global capture, its writer thread and the file"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Hermetic fixture recorder for the editor's replay regressions; never
+# enabled in production builds.
+test-support = ["strop-trace/test-support"]
+
+[dependencies]
+strop-trace = { path = "../strop-trace" }
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+[package.metadata.tauten]
+tier = "edge"
+layer = "io"

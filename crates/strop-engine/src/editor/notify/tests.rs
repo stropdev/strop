@@ -270,8 +270,9 @@ fn close_retires_the_subscription() {
 
 #[test]
 fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
+    let _turn = strop_trace_io::TRACE_TURN.lock();
     let directory = tempfile::tempdir().unwrap();
-    let trace = strop_trace::start(
+    let trace = strop_trace_io::start(
         &directory.path().join("capture.jsonl"),
         strop_trace::TraceOptions::default(),
     )
@@ -304,6 +305,51 @@ fn trace_owned_hints_do_not_wake_the_editor_but_other_files_still_do() {
         [Record::Hints { hints, .. }] if hints.len() == 1 && hints[0].path == b"user.txt"
     ));
     trace.finish().unwrap();
+}
+
+/// The capture's own file is known to the queue by the time the settlement can be seen, so
+/// no hint for it can be queued ahead of the filter (#863).
+#[test]
+fn the_owned_trace_is_known_before_the_settlement_is_visible() {
+    let _turn = strop_trace_io::TRACE_TURN.lock();
+    let directory = tempfile::tempdir().unwrap();
+    let trace = strop_trace_io::start(
+        &directory.path().join("capture.jsonl"),
+        strop_trace::TraceOptions::default(),
+    )
+    .unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());
+    editor.start_notifications();
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        assert!(Instant::now() < deadline, "the subscribe job settles");
+        let (records, _) = editor.notify.queue.drain();
+        if records
+            .iter()
+            .any(|record| matches!(record, super::queue::Record::Settled(_)))
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let (_, owned) = editor
+        .notify
+        .queue
+        .owned_trace()
+        .expect("the owned trace is set");
+    assert_eq!(owned, b"capture.jsonl".to_vec());
+    drop(trace);
+}
+
+#[test]
+fn a_disabled_watch_never_starts() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_path_buf());
+    editor.disable_notifications();
+    editor.start_notifications();
+    assert!(!editor.notify.subscribing());
+    assert!(editor.notify.subscription.is_none());
+    assert!(!editor.notify.push_coverage());
 }
 
 #[test]

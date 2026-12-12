@@ -35,7 +35,7 @@ use strop_core::{
 
 /// A ticket's identity: issued from reducer state, never reused (today's
 /// [`WorkerId`]).
-pub type TicketId = WorkerId;
+pub(crate) type TicketId = WorkerId;
 
 /// What must still hold when a ticket's result arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -102,7 +102,7 @@ pub enum FsJob {
 
 impl Job {
     /// The operation name on the tape.
-    pub fn operation(&self) -> &'static str {
+    pub(crate) fn operation(&self) -> &'static str {
         match self {
             Self::Fs(FsJob::PreviewRead { .. }) => "fs.preview",
             Self::Search(search) => search.operation(),
@@ -112,7 +112,7 @@ impl Job {
     }
 
     /// The request the tape records for this job under `ticket`.
-    pub fn request(&self, ticket: &Ticket) -> serde_json::Value {
+    pub(crate) fn request(&self, ticket: &Ticket) -> serde_json::Value {
         match self {
             Self::Fs(_) => serde_json::json!({"ticket": ticket, "job": self}),
             Self::Search(search) => search.request(ticket.id),
@@ -129,7 +129,7 @@ pub enum Reply {
 }
 
 impl Reply {
-    pub fn preview(outcome: Outcome<crate::editor::PreparedPreview>) -> Outcome<Reply> {
+    pub(crate) fn preview(outcome: Outcome<crate::editor::PreparedPreview>) -> Outcome<Reply> {
         match outcome {
             Outcome::Success(prepared) => Outcome::Success(Self::Preview(prepared)),
             Outcome::Failed { failure, .. } => Outcome::Failed {
@@ -144,7 +144,7 @@ impl Reply {
 /// What the scheduler's one channel carries: a job's one outcome, or a
 /// stream's message. The table ends a ticket with the outcome, or with the
 /// stream's `Finished` (never on a chunk).
-pub enum Delivery<X = ()> {
+pub(crate) enum Delivery<X = ()> {
     Ended(Ended),
     Stream(PickerEvent),
     /// A picker's ranking actor.
@@ -155,7 +155,7 @@ pub enum Delivery<X = ()> {
 }
 
 /// A worker's way onto the scheduler's channel for the engine's own events.
-pub struct EngineSender<X>(pub(super) std::sync::mpsc::Sender<Delivery<X>>);
+pub(crate) struct EngineSender<X>(pub(super) std::sync::mpsc::Sender<Delivery<X>>);
 
 impl<X> Clone for EngineSender<X> {
     fn clone(&self) -> Self {
@@ -179,7 +179,7 @@ pub struct Ended {
 
 /// Where a job runs: the one place that turns a job into its outcome. Tests
 /// install their own.
-pub trait Port: Send + Sync {
+pub(crate) trait Port: Send + Sync {
     fn run(&self, job: Job, token: &CancelToken) -> Outcome<Reply>;
 
     /// Start a streaming job: its messages go to `sink`, its last message is

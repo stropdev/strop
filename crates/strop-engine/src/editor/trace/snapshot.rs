@@ -2,7 +2,7 @@
 use crate::editor::Editor;
 use serde_json::json;
 use strop_core::id::DocumentId;
-use strop_trace::{capture_content, enabled, record, EventKind};
+use strop_trace_io::{capture_content, enabled, record, EventKind};
 
 pub(super) fn document_id(id: DocumentId) -> serde_json::Value {
     json!(id)
@@ -85,7 +85,7 @@ impl Editor {
             EventKind::State,
             &json!({
                 "mode":self.mode.chip(),"pending":pending_state(self),"walker":self.walker.display(),
-                "last_search":self.last_search.as_ref().map(|search|json!({
+                "last_search":self.repeat.last_search.as_ref().map(|search|json!({
                     "pattern":capture_content().then(||search.query.source()),"backward":search.backward,
                     "whole_word":search.query.whole_word()})),
                 "cursor":cursor,"documents":documents,"panes":self.panes,"layout":self.tabs.layout,"active_pane":self.active_pane,"tabs":self.tabs,

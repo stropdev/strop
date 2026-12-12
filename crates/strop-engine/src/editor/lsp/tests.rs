@@ -286,7 +286,6 @@ fn server_message_reaches_the_modeline_from_its_owner() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::ServerMessage {
@@ -315,7 +314,6 @@ fn a_dropped_notification_is_said_for_its_owner_only() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::NotificationDropped {
@@ -695,7 +693,6 @@ fn owned_server(e: &mut Editor, id: u64) -> ServerId {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     server
@@ -742,6 +739,91 @@ fn a_server_crash_ends_every_ticket_it_still_owed_a_reply_for() {
     assert!(e.scheduler.table.is_open(elsewhere));
 }
 
+/// The crash arrives the way a client's own sink delivers it: through the
+/// scheduler's channel and the event lane, not by a direct call.
+#[test]
+fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
+    use strop_lsp_io::EventSink;
+    let mut e = editor("a\n");
+    let (lane, events) = crate::editor::events::channel();
+    e.connect_events(lane);
+    let context = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf16);
+    let server = context.stamp.server;
+    owned_server(&mut e, 7);
+    let id = e
+        .lsp_track_request(
+            state::ReplyKey::Stamp(server, RequestId::new(1)),
+            Some(context.stamp.document),
+        )
+        .unwrap();
+    let sink = super::events::ServerEvents::held();
+    sink.release(e.scheduler.engine_sender());
+    assert!(sink.post(LspEvent::Failed {
+        server,
+        name: "pyright".into(),
+        hint: "crashed".into(),
+    }));
+    let event = loop {
+        let event = events
+            .recv_timeout(crate::editor::test_support::PATIENCE)
+            .expect("the crash reaches the event lane");
+        if matches!(
+            &event,
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Lsp(_))
+        ) {
+            break event;
+        }
+    };
+    assert!(e.scheduler.table.is_open(id), "nothing ended it yet");
+    e.handle_app_event(event);
+    assert!(
+        !e.scheduler.table.is_open(id),
+        "the crash drained the ticket through the scheduler's channel"
+    );
+}
+
+/// A client's shutdown and join is a ticket of its own: open until the
+/// worker has joined it, ended once by the recorded outcome.
+#[test]
+fn a_retired_client_holds_a_ticket_until_it_is_joined() {
+    use strop_lsp::registry::ServerSpec;
+    let mut e = editor("a\n");
+    let root = e.cwd.clone();
+    let spec = ServerSpec {
+        name: "rust-analyzer",
+        command: "strop-test-no-such-lsp-server",
+        args: &[],
+        install_hint: None,
+        init_options: None,
+        project_executable: false,
+    };
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let client = strop_lsp_io::Client::spawn(
+        &spec,
+        strop_lsp::Workspace::Local { root: root.clone() },
+        tx,
+        spec.local_command(&root),
+    )
+    .expect("the client fixture starts");
+    let server = client.id();
+    assert!(!e.async_pending());
+    e.lsp_retire_client(server, client);
+    assert!(e.async_pending(), "the retirement is pending work");
+    let event = e
+        .recv_io(crate::editor::test_support::PATIENCE)
+        .expect("the join reports");
+    assert!(matches!(
+        event,
+        crate::editor::io::IoEvent::LspRetired { .. }
+    ));
+    assert!(
+        e.async_pending(),
+        "the ticket outlives the join until its event is handled"
+    );
+    e.handle_io(event);
+    assert!(!e.async_pending());
+}
+
 #[test]
 fn a_document_close_ends_the_tickets_asked_of_it() {
     let mut e = editor("a\n");
@@ -777,4 +859,20 @@ fn quiescence_is_false_while_a_reply_is_outstanding() {
     });
     assert!(!e.scheduler.table.is_open(id));
     assert!(!e.async_pending(), "the reply settled it");
+}
+
+#[test]
+fn shutdown_does_not_wait_for_a_reply_a_closed_server_will_never_send() {
+    let mut e = editor("a\n");
+    let server = owned_server(&mut e, 7);
+    let id = e
+        .lsp_track_request(state::ReplyKey::Workspace(server, 3), None)
+        .unwrap();
+    assert!(e.async_pending());
+    e.finish_background_work();
+    assert!(!e.scheduler.table.is_open(id));
+    assert!(
+        !e.async_pending(),
+        "an outstanding language-server reply held shutdown open"
+    );
 }

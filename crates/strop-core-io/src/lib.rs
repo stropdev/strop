@@ -4,4 +4,5 @@
 
 mod effect;
 pub mod process;
+pub mod shutdown;
 pub mod worker;

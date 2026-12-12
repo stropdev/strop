@@ -11,7 +11,7 @@ use std::hash::{Hash, Hasher};
 use std::io;
 use std::time::Instant;
 use strop_bridge::Run;
-use strop_trace::{enabled, record, EventKind};
+use strop_trace_io::{enabled, record, EventKind};
 
 /// Paint one frame onto `terminal` with `draw` and hand back the cells and
 /// whatever `draw` returned. An error of the frame step is an error of
@@ -221,7 +221,7 @@ pub(crate) fn observe_frame_facts(
         record(
             EventKind::Render,
             &json!({
-                "duration_us":started.elapsed().as_micros(),"columns":area.width,"rows":area.height,
+                "duration_us":strop_trace_io::elapsed_micros(started),"columns":area.width,"rows":area.height,
                 "cursor":cursor.map(|(column,row)|json!({"column":column,"row":row})),
                 "cell_hash":cell_hash,"active_pane":editor.active_pane(),
             }),

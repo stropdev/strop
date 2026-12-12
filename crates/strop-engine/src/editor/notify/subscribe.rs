@@ -29,6 +29,8 @@ pub(crate) struct NotifyState {
     /// The live subscription's root with its symlinks resolved.
     pub(super) root: Option<std::path::PathBuf>,
     pub(super) subscribing: bool,
+    /// No watch is ever started (a headless script: the watcher reports on wall-clock time).
+    pub(super) disabled: bool,
     /// Set to stop the watcher thread (it owns the inotify instances).
     pub(super) stop: Arc<AtomicBool>,
     pub(super) reloads: HashMap<strop_core::worker::WorkerId, ReloadKey>,
@@ -45,6 +47,7 @@ impl Default for NotifyState {
             subscription: None,
             root: None,
             subscribing: false,
+            disabled: false,
             stop: Arc::new(AtomicBool::new(false)),
             reloads: HashMap::new(),
             reloading: HashMap::new(),
@@ -77,6 +80,11 @@ impl NotifyState {
     /// scope must not change under it (`:cd` waits).
     pub(crate) fn subscribing(&self) -> bool {
         self.subscribing
+    }
+
+    /// Never start a watch.
+    pub(crate) fn disable(&mut self) {
+        self.disabled = true;
     }
 
     /// Stop the watcher thread; its inotify instances close with it.
@@ -141,6 +149,7 @@ impl Editor {
     /// the registration walk runs on that thread.
     pub(crate) fn start_notifications(&mut self) {
         if self.finishing
+            || self.notify.disabled
             || self.notify.subscribing
             || self.notify.subscription.is_some()
             || self.tape.is_replay()
@@ -163,18 +172,24 @@ impl Editor {
             .spawn(move || {
                 let root =
                     std::fs::canonicalize(&scope.path).unwrap_or_else(|_| scope.path.clone());
-                let owned_trace = strop_trace::active_path().and_then(|path| {
+                let owned_trace = strop_trace_io::active_path().and_then(|path| {
                     path.strip_prefix(&root)
                         .ok()
                         .map(|relative| strop_workspace::addr::uri::path_bytes(relative).to_vec())
                 });
                 let mut manager = NotifyManager::new(NotifyConfig::default());
                 let settled = match manager.subscribe(&scope, true) {
-                    Ok(subscription) => Outcome::Success(SubscribedScope {
-                        subscription,
-                        root,
-                        owned_trace,
-                    }),
+                    Ok(subscription) => {
+                        // Before the first hint can be queued: this capture's own writes
+                        // start the moment the watch does, and a hint that slipped in
+                        // ahead of the settlement would put the trace file in the tape.
+                        queue.set_owned_trace(owned_trace.clone().map(|path| (subscription, path)));
+                        Outcome::Success(SubscribedScope {
+                            subscription,
+                            root,
+                            owned_trace,
+                        })
+                    }
                     Err(error) => Outcome::failed(FailureKind::Unavailable, error.to_string()),
                 };
                 let watching = matches!(settled, Outcome::Success(_));

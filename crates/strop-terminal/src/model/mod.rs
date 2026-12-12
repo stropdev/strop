@@ -12,7 +12,7 @@ pub const MAX_ROWS: u16 = 256;
 pub const MAX_INPUT_BYTES: usize = 1024 * 1024;
 pub const MAX_HISTORY_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_HISTORY_LINES: usize = 10_000;
-pub const MAX_PROJECTION_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_PROJECTION_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_GLYPH_CODEPOINTS: usize = 1024;
 pub const MAX_ROW_BYTES: usize = 64 * 1024;
 /// Disambiguation, event kinds, all keys and associated text. Alternate physical

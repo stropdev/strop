@@ -135,3 +135,13 @@ pub(crate) fn nonce() -> Result<String, FsFailure> {
     }
     Ok(text)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_native_namespace_describes_itself() {
+        assert_eq!(NamespaceView::Native.describe(), "the native namespace");
+    }
+}

@@ -2,8 +2,8 @@
 //! the initialize handshake. The server process itself is the caller's
 //! `Command`, run to settlement by [`super::process`].
 
+use super::Events;
 use std::ops::ControlFlow;
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
 use async_lsp::lsp_types::notification::{LogMessage, PublishDiagnostics, ShowMessage};
@@ -20,7 +20,7 @@ use strop_lsp::target::Workspace;
 use strop_lsp::ServerCaps;
 
 pub(crate) struct ClientState {
-    tx: Sender<LspEvent>,
+    tx: Events,
     id: ServerId,
     caps: ServerCaps,
     sync: Arc<parking_lot::Mutex<sync::SyncState>>,
@@ -59,7 +59,7 @@ impl std::error::Error for SpawnError {}
 /// tolerant catch-all. A free function (not a closure inline in
 /// `spawn`) so tests drive the exact handlers a spawned client uses.
 pub(crate) fn client_router(
-    tx: Sender<LspEvent>,
+    tx: Events,
     id: ServerId,
     caps: ServerCaps,
     sync: Arc<parking_lot::Mutex<sync::SyncState>>,
@@ -109,7 +109,7 @@ pub(crate) fn client_router(
     // every startup, and async-lsp's default catch-all breaks the
     // mainloop on any notification the client did not register.
     router.notification::<ShowMessage>(move |st, params| {
-        strop_trace::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":"window/showMessage",
                 "message":strop_trace::preview(&params.message)})
         });
@@ -124,7 +124,7 @@ pub(crate) fn client_router(
         ControlFlow::Continue(())
     });
     router.notification::<LogMessage>(move |st, params| {
-        strop_trace::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":"window/logMessage",
                 "message":strop_trace::preview(&params.message)})
         });
@@ -154,7 +154,7 @@ pub(crate) fn client_router(
     // The spec permits notifications a client does not handle; the
     // correct response is to ignore them. Trace and continue.
     router.unhandled_notification(|st, notif| {
-        strop_trace::record_with(strop_trace::EventKind::LspMessage, || {
+        strop_trace_io::record_with(strop_trace::EventKind::LspMessage, || {
             serde_json::json!({"service":"lsp","server":st.id,"method":notif.method,"ignored":true})
         });
         ControlFlow::Continue(())
@@ -173,7 +173,7 @@ impl Client {
     pub fn spawn(
         spec: &registry::ServerSpec<'_>,
         workspace: Workspace,
-        tx: Sender<LspEvent>,
+        tx: impl Into<Events>,
         command: std::process::Command,
     ) -> Result<Self, SpawnError> {
         Self::spawn_checked(spec, workspace, tx, command, || Ok(()))
@@ -185,10 +185,11 @@ impl Client {
     pub fn spawn_checked(
         spec: &registry::ServerSpec<'_>,
         workspace: Workspace,
-        tx: Sender<LspEvent>,
+        tx: impl Into<Events>,
         command: std::process::Command,
         check: impl FnOnce() -> std::io::Result<()> + Send + 'static,
     ) -> Result<Self, SpawnError> {
+        let tx = tx.into();
         let root_uri = workspace.uri(workspace.root()).ok_or(SpawnError::RootUri)?;
         let label_workspace = workspace.label();
         // The thread is 'static: it gets owned copies, never borrows

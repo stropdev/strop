@@ -84,22 +84,17 @@ impl Editor {
         Ok(())
     }
 
-    /// The next io event, others' deliveries parked (local-channel fixture).
+    /// The next terminal wake or ticket outcome, others' deliveries parked
+    /// (local-channel fixture).
     #[cfg(test)]
-    /// The next terminal wake, others' deliveries parked (local-channel fixture).
     pub(crate) fn recv_terminal(
         &mut self,
         timeout: std::time::Duration,
-    ) -> Option<strop_terminal::model::SessionId> {
-        let delivery = self.scheduler.recv_matching(timeout, is_terminal)?;
-        match delivery {
-            crate::effect::Delivery::Engine(super::events::EngineEvent::Terminal(session)) => {
-                Some(session)
-            }
-            _ => None,
-        }
+    ) -> Option<super::events::Delivery> {
+        self.scheduler.recv_matching(timeout, is_terminal)
     }
 
+    /// The next io event, others' deliveries parked (local-channel fixture).
     pub(crate) fn recv_io(&mut self, timeout: std::time::Duration) -> Option<super::io::IoEvent> {
         let delivery = self.scheduler.recv_matching(timeout, is_io)?;
         if let crate::effect::Delivery::Engine(super::events::EngineEvent::Io(event)) = delivery {
@@ -275,13 +270,6 @@ impl Editor {
     }
 
     pub fn drain_lsp(&mut self) {
-        let mut events = Vec::new();
-        for server in &self.lsp_servers {
-            events.extend(server.rx.try_iter());
-        }
-        for event in events {
-            self.handle_lsp_event(event);
-        }
         while let Some(delivery) = self
             .scheduler
             .recv_matching(std::time::Duration::ZERO, is_lsp_attach)

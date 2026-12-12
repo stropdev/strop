@@ -76,7 +76,6 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
             root: PathBuf::from("/workspace"),
             target: strop_workspace::Filesystem::Local,
             client: None,
-            rx: std::sync::mpsc::channel().1,
             ready: true,
         });
         for document in [origin, library] {
@@ -133,7 +132,6 @@ fn a_crashed_server_restarts_within_its_budget_and_says_so() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: false,
     });
     let _ = origin;

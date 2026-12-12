@@ -39,10 +39,12 @@ pub struct Scheduler<X = ()> {
     parked: std::collections::VecDeque<Delivery<X>>,
     rx: Option<Receiver<Delivery<X>>>,
     watchdog: Watchdog,
+    /// The delivery pump's cancel handle, kept for the scheduler's life.
+    pump: Option<CancelHandle>,
 }
 
 impl<X: Send + 'static> Scheduler<X> {
-    pub fn new(port: Arc<dyn Port>) -> Self {
+    pub(crate) fn new(port: Arc<dyn Port>) -> Self {
         let (tx, rx) = channel();
         let ended = tx.clone();
         let emit: watchdog::Emit = Arc::new(move |event| {
@@ -59,13 +61,46 @@ impl<X: Send + 'static> Scheduler<X> {
             parked: Default::default(),
             rx: Some(rx),
             watchdog: Watchdog::default(),
+            pump: None,
         }
     }
 
-    /// The outcomes' receiver, taken once by whoever forwards them to the
-    /// event channel.
-    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Delivery<X>>> {
-        self.rx.take()
+    /// Connect the one channel to the event lane. The scheduler's own pump
+    /// thread moves every delivery to `sink`, which blocks while the lane is
+    /// full, so a flood of job results backpressures this thread and never
+    /// refuses a key. Once, and after it the fixtures' receive finds
+    /// nothing: the lane carries the deliveries.
+    pub(crate) fn connect(
+        &mut self,
+        sink: impl Fn(Delivery<X>) -> bool + Send + 'static,
+    ) -> Result<(), Failure> {
+        let Some(rx) = self.rx.take() else {
+            return Ok(());
+        };
+        // The envelope reports a thread that could not start as the work's own
+        // failed outcome, inline: it is read back right after the spawn.
+        let failed = Arc::new(parking_lot::Mutex::new(None::<Failure>));
+        let report = failed.clone();
+        let pump = strop_core_io::worker::spawn(
+            "strop-deliveries",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
+                }
+            },
+            move |_token| {
+                while let Ok(delivery) = rx.recv() {
+                    if !sink(delivery) {
+                        break;
+                    }
+                }
+                Outcome::Success(())
+            },
+        );
+        // The handle stays: dropping it would cancel the pump.
+        self.pump = Some(pump);
+        let started = failed.lock().take();
+        started.map_or(Ok(()), Err)
     }
 
     #[cfg(test)]
@@ -105,12 +140,12 @@ impl<X: Send + 'static> Scheduler<X> {
     }
 
     /// The engine families' way onto the channel.
-    pub fn engine_sender(&self) -> super::EngineSender<X> {
+    pub(crate) fn engine_sender(&self) -> super::EngineSender<X> {
         super::EngineSender(self.tx.clone())
     }
 
     /// Open a ticket: a number from the one counter and a table entry.
-    pub fn issue(&mut self, scope: Scope, class: Class) -> Result<Ticket, Failure> {
+    pub(crate) fn issue(&mut self, scope: Scope, class: Class) -> Result<Ticket, Failure> {
         self.table.issue(&mut self.ids, scope, class)
     }
 
@@ -133,7 +168,7 @@ impl<X: Send + 'static> Scheduler<X> {
     }
 
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
-    pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
+    pub(crate) fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
         match effect {
             Effect::Launch { ticket, job } => self.start(ticket, job, tape),
             Effect::Cancel { ticket, reason } => {
@@ -339,7 +374,7 @@ impl<X: Send + 'static> Scheduler<X> {
 
     /// The reducer cancels a ticket: the table remembers it, and the job is
     /// told. The ticket still ends with the job's outcome.
-    pub fn cancel(&mut self, id: TicketId, reason: CancelReason) {
+    pub(crate) fn cancel(&mut self, id: TicketId, reason: CancelReason) {
         self.table.cancel(id);
         if let Some(handle) = self.handles.remove(&id) {
             handle.cancel(reason);

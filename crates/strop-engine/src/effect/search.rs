@@ -57,17 +57,17 @@ pub enum SearchKind {
 pub struct Attachments(Arc<Mutex<Option<Inputs>>>);
 
 #[derive(Default)]
-pub struct Inputs {
+pub(crate) struct Inputs {
     pub snapshots: Vec<SourceSnapshot>,
     pub host: Option<SearchHost>,
 }
 
 impl Attachments {
-    pub fn new(snapshots: Vec<SourceSnapshot>, host: Option<SearchHost>) -> Self {
+    pub(crate) fn new(snapshots: Vec<SourceSnapshot>, host: Option<SearchHost>) -> Self {
         Self(Arc::new(Mutex::new(Some(Inputs { snapshots, host }))))
     }
 
-    pub fn take(&self) -> Option<Inputs> {
+    pub(crate) fn take(&self) -> Option<Inputs> {
         self.0.lock().take()
     }
 }
@@ -94,7 +94,7 @@ pub struct SearchJob {
 
 impl SearchJob {
     /// The operation name on the tape (unchanged from before the move).
-    pub fn operation(&self) -> &'static str {
+    pub(crate) fn operation(&self) -> &'static str {
         match self.kind {
             SearchKind::Files => "picker-files",
             SearchKind::WorkspaceSymbols => "picker-workspace-symbols",
@@ -104,7 +104,7 @@ impl SearchJob {
 
     /// The request the tape records: byte for byte what each launch site
     /// recorded before the search moved behind the scheduler.
-    pub fn request(&self, id: TicketId) -> serde_json::Value {
+    pub(crate) fn request(&self, id: TicketId) -> serde_json::Value {
         let ticket = Ticket {
             request: id,
             key: self.key.clone(),

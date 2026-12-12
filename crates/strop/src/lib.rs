@@ -12,7 +12,7 @@ use std::error::Error;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 use strop_core::Buffer;
-use strop_trace::{record_with, EventKind, TraceOptions};
+use strop_trace_io::{record_with, EventKind, TraceOptions};
 
 /// The whole program: argument parsing, the editor and its exit status.
 pub fn run() -> ExitCode {
@@ -43,10 +43,16 @@ fn launch() -> Result<(), Box<dyn Error>> {
         .trace_path
         .as_deref()
         .map(|path| {
-            strop_trace::start(
+            strop_trace_io::start(
                 path,
                 TraceOptions {
                     content: options.content,
+                    // a headless script has no wall time: two recordings are identical
+                    clock: if matches!(options.command, cli::Command::Headless { .. }) {
+                        strop_trace_io::Clock::Logical
+                    } else {
+                        strop_trace_io::Clock::Wall
+                    },
                     ..TraceOptions::default()
                 },
             )
@@ -68,7 +74,7 @@ fn launch() -> Result<(), Box<dyn Error>> {
             "cwd":std::env::current_dir().ok().map(|p|p.to_string_lossy().into_owned()),
             "platform":std::env::consts::OS,"architecture":std::env::consts::ARCH,
             "term":std::env::var("TERM").ok(), "colorterm":std::env::var("COLORTERM").ok(),
-            "full_content":strop_trace::capture_content(),
+            "full_content":strop_trace_io::capture_content(),
             "terminal_content":options.terminal_capture,
             "headless":matches!(options.command, cli::Command::Headless { .. }),
         })

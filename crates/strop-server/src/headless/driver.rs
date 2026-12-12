@@ -102,10 +102,51 @@ impl Driver {
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
         let event = event.into();
         self.apply(Action::Event(event))?;
+        // The worker's answer to this input, whole, before anything queued is applied: a
+        // drain that ran mid-way would take a different share of it (#863).
+        self.await_completion_worker()?;
         self.drain()?;
-        self.draw()
+        self.quiesce()
+    }
+    /// Answer everything outstanding before the next step is issued. The draw that follows
+    /// may start more (an analysis of the new viewport), so draw until nothing is owed: the
+    /// number of requests that coalesce, the order the answers land in and the publication
+    /// counters that follow then do not depend on worker timing (#846, #863).
+    fn quiesce(&mut self) -> io::Result<()> {
+        loop {
+            self.wait(jobs_budget(), WaitTarget::Jobs, false)?;
+            self.await_completion_worker()?;
+            self.drain()?;
+            self.draw()?;
+            if !self.session.editor().async_pending()
+                && !self.session.editor().completion_worker_busy()
+            {
+                return Ok(());
+            }
+        }
+    }
+    /// Wait for the completion worker to finish what it was woken for, applying nothing: every
+    /// event it sends is then in the queue, and the drain after this takes them together.
+    fn await_completion_worker(&mut self) -> io::Result<()> {
+        let deadline = Instant::now() + jobs_budget();
+        while self.session.editor().completion_worker_busy() {
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the completion worker did not settle",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
     }
     fn wait(&mut self, duration: Duration, target: WaitTarget, draw: bool) -> io::Result<()> {
+        if target == WaitTarget::Delay {
+            // a script that waits lets the editor's timers see the time pass
+            strop_trace_io::advance_logical_clock(
+                u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+            );
+        }
         let deadline = Instant::now().checked_add(duration).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -179,6 +220,7 @@ pub fn run_script(
         steps.next();
     }
     editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
+    editor.disable_notifications();
     if editor.tape().observes() {
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }
@@ -188,7 +230,9 @@ pub fn run_script(
         seen: Seen::default(),
     };
     driver.apply(Action::Start { open })?;
-    driver.draw()?;
+    // Start issues the git context and the first draw the analysis; settling both, in
+    // order, means no recording depends on which finishes first (#863).
+    driver.quiesce()?;
     for line in steps {
         let (kind, arguments) = directives::parse(line)?;
         if driver.seen.quit && kind != DirectiveKind::Settle {
@@ -310,7 +354,7 @@ pub fn run_script(
             )?,
         }
     }
-    driver.session.shutdown_within(jobs_budget())
+    driver.session.shutdown_in_order(jobs_budget())
 }
 
 /// A fresh editor on `text` that keeps what the frontend set up around the

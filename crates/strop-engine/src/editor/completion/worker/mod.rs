@@ -165,6 +165,11 @@ impl State {
     }
 }
 struct Shared {
+    /// Wakes asked of the worker, and how many it has finished acting on: equal means the
+    /// worker is parked with nothing left to do (a driver that wants a reproducible
+    /// recording waits for it, #863).
+    wakes: AtomicU64,
+    settled: AtomicU64,
     source_generation: AtomicU64,
     stopping: AtomicBool,
     state: Mutex<State>,
@@ -174,6 +179,7 @@ struct Shared {
 }
 impl Shared {
     fn wake(&self) {
+        self.wakes.fetch_add(1, Ordering::AcqRel);
         self.state.lock().wake = true;
         self.available.notify_one();
     }
@@ -218,6 +224,8 @@ impl Worker {
         queries: strop_syntax::Queries,
     ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
+            wakes: AtomicU64::new(0),
+            settled: AtomicU64::new(0),
             source_generation: AtomicU64::new(0),
             stopping: AtomicBool::new(false),
             state: Mutex::new(State::default()),
@@ -239,6 +247,12 @@ impl Worker {
                 });
             })?;
         Ok(Self { shared, thread })
+    }
+    /// The worker has been woken and has not yet finished acting on it.
+    pub(crate) fn is_busy(&self) -> bool {
+        !self.thread.is_finished()
+            && self.shared.settled.load(Ordering::Acquire)
+                != self.shared.wakes.load(Ordering::Acquire)
     }
     pub(crate) fn is_finished(&self) -> bool {
         self.thread.is_finished()
@@ -281,6 +295,7 @@ impl Worker {
             document,
         };
         let mut state = self.shared.state.lock();
+        self.shared.wakes.fetch_add(1, Ordering::AcqRel);
         state.wake = true;
         self.shared.available.notify_one();
         if let Some(source) = state.source.as_mut().filter(|source| source.owner == owner) {
@@ -339,6 +354,7 @@ impl Worker {
         }
         if text.len_bytes() > MAX_SOURCE_BYTES {
             self.shared.source_generation.store(0, Ordering::Release);
+            self.shared.wakes.fetch_add(1, Ordering::AcqRel);
             state.wake = true;
             self.shared.available.notify_one();
             return Err(WorkRefusal::SourceTooLarge);
@@ -356,6 +372,7 @@ impl Worker {
             }
             Err(error) => source.failure = Some(error),
         }
+        self.shared.wakes.fetch_add(1, Ordering::AcqRel);
         state.wake = true;
         self.shared.available.notify_one();
         state.replace_snapshot(revision, text)
@@ -384,6 +401,7 @@ impl Worker {
             query: query.clone(),
             cached_language: cached_language.cloned(),
         });
+        self.shared.wakes.fetch_add(1, Ordering::AcqRel);
         state.wake = true;
         self.shared.available.notify_one();
         Ok(())
@@ -409,6 +427,7 @@ impl Worker {
             state.retire(RetiredWork::Preparation(previous));
         }
         state.preparation = Some(preparation);
+        self.shared.wakes.fetch_add(1, Ordering::AcqRel);
         state.wake = true;
         self.shared.available.notify_one();
         Ok(())

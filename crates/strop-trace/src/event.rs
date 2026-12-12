@@ -76,7 +76,7 @@ impl Default for Limits {
 
 impl Limits {
     /// Hard bounds only — there is no CLI knob that lifts them.
-    pub(crate) fn valid(&self) -> bool {
+    pub fn valid(&self) -> bool {
         self.bytes >= TERMINAL_RESERVE * 2
             && self.bytes <= MAX_CAPTURE_BYTES
             && self.events > 0
@@ -86,10 +86,25 @@ impl Limits {
     }
 }
 
+/// Where a capture's timestamps come from.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Clock {
+    /// The host's clocks: elapsed microseconds, the monotonic and unix time of every action.
+    #[default]
+    Wall,
+    /// A counter that advances by one per stamp and a fixed unix time, so two recordings of
+    /// the same script are byte-identical (a headless script has no wall time to report).
+    Logical,
+}
+
+/// The unix time a logical clock reports, in seconds.
+pub const LOGICAL_UNIX_SECONDS: i64 = 1_700_000_000;
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TraceOptions {
     pub content: ContentPolicy,
     pub limits: Limits,
+    pub clock: Clock,
 }
 
 /// UTF-8-safe bounded preview. The byte length and full text are separate fields.
@@ -100,4 +115,45 @@ pub fn preview(text: &str) -> String {
         result.push('…');
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn limits(bytes: usize, events: u64, record_bytes: usize) -> Limits {
+        Limits {
+            bytes,
+            events,
+            record_bytes,
+        }
+    }
+
+    #[test]
+    fn the_defaults_are_valid_and_each_bound_is_checked_at_both_ends() {
+        assert!(Limits::default().valid());
+        let ok = |l: Limits| l.valid();
+        // bytes: at least twice the terminal reserve, at most the cap
+        assert!(ok(limits(TERMINAL_RESERVE * 2, 1, 1)));
+        assert!(!ok(limits(TERMINAL_RESERVE * 2 - 1, 1, 1)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, 1, 1)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES + 1, 1, 1)));
+        // events: positive, at most the cap
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 0, 1)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS, 1)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS + 1, 1)));
+        // record bytes: positive, at most the cap
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 1, 0)));
+        assert!(ok(limits(MAX_CAPTURE_BYTES, 1, MAX_RECORD_BYTES)));
+        assert!(!ok(limits(MAX_CAPTURE_BYTES, 1, MAX_RECORD_BYTES + 1)));
+    }
+
+    #[test]
+    fn a_preview_keeps_120_characters_and_marks_a_cut() {
+        let exact = "é".repeat(120);
+        assert_eq!(preview(&exact), exact);
+        let longer = "é".repeat(121);
+        assert_eq!(preview(&longer), format!("{exact}…"));
+        assert_eq!(preview(""), "");
+    }
 }

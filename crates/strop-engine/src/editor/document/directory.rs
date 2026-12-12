@@ -75,7 +75,7 @@ impl Directory {
 
     /// One buffer line per visible entry: its name, a folder with a
     /// trailing `/`. The filename draft projects exactly this text.
-    pub fn row_text(entry: &DirectoryEntry) -> String {
+    pub(crate) fn row_text(entry: &DirectoryEntry) -> String {
         let mut name = entry.name.display();
         if entry.observation.kind == EntryKind::Directory {
             name.push('/');
@@ -86,7 +86,7 @@ impl Directory {
     /// `location` as seen from the folder `root`: `notes.txt`,
     /// `sub/inner.txt`, `../docs/notes.txt`; its full label when the
     /// namespaces differ.
-    pub fn relative_label(root: &ResourceLocation, location: &ResourceLocation) -> String {
+    pub(crate) fn relative_label(root: &ResourceLocation, location: &ResourceLocation) -> String {
         use std::path::{Component, PathBuf};
         if root.filesystem != location.filesystem {
             return location.label();
@@ -177,10 +177,10 @@ impl Directory {
         }
         text
     }
-    pub fn parent(&self) -> Option<ResourceLocation> {
+    pub(crate) fn parent(&self) -> Option<ResourceLocation> {
         strop_fs::parent(&self.location)
     }
-    pub fn entry(&self, line: LineIndex) -> Option<&DirectoryEntry> {
+    pub(crate) fn entry(&self, line: LineIndex) -> Option<&DirectoryEntry> {
         self.visible
             .get(line.get())
             .and_then(|&index| self.entries.get(index))
@@ -191,7 +191,7 @@ impl Directory {
         }
         self.entry(line).map(|entry| self.location_of(entry))
     }
-    pub fn location_of(&self, entry: &DirectoryEntry) -> ResourceLocation {
+    pub(crate) fn location_of(&self, entry: &DirectoryEntry) -> ResourceLocation {
         ResourceLocation {
             filesystem: self.location.filesystem.clone(),
             path: self.location.path.join(entry.name.as_path()),
@@ -208,7 +208,7 @@ impl Directory {
             .ok()
             .map(LineIndex::new)
     }
-    pub fn entry_index(&self, location: &ResourceLocation) -> Option<usize> {
+    pub(crate) fn entry_index(&self, location: &ResourceLocation) -> Option<usize> {
         if location.filesystem != self.location.filesystem
             || location.path.parent() != Some(self.location.path.as_path())
         {
@@ -227,7 +227,7 @@ impl Directory {
         }
         None
     }
-    pub fn validate(&self) -> bool {
+    pub(crate) fn validate(&self) -> bool {
         self.location.path.is_absolute()
             && self
                 .draft
@@ -263,6 +263,7 @@ impl Document {
             source.validate(),
             "directory rows have one native identity each"
         );
+        buffer.set_trace_sink(strop_trace_io::global_events());
         buffer.path = None;
         buffer.name = Some(source.location.label());
         if source.draft.as_ref().is_none_or(|draft| !draft.editable()) {

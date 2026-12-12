@@ -7,14 +7,14 @@
 use crate::editor::git_memory::GitJob;
 use crate::editor::{ClipboardResult, ShellResult};
 use serde_json::json;
-use strop_trace::{record_with, EventKind};
+use strop_trace_io::{record_with, EventKind};
 
 /// A path crossing the tape boundary. Reusable where a tuple carries a
 /// path; structs with path fields use `#[serde(with=...)]` directly.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NativePath(#[serde(with = "strop_core::path_serde")] pub std::path::PathBuf);
 
-pub fn rejected(service: &'static str, reason: &str) {
+pub(crate) fn rejected(service: &'static str, reason: &str) {
     record_with(
         EventKind::JobRejected,
         || json!({"service":service,"reason":reason}),
@@ -39,7 +39,7 @@ fn completion<K: serde::Serialize, T>(
     json!({"service":service,"result":result,"ticket":value.ticket,"outcome":outcome(&value.outcome)})
 }
 
-pub fn git(job: &GitJob) {
+pub(crate) fn git(job: &GitJob) {
     record_with(EventKind::JobFinished, || match job {
         GitJob::Context(value) => completion("git", "context", value),
         GitJob::Hunks(value) => completion("git", "hunks", value),
@@ -61,7 +61,7 @@ pub fn git(job: &GitJob) {
     });
 }
 
-pub fn io(event: &crate::editor::io::IoEvent) {
+pub(crate) fn io(event: &crate::editor::io::IoEvent) {
     use crate::editor::io::IoEvent;
     record_with(EventKind::JobFinished, || match event {
         IoEvent::Open(value) => completion("io", "open", value),
@@ -88,6 +88,12 @@ pub fn io(event: &crate::editor::io::IoEvent) {
                 }
             }
         }
+        IoEvent::LspRetired {
+            request,
+            outcome: value,
+        } => {
+            json!({"service":"lsp","result":"retired","request":request,"outcome":outcome(value)})
+        }
         IoEvent::Session {
             request,
             outcome: value,
@@ -95,7 +101,7 @@ pub fn io(event: &crate::editor::io::IoEvent) {
     });
 }
 
-pub fn review(
+pub(crate) fn review(
     value: &strop_core::worker::Completion<
         crate::editor::changes::review::prepare::PreparationKey,
         crate::editor::changes::review::prepare::PreparedReview,
@@ -107,7 +113,7 @@ pub fn review(
 }
 
 /// 0056 AR04: never the draft bytes — the report's shape only.
-pub fn recovery(done: &crate::editor::recovery::RecoveryDone) {
+pub(crate) fn recovery(done: &crate::editor::recovery::RecoveryDone) {
     record_with(EventKind::JobFinished, || {
         let result = match &done.outcome {
             strop_core::worker::Outcome::Success(
@@ -125,7 +131,7 @@ pub fn recovery(done: &crate::editor::recovery::RecoveryDone) {
     });
 }
 
-pub fn shell(result: &ShellResult) {
+pub(crate) fn shell(result: &ShellResult) {
     record_with(EventKind::JobFinished, || {
         let key = match &result.ticket.key {
             crate::editor::ShellKey::Display {
@@ -166,7 +172,7 @@ pub fn shell(result: &ShellResult) {
     });
 }
 
-pub fn clipboard(result: &ClipboardResult) {
+pub(crate) fn clipboard(result: &ClipboardResult) {
     record_with(EventKind::JobFinished, || {
         let outcome = match &result.outcome {
             strop_core::worker::Outcome::Success(text) => json!({"bytes": text.len()}),
@@ -181,10 +187,10 @@ pub fn clipboard(result: &ClipboardResult) {
     });
 }
 
-pub fn lsp(event: &strop_lsp::LspEvent) {
+pub(crate) fn lsp(event: &strop_lsp::LspEvent) {
     use strop_lsp::LspEvent;
     record_with(EventKind::JobFinished, || {
-        if strop_trace::capture_content() {
+        if strop_trace_io::capture_content() {
             return json!({"service":"lsp", "event":event});
         }
         match event {
@@ -259,7 +265,7 @@ pub fn lsp(event: &strop_lsp::LspEvent) {
     });
 }
 
-pub fn picker(event: &crate::editor::picker::PickerEvent) {
+pub(crate) fn picker(event: &crate::editor::picker::PickerEvent) {
     use strop_picker::PickerMsg;
     record_with(EventKind::JobFinished, || {
         let outcome = match &event.msg {

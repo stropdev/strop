@@ -3,20 +3,20 @@
 //! can mark the capture incomplete instead of writing a partial line.
 use std::io::{self, Write};
 
-pub(crate) struct Bytes {
+pub struct Bytes {
     bytes: Vec<u8>,
     limit: usize,
 }
 
 impl Bytes {
-    pub(crate) fn new(limit: usize) -> Self {
+    pub fn new(limit: usize) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
         }
     }
 
-    pub(crate) fn into_vec(self) -> Vec<u8> {
+    pub fn into_vec(self) -> Vec<u8> {
         self.bytes
     }
 }
@@ -45,5 +45,15 @@ mod tests {
         assert_eq!(bytes.write(b"abc").unwrap(), 3);
         assert!(bytes.write(b"defghij").is_err());
         assert_eq!(bytes.into_vec(), b"abc".to_vec());
+    }
+
+    #[test]
+    fn a_write_that_exactly_fills_the_limit_is_accepted() {
+        let mut bytes = Bytes::new(4);
+        assert_eq!(bytes.write(b"ab").unwrap(), 2);
+        assert_eq!(bytes.write(b"cd").unwrap(), 2);
+        assert!(bytes.write(b"e").is_err());
+        assert!(bytes.flush().is_ok());
+        assert_eq!(bytes.into_vec(), b"abcd".to_vec());
     }
 }

@@ -352,9 +352,11 @@ pub struct Focus {
     pub active: Option<ActivePane>,
 }
 
-/// Which document the driven pane shows, as two numbers a bridge can carry.
+/// Which pane is driven and which document it shows, as numbers a bridge can carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActivePane {
+    /// The pane's stable identity: unique in the process, never reused.
+    pub pane: u32,
     /// The document's generation and index, packed generation-high.
     pub document: u64,
     pub revision: u64,

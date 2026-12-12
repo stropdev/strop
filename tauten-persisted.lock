@@ -94,7 +94,7 @@
         "item:crates/strop-core/src/frontend_input.rs::MouseEvent": "53ed31268a040046",
         "item:crates/strop-core/src/frontend_input.rs::MouseKind": "386177cf1ef10530",
         "item:crates/strop-core/src/frontend_input.rs::Wheel": "488c39e86b2bf1c9",
-        "item:crates/strop-engine/src/editor/events/types.rs::Completion": "ff4fe9cde2ea3c46",
+        "item:crates/strop-engine/src/editor/events/types.rs::Completion": "ec301b4296c354fa",
         "item:crates/strop-engine/src/editor/events/types.rs::Event": "4bf400ff41907f60",
         "item:crates/strop-engine/src/editor/events/types.rs::Notice": "1e0a1e5c61868e80",
         "item:crates/strop-engine/src/editor/events/types.rs::Request": "7c64bce946d2dc6c",
@@ -148,6 +148,17 @@
             "item:crates/strop-engine/src/editor/events/types.rs::Completion"
           ],
           "reason": "Completion::Review is a new variant. The tape is serde_json, which names variants, so every old tape reads as before and the golden tapes replay unchanged; SEMANTIC_VERSION stays (#499)",
+          "evidence": [
+            "crates/strop/tests/tapes.rs"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "39f1cffd043fb942",
+          "moved": [
+            "item:crates/strop-engine/src/editor/events/types.rs::Completion"
+          ],
+          "reason": "Completion::Terminal is a new variant, and terminal.start and terminal.stop are scheduler requests with an outcome instead of calls; SEMANTIC_VERSION is raised to 28 and the golden tapes are re-recorded (#499, #532)",
           "evidence": [
             "crates/strop/tests/tapes.rs"
           ]

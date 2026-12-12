@@ -63,6 +63,7 @@ impl Request {
 #[derive(Serialize, Deserialize)]
 pub enum Completion {
     TerminalUpdate(strop_terminal::model::SessionId),
+    Terminal(Box<crate::editor::terminal::TerminalDone>),
     Lsp(strop_lsp::LspEvent),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
     Shell(ShellResult),
@@ -129,7 +130,10 @@ pub(crate) enum EngineEvent {
     Io(Box<crate::editor::io::IoEvent>),
     Shell(Box<ShellResult>),
     Terminal(strop_terminal::model::SessionId),
+    TerminalJob(Box<crate::editor::terminal::TerminalDone>),
     LspAttach(Box<crate::editor::lsp::attach::AttachRecord>),
+    /// A language server's own event, posted by its client.
+    Lsp(strop_lsp::LspEvent),
     Review(
         Box<
             strop_core::worker::Completion<
@@ -173,7 +177,7 @@ impl EngineEvent {
 
     #[cfg(test)]
     pub(crate) fn is_terminal(&self) -> bool {
-        matches!(self, Self::Terminal(_))
+        matches!(self, Self::Terminal(_) | Self::TerminalJob(_))
     }
 
     #[cfg(test)]
@@ -182,7 +186,7 @@ impl EngineEvent {
     }
 
     pub(crate) fn is_lsp_attach(&self) -> bool {
-        matches!(self, Self::LspAttach(_))
+        matches!(self, Self::LspAttach(_) | Self::Lsp(_))
     }
 
     pub(crate) fn is_review(&self) -> bool {
@@ -213,9 +217,11 @@ impl From<Delivery> for Completion {
             crate::effect::Delivery::Engine(EngineEvent::Terminal(session)) => {
                 Self::TerminalUpdate(session)
             }
+            crate::effect::Delivery::Engine(EngineEvent::TerminalJob(done)) => Self::Terminal(done),
             crate::effect::Delivery::Engine(EngineEvent::LspAttach(record)) => {
                 Self::LspAttach(record)
             }
+            crate::effect::Delivery::Engine(EngineEvent::Lsp(event)) => Self::Lsp(event),
             crate::effect::Delivery::Engine(EngineEvent::Review(done)) => Self::Review(done),
             crate::effect::Delivery::Ended(ended) => Self::Ended(ended),
             crate::effect::Delivery::Stream(event) => Self::Stream(event),

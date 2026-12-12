@@ -28,7 +28,7 @@ fn first_line(text: &str) -> String {
 const REGISTERS: &str = "\"0123456789abcdefghijklmnopqrstuvwxyz-*+";
 
 /// The card for what the walker waits on, if a known set follows.
-pub fn pending_card(editor: &Editor) -> Option<Card> {
+pub(crate) fn pending_card(editor: &Editor) -> Option<Card> {
     let walker = editor.walker();
     if walker.register_pending() {
         return Some(register_card(editor));

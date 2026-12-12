@@ -328,7 +328,7 @@ pub(crate) struct WireEnv {
     pub(crate) hint: String,
     pub(crate) socket: ServerSocket,
     pub(crate) handle: tokio::runtime::Handle,
-    pub(crate) tx: std::sync::mpsc::Sender<LspEvent>,
+    pub(crate) tx: super::Events,
     pub(crate) caps: ServerCaps,
     /// Where the server runs: URI mapping and failure labels are
     /// target-aware (local root or remote endpoint+root).
@@ -621,14 +621,14 @@ fn frame(env: &WireEnv, shared: &Shared, retired: &mut Vec<Rope>, job: WireJob) 
                 ));
             });
             // a panic from racing runtime teardown is recorded, not dropped
-            let _ = strop_core::shutdown::catch_reporting("lsp-workspace-symbols", launch);
+            let _ = strop_core_io::shutdown::catch_reporting("lsp-workspace-symbols", launch);
         }
         WireJob::Request(request) => {
             // The job order already put every earlier frame on the
             // wire; the request task itself rides the client runtime.
             // Racing runtime teardown cannot abort the process.
             let launch = std::panic::AssertUnwindSafe(|| super::api::launch(env, request));
-            let _ = strop_core::shutdown::catch_reporting("lsp-request-launch", launch);
+            let _ = strop_core_io::shutdown::catch_reporting("lsp-request-launch", launch);
         }
     }
 }

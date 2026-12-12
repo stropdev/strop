@@ -116,6 +116,42 @@ fn bless_the_golden_tapes() {
     }
 }
 
+/// #863: recording a script is deterministic. The headless recording has no wall time (a
+/// logical clock), the session's own trace file is never watched into the tape, and the startup
+/// jobs settle in one order, so two recordings of one script are byte for byte the same, and so
+/// is what they replay to.
+#[test]
+fn recording_a_script_twice_gives_the_same_tape_and_state() {
+    let work = work_directory();
+    for name in names("script") {
+        let (first_tape, first_state) = record(&work, &name);
+        let (second_tape, second_state) = record(&work, &name);
+        assert_same(&name, "jsonl", &first_tape, &second_tape);
+        assert_same(&name, "out", &first_state, &second_state);
+    }
+}
+
+/// Panic naming the first line two recordings disagree on, not the whole tape.
+fn assert_same(name: &str, kind: &str, first: &str, second: &str) {
+    if first == second {
+        return;
+    }
+    let (mut left, mut right) = (first.lines(), second.lines());
+    for number in 1.. {
+        let (a, b) = (left.next(), right.next());
+        if a != b {
+            panic!(
+                "{name}.{kind} differs between two recordings at line {number}:\n  first:  {}\n  second: {}",
+                a.unwrap_or("<end>"),
+                b.unwrap_or("<end>")
+            );
+        }
+        if a.is_none() {
+            break;
+        }
+    }
+}
+
 #[test]
 fn every_script_has_a_golden_tape_and_nothing_is_left_over() {
     let scripts = names("script");
@@ -272,6 +308,75 @@ fn a_tape_recorded_before_lsp_requests_took_ids_is_refused_with_the_version_mess
     let message = String::from_utf8_lossy(&run.stderr);
     assert!(
         message.contains("unsupported editor semantics version 26")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before `terminal.start` and `terminal.stop` became tickets (version 27) records
+/// them as calls, which this editor no longer replays; it is refused by version instead.
+#[test]
+fn a_tape_recorded_before_terminal_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":27",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 27 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 27")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before a picker close retired its model under a ticket (version 28) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_picker_retirement_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":28",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 28 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 28")
+            && message.contains(&format!("expected {}", current_version()))
+            && message.contains("re-record"),
+        "{message}"
+    );
+}
+
+/// A tape recorded before a language-server client's retirement became a ticket (version 29) would
+/// replay with its later ids shifted; it is refused by version instead, with the way out.
+#[test]
+fn a_tape_recorded_before_lsp_retirement_tickets_is_refused_with_the_version_message() {
+    let work = tempfile::tempdir().unwrap();
+    let tape = fs::read_to_string(directory().join("insert-and-undo.jsonl")).unwrap();
+    let edited = tape.replacen(
+        &format!("\"semantic_version\":{}", semantic_version(&tape)),
+        "\"semantic_version\":29",
+        1,
+    );
+    fs::write(work.path().join("old.jsonl"), edited).unwrap();
+    let run = strop(work.path(), &["replay", "old.jsonl"]);
+    assert!(!run.status.success(), "a version 29 tape was replayed");
+    let message = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        message.contains("unsupported editor semantics version 29")
             && message.contains(&format!("expected {}", current_version()))
             && message.contains("re-record"),
         "{message}"

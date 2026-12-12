@@ -112,7 +112,7 @@ impl Editor {
         // stale signs paint WRONG lines after an edit — clear honestly
         // for the frames the diff takes, never lie
         self.hunk_snapshot = None;
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"hunks",
                 "target":if context.repo.is_remote() { "remote" } else { "local" },
@@ -259,7 +259,7 @@ impl Editor {
     /// a staged hunk's new side, its index line mapped to this buffer row
     /// through the unstaged regions (#293). The gutter's rule: unstaged
     /// wins, staged marks what's already in the index.
-    pub fn sign_at_staged(&self, line_1based: usize) -> bool {
+    pub(crate) fn sign_at_staged(&self, line_1based: usize) -> bool {
         self.staged_hunks().addition(line_1based)
     }
 

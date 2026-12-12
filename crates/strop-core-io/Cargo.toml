@@ -10,11 +10,17 @@ homepage.workspace = true
 
 [dependencies]
 strop-core = { path = "../strop-core" }
+strop-trace = { path = "../strop-trace" }
+strop-trace-io = { path = "../strop-trace-io" }
 parking_lot = "0.12"
 libc = "0.2"
+serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
+ropey.workspace = true
+strop-core = { path = "../strop-core", features = ["test-support"] }
+strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]

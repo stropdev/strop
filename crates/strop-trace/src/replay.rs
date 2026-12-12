@@ -21,6 +21,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
+use std::rc::Rc;
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
@@ -67,13 +68,29 @@ enum Mode {
     Replay(VecDeque<Node>),
 }
 
+/// Where a live tape writes and reads the host: the recorder's capture state, its
+/// records and the host clock. The tape owns none of them; `strop-trace-io` supplies a
+/// sink backed by the process capture, and a tape without a sink records nothing.
+pub trait TapeSink {
+    /// Whether full-content capture is on.
+    fn captures_content(&self) -> bool;
+    /// Record one node (chunked by the recorder when it exceeds a record).
+    fn record_node(&self, node: &Node);
+    /// A declared private boundary ends content collection, not diagnostics.
+    fn stop_content_capture(&self);
+    /// End the capture visibly: a value beyond the assembled bound, a writer failure.
+    fn mark_incomplete(&self, message: &'static str);
+    /// The host clock: milliseconds since the capture began, and wall-clock seconds.
+    fn host_tick(&self) -> Tick;
+}
+
 pub struct Tape {
     mode: RefCell<Mode>,
     fault: Cell<Option<&'static str>>,
     tick: Cell<Tick>,
     finished: Cell<bool>,
     opaque: Cell<bool>,
-    started: std::time::Instant,
+    sink: Option<Rc<dyn TapeSink>>,
     #[cfg(feature = "test-support")]
     fixture: Option<Fixture>,
 }
@@ -103,9 +120,17 @@ impl Tape {
             tick: Cell::new(Tick::default()),
             finished: Cell::new(false),
             opaque: Cell::new(false),
-            started: std::time::Instant::now(),
+            sink: None,
             #[cfg(feature = "test-support")]
             fixture: None,
+        }
+    }
+
+    /// A live tape whose records and clock go through `sink`.
+    pub fn with_sink(sink: Rc<dyn TapeSink>) -> Self {
+        Self {
+            sink: Some(sink),
+            ..Self::live()
         }
     }
 
@@ -185,7 +210,9 @@ impl Tape {
                 scope: scope.into(),
             });
             if !self.has_fixture() {
-                crate::stop_content_capture();
+                if let Some(sink) = &self.sink {
+                    sink.stop_content_capture();
+                }
             }
         }
         Ok(())
@@ -197,15 +224,13 @@ impl Tape {
         if self.is_replay() || self.has_fixture() {
             return self.now();
         }
+        let Some(sink) = &self.sink else {
+            return self.now();
+        };
+        let host = sink.host_tick();
         Tick {
-            monotonic_ms: u64::try_from(self.started.elapsed().as_millis())
-                .unwrap_or(u64::MAX)
-                .max(self.now().monotonic_ms),
-            unix_seconds: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| {
-                    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-                }),
+            monotonic_ms: host.monotonic_ms.max(self.now().monotonic_ms),
+            unix_seconds: host.unix_seconds,
         }
     }
 
@@ -257,7 +282,9 @@ impl Tape {
         if self.has_fixture() {
             return true;
         }
-        crate::capture_content()
+        self.sink
+            .as_ref()
+            .is_some_and(|sink| sink.captures_content())
     }
 
     fn emit(&self, node: &Node) {
@@ -269,8 +296,10 @@ impl Tape {
             fixture.nodes.borrow_mut().push(node.clone());
             return;
         }
-        if crate::capture_content() || matches!(node, Node::Opaque { .. }) {
-            crate::record(crate::EventKind::Replay, node);
+        if let Some(sink) = &self.sink {
+            if sink.captures_content() || matches!(node, Node::Opaque { .. }) {
+                sink.record_node(node);
+            }
         }
     }
 
@@ -285,7 +314,9 @@ impl Tape {
             }
             // Live capture degrades honestly: the forensic stream is marked
             // incomplete and the session continues as a plain diagnostic log.
-            crate::mark_incomplete("forensic value exceeds cap or cannot serialize");
+            if let Some(sink) = &self.sink {
+                sink.mark_incomplete("forensic value exceeds cap or cannot serialize");
+            }
             return Ok(Value::Null);
         }
         match serde_json::from_slice(&bytes.into_vec()) {
@@ -324,7 +355,12 @@ impl Tape {
     pub fn take_seed<S: DeserializeOwned>(&self) -> io::Result<S> {
         match self.pop()? {
             Node::Seed { value } => self.decode(value),
-            _ => self.fail("replay must start with seed"),
+            Node::Action { .. }
+            | Node::Request { .. }
+            | Node::Call { .. }
+            | Node::Check { .. }
+            | Node::Opaque { .. }
+            | Node::End => self.fail("replay must start with seed"),
         }
     }
 
@@ -361,7 +397,11 @@ impl Tape {
                 }
                 Ok(None)
             }
-            _ => self.fail("unconsumed replay observation"),
+            Node::Seed { .. }
+            | Node::Request { .. }
+            | Node::Call { .. }
+            | Node::Check { .. }
+            | Node::Opaque { .. } => self.fail("unconsumed replay observation"),
         }
     }
 
@@ -392,7 +432,13 @@ impl Tape {
                     operation: expected,
                     arguments: wanted,
                 } if expected == operation && wanted == arguments => Ok(false),
-                _ => self.fail("request identity or arguments diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("request identity or arguments diverged"),
             }
         } else {
             self.emit(&Node::Request {
@@ -446,7 +492,13 @@ impl Tape {
                     arguments: wanted,
                     result,
                 } if expected == operation && wanted == arguments => self.decode(result),
-                _ => self.fail("synchronous service call diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Check { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("synchronous service call diverged"),
             }
         } else {
             let result = native();
@@ -567,7 +619,12 @@ impl Tape {
                     }
                     self.fail(reason)
                 }
-                _ => self.fail("editor state diverged"),
+                Node::Seed { .. }
+                | Node::Action { .. }
+                | Node::Request { .. }
+                | Node::Call { .. }
+                | Node::Opaque { .. }
+                | Node::End => self.fail("editor state diverged"),
             }
         } else {
             self.emit(&Node::Check { value });
@@ -587,5 +644,320 @@ impl Tape {
         self.finished.set(true);
         self.emit(&Node::End);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn request(operation: &str, arguments: Value) -> Node {
+        Node::Request {
+            operation: operation.into(),
+            arguments,
+        }
+    }
+
+    fn call(operation: &str, arguments: Value, result: Value) -> Node {
+        Node::Call {
+            operation: operation.into(),
+            arguments,
+            result,
+        }
+    }
+
+    fn refused<T: std::fmt::Debug>(result: io::Result<T>, why: &str) {
+        let error = result.expect_err("a diverged replay is refused");
+        assert!(error.to_string().contains(why), "{error}");
+    }
+
+    #[test]
+    fn next_returns_each_recorded_action_then_none_at_the_end() {
+        let tick = Tick {
+            monotonic_ms: 7,
+            unix_seconds: 9,
+        };
+        let tape = Tape::replay(vec![
+            Node::Action {
+                tick,
+                value: json!({"key": "x"}),
+            },
+            Node::End,
+        ]);
+        let first: Option<Value> = tape.next().unwrap();
+        assert_eq!(first, Some(json!({"key": "x"})));
+        // the action's tick is the replay's clock from here on
+        assert_eq!(tape.sample_tick(), tick);
+        let end: Option<Value> = tape.next().unwrap();
+        assert_eq!(end, None);
+    }
+
+    #[test]
+    fn a_matching_request_suppresses_the_native_launch() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        assert!(!tape.request("git.status", &json!({"root": "/w"})).unwrap());
+        // the recorded request is consumed: nothing is left to answer another
+        assert!(tape.request("git.status", &json!({"root": "/w"})).is_err());
+    }
+
+    #[test]
+    fn a_request_with_another_operation_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        refused(
+            tape.request("git.log", &json!({"root": "/w"})),
+            "request identity or arguments diverged",
+        );
+        assert!(tape.healthy().is_err(), "the first failure stays put");
+    }
+
+    #[test]
+    fn a_request_with_other_arguments_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!({"root": "/w"}))]);
+        refused(
+            tape.request("git.status", &json!({"root": "/elsewhere"})),
+            "request identity or arguments diverged",
+        );
+    }
+
+    #[test]
+    fn a_request_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![call("git.status", json!(1), json!(2))]);
+        refused(
+            tape.request("git.status", &json!(1)),
+            "request identity or arguments diverged",
+        );
+    }
+
+    #[test]
+    fn a_matching_call_returns_the_recorded_answer_without_the_host() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        let answer: String = tape
+            .call("fs.read", &json!({"path": "a"}), || {
+                panic!("replay never asks the host")
+            })
+            .unwrap();
+        assert_eq!(answer, "text");
+    }
+
+    #[test]
+    fn a_call_with_another_operation_is_refused() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        refused(
+            tape.call("fs.stat", &json!({"path": "a"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_call_with_other_arguments_is_refused() {
+        let tape = Tape::replay(vec![call("fs.read", json!({"path": "a"}), json!("text"))]);
+        refused(
+            tape.call("fs.read", &json!({"path": "b"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_call_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![request("fs.read", json!({"path": "a"}))]);
+        refused(
+            tape.call("fs.read", &json!({"path": "a"}), String::new),
+            "synchronous service call diverged",
+        );
+    }
+
+    #[test]
+    fn a_check_accepts_the_state_it_recorded_and_refuses_another() {
+        let state = json!({"mode": "NORMAL", "cursor": 3});
+        let tape = Tape::replay(vec![
+            Node::Check {
+                value: state.clone(),
+            },
+            Node::Check {
+                value: state.clone(),
+            },
+        ]);
+        tape.check(&state).unwrap();
+        refused(
+            tape.check(&json!({"mode": "INSERT", "cursor": 3})),
+            "replay editor mode diverged",
+        );
+    }
+
+    #[test]
+    fn a_check_met_by_another_kind_of_record_is_refused() {
+        let tape = Tape::replay(vec![request("git.status", json!(1))]);
+        refused(
+            tape.check(&json!({"mode": "NORMAL"})),
+            "editor state diverged",
+        );
+    }
+
+    #[test]
+    fn values_are_compared_as_recorded_not_as_nothing() {
+        // a request whose arguments serialise to something other than null matches only
+        // the record holding exactly that value
+        let tape = Tape::replay(vec![
+            request("a", json!({"n": 1})),
+            request("b", json!(null)),
+        ]);
+        assert!(!tape.request("a", &json!({"n": 1})).unwrap());
+        assert!(!tape.request("b", &json!(null)).unwrap());
+        let other = Tape::replay(vec![request("a", json!(null))]);
+        assert!(other.request("a", &json!({"n": 1})).is_err());
+    }
+
+    /// A sink that keeps what it is handed and answers from settable state.
+    struct Probe {
+        captures: Cell<bool>,
+        nodes: RefCell<Vec<Node>>,
+        stops: Cell<u32>,
+        host: Tick,
+    }
+
+    impl Probe {
+        fn new(captures: bool) -> Rc<Self> {
+            Rc::new(Self {
+                captures: Cell::new(captures),
+                nodes: RefCell::new(Vec::new()),
+                stops: Cell::new(0),
+                host: Tick {
+                    monotonic_ms: 50,
+                    unix_seconds: 1_000,
+                },
+            })
+        }
+        fn count(&self, pick: impl Fn(&Node) -> bool) -> usize {
+            self.nodes.borrow().iter().filter(|n| pick(n)).count()
+        }
+    }
+
+    impl TapeSink for Probe {
+        fn captures_content(&self) -> bool {
+            self.captures.get()
+        }
+        fn record_node(&self, node: &Node) {
+            self.nodes.borrow_mut().push(node.clone());
+        }
+        fn stop_content_capture(&self) {
+            self.stops.set(self.stops.get() + 1);
+            self.captures.set(false);
+        }
+        fn mark_incomplete(&self, _message: &'static str) {}
+        fn host_tick(&self) -> Tick {
+            self.host
+        }
+    }
+
+    #[test]
+    fn with_sink_installs_a_sink_that_emit_reaches() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        tape.seed(&json!({"s": 1})).unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Seed { .. })), 1);
+        // a tape without a sink records nothing and still succeeds
+        let bare = Tape::new();
+        bare.seed(&json!({"s": 1})).unwrap();
+        bare.finish().unwrap();
+    }
+
+    #[test]
+    fn captures_follows_the_sinks_capture_setting_both_ways() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        assert!(tape.observes());
+        probe.captures.set(false);
+        assert!(!tape.observes());
+        assert!(!Tape::new().observes(), "no sink, nothing observed");
+    }
+
+    #[test]
+    fn emit_records_content_only_while_the_sink_captures() {
+        let probe = Probe::new(false);
+        let tape = Tape::with_sink(probe.clone());
+        tape.finish().unwrap();
+        assert_eq!(probe.nodes.borrow().len(), 0, "not capturing: End dropped");
+
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        tape.finish().unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
+    }
+
+    #[test]
+    fn emit_records_the_opaque_marker_even_when_capture_is_off() {
+        let probe = Probe::new(false);
+        let tape = Tape::with_sink(probe.clone());
+        tape.omit_content("private").unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
+    }
+
+    #[test]
+    fn omit_content_marks_once_stops_capture_and_blocks_later_content() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        assert!(!tape.content_omitted());
+        tape.omit_content("private").unwrap();
+        tape.omit_content("private").unwrap();
+        assert!(tape.content_omitted());
+        assert_eq!(probe.count(|n| matches!(n, Node::Opaque { .. })), 1);
+        assert_eq!(probe.stops.get(), 1, "capture stops once");
+        // content after the boundary is withheld, the End still lands
+        probe.captures.set(true);
+        assert!(!tape.observes());
+        tape.seed(&json!(1)).unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::Seed { .. })), 0);
+        tape.finish().unwrap();
+        assert_eq!(probe.count(|n| matches!(n, Node::End)), 1);
+    }
+
+    #[test]
+    fn omit_content_is_refused_in_replay_and_after_a_fault() {
+        let replaying = Tape::replay(vec![]);
+        refused(
+            replaying.omit_content("private"),
+            "unrecorded private boundary",
+        );
+        let tape = Tape::new();
+        tape.set_tick(Tick {
+            monotonic_ms: 5,
+            unix_seconds: 0,
+        })
+        .unwrap();
+        assert!(tape.set_tick(Tick::default()).is_err());
+        assert!(tape.omit_content("private").is_err());
+        assert!(!tape.content_omitted());
+    }
+
+    #[cfg(feature = "test-support")]
+    #[test]
+    fn a_fixture_tape_records_its_own_nodes_and_never_stops_a_sink() {
+        let tape = Tape::fixture(|_, _| Ok(json!(null)));
+        tape.omit_content("private").unwrap();
+        assert!(matches!(
+            tape.fixture_nodes().as_slice(),
+            [Node::Opaque { .. }]
+        ));
+        assert!(!tape.observes(), "opaque beats the fixture");
+        assert!(Tape::fixture(|_, _| Ok(json!(null))).observes());
+    }
+
+    #[test]
+    fn sample_tick_takes_the_host_clock_but_never_runs_backwards() {
+        let probe = Probe::new(true);
+        let tape = Tape::with_sink(probe.clone());
+        let sampled = tape.sample_tick();
+        assert_eq!(sampled, probe.host);
+        tape.set_tick(Tick {
+            monotonic_ms: 80,
+            unix_seconds: 7,
+        })
+        .unwrap();
+        let sampled = tape.sample_tick();
+        assert_eq!(sampled.monotonic_ms, 80);
+        assert_eq!(sampled.unix_seconds, 1_000);
+        // without a sink the logical clock answers
+        assert_eq!(Tape::new().sample_tick(), Tick::default());
     }
 }

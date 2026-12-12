@@ -66,10 +66,10 @@ impl Row {
     pub fn text(&self) -> &str {
         self.text.as_str()
     }
-    pub fn label(&self) -> &str {
+    pub(crate) fn label(&self) -> &str {
         self.label.as_ref().unwrap_or(&self.text).as_str()
     }
-    pub fn abbrev(&self) -> &str {
+    pub(crate) fn abbrev(&self) -> &str {
         self.abbrev.as_str()
     }
     pub fn doc(&self) -> &str {
@@ -82,7 +82,7 @@ impl Row {
     pub fn matched(&self, index: usize) -> bool {
         index < 64 && self.matched & (1 << index) != 0
     }
-    pub fn modified(&self) -> bool {
+    pub(crate) fn modified(&self) -> bool {
         self.mark
     }
 }
@@ -110,26 +110,26 @@ pub struct Completion {
 
 impl Completion {
     /// Whether the menu shows (open, with rows).
-    pub fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         self.open && !self.rows.is_empty()
     }
-    pub fn kind(&self) -> MenuKind {
+    pub(crate) fn kind(&self) -> MenuKind {
         self.kind
     }
-    pub fn title(&self) -> &str {
+    pub(crate) fn title(&self) -> &str {
         self.title.as_str()
     }
-    pub fn note(&self) -> Option<&str> {
+    pub(crate) fn note(&self) -> Option<&str> {
         self.note.as_deref()
     }
     pub fn rows(&self) -> &[Row] {
         &self.rows
     }
-    pub fn selected(&self) -> Option<usize> {
+    pub(crate) fn selected(&self) -> Option<usize> {
         self.selected
     }
     /// How the command on the line is typed, when one is named.
-    pub fn usage(&self) -> Option<&'static str> {
+    pub(crate) fn usage(&self) -> Option<&'static str> {
         self.usage
     }
     /// The body offset the menu's rows start at (it hangs under it).

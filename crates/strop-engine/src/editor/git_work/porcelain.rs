@@ -79,7 +79,7 @@ impl Editor {
     }
 
     /// The document is the commit message being edited.
-    pub fn is_commit_message(&self, document: DocumentId) -> bool {
+    pub(crate) fn is_commit_message(&self, document: DocumentId) -> bool {
         self.git_work
             .commit
             .as_ref()
@@ -250,7 +250,7 @@ impl Editor {
             Porcelain::Switch { branch } => format!("switching to {branch}…"),
             Porcelain::Create { branch } => format!("creating {branch}…"),
         };
-        strop_trace::record_with(
+        strop_trace_io::record_with(
             strop_trace::EventKind::JobStarted,
             || serde_json::json!({"service":"git","request":"porcelain","command":command}),
         );

@@ -51,10 +51,10 @@ fn the_alternate_file_register() {
 fn q_records_only_into_a_register() {
     let mut e = editor_with("one\n");
     e.feed_text("q-");
-    assert!(e.recording.is_none());
+    assert!(e.repeat.recording.is_none());
     assert!(e.message.contains("not a register"));
     // `q:` is the command-line window, never a recording
     e.feed_text("q:");
-    assert!(e.recording.is_none());
+    assert!(e.repeat.recording.is_none());
     assert_eq!(e.buf().name.as_deref(), Some("command line"));
 }

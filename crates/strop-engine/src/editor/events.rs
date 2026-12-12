@@ -14,7 +14,6 @@
 //! headless harness keeps the raw channels (no forwarders) and drives
 //! the same per-event handlers through the drains.
 
-use std::sync::mpsc::Receiver;
 mod channel;
 pub use channel::{
     channel, AdmissionRefusal, EventReceiver, EventSender, RecvTimeoutError, Refused,
@@ -37,40 +36,17 @@ pub(crate) use types::Delivery;
 pub(crate) use types::EngineEvent;
 pub use types::{Completion, Event, Notice, Request};
 
-/// A forwarder: move every item of a job channel onto the app channel.
-/// Job-channel events are one-shot facts (completions, terminal stops),
-/// never coalescible UI hints: a full semantic lane must backpressure the
-/// forwarder, never drop the event. A refused-then-dropped terminal event
-/// strands the editor's pending state (0057 VF19, the UiSessionModel
-/// storm finding: a storm-full lane refused the forwarded picker-ranking
-/// `Stopped`, the forwarder died, `picker_ranking.retiring` never emptied
-/// and shutdown burned its whole jobs budget).
-fn forward<T: Send + 'static>(
-    rx: Receiver<T>,
-    tx: EventSender,
-    wrap: impl Fn(T) -> Completion + Send + 'static,
-) {
-    std::thread::spawn(move || {
-        while let Ok(item) = rx.recv() {
-            let event = wrap(item);
-            if tx.send_blocking(event).is_err() {
-                break;
-            }
-        }
-    });
-}
-
 impl Editor {
     /// Connect the editor's job channels to the app event channel
     /// (TUI only — headless keeps the raw channels for its drains).
     /// Late-attaching LSP servers forward through the retained sender.
     pub fn connect_events(&mut self, tx: EventSender) {
-        if let Some(rx) = self.scheduler.take_rx() {
-            forward(rx, tx.clone(), Completion::from);
-        }
-        for srv in &mut self.lsp_servers {
-            let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
-            forward(rx, tx.clone(), Completion::Lsp);
+        let lane = tx.clone();
+        if let Err(failure) = self
+            .scheduler
+            .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok())
+        {
+            self.message = format!("job results unavailable: {}", failure.message);
         }
         self.completion.connect_events(tx.clone());
         self.app_tx = Some(tx);
@@ -147,8 +123,8 @@ impl Editor {
             return;
         }
         let bytes = text.len();
-        let excerpt = strop_trace::capture_content().then(|| strop_trace::excerpt(&text));
-        strop_trace::record_with(strop_trace::EventKind::Paste, || match &excerpt {
+        let excerpt = strop_trace_io::capture_content().then(|| strop_trace::excerpt(&text));
+        strop_trace_io::record_with(strop_trace::EventKind::Paste, || match &excerpt {
             Some((text, truncated)) => serde_json::json!({
                 "bytes": bytes, "text": text, "truncated": truncated,
             }),
@@ -167,7 +143,7 @@ impl Editor {
         self.after_event(false);
     }
 
-    fn handle_completion_event(&mut self, completion: Completion) {
+    pub(crate) fn handle_completion_event(&mut self, completion: Completion) {
         if !self.view_is_live() && completion.needs_live_view() {
             return;
         }
@@ -194,6 +170,7 @@ impl Editor {
                 self.completion_language_changed();
             }
             Completion::Shell(r) => self.handle_shell_result(r),
+            Completion::Terminal(done) => self.handle_terminal_job(*done),
             Completion::Stdin(chunk) => self.handle_stdin(chunk),
             Completion::Io(event) => self.handle_io(event),
             Completion::RemoteCompletion(event) => self.handle_remote_completion(*event),
@@ -261,6 +238,13 @@ impl Editor {
         self.analysis.pending()
     }
 
+    /// A completion request is still with its worker: its answer, and the publication
+    /// accounting that comes with it, has not landed. A script that wants the same state on
+    /// every run settles on this after each input.
+    pub fn completion_owed(&self) -> bool {
+        self.completion.pending()
+    }
+
     /// The picker is still ranking or streaming rows: a frame drawn now shows a count such as
     /// `0 of 7…` that the next one will not. A script that wants the frame a person would
     /// see settles on this first (the conformance suite's oracle, #621's sibling).
@@ -271,41 +255,34 @@ impl Editor {
             || self.ranking_open()
             || !self.picker_ranking.retiring.is_empty()
     }
+
+    /// Never start the filesystem watch: its records (the settlement, the reconcile boundary,
+    /// hints) arrive on wall-clock time, so a recording that must be reproducible, a headless
+    /// script, runs without it (#863). A running watch is not stopped.
+    pub fn disable_notifications(&mut self) {
+        self.notify.disable();
+    }
+
+    /// Whether anything is outstanding: an open ticket (every family that
+    /// has moved onto the scheduler: io, directory, filesystem, recovery,
+    /// clipboard, git, shell, remote completion, language-server requests and
+    /// attach, workspace symbols, the picker's ranking passes and retirements), or one of the
+    /// families that still keeps its own state until its pull request lands:
+    /// terminals, analysis, completion, resolution, the watcher, remote
+    /// work, a streaming picker, and a language server still starting.
     pub fn async_pending(&self) -> bool {
-        use strop_core::worker::Load;
-        self.io_pending()
+        self.scheduler.table.pending()
+            || self.remote_work_pending()
+            || self.notify.pending()
             || self.terminals.pending()
-            || !self.shell_requests.is_empty()
-            || self.clipboard.pending.is_some()
-            || self.picker.as_ref().is_some_and(|glue| {
-                glue.picker.streaming
-                    || (!self.finishing
-                        && glue.wsources.iter().any(|(id, (_, pending))| {
-                            *pending && self.lsp_servers.iter().any(|s| s.id == *id && s.ready)
-                        }))
-            })
-            || self.ranking_open()
-            || !self.picker_ranking.retiring.is_empty()
+            || self
+                .picker
+                .as_ref()
+                .is_some_and(|glue| glue.picker.streaming)
             || self.analysis.pending()
             || self.completion.pending()
             || self.resolution.pending()
-            || self.scheduler.table.pending()
-            || matches!(self.git_discovery, Load::Running(_))
-            || matches!(self.hunk_load, Load::Running(_))
-            || !self.log_requests.is_empty()
-            || !self.dive_requests.is_empty()
-            || self.card_request.is_some()
-            || self.git_work.pending()
-            || self
-                .blame_gutters
-                .values()
-                .any(|gutter| gutter.request.is_some())
-            || !self.lsp_state.attach.pending.is_empty()
-            || self.remote_completion.pending.is_some()
-            || (!self.finishing
-                && (self.lsp_state.hover.is_some()
-                    || self.lsp_state.navigation.is_some()
-                    || self.lsp_servers.iter().any(|server| !server.ready)))
+            || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))
     }
 
     /// Finish is an explicit action in both modes. Preserve accepted writes;
@@ -326,6 +303,15 @@ impl Editor {
         self.git_work.mutations.clear();
         self.request_session_save();
         self.recovery_on_finish();
+        // A request waiting for a server's reply has no job to cancel, so
+        // the table ends it here: shutdown does not wait for an answer a
+        // closed server may never send.
+        self.lsp_drain_requests(
+            &strop_core::worker::Outcome::<()>::Cancelled(
+                strop_core::worker::CancelReason::Shutdown,
+            ),
+            |_, _| true,
+        );
         self.scheduler.finish();
         let cancel: Vec<_> = self
             .scheduler
