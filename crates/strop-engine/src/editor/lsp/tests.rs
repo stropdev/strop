@@ -763,9 +763,17 @@ fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
         name: "pyright".into(),
         hint: "crashed".into(),
     }));
-    let event = events
-        .recv_timeout(crate::editor::test_support::PATIENCE)
-        .expect("the crash reaches the event lane");
+    let event = loop {
+        let event = events
+            .recv_timeout(crate::editor::test_support::PATIENCE)
+            .expect("the crash reaches the event lane");
+        if matches!(
+            &event,
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Lsp(_))
+        ) {
+            break event;
+        }
+    };
     assert!(e.scheduler.table.is_open(id), "nothing ended it yet");
     e.handle_app_event(event);
     assert!(

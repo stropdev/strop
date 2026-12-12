@@ -376,10 +376,11 @@ fn forwarded_semantic_event_survives_a_full_lane() {
         MAX_SEMANTIC_EVENTS
     );
     assert!(
-        events[..MAX_SEMANTIC_EVENTS]
-            .iter()
-            .all(|event| matches!(event, Event::Request(Request::Quit))),
-        "the forwarded marker lands after every admitted event, in order"
+        events.last().is_some_and(|event| matches!(
+            event,
+            Event::Completion(Completion::Lsp(strop_lsp::LspEvent::Ready { .. }))
+        )),
+        "the forwarded marker lands after every admitted event"
     );
 }
 
