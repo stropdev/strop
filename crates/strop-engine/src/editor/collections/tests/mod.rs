@@ -169,16 +169,16 @@ fn a_view_keeps_its_positions_through_a_splice_and_a_rebuild() {
     e.generate(a_id, strop_core::Range::charwise(0, 1), "X")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);
-    assert_eq!(word_at(&e, e.marks[&'b'].1), "eta ");
-    assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
+    assert_eq!(word_at(&e, e.places.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.places.marks[&'a'].1), "pha ");
     assert_eq!(word_at(&e, e.head()), "pha ");
     // rebuild: text typed after the last line of an excerpt
     let end = e.doc(b_id).buf().len_bytes();
     e.generate(b_id, strop_core::Range::charwise(end, end), "tail\n")
         .unwrap();
     write::assert_view_is_its_sources(&e, view);
-    assert_eq!(word_at(&e, e.marks[&'b'].1), "eta ");
-    assert_eq!(word_at(&e, e.marks[&'a'].1), "pha ");
+    assert_eq!(word_at(&e, e.places.marks[&'b'].1), "eta ");
+    assert_eq!(word_at(&e, e.places.marks[&'a'].1), "pha ");
     let extra = e.view().sels.extra_heads()[0].head;
     assert_eq!(word_at(&e, extra), "two\n");
 }

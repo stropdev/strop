@@ -8,7 +8,7 @@ fn undo_tree_on_an_empty_history_says_so() {
     let mut e = Editor::new(Buffer::from_text("alpha\n"));
     e.feed_text(" u");
     assert_eq!(e.message(), "undo tree: undo history is empty");
-    assert!(e.undo_browser.is_none());
+    assert!(e.places.undo_browser.is_none());
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn each_x_is_its_own_undo_step_and_feeds_the_undo_tree() {
     e.feed_text("u");
     assert_eq!(e.buf().text(), "bcdef\n", "vim: one x per undo");
     e.feed_text(" u");
-    assert!(e.undo_browser.is_some(), "{}", e.message());
+    assert!(e.places.undo_browser.is_some(), "{}", e.message());
     assert_eq!(e.buf().name.as_deref(), Some("undo tree"));
 }
 

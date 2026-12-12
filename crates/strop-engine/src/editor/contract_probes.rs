@@ -166,10 +166,10 @@ fn review_marks_follow_undo() {
     let mut e = Editor::new(Buffer::from_text("one\nTARGET\n"));
     e.feed_text("jgma");
     e.feed_text("ggOnew<esc>");
-    assert_eq!(e.buf().line_of(e.marks[&'a'].1), 2);
+    assert_eq!(e.buf().line_of(e.places.marks[&'a'].1), 2);
     e.feed_text("u");
     assert_eq!(
-        e.marks[&'a'].1, 4,
+        e.places.marks[&'a'].1, 4,
         "undo must map the mark back with its text"
     );
 }
@@ -188,7 +188,7 @@ fn review_marks_map_in_two_documents_with_equal_history_depth() {
     e.feed_text("jgmb");
     e.feed_text("ggOnew<esc>");
     assert_eq!(
-        e.buf().line_of(e.marks[&'b'].1),
+        e.buf().line_of(e.places.marks[&'b'].1),
         2,
         "anchor watermark must be per document"
     );

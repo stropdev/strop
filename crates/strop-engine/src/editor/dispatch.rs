@@ -69,7 +69,7 @@ impl Editor {
         }
         // The undo browser owns keys only while its buffer is live and
         // current (the stale-state guard stays in feed_undo_browser).
-        if self.undo_browser.as_ref().is_some_and(|ub| {
+        if self.places.undo_browser.as_ref().is_some_and(|ub| {
             self.docs
                 .get(ub.browser)
                 .is_some_and(|d| d.buf().name.as_deref() == Some("undo tree"))

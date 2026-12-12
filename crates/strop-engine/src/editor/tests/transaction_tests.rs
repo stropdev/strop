@@ -46,7 +46,7 @@ fn ranged_ex_delete_maps_marks_through_the_gateway() {
     editor.feed_text("jgma:1d<cr>");
     assert_eq!(editor.buf().text().to_string(), "TARGET\n");
     assert_eq!(
-        editor.marks[&'a'].1, 0,
+        editor.places.marks[&'a'].1, 0,
         "mark follows its text across ranged Ex deletion"
     );
 }
@@ -104,7 +104,7 @@ fn accepted_pipe_maps_anchors_and_is_undoable() {
     editor.feed_text("wgma");
     inject_pipe(&mut editor, 0, 7, "prefix ", "x ");
     assert_eq!(editor.buf().text().to_string(), "x TARGET\n");
-    assert_eq!(editor.marks[&'a'].1, 2);
+    assert_eq!(editor.places.marks[&'a'].1, 2);
     editor.feed_text("u");
     assert_eq!(editor.buf().text().to_string(), "prefix TARGET\n");
 }
@@ -150,7 +150,7 @@ fn gateway_refusal_leaves_the_document_untouched() {
         },
     });
     assert_eq!(editor.buf().text().to_string(), "prefix TARGET\n");
-    assert_eq!(editor.marks[&'a'].1, 7);
+    assert_eq!(editor.places.marks[&'a'].1, 7);
     assert_eq!(
         editor.buf().history().depth(),
         depth_before,

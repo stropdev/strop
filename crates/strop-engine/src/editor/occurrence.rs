@@ -68,12 +68,12 @@ impl Editor {
                     anchor: range.0,
                     head,
                 });
-                self.selecting.occurrence = Some(state);
+                self.places.selecting.occurrence = Some(state);
                 self.occurrence_message();
             }
             Candidate::Exhausted => {
                 let message = format!("no more occurrences of {}", quoted(&state.needle));
-                self.selecting.occurrence = Some(state);
+                self.places.selecting.occurrence = Some(state);
                 self.message = message;
             }
         }
@@ -93,7 +93,7 @@ impl Editor {
                 // no session: seed the caret's word, then enumerate —
                 // seeding IS half of select-all's job
                 self.occurrence_seed();
-                let Some(state) = self.selecting.occurrence.take() else {
+                let Some(state) = self.places.selecting.occurrence.take() else {
                     return;
                 };
                 state
@@ -123,7 +123,7 @@ impl Editor {
             let head = self.buf().clamp_boundary(end - 1);
             self.sels_mut().plant_extra_selection(start, head);
         }
-        self.selecting.occurrence = Some(state);
+        self.places.selecting.occurrence = Some(state);
         self.occurrence_message();
     }
 
@@ -174,7 +174,7 @@ impl Editor {
                 state.added.retain(|range| *range != span);
                 state.skipped.push(span);
                 state.next_from = span.1;
-                self.selecting.occurrence = Some(state);
+                self.places.selecting.occurrence = Some(state);
                 self.occurrence_message();
             }
             None => {
@@ -189,14 +189,15 @@ impl Editor {
     /// stale (the caller decides between seeding and refusing).
     fn occurrence_session(&mut self) -> Option<OccurrenceState> {
         if self
+            .places
             .selecting
             .occurrence
             .as_ref()
             .is_some_and(|state| self.occurrence_fresh(state))
         {
-            return self.selecting.occurrence.take();
+            return self.places.selecting.occurrence.take();
         }
-        self.selecting.occurrence = None;
+        self.places.selecting.occurrence = None;
         None
     }
 
@@ -262,7 +263,7 @@ impl Editor {
         // the session owns the whole selection set
         self.sels_mut().collapse_extras();
         self.mode = Mode::Visual;
-        self.selecting.occurrence = Some(OccurrenceState {
+        self.places.selecting.occurrence = Some(OccurrenceState {
             document: self.current(),
             revision: self.buf().revision(),
             needle: needle.clone(),
@@ -299,7 +300,7 @@ impl Editor {
 
     /// The selection-count message every session mutation leaves behind.
     fn occurrence_message(&mut self) {
-        let Some(state) = &self.selecting.occurrence else {
+        let Some(state) = &self.places.selecting.occurrence else {
             return;
         };
         let n = state.added.len();
