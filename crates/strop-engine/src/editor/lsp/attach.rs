@@ -370,18 +370,7 @@ fn discover_local(
                 }
                 return refused(AttachDecision::Reused(server), name, root);
             }
-            match pin.command(&spec, &root) {
-                Ok(command) => (command, Some(check)),
-                Err(error) => {
-                    return refused(
-                        AttachDecision::SpawnFailed {
-                            reason: error.to_string(),
-                        },
-                        name,
-                        root,
-                    )
-                }
-            }
+            (pin.command(&spec), Some(check))
         }
         _ => (spec.local_command(&root), None),
     };
