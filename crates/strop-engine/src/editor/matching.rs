@@ -285,7 +285,7 @@ impl Editor {
             request: issued.id,
             key: key.clone(),
         };
-        self.admissions.pairs += 1;
+        self.scheduler.admitted.pairs += 1;
         let cancel = Arc::new(AtomicBool::new(false));
         self.analysis.register(key.target.clone());
         self.analysis.pair.pending.insert(
