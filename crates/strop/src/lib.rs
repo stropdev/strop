@@ -260,6 +260,21 @@ fn initial_editor(
     })
 }
 
+/// The host's monotonic clock, for the work that paces itself by elapsed time.
+struct SystemClock(std::time::Instant);
+
+impl SystemClock {
+    fn start() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+
+impl strop_engine::effect::Clock for SystemClock {
+    fn monotonic(&self) -> std::time::Duration {
+        self.0.elapsed()
+    }
+}
+
 /// An editor rooted at the process directory (project-wide: pickers walk
 /// it, LSP and git resolve against it). The engine does not read the
 /// environment, so the binaries do.
@@ -267,6 +282,7 @@ pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let mut editor = editor::Editor::new_in(buffer, cwd);
     editor.set_picker_io(std::sync::Arc::new(strop_picker::io::LocalPickerIo));
+    editor.set_clock(std::sync::Arc::new(SystemClock::start()));
     // The terminal's PTYs and emulator live in the I/O crate; the engine only
     // knows the port (#532).
     #[cfg(feature = "terminal")]

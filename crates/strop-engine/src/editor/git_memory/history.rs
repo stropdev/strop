@@ -6,7 +6,8 @@
 //! above it so the columns stay aligned (0100 §4.3); their lines and the
 //! cursor's row stay put.
 
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
@@ -31,8 +32,9 @@ const PAGE_INTERVAL: Duration = Duration::from_millis(30);
 struct Pager {
     tx: super::GitTx,
     ticket: Ticket<LogKey>,
-    started: Instant,
-    last: Option<Instant>,
+    clock: Arc<dyn crate::effect::Clock>,
+    started: Duration,
+    last: Option<Duration>,
     rows: Vec<LogRow>,
 }
 
@@ -40,13 +42,16 @@ impl Pager {
     fn take(&mut self, mut rows: Vec<LogRow>) {
         self.rows.append(&mut rows);
         let due = match self.last {
-            None => self.rows.len() >= FIRST_PAGE_ROWS || self.started.elapsed() >= PAGE_INTERVAL,
-            Some(last) => last.elapsed() >= PAGE_INTERVAL,
+            None => {
+                self.rows.len() >= FIRST_PAGE_ROWS
+                    || self.clock.monotonic().saturating_sub(self.started) >= PAGE_INTERVAL
+            }
+            Some(last) => self.clock.monotonic().saturating_sub(last) >= PAGE_INTERVAL,
         };
         if due && !self.rows.is_empty() {
             let page = std::mem::take(&mut self.rows);
             self.tx.deliver(GitJob::LogPage(self.ticket.clone(), page));
-            self.last = Some(Instant::now());
+            self.last = Some(self.clock.monotonic());
         }
     }
 }
@@ -128,6 +133,7 @@ pub(super) fn open(
     let client = editor.remote_client();
     let tx = editor.git_tx.clone();
     let pager_ticket = ticket.clone();
+    let clock = editor.clock.clone();
     editor.launch_git_job(
         "git-log",
         "git.log",
@@ -145,10 +151,11 @@ pub(super) fn open(
                 Ok(exec) => exec,
                 Err(error) => return Outcome::failed(FailureKind::Unavailable, error.to_string()),
             };
-            let started = Instant::now();
+            let started = clock.monotonic();
             let mut pager = Pager {
                 tx,
                 ticket: pager_ticket,
+                clock,
                 started,
                 last: None,
                 rows: Vec::new(),

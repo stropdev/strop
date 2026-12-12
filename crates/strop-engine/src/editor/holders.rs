@@ -115,6 +115,7 @@ pub(super) fn remap(
         focus_epoch: _,
         finishing: _,
         tape: _,
+        clock: _,
         git_view: _,
         git_discovery: _,
         hunk_load: _,
