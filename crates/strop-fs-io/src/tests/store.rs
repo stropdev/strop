@@ -733,3 +733,383 @@ fn predictable_staging_symlink_cannot_redirect_a_store() {
         0o600
     );
 }
+
+fn committed(receipt: &StepReceipt) -> bool {
+    matches!(receipt.outcome, StepOutcome::Committed { .. })
+}
+
+fn refusal(receipt: &StepReceipt) -> Option<FsFailureKind> {
+    match &receipt.outcome {
+        StepOutcome::Refused(failure) => Some(failure.kind),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_store_whose_displayed_bytes_still_match_commits_and_one_that_does_not_conflicts() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"displayed\n").unwrap();
+    with_token(|context, token| {
+        let mut intent = store_intent(&file, modified(&file), false, false, b"after\n");
+        intent.store.as_mut().unwrap().displayed =
+            Some(sha2::Sha256::digest(b"displayed\n").into());
+        let receipt = store_apply(context, root.path(), &intent, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_store_names_the_object_it_replaces_and_refuses_another() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let identity = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    assert!(identity.is_some());
+    // A different object takes the name while the original still exists, so no
+    // filesystem can hand the replacement the original's inode number.
+    std::fs::write(&other, b"replacement\n").unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    let replacement = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    assert_ne!(replacement, identity);
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, modified(&file), false, false, b"after again\n");
+        stale.store.as_mut().unwrap().baseline_object = identity;
+        let plan = batch::prepare(context, &[stale], &environment(root.path()), &token).unwrap();
+        let refused = plan
+            .refused
+            .first()
+            .map(|refused| refused.failure.kind)
+            .or_else(|| {
+                let receipts = batch::execute(
+                    context,
+                    &plan,
+                    &std::collections::HashMap::from([(0, ropey::Rope::from_str("after again\n"))]),
+                    &token,
+                );
+                refusal(&receipts[0])
+            });
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"replacement\n");
+    });
+    // The same intent naming the object that is there is accepted.
+    with_token(|context, token| {
+        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
+        right.store.as_mut().unwrap().baseline_object = replacement;
+        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+/// How a store is refused, at review or at execution; None when it committed.
+fn store_refusal(
+    context: &ExecutionContext,
+    root: &Path,
+    intent: OperationIntent,
+    content: &str,
+    token: &strop_core::worker::CancelToken,
+) -> Option<FsFailureKind> {
+    let plan = batch::prepare(context, &[intent], &environment(root), token).unwrap();
+    plan.refused
+        .first()
+        .map(|refused| refused.failure.kind)
+        .or_else(|| {
+            let receipts = batch::execute(
+                context,
+                &plan,
+                &std::collections::HashMap::from([(0, ropey::Rope::from_str(content))]),
+                token,
+            );
+            refusal(&receipts[0])
+        })
+}
+
+/// Inode numbers get reused. Simulate it: the replacement is given the identity the
+/// store was told to expect, so the identity check alone cannot tell it from the original.
+#[test]
+fn a_replacement_that_reuses_the_expected_identity_is_still_refused_when_its_time_differs() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    std::fs::write(&other, b"someone else's bytes\n").unwrap();
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    std::fs::File::options()
+        .write(true)
+        .open(&other)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    let reused = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, baseline, false, false, b"mine\n");
+        stale.store.as_mut().unwrap().baseline_object = reused;
+        let refused = store_refusal(context, root.path(), stale, "mine\n", &token);
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"someone else's bytes\n");
+    });
+}
+
+/// The same, with the replacement made to carry the original's modification time too:
+/// only the displayed bytes can tell it apart.
+#[test]
+fn a_replacement_that_reuses_identity_and_time_is_refused_when_the_displayed_bytes_differ() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let baseline = modified(&file);
+    let original_time = std::fs::metadata(&file).unwrap().modified().unwrap();
+    std::fs::write(&other, b"someone else's bytes\n").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&other)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(original_time))
+        .unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    assert_eq!(modified(&file), baseline);
+    let reused = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, baseline, false, false, b"mine\n");
+        let policy = stale.store.as_mut().unwrap();
+        policy.baseline_object = reused;
+        policy.displayed = Some(sha2::Sha256::digest(b"before\n").into());
+        let refused = store_refusal(context, root.path(), stale, "mine\n", &token);
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"someone else's bytes\n");
+    });
+}
+
+#[test]
+fn a_store_names_the_attributes_it_replaces_and_refuses_others() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let attributes = crate::attributes::fingerprint(
+        &crate::attributes::read(&std::fs::File::open(&file).unwrap()).unwrap(),
+    );
+    with_token(|context, token| {
+        let mut wrong = store_intent(&file, modified(&file), false, false, b"after\n");
+        wrong.store.as_mut().unwrap().baseline_attributes = Some([7; 32]);
+        let plan = batch::prepare(context, &[wrong], &environment(root.path()), &token).unwrap();
+        let refused = plan
+            .refused
+            .first()
+            .map(|refused| refused.failure.kind)
+            .or_else(|| {
+                let receipts = batch::execute(
+                    context,
+                    &plan,
+                    &std::collections::HashMap::from([(0, ropey::Rope::from_str("after\n"))]),
+                    &token,
+                );
+                refusal(&receipts[0])
+            });
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"before\n");
+
+        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
+        right.store.as_mut().unwrap().baseline_attributes = Some(attributes);
+        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_forced_store_overwrites_a_file_written_while_it_was_staging() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    with_token(|context, token| {
+        let receipt =
+            local::test_support::with_fault(local::test_support::Fault::ExternalWrite, || {
+                store_apply(
+                    context,
+                    root.path(),
+                    &store_intent(&file, modified(&file), true, false, b"after\n"),
+                    "after\n",
+                    &token,
+                )
+            });
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_destination_swapped_for_a_symlink_after_preparation_is_not_followed() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let target = root.path().join("target.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    std::fs::write(&target, b"target\n").unwrap();
+    with_token(|context, token| {
+        let intent = store_intent(&file, modified(&file), true, false, b"after\n");
+        let plan = batch::prepare(context, &[intent], &environment(root.path()), &token).unwrap();
+        assert_eq!(plan.steps.len(), 1);
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        let receipts = batch::execute(
+            context,
+            &plan,
+            &std::collections::HashMap::from([(0, ropey::Rope::from_str("after\n"))]),
+            &token,
+        );
+        // Opening the name with NOFOLLOW fails outright; following it would report the
+        // target as "changed after preparation", a Conflict.
+        assert_ne!(refusal(&receipts[0]), Some(FsFailureKind::Conflict));
+        assert!(refusal(&receipts[0]).is_some(), "{:?}", receipts[0].outcome);
+        assert_eq!(std::fs::read(&target).unwrap(), b"target\n");
+    });
+}
+
+#[test]
+fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_state_still_holds() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    with_token(|context, token| {
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &store_intent(&file, modified(&file), false, false, b"after\n"),
+            "after\n",
+            &token,
+        );
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        let lost = StepReceipt {
+            step: receipt.step,
+            operation: receipt.operation,
+            outcome: StepOutcome::Unconfirmed {
+                detail: "reply lost".into(),
+                observed_destination: None,
+                recovery: None,
+                publication: None,
+            },
+        };
+        let verdict = |lost: &StepReceipt| local::verify(lost, context, &token).unwrap();
+        assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
+        // The same receipt with one field of its before-state missing, or different:
+        // the bytes at the name no longer prove this save landed.
+        type Change = fn(&mut strop_workspace::Observation);
+        let broken: [(&str, Change); 10] = [
+            ("no permissions", |value| value.permissions = None),
+            ("no uid", |value| value.uid = None),
+            ("no gid", |value| value.gid = None),
+            ("no modified", |value| value.modified = None),
+            ("no attributes", |value| value.attributes = None),
+            ("other permissions", |value| {
+                value.permissions = strop_workspace::Permissions::new(0o111).ok();
+            }),
+            ("other uid", |value| {
+                value.uid = value.uid.map(|uid| uid + 1)
+            }),
+            ("other gid", |value| {
+                value.gid = value.gid.map(|gid| gid + 1)
+            }),
+            ("other modified", |value| {
+                value.modified = Some(strop_workspace::FileTime {
+                    seconds: 1,
+                    nanos: 0,
+                });
+            }),
+            ("other attributes", |value| value.attributes = Some([9; 32])),
+        ];
+        for (what, change) in broken {
+            let mut changed = lost.clone();
+            let Some(value) = changed
+                .operation
+                .destination
+                .as_mut()
+                .and_then(|destination| destination.value.as_mut())
+            else {
+                panic!("the prepared store has a before-state");
+            };
+            change(value);
+            assert!(
+                matches!(verdict(&changed), VerifiedOutcome::Unknown { .. }),
+                "{what}"
+            );
+        }
+        assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
+    });
+}
+
+fn verification_laps(with_witness: bool) {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let keep_time = |time: std::time::SystemTime| {
+        std::fs::File::open(&file)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(time))
+            .unwrap();
+    };
+    with_token(|context, token| {
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &store_intent(&file, modified(&file), false, false, b"after\n"),
+            "after\n",
+            &token,
+        );
+        let StepOutcome::Committed { publication, .. } = &receipt.outcome else {
+            panic!("{:?}", receipt.outcome);
+        };
+        assert!(publication.is_some(), "the store published a witness");
+        let landed = std::fs::metadata(&file).unwrap().modified().unwrap();
+        let lost = StepReceipt {
+            step: receipt.step,
+            operation: receipt.operation.clone(),
+            outcome: StepOutcome::Unconfirmed {
+                detail: "reply lost".into(),
+                observed_destination: None,
+                recovery: None,
+                publication: if with_witness { *publication } else { None },
+            },
+        };
+        let verdict = || local::verify(&lost, context, &token).unwrap();
+        assert!(
+            matches!(verdict(), VerifiedOutcome::Committed(_)),
+            "as published"
+        );
+        // Other bytes of the same size under the same time and mode.
+        std::fs::write(&file, b"AFTER\n").unwrap();
+        keep_time(landed);
+        assert!(
+            matches!(verdict(), VerifiedOutcome::Unknown { .. }),
+            "same-size foreign bytes"
+        );
+        if with_witness {
+            // A new file (another inode) with the intended bytes under the same time.
+            // Made while the owned inode still exists, so it cannot reuse its number.
+            let replacement = file.with_extension("replacement");
+            std::fs::write(&replacement, b"after\n").unwrap();
+            std::fs::rename(&replacement, &file).unwrap();
+            keep_time(landed);
+            assert!(
+                matches!(verdict(), VerifiedOutcome::Unknown { .. }),
+                "the owned inode is gone"
+            );
+        }
+    });
+}
+
+#[test]
+fn verification_with_a_witness_needs_the_owned_version_and_the_intended_bytes() {
+    verification_laps(true);
+}
+
+#[test]
+fn verification_without_a_witness_needs_the_intended_bytes_under_the_preserved_metadata() {
+    verification_laps(false);
+}
