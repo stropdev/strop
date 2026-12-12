@@ -756,3 +756,198 @@ fn saving_over_a_file_the_user_does_not_own_is_refused_at_admission() {
     let error = refusal_of(&request, root.path()).unwrap_err();
     assert_eq!(error.kind, FsFailureKind::Permission, "{error}");
 }
+
+fn plan(root: &Path, intents: &[OperationIntent]) -> batch::PreparedBatch {
+    with_token(|context, token| {
+        batch::prepare(context, intents, &environment(root), &token).unwrap()
+    })
+}
+
+fn refusal_details(plan: &batch::PreparedBatch) -> Vec<String> {
+    plan.refused
+        .iter()
+        .map(|refusal| refusal.failure.detail.clone())
+        .collect()
+}
+
+#[test]
+fn a_batch_may_hold_512_steps_and_no_more() {
+    let root = tempfile::tempdir().unwrap();
+    let intents = |count: usize| -> Vec<OperationIntent> {
+        (0..count)
+            .map(|index| {
+                intent(
+                    OperationKind::CreateFile,
+                    None,
+                    Some(&root.path().join(format!("f{index}"))),
+                )
+            })
+            .collect()
+    };
+    let full = plan(root.path(), &intents(batch::STEP_LIMIT));
+    assert_eq!(full.steps.len(), batch::STEP_LIMIT);
+    assert!(full.refused.is_empty());
+    let error = with_token(|context, token| {
+        batch::prepare(
+            context,
+            &intents(batch::STEP_LIMIT + 1),
+            &environment(root.path()),
+            &token,
+        )
+        .unwrap_err()
+    });
+    assert_eq!(error.kind, FsFailureKind::Incomplete);
+}
+
+#[test]
+fn a_batch_that_needs_a_parent_step_beyond_the_step_bound_is_refused_whole() {
+    let root = tempfile::tempdir().unwrap();
+    let mut intents: Vec<_> = (0..batch::STEP_LIMIT - 1)
+        .map(|index| {
+            intent(
+                OperationKind::CreateFile,
+                None,
+                Some(&root.path().join(format!("f{index}"))),
+            )
+        })
+        .collect();
+    intents.push(intent(
+        OperationKind::CreateFile,
+        None,
+        Some(&root.path().join("missing").join("file")),
+    ));
+    let plan = plan(root.path(), &intents);
+    assert!(plan.steps.is_empty(), "{} steps", plan.steps.len());
+    assert_eq!(plan.refused.len(), batch::STEP_LIMIT);
+    assert!(refusal_details(&plan)[0].contains("exceeds the operation bound"));
+}
+
+#[test]
+fn a_missing_parent_chain_is_bounded_at_128_components() {
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let depth = base.components().count();
+    let nested = |parent_components: usize| {
+        let mut path = base.clone();
+        for index in 0..parent_components - depth {
+            path.push(format!("d{index}"));
+        }
+        path.join("file")
+    };
+    let allowed = plan(
+        root.path(),
+        &[intent(OperationKind::CreateFile, None, Some(&nested(128)))],
+    );
+    assert!(
+        allowed.refused.is_empty(),
+        "{:?}",
+        refusal_details(&allowed)
+    );
+    assert_eq!(allowed.steps.len(), 128 - depth + 1);
+    let refused = plan(
+        root.path(),
+        &[intent(OperationKind::CreateFile, None, Some(&nested(129)))],
+    );
+    assert!(refused.steps.is_empty());
+    assert!(refusal_details(&refused)[0].contains("exceeds the operation bound"));
+}
+
+#[test]
+fn an_explicit_directory_step_is_the_parent_a_later_file_waits_for_not_a_second_creation() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("new");
+    let plan = plan(
+        root.path(),
+        &[
+            intent(OperationKind::CreateDirectory, None, Some(&directory)),
+            intent(
+                OperationKind::CreateFile,
+                None,
+                Some(&directory.join("file")),
+            ),
+        ],
+    );
+    assert!(plan.refused.is_empty(), "{:?}", refusal_details(&plan));
+    assert_eq!(plan.steps.len(), 2);
+}
+
+#[test]
+fn two_steps_may_read_one_source_but_not_one_that_another_takes_away() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    std::fs::write(&source, "x").unwrap();
+    let copy = |name: &str| {
+        intent(
+            OperationKind::Copy,
+            Some(&source),
+            Some(&root.path().join(name)),
+        )
+    };
+    let readers = plan(root.path(), &[copy("one"), copy("two")]);
+    assert!(
+        readers.refused.is_empty(),
+        "{:?}",
+        refusal_details(&readers)
+    );
+    assert_eq!(readers.steps.len(), 2);
+    for order in [
+        [
+            copy("one"),
+            intent(OperationKind::Remove, Some(&source), None),
+        ],
+        [
+            intent(OperationKind::Remove, Some(&source), None),
+            copy("one"),
+        ],
+    ] {
+        let conflicting = plan(root.path(), &order);
+        assert!(conflicting.steps.is_empty());
+        assert!(
+            refusal_details(&conflicting)[0].contains("conflicting operations own one source"),
+            "{:?}",
+            refusal_details(&conflicting)
+        );
+    }
+}
+
+#[test]
+fn work_inside_a_directory_that_moves_needs_its_own_review() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    std::fs::write(directory.join("inner"), "x").unwrap();
+    let moved = intent(
+        OperationKind::Rename,
+        Some(&directory),
+        Some(&root.path().join("moved")),
+    );
+    for inside in [
+        intent(
+            OperationKind::CreateFile,
+            None,
+            Some(&directory.join("new")),
+        ),
+        intent(OperationKind::Remove, Some(&directory.join("inner")), None),
+    ] {
+        for order in [
+            [moved.clone(), inside.clone()],
+            [inside.clone(), moved.clone()],
+        ] {
+            let overlapping = plan(root.path(), &order);
+            assert!(overlapping.steps.is_empty(), "{:?}", order);
+            assert!(
+                refusal_details(&overlapping)[0].contains("parent/child operation overlap"),
+                "{:?}",
+                refusal_details(&overlapping)
+            );
+        }
+    }
+    // Siblings of the directory are not inside it.
+    let sibling = intent(
+        OperationKind::CreateFile,
+        None,
+        Some(&root.path().join("dir-sibling")),
+    );
+    let apart = plan(root.path(), &[moved, sibling]);
+    assert!(apart.refused.is_empty(), "{:?}", refusal_details(&apart));
+}
