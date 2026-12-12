@@ -9,21 +9,20 @@
 pub(super) mod member;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 
 use strop_core::worker::{CancelToken, WorkerId};
 use strop_lsp::languages::LayerDiagnostic;
 use strop_lsp::registry::{self, ServerSpec};
-use strop_lsp::{LspEvent, ServerId};
-use strop_lsp_io::Client;
+use strop_lsp::ServerId;
+use strop_lsp_io::{Client, Events};
 use strop_workspace::Filesystem;
 
 /// A live connection produced by discovery: the client handle plus the
-/// event stream every server owns.
+/// gate its events wait behind until the editor adopts it.
 pub(crate) struct LiveTransport {
     pub client: Client,
-    pub rx: Receiver<LspEvent>,
+    pub events: Arc<super::events::ServerEvents>,
 }
 
 /// What discovery was asked to do — the tape records this before any
@@ -387,18 +386,18 @@ fn discover_local(
         }
         _ => (spec.local_command(&root), None),
     };
-    let (tx, rx) = channel();
+    let events = super::events::ServerEvents::held();
     match Client::spawn_checked(
         &spec,
         strop_lsp::Workspace::Local { root: root.clone() },
-        tx,
+        Events::shared(events.clone()),
         command,
         move || launch_check.map_or(Ok(()), |check| check()),
     ) {
         Ok(client) => {
             let server = client.id();
             if let Ok(mut table) = transport.lock() {
-                table.insert(server, LiveTransport { client, rx });
+                table.insert(server, LiveTransport { client, events });
             }
             AttachRecord {
                 ticket: *ticket,

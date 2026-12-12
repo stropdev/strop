@@ -7,6 +7,6 @@
 mod client;
 
 pub use client::{
-    structure_tokens, Client, SpawnError, DECODE_BYTES_PER_TOKEN, MAX_DECODE_BYTES,
-    MAX_DECODE_TOKENS,
+    structure_tokens, Client, EventSink, Events, SpawnError, DECODE_BYTES_PER_TOKEN,
+    MAX_DECODE_BYTES, MAX_DECODE_TOKENS,
 };

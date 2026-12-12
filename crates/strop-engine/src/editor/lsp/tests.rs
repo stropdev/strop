@@ -286,7 +286,6 @@ fn server_message_reaches_the_modeline_from_its_owner() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::ServerMessage {
@@ -315,7 +314,6 @@ fn a_dropped_notification_is_said_for_its_owner_only() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::NotificationDropped {
@@ -695,7 +693,6 @@ fn owned_server(e: &mut Editor, id: u64) -> ServerId {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     server
@@ -740,6 +737,49 @@ fn a_server_crash_ends_every_ticket_it_still_owed_a_reply_for() {
     // The reply the crash made impossible, arriving anyway, ends nothing twice.
     hover(&mut e, context, "late");
     assert!(e.scheduler.table.is_open(elsewhere));
+}
+
+/// The crash arrives the way a client's own sink delivers it: through the
+/// scheduler's channel and the event lane, not by a direct call.
+#[test]
+fn a_crash_posted_by_the_clients_sink_ends_the_tickets_it_owed_a_reply_for() {
+    use strop_lsp_io::EventSink;
+    let mut e = editor("a\n");
+    let (lane, events) = crate::editor::events::channel();
+    e.connect_events(lane);
+    let context = arm(&mut e, 1, RequestKind::Hover, PositionEncoding::Utf16);
+    let server = context.stamp.server;
+    owned_server(&mut e, 7);
+    let id = e
+        .lsp_track_request(
+            state::ReplyKey::Stamp(server, RequestId::new(1)),
+            Some(context.stamp.document),
+        )
+        .unwrap();
+    let sink = super::events::ServerEvents::held();
+    sink.release(e.scheduler.engine_sender());
+    assert!(sink.post(LspEvent::Failed {
+        server,
+        name: "pyright".into(),
+        hint: "crashed".into(),
+    }));
+    let event = loop {
+        let event = events
+            .recv_timeout(crate::editor::test_support::PATIENCE)
+            .expect("the crash reaches the event lane");
+        if matches!(
+            &event,
+            crate::editor::events::Event::Completion(crate::editor::events::Completion::Lsp(_))
+        ) {
+            break event;
+        }
+    };
+    assert!(e.scheduler.table.is_open(id), "nothing ended it yet");
+    e.handle_app_event(event);
+    assert!(
+        !e.scheduler.table.is_open(id),
+        "the crash drained the ticket through the scheduler's channel"
+    );
 }
 
 #[test]

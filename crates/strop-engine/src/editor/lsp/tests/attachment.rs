@@ -358,7 +358,6 @@ fn failed_server_event_names_the_command_and_removes_the_server() {
         root: PathBuf::from("/workspace"),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: true,
     });
     e.handle_lsp_event(LspEvent::Failed {
@@ -482,7 +481,6 @@ fn recovery_clears_only_its_owned_failure_scope() {
         root: two.clone(),
         target: strop_workspace::Filesystem::Local,
         client: None,
-        rx: std::sync::mpsc::channel().1,
         ready: false,
     });
     e.handle_lsp_event(LspEvent::Ready {

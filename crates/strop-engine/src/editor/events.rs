@@ -14,7 +14,6 @@
 //! headless harness keeps the raw channels (no forwarders) and drives
 //! the same per-event handlers through the drains.
 
-use std::sync::mpsc::Receiver;
 mod channel;
 pub use channel::{
     channel, AdmissionRefusal, EventReceiver, EventSender, RecvTimeoutError, Refused,
@@ -37,29 +36,6 @@ pub(crate) use types::Delivery;
 pub(crate) use types::EngineEvent;
 pub use types::{Completion, Event, Notice, Request};
 
-/// A forwarder: move every item of a job channel onto the app channel.
-/// Job-channel events are one-shot facts (completions, terminal stops),
-/// never coalescible UI hints: a full semantic lane must backpressure the
-/// forwarder, never drop the event. A refused-then-dropped terminal event
-/// strands the editor's pending state (0057 VF19, the UiSessionModel
-/// storm finding: a storm-full lane refused the forwarded picker-ranking
-/// `Stopped`, the forwarder died, `picker_ranking.retiring` never emptied
-/// and shutdown burned its whole jobs budget).
-fn forward<T: Send + 'static>(
-    rx: Receiver<T>,
-    tx: EventSender,
-    wrap: impl Fn(T) -> Completion + Send + 'static,
-) {
-    std::thread::spawn(move || {
-        while let Ok(item) = rx.recv() {
-            let event = wrap(item);
-            if tx.send_blocking(event).is_err() {
-                break;
-            }
-        }
-    });
-}
-
 impl Editor {
     /// Connect the editor's job channels to the app event channel
     /// (TUI only — headless keeps the raw channels for its drains).
@@ -71,10 +47,6 @@ impl Editor {
             .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok())
         {
             self.message = format!("job results unavailable: {}", failure.message);
-        }
-        for srv in &mut self.lsp_servers {
-            let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
-            forward(rx, tx.clone(), Completion::Lsp);
         }
         self.completion.connect_events(tx.clone());
         self.app_tx = Some(tx);
@@ -171,7 +143,7 @@ impl Editor {
         self.after_event(false);
     }
 
-    fn handle_completion_event(&mut self, completion: Completion) {
+    pub(crate) fn handle_completion_event(&mut self, completion: Completion) {
         if !self.view_is_live() && completion.needs_live_view() {
             return;
         }
