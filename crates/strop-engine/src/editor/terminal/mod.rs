@@ -161,11 +161,10 @@ impl State {
 impl State {
     pub(crate) fn pending(&self) -> bool {
         self.entries.values().any(|entry| {
-            matches!(entry.phase, Phase::Starting | Phase::Closing)
-                || entry
-                    .service
-                    .as_ref()
-                    .is_some_and(|service| service.pending())
+            entry
+                .service
+                .as_ref()
+                .is_some_and(|service| service.pending())
         })
     }
     pub(crate) fn live(&self) -> bool {
