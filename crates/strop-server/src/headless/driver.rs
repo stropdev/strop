@@ -114,6 +114,12 @@ impl Driver {
         self.draw()
     }
     fn wait(&mut self, duration: Duration, target: WaitTarget, draw: bool) -> io::Result<()> {
+        if target == WaitTarget::Delay {
+            // a script that waits lets the editor's timers see the time pass
+            strop_trace_io::advance_logical_clock(
+                u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+            );
+        }
         let deadline = Instant::now().checked_add(duration).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -187,6 +193,7 @@ pub fn run_script(
         steps.next();
     }
     editor.set_session_policy(crate::engine_session::SessionPolicy::Disabled);
+    editor.disable_notifications();
     if editor.tape().observes() {
         editor.tape().seed(&Seed::capture(&editor)?)?;
     }
@@ -196,6 +203,14 @@ pub fn run_script(
         seen: Seen::default(),
     };
     driver.apply(Action::Start { open })?;
+    // Start issues the git context; the first draw issues the analysis and the completion.
+    // Settling each before the next starts, and drawing once between, means no recording
+    // depends on which of them finishes first (#863).
+    driver.wait(jobs_budget(), WaitTarget::Jobs, false)?;
+    driver.draw()?;
+    for target in [WaitTarget::Analysis, WaitTarget::Completion] {
+        driver.wait(jobs_budget(), target, false)?;
+    }
     driver.draw()?;
     for line in steps {
         let (kind, arguments) = directives::parse(line)?;

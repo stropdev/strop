@@ -157,3 +157,20 @@ fn cancellation_crosses_a_full_retirement_budget_without_waiting_for_ui_leases()
     retire(&mailbox);
     assert_eq!(mailbox.take().usage.charged_bytes, 0);
 }
+
+/// The hint that admission may retry means nothing once the worker has stopped, and it must
+/// not make two drains of one stop differ.
+#[test]
+fn the_drain_that_reports_a_stop_reports_no_capacity_change() {
+    let mailbox = Arc::new(CompletionMailbox::default());
+    mailbox.capacity();
+    let drain = mailbox.take();
+    assert!(drain.capacity_changed, "a hint with no stop is reported");
+    assert!(drain.stopped.is_none());
+    assert!(!mailbox.take().capacity_changed, "and consumed");
+    mailbox.capacity();
+    mailbox.finish_native(Outcome::Success(()));
+    let drain = mailbox.take();
+    assert!(drain.stopped.is_some());
+    assert!(!drain.capacity_changed, "moot after the stop");
+}

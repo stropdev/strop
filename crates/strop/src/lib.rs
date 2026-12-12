@@ -47,6 +47,12 @@ fn launch() -> Result<(), Box<dyn Error>> {
                 path,
                 TraceOptions {
                     content: options.content,
+                    // a headless script has no wall time: two recordings are identical
+                    clock: if matches!(options.command, cli::Command::Headless { .. }) {
+                        strop_trace_io::Clock::Logical
+                    } else {
+                        strop_trace_io::Clock::Wall
+                    },
                     ..TraceOptions::default()
                 },
             )
