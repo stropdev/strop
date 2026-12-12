@@ -883,3 +883,142 @@ fn a_destination_swapped_for_a_symlink_after_preparation_is_not_followed() {
         assert_eq!(std::fs::read(&target).unwrap(), b"target\n");
     });
 }
+
+#[test]
+fn a_receiptless_store_verifies_only_when_every_preserved_field_of_the_before_state_still_holds() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    with_token(|context, token| {
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &store_intent(&file, modified(&file), false, false, b"after\n"),
+            "after\n",
+            &token,
+        );
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        let lost = StepReceipt {
+            step: receipt.step,
+            operation: receipt.operation,
+            outcome: StepOutcome::Unconfirmed {
+                detail: "reply lost".into(),
+                observed_destination: None,
+                recovery: None,
+                publication: None,
+            },
+        };
+        let verdict = |lost: &StepReceipt| local::verify(lost, context, &token).unwrap();
+        assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
+        // The same receipt with one field of its before-state missing, or different:
+        // the bytes at the name no longer prove this save landed.
+        let broken: [(&str, fn(&mut strop_workspace::Observation)); 10] = [
+            ("no permissions", |value| value.permissions = None),
+            ("no uid", |value| value.uid = None),
+            ("no gid", |value| value.gid = None),
+            ("no modified", |value| value.modified = None),
+            ("no attributes", |value| value.attributes = None),
+            ("other permissions", |value| {
+                value.permissions = strop_workspace::Permissions::new(0o111).ok();
+            }),
+            ("other uid", |value| {
+                value.uid = value.uid.map(|uid| uid + 1)
+            }),
+            ("other gid", |value| {
+                value.gid = value.gid.map(|gid| gid + 1)
+            }),
+            ("other modified", |value| {
+                value.modified = Some(strop_workspace::FileTime {
+                    seconds: 1,
+                    nanos: 0,
+                });
+            }),
+            ("other attributes", |value| value.attributes = Some([9; 32])),
+        ];
+        for (what, change) in broken {
+            let mut changed = lost.clone();
+            let Some(value) = changed
+                .operation
+                .destination
+                .as_mut()
+                .and_then(|destination| destination.value.as_mut())
+            else {
+                panic!("the prepared store has a before-state");
+            };
+            change(value);
+            assert!(
+                matches!(verdict(&changed), VerifiedOutcome::Unknown { .. }),
+                "{what}"
+            );
+        }
+        assert!(matches!(verdict(&lost), VerifiedOutcome::Committed(_)));
+    });
+}
+
+fn verification_laps(with_witness: bool) {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let keep_time = |time: std::time::SystemTime| {
+        std::fs::File::open(&file)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(time))
+            .unwrap();
+    };
+    with_token(|context, token| {
+        let receipt = store_apply(
+            context,
+            root.path(),
+            &store_intent(&file, modified(&file), false, false, b"after\n"),
+            "after\n",
+            &token,
+        );
+        let StepOutcome::Committed { publication, .. } = &receipt.outcome else {
+            panic!("{:?}", receipt.outcome);
+        };
+        assert!(publication.is_some(), "the store published a witness");
+        let landed = std::fs::metadata(&file).unwrap().modified().unwrap();
+        let lost = StepReceipt {
+            step: receipt.step,
+            operation: receipt.operation.clone(),
+            outcome: StepOutcome::Unconfirmed {
+                detail: "reply lost".into(),
+                observed_destination: None,
+                recovery: None,
+                publication: if with_witness { *publication } else { None },
+            },
+        };
+        let verdict = || local::verify(&lost, context, &token).unwrap();
+        assert!(
+            matches!(verdict(), VerifiedOutcome::Committed(_)),
+            "as published"
+        );
+        // Other bytes of the same size under the same time and mode.
+        std::fs::write(&file, b"AFTER\n").unwrap();
+        keep_time(landed);
+        assert!(
+            matches!(verdict(), VerifiedOutcome::Unknown { .. }),
+            "same-size foreign bytes"
+        );
+        if with_witness {
+            // A new file (another inode) with the intended bytes under the same time.
+            std::fs::remove_file(&file).unwrap();
+            std::fs::write(&file, b"after\n").unwrap();
+            keep_time(landed);
+            assert!(
+                matches!(verdict(), VerifiedOutcome::Unknown { .. }),
+                "the owned inode is gone"
+            );
+        }
+    });
+}
+
+#[test]
+fn verification_with_a_witness_needs_the_owned_version_and_the_intended_bytes() {
+    verification_laps(true);
+}
+
+#[test]
+fn verification_without_a_witness_needs_the_intended_bytes_under_the_preserved_metadata() {
+    verification_laps(false);
+}
