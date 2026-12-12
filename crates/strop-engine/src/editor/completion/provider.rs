@@ -138,7 +138,7 @@ impl Editor {
             trigger,
             prefix_start,
         );
-        let prepared = self.tape.call("completion.prepare", &args, || {
+        let prepared = self.calls().call("completion.prepare", &args, || {
             let client = self
                 .lsp_live_client(server)
                 .ok_or(RequestRefusal::NotReady)?;
@@ -169,7 +169,7 @@ impl Editor {
             session.language = ProviderState::Pending;
         }
         let mailbox = self.completion.worker.mailbox().map(Arc::downgrade);
-        let launched = self.tape.call(
+        let launched = self.calls().call(
             "completion.launch",
             &(query.request, metadata.stamp),
             || {
@@ -277,7 +277,7 @@ impl Editor {
             return;
         };
         let mut pending = None;
-        let prepared = self.tape.call(
+        let prepared = self.calls().call(
             "completion.resolve.prepare",
             &(query.request, scope, &candidate),
             || {
@@ -308,7 +308,7 @@ impl Editor {
             session.resolve = super::session::ResolveState::Pending(stamp);
         }
         let mailbox = self.completion.worker.mailbox().map(Arc::downgrade);
-        let launched = self.tape.call(
+        let launched = self.calls().call(
             "completion.resolve.launch",
             &(query.request, stamp, &candidate),
             || {
