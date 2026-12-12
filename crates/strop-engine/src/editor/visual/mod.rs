@@ -35,7 +35,7 @@ impl Editor {
         // gv's memory: the live visual range, refreshed per key — any
         // exit path (Esc, operator, yank) leaves the last range behind
         let p = self.sels().primary();
-        self.last_visual = Some(LastVisual {
+        self.places.last_visual = Some(LastVisual {
             document: self.current(),
             anchor: LinePos::at(self.buf(), p.anchor),
             head: LinePos::at(self.buf(), p.head),

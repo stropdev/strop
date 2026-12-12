@@ -1774,6 +1774,7 @@ dependencies = [
  "strop-trace",
  "strop-trace-io",
  "strop-view",
+ "tempfile",
 ]
 
 [[package]]

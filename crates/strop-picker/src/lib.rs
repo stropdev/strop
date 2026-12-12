@@ -9,6 +9,7 @@ pub mod query;
 pub use query::{ItemFacts, SymbolRow};
 pub mod rank;
 pub use rank::{FilterRequest, Ranking, RankingEvent, RankingWorker, Row};
+pub mod io;
 mod line_edit;
 mod replacer;
 pub use replacer::{replace_span, Replacer};
@@ -20,7 +21,7 @@ pub use workset::WorksetSnapshot;
 pub use line_edit::LineEdit;
 
 pub use score::fuzzy_score;
-pub use source::catalog::{ProjectCatalog, WarmHint, WarmProject};
+pub use source::catalog::{Project, ProjectCatalog, WarmHint, WarmProject};
 pub use source::symbols::DiskShard;
 pub use source::{
     display_path, InventoryGuard, InventoryRoot, PickerMsg, SearchHost, SelectionPolicy,

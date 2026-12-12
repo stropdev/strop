@@ -12,7 +12,7 @@
 use strop_core::id::DocumentId;
 use strop_core::Buffer;
 
-use super::Editor;
+use super::{places, Editor};
 
 /// One applied edit, in the coordinates it addressed, with what the buffer
 /// knew about its lines before the text changed.
@@ -82,9 +82,16 @@ pub(super) fn remap(
     editor.map_navigation_records(id, map);
     let Editor {
         // moved here
-        marks,
-        last_visual,
-        last_insert_pos,
+        places:
+            places::Places {
+                marks,
+                last_visual,
+                last_insert_pos,
+                // no position of a document's text, or derived state
+                undo_browser: _,
+                selecting: _,
+                change_idx: _,
+            },
         panes,
         tabs,
         collections,
@@ -118,8 +125,6 @@ pub(super) fn remap(
         git_work: _,
         mode: _,
         walker: _,
-        undo_browser: _,
-        selecting: _,
         // snippet, block insert and replay state: text and keys, no position
         // of a document held across an edit
         insert_session: _,
@@ -129,7 +134,6 @@ pub(super) fn remap(
         message: _,
         feedback: _,
         should_quit: _,
-        change_idx: _,
         view_rows: _,
         app_tx: _,
         lsp_state: _,
@@ -300,9 +304,9 @@ mod tests {
         editor.feed_text("Ggg"); // jump records
         let held = |editor: &Editor| {
             (
-                editor.marks[&'a'],
-                format!("{:?}", editor.last_visual),
-                format!("{:?}", editor.last_insert_pos),
+                editor.places.marks[&'a'],
+                format!("{:?}", editor.places.last_visual),
+                format!("{:?}", editor.places.last_insert_pos),
             )
         };
         let jumps = |editor: &Editor| -> Vec<usize> {

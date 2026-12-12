@@ -218,7 +218,7 @@ impl Editor {
     /// end any occurrence session (0049 §7) — the stretched seed
     /// collapses with it.
     pub(crate) fn collapse_cursors(&mut self) {
-        let occurrence = self.selecting.occurrence.take().is_some();
+        let occurrence = self.places.selecting.occurrence.take().is_some();
         if occurrence {
             let head = self.head();
             self.sels_mut().collapse_primary(head);
@@ -249,7 +249,9 @@ impl Editor {
 
     /// `gm{a}`: set mark a at the cursor.
     pub(crate) fn set_mark(&mut self, mark: char) {
-        self.marks.insert(mark, (self.current(), self.head()));
+        self.places
+            .marks
+            .insert(mark, (self.current(), self.head()));
         self.message = format!("mark {mark} set");
     }
 
@@ -286,6 +288,7 @@ impl Editor {
                 .last_insert_here()
                 .map(|at| clamp(at.offset(self.buf()))),
             name => self
+                .places
                 .marks
                 .get(&name)
                 .filter(|(document, _)| *document == self.current())
@@ -297,6 +300,7 @@ impl Editor {
     /// the which-key mark cards' live rows (0047 §3).
     pub(crate) fn mark_rows(&self) -> Vec<(char, usize, String)> {
         let mut rows: Vec<_> = self
+            .places
             .marks
             .iter()
             .filter_map(|(name, (document, offset))| {
@@ -313,7 +317,7 @@ impl Editor {
     /// `` `{a} `` (`exact`) / `'{a}` (the line's first non-blank): jump to
     /// a mark, switching buffer if a letter mark lives in another one.
     pub(crate) fn jump_mark(&mut self, mark: char, exact: bool) {
-        let target = match self.marks.get(&mark).copied() {
+        let target = match self.places.marks.get(&mark).copied() {
             Some(target) => Some(target),
             None => self
                 .mark_offset(mark)
