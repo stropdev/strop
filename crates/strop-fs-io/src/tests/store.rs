@@ -765,19 +765,16 @@ fn a_store_whose_displayed_bytes_still_match_commits_and_one_that_does_not_confl
 fn a_store_names_the_object_it_replaces_and_refuses_another() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("note.txt");
+    let other = root.path().join("replacement.txt");
     std::fs::write(&file, b"before\n").unwrap();
     let identity = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
     assert!(identity.is_some());
-    with_token(|context, token| {
-        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
-        right.store.as_mut().unwrap().baseline_object = identity;
-        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
-        assert!(committed(&receipt), "{:?}", receipt.outcome);
-        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
-    });
-    // The same intent against a different object (the file replaced by a new inode).
-    std::fs::remove_file(&file).unwrap();
-    std::fs::write(&file, b"replacement\n").unwrap();
+    // A different object takes the name while the original still exists, so no
+    // filesystem can hand the replacement the original's inode number.
+    std::fs::write(&other, b"replacement\n").unwrap();
+    std::fs::rename(&other, &file).unwrap();
+    let replacement = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    assert_ne!(replacement, identity);
     with_token(|context, token| {
         let mut stale = store_intent(&file, modified(&file), false, false, b"after again\n");
         stale.store.as_mut().unwrap().baseline_object = identity;
@@ -797,6 +794,14 @@ fn a_store_names_the_object_it_replaces_and_refuses_another() {
             });
         assert_eq!(refused, Some(FsFailureKind::Conflict));
         assert_eq!(std::fs::read(&file).unwrap(), b"replacement\n");
+    });
+    // The same intent naming the object that is there is accepted.
+    with_token(|context, token| {
+        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
+        right.store.as_mut().unwrap().baseline_object = replacement;
+        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
     });
 }
 
@@ -1003,8 +1008,10 @@ fn verification_laps(with_witness: bool) {
         );
         if with_witness {
             // A new file (another inode) with the intended bytes under the same time.
-            std::fs::remove_file(&file).unwrap();
-            std::fs::write(&file, b"after\n").unwrap();
+            // Made while the owned inode still exists, so it cannot reuse its number.
+            let replacement = file.with_extension("replacement");
+            std::fs::write(&replacement, b"after\n").unwrap();
+            std::fs::rename(&replacement, &file).unwrap();
             keep_time(landed);
             assert!(
                 matches!(verdict(), VerifiedOutcome::Unknown { .. }),
