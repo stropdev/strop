@@ -112,7 +112,7 @@ impl Editor {
         // stale signs paint WRONG lines after an edit — clear honestly
         // for the frames the diff takes, never lie
         self.hunk_snapshot = None;
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"hunks",
                 "target":if context.repo.is_remote() { "remote" } else { "local" },

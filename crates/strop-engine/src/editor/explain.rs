@@ -322,7 +322,7 @@ impl Editor {
                 "remote drafts not persisted without :recover consent remote".to_string()
             }
         );
-        if !strop_trace::enabled() {
+        if !strop_trace_io::enabled() {
             text.push_str("  (no trace active — capture policy applies when recording)\n");
         }
 

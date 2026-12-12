@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
-use strop_trace::{record, EventKind};
+use strop_trace_io::{record, EventKind};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -23,7 +23,7 @@ impl<T> Observed<T> {
     pub(crate) fn new(inner: T, server: &str, direction: Direction) -> Self {
         Self {
             inner,
-            decoder: strop_trace::enabled().then(|| Decoder::new(server, direction)),
+            decoder: strop_trace_io::enabled().then(|| Decoder::new(server, direction)),
         }
     }
 }
@@ -158,7 +158,7 @@ impl Decoder {
         }
     }
     fn error(&self, message: &str) {
-        strop_trace::record_with(EventKind::Error, || {
+        strop_trace_io::record_with(EventKind::Error, || {
             serde_json::json!({
                 "source":"lsp_trace","server":self.server,"direction":self.direction,"message":message,
             })
@@ -190,7 +190,7 @@ fn metadata(
             .and_then(|error| error.get("message"))
             .and_then(Value::as_str)
             .map(strop_trace::preview),
-        payload: strop_trace::capture_content()
+        payload: strop_trace_io::capture_content()
             .then(|| String::from_utf8_lossy(bytes).into_owned()),
     })
 }

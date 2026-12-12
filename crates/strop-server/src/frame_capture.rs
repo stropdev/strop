@@ -11,7 +11,7 @@ use std::hash::{Hash, Hasher};
 use std::io;
 use std::time::Instant;
 use strop_bridge::Run;
-use strop_trace::{enabled, record, EventKind};
+use strop_trace_io::{enabled, record, EventKind};
 
 /// Paint one frame onto `terminal` with `draw` and hand back the cells and
 /// whatever `draw` returned. An error of the frame step is an error of

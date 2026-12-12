@@ -245,7 +245,7 @@ impl Editor {
                 }
             }
         }
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"picker","id":id.get(),
                 "kind":glue.picker.kind.title().trim(),"streaming":glue.picker.streaming,

@@ -143,7 +143,7 @@ pub(super) async fn run(
         Ok(child) => child,
         Err(error) => {
             launch.close();
-            strop_trace::record_with(strop_trace::EventKind::Error, || {
+            strop_trace_io::record_with(strop_trace::EventKind::Error, || {
                 serde_json::json!({
                     "source":"lsp_spawn","server":launch.name,"command":launch.program,
                     "message":error.to_string(),
@@ -164,7 +164,7 @@ pub(super) async fn run(
     let tail = Arc::new(Mutex::new(Vec::new()));
     let collector = tokio::spawn(collect_tail(stderr, tail.clone()));
     let label = format!("{}@{}", launch.name, launch.label_workspace);
-    strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+    strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
         let mut event = serde_json::json!({"service":"lsp","server":label,"pid":child.id()});
         if let Some(endpoint) = &launch.endpoint {
             event["remote"] = serde_json::json!(endpoint);
@@ -196,14 +196,14 @@ pub(super) async fn run(
         // The mainloop and its write half drop here: stdin EOF.
     };
     launch.closed.store(true, Ordering::Relaxed);
-    strop_trace::record_with(strop_trace::EventKind::JobFinished, || {
+    strop_trace_io::record_with(strop_trace::EventKind::JobFinished, || {
         serde_json::json!({
             "service":"lsp","server":label,"error":result.as_ref().err().map(ToString::to_string),
         })
     });
     let status = settle(&mut child).await;
     if tokio::time::timeout(STDERR_DRAIN, collector).await.is_err() {
-        strop_trace::record_with(
+        strop_trace_io::record_with(
             strop_trace::EventKind::Error,
             || serde_json::json!({"source":"lsp_stderr","server":label,"message":"stderr still open after exit"}),
         );

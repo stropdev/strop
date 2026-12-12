@@ -263,6 +263,7 @@ impl Document {
             source.validate(),
             "directory rows have one native identity each"
         );
+        buffer.set_trace_sink(strop_trace_io::global_events());
         buffer.path = None;
         buffer.name = Some(source.location.label());
         if source.draft.as_ref().is_none_or(|draft| !draft.editable()) {

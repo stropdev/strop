@@ -362,7 +362,7 @@ impl Editor {
                 if self.terminals.capture {
                     self.apply_terminal_update(update);
                 } else {
-                    strop_trace::without_content(|| self.apply_terminal_update(update));
+                    strop_trace_io::without_content(|| self.apply_terminal_update(update));
                 }
             }
             Ok(None) => {}

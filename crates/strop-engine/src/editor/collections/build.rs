@@ -210,14 +210,14 @@ impl Editor {
             .as_mut()
             .filter(|build| build.owner == owner)
         else {
-            strop_trace::record_with(
+            strop_trace_io::record_with(
                 strop_trace::EventKind::JobFinished,
                 || serde_json::json!({"service":"collection","result":"ready-without-build"}),
             );
             return;
         };
         build.waiting = build.waiting.saturating_sub(1);
-        strop_trace::record_with(
+        strop_trace_io::record_with(
             strop_trace::EventKind::JobFinished,
             || serde_json::json!({"service":"collection","result":"source-ready","waiting":build.waiting}),
         );
@@ -400,7 +400,7 @@ impl Editor {
             }
         }
         self.changes.quickfix = Some(id);
-        strop_trace::record_with(strop_trace::EventKind::JobFinished, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobFinished, || {
             serde_json::json!({
                 "service":"collection","result":"built","excerpts":excerpt_count,
                 "skipped":skipped,"title":title,

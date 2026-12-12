@@ -621,14 +621,14 @@ fn frame(env: &WireEnv, shared: &Shared, retired: &mut Vec<Rope>, job: WireJob) 
                 ));
             });
             // a panic from racing runtime teardown is recorded, not dropped
-            let _ = strop_core::shutdown::catch_reporting("lsp-workspace-symbols", launch);
+            let _ = strop_core_io::shutdown::catch_reporting("lsp-workspace-symbols", launch);
         }
         WireJob::Request(request) => {
             // The job order already put every earlier frame on the
             // wire; the request task itself rides the client runtime.
             // Racing runtime teardown cannot abort the process.
             let launch = std::panic::AssertUnwindSafe(|| super::api::launch(env, request));
-            let _ = strop_core::shutdown::catch_reporting("lsp-request-launch", launch);
+            let _ = strop_core_io::shutdown::catch_reporting("lsp-request-launch", launch);
         }
     }
 }

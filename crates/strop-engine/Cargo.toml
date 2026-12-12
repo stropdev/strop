@@ -14,6 +14,7 @@ test-support = ["strop-trace/test-support", "strop-syntax/test-support"]
 [dependencies]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
+strop-trace-io = { path = "../strop-trace-io" }
 strop-core = { path = "../strop-core" }
 strop-core-io = { path = "../strop-core-io" }
 strop-paint = { path = "../strop-paint" }
@@ -49,6 +50,7 @@ strop-core = { path = "../strop-core", features = ["test-support"] }
 # The real PTY host for the terminal tests; production code never names it (#532).
 strop-terminal-io = { path = "../strop-terminal-io" }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
+strop-trace-io = { path = "../strop-trace-io", features = ["test-support"] }
 strop-syntax = { path = "../strop-syntax", features = ["test-support"] }
 ratatui = "0.29"
 

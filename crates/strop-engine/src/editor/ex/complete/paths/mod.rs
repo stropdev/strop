@@ -422,7 +422,7 @@ impl Editor {
         self.remote_completion.pending = Some(ticket.clone());
         self.cmdline.completion.listing = Some(listing);
         self.message = "completing…".into();
-        strop_trace::record_with(strop_trace::EventKind::JobStarted, || {
+        strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"remote-completion","request":request.get(),
                 "query":query.label(),
@@ -475,7 +475,7 @@ impl Editor {
             return;
         }
         if self.remote_completion.pending.as_ref() != Some(&event.ticket) {
-            strop_trace::record_with(
+            strop_trace_io::record_with(
                 strop_trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"superseded"}),
             );
@@ -484,7 +484,7 @@ impl Editor {
         let ticket = event.ticket;
         self.remote_completion.pending = None;
         if !self.completion_prompt_fresh(&ticket.key) {
-            strop_trace::record_with(
+            strop_trace_io::record_with(
                 strop_trace::EventKind::JobRejected,
                 || serde_json::json!({"service":"remote-completion","reason":"stale prompt"}),
             );

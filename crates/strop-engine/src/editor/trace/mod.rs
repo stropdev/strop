@@ -16,7 +16,7 @@ use super::Editor;
 use serde::Serialize;
 use std::cell::Cell;
 use strop_core::frontend_input::Key;
-use strop_trace::{enabled, record, EventKind};
+use strop_trace_io::{enabled, record, EventKind};
 thread_local! { static INPUT_DEPTH: Cell<usize> = const { Cell::new(0) }; }
 
 pub(crate) struct InputScope;
