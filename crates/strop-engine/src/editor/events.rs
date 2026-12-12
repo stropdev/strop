@@ -65,9 +65,9 @@ impl Editor {
     /// (TUI only — headless keeps the raw channels for its drains).
     /// Late-attaching LSP servers forward through the retained sender.
     pub fn connect_events(&mut self, tx: EventSender) {
-        if let Some(rx) = self.scheduler.take_rx() {
-            forward(rx, tx.clone(), Completion::from);
-        }
+        let lane = tx.clone();
+        self.scheduler
+            .connect(move |delivery| lane.send_blocking(Completion::from(delivery)).is_ok());
         for srv in &mut self.lsp_servers {
             let rx = std::mem::replace(&mut srv.rx, std::sync::mpsc::channel().1);
             forward(rx, tx.clone(), Completion::Lsp);

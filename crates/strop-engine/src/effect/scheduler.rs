@@ -62,10 +62,22 @@ impl<X: Send + 'static> Scheduler<X> {
         }
     }
 
-    /// The outcomes' receiver, taken once by whoever forwards them to the
-    /// event channel.
-    pub(crate) fn take_rx(&mut self) -> Option<Receiver<Delivery<X>>> {
-        self.rx.take()
+    /// Connect the one channel to the event lane. The scheduler's own pump
+    /// thread moves every delivery to `sink`, which blocks while the lane is
+    /// full, so a flood of job results backpressures this thread and never
+    /// refuses a key. Once, and after it the fixtures' receive finds
+    /// nothing: the lane carries the deliveries.
+    pub(crate) fn connect(&mut self, sink: impl Fn(Delivery<X>) -> bool + Send + 'static) {
+        let Some(rx) = self.rx.take() else {
+            return;
+        };
+        std::thread::spawn(move || {
+            while let Ok(delivery) = rx.recv() {
+                if !sink(delivery) {
+                    break;
+                }
+            }
+        });
     }
 
     #[cfg(test)]
