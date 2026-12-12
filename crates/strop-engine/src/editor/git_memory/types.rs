@@ -108,7 +108,7 @@ pub enum MutationKind {
 }
 
 impl MutationKind {
-    pub fn edge(self) -> &'static str {
+    pub(crate) fn edge(self) -> &'static str {
         match self {
             Self::Stage => "worktree → index",
             Self::Unstage => "index → HEAD",

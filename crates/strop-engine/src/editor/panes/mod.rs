@@ -118,7 +118,7 @@ impl Editor {
 
     /// The window tree.
     #[inline]
-    pub fn layout(&self) -> &Layout {
+    pub(crate) fn layout(&self) -> &Layout {
         &self.tabs.layout
     }
 

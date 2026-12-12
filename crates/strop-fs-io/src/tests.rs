@@ -954,3 +954,263 @@ fn work_inside_a_directory_that_moves_needs_its_own_review() {
     let apart = plan(root.path(), &[moved, sibling]);
     assert!(apart.refused.is_empty(), "{:?}", refusal_details(&apart));
 }
+
+#[test]
+fn a_prepared_step_is_not_run_by_another_session() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "x").unwrap();
+    let operation = with_token(|context, token| {
+        prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Rename, Some(&source), Some(&target)),
+            &token,
+        )
+    });
+    // A second context is a second incarnation, with the same principal.
+    let outcome =
+        with_token(|context, token| local::execute(&operation, None, &[], context, &token));
+    let StepOutcome::Refused(failure) = &outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(failure.kind, FsFailureKind::Conflict);
+    assert!(failure.detail.contains("capability changed"), "{failure}");
+    assert!(source.exists() && !target.exists(), "nothing moved");
+}
+
+fn hold(path: &Path) -> crate::guard::NameLock {
+    let parent = crate::guard::Parent::open(path.parent().unwrap()).unwrap();
+    crate::guard::NameLock::acquire(&parent, path.file_name().unwrap()).unwrap()
+}
+
+#[test]
+fn a_step_takes_the_lock_of_every_name_it_touches() {
+    let root = tempfile::tempdir().unwrap();
+    for (what, copy_version) in [
+        ("stored", CopyVersion::Stored),
+        ("buffer", CopyVersion::Buffer),
+    ] {
+        let source = root.path().join(format!("source-{what}"));
+        let target = root.path().join(format!("target-{what}"));
+        std::fs::write(&source, "disk\n").unwrap();
+        for held_name in [&source, &target] {
+            let lock = hold(held_name);
+            let mut request = intent(OperationKind::Copy, Some(&source), Some(&target));
+            request.copy_version = copy_version;
+            let rope = ropey::Rope::from_str("buffer\n");
+            let outcome = with_token(|context, token| {
+                let operation = prepare(context, root.path(), &request, &token);
+                local::execute(
+                    &operation,
+                    (copy_version == CopyVersion::Buffer).then_some(&rope),
+                    &[],
+                    context,
+                    &token,
+                )
+            });
+            let StepOutcome::Refused(failure) = &outcome else {
+                panic!("{what}, {held_name:?} held: {outcome:?}");
+            };
+            assert_eq!(failure.kind, FsFailureKind::Busy, "{what}: {failure}");
+            assert!(!target.exists());
+            lock.release().unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_step_that_expects_a_vacated_destination_needs_the_committed_step_that_vacated_it() {
+    use strop_workspace::operation::StepReceipt;
+    let root = tempfile::tempdir().unwrap();
+    let a = root.path().join("a");
+    let b = root.path().join("b");
+    let c = root.path().join("c");
+    std::fs::write(&a, "a").unwrap();
+    std::fs::write(&b, "b").unwrap();
+    with_token(|context, token| {
+        let plan = batch::prepare(
+            context,
+            &[
+                intent(OperationKind::Rename, Some(&a), Some(&b)),
+                intent(OperationKind::Rename, Some(&b), Some(&c)),
+            ],
+            &environment(root.path()),
+            &token,
+        )
+        .unwrap();
+        assert!(plan.refused.is_empty(), "{:?}", plan.refused);
+        // b goes first, then a takes its name.
+        assert_eq!(plan.steps[0].source.as_ref().unwrap().location.path, b);
+        let (vacating, taking) = (&plan.steps[0], &plan.steps[1]);
+        assert_eq!(taking.dependencies, [0]);
+        std::fs::rename(&b, &c).unwrap();
+        let committed_receipt = StepReceipt {
+            step: 0,
+            operation: vacating.clone(),
+            outcome: StepOutcome::Committed {
+                source_after: None,
+                destination_after: None,
+                recovery: None,
+                warnings: vec![],
+                publication: None,
+            },
+        };
+        let mut not_committed = committed_receipt.clone();
+        not_committed.outcome = StepOutcome::Refused(FsFailure::new(FsFailureKind::Conflict, "no"));
+        let mut other_step = committed_receipt.clone();
+        other_step.step = 7;
+        let mut other_source = committed_receipt.clone();
+        other_source.operation.source.as_mut().unwrap().location =
+            ResourceLocation::local(root.path().join("elsewhere"));
+        let mut other_object = committed_receipt.clone();
+        if let Some(value) = other_object
+            .operation
+            .source
+            .as_mut()
+            .unwrap()
+            .value
+            .as_mut()
+        {
+            value.identity = Some(strop_workspace::ObjectId {
+                device: 1,
+                inode: 2,
+            });
+        }
+        for (what, receipts) in [
+            ("no receipt", vec![]),
+            ("an uncommitted receipt", vec![not_committed]),
+            ("another step's receipt", vec![other_step]),
+            ("a receipt for another name", vec![other_source]),
+            ("a receipt for another object", vec![other_object]),
+        ] {
+            let outcome = local::execute(taking, None, &receipts, context, &token);
+            let StepOutcome::Refused(failure) = &outcome else {
+                panic!("{what}: {outcome:?}");
+            };
+            assert!(
+                failure.detail.contains("vacancy was not established"),
+                "{what}: {failure}"
+            );
+        }
+        let outcome = local::execute(taking, None, &[committed_receipt], context, &token);
+        assert!(outcome.is_committed(), "{outcome:?}");
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+    });
+}
+
+#[test]
+fn a_buffer_copy_of_a_name_that_was_never_saved_locks_only_what_exists() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("a")).unwrap();
+    std::fs::create_dir(root.path().join("b")).unwrap();
+    let never_saved = root.path().join("a").join("scratch");
+    let live = root.path().join("b").join("live");
+    let mut request = intent(OperationKind::Copy, Some(&never_saved), Some(&live));
+    request.copy_version = CopyVersion::Buffer;
+    with_token(|context, token| {
+        let operation = prepare(context, root.path(), &request, &token);
+        let outcome = local::execute(
+            &operation,
+            Some(&ropey::Rope::from_str("unsaved\n")),
+            &[],
+            context,
+            &token,
+        );
+        assert!(outcome.is_committed(), "{outcome:?}");
+    });
+    assert_eq!(std::fs::read(&live).unwrap(), b"unsaved\n");
+    assert!(!never_saved.exists());
+}
+
+#[test]
+fn copying_out_of_the_native_trash_coordinates_in_the_trash_root_not_in_the_files_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let original = root.path().join("original.txt");
+    std::fs::write(&original, "kept\n").unwrap();
+    let copy_out = root.path().join("copy-out.txt");
+    with_token(|context, token| {
+        let trash = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Trash, Some(&original), None),
+            &token,
+        );
+        let StepOutcome::Committed {
+            recovery: Some(recovery),
+            ..
+        } = local::execute(&trash, None, &[], context, &token)
+        else {
+            panic!("the file was trashed");
+        };
+        let files = recovery.path.parent().unwrap().to_path_buf();
+        let trash_root = files.parent().unwrap().to_path_buf();
+        let copy = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Copy, Some(&recovery.path), Some(&copy_out)),
+            &token,
+        );
+        // A managed source is serialised in the Trash root under its whole path: another
+        // participant holding that name there keeps the copy out.
+        let parent = crate::guard::Parent::open(&trash_root).unwrap();
+        let held = crate::guard::NameLock::acquire(&parent, recovery.path.as_os_str()).unwrap();
+        let outcome = local::execute(&copy, None, &[], context, &token);
+        let StepOutcome::Refused(failure) = &outcome else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(failure.kind, FsFailureKind::Busy, "{failure}");
+        assert!(!copy_out.exists());
+        held.release().unwrap();
+        // A lock on the plain name in the files directory is not that coordination.
+        let plain = hold(&recovery.path);
+        let outcome = local::execute(&copy, None, &[], context, &token);
+        assert!(outcome.is_committed(), "{outcome:?}");
+        plain.release().unwrap();
+        assert_eq!(std::fs::read(&copy_out).unwrap(), b"kept\n");
+    });
+}
+
+#[test]
+fn a_move_across_filesystems_is_a_proven_refusal_that_leaves_the_source_alone() {
+    use std::os::unix::fs::MetadataExt;
+    let here = tempfile::tempdir().unwrap();
+    let Ok(there) = tempfile::tempdir_in("/dev/shm") else {
+        return;
+    };
+    if std::fs::metadata(here.path()).unwrap().dev()
+        == std::fs::metadata(there.path()).unwrap().dev()
+    {
+        return;
+    }
+    let source = here.path().join("source");
+    let target = there.path().join("target");
+    std::fs::write(&source, "x").unwrap();
+    let outcome = with_token(|context, token| {
+        let operation = local::prepare(
+            &intent(OperationKind::Rename, Some(&source), Some(&target)),
+            false,
+            &environment(here.path()),
+            context,
+            &token,
+        );
+        let operation = match operation {
+            Ok(operation) => operation,
+            Err(error) => {
+                // Refusing at review is as good: the move never starts.
+                assert!(!target.exists(), "{error}");
+                return None;
+            }
+        };
+        Some(local::execute(&operation, None, &[], context, &token))
+    });
+    assert!(source.exists() && !target.exists());
+    if let Some(outcome) = outcome {
+        let StepOutcome::Refused(failure) = &outcome else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(failure.kind, FsFailureKind::Unsupported);
+        assert!(failure.detail.contains("cross-filesystem"), "{failure}");
+    }
+}
