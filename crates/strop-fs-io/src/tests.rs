@@ -433,3 +433,85 @@ fn completed_operations_leave_no_protocol_file_and_listings_hide_leftovers() {
 }
 
 mod store;
+
+fn directory_with_a_stale_lock(root: &Path, with_child: bool) -> std::path::PathBuf {
+    let directory = root.join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    // A crash left the lock file behind: the lock is closed without being released.
+    let parent = crate::guard::Parent::open(&directory).unwrap();
+    drop(crate::guard::NameLock::acquire(&parent, std::ffi::OsStr::new("old-child")).unwrap());
+    if with_child {
+        std::fs::write(directory.join("child"), "safe\n").unwrap();
+    }
+    directory
+}
+
+#[test]
+fn removing_a_directory_that_holds_only_stale_locks_reports_how_many_it_retired() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = directory_with_a_stale_lock(root.path(), false);
+    with_token(|context, token| {
+        let operation = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Remove, Some(&directory), None),
+            &token,
+        );
+        let StepOutcome::Committed { warnings, .. } =
+            local::execute(&operation, None, &[], context, &token)
+        else {
+            panic!("an empty directory with only stale locks is removable");
+        };
+        assert_eq!(
+            warnings,
+            ["retired 1 quiescent protocol locks before empty-directory removal"]
+        );
+        assert!(!directory.exists());
+    });
+}
+
+#[test]
+fn a_rename_onto_an_occupied_name_is_refused_and_moves_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, "moving\n").unwrap();
+    with_token(|context, token| {
+        let operation = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Rename, Some(&source), Some(&target)),
+            &token,
+        );
+        // the name is taken after preparation: the no-replace rename refuses
+        std::fs::write(&target, "occupant\n").unwrap();
+        let outcome = local::execute(&operation, None, &[], context, &token);
+        let StepOutcome::Refused(failure) = &outcome else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(failure.kind, FsFailureKind::Conflict, "{failure}");
+        assert_eq!(std::fs::read(&source).unwrap(), b"moving\n");
+        assert_eq!(std::fs::read(&target).unwrap(), b"occupant\n");
+    });
+}
+
+#[test]
+fn a_directory_removal_without_stale_locks_has_nothing_to_report() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("dir");
+    std::fs::create_dir(&directory).unwrap();
+    with_token(|context, token| {
+        let operation = prepare(
+            context,
+            root.path(),
+            &intent(OperationKind::Remove, Some(&directory), None),
+            &token,
+        );
+        let StepOutcome::Committed { warnings, .. } =
+            local::execute(&operation, None, &[], context, &token)
+        else {
+            panic!("an empty directory is removable");
+        };
+        assert!(warnings.is_empty(), "{warnings:?}");
+    });
+}

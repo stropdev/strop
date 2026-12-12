@@ -733,3 +733,153 @@ fn predictable_staging_symlink_cannot_redirect_a_store() {
         0o600
     );
 }
+
+fn committed(receipt: &StepReceipt) -> bool {
+    matches!(receipt.outcome, StepOutcome::Committed { .. })
+}
+
+fn refusal(receipt: &StepReceipt) -> Option<FsFailureKind> {
+    match &receipt.outcome {
+        StepOutcome::Refused(failure) => Some(failure.kind),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_store_whose_displayed_bytes_still_match_commits_and_one_that_does_not_conflicts() {
+    use sha2::Digest as _;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"displayed\n").unwrap();
+    with_token(|context, token| {
+        let mut intent = store_intent(&file, modified(&file), false, false, b"after\n");
+        intent.store.as_mut().unwrap().displayed =
+            Some(sha2::Sha256::digest(b"displayed\n").into());
+        let receipt = store_apply(context, root.path(), &intent, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_store_names_the_object_it_replaces_and_refuses_another() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let identity = observation::metadata(&std::fs::symlink_metadata(&file).unwrap()).identity;
+    assert!(identity.is_some());
+    with_token(|context, token| {
+        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
+        right.store.as_mut().unwrap().baseline_object = identity;
+        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+    // The same intent against a different object (the file replaced by a new inode).
+    std::fs::remove_file(&file).unwrap();
+    std::fs::write(&file, b"replacement\n").unwrap();
+    with_token(|context, token| {
+        let mut stale = store_intent(&file, modified(&file), false, false, b"after again\n");
+        stale.store.as_mut().unwrap().baseline_object = identity;
+        let plan = batch::prepare(context, &[stale], &environment(root.path()), &token).unwrap();
+        let refused = plan
+            .refused
+            .first()
+            .map(|refused| refused.failure.kind)
+            .or_else(|| {
+                let receipts = batch::execute(
+                    context,
+                    &plan,
+                    &std::collections::HashMap::from([(0, ropey::Rope::from_str("after again\n"))]),
+                    &token,
+                );
+                refusal(&receipts[0])
+            });
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"replacement\n");
+    });
+}
+
+#[test]
+fn a_store_names_the_attributes_it_replaces_and_refuses_others() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    let attributes = crate::attributes::fingerprint(
+        &crate::attributes::read(&std::fs::File::open(&file).unwrap()).unwrap(),
+    );
+    with_token(|context, token| {
+        let mut wrong = store_intent(&file, modified(&file), false, false, b"after\n");
+        wrong.store.as_mut().unwrap().baseline_attributes = Some([7; 32]);
+        let plan = batch::prepare(context, &[wrong], &environment(root.path()), &token).unwrap();
+        let refused = plan
+            .refused
+            .first()
+            .map(|refused| refused.failure.kind)
+            .or_else(|| {
+                let receipts = batch::execute(
+                    context,
+                    &plan,
+                    &std::collections::HashMap::from([(0, ropey::Rope::from_str("after\n"))]),
+                    &token,
+                );
+                refusal(&receipts[0])
+            });
+        assert_eq!(refused, Some(FsFailureKind::Conflict));
+        assert_eq!(std::fs::read(&file).unwrap(), b"before\n");
+
+        let mut right = store_intent(&file, modified(&file), false, false, b"after\n");
+        right.store.as_mut().unwrap().baseline_attributes = Some(attributes);
+        let receipt = store_apply(context, root.path(), &right, "after\n", &token);
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_forced_store_overwrites_a_file_written_while_it_was_staging() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    with_token(|context, token| {
+        let receipt =
+            local::test_support::with_fault(local::test_support::Fault::ExternalWrite, || {
+                store_apply(
+                    context,
+                    root.path(),
+                    &store_intent(&file, modified(&file), true, false, b"after\n"),
+                    "after\n",
+                    &token,
+                )
+            });
+        assert!(committed(&receipt), "{:?}", receipt.outcome);
+        assert_eq!(std::fs::read(&file).unwrap(), b"after\n");
+    });
+}
+
+#[test]
+fn a_destination_swapped_for_a_symlink_after_preparation_is_not_followed() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("note.txt");
+    let target = root.path().join("target.txt");
+    std::fs::write(&file, b"before\n").unwrap();
+    std::fs::write(&target, b"target\n").unwrap();
+    with_token(|context, token| {
+        let intent = store_intent(&file, modified(&file), true, false, b"after\n");
+        let plan = batch::prepare(context, &[intent], &environment(root.path()), &token).unwrap();
+        assert_eq!(plan.steps.len(), 1);
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        let receipts = batch::execute(
+            context,
+            &plan,
+            &std::collections::HashMap::from([(0, ropey::Rope::from_str("after\n"))]),
+            &token,
+        );
+        // Opening the name with NOFOLLOW fails outright; following it would report the
+        // target as "changed after preparation", a Conflict.
+        assert_ne!(refusal(&receipts[0]), Some(FsFailureKind::Conflict));
+        assert!(refusal(&receipts[0]).is_some(), "{:?}", receipts[0].outcome);
+        assert_eq!(std::fs::read(&target).unwrap(), b"target\n");
+    });
+}
