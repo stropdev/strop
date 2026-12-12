@@ -227,7 +227,49 @@ impl AnalysisState {
     }
 }
 
+/// How a worker started under a ticket came out.
+pub(crate) enum Started<T> {
+    /// A replay runs no job: the recorded events carry on.
+    Replayed,
+    Up(T),
+    Failed(strop_core::worker::Failure),
+}
+
 impl Editor {
+    /// Start a worker as a launched job named `operation`. The ticket is the start: it ends once
+    /// `start` has brought the worker up or failed to. A replay runs nothing, so `Replayed`.
+    pub(crate) fn start_worker<T: Send + 'static>(
+        &mut self,
+        operation: &'static str,
+        start: impl FnOnce() -> Result<T, strop_core::worker::Failure> + Send + 'static,
+    ) -> Result<Started<T>, String> {
+        let id = self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+            .map_err(|error| error.message)?
+            .id;
+        let slot = Arc::new(parking_lot::Mutex::new(Started::Replayed));
+        let state = slot.clone();
+        let job = crate::effect::EngineJob::new(operation, &(), move |failure| {
+            *state.lock() = match failure {
+                Some(failure) => Started::Failed(failure),
+                None => match start() {
+                    Ok(up) => Started::Up(up),
+                    Err(failure) => Started::Failed(failure),
+                },
+            };
+        })
+        .key_only();
+        self.launch_engine_job(id, job);
+        let started = std::mem::replace(&mut *slot.lock(), Started::Replayed);
+        let ended: Outcome<()> = match &started {
+            Started::Failed(failure) => Outcome::failed(failure.kind, failure.message.clone()),
+            Started::Replayed | Started::Up(_) => Outcome::Success(()),
+        };
+        self.end_engine_ticket(id, &ended);
+        Ok(started)
+    }
+
     /// Start the analysis actor as a launched job. The ticket is the start: it
     /// ends once the actor is up or has failed to come up. A replay starts
     /// nothing (no job runs in one): the recorded events carry on.

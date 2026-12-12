@@ -119,7 +119,7 @@ pub(super) fn editing() -> (tempfile::TempDir, Editor, DocumentId, events::Event
     std::fs::write(&path, "// import slot\nres\n").unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), directory.path().to_owned());
     let (tx, rx) = events::channel();
-    editor.app_tx = Some(tx);
+    editor.lane = Some(crate::editor::events::TestLane::arc(tx));
     editor.open_fixture(&path).unwrap();
     editor.feed_text("G$a");
     let document = editor.current();

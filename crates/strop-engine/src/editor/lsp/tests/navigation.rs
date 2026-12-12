@@ -556,6 +556,11 @@ while True:
     let mut buffer = Buffer::from_text("fn main() {}\n");
     buffer.path = Some(root.join("main.rs"));
     let mut e = Editor::new_in(buffer, root.clone());
+    // The fake server is a script found on PATH.
+    e.set_host_env(crate::effect::HostEnv {
+        path: std::env::var_os("PATH"),
+        ..Default::default()
+    });
     e.set_state_dir(Some(state));
     let origin = e.current();
     e.lsp_start_services();
