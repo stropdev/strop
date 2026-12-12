@@ -51,6 +51,13 @@ pub struct StorePolicy {
     /// Digest of the complete bounded xattr set at edit admission.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline_attributes: Option<[u8; 32]>,
+    /// Digest of the bytes the editor opened the file with or last saved. A save
+    /// is refused when the file on disk no longer has them, which catches a
+    /// replacement that carries the same identity and modification time (inode
+    /// reuse on a filesystem with coarse timestamps). Unlike `displayed` it is
+    /// skipped under `force` and for save-as, and adds no ownership rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline_content: Option<[u8; 32]>,
     /// `:w!`: overwrite despite a moved baseline or an occupied new name.
     pub force: bool,
     /// Save-as (`:w {path}`): the destination is a new name, so an

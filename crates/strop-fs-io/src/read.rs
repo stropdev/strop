@@ -147,9 +147,19 @@ fn read_with(
             "the file changed while it was read",
         ));
     }
+    // The digest of exactly the bytes read, so a later save can tell whether the
+    // file is still what the buffer is based on.
+    let mut digest = <sha2::Sha256 as sha2::Digest>::new();
+    for chunk in rope.chunks() {
+        sha2::Digest::update(&mut digest, chunk.as_bytes());
+    }
+    let digest: [u8; 32] = sha2::Digest::finalize(digest).into();
     Ok(Some(Read {
         rope,
-        observation: before,
+        observation: strop_workspace::Observation {
+            digest: Some(digest),
+            ..before
+        },
         canonical,
     }))
 }
@@ -190,7 +200,9 @@ fn cancelled(token: &CancelToken) -> Result<(), FsFailure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::Digest as _;
     use std::io::Write;
+    use strop_workspace::Observation;
 
     fn local(path: &Path) -> ResourceLocation {
         ResourceLocation::local(path.to_path_buf())
@@ -218,7 +230,11 @@ mod tests {
         assert_eq!(read.observation.size, Some(8));
         assert_eq!(
             read.observation,
-            metadata(&std::fs::metadata(&file).unwrap())
+            Observation {
+                digest: Some(sha2::Sha256::digest(b"one\ntwo\n").into()),
+                ..metadata(&std::fs::metadata(&file).unwrap())
+            },
+            "the observation carries the digest of the bytes read"
         );
     }
 
@@ -342,7 +358,13 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(read.rope, "the original\n", "the text of the observed file");
-        assert_eq!(read.observation, metadata(&original));
+        assert_eq!(
+            read.observation,
+            Observation {
+                digest: Some(sha2::Sha256::digest(b"the original\n").into()),
+                ..metadata(&original)
+            }
+        );
     }
 
     #[test]

@@ -31,6 +31,15 @@ pub fn prepare(
             .store
             .as_ref()
             .is_some_and(|policy| policy.displayed.is_some());
+    // A save that names the content it is based on digests the destination too.
+    let baseline_content = intent
+        .store
+        .as_ref()
+        .is_some_and(|policy| policy.baseline_content.is_some() && !policy.force);
+    // The digest is evidence for this check only: it is not kept in the prepared
+    // destination, whose observation verification compares against what it sees.
+    let baseline_digest_only = !destination_digest && baseline_content;
+    let destination_digest = destination_digest || baseline_digest_only;
     let source = source
         .map(|location| {
             observation::observe(&location.path, digest, false, token)
@@ -142,6 +151,13 @@ pub fn prepare(
                         FsFailureKind::Conflict,
                         "file changed on disk — :w! to force",
                     ));
+                } else if let Some(content) = policy.baseline_content {
+                    if observed.and_then(|value| value.digest) != Some(content) {
+                        return Err(failure(
+                            FsFailureKind::Conflict,
+                            "file changed on disk — :w! to force",
+                        ));
+                    }
                 }
             }
         }
@@ -325,6 +341,15 @@ pub fn prepare(
                     "saving requires a file owned by the authenticated user",
                 ));
             }
+        }
+    }
+    let mut destination = destination;
+    if baseline_digest_only {
+        if let Some(value) = destination
+            .as_mut()
+            .and_then(|destination| destination.value.as_mut())
+        {
+            value.digest = None;
         }
     }
     let mut capability = context.capability()?;

@@ -351,7 +351,11 @@ impl Editor {
                 let stamp = change
                     .destination_after
                     .as_ref()
-                    .and_then(super::open::disk_stamp);
+                    .and_then(super::open::disk_stamp)
+                    .map(|stamp| strop_core::DiskStamp {
+                        content: attempt.receipt.operation.intent.expected_content,
+                        ..stamp
+                    });
                 let receipt = SaveReceipt::from_store(
                     attempt.origin.clone(),
                     attempt.target.clone(),
@@ -441,6 +445,10 @@ fn store_document(
             baseline,
             baseline_object,
             baseline_attributes: None,
+            baseline_content: plan
+                .baseline
+                .and_then(|stamp| stamp.content)
+                .filter(|_| !plan.new_name),
             force: plan.force,
             expect_absent: plan.new_name,
             displayed: None,
@@ -481,7 +489,13 @@ fn store_document(
                     attempt: attempt(receipt),
                 });
             }
-            let stamp = destination_after.as_ref().and_then(super::open::disk_stamp);
+            let stamp = destination_after
+                .as_ref()
+                .and_then(super::open::disk_stamp)
+                .map(|stamp| strop_core::DiskStamp {
+                    content: Some(digest),
+                    ..stamp
+                });
             Outcome::Success(SaveOutcome::Written(SaveReceipt::from_store(
                 plan.origin.clone(),
                 plan.target.clone(),

@@ -48,11 +48,24 @@ pub enum ReadonlyReason {
 /// A file as the buffer last saw it: when it was modified and which object
 /// it was (device, inode). A save is refused when the destination no longer
 /// matches (`docs/specs/fs.md`, `Baseline::Observed`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct DiskStamp {
     pub modified: std::time::SystemTime,
     pub object: Option<(u64, u64)>,
+    /// SHA-256 of the bytes the buffer read from, or last wrote to, the file,
+    /// when known. A save refuses when the file on disk no longer has them,
+    /// whatever its time and object say. It is evidence carried along with the
+    /// stamp, not part of its identity: equality ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<[u8; 32]>,
 }
+
+impl PartialEq for DiskStamp {
+    fn eq(&self, other: &Self) -> bool {
+        self.modified == other.modified && self.object == other.object
+    }
+}
+impl Eq for DiskStamp {}
 
 /// A text buffer. Positions are UTF-8 byte offsets, everywhere (0001 §5.1).
 pub struct Buffer {

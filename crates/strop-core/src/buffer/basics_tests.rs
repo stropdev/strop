@@ -23,6 +23,7 @@ fn a_read_buffer_carries_the_evidence_of_its_read() {
     let stamp = DiskStamp {
         modified: std::time::UNIX_EPOCH + std::time::Duration::from_secs(5),
         object: Some((1, 2)),
+        content: None,
     };
     let b = Buffer::from_read(
         "/x/a.txt".into(),

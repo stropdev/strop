@@ -111,6 +111,20 @@ pub(super) fn store(
             ));
         }
     }
+    if let Some(content) = policy
+        .baseline_content
+        .filter(|_| !policy.force && !policy.expect_absent)
+    {
+        let file = current
+            .as_mut()
+            .ok_or_else(|| failure(FsFailureKind::Conflict, "stored baseline file disappeared"))?;
+        if observation::digest_descriptor(file, token)? != content {
+            return Err(failure(
+                FsFailureKind::Conflict,
+                "file changed on disk — :w! to force",
+            ));
+        }
+    }
     if let Some(displayed) = policy.displayed {
         let file = current
             .as_mut()
