@@ -278,6 +278,15 @@ impl Editor {
         }
     }
 
+    /// The actor said it stopped: its thread is gone and the stop ticket ends.
+    fn analysis_stopped(&mut self) {
+        self.analysis.started = false;
+        self.analysis.actor = None;
+        if let Some(id) = self.analysis.stopping.take() {
+            self.end_engine_ticket(id, &Outcome::Success(()));
+        }
+    }
+
     /// Let the analysis actor go. Until its `Stopped` arrives the stop is a
     /// ticket of its own.
     pub(crate) fn stop_analysis(&mut self) {
@@ -624,11 +633,7 @@ impl Editor {
     pub(crate) fn handle_analysis(&mut self, event: AnalysisEvent) {
         let completion = match event {
             AnalysisEvent::Stopped => {
-                self.analysis.started = false;
-                self.analysis.actor = None;
-                if let Some(id) = self.analysis.stopping.take() {
-                    self.end_engine_ticket(id, &Outcome::Success(()));
-                }
+                self.analysis_stopped();
                 return;
             }
             AnalysisEvent::Matched(completion) => {
