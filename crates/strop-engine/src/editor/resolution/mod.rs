@@ -482,7 +482,7 @@ impl Editor {
         if indentation {
             // the tree's owner runs it (launch_indentation); started before
             // the request, so a replay meets the same tape records
-            if let Err(error) = self.analysis.start(&self.tape) {
+            if let Err(error) = self.start_analysis() {
                 self.message = format!("analysis: {error}");
                 return true;
             }
