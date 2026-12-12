@@ -313,6 +313,15 @@ impl Editor {
         self.git_work.mutations.clear();
         self.request_session_save();
         self.recovery_on_finish();
+        // A request waiting for a server's reply has no job to cancel, so
+        // the table ends it here: shutdown does not wait for an answer a
+        // closed server may never send.
+        self.lsp_drain_requests(
+            &strop_core::worker::Outcome::<()>::Cancelled(
+                strop_core::worker::CancelReason::Shutdown,
+            ),
+            |_, _| true,
+        );
         self.scheduler.finish();
         let cancel: Vec<_> = self
             .scheduler
