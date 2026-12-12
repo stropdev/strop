@@ -44,7 +44,7 @@ pub struct Scheduler<X = ()> {
 }
 
 impl<X: Send + 'static> Scheduler<X> {
-    pub fn new(port: Arc<dyn Port>) -> Self {
+    pub(crate) fn new(port: Arc<dyn Port>) -> Self {
         let (tx, rx) = channel();
         let ended = tx.clone();
         let emit: watchdog::Emit = Arc::new(move |event| {
@@ -140,12 +140,12 @@ impl<X: Send + 'static> Scheduler<X> {
     }
 
     /// The engine families' way onto the channel.
-    pub fn engine_sender(&self) -> super::EngineSender<X> {
+    pub(crate) fn engine_sender(&self) -> super::EngineSender<X> {
         super::EngineSender(self.tx.clone())
     }
 
     /// Open a ticket: a number from the one counter and a table entry.
-    pub fn issue(&mut self, scope: Scope, class: Class) -> Result<Ticket, Failure> {
+    pub(crate) fn issue(&mut self, scope: Scope, class: Class) -> Result<Ticket, Failure> {
         self.table.issue(&mut self.ids, scope, class)
     }
 
@@ -168,7 +168,7 @@ impl<X: Send + 'static> Scheduler<X> {
     }
 
     /// Carry out one effect. `tape` gates a launch: a replay starts nothing.
-    pub fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
+    pub(crate) fn launch(&mut self, effect: Effect, tape: &strop_trace::replay::Tape) -> Launched {
         match effect {
             Effect::Launch { ticket, job } => self.start(ticket, job, tape),
             Effect::Cancel { ticket, reason } => {
@@ -374,7 +374,7 @@ impl<X: Send + 'static> Scheduler<X> {
 
     /// The reducer cancels a ticket: the table remembers it, and the job is
     /// told. The ticket still ends with the job's outcome.
-    pub fn cancel(&mut self, id: TicketId, reason: CancelReason) {
+    pub(crate) fn cancel(&mut self, id: TicketId, reason: CancelReason) {
         self.table.cancel(id);
         if let Some(handle) = self.handles.remove(&id) {
             handle.cancel(reason);

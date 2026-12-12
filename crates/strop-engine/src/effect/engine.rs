@@ -24,7 +24,7 @@ pub struct EngineJob {
 }
 
 impl EngineJob {
-    pub fn new<K: serde::Serialize>(
+    pub(crate) fn new<K: serde::Serialize>(
         operation: &'static str,
         key: &K,
         run: impl FnOnce(Option<Failure>) + Send + 'static,
@@ -42,7 +42,7 @@ impl EngineJob {
 
     /// A job whose start spawns a thread: the cancel handle it returns is held
     /// under the ticket until the job ends.
-    pub fn spawning<K: serde::Serialize>(
+    pub(crate) fn spawning<K: serde::Serialize>(
         operation: &'static str,
         key: &K,
         run: impl FnOnce(Option<Failure>) -> Option<CancelHandle> + Send + 'static,
@@ -57,7 +57,7 @@ impl EngineJob {
 
     /// A job that runs `work` on its own thread (`name`) and hands the
     /// outcome to `emit`: the launch failure, if any, is `emit`'s outcome too.
-    pub fn worker<K: serde::Serialize, T: Send + 'static>(
+    pub(crate) fn worker<K: serde::Serialize, T: Send + 'static>(
         operation: &'static str,
         key: &K,
         name: &'static str,
@@ -80,7 +80,7 @@ impl EngineJob {
 
     /// Like [`Self::worker`], for a mutation: the work always runs, and a
     /// cancel reaches it only as its token (so it reports per-item outcomes).
-    pub fn effect_worker<K: serde::Serialize, T: Send + 'static>(
+    pub(crate) fn effect_worker<K: serde::Serialize, T: Send + 'static>(
         operation: &'static str,
         key: &K,
         name: &'static str,
@@ -103,16 +103,16 @@ impl EngineJob {
 
     /// The tape records the key alone, as the call recorded before it was a
     /// ticket (a reply context, or the request's own argument tuple).
-    pub fn key_only(self) -> Self {
+    pub(crate) fn key_only(self) -> Self {
         Self { bare: true, ..self }
     }
 
-    pub fn operation(&self) -> &'static str {
+    pub(crate) fn operation(&self) -> &'static str {
         self.operation
     }
 
     /// The request the tape records: the legacy `{request, key}` ticket.
-    pub fn request(&self, id: super::TicketId) -> serde_json::Value {
+    pub(crate) fn request(&self, id: super::TicketId) -> serde_json::Value {
         if self.bare {
             return self.key.clone();
         }

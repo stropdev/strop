@@ -759,11 +759,7 @@ impl Editor {
         if let Some(index) = self.lsp_servers.iter().position(|s| s.id == server) {
             let connection = self.lsp_servers.remove(index);
             if let Some(client) = connection.client {
-                // Joining a dead/failed server never blocks the input thread.
-                std::thread::spawn(move || {
-                    client.shutdown();
-                    client.wait(std::time::Duration::from_secs(2));
-                });
+                self.lsp_retire_client(server, client);
             }
         }
         self.retire_workspace_symbol_source(server);

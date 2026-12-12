@@ -10,7 +10,7 @@
 
 /// Where a missing key would be typed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Where {
+pub(crate) enum Where {
     Normal,
     Visual,
     Insert,
@@ -19,7 +19,7 @@ pub enum Where {
 }
 
 impl Where {
-    pub fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         match self {
             Where::Normal => "Normal",
             Where::Visual => "Visual",
@@ -30,7 +30,7 @@ impl Where {
 }
 
 /// One group of keys Neovim binds and strop does not.
-pub struct Missing {
+pub(crate) struct Missing {
     pub place: Where,
     /// Space-separated key sequences in the binding table's notation
     /// (`ctrl-w x`), or `:command` lines for `Where::Ex`.
@@ -130,7 +130,7 @@ pub(crate) const MISSING: &[Missing] = &[
 ];
 
 /// A key Neovim binds that means something else in strop.
-pub struct Reassigned {
+pub(crate) struct Reassigned {
     pub place: Where,
     pub keys: &'static str,
     pub neovim: &'static str,

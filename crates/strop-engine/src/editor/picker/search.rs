@@ -77,7 +77,7 @@ impl HitWitness {
 }
 
 impl Editor {
-    pub fn search_scope(&self) -> Option<&SearchScope> {
+    pub(crate) fn search_scope(&self) -> Option<&SearchScope> {
         self.picker
             .as_ref()?
             .search

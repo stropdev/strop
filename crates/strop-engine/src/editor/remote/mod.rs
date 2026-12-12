@@ -86,7 +86,7 @@ impl Editor {
     pub(crate) fn remote_client(&self) -> RemoteClient {
         self.remote.client.clone()
     }
-    pub fn remote_file(&self) -> Option<&RemoteFile> {
+    pub(crate) fn remote_file(&self) -> Option<&RemoteFile> {
         match &self.cur().source {
             DocumentSource::Remote(source) => Some(&source.file),
             _ => None,

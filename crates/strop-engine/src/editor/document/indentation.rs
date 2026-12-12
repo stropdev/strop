@@ -18,7 +18,7 @@ pub enum IndentSource {
 }
 
 impl IndentSource {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             IndentSource::Manual => "manual",
             IndentSource::Detected => "detected",
@@ -65,7 +65,7 @@ impl Default for Indent {
 
 impl Indent {
     /// The whitespace for this many levels of the document's indentation.
-    pub fn units(&self, levels: usize) -> String {
+    pub(crate) fn units(&self, levels: usize) -> String {
         match self.style {
             crate::config::IndentStyle::Spaces => " ".repeat(self.width * levels),
             crate::config::IndentStyle::Tabs => "\t".repeat(levels),
@@ -73,7 +73,7 @@ impl Indent {
     }
 
     /// The modeline segment: `Spaces:4` / `Tabs:4` (0051 R08).
-    pub fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         let style = match self.style {
             crate::config::IndentStyle::Spaces => "Spaces",
             crate::config::IndentStyle::Tabs => "Tabs",
@@ -103,7 +103,7 @@ pub struct Detection {
 
 impl Detection {
     /// The `:explain` line: the verdict, then the evidence it rests on.
-    pub fn describe(&self) -> String {
+    pub(crate) fn describe(&self) -> String {
         let t = &self.tally;
         let evidence = |width: u32| {
             let index = WIDTHS

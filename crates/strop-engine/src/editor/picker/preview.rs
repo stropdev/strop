@@ -80,7 +80,9 @@ impl Editor {
     /// Readonly paint query: the same resolution as [`Self::picker_preview`],
     /// but an uncached read reports loading instead of registering and
     /// launching it. Preparation calls [`Self::picker_preview`] first.
-    pub fn picker_preview_cached(&self) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
+    pub(crate) fn picker_preview_cached(
+        &self,
+    ) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
         self.preview_plan()?.preview
     }
 
@@ -224,7 +226,7 @@ impl Editor {
 
     /// Readonly paint query: cached witness or a fresh checked range
     /// without writing the witness cache back (preparation owns that).
-    pub fn picker_preview_range_cached(
+    pub(crate) fn picker_preview_range_cached(
         &self,
         source: &PreviewSource,
     ) -> Result<Option<strop_core::Range>, &'static str> {

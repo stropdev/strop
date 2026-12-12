@@ -102,7 +102,7 @@ impl Tabs {
 
 /// What the tab line says about one tab page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TabSummary {
+pub(crate) struct TabSummary {
     /// What its current pane shows.
     pub document: DocumentId,
     /// How many panes it holds.
@@ -112,7 +112,7 @@ pub struct TabSummary {
 }
 
 /// Tab pages, the current one included.
-pub fn count(editor: &Editor) -> usize {
+pub(crate) fn count(editor: &Editor) -> usize {
     editor.tabs.count()
 }
 
@@ -123,7 +123,7 @@ pub fn current(editor: &Editor) -> usize {
 
 /// The tab line's facts about tab page `index` (0-based); `None` past the
 /// last.
-pub fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
+pub(crate) fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
     let (panes, active) = if index == editor.tabs.current {
         (editor.panes.as_slice(), editor.active_pane)
     } else {
@@ -146,7 +146,7 @@ pub fn summary(editor: &Editor, index: usize) -> Option<TabSummary> {
 /// Where the panes go: the view, less the tab line's row when there are
 /// two or more tab pages. The callers of `Layout::place` start here; the
 /// layout and the kernel never see the tab line.
-pub fn pane_area(editor: &Editor, geometry: ViewGeometry) -> CellRect {
+pub(crate) fn pane_area(editor: &Editor, geometry: ViewGeometry) -> CellRect {
     let top = u16::from(editor.tabs.count() > 1).min(geometry.rows);
     CellRect::new(0, top, geometry.columns, geometry.rows - top)
 }
