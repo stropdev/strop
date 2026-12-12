@@ -287,42 +287,28 @@ impl Editor {
         self.notify.disable();
     }
 
-    /// Anything asynchronous is still owed.
+    /// Whether anything is outstanding: an open ticket (every family that
+    /// has moved onto the scheduler: io, directory, filesystem, recovery,
+    /// clipboard, git, shell, remote completion, language-server requests and
+    /// attach, workspace symbols, the picker's ranking passes), or one of the
+    /// families that still keeps its own state until its pull request lands:
+    /// terminals, analysis, completion, resolution, the watcher, remote
+    /// work, a retiring picker model, a streaming picker, and a language
+    /// server still starting.
     pub fn async_pending(&self) -> bool {
-        use strop_core::worker::Load;
-        self.io_pending()
+        self.scheduler.table.pending()
+            || self.remote_work_pending()
+            || self.notify.pending()
             || self.terminals.pending()
-            || !self.shell_requests.is_empty()
-            || self.clipboard.pending.is_some()
-            || self.picker.as_ref().is_some_and(|glue| {
-                glue.picker.streaming
-                    || (!self.finishing
-                        && glue.wsources.iter().any(|(id, (_, pending))| {
-                            *pending && self.lsp_servers.iter().any(|s| s.id == *id && s.ready)
-                        }))
-            })
-            || self.ranking_open()
+            || self
+                .picker
+                .as_ref()
+                .is_some_and(|glue| glue.picker.streaming)
             || !self.picker_ranking.retiring.is_empty()
             || self.analysis.pending()
             || self.completion.pending()
             || self.resolution.pending()
-            || self.scheduler.table.pending()
-            || matches!(self.git_discovery, Load::Running(_))
-            || matches!(self.hunk_load, Load::Running(_))
-            || !self.log_requests.is_empty()
-            || !self.dive_requests.is_empty()
-            || self.card_request.is_some()
-            || self.git_work.pending()
-            || self
-                .blame_gutters
-                .values()
-                .any(|gutter| gutter.request.is_some())
-            || !self.lsp_state.attach.pending.is_empty()
-            || self.remote_completion.pending.is_some()
-            || (!self.finishing
-                && (self.lsp_state.hover.is_some()
-                    || self.lsp_state.navigation.is_some()
-                    || self.lsp_servers.iter().any(|server| !server.ready)))
+            || (!self.finishing && self.lsp_servers.iter().any(|server| !server.ready))
     }
 
     /// Finish is an explicit action in both modes. Preserve accepted writes;

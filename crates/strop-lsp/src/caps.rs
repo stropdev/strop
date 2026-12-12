@@ -31,25 +31,25 @@ impl ServerCaps {
         guard.as_ref().is_some_and(f)
     }
 
-    pub fn hover(&self) -> bool {
+    pub(crate) fn hover(&self) -> bool {
         self.flag(|c| enabled(&c.hover_provider))
     }
     pub(crate) fn goto_definition(&self) -> bool {
         self.flag(|c| enabled(&c.definition_provider))
     }
-    pub fn references(&self) -> bool {
+    pub(crate) fn references(&self) -> bool {
         self.flag(|c| enabled(&c.references_provider))
     }
-    pub fn implementation(&self) -> bool {
+    pub(crate) fn implementation(&self) -> bool {
         self.flag(|c| enabled(&c.implementation_provider))
     }
     pub(crate) fn type_definition(&self) -> bool {
         self.flag(|c| enabled(&c.type_definition_provider))
     }
-    pub fn declaration(&self) -> bool {
+    pub(crate) fn declaration(&self) -> bool {
         self.flag(|c| enabled(&c.declaration_provider))
     }
-    pub fn workspace_symbols(&self) -> bool {
+    pub(crate) fn workspace_symbols(&self) -> bool {
         self.flag(|c| enabled(&c.workspace_symbol_provider))
     }
     pub fn document_symbols(&self) -> bool {
@@ -68,7 +68,7 @@ impl ServerCaps {
                 .is_some_and(|operations| operations.will_rename.is_some())
         })
     }
-    pub fn rename(&self) -> bool {
+    pub(crate) fn rename(&self) -> bool {
         self.flag(|c| enabled(&c.rename_provider))
     }
     pub(crate) fn code_action(&self) -> bool {
@@ -89,7 +89,7 @@ impl ServerCaps {
         }
     }
 
-    pub fn completion(&self) -> bool {
+    pub(crate) fn completion(&self) -> bool {
         self.flag(|caps| caps.completion_provider.is_some())
     }
 
