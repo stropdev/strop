@@ -19,7 +19,10 @@ impl Editor {
     /// The register a macro is being recorded into, from `q{reg}` until
     /// the closing `q`.
     pub fn recording(&self) -> Option<char> {
-        self.recording.as_ref().map(|recording| recording.register)
+        self.repeat
+            .recording
+            .as_ref()
+            .map(|recording| recording.register)
     }
 
     /// `q{reg}`: start recording; `q` while recording stops (handled in
@@ -31,7 +34,7 @@ impl Editor {
             self.message = format!("q{reg}: not a register to record into");
             return;
         }
-        self.recording = Some(Recording {
+        self.repeat.recording = Some(Recording {
             register: reg,
             keys: Vec::new(),
         });
@@ -40,10 +43,10 @@ impl Editor {
 
     /// The closing `q`: the typed keys become the register's macro.
     pub(crate) fn macro_stop(&mut self) {
-        let Some(Recording { register, keys }) = self.recording.take() else {
+        let Some(Recording { register, keys }) = self.repeat.recording.take() else {
             return;
         };
-        self.macros.insert(register, keys);
+        self.repeat.macros.insert(register, keys);
         self.macro_recorded(register);
         self.message = format!("recorded @{register}");
     }
@@ -53,13 +56,15 @@ impl Editor {
     /// replay source until something else writes the register.
     pub(crate) fn macro_recorded(&mut self, reg: char) {
         let text: String = self
+            .repeat
             .macros
             .get(&reg)
             .into_iter()
             .flatten()
             .filter_map(|key| key_char(*key))
             .collect();
-        self.registers
+        self.repeat
+            .registers
             .set(reg, super::Register::characterwise(text));
     }
 
@@ -68,7 +73,7 @@ impl Editor {
     /// register no recording owns replays its text as keys (vim
     /// executes whatever `"a` holds).
     pub(crate) fn macro_play(&mut self, reg: char, count: usize) {
-        let keys = match self.macros.get(&reg) {
+        let keys = match self.repeat.macros.get(&reg) {
             Some(keys) => keys.clone(),
             None => self
                 .register(Some(reg))
@@ -81,8 +86,8 @@ impl Editor {
             self.message = format!("register @{reg} is empty");
             return;
         }
-        self.last_macro = Some(reg);
-        let depth = self.macro_depth;
+        self.repeat.last_macro = Some(reg);
+        let depth = self.repeat.macro_depth;
         if depth >= 64 {
             self.message = "macro recursion too deep".into();
             return;
@@ -96,16 +101,16 @@ impl Editor {
                 if self.should_quit {
                     return;
                 }
-                self.macro_depth = depth + 1;
+                self.repeat.macro_depth = depth + 1;
                 self.feed(*key);
-                self.macro_depth = depth;
+                self.repeat.macro_depth = depth;
             }
         }
     }
 
     /// `@@`: the last replayed register (vim).
     pub(crate) fn macro_again(&mut self, count: usize) {
-        match self.last_macro {
+        match self.repeat.last_macro {
             Some(reg) => self.macro_play(reg, count),
             None => self.message = "no macro replayed yet".into(),
         }

@@ -47,7 +47,7 @@ impl Editor {
         // plain entries remember their own key; a change recorded itself
         // before it opened Insert
         if matches!(keys, "i" | "a" | "A" | "o" | "O") {
-            self.dot.enter(super::dot::Change::Keys(keys.into()));
+            self.repeat.dot.enter(super::dot::Change::Keys(keys.into()));
         }
     }
 
@@ -218,7 +218,7 @@ impl Editor {
                     if self.insert_session.block_insert_state.is_some() {
                         self.block_replicate(&rec);
                     }
-                    self.dot.insert = Some(rec);
+                    self.repeat.dot.insert = Some(rec);
                 } else {
                     self.insert_session.insert_open = None;
                 }

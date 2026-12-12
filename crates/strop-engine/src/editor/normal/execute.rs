@@ -67,7 +67,8 @@ impl Editor {
         // the new position — it never replays a stale key string through
         // a changed keymap. Only a command that found its target is kept.
         if !matches!(op, Op::Yank | Op::Filter) && !op.missing() {
-            self.dot
+            self.repeat
+                .dot
                 .record(crate::editor::dot::Change::Command(typed.clone()));
         }
         let operands: Vec<Operand> = plan

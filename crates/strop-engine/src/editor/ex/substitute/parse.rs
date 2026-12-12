@@ -72,6 +72,7 @@ fn parse_flags(text: &str, previous: Flags) -> Result<(Flags, Option<usize>), Su
 /// The pattern an empty `//` stands for: the last search.
 fn last_pattern(editor: &Editor) -> Result<String, SubstituteError> {
     editor
+        .repeat
         .last_search
         .as_ref()
         .map(|search| search.query.source().to_owned())

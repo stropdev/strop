@@ -68,6 +68,7 @@ mod privacy;
 pub mod recovery;
 mod registers;
 pub mod remote;
+mod repeat;
 pub(crate) mod selecting;
 mod shell;
 mod snippet;
@@ -186,18 +187,15 @@ pub struct Editor {
     pub(crate) walker: input::Walker,
     /// `Space u` browser state (editor/undo.rs); None when closed.
     pub(crate) undo_browser: Option<undo::UndoBrowser>,
-    /// Last `f/F/t/T` find: (char, backward, till). `;` and `,` replay it.
-    pub(crate) last_find: Option<(char, bool, bool)>,
-    /// Armed by `/`/`?`/`*`/`#` searches. `n`/`N` replay it; the render
-    /// highlights matches persistently (rootle: current match underlined).
-    pub(crate) last_search: Option<LastSearch>,
     /// Live occurrence selection (0049 §7): needle + add-order ranges.
     /// Occurrence sessions and the selections an undo step began from.
     pub(crate) selecting: selecting::Selecting,
     /// What an Insert session keeps: snippet, block insert, replay, count and
     /// the keys beyond typing (#501, `docs/specs/state.md` E-insert).
     pub(crate) insert_session: insert_session::InsertSession,
-    pub(crate) registers: registers::RegisterStore,
+    /// What the repeat keys replay: `.`, `;`, `n`, `@`, and the registers
+    /// they read (#501, `docs/specs/state.md` E-repeat).
+    pub(crate) repeat: repeat::Repeat,
     /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
     pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
     /// What only painting reads (#501 group 2, `docs/specs/state.md`): never
@@ -216,18 +214,10 @@ pub struct Editor {
     /// Text area height in rows — the render loop feeds it via
     /// scroll_to_cursor; viewport motions read it.
     pub(crate) view_rows: usize,
-    /// Macro recording (0016): the register being recorded into.
-    pub(crate) recording: Option<macros::Recording>,
     /// The app event channel (0018): set by connect_events; late LSP
     /// attaches forward through it.
     pub(crate) app_tx: Option<events::EventSender>,
     pub(crate) lsp_state: lsp::state::LspState,
-    /// Recorded macros: register → key events.
-    pub(crate) macros: std::collections::HashMap<char, Vec<Key>>,
-    /// The last replayed macro register (@@).
-    pub(crate) last_macro: Option<char>,
-    /// Macro self-replay depth guard.
-    pub(crate) macro_depth: usize,
     pub(crate) picker: Option<PickerGlue>,
     pub(crate) retained_search: Option<PickerGlue>,
     pub(crate) picker_ranking: picker::ranking::State,
@@ -302,9 +292,6 @@ pub struct Editor {
     /// Draft checkpoint/recovery (0056 AR04): durable dirty/scratch draft
     /// bytes in private state storage — a different product from session.
     pub(crate) recovery: recovery::RecoveryState,
-
-    /// What `.` repeats: the last change and its Insert's text.
-    pub(crate) dot: dot::Dot,
 }
 
 /// The compiled query owns matching semantics for repeat, preview and highlighting.
@@ -402,13 +389,11 @@ impl Editor {
             mode: Mode::Normal,
             selecting: selecting::Selecting::default(),
             insert_session: insert_session::InsertSession::default(),
+            repeat: repeat::Repeat::default(),
             cmdline: cmdline::Cmdline::default(),
             walker: input::Walker::new(),
-            last_search: None,
             undo_browser: None,
-            registers: registers::RegisterStore::default(),
             marks: HashMap::new(),
-            last_find: None,
             view: view_state::ViewState::new(),
             message: String::new(),
             feedback: feedback::FeedbackStore::default(),
@@ -417,13 +402,8 @@ impl Editor {
             last_insert_pos: None,
             change_idx: None,
             view_rows: 24,
-            recording: None,
             app_tx: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
-            macros: std::collections::HashMap::new(),
-            last_macro: None,
-            macro_depth: 0,
-            dot: dot::Dot::default(),
             picker: None,
             retained_search: None,
             workspaces: {
@@ -482,7 +462,7 @@ impl Editor {
                     .staged
                     .push_back(resolution::DeferredInput::GeneratedKey {
                         key,
-                        depth: self.macro_depth,
+                        depth: self.repeat.macro_depth,
                     });
             } else {
                 self.resolution
@@ -537,14 +517,14 @@ impl Editor {
         // replay is exactly the live stream. Keys a macro or `:normal`
         // feeds are its expansion, not typing (Vim): recording them made
         // `@a` inside `qa` replay itself without end.
-        if self.recording.is_some() && self.macro_depth == 0 {
+        if self.repeat.recording.is_some() && self.repeat.macro_depth == 0 {
             let at_ground =
                 self.walker.is_ground() && !self.cmdline.is_open() && self.mode != Mode::Insert;
             if at_ground && key == Key::Char('q') {
                 self.macro_stop();
                 return;
             }
-            if let Some(recording) = self.recording.as_mut() {
+            if let Some(recording) = self.repeat.recording.as_mut() {
                 recording.keys.push(key);
             }
         }
