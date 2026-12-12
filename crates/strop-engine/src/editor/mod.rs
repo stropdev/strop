@@ -329,20 +329,18 @@ impl Editor {
         let Ok(current) = docs.try_insert(doc) else {
             unreachable!("a fresh arena cannot exhaust its identity space")
         };
-        let jumps = if file_window {
-            jumps::JumpList {
-                entries: vec![jumps::JumpRecord {
-                    document: current,
-                    offset: 0,
-                    view_top: 0,
-                    hscroll: strop_core::id::DisplayColumn::new(0),
-                    anchor: 0,
-                    extras: Vec::new(),
-                }],
-                position: None,
-            }
-        } else {
-            jumps::JumpList::default()
+        // Vim starts every window with its first position in the jumplist,
+        // whether or not the buffer has a path (#897).
+        let jumps = jumps::JumpList {
+            entries: vec![jumps::JumpRecord {
+                document: current,
+                offset: 0,
+                view_top: 0,
+                hscroll: strop_core::id::DisplayColumn::new(0),
+                anchor: 0,
+                extras: Vec::new(),
+            }],
+            position: None,
         };
         Self {
             docs,

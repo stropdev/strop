@@ -584,3 +584,26 @@ fn differential_vs_nvim() {
         }
     }
 }
+
+/// `DUMP_CORPUS=file cargo test -p strop-editor --test differential dump_corpus`
+/// writes the corpus as JSON: the input of `strop-server`'s oracle tables
+/// (crates/strop-server/tests/behaviour/oracle/gen.py). A no-op otherwise.
+#[test]
+fn dump_corpus() {
+    let Some(path) = std::env::var_os("DUMP_CORPUS") else {
+        return;
+    };
+    let rows: Vec<serde_json::Value> = corpus()
+        .into_iter()
+        .map(|run| {
+            serde_json::json!({
+                "name": run.name,
+                "text": run.text,
+                "keys": run.keys,
+                "vim": run.vim == OPTIONS,
+                "known": divergences::reason(&run.name).is_some(),
+            })
+        })
+        .collect();
+    std::fs::write(path, serde_json::to_string(&rows).unwrap()).unwrap();
+}
