@@ -10,6 +10,9 @@ it. Each is a constant below that may only go down:
   long functions functions over 100 lines, non-test code, whole workspace
   panic sites    production `unwrap()` / `expect(` / `panic!` sites, and
                  `unreachable!` sites, whole workspace
+  facade tests   `crates/*/tests/behaviour` is an integration target: it sees only `pub`
+                 items. A `#[path]` module or a `pub(crate) use` re-export there would
+                 reach around the facade, so either one fails (#488)
   Editor shape   fields of `pub struct Editor` and inherent `impl Editor` blocks
                  (moved here from `ratchet_tests.rs`: tests don't test source text)
 
@@ -486,6 +489,23 @@ def check(m: dict) -> list[str]:
     return errors
 
 
+FACADE_TESTS = ("crates/strop-engine/tests", "crates/strop-server/tests")
+
+
+def facade_test_errors(root: Path) -> list[str]:
+    """`#[path]` and `pub(crate) use` in the integration targets that must stay behind the facade."""
+    errors = []
+    for directory in FACADE_TESTS:
+        for path in sorted((root / directory).rglob("*.rs")):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if "#[path" in code or "pub(crate) use" in code:
+                    errors.append(
+                        f"{path.relative_to(root)}:{number}: `{code.strip()}` reaches around the public facade"
+                    )
+    return errors
+
+
 def read_tree(root: Path) -> dict[str, str]:
     raw = {}
     for path in sorted((root / "crates").glob("*/src/**/*.rs")):
@@ -541,7 +561,7 @@ def main() -> int:
         for rel, line, length, name in sorted(m["long"], key=lambda x: -x[2])[:5]:
             print(f"  long: {name} {length} lines at {rel}:{line}")
         return 0
-    errors = check(m)
+    errors = check(m) + facade_test_errors(Path(args.root))
     if m["scc_lines"] > CYCLE_LINES:
         print(
             f"warning: module cycle grew to {m['scc_lines']} lines (advisory {CYCLE_LINES}); "
