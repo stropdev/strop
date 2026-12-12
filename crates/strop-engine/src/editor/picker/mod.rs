@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use strop_core::worker::{CancelReason, Load, Ticket, WorkerId};
+use strop_core::worker::{CancelReason, Load, Outcome, Ticket, WorkerId};
 use strop_picker::{Item, Kind, Payload, Picker};
 
 use super::Editor;
@@ -213,8 +213,11 @@ impl Editor {
         }
         self.cancel_cmdline();
         self.close_picker();
-        let id = match self.scheduler.ids.allocate() {
-            Ok(id) => id,
+        let id = match self
+            .scheduler
+            .issue(crate::effect::Scope::Session, crate::effect::Class::Read)
+        {
+            Ok(issued) => issued.id,
             Err(error) => {
                 self.message = error.message;
                 return;
@@ -234,6 +237,10 @@ impl Editor {
                 Ok(context) => glue.search = Some(context),
                 Err(error) => {
                     self.message = error;
+                    self.end_engine_ticket(
+                        id,
+                        &Outcome::<()>::Cancelled(CancelReason::OwnerClosed),
+                    );
                     return;
                 }
             }
@@ -251,6 +258,8 @@ impl Editor {
             .is_some_and(|glue| glue.picker.kind != Kind::RemoteAddress)
         {
             self.start_picker_ranking();
+        } else {
+            self.end_engine_ticket(id, &Outcome::<()>::Success(()));
         }
     }
 

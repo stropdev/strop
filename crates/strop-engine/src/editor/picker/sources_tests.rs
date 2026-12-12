@@ -333,6 +333,40 @@ mod rank_tickets {
         assert!(!editor.picker_settling());
     }
 
+    /// The ranking actor's start is the picker's own ticket: it ends once the
+    /// actor is up, so an open picker holds no ticket for the service.
+    #[test]
+    fn an_open_picker_holds_no_ticket_for_its_ranking_actor() {
+        let editor = editor();
+        let glue = editor.picker.as_ref().unwrap();
+        assert!(glue.rank_alive, "the actor is up");
+        assert!(
+            !editor.scheduler.table.is_open(glue.id.0),
+            "its start ended with it"
+        );
+    }
+
+    /// A retirement is a ticket that stays open from the retire to the actor's
+    /// `Stopped`, and ends there, once.
+    #[test]
+    fn a_retired_model_holds_a_ticket_until_its_actor_stops() {
+        let mut editor = editor();
+        editor.retire_picker_model(strop_picker::Picker::new(
+            strop_picker::Kind::Files,
+            Vec::new(),
+            false,
+        ));
+        assert!(!editor.picker_ranking.retiring.is_empty());
+        let retiring = *editor.picker_ranking.retiring.iter().next().unwrap();
+        assert!(
+            editor.scheduler.table.is_open(retiring.0),
+            "the retirement is a ticket until the stop"
+        );
+        settle(&mut editor);
+        assert!(editor.picker_ranking.retiring.is_empty());
+        assert!(!editor.scheduler.table.is_open(retiring.0));
+    }
+
     /// Launch one ranking pass the way the editor does.
     fn launch(editor: &mut Editor) -> crate::effect::TicketId {
         let issued = editor.scheduler.issue(Scope::Session, Class::Read).unwrap();
