@@ -26,11 +26,25 @@ pub(super) struct ResolutionWorker {
     sender: mpsc::Sender<Box<Work>>,
 }
 impl ResolutionWorker {
-    pub(crate) fn start(events: super::ResolutionTx) -> std::io::Result<Self> {
+    /// Start the actor. Its handle is the caller's to keep until `Stopped`
+    /// arrives: dropping it earlier would report the actor stopped while it
+    /// runs. A thread that cannot start is the `Err`.
+    pub(crate) fn start(
+        events: super::ResolutionTx,
+    ) -> Result<(Self, strop_core::worker::CancelHandle), strop_core::worker::Failure> {
         let (sender, receiver) = mpsc::channel::<Box<Work>>();
-        std::thread::Builder::new()
-            .name("grammar-resolution".into())
-            .spawn(move || {
+        let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
+        let report = failed.clone();
+        let stopped = events.clone();
+        let handle = strop_core_io::worker::spawn(
+            "grammar-resolution",
+            move |outcome: Outcome<()>| {
+                if let Outcome::Failed { failure, .. } = outcome {
+                    *report.lock() = Some(failure);
+                }
+                stopped.deliver(ResolutionEvent::Stopped);
+            },
+            move |_token| {
                 let mut geometry = super::super::analysis::layouts::LayoutCache::default();
                 while let Ok(work) = receiver.recv() {
                     let work = *work;
@@ -124,12 +138,17 @@ impl ResolutionWorker {
                         ticket: work.ticket,
                         outcome,
                     }))) {
-                        return;
+                        break;
                     }
                 }
-                events.deliver(ResolutionEvent::Stopped);
-            })?;
-        Ok(Self { sender })
+                Outcome::Success(())
+            },
+        );
+        let started = failed.lock().take();
+        match started {
+            Some(failure) => Err(failure),
+            None => Ok((Self { sender }, handle)),
+        }
     }
     pub(crate) fn resolve(&self, work: Work) -> Result<(), Box<Work>> {
         self.sender.send(Box::new(work)).map_err(|error| error.0)

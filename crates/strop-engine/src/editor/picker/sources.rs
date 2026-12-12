@@ -1,4 +1,4 @@
-//! The port's source side: the one [`SourceWorker`] that runs the picker's
+//! The port's source side: the one [`SourceBackend`] that runs the picker's
 //! files walk, workspace symbol walk and content search. It starts with the
 //! first run, never at construction, and a run that arrives while another is
 //! in flight supersedes it inside the worker (the older run ends
@@ -8,7 +8,8 @@ use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use strop_core::worker::{CancelHandle, Failure, FailureKind};
-use strop_picker::{InventoryRoot, SourceSink, SourceWorker};
+use strop_picker::io::{PickerIo, SourceBackend};
+use strop_picker::{InventoryRoot, SourceSink};
 
 #[derive(Default)]
 pub(crate) struct Sources {
@@ -17,7 +18,8 @@ pub(crate) struct Sources {
 
 #[derive(Default)]
 struct State {
-    worker: Option<SourceWorker>,
+    io: Option<Arc<dyn PickerIo>>,
+    worker: Option<Box<dyn SourceBackend>>,
 }
 
 impl Sources {
@@ -46,6 +48,14 @@ impl Sources {
                 worker.search(query, policy, root, inputs.snapshots, inputs.host, sink)
             }
         })
+    }
+
+    pub(crate) fn install(&self, io: Arc<dyn PickerIo>) {
+        self.state.lock().io = Some(io);
+    }
+
+    pub(crate) fn io(&self) -> Option<Arc<dyn PickerIo>> {
+        self.state.lock().io.clone()
     }
 
     pub(crate) fn watching(&self, root: &Path, watching: bool) {
@@ -88,14 +98,18 @@ impl Sources {
 impl State {
     /// A worker created after the subscription still inherits its coverage
     /// (0058 S7).
-    fn worker(&mut self, inherit: &(PathBuf, bool)) -> Result<&SourceWorker, Failure> {
+    fn worker(&mut self, inherit: &(PathBuf, bool)) -> Result<&dyn SourceBackend, Failure> {
         if self.worker.is_none() {
-            let worker = SourceWorker::new()?;
+            let io = self
+                .io
+                .as_ref()
+                .ok_or_else(|| Failure::new(FailureKind::Unavailable, "no picker I/O installed"))?;
+            let worker = io.source()?;
             worker.set_watching(&inherit.0, inherit.1);
             self.worker = Some(worker);
         }
         self.worker
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| Failure::new(FailureKind::Unavailable, "source worker is unavailable"))
     }
 }

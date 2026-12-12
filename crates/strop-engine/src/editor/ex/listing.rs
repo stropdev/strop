@@ -139,7 +139,7 @@ pub(crate) fn open_registers_listing(editor: &mut Editor, names: &str) {
 /// shows its line's text, a mark elsewhere its file.
 pub(crate) fn mark_listing(editor: &Editor) -> String {
     let mut text = String::from("mark line  col file/text\n");
-    let mut names: Vec<char> = editor.marks.keys().copied().collect();
+    let mut names: Vec<char> = editor.places.marks.keys().copied().collect();
     names.sort_by_key(|name| (name.is_ascii_uppercase(), *name));
     let current = editor.current();
     let mut row = |name: char, document: DocumentId, offset: usize| {
@@ -160,7 +160,7 @@ pub(crate) fn mark_listing(editor: &Editor) -> String {
         ));
     };
     for name in names {
-        let (document, offset) = editor.marks[&name];
+        let (document, offset) = editor.places.marks[&name];
         row(name, document, offset);
     }
     for name in ['<', '>'] {

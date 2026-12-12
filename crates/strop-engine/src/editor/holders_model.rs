@@ -256,9 +256,9 @@ fn raw(start: usize, end: usize) -> Range {
 }
 
 fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
-    editor.marks.clear();
+    editor.places.marks.clear();
     for &(name, slot, offset) in &holders.marks {
-        editor.marks.insert(name, (ids[slot], offset));
+        editor.places.marks.insert(name, (ids[slot], offset));
     }
     let linepos = |editor: &Editor, slot: usize, (row, col): (usize, usize)| {
         let buf = &editor.docs.get(ids[slot]).unwrap().buf();
@@ -266,7 +266,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
         LinePos::at(buf, at.min(buf.len_bytes()))
     };
     if let Some((slot, anchor, head)) = holders.visual {
-        editor.last_visual = Some(LastVisual {
+        editor.places.last_visual = Some(LastVisual {
             document: ids[slot],
             anchor: linepos(editor, slot, anchor),
             head: linepos(editor, slot, head),
@@ -274,7 +274,7 @@ fn plant(editor: &mut Editor, ids: &[DocumentId; 2], holders: &Holders) {
         });
     }
     if let Some((slot, at)) = holders.insert {
-        editor.last_insert_pos = Some((ids[slot], linepos(editor, slot, at)));
+        editor.places.last_insert_pos = Some((ids[slot], linepos(editor, slot, at)));
     }
     let pane = &mut editor.panes[0];
     pane.jumps.entries.clear();
@@ -342,6 +342,7 @@ fn expect(holders: &Holders, slot: usize, cuts: &[Cut], texts: &[String; 2]) -> 
 fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holders {
     let slot_of = |id: DocumentId| ids.iter().position(|&candidate| candidate == id).unwrap();
     let mut marks: Vec<(char, usize, usize)> = editor
+        .places
         .marks
         .iter()
         .map(|(&name, &(id, offset))| (name, slot_of(id), offset))
@@ -353,13 +354,13 @@ fn observe(editor: &Editor, ids: &[DocumentId; 2], texts: &[String; 2]) -> Holde
         let offset = at.offset(buf);
         (row_of(&texts[slot], offset), offset)
     };
-    let visual = editor.last_visual.as_ref().map(|last| {
+    let visual = editor.places.last_visual.as_ref().map(|last| {
         let slot = slot_of(last.document);
         let anchor = place(slot, last.anchor);
         let head = place(slot, last.head);
         (slot, (anchor.0, anchor.1), (head.0, head.1))
     });
-    let insert = editor.last_insert_pos.as_ref().map(|&(id, at)| {
+    let insert = editor.places.last_insert_pos.as_ref().map(|&(id, at)| {
         let slot = slot_of(id);
         (slot, place(slot, at))
     });

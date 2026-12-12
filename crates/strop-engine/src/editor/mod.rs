@@ -63,6 +63,7 @@ mod occurrence;
 pub mod paint_view;
 mod panes;
 pub(crate) mod picker;
+mod places;
 pub mod prepare;
 mod privacy;
 pub mod recovery;
@@ -185,32 +186,21 @@ pub struct Editor {
     /// counts/registers/operators/prefixes — pending stays for the
     /// free-text lines only.
     pub(crate) walker: input::Walker,
-    /// `Space u` browser state (editor/undo.rs); None when closed.
-    pub(crate) undo_browser: Option<undo::UndoBrowser>,
-    /// Live occurrence selection (0049 §7): needle + add-order ranges.
-    /// Occurrence sessions and the selections an undo step began from.
-    pub(crate) selecting: selecting::Selecting,
     /// What an Insert session keeps: snippet, block insert, replay, count and
     /// the keys beyond typing (#501, `docs/specs/state.md` E-insert).
     pub(crate) insert_session: insert_session::InsertSession,
+    /// The places a command goes back to: marks, `gv`, `gi`, the `g;` walk, the
+    /// undo browser and occurrence sessions (#501, `docs/specs/state.md` E-edit).
+    pub(crate) places: places::Places,
     /// What the repeat keys replay: `.`, `;`, `n`, `@`, and the registers
     /// they read (#501, `docs/specs/state.md` E-repeat).
     pub(crate) repeat: repeat::Repeat,
-    /// Marks: char → (document, byte offset). `m{a}` sets, `'{a}` jumps.
-    pub(crate) marks: HashMap<char, (strop_core::id::DocumentId, usize)>,
     /// What only painting reads (#501 group 2, `docs/specs/state.md`): never
     /// read by a command.
     pub(crate) view: view_state::ViewState,
     pub(crate) message: String,
     pub(crate) feedback: feedback::FeedbackStore,
     pub(crate) should_quit: bool,
-    /// Last visual range for `gv` (recorded per visual-mode key).
-    pub(crate) last_visual: Option<visual::LastVisual>,
-    /// Where the last insert session was for `gi`.
-    pub(crate) last_insert_pos: Option<(strop_core::id::DocumentId, cursor::LinePos)>,
-    /// g;/g, walk: (index, history depth it was taken at) — a new
-    /// commit invalidates the walk.
-    pub(crate) change_idx: Option<(usize, usize)>,
     /// Text area height in rows — the render loop feeds it via
     /// scroll_to_cursor; viewport motions read it.
     pub(crate) view_rows: usize,
@@ -318,9 +308,14 @@ impl Editor {
     /// Pure construction. Native services start explicitly after forensic seeding.
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
         let remote_state = remote::RemoteState::default();
-        let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(picker::LocalPort::new(
-            remote_state.client(),
-        )));
+        let port = picker::LocalPort::new(remote_state.client());
+        // Fixtures walk the real file system; frontends install theirs.
+        #[cfg(any(test, feature = "test-support"))]
+        crate::effect::Port::set_picker_io(
+            &port,
+            std::sync::Arc::new(strop_picker::io::LocalPickerIo),
+        );
+        let scheduler = crate::effect::Scheduler::new(std::sync::Arc::new(port));
         let engine_sender = scheduler.engine_sender();
         let git_tx = git_memory::GitTx::new(engine_sender.clone());
         let mut docs = strop_core::id::Arena::default();
@@ -385,20 +380,15 @@ impl Editor {
             collections: HashMap::new(),
             collection_build: None,
             mode: Mode::Normal,
-            selecting: selecting::Selecting::default(),
             insert_session: insert_session::InsertSession::default(),
+            places: places::Places::default(),
             repeat: repeat::Repeat::default(),
             cmdline: cmdline::Cmdline::default(),
             walker: input::Walker::new(),
-            undo_browser: None,
-            marks: HashMap::new(),
             view: view_state::ViewState::new(),
             message: String::new(),
             feedback: feedback::FeedbackStore::default(),
             should_quit: false,
-            last_visual: None,
-            last_insert_pos: None,
-            change_idx: None,
             view_rows: 24,
             app_tx: None,
             lsp_state: lsp::state::LspState::new(engine_sender.clone()),
