@@ -64,6 +64,7 @@ fn back_target(editor: &Editor, pos: usize, back: Back) -> usize {
     // text under it, so it is clamped onto a character before it bounds
     // anything
     if let Some(origin) = editor
+        .insert_session
         .insert_keys
         .origin
         .filter(|origin| pos == editor.head() && *origin < pos)
@@ -133,18 +134,19 @@ pub(crate) fn insert_delete_back(editor: &mut Editor, back: Back) {
         return;
     }
     editor.apply_indentation(&edits);
-    if let Some(recording) = &mut editor.recording_insert {
+    if let Some(recording) = &mut editor.insert_session.recording_insert {
         for _ in 0..removed {
             recording.pop();
         }
     }
     // the stop at the session's start is spent
     if editor
+        .insert_session
         .insert_keys
         .origin
         .is_some_and(|origin| origin >= editor.head())
     {
-        editor.insert_keys.origin = None;
+        editor.insert_session.insert_keys.origin = None;
     }
 }
 
@@ -165,7 +167,7 @@ pub(crate) fn insert_shift(editor: &mut Editor, right: bool) {
 /// `Ctrl-O`: one Normal-mode command, then back to Insert.
 pub(crate) fn insert_one_command(editor: &mut Editor) {
     let line = editor.buf().line_of(editor.head());
-    editor.insert_keys.one_command = Some(OneCommand {
+    editor.insert_session.insert_keys.one_command = Some(OneCommand {
         at_line_end: (editor.head() >= editor.buf().line_end(line)).then_some(line),
         armed: false,
     });
@@ -179,7 +181,7 @@ pub(crate) fn insert_one_command(editor: &mut Editor) {
 /// After a key in Normal mode: if it completed the one command
 /// `Ctrl-O` allowed, Insert resumes where that command left the cursor.
 pub(crate) fn resume_insert(editor: &mut Editor) {
-    let Some(one) = editor.insert_keys.one_command.as_mut() else {
+    let Some(one) = editor.insert_session.insert_keys.one_command.as_mut() else {
         return;
     };
     if !one.armed {
@@ -191,16 +193,16 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
     // Vim: `$` (and any motion after it) wants the end of the line
     let wants_end = editor.view().desired_column == Some(DisplayColumn::new(usize::MAX));
     if editor.mode == Mode::Insert {
-        editor.insert_keys.one_command = None;
+        editor.insert_session.insert_keys.one_command = None;
         return;
     }
     if editor.mode != Mode::Normal || !editor.walker.is_ground() || editor.cmdline.is_open() {
         return;
     }
-    editor.insert_keys.one_command = None;
+    editor.insert_session.insert_keys.one_command = None;
     // the command may have moved the caret or edited anywhere: Insert
     // resumes as a new insert, with a fresh origin (vim's Insstart)
-    editor.insert_keys.origin = None;
+    editor.insert_session.insert_keys.origin = None;
     editor.mode = Mode::Insert;
     let line = editor.buf().line_of(editor.head());
     let line_end = editor.buf().line_end(line);
@@ -223,7 +225,7 @@ pub(crate) fn resume_insert(editor: &mut Editor) {
 pub(crate) fn enter_replace(editor: &mut Editor) {
     editor.sels_mut().collapse_extras();
     editor.enter_insert_from("i", None);
-    editor.insert_keys.replaced = Some(Vec::new());
+    editor.insert_session.insert_keys.replaced = Some(Vec::new());
     crate::editor::normal::edits::record_keys(editor, "R".into());
 }
 
@@ -249,10 +251,10 @@ pub(crate) fn replace_typed(editor: &mut Editor, c: char) {
         return;
     }
     editor.set_head(head + c.len_utf8());
-    if let Some(replaced) = &mut editor.insert_keys.replaced {
+    if let Some(replaced) = &mut editor.insert_session.insert_keys.replaced {
         replaced.push(over);
     }
-    if let Some(recording) = &mut editor.recording_insert {
+    if let Some(recording) = &mut editor.insert_session.recording_insert {
         recording.push(c);
     }
 }
@@ -266,14 +268,20 @@ pub(crate) fn replace_backspace(editor: &mut Editor) {
         return;
     }
     let start = editor.buf().clamp_boundary(head - 1);
-    if let Some(original) = editor.insert_keys.replaced.as_mut().and_then(Vec::pop) {
+    if let Some(original) = editor
+        .insert_session
+        .insert_keys
+        .replaced
+        .as_mut()
+        .and_then(Vec::pop)
+    {
         let mut bytes = [0u8; 4];
         let back = original.map_or("", |original| &*original.encode_utf8(&mut bytes));
         let restored = strop_core::Replacement::new(Range::charwise(start, head), back);
         if !editor.apply_here(vec![restored]) {
             return;
         }
-        if let Some(recording) = &mut editor.recording_insert {
+        if let Some(recording) = &mut editor.insert_session.recording_insert {
             recording.pop();
         }
     }

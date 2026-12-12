@@ -104,7 +104,6 @@ pub(super) fn remap(
         io: _,
         remote_completion: _,
         completion: _,
-        snippet: _,
         scheduler: _,
         focus_epoch: _,
         finishing: _,
@@ -121,6 +120,9 @@ pub(super) fn remap(
         walker: _,
         undo_browser: _,
         selecting: _,
+        // snippet, block insert and replay state: text and keys, no position
+        // of a document held across an edit
+        insert_session: _,
         // registers, macros and the last find, search and change: text and
         // keys, no position of a document
         repeat: _,
@@ -131,7 +133,6 @@ pub(super) fn remap(
         view_rows: _,
         app_tx: _,
         lsp_state: _,
-        block_insert_state: _,
         picker_ranking: _,
         analysis: _,
         terminals: _,
@@ -164,12 +165,6 @@ pub(super) fn remap(
         state_dir: _,
         session_policy: _,
         recovery: _,
-        insert_keys: _,
-        recording_insert: _,
-        insert_replay: _,
-        last_insert_replay: _,
-        insert_count: _,
-        insert_open: _,
         view: _,
     } = editor;
     // Vim: a mark goes with its line. A deletion that starts in
