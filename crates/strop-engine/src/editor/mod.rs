@@ -304,6 +304,11 @@ impl Editor {
         Self::new_in(buf, PathBuf::from("/workspace"))
     }
 
+    /// Install the environment values the editor reads.
+    pub fn set_host_env(&mut self, env: crate::effect::HostEnv) {
+        self.io.host_env = env;
+    }
+
     /// Pure construction. Native services start explicitly after forensic seeding.
     pub fn new_in(buf: Buffer, cwd: PathBuf) -> Self {
         let remote_state = remote::RemoteState::default();
