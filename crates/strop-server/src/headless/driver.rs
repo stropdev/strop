@@ -102,6 +102,9 @@ impl Driver {
     fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
         let event = event.into();
         self.apply(Action::Event(event))?;
+        // The worker's answer to this input, whole, before anything queued is applied: a
+        // drain that ran mid-way would take a different share of it (#863).
+        self.await_completion_worker()?;
         self.drain()?;
         self.quiesce()
     }
@@ -351,7 +354,7 @@ pub fn run_script(
             )?,
         }
     }
-    driver.session.shutdown_within(jobs_budget())
+    driver.session.shutdown_in_order(jobs_budget())
 }
 
 /// A fresh editor on `text` that keeps what the frontend set up around the

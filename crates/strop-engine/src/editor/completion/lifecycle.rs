@@ -134,6 +134,11 @@ impl Editor {
             .is_some_and(|worker| worker.is_busy())
     }
 
+    /// The analysis worker was told to stop and has not yet reported it.
+    pub fn analysis_stopping(&self) -> bool {
+        self.analysis.stopping()
+    }
+
     pub fn completion_retiring(&self) -> bool {
         matches!(self.completion.worker, WorkerLifecycle::Stopping { .. })
     }
