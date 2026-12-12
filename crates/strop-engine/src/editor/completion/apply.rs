@@ -1,6 +1,7 @@
 use super::acceptance::{AcceptanceRefusal, AcceptanceTarget};
+use super::lifecycle::work_ticket;
 use super::model::{CompletionDelivery, CompletionPayload, DeliveryScope};
-use super::session::{Acceptance, ActivePreview, Candidate, Selection};
+use super::session::{end_work, Acceptance, ActivePreview, Candidate, Selection};
 use super::worker::{Preparation, PreparationOperation, WorkRefusal};
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
@@ -27,10 +28,11 @@ impl Editor {
         {
             return;
         }
-        let request = match self.scheduler.ids.allocate() {
+        let request = match work_ticket(&mut self.scheduler, &self.tape, "completion.documentation")
+        {
             Ok(request) => request,
             Err(error) => {
-                self.message = error.message;
+                self.message = error;
                 return;
             }
         };
@@ -48,7 +50,11 @@ impl Editor {
             mailbox.prepare(request);
         }
         if let Some(session) = &mut self.completion.session {
-            session.preparation = Some(request);
+            end_work(
+                &mut self.scheduler,
+                session.preparation.replace(request),
+                &strop_core::worker::Outcome::Cancelled(CancelReason::Superseded),
+            );
         }
         let args = (
             preparation.query.request,
@@ -66,18 +72,30 @@ impl Editor {
             Ok(Ok(())) => {}
             Ok(Err(WorkRefusal::Busy)) => {
                 if let Some(session) = &mut self.completion.session {
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
             }
             Ok(Err(error)) => {
                 if let Some(session) = &mut self.completion.session {
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
                 self.message = error.to_string();
             }
             Err(error) => {
                 if let Some(session) = &mut self.completion.session {
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
                 self.message = format!("completion documentation diverged: {error}");
             }
@@ -171,10 +189,10 @@ impl Editor {
                 }
             }
         };
-        let work = match self.scheduler.ids.allocate() {
+        let work = match work_ticket(&mut self.scheduler, &self.tape, "completion.prepare") {
             Ok(work) => work,
             Err(error) => {
-                self.message = error.message;
+                self.message = error;
                 return;
             }
         };
@@ -190,7 +208,11 @@ impl Editor {
             mailbox.prepare(work);
         }
         if let Some(session) = &mut self.completion.session {
-            session.preparation = Some(work);
+            end_work(
+                &mut self.scheduler,
+                session.preparation.replace(work),
+                &strop_core::worker::Outcome::Cancelled(CancelReason::Superseded),
+            );
             session.acceptance = Acceptance::Preparing {
                 candidate: candidate.clone(),
                 work,
@@ -222,14 +244,22 @@ impl Editor {
             Ok(Err(error)) => {
                 if let Some(session) = &mut self.completion.session {
                     session.acceptance = Acceptance::Idle;
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
                 self.message = error.to_string();
             }
             Err(error) => {
                 if let Some(session) = &mut self.completion.session {
                     session.acceptance = Acceptance::Idle;
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
                 self.message = format!("completion acceptance diverged: {error}");
             }
@@ -268,7 +298,11 @@ impl Editor {
         if let Err(refusal) = prepared {
             if let Some(session) = &mut self.completion.session {
                 session.acceptance = Acceptance::Idle;
-                session.preparation = None;
+                end_work(
+                    &mut self.scheduler,
+                    session.preparation.take(),
+                    &strop_core::worker::Outcome::Success(()),
+                );
             }
             self.message = refusal.to_string();
             if self.completion.commit_character.is_some() {
@@ -321,7 +355,11 @@ impl Editor {
         if let Err(error) = outcome {
             if let Some(session) = &mut self.completion.session {
                 session.acceptance = Acceptance::Idle;
-                session.preparation = None;
+                end_work(
+                    &mut self.scheduler,
+                    session.preparation.take(),
+                    &strop_core::worker::Outcome::Success(()),
+                );
             }
             self.message = format!("completion was not applied: {error}");
             if self.completion.commit_character.is_some() {
@@ -382,7 +420,11 @@ impl Editor {
         let AcceptanceTarget::View { document, .. } = plan.target else {
             if let Some(session) = &mut self.completion.session {
                 session.acceptance = Acceptance::Idle;
-                session.preparation = None;
+                end_work(
+                    &mut self.scheduler,
+                    session.preparation.take(),
+                    &strop_core::worker::Outcome::Success(()),
+                );
             }
             return;
         };
@@ -421,7 +463,11 @@ impl Editor {
             Err(error) => {
                 if let Some(session) = &mut self.completion.session {
                     session.acceptance = Acceptance::Idle;
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                 }
                 self.message = format!("completion preview was not applied: {error}");
                 return;
@@ -439,7 +485,11 @@ impl Editor {
                 inverse,
             });
             session.acceptance = Acceptance::Idle;
-            session.preparation = None;
+            end_work(
+                &mut self.scheduler,
+                session.preparation.take(),
+                &strop_core::worker::Outcome::Success(()),
+            );
         }
     }
 }

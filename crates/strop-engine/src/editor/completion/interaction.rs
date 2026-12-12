@@ -1,8 +1,8 @@
 use super::context::Invocation;
 use super::model::CandidateKey;
 use super::session::{
-    Acceptance, Candidate, Direction, InsertPrefix, ProviderState, RequestIntent, ResolveState,
-    Selection,
+    end_work, Acceptance, Candidate, Direction, InsertPrefix, ProviderState, RequestIntent,
+    ResolveState, Selection,
 };
 use crate::editor::{Editor, InputOwner, Mode};
 use strop_core::frontend_input::Key;
@@ -290,7 +290,11 @@ impl Editor {
             session.request = None;
             session.resolve = ResolveState::Idle;
             session.documentation = None;
-            session.preparation = None;
+            end_work(
+                &mut self.scheduler,
+                session.preparation.take(),
+                &strop_core::worker::Outcome::Success(()),
+            );
             session.acceptance = Acceptance::Idle;
         }
         self.completion.intent = Some(request);
@@ -426,7 +430,11 @@ impl Editor {
             session.selection = Selection::Chosen { key, generation };
             session.resolve = ResolveState::Idle;
             session.documentation = None;
-            session.preparation = None;
+            end_work(
+                &mut self.scheduler,
+                session.preparation.take(),
+                &strop_core::worker::Outcome::Success(()),
+            );
             session.acceptance = Acceptance::Idle;
         }
         self.completion.released();
@@ -463,7 +471,11 @@ impl Editor {
                     session.selection = Selection::None;
                     session.resolve = ResolveState::Idle;
                     session.documentation = None;
-                    session.preparation = None;
+                    end_work(
+                        &mut self.scheduler,
+                        session.preparation.take(),
+                        &strop_core::worker::Outcome::Success(()),
+                    );
                     session.acceptance = Acceptance::Idle;
                 }
             }

@@ -98,6 +98,8 @@ pub(super) struct Session {
     pub resolve: ResolveState,
     pub documentation: Option<Arc<CompletionDelivery>>,
     pub preparation: Option<WorkerId>,
+    /// The ticket held while the words provider owes this query a delivery.
+    pub words_ticket: Option<WorkerId>,
     pub query_waiting: bool,
     pub cached_language: Option<Arc<CompletionDelivery>>,
     pub trigger: strop_lsp::completion::CompletionTrigger,
@@ -125,6 +127,7 @@ impl Session {
             resolve: ResolveState::Idle,
             documentation: None,
             preparation: None,
+            words_ticket: None,
             query_waiting: false,
             cached_language: None,
             trigger: strop_lsp::completion::CompletionTrigger::Invoked,
@@ -404,5 +407,17 @@ impl Drop for CompletionState {
             worker.stop();
         }
         self.released();
+    }
+}
+
+/// End a completion work ticket the session no longer waits on. A ticket that already ended is
+/// not an error: a session closed under a delivery in flight ends it first.
+pub(super) fn end_work(
+    scheduler: &mut crate::effect::Scheduler<crate::editor::events::EngineEvent>,
+    work: Option<WorkerId>,
+    outcome: &strop_core::worker::Outcome<()>,
+) {
+    if let Some(id) = work {
+        scheduler.settle(id, outcome, |_| true);
     }
 }
