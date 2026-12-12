@@ -20,8 +20,8 @@ impl Editor {
             WorkerLifecycle::Failed(failure) => return Err(failure.clone()),
         }
         let mailbox = Arc::new(CompletionMailbox::default());
-        if let Some(sender) = &self.app_tx {
-            mailbox.connect(sender.clone());
+        if let Some(calls) = &self.calls {
+            mailbox.connect(Arc::clone(calls));
         }
         let native = match self.start_completion_worker(&mailbox) {
             Ok(native) => native,

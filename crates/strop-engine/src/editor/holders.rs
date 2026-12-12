@@ -135,7 +135,7 @@ pub(super) fn remap(
         feedback: _,
         should_quit: _,
         view_rows: _,
-        app_tx: _,
+        calls: _,
         lsp_state: _,
         picker_ranking: _,
         analysis: _,

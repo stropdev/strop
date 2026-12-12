@@ -9,6 +9,7 @@
 //! Other threads hold a [`RequestSender`] or deliver completions through the
 //! editor's own channel; both wake the owner.
 use std::io;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use strop_engine::editor::{
@@ -21,6 +22,8 @@ use strop_engine::editor::{
     Editor,
 };
 use strop_view::Painter;
+
+use crate::lane::AppLane;
 
 /// How often an animation repaints, and how long a retiring completion
 /// provider is polled.
@@ -101,6 +104,8 @@ struct Window {
 pub struct Session {
     editor: Editor,
     app: EventReceiver,
+    /// The lane the editor was connected to; the stdin reader delivers through a clone.
+    app_tx: EventSender,
     /// Requests from the presentation; `None` for a scripted driver, which
     /// applies its own requests.
     input: Option<EventReceiver>,
@@ -122,8 +127,8 @@ impl Session {
     pub fn live(mut editor: Editor) -> (Self, RequestSender) {
         let (app_tx, app) = channel();
         let (input_tx, input) = channel();
-        editor.connect_events(app_tx.clone());
-        let session = Self::new(editor, app, Some(input), Delivery::Recorded);
+        editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));
+        let session = Self::new(editor, app, app_tx, Some(input), Delivery::Recorded);
         (session, input_tx.into_requests())
     }
 
@@ -137,14 +142,24 @@ impl Session {
     /// with, for a benchmark that queues an event itself.
     pub fn scripted_with_sender(mut editor: Editor, delivery: Delivery) -> (Self, EventSender) {
         let (app_tx, app) = channel();
-        editor.connect_events(app_tx.clone());
-        (Self::new(editor, app, None, delivery), app_tx)
+        editor.connect_events(Arc::new(AppLane::new(app_tx.clone())));
+        (
+            Self::new(editor, app, app_tx.clone(), None, delivery),
+            app_tx,
+        )
     }
 
-    fn new(editor: Editor, app: EventReceiver, input: Option<EventReceiver>, d: Delivery) -> Self {
+    fn new(
+        editor: Editor,
+        app: EventReceiver,
+        app_tx: EventSender,
+        input: Option<EventReceiver>,
+        d: Delivery,
+    ) -> Self {
         Self {
             editor,
             app,
+            app_tx,
             input,
             delivery: d,
             painter: Painter::new(),
@@ -175,8 +190,8 @@ impl Session {
     /// Where the standard input stream goes, when the editor reads it.
     pub fn stdin_sink(&self) -> Option<StdinSink> {
         self.editor
-            .stdin_sink()
-            .filter(|_| self.editor.stdin_streaming())
+            .stdin_streaming()
+            .then(|| StdinSink::new(self.app_tx.clone()))
     }
 
     /// The interrupt a terminal reader raises on the user's interrupt key.

@@ -13,7 +13,7 @@ fn fixture(text: &str, caret: usize) -> (Editor, events::EventReceiver) {
     let (tx, rx) = events::channel();
     // Install the real event wake without starting unrelated filesystem/git/LSP
     // services. The native completion worker and production reducer still run.
-    editor.app_tx = Some(tx);
+    editor.calls = Some(crate::editor::events::TestLane::arc(tx));
     editor.set_head(caret);
     editor.feed(Key::Char('i'));
     (editor, rx)
@@ -287,7 +287,7 @@ fn a_retiring_completion_worker_holds_a_ticket_until_it_is_retired() {
 fn a_panicking_completion_worker_is_reported_and_retired() {
     let (mut editor, events) = fixture("abc", 0);
     let mailbox = Arc::new(super::mailbox::CompletionMailbox::default());
-    mailbox.connect(editor.app_tx.clone().expect("the fixture's event wake"));
+    mailbox.connect(editor.calls.clone().expect("the fixture's event wake"));
     let worker = Worker::start_running(
         mailbox.clone(),
         editor.analysis.queries.clone(),

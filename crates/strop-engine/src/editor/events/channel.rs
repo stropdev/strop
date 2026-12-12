@@ -371,7 +371,7 @@ impl EventSender {
 
     /// Refusals recorded since the last take (the visible-refusal
     /// ledger; the editor summarizes it into the status line).
-    pub(crate) fn take_refusals(&self) -> Vec<AdmissionRefusal> {
+    pub fn take_refusals(&self) -> Vec<AdmissionRefusal> {
         lock(&self.shared).refusals.drain(..).collect()
     }
 }
@@ -414,9 +414,14 @@ impl RequestSender {
 }
 
 /// What the `strop -` reader holds: it can deliver stdin chunks and nothing else.
-pub struct StdinSink(pub(in crate::editor) EventSender);
+pub struct StdinSink(EventSender);
 
 impl StdinSink {
+    /// The sink over the app lane the editor is connected to.
+    pub fn new(lane: EventSender) -> Self {
+        Self(lane)
+    }
+
     /// One read of stdin (`Some`) or its end (`None`); parks until there is room.
     pub fn send(&self, chunk: Option<String>) -> Result<(), Refused> {
         if self.0.send_blocking(Completion::Stdin(chunk)).is_ok() {
