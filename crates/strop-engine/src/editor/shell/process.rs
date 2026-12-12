@@ -17,7 +17,8 @@ pub(super) fn run_shell(
     let request = ProcessRequest {
         program: "sh".into(),
         args: vec!["-c".into(), command.into()],
-        cwd: cwd.to_path_buf(),
+        cwd: Some(cwd.to_path_buf()),
+        pin: None,
         input: input.map(String::into_bytes),
     };
     match run_bounded(request, OUTPUT_LIMIT, token) {
