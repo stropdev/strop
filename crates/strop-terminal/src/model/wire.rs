@@ -1,3 +1,12 @@
+/// Start a fresh wire run rather than overflowing a full one.
+fn extend_run(repeat: &mut u32) -> bool {
+    let Some(next) = repeat.checked_add(1) else {
+        return false;
+    };
+    *repeat = next;
+    true
+}
+
 /// Wire form of `Row`. A terminal row stores one cell per column, and at the
 /// capture bound a full-history frame costs hundreds of megabytes when each
 /// cell and each padded text byte travels separately. The wire therefore
@@ -78,17 +87,13 @@ mod row_serde {
             for cell in &self.cells {
                 let end = cell.end as usize;
                 let symbol = self.text.get(start..end).unwrap_or_default();
-                let run = runs.last_mut();
-                if run.is_some_and(|run| {
-                    run.repeat < u32::MAX
-                        && run.width == cell.width
+                let merged = runs.last_mut().is_some_and(|run| {
+                    run.width == cell.width
                         && run.style == &cell.style
                         && run.text == symbol
-                }) {
-                    if let Some(run) = runs.last_mut() {
-                        run.repeat += 1;
-                    }
-                } else {
+                        && super::extend_run(&mut run.repeat)
+                });
+                if !merged {
                     runs.push(CellRun {
                         repeat: 1,
                         width: cell.width,
@@ -184,7 +189,7 @@ mod frame_serde {
         // The wire drops each row's trailing default-styled space padding;
         // the frame geometry is the authority that puts it back,
         // byte-for-byte as read_row produced it.
-        while row.cells.len() < usize::from(columns) {
+        for _ in row.cells.len()..usize::from(columns) {
             row.text.push(' ');
             let end = row.text.len() as u32;
             row.cells.push(Cell {
@@ -303,18 +308,21 @@ mod frame_serde {
             let mut entries: Vec<WireEntry> = Vec::with_capacity(rows.len());
             for row in rows {
                 match index_of.get(row) {
-                    Some(index) => match entries.last_mut() {
-                        Some(WireEntry::Repeated {
+                    Some(index) => {
+                        if let Some(WireEntry::Repeated {
                             repeat,
                             index: last,
-                        }) if last == index && *repeat < u32::MAX => {
-                            *repeat += 1;
+                        }) = entries.last_mut()
+                        {
+                            if last == index && super::extend_run(repeat) {
+                                continue;
+                            }
                         }
-                        _ => entries.push(WireEntry::Repeated {
+                        entries.push(WireEntry::Repeated {
                             repeat: 1,
                             index: *index,
-                        }),
-                    },
+                        });
+                    }
                     None => entries.push(WireEntry::Inline(row)),
                 }
             }

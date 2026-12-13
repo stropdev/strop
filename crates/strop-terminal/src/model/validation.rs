@@ -92,16 +92,14 @@ impl Frame {
             return None;
         }
         let absolute = self.origin.checked_add(byte as u64)?;
-        let (mut first, mut last) = (0, self.rows.len());
-        while first < last {
-            let middle = first + (last - first) / 2;
-            if self.rows.get(middle)?.absolute_start <= absolute {
-                first = middle + 1;
-            } else {
-                last = middle;
-            }
-        }
-        let projected = self.rows.get(first.checked_sub(1)?)?;
+        let index = match self
+            .rows
+            .binary_search_by_key(&absolute, |row| row.absolute_start)
+        {
+            Ok(start) => start,
+            Err(next) => next.checked_sub(1)?,
+        };
+        let projected = self.rows.get(index)?;
         let relative = absolute.checked_sub(projected.absolute_start)?;
         let column = projected
             .row
