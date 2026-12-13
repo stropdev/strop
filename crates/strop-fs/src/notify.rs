@@ -69,7 +69,7 @@ pub struct NotifyConfig {
     /// Buffered hints per subscription awaiting publication; a full queue
     /// latches a rescan obligation rather than dropping staleness.
     pub max_pending_hints: usize,
-    /// Hints per `Event::Notify` batch.
+    /// Hints per `Event::Notify` batch. Zero uses the minimum of one.
     pub max_hints_per_event: usize,
     /// Read cycles per drain per subscription (work bound against a
     /// continuously-written kernel queue).

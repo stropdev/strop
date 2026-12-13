@@ -63,6 +63,8 @@ The engine never calls `Fs`. It returns `Job::Fs(Request::Read { .. })` with cla
 
 ## Rules
 
+**Local watch batches.** Every batch drains at least one hint, even if `NotifyConfig.max_hints_per_event` was set to zero (the minimum is one). Metadata-only changes invalidate the watched file too. Checked by `strop-fs-io`’s `metadata_changes_drain_in_nonempty_batches`.
+
 **Admission of a location.** In this order, each a typed refusal:
 
 1. The location's filesystem is the port's own (`ExecutionContext::admit`, `strop-fs/src/context.rs:84`). A remote path never aliases a local path with the same bytes.

@@ -72,6 +72,43 @@ fn drain_idle(mgr: &mut NotifyManager) {
 }
 
 #[test]
+fn metadata_changes_drain_in_nonempty_batches() {
+    use std::os::unix::fs::PermissionsExt;
+
+    for (cap, sizes) in [(0, vec![1, 1, 1]), (2, vec![2, 1])] {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let names = ["a", "b", "c"];
+        for name in names {
+            fs::write(root.join(name), b"unchanged").unwrap();
+        }
+        let mut mgr = NotifyManager::new(NotifyConfig {
+            max_hints_per_event: cap,
+            ..test_config()
+        });
+        let sub = subscribe(&mut mgr, root, false);
+        drain_idle(&mut mgr);
+        for name in names {
+            fs::set_permissions(root.join(name), fs::Permissions::from_mode(0o400)).unwrap();
+        }
+        let events = mgr.drain().unwrap();
+        let batches: Vec<_> = events
+            .iter()
+            .map(|event| match event {
+                Event::Notify { hints, .. } => hints.len(),
+                other => panic!("unexpected event {other:?}"),
+            })
+            .collect();
+        assert_eq!(batches, sizes);
+        assert_eq!(
+            hints(&events, sub),
+            names.map(|name| (name.as_bytes().to_vec(), NotifyKind::Modified))
+        );
+        assert!(mgr.drain().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn create_modify_rename_replace_delete_classify() {
     let tmp = tempfile::tempdir().expect("tmpdir");
     let root = tmp.path().to_path_buf();
