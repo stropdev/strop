@@ -178,8 +178,10 @@ impl Running {
             }
         }
         // SAFETY: a successful waitid initialized the platform layout.
-        if unsafe { info.si_pid() } == 0 {
-            return Ok(None);
+        // WNOHANG yields zero or the exact unreaped child named by P_PID.
+        match unsafe { info.si_pid() } {
+            0 => return Ok(None),
+            pid => debug_assert_eq!(pid.cast_unsigned(), self.child.id()),
         }
         // SAFETY: as above; si_pid is non-zero, so the status is set.
         let status = unsafe { info.si_status() } as u32;

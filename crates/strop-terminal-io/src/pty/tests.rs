@@ -237,9 +237,10 @@ fn resize_applies_the_new_winsize_in_order() {
 #[test]
 fn normal_exit_kills_leftover_descendants_before_reaping() {
     // The grandchild shares the child's process group (no job control in
-    // a non-interactive sh); the child exits at once, leaving it behind.
+    // a non-interactive sh). Ignore HUP before forking: otherwise the shell
+    // can exit before the grandchild installs its trap and mask a lost kill.
     let (master, running, _handle) = start(
-        &sh("(trap '' HUP; exec sleep 300) & echo \"PID:$!\"; exit 0"),
+        &sh("trap '' HUP; sleep 300 & echo \"PID:$!\"; exit 0"),
         DEFAULT_GRACE,
     );
     let output = read_until(&master, "\n");
