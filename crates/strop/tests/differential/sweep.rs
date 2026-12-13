@@ -3,8 +3,8 @@
 //! their edges (quotes after quotes, tabs, combining marks, blank and
 //! whitespace lines, nesting, no final line break). The pull-request lane
 //! runs every `STRIDE`-th position; `DIFF_SWEEP_FULL=1` (the nightly run)
-//! runs them all. The cases a known divergence explains are always in, so a
-//! fix that makes one agree fails the run until its entry is retired.
+//! runs them all. Keep regression positions in both lanes, even after the
+//! corresponding divergence has been retired.
 //! A case's name is its reproduction: `sweep/quotes@1:9/di"` (line, display column).
 
 use super::Run;
@@ -114,10 +114,14 @@ pub fn cases() -> Vec<Run> {
     runs
 }
 
-/// The positions a known divergence is about, in every run.
+/// Regression positions, including both ends of the unterminated line (#706).
 fn always(name: &str, line: usize, column: usize) -> bool {
     matches!(
         (name, line, column),
-        ("quotes", 1, 9) | ("tabs", 2, 1) | ("combining", 1, 1) | ("tags", 3, 6)
+        ("quotes", 1, 9)
+            | ("tabs", 2, 1)
+            | ("combining", 1, 1)
+            | ("tags", 3, 6)
+            | ("tail", 2, 1 | 17)
     )
 }
