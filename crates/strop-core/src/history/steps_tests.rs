@@ -129,6 +129,7 @@ fn a_step_commits_only_when_the_outermost_one_closes() {
     assert!(!h.open());
     let outer = h.open_step();
     assert!(h.open());
+    assert!(h.stepping());
     h.record(
         edit(0, "a", EditKind::Delete),
         edit(0, "a", EditKind::Insert),
@@ -141,11 +142,13 @@ fn a_step_commits_only_when_the_outermost_one_closes() {
         edit(1, "b", EditKind::Insert),
     );
     assert_eq!(h.close_step(inner), Closed::Joined);
+    assert!(h.stepping());
     // the outer step is still open: nothing is committed
     assert_eq!((h.depth(), h.open(), h.can_undo()), (1, true, false));
     commit(&mut h);
     assert_eq!(h.depth(), 1);
     assert!(matches!(h.close_step(outer), Closed::Committed(_)));
+    assert!(!h.stepping());
     assert_eq!((h.depth(), h.open(), h.can_undo()), (2, false, true));
     // one node with both edits
     assert_eq!(h.undo_ops().unwrap().len(), 2);

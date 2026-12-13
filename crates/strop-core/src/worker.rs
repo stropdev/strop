@@ -408,6 +408,26 @@ mod tests {
     }
 
     #[test]
+    fn explicit_cancellation_reports_its_reason_before_other_handles_drop() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let prepared = prepare(move |outcome: Outcome<()>| tx.send(outcome).unwrap());
+        let owner = prepared.cancel_handle();
+        prepared.cancel_handle().cancel(CancelReason::Superseded);
+        assert_eq!(
+            rx.try_recv(),
+            Ok(Outcome::Cancelled(CancelReason::Superseded))
+        );
+        drop(owner);
+        let mut ran = false;
+        prepared.run(|_| {
+            ran = true;
+            Outcome::Success(())
+        });
+        assert!(!ran);
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
     fn a_finisher_delivers_the_outcome_once() {
         let (tx, rx) = std::sync::mpsc::channel();
         let prepared = prepare(move |outcome: Outcome<u8>| tx.send(outcome).unwrap());
