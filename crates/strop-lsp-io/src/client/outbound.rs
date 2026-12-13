@@ -20,6 +20,7 @@ pub(super) enum Method {
     Open,
     Change,
     Close,
+    RenameFiles,
     Completion,
     Resolve,
     Other,
@@ -30,6 +31,7 @@ impl Method {
             "textDocument/didOpen" => Self::Open,
             "textDocument/didChange" => Self::Change,
             "textDocument/didClose" => Self::Close,
+            "workspace/didRenameFiles" => Self::RenameFiles,
             "textDocument/completion" => Self::Completion,
             "completionItem/resolve" => Self::Resolve,
             _ => Self::Other,
@@ -102,7 +104,7 @@ impl Outbound {
     pub(crate) fn begin_notification(&self, method: Method) -> Result<u64, WriteRefusal> {
         debug_assert!(matches!(
             method,
-            Method::Open | Method::Change | Method::Close
+            Method::Open | Method::Change | Method::Close | Method::RenameFiles
         ));
         let mut state = self.state.lock();
         if state.closed {

@@ -22,6 +22,7 @@ tempfile = "3"
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 mutants = "ratchet"
+mutant-test-gib = 4
 # the hermetic fixture recorder is compiled out without its feature, and its
 # tests with it
 mutant-test-args = ["--features=test-support"]

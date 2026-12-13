@@ -102,6 +102,13 @@ impl Fixture {
     fn root(&self) -> &Path {
         self.directory.path()
     }
+    fn forbid_ssh(&self) {
+        // A control-master cleanup can still be executing the launcher.
+        // Replace its directory entry; truncating that inode risks ETXTBSY.
+        let stub = self.script("bin/forbidden", "#!/bin/sh\necho forbidden >&2\nexit 99\n");
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::fs::rename(stub, self.root().join("bin/ssh")).unwrap();
+    }
     fn run(&self, args: &[OsString]) -> String {
         let output = Command::new(env!("CARGO_BIN_EXE_strop"))
             .current_dir(self.root())
@@ -191,17 +198,7 @@ fn openssh_reads_native_names_and_replay_needs_no_ssh() {
     );
     assert!(output.contains("needle 日本語"));
     // The capture is complete and replay consumes no external client at all.
-    std::fs::remove_file(fixture.root().join("bin/ssh")).unwrap();
-    std::fs::write(
-        fixture.root().join("bin/ssh"),
-        "#!/bin/sh\necho forbidden >&2\nexit 99\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(
-        fixture.root().join("bin/ssh"),
-        std::fs::Permissions::from_mode(0o700),
-    )
-    .unwrap();
+    fixture.forbid_ssh();
     let replay = fixture.run(&["replay".into(), trace.into()]);
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&replay).unwrap()["should_quit"],

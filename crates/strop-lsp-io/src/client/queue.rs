@@ -605,7 +605,7 @@ fn frame(env: &WireEnv, shared: &Shared, retired: &mut Vec<Rope>, job: WireJob) 
             env.notify::<DidRenameFiles>(
                 shared,
                 retired,
-                super::outbound::Method::Open,
+                super::outbound::Method::RenameFiles,
                 lt::RenameFilesParams { files },
             );
         }

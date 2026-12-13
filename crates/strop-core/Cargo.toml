@@ -39,5 +39,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 mutants = "ratchet"
+mutant-test-gib = 4
 tier = "core"
 layer = "foundation"

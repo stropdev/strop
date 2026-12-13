@@ -108,7 +108,7 @@ fn the_largest_kept_symbol_list_is_decoded_and_delivered() {
         let asked = wire.next().await;
         // the engine keeps at most 20,000 symbols per list (0099 §4.1)
         send(&mut wire, &symbols(&asked["id"], 20_000)).await;
-        let LspEvent::Symbols { symbols, .. } = event(&rx).await else {
+        let LspEvent::Symbols { symbols, .. } = receive(&rx).await else {
             panic!("symbols event")
         };
         assert_eq!(symbols.len(), 20_000);

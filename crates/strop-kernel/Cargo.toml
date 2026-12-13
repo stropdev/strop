@@ -35,6 +35,7 @@ start_from = [
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 mutants = "strict"
+mutant-test-gib = 4
 tier = "kernel"
 layer = "kernel"
 # No third-party dependency: a kernel crate must stay extractable.

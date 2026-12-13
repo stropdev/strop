@@ -44,11 +44,7 @@ fn search_here_preserves_ssh_identity_through_preview_open_collection_and_replay
         std::fs::read_to_string(&source).unwrap(),
         "REMOTE needle 日本語\n"
     );
-    std::fs::write(
-        fixture.root().join("bin/ssh"),
-        "#!/bin/sh\necho forbidden >&2\nexit 99\n",
-    )
-    .unwrap();
+    fixture.forbid_ssh();
     let replay = fixture.run(&["replay".into(), trace.into()]);
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&replay).unwrap()["should_quit"],

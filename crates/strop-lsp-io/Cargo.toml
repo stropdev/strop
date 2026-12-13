@@ -41,3 +41,4 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(strop_loom)"] }
 tier = "core"
 layer = "services"
 mutants = "ratchet"
+mutant-test-gib = 4

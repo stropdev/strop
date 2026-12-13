@@ -22,6 +22,21 @@ fn service() -> (Service, mpsc::Receiver<Request>, UnixDatagram) {
 }
 
 #[test]
+fn mailbox_wakes_once_per_unread_batch_and_rearms_on_take() {
+    let session = SessionId::new(7);
+    let (sender, receiver) = mpsc::channel();
+    let mailbox = Mailbox::new(session, move |id| sender.send(id).unwrap());
+    mailbox.publish(empty_update(session, Phase::Starting, None));
+    assert_eq!(receiver.try_recv().unwrap(), session);
+    mailbox.publish(empty_update(session, Phase::Running, None));
+    assert_eq!(receiver.try_recv(), Err(mpsc::TryRecvError::Empty));
+    assert_eq!(mailbox.take().unwrap().phase, Phase::Running);
+    mailbox.publish(empty_update(session, Phase::Closing, None));
+    assert_eq!(receiver.try_recv().unwrap(), session);
+    assert_eq!(mailbox.take().unwrap().phase, Phase::Closing);
+}
+
+#[test]
 fn service_ticket_tracks_each_debt_but_not_startup_or_shutdown() {
     let (mut service, receiver, _listening) = service();
     let owed = service.owed();
@@ -113,7 +128,7 @@ fn a_local_session_echoes_input_and_settles_with_its_exit_code() {
         program: "/bin/sh".into(),
         arguments: vec![
             "-c".into(),
-            r#"read line; printf 'got:%s' "$line"; exit 3"#.into(),
+            r#"printf 'ready\n'; read line; printf 'got:%s' "$line"; exit 3"#.into(),
         ],
         directory: "/".into(),
         environment: Vec::new(),
@@ -135,12 +150,17 @@ fn a_local_session_echoes_input_and_settles_with_its_exit_code() {
         },
     )
     .unwrap();
-    service.input(Input::Text("hello\r".into())).unwrap();
+    let mut sent = false;
     let mut text = String::new();
     let mut acknowledged = 0;
+    // A stream of empty wakes must not reset the settlement deadline.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     let phase = loop {
+        let left = deadline
+            .checked_duration_since(std::time::Instant::now())
+            .expect("the session never settled");
         notified
-            .recv_timeout(std::time::Duration::from_secs(10))
+            .recv_timeout(left)
             .expect("the session never settled");
         let Some(update) = service.take_update() else {
             continue;
@@ -148,6 +168,11 @@ fn a_local_session_echoes_input_and_settles_with_its_exit_code() {
         acknowledged = acknowledged.max(update.acknowledged_input);
         if let Some(frame) = &update.frame {
             text = frame.projection.to_string();
+            if !sent && text.contains("ready") {
+                assert_eq!(update.phase, Phase::Running);
+                service.input(Input::Text("hello\r".into())).unwrap();
+                sent = true;
+            }
         }
         if !update.phase.live() {
             break update.phase;

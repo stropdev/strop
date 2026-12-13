@@ -675,14 +675,12 @@ impl SubscriptionState {
             });
             self.sequence += 1;
         }
-        while !self.pending.is_empty() {
-            let take = config.max_hints_per_event.min(self.pending.len());
-            let mut hints = Vec::with_capacity(take);
-            for _ in 0..take {
-                if let Some(hint) = self.pending.pop_front() {
-                    hints.push(hint);
-                }
-            }
+        let extra = config.max_hints_per_event.saturating_sub(1);
+        while let Some(first) = self.pending.pop_front() {
+            let take = extra.min(self.pending.len());
+            let hints = std::iter::once(first)
+                .chain(self.pending.drain(..take))
+                .collect();
             out.push(Event::Notify {
                 subscription,
                 sequence: self.sequence,

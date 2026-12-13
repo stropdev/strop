@@ -19,6 +19,11 @@ mod completion;
 
 type Documents = Arena<DocumentKind, ()>;
 
+// Bound each immediate hand-off separately: a missing frame or event must
+// fail at the wait, not consume the entire protocol budget in every test.
+// Deliberate delays and CPU-heavy decoding use the outer guard instead.
+const HANDOFF: std::time::Duration = std::time::Duration::from_millis(750);
+
 struct Wire {
     reader: BufReader<ReadHalf<DuplexStream>>,
     writer: WriteHalf<DuplexStream>,
@@ -150,6 +155,12 @@ impl Wire {
     }
 
     async fn next(&mut self) -> Value {
+        tokio::time::timeout(HANDOFF, self.read_frame())
+            .await
+            .expect("expected a frame from the wire worker")
+    }
+
+    async fn read_frame(&mut self) -> Value {
         let mut length = None;
         loop {
             let mut line = String::new();
@@ -272,7 +283,13 @@ fn ask(client: &Client, document: strop_core::id::DocumentId, revision: u64) -> 
         .unwrap()
 }
 
-async fn event(rx: &Receiver<LspEvent>) -> LspEvent {
+async fn event<T>(rx: &Receiver<T>) -> T {
+    tokio::time::timeout(HANDOFF, receive(rx))
+        .await
+        .expect("expected a client event")
+}
+
+async fn receive<T>(rx: &Receiver<T>) -> T {
     loop {
         match rx.try_recv() {
             Ok(event) => return event,
@@ -658,7 +675,7 @@ fn content_modified_retries_once_and_keeps_the_original_context() {
         // First attempt: server still indexing. Retry policy kicks in,
         // then the same request succeeds with the same stamp.
         wire.reply_error(&request, -32801, "content modified").await;
-        let retry = wire.next().await;
+        let retry = wire.read_frame().await;
         assert_eq!(retry["method"], "textDocument/hover");
         assert_ne!(
             retry["id"], request["id"],

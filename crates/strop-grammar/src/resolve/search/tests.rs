@@ -16,6 +16,19 @@ fn literal_hits_carry_explicit_ends() {
 }
 
 #[test]
+fn a_leading_star_is_literal_and_a_mid_branch_dollar_is_not_an_anchor() {
+    let buf = Buffer::from_text("*a$b\na$b\n");
+    assert_eq!(hits(&buf, "*a$b"), [(0, 4)]);
+}
+
+#[test]
+fn very_magic_anchors_and_dot_consume_pattern_bytes_not_extra_text() {
+    let buf = Buffer::from_text("xab\na日\nabc\n");
+    assert_eq!(hits(&buf, r"\v^a.$"), [(4, 8)]);
+    assert_eq!(hits(&buf, r"\v<a.>"), [(4, 8)]);
+}
+
+#[test]
 fn regex_hits_carry_explicit_ends() {
     let buf = Buffer::from_text("a ab abc\n");
     assert_eq!(hits(&buf, "a\\+"), vec![(0, 1), (2, 3), (5, 6)]);
@@ -24,24 +37,27 @@ fn regex_hits_carry_explicit_ends() {
 #[test]
 fn captures_ride_each_match_and_an_unused_group_is_none() {
     let buf = Buffer::from_text("ab cd\n");
-    let q = CompiledQuery::compile("\\(a\\)\\(x\\)\\?b\\|\\(c\\)d", false).expect("compiles");
-    let mut seen = Vec::new();
-    visit_captures(&buf, &q, 0, |hit, groups| {
-        let groups: Vec<_> = groups
-            .iter()
-            .map(|group| group.map(|group| (group.start.get(), group.end.get())))
-            .collect();
-        seen.push(((hit.start.get(), hit.end.get()), groups));
-        std::ops::ControlFlow::Continue(())
-    })
-    .expect("runs");
-    assert_eq!(
-        seen,
-        vec![
-            ((0, 2), vec![Some((0, 1)), None, None]),
-            ((3, 5), vec![None, None, Some((3, 4))]),
-        ]
-    );
+    for pattern in [r"\(a\)\(x\)\?b\|\(c\)d", r"\v(a)(x)?b|(c)d"] {
+        let q = CompiledQuery::compile(pattern, false).expect("compiles");
+        let mut seen = Vec::new();
+        visit_captures(&buf, &q, 0, |hit, groups| {
+            let groups: Vec<_> = groups
+                .iter()
+                .map(|group| group.map(|group| (group.start.get(), group.end.get())))
+                .collect();
+            seen.push(((hit.start.get(), hit.end.get()), groups));
+            std::ops::ControlFlow::Continue(())
+        })
+        .expect("runs");
+        assert_eq!(
+            seen,
+            vec![
+                ((0, 2), vec![Some((0, 1)), None, None]),
+                ((3, 5), vec![None, None, Some((3, 4))]),
+            ],
+            "{pattern}"
+        );
+    }
 }
 
 #[test]

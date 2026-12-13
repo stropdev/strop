@@ -152,10 +152,9 @@ fn parse_events(mut bytes: &[u8], events: &mut Vec<RawEvent>) -> bool {
         let mask = u32::from_ne_bytes(bytes[4..8].try_into().unwrap_or_default());
         let cookie = u32::from_ne_bytes(bytes[8..12].try_into().unwrap_or_default());
         let len = u32::from_ne_bytes(bytes[12..16].try_into().unwrap_or_default()) as usize;
-        if bytes.len() < HEADER + len {
+        let Some((raw_name, remaining)) = bytes[HEADER..].split_at_checked(len) else {
             return false;
-        }
-        let raw_name = &bytes[HEADER..HEADER + len];
+        };
         let end = raw_name
             .iter()
             .position(|&b| b == 0)
@@ -166,7 +165,7 @@ fn parse_events(mut bytes: &[u8], events: &mut Vec<RawEvent>) -> bool {
             cookie,
             name: raw_name[..end].to_vec(),
         });
-        bytes = &bytes[HEADER + len..];
+        bytes = remaining;
     }
     bytes.is_empty()
 }

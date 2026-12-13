@@ -33,7 +33,13 @@ fn workspace() -> tempfile::TempDir {
         "struct Config;\nfn parse_config() {}\nfn wrap() {}\n",
     )
     .unwrap();
-    std::fs::write(root.join("tests/check.py"), "def check():\n    pass\n").unwrap();
+    // The case probe is fuzzy over absolute diagnostic paths. CHECK alone
+    // also matches, for example, ~/.cache/mutants-tmp/.tmpYDzcFk/src/lib.rs.
+    std::fs::write(
+        root.join("tests/check_probe.py"),
+        "def check_probe():\n    pass\n",
+    )
+    .unwrap();
     std::fs::write(root.join(".hidden.rs"), "fn secret() {}\n").unwrap();
     std::fs::write(root.join("ignored.rs"), "fn skipped() {}\n").unwrap();
     std::fs::write(root.join(".ignore"), "ignored.rs\n").unwrap();
@@ -58,7 +64,7 @@ fn diagnostic(e: &Editor, message: &str) -> crate::editor::DocumentDiagnostics {
 fn open(kind: Kind, root: &std::path::Path) -> Editor {
     let mut e = Editor::new_in(Buffer::from_text(""), root.to_path_buf());
     let lib = root.join("src/lib.rs");
-    let check = root.join("tests/check.py");
+    let check = root.join("tests/check_probe.py");
     match kind {
         Kind::Symbols => {
             e.open_fixture(&lib).unwrap();
@@ -73,7 +79,7 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
             e.feed_text("G");
             if kind == Kind::Diagnostics {
                 e.fixture_insert_diagnostics(first.0, first.1);
-                let second = diagnostic(&e, "check is undefined");
+                let second = diagnostic(&e, "check_probe is undefined");
                 e.fixture_insert_diagnostics(e.current(), second);
                 e.open_diagnostics_picker();
             } else if kind == Kind::Buffers {
@@ -85,7 +91,7 @@ fn open(kind: Kind, root: &std::path::Path) -> Editor {
         Kind::Locations => {
             e.locations_fixture(
                 &[(lib, 1), (check, 0)],
-                vec!["fn parse_config() {}".into(), "def check():".into()],
+                vec!["fn parse_config() {}".into(), "def check_probe():".into()],
             );
         }
         Kind::Files => e.open_picker(Listing::Files),
@@ -127,7 +133,7 @@ fn case(kind: Kind, field: Field) -> Option<Case> {
     let word = if kind == Kind::Symbols {
         "wrap"
     } else {
-        "check"
+        "check_probe"
     };
     let make = |with: &str, without: &str, keeps: fn(&str) -> bool| {
         Some(Case {
@@ -136,7 +142,8 @@ fn case(kind: Kind, field: Field) -> Option<Case> {
             keeps,
         })
     };
-    let python = |row: &str| row.contains("check") || row.contains("tests/");
+    let python = |row: &str| row.contains("check_probe") || row.contains("tests/");
+    let holds_word = |row: &str| row.contains("check_probe") || row.contains("wrap");
     match field {
         Field::Language => make("language:python", "", python),
         Field::Path => make("path:tests", "", python),
@@ -146,19 +153,17 @@ fn case(kind: Kind, field: Field) -> Option<Case> {
         Field::Case => make(
             &format!("case:ignore {}", word.to_uppercase()),
             &word.to_uppercase(),
-            |row| row.contains("check") || row.contains("wrap"),
+            holds_word,
         ),
-        Field::Text => make(&format!("text:{word}"), "", |row| {
-            row.contains("check") || row.contains("wrap")
-        }),
+        Field::Text => make(&format!("text:{word}"), "", holds_word),
         Field::Regex => make(
             if kind == Kind::Symbols {
                 "regex:\"wr.p\""
             } else {
-                "regex:\"ch.ck\""
+                "regex:\"ch.ck_probe\""
             },
             "",
-            |row| row.contains("check") || row.contains("wrap"),
+            holds_word,
         ),
         Field::Hidden => make("hidden:exclude", "hidden:include", |row| {
             !row.contains("hidden") && !row.contains("secret")
