@@ -53,6 +53,7 @@ ARG LOOM_TESTS=19
 ARG LANES="lint unit differential loom"
 RUN apk add --no-cache openssh-client openssh-server openssh-sftp-server python3
 COPY .github/scripts/gate.sh /usr/local/bin/strop-gate
+COPY .github/scripts/session-gate.py .github/scripts/edit-gate.py .github/scripts/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/cache/target,id=strop-test,sharing=locked \
     --mount=type=tmpfs,target=/tmp/strop-differential \
