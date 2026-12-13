@@ -58,10 +58,12 @@ pub struct Options {
 }
 
 pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
+    parse_with_log(args, std::env::var_os("STROP_LOG"))
+}
+
+fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options, String> {
     let mut args = args.into_iter().peekable();
-    let mut trace_path = std::env::var_os("STROP_LOG")
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from);
+    let mut trace_path = log.filter(|p| !p.is_empty()).map(PathBuf::from);
     let mut content = ContentPolicy::Metadata;
     let mut terminal_capture = false;
     let mut readonly = false;
@@ -300,7 +302,45 @@ mod tests {
     use super::*;
 
     fn parse(args: &[&str]) -> Result<Options, String> {
-        super::parse(args.iter().map(OsString::from).collect())
+        parse_with_log(args.iter().map(OsString::from).collect(), None)
+    }
+
+    #[test]
+    fn replay_and_export_never_open_a_second_log() {
+        for command in ["replay", "export"] {
+            assert!(parse(&["--log", command, "session.jsonl"]).is_err());
+            let args = vec![command.into(), "session.jsonl".into()];
+            assert!(parse_with_log(args, Some("out.jsonl".into())).is_err());
+        }
+        let empty = parse_with_log(Vec::new(), Some(OsString::new())).unwrap();
+        assert_eq!(empty.trace_path, None);
+        assert!(parse(&["--log-terminal-content"]).is_err());
+        let opts = parse(&["--log", "--log-terminal-content"]).unwrap();
+        assert_eq!(opts.trace_path, Some("strop-log.jsonl".into()));
+        assert_eq!(opts.content, ContentPolicy::Full);
+        assert!(opts.terminal_capture);
+    }
+
+    #[test]
+    fn a_subcommand_name_is_a_file_after_the_headless_script() {
+        for file in ["config", "update", "headless", "replay", "export", "compat"] {
+            let options = parse(&["headless", "drive.keys", file]).unwrap();
+            let Command::Headless {
+                path: Some(location),
+                ..
+            } = options.command
+            else {
+                panic!("expected the file {file} in headless mode");
+            };
+            assert_eq!(location.path.local_path(), Some(std::path::Path::new(file)));
+        }
+    }
+
+    #[test]
+    fn version_and_theme_options_are_not_operands() {
+        assert!(matches!(parse(&["-V"]).unwrap().command, Command::Version));
+        let opts = parse(&["--theme", "copper-light"]).unwrap();
+        assert_eq!(opts.theme, Some(strop_core::theme::ThemeId::CopperLight));
     }
 
     #[test]
