@@ -3,7 +3,7 @@ name: fuzz
 # Nightly engine fuzz with a rotating seed (#491). Pull-request runs use the
 # fixed default seed so they are reproducible; this job explores new ones.
 # A failure prints the seed: replay with
-#   STROP_FUZZ_SEED=<seed> cargo test -p strop-engine random_keys_keep_the_editor_sound
+#   STROP_FUZZ_SEED=<seed> cargo test --locked -p strop-engine --lib random_keys_keep_the_editor_sound
 # (crates/strop-engine/src/editor/tests/fuzz_tests.rs).
 on:
   schedule:
@@ -30,11 +30,18 @@ jobs:
           .github/scripts/install-zig.sh "$RUNNER_TEMP/zig"
           echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
       - name: Pick the seed
+        env:
+          SEED: ${{ inputs.seed }}
         run: |
-          seed="${{ inputs.seed }}"
+          seed="$SEED"
           if [ -z "$seed" ]; then seed=$(( (RANDOM << 30 | RANDOM << 15 | RANDOM) ^ $(date +%s) )); fi
+          [[ $seed =~ ^([0-9]+|0x[[:xdigit:]]+)$ ]] || { echo 'Expected a decimal or hex seed' >&2; exit 1; }
           echo "STROP_FUZZ_SEED=$seed" >> "$GITHUB_ENV"
-          echo "fuzz seed: $seed (replay: STROP_FUZZ_SEED=$seed cargo test -p strop-engine random_keys_keep_the_editor_sound)"
+          echo "fuzz seed: $seed (replay: STROP_FUZZ_SEED=$seed cargo test --locked -p strop-engine --lib random_keys_keep_the_editor_sound)"
           echo "fuzz seed: \`$seed\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Engine fuzz
-        run: cargo test --locked -p strop-engine random_keys_keep_the_editor_sound -- --nocapture
+        run: |
+          # The fuzz campaign is a unit test. Integration suites require test-support.
+          fuzz=(cargo test --locked -p strop-engine --lib random_keys_keep_the_editor_sound)
+          "${fuzz[@]}" -- --list | grep -E '::random_keys_keep_the_editor_sound: test$'
+          "${fuzz[@]}" -- --nocapture
