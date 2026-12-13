@@ -20,8 +20,7 @@ fn down(key: &str, mods: gpui::Modifiers, prefer: bool, held: bool) -> KeyDownEv
 }
 #[test]
 fn window_matches_the_shared_kitty_key_table_once_per_key() {
-    let rows: Vec<Entry> =
-        serde_json::from_str(include_str!("../../../strop-bridge/tests/keys.json")).unwrap();
+    let rows: Vec<Entry> = serde_json::from_str(strop_bridge::KEY_CASES).unwrap();
     for row in rows {
         let mut keys = Keys::default();
         let has = |s: &str| row.mods.iter().any(|m| m == s);

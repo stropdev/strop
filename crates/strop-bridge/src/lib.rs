@@ -4,6 +4,11 @@ pub mod codec;
 pub mod frames;
 pub mod input;
 pub mod wirelog;
+
+/// Shared terminal/window cases. Resolve the fixture in its owning crate:
+/// a mutation run copies the GUI workspace without its sibling directories.
+#[cfg(feature = "test-support")]
+pub const KEY_CASES: &str = include_str!("../tests/keys.json");
 use input::Input;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
