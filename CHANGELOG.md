@@ -2,9 +2,28 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
-## Unreleased
+## 0.82.0 — 2026-12-13
 
 ### Changed
+
+- **Copper is the new default.** For the same palette on warm paper, use `:theme copper-light`. Both draw on [Alder Linux](https://alderlinux.dev/) and Sanzo Wada’s *A Dictionary of Color Combinations*. All seven earlier themes are still available. To keep the previous default, set `theme = "hone"` in `~/.config/strop/config.toml`.
+- `Ctrl-d` and `Ctrl-u` scroll the window as in Vim. The scrollbar now sits behind Git marks rather than hiding them.
+- **Recordings:** replay and export read trace schema 3 only. Tape semantics are now version 41; older semantics are refused. Record a new tape with this version before replaying it.
+
+### Fixed
+
+- Repeating a Visual edit with `.` no longer leaves a selection anchor that later edits can strand inside a UTF-8 character. `gv` and `gi` track lines added or removed above their positions.
+- Pasting text with bare carriage returns inserts line breaks. Frontend pastes now obey the paste size limit too.
+- A normal save checks the original bytes as well as file metadata, so a change on disk with an unchanged modification time is not silently overwritten. Writing a collection no longer reports its own write as an external change.
+
+### Removed
+
+- **Configuration:** `strop config` now lists six settings: `theme`, `mouse`, `auto_format`, `tab_size`, `indent_style` and `completion.auto_popup`. Remove `indent_detect`, `indent_guides`, `search_show_hidden`, `search_respect_ignore`, `cursor_fade`, `completion.enabled` and `[language.*]` from older configurations. The editor no longer reads `.strop/workspace.toml`.
+- **Keys and commands:** use `%`, `vi` and `va` instead of `mm`, `mi` and `ma`; `ms`, `mr` and `md` stay. Use `gb`, `gB` and the selections menu instead of `Q`, `Space c`, `Space C`, `:select-next` and `:select-all`. Use `Space s` and `Space j` for `:symbols` and `:jumps`.
+- **Windows and clipboard:** `Space w` keeps the numbered windows only. Use `Ctrl-w`, `:vs`, `:sp` and `:q` for window operations, `:terminal` for `Space T`, and `"+y`, `"+p`, `"+P` for `Space y`, `Space p`, `Space P`. Use `:view` instead of `:set ro`.
+- **Command line:** replace `strop help` with `strop --help`, `strop remote` with `strop ssh://…`, and `--log-file` with `--log=PATH`.
+
+### Bridge and build
 
 - **Typed facts on the bridge** ([#533](https://github.com/stropdev/strop/issues/533)). A frame can carry the document title with its unsaved marker, the theme's base, text and accent colours, and whether the mouse is captured, each only when the window said it can use it, and only when it changed. The window sets its title from the first. A frame that fails the window's checks now ends the session with a `Bye(Failed)` that names the reason.
 - **Bridge protocol 2** (`strop --ui-stdio` and the window). `Hello` carries the range of protocols a side speaks and the capabilities it can use; both sides run one `negotiate` and use the highest common protocol, so a later update on one side of WSL no longer locks the other out when the ranges still meet. When they do not, each side names both ranges and versions, says which one is older and how to update it. A session now ends with a typed `Bye` (`Quit`, `Detached`, `Mismatch`, `Failed`) and the window decides by its kind, never by its wording. A window or editor of protocol 1 is refused ([#523](https://github.com/stropdev/strop/issues/523), [#444](https://github.com/stropdev/strop/issues/444)).
