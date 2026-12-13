@@ -37,7 +37,7 @@ fn remote_edit_and_save_keep_the_native_path_and_mode() {
         .filter(|name| name.as_bytes().starts_with(b".edit"))
         .collect();
     assert!(names.is_empty(), "{names:?}");
-    std::fs::write(fixture.root().join("bin/ssh"), "#!/bin/sh\nexit 99\n").unwrap();
+    fixture.forbid_ssh();
     fixture.run(&["replay".into(), trace.into()]);
 }
 
