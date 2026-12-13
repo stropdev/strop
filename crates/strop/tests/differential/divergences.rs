@@ -6,7 +6,7 @@
 /// raising it with a new case is expected, and lowering it needs a reason
 /// stated in the diff (a deleted family, a merged duplicate), never a
 /// failing run. The comparison prints the count it ran.
-pub const MINIMUM_CASES: usize = 9325;
+pub const MINIMUM_CASES: usize = 9326;
 
 pub const MAXIMUM_KNOWN: usize = 10;
 
