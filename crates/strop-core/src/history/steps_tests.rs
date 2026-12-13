@@ -279,6 +279,24 @@ fn the_change_list_runs_newest_first_along_the_current_branch() {
 }
 
 #[test]
+fn the_change_list_tracks_newer_insertions_and_deletions_in_bytes() {
+    let mut h = History::default();
+    // Starting with "abcd", append x, insert 日 after a, then remove b.
+    step(&mut h, 4, &["x"]);
+    step(&mut h, 1, &["日"]);
+    assert_eq!(h.change_positions(), [1, 7]);
+    let remove = h.open_step();
+    h.record(
+        edit(4, "b", EditKind::Insert),
+        edit(4, "b", EditKind::Delete),
+    );
+    assert!(matches!(h.close_step(remove), Closed::Committed(_)));
+    assert_eq!(h.change_positions(), [4, 1, 6]);
+    h.undo_ops();
+    assert_eq!(h.change_positions(), [1, 7]);
+}
+
+#[test]
 fn a_step_keeps_the_selections_it_began_from_and_left() {
     let mut h = History::default();
     step(&mut h, 0, &["a"]);

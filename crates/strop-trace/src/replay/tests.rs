@@ -237,6 +237,82 @@ impl TapeSink for Probe {
 }
 
 #[test]
+fn a_live_action_replays_its_requests_calls_and_check_in_order() {
+    let probe = Probe::new(true);
+    let live = Tape::with_sink(probe.clone());
+    live.seed(&0).unwrap();
+    live.action(probe.host, &1).unwrap();
+    assert!(live.request("list", &2).unwrap());
+    assert_eq!(live.call("read", &3, || 4).unwrap(), 4);
+    live.check(&5).unwrap();
+    live.finish().unwrap();
+
+    let replay = Tape::replay(probe.nodes.take());
+    assert_eq!(replay.take_seed::<u8>().unwrap(), 0);
+    assert_eq!(replay.next::<u8>().unwrap(), Some(1));
+    assert_eq!(replay.now(), probe.host);
+    assert!(!replay.request("list", &2).unwrap());
+    assert_eq!(
+        replay.call::<_, u8>("read", &3, || panic!("host")).unwrap(),
+        4
+    );
+    replay.check(&5).unwrap();
+    assert_eq!(replay.next::<u8>().unwrap(), None);
+}
+
+#[test]
+fn finishing_prevents_every_later_observation_even_without_capture() {
+    let finished = || {
+        let tape = Tape::new();
+        tape.finish().unwrap();
+        tape
+    };
+    refused(finished().request("list", &()), "recording finished");
+    refused(finished().call("read", &(), || 1), "recording finished");
+    refused(finished().check(&()), "recording finished");
+    refused(
+        finished().action(Tick::default(), &()),
+        "recording finished",
+    );
+}
+
+#[test]
+fn unobserved_services_do_not_serialize_arguments() {
+    struct Private;
+    impl Serialize for Private {
+        fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+            panic!("unobserved arguments must stay private")
+        }
+    }
+    let tape = Tape::new();
+    assert!(tape.request("list", &Private).unwrap());
+    assert_eq!(tape.call("read", &Private, || 3).unwrap(), 3);
+    tape.check(&Private).unwrap();
+}
+
+#[test]
+fn unencodable_arguments_cannot_match_a_recorded_null() {
+    let tape = Tape::replay(vec![request("list", Value::Null)]);
+    let invalid = std::collections::BTreeMap::from([([1, 2], 3)]);
+    refused(
+        tape.request("list", &invalid),
+        "replay value exceeds capture bound",
+    );
+    assert!(tape.healthy().is_err());
+}
+
+#[test]
+fn a_logical_mismatch_names_the_field_without_exposing_its_contents() {
+    let state =
+        |message| json!({"headless":json!({"mode":"NORMAL", "message":message}).to_string()});
+    let tape = Tape::replay(vec![Node::Check {
+        value: state("private"),
+    }]);
+    let error = tape.check(&state("changed")).unwrap_err();
+    assert_eq!(error.to_string(), "replay logical message diverged");
+}
+
+#[test]
 fn with_sink_installs_a_sink_that_emit_reaches() {
     let probe = Probe::new(true);
     let tape = Tape::with_sink(probe.clone());

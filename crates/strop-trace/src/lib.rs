@@ -43,9 +43,20 @@ pub fn excerpt(text: &str) -> (&str, bool) {
     if text.len() <= MAX_EXCERPT_BYTES {
         return (text, false);
     }
-    let mut end = MAX_EXCERPT_BYTES;
-    while !text.is_char_boundary(end) {
-        end -= 1;
+    let (prefix, _) = text.split_at(text.floor_char_boundary(MAX_EXCERPT_BYTES));
+    (prefix, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::excerpt;
+
+    #[test]
+    fn diagnostic_excerpt_keeps_whole_characters_within_32_kib() {
+        let prefix = "a".repeat((32 << 10) - 1);
+        let exact = format!("{prefix}b");
+        assert_eq!(excerpt(&exact), (exact.as_str(), false));
+        assert_eq!(excerpt(&format!("{exact}c")), (exact.as_str(), true));
+        assert_eq!(excerpt(&format!("{prefix}日")), (prefix.as_str(), true));
     }
-    (&text[..end], true)
 }
