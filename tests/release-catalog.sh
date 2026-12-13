@@ -18,6 +18,20 @@ ok() { echo "ok: $1"; }
 
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 required"; exit 0; }
 
+# The standalone Windows workspace cannot inherit workspace.package.version.
+python3 - "$ROOT" <<'VERSIONS'
+import pathlib, sys, tomllib
+root = pathlib.Path(sys.argv[1])
+def manifest(path):
+    with (root / path).open('rb') as f:
+        return tomllib.load(f)
+workspace = manifest('Cargo.toml')['workspace']['package']['version']
+gui = manifest('crates/strop-gui/Cargo.toml')['package']['version']
+if gui != workspace:
+    sys.exit(f'FAIL: strop-gui version {gui} differs from workspace version {workspace}')
+VERSIONS
+ok "GUI version matches workspace"
+
 SCRIPT="$ROOT/.github/scripts/release-catalog.py"
 VERSION="9.9.9"
 TARGETS="x86_64-unknown-linux-musl"
