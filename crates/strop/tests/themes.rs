@@ -86,6 +86,15 @@ fn cell(frame: &Value, column: usize, row: usize) -> &Value {
 const SOURCE: &str = "buffer \"theme sample\\n\"\nresize 90 24\nsettle 5000\nframe\n";
 
 #[test]
+fn a_fresh_editor_uses_copper_and_can_switch_to_light() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = format!("{SOURCE}keys :theme copper-light<cr>\nframe\n");
+    let (_, frames) = capture(dir.path(), &script, None);
+    assert_eq!(cell(&frames[0], 40, 5)[3], 0x01201e1c);
+    assert_eq!(cell(frames.last().unwrap(), 40, 5)[3], 0x01f7f4ed);
+}
+
+#[test]
 fn every_registered_palette_renders_from_config_and_cli_override() {
     for id in ThemeId::ALL {
         for flag in [None, Some(id.name())] {
@@ -148,7 +157,7 @@ fn live_selector_accept_cancel_and_invalid_choice_preserve_session_ownership() {
     );
 
     // Replay must restore the effective CLI theme, not re-read config or
-    // default to hone; it also reproduces every subsequent theme switch.
+    // use the default; it also reproduces every subsequent theme switch.
     let replay = successful(
         command(dir.path())
             .env("PATH", dir.path().join("no-native-executables"))
@@ -211,6 +220,8 @@ fn paper_variants_switch_through_picker_and_replay() {
 #[test]
 fn human_labels_and_canonical_names_choose_the_typed_registry_entry() {
     for (query, expected) in [
+        ("Copper Light", ThemeId::CopperLight),
+        ("copper", ThemeId::Copper),
         ("Paper Dark", ThemeId::PaperDark),
         ("carbide", ThemeId::Carbide),
         ("vellum", ThemeId::Vellum),
@@ -250,7 +261,9 @@ fn invalid_launch_theme_refuses_before_editing_and_invalid_config_stays_usable()
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("hone, kiln, slate, carbide, vellum, paper, paper-dark"),
+        stderr.contains(
+            "copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"
+        ),
         "{stderr}"
     );
     assert_eq!(
@@ -268,7 +281,7 @@ fn invalid_launch_theme_refuses_before_editing_and_invalid_config_stays_usable()
         "the warning names the rejected theme: {output}"
     );
     assert!(
-        output.contains("hone"),
+        output.contains("copper-light"),
         "the warning names the choices: {output}"
     );
 }

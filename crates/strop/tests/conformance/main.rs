@@ -17,6 +17,7 @@ scenarios! {
     bracketed_paste_in_normal,
     clipboard_put,
     clipboard_yank,
+    copper_light,
     cursor_style,
     edit_and_undo,
     edit_insert,

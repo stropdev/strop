@@ -1,4 +1,4 @@
-//! Hone — the default. Strop's amber identity on a cool graphite base,
+//! Hone — Strop's amber identity on a cool graphite base,
 //! with a tonal ladder and a selection you can see (0087 §4.3).
 //! `fg.muted` and `syn.comment` are one step brighter than the proposal
 //! so both clear 4.5:1 on the surface plane as well as the base.

@@ -5,6 +5,7 @@
 //! `ThemeId::palette`.
 
 mod carbide;
+mod copper;
 mod hone;
 mod kiln;
 mod paper;
@@ -14,6 +15,7 @@ mod tests;
 mod vellum;
 
 pub use carbide::CARBIDE;
+pub use copper::{COPPER, COPPER_LIGHT};
 pub use hone::HONE;
 pub use kiln::KILN;
 pub use paper::{PAPER, PAPER_DARK};
@@ -183,6 +185,8 @@ const fn cube_level(index: u8) -> u8 {
 #[serde(rename_all = "kebab-case")]
 pub enum ThemeId {
     #[default]
+    Copper,
+    CopperLight,
     Hone,
     Kiln,
     Slate,
@@ -193,7 +197,9 @@ pub enum ThemeId {
 }
 
 impl ThemeId {
-    pub const ALL: [ThemeId; 7] = [
+    pub const ALL: [ThemeId; 9] = [
+        Self::Copper,
+        Self::CopperLight,
         Self::Hone,
         Self::Kiln,
         Self::Slate,
@@ -205,6 +211,8 @@ impl ThemeId {
 
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Copper => "copper",
+            Self::CopperLight => "copper-light",
             Self::Kiln => "kiln",
             Self::Hone => "hone",
             Self::Slate => "slate",
@@ -217,6 +225,8 @@ impl ThemeId {
 
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Copper => "Copper",
+            Self::CopperLight => "Copper Light",
             Self::Kiln => "Kiln",
             Self::Hone => "Hone",
             Self::Slate => "Slate",
@@ -230,7 +240,9 @@ impl ThemeId {
     pub const fn description(self) -> &'static str {
         match self {
             Self::Kiln => "Warm charcoal with a terracotta accent",
-            Self::Hone => "Graphite dark with the amber accent; the default",
+            Self::Copper => "Warm charcoal, ivory and copper; the default",
+            Self::CopperLight => "Warm paper, green-black ink and copper",
+            Self::Hone => "Graphite dark with an amber accent",
             Self::Slate => "Low-chroma dark: syntax by luminance, one brass accent",
             Self::Carbide => "High-contrast dark for projectors and bright rooms",
             Self::Vellum => "Warm paper with graphite ink and a burnt-umber accent",
@@ -242,7 +254,7 @@ impl ThemeId {
     #[cfg(test)]
     /// True for the palettes drawn on a light base.
     pub(crate) const fn is_light(self) -> bool {
-        matches!(self, Self::Vellum | Self::Paper)
+        matches!(self, Self::CopperLight | Self::Vellum | Self::Paper)
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
@@ -262,6 +274,8 @@ impl ThemeId {
 
     pub const fn palette(self) -> &'static Theme {
         match self {
+            Self::Copper => &COPPER,
+            Self::CopperLight => &COPPER_LIGHT,
             Self::Kiln => &KILN,
             Self::Hone => &HONE,
             Self::Slate => &SLATE,

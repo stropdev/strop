@@ -192,8 +192,8 @@ fn ansi256_preserves_indexed_terminal_color_contract() {
 }
 
 #[test]
-fn registry_names_round_trip_and_the_default_is_hone() {
-    assert_eq!(ThemeId::default(), ThemeId::Hone);
+fn registry_names_round_trip_and_the_default_is_copper() {
+    assert_eq!(ThemeId::default(), ThemeId::Copper);
     for id in ThemeId::ALL {
         assert_eq!(ThemeId::from_name(id.name()), Some(id));
         assert_eq!(ThemeId::from_name(&id.name().to_uppercase()), Some(id));
@@ -207,7 +207,7 @@ fn registry_names_round_trip_and_the_default_is_hone() {
     assert_eq!(ThemeId::from_name("dark"), None);
     assert_eq!(
         ThemeId::choices(),
-        "hone, kiln, slate, carbide, vellum, paper, paper-dark"
+        "copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"
     );
 }
 
@@ -217,6 +217,8 @@ fn every_palette_has_its_own_label_and_description() {
     assert_eq!(
         labels,
         [
+            "Copper",
+            "Copper Light",
             "Hone",
             "Kiln",
             "Slate",
@@ -233,7 +235,7 @@ fn every_palette_has_its_own_label_and_description() {
         assert!(seen.insert(text), "{}: repeated description", id.name());
     }
     assert_eq!(
-        ThemeId::Hone.description(),
-        "Graphite dark with the amber accent; the default"
+        ThemeId::Copper.description(),
+        "Warm charcoal, ivory and copper; the default"
     );
 }

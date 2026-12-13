@@ -163,7 +163,7 @@ fn theme_picker_exposes_full_detail_at_48_and_degrades_at_24() {
     editor.wait_picker();
     let grid = draw_at(&mut editor, 24, 10);
     let text = grid_text(&grid);
-    assert!(text.contains("Hone"), "tiny label: {text}");
+    assert!(text.contains("Copper"), "tiny label: {text}");
     assert!(text.contains('●'), "tiny applied mark: {text}");
     assert!(text.contains('▌'), "tiny selection: {text}");
     assert!(text.contains('❯'), "input remains visible: {text}");
@@ -199,7 +199,7 @@ fn unknown_theme_names_keep_the_palette_and_list_the_choices() {
     assert_eq!(editor.theme(), ThemeId::default());
     assert!(editor
         .message()
-        .contains("hone, kiln, slate, carbide, vellum, paper, paper-dark"));
+        .contains("copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"));
     assert!(editor.message().contains("nord"));
 }
 

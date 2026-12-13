@@ -120,12 +120,19 @@ theme's name, as you would type it, and its description. In a small
 terminal the swatches and the description go first; the names and the
 search field stay.
 
-There are seven themes. All seven meet the same contrast minimums: main text at
+Strop starts in `copper`. For the light version, run `:theme copper-light` or
+set `theme = "copper-light"` in `config.toml`. Both use the
+[Alder Linux](https://alderlinux.dev/) palette, inspired by Sanzo Wada’s
+*A Dictionary of Color Combinations*.
+
+All nine themes meet the same contrast minimums: main text at
 least 10:1, secondary text 7:1, comments and syntax colours 4.5:1.
 
 | Name | Character |
 | --- | --- |
-| `hone` | Graphite dark with an amber accent; the default |
+| `copper` | Warm charcoal, ivory and copper; the default |
+| `copper-light` | Warm paper, green-black ink and copper |
+| `hone` | Graphite dark with an amber accent |
 | `kiln` | Warm charcoal with a terracotta accent, after the Claude Code terminal look |
 | `slate` | Muted dark: syntax told apart by brightness, one brass accent |
 | `carbide` | High-contrast dark for projectors and bright rooms (every colour at least 7:1) |
@@ -161,7 +168,7 @@ strop has six settings, in `$XDG_CONFIG_HOME/strop/config.toml` (normally
 current values.
 
 ```toml
-theme = "hone"          # see Themes
+theme = "copper"        # see Themes
 mouse = true            # false leaves the mouse to the terminal
 auto_format = true      # format through the language server before :w
 tab_size = 4            # indent width when the file and its language show none

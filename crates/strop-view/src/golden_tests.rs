@@ -138,6 +138,17 @@ fn welcome_card() {
 }
 
 #[test]
+fn copper_palettes_on_source_and_selection() {
+    for theme in [ThemeId::Copper, ThemeId::CopperLight] {
+        let root = workspace();
+        let mut editor = editor(&root, theme);
+        editor.feed_text("9jVj");
+        let grid = frame(&mut editor, &mut settle_analysis(), (80, 24));
+        assert_golden(&format!("visual-{}-80x24", theme.name()), &grid);
+    }
+}
+
+#[test]
 fn editor_and_statusline() {
     each("editor", |editor| {
         editor.feed_text("9j");

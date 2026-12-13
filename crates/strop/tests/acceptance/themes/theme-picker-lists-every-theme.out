@@ -1,21 +1,27 @@
-─── frame 80×20
+─── frame 80×26
    1  text                                                                      
 ~                                                                               
 ~                                                                               
-~     ╭ theme ─────────────────────────────────────────────────────── 7 ╮       
+~                                                                               
+~     ╭ theme ─────────────────────────────────────────────────────── 9 ╮       
 ~     │ ❯ ▏                                                             │       
 ~     │                                                                 │       
-~     │ ▌ Hone ●                   ■■■■■■                               │       
+~     │ ▌ Copper ●                 ■■■■■■                               │       
+~     │   Copper Light             ■■■■■■                               │       
+~     │   Hone                     ■■■■■■                               │       
 ~     │   Kiln                     ■■■■■■                               │       
 ~     │   Slate                    ■■■■■■                               │       
 ~     │   Carbide                  ■■■■■■                               │       
 ~     │   Vellum                   ■■■■■■                               │       
 ~     │   Paper                    ■■■■■■                               │       
 ~     │   Paper Dark               ■■■■■■                               │       
-~     │ hone ● applied                                                  │       
-~     │ Graphite dark with the amber                                    │       
-~     │ accent; the default                                             │       
+~     │                                                                 │       
+~     │                                                                 │       
+~     │ copper ● applied                                                │       
+~     │ Warm charcoal, ivory and copper;                                │       
+~     │ the default                                                     │       
 ~     ╰  enter  apply   esc  close ─────────────────────────────────────╯       
+~                                                                               
 ~                                                                               
 ~                                                                               
   THEME     [scratch]                                                100%  1:1  
