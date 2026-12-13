@@ -7,10 +7,13 @@ impl Parser<'_> {
     pub(super) fn parse_atom(&mut self) -> Result<Node, QueryError> {
         let at = self.at;
         let ch = self.char_at(at)?;
-        match self.mode {
+        let atom = match self.mode {
             Magic::Magic => self.parse_atom_magic(ch, at),
             Magic::VeryMagic => self.parse_atom_very(ch, at),
-        }
+        }?;
+        // Even a zero-width assertion consumes syntax in the pattern.
+        debug_assert!(self.at > at, "an atom must advance the parser");
+        Ok(atom)
     }
 
     pub(super) fn parse_atom_magic(&mut self, ch: char, at: usize) -> Result<Node, QueryError> {
@@ -21,11 +24,6 @@ impl Parser<'_> {
                 Ok(Node::Any { nl: false })
             }
             '[' => self.parse_class(at),
-            '*' => {
-                // a star with nothing to repeat is a literal (vim)
-                self.at += 1;
-                Ok(Node::Literal(b"*".to_vec()))
-            }
             '^' => {
                 self.at += 1;
                 // magic: ^ anchors only at a branch start, else literal
@@ -48,6 +46,7 @@ impl Parser<'_> {
                 construct: "~ (last substitute pattern)",
                 at,
             }),
+            // Includes `*` with nothing to repeat, a literal in magic mode.
             _ => {
                 self.at += ch.len_utf8();
                 Ok(Node::Literal(ch.to_string().into_bytes()))
