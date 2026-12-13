@@ -48,6 +48,7 @@ impl Decoder {
         self.pending.extend_from_slice(bytes);
         let mut start = 0;
         while start < self.pending.len() {
+            let previous = start;
             match step(&self.pending[start..], more) {
                 Step::Event(used, event) => {
                     out.push(event);
@@ -56,6 +57,7 @@ impl Decoder {
                 Step::Skip(used) => start += used,
                 Step::Incomplete => break,
             }
+            debug_assert!(start > previous, "a complete sequence must consume input");
         }
         self.pending.drain(..start);
     }
@@ -63,7 +65,6 @@ impl Decoder {
 
 fn key(code: KeyCode, modifiers: Modifiers) -> Decoded {
     Decoded::Key(KeyEvent {
-        code,
         modifiers,
         ..KeyEvent::press(code)
     })
@@ -139,15 +140,17 @@ fn escape(buffer: &[u8], more: bool) -> Step {
         ESC => Step::Event(1, plain(KeyCode::Escape)),
         b'[' => csi(buffer),
         b'O' => ss3(buffer),
-        _ => match step(&buffer[1..], more) {
-            Step::Event(used, Decoded::Key(mut event)) => {
+        _ => {
+            let mut chord = step(&buffer[1..], more);
+            if let Step::Event(_, Decoded::Key(event)) = &mut chord {
                 event.modifiers.alt = true;
-                Step::Event(used + 1, Decoded::Key(event))
             }
-            Step::Event(used, other) => Step::Event(used + 1, other),
-            Step::Skip(used) => Step::Skip(used + 1),
-            Step::Incomplete => Step::Incomplete,
-        },
+            // Consume the Alt prefix with its payload, even for invalid UTF-8.
+            if let Step::Event(used, _) | Step::Skip(used) = &mut chord {
+                *used += 1;
+            }
+            chord
+        }
     }
 }
 
