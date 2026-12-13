@@ -2,6 +2,7 @@
 //! (scheduler.md, "The life of a ticket"; SCHED-1 to SCHED-3, SCHED-6).
 use super::{Class, PickerId, Scope, Ticket, TicketId};
 use std::collections::HashMap;
+use std::sync::Arc;
 use strop_core::worker::{Failure, FailureKind, Outcome, WorkerIds};
 
 /// How a ticket ended. A ticket ends exactly once.
@@ -16,12 +17,19 @@ pub enum End {
     Cancelled,
 }
 
+/// What a long-lived service still owes the reducer: queued input, an update not yet taken.
+/// Read live, never copied into the table.
+pub type Owed = Arc<dyn Fn() -> bool + Send + Sync>;
+
 struct Entry {
     ticket: Ticket,
     /// The reducer cancelled it (`cancel`, or `finish` for a `Read`).
     cancelled: bool,
     /// The picker whose ranking pass this ticket is.
     ranking: Option<PickerId>,
+    /// A service-lifetime ticket (scheduler.md, "Long-lived services"): open from the service's
+    /// start to its end, pending only while it owes something.
+    owed: Option<Owed>,
 }
 
 /// Reducer state: a replay launches nothing yet must reject and settle
@@ -59,9 +67,18 @@ impl TicketTable {
                 ticket,
                 cancelled: false,
                 ranking: None,
+                owed: None,
             },
         );
         Ok(ticket)
+    }
+
+    /// Make the open ticket `id` a service's: it stays open for the service's life but counts as
+    /// pending only while `owed` says the service owes the reducer something.
+    pub(crate) fn mark_service(&mut self, id: TicketId, owed: Owed) {
+        if let Some(entry) = self.open.get_mut(&id) {
+            entry.owed = Some(owed);
+        }
     }
 
     /// The open ticket `id`, as issued.
@@ -142,9 +159,12 @@ impl TicketTable {
         live
     }
 
-    /// "Is anything pending" is "is the table not empty" (SCHED-6).
+    /// "Is anything pending" is "is an open ticket owed" (SCHED-6): every ticket is, but a
+    /// service's, which is owed only while the service owes the reducer something.
     pub(crate) fn pending(&self) -> bool {
-        !self.open.is_empty()
+        self.open
+            .values()
+            .any(|entry| entry.owed.as_ref().is_none_or(|owed| owed()))
     }
 
     pub fn len(&self) -> usize {

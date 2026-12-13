@@ -166,6 +166,7 @@ impl Editor {
                 attached: false,
                 queued: Vec::new(),
                 queued_bytes: 0,
+                stream: None,
             },
         );
         self.drop_stale_scratch(id);
@@ -332,6 +333,32 @@ impl Editor {
                         entry.service = Some(service);
                     }
                     entry.attached = true;
+                    if keep {
+                        let owed: crate::effect::Owed = match &entry.service {
+                            Some(service) => service.owed(),
+                            None => std::sync::Arc::new(|| false),
+                        };
+                        match self
+                            .scheduler
+                            .issue_service(crate::effect::Scope::Session, owed)
+                        {
+                            Ok(issued) => {
+                                entry.stream = Some(issued.id);
+                                let job = crate::effect::EngineJob::new(
+                                    "terminal.session",
+                                    &session,
+                                    |_| {},
+                                )
+                                .key_only();
+                                let effect = crate::effect::Effect::Launch {
+                                    ticket: issued,
+                                    job: crate::effect::Job::Engine(job),
+                                };
+                                self.scheduler.launch(effect, &self.tape);
+                            }
+                            Err(error) => self.message = error.message,
+                        }
+                    }
                     self.flush_queued_terminal_input(session);
                 }
             },
@@ -402,6 +429,7 @@ impl Editor {
         }
         if !entry.phase.live() {
             entry.service = None;
+            end_stream(&mut self.scheduler, entry.stream.take());
         }
         let phase = entry.phase.clone();
         if self.docs.get(document).is_none() {
@@ -650,7 +678,7 @@ impl Editor {
         };
         self.stop_terminal_session(session);
         self.resolve_terminal_session_feedback(session);
-        self.terminals.entries.remove(&session);
+        self.drop_terminal_entry(session);
     }
     pub(crate) fn forget_terminal_document(&mut self, document: DocumentId) {
         if let Some(session) = self
@@ -663,7 +691,14 @@ impl Editor {
                 .get(&session)
                 .is_some_and(|entry| entry.phase.live()));
             self.resolve_terminal_session_feedback(session);
-            self.terminals.entries.remove(&session);
+            self.drop_terminal_entry(session);
+        }
+    }
+
+    /// The session's entry goes, and with it the ticket of its life.
+    fn drop_terminal_entry(&mut self, session: SessionId) {
+        if let Some(entry) = self.terminals.entries.remove(&session) {
+            end_stream(&mut self.scheduler, entry.stream);
         }
     }
 
@@ -778,5 +813,15 @@ impl RemoteShell for SshShell {
             ssh.get_program().to_os_string(),
             ssh.get_args().map(std::ffi::OsStr::to_os_string).collect(),
         )
+    }
+}
+
+/// End the ticket of a session's life: its service is gone or retired.
+fn end_stream(
+    scheduler: &mut crate::effect::Scheduler<crate::editor::events::EngineEvent>,
+    stream: Option<strop_core::worker::WorkerId>,
+) {
+    if let Some(id) = stream {
+        scheduler.settle(id, &strop_core::worker::Outcome::Success(()), |_| true);
     }
 }

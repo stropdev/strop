@@ -811,7 +811,7 @@ fn finishing_stops_a_session_and_settles() {
     );
     editor.finish_background_work();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while editor.terminals.pending() {
+    while editor.async_pending() {
         let Some(delivery) =
             editor.recv_terminal(deadline.saturating_duration_since(std::time::Instant::now()))
         else {
