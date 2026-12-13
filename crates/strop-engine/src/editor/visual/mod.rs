@@ -46,10 +46,20 @@ impl Editor {
             self.walker.clear();
             self.leave_visual_at_heads();
             self.clamp_cursor();
-            return;
+        } else {
+            let action = self.walker.feed_visual(key);
+            self.dispatch_visual_action(action);
         }
-        let action = self.walker.feed_visual(key);
-        self.dispatch_visual_action(action);
+        self.finish_visual_action();
+    }
+
+    /// Both a typed key and `.` can leave Visual. Only `gv` and the marks
+    /// keep the selection; the next edit needs a caret, not a stale anchor.
+    fn finish_visual_action(&mut self) {
+        if matches!(self.mode, Mode::Normal | Mode::Insert) {
+            let head = self.head();
+            self.sels_mut().collapse_primary(head);
+        }
     }
 
     /// `v` / `V` / `Ctrl-V`: enter that kind of Visual. Inside Visual the

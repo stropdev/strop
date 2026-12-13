@@ -75,7 +75,9 @@ use crate::editor::{Document, Editor, Pane};
 // ids came from the id allocator), so every id a tape records after one shifts (#499).
 // Version 39: a terminal session holds a `terminal.session` ticket from the start that attached it
 // to the update that retired it, so every id a tape records after a terminal start shifts (#499).
-const SEMANTIC_VERSION: u32 = 39;
+// Version 40: a repeated Visual verb leaves a caret, changing the primary anchor
+// in the recorded pane witness when the replay covered multiple positions (#941).
+const SEMANTIC_VERSION: u32 = 40;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

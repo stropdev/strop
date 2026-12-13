@@ -113,6 +113,7 @@ pub const CASES: &[Case] = &[
     ("counted visual shift left then undo", SHIFT_LEFT, "2lVj2<lt>u"),
     ("visual d then dot", WORDS, "wved."),
     ("visual line d then dot", WORDS, "Vjdd."),
+    ("visual dot then multibyte puts", "日abc\nx\n", "VjuE.0xp2gp"),
     ("visual *", "one two one two\n", "wve*"),
     ("visual #", "one two one two\n", "$bve#"),
     ("visual ctrl-a", NUMBERS, "Vj<c-a>"),

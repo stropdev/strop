@@ -149,12 +149,23 @@ pub(crate) fn replay(editor: &mut Editor, repeat: &VisualRepeat) {
     }
     editor.mode = mode;
     run_verb(editor, *repeat);
+    editor.finish_visual_action();
 }
 
 #[cfg(test)]
 mod tests {
     use crate::editor::Editor;
     use strop_core::Buffer;
+
+    #[test]
+    fn repeating_a_visual_operator_leaves_a_caret_not_the_replay_anchor() {
+        let mut editor = Editor::new(Buffer::from_text("日abc\nx\n"));
+        editor.feed_text("VjuE.0");
+        assert_eq!((editor.anchor(), editor.head()), (0, 0));
+        editor.feed_text("xp2gp");
+        assert_eq!(editor.buf().text().to_string(), "a日日日bc\nx\n");
+        assert_eq!((editor.anchor(), editor.head()), (10, 10));
+    }
 
     // Neovim has no Visual `ms<c>` to diff against
     #[test]

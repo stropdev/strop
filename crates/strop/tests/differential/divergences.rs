@@ -6,7 +6,7 @@
 /// raising it with a new case is expected, and lowering it needs a reason
 /// stated in the diff (a deleted family, a merged duplicate), never a
 /// failing run. The comparison prints the count it ran.
-pub const MINIMUM_CASES: usize = 9169;
+pub const MINIMUM_CASES: usize = 9326;
 
 pub const MAXIMUM_KNOWN: usize = 10;
 
@@ -56,16 +56,6 @@ pub const KNOWN: &[(&[&str], &str)] = &[
          to the start of a replaced range). Neovim leaves the mark's column alone, so \
          `0dw` with the mark in the first word jumps to the same column of what is \
          left. The mark is not removed in either; only a wholly deleted line removes it.",
-    ),
-    (
-        &[
-            "sweep/tail@2:1/d$",
-            "sweep/tail@2:1/d)",
-            "sweep/tail@2:1/dg_",
-            "sweep/tail@2:1/d}",
-            "sweep/tail@2:17/dv0",
-        ],
-        "An emptied unterminated last line (stropdev/strop#706): Neovim keeps it as an empty line, strop's text has no final break to hold one.",
     ),
 ];
 
