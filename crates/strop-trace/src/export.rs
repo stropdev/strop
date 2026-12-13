@@ -29,8 +29,8 @@ const TOTAL_LIMIT: usize = MAX_CAPTURE_BYTES;
 /// single terminal `TraceEnd` and bounded size. Returns whether the file
 /// ended complete (`TraceEnd` present with `complete: true`).
 ///
-/// Schema 2 and 3 are both accepted (homogeneously per file). Schema-3
-/// chunk carriers are reassembled before delivery: visitors see logical
+/// Every row must use the current schema. Chunk carriers are
+/// reassembled before delivery: visitors see logical
 /// records only, an assembled record keeps its first chunk's sequence, and
 /// every corruption of a chunk run is an explicit error. A run abandoned
 /// by the stream makes the trace incomplete — an error when the terminal
@@ -40,7 +40,6 @@ pub fn scan(
     mut visit: impl FnMut(Row) -> io::Result<()>,
 ) -> io::Result<bool> {
     let (mut total, mut seq, mut ended, mut complete) = (0usize, 1u64, false, false);
-    let mut version: Option<u32> = None;
     let mut chunks = crate::chunk::Assembler::new();
     loop {
         let mut bytes = Vec::new();
@@ -61,14 +60,7 @@ pub fn scan(
         }
         let row: Row = serde_json::from_slice(&bytes)
             .map_err(|error| io::Error::other(format!("invalid trace record: {error}")))?;
-        // A file never mixes versions.
-        if version.is_none() {
-            version = Some(row.schema_version);
-        }
-        if row.schema_version != SCHEMA_VERSION
-            || version != Some(row.schema_version)
-            || row.seq != seq
-        {
+        if row.schema_version != SCHEMA_VERSION || row.seq != seq {
             return Err(io::Error::other("unsupported schema or missing sequence"));
         }
         seq = seq
@@ -185,7 +177,8 @@ mod tests {
     fn a_line_of_exactly_the_limit_is_read_and_one_byte_more_is_refused() {
         let padded = |extra: usize| {
             let bare = row(1, "input", "{\"p\":\"\"}").len();
-            let pad = "x".repeat(LINE_LIMIT - bare + extra);
+            // A full writer record plus a 1 KiB envelope, including the newline.
+            let pad = "x".repeat(MAX_RECORD_BYTES + 1024 - bare + extra);
             format!(
                 "{}{}",
                 row(1, "input", &format!("{{\"p\":\"{pad}\"}}")),
@@ -198,6 +191,45 @@ mod tests {
             error.to_string().contains("truncated or exceeds"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn every_row_must_have_the_current_schema_and_the_next_sequence() {
+        let first = row(1, "input", "{}");
+        let wrong_schema = end(2, true).replace(
+            &format!("\"schema_version\":{SCHEMA_VERSION}"),
+            "\"schema_version\":0",
+        );
+        for last in [wrong_schema, end(1, true), end(3, true)] {
+            assert!(scanned(&format!("{first}{last}")).is_err());
+        }
+    }
+
+    #[test]
+    fn metadata_exports_only_categories_and_reports_incomplete_input() {
+        let first = row(
+            1,
+            "input",
+            r#"{"key":"private","nested":{"path":"private"}}"#,
+        );
+        for complete in [false, true] {
+            let source = format!("{first}{}", end(2, complete));
+            let mut out = Vec::new();
+            metadata(source.as_bytes(), &mut out).unwrap();
+            let rows: Vec<Value> = serde_json::Deserializer::from_slice(&out)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(
+                rows,
+                [
+                    serde_json::json!({"schema":"strop-metadata-export-v1", "replayable":false}),
+                    serde_json::json!({"seq":1, "category":"input"}),
+                    serde_json::json!({"seq":2, "category":"trace_end"}),
+                    serde_json::json!({"export_end":true,"source_complete":complete,"replayable":false}),
+                ]
+            );
+        }
     }
 
     #[test]

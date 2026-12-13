@@ -196,10 +196,11 @@ impl<'a> RopeGraphemes<'a> {
         let len = self.text.len_bytes();
         let mut window = self.chunk_start + self.chunk.len();
         let end = loop {
-            if window < len {
-                let (chunk, offset, _, _) = self.text.chunk_at_byte(window);
-                window = offset + chunk.len();
-            }
+            // NextChunk promises more text, and each retry below has the
+            // same precondition. Always advance before scanning again.
+            debug_assert!(window < len);
+            let (chunk, offset, _, _) = self.text.chunk_at_byte(window);
+            window = offset + chunk.len();
             let text = self.text.byte_slice(start..window).to_string();
             let first = text.graphemes(true).next().map_or(0, str::len);
             if start + first < window || window == len {

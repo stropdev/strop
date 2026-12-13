@@ -71,6 +71,16 @@ mod tests {
     }
 
     #[test]
+    fn a_borrowed_bounded_sender_reports_delivery_and_shutdown() {
+        let (tx, rx) = mpsc::sync_channel(1);
+        let borrowed = &tx;
+        assert!(send_or_shutdown(&borrowed, 3));
+        assert_eq!(rx.try_recv(), Ok(3));
+        drop(rx);
+        assert!(!send_or_shutdown(&borrowed, 4));
+    }
+
+    #[test]
     fn a_one_shot_send_reports_delivery_and_a_gone_waiter() {
         let (tx, rx) = mpsc::channel();
         let once = tx.clone();

@@ -5,7 +5,7 @@
 //! marker that distinguishes a complete capture from a capped or failed one.
 //! Schema 3 adds `ReplayChunk`: a forensic value over the per-record cap
 //! travels as an ordered chunk run instead of refusing the capture. Readers
-//! decode homogeneous schema 2 or 3 files.
+//! accept only the current schema.
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 3;
@@ -136,8 +136,10 @@ mod tests {
         // bytes: at least twice the terminal reserve, at most the cap
         assert!(ok(limits(TERMINAL_RESERVE * 2, 1, 1)));
         assert!(!ok(limits(TERMINAL_RESERVE * 2 - 1, 1, 1)));
-        assert!(ok(limits(MAX_CAPTURE_BYTES, 1, 1)));
-        assert!(!ok(limits(MAX_CAPTURE_BYTES + 1, 1, 1)));
+        // The public cap is 512 MiB, independently of the default limits.
+        let cap = 512 << 20;
+        assert!(ok(limits(cap, 1, 1)));
+        assert!(!ok(limits(cap + 1, 1, 1)));
         // events: positive, at most the cap
         assert!(!ok(limits(MAX_CAPTURE_BYTES, 0, 1)));
         assert!(ok(limits(MAX_CAPTURE_BYTES, MAX_CAPTURE_EVENTS, 1)));

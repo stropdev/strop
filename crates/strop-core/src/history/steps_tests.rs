@@ -129,6 +129,7 @@ fn a_step_commits_only_when_the_outermost_one_closes() {
     assert!(!h.open());
     let outer = h.open_step();
     assert!(h.open());
+    assert!(h.stepping());
     h.record(
         edit(0, "a", EditKind::Delete),
         edit(0, "a", EditKind::Insert),
@@ -141,11 +142,13 @@ fn a_step_commits_only_when_the_outermost_one_closes() {
         edit(1, "b", EditKind::Insert),
     );
     assert_eq!(h.close_step(inner), Closed::Joined);
+    assert!(h.stepping());
     // the outer step is still open: nothing is committed
     assert_eq!((h.depth(), h.open(), h.can_undo()), (1, true, false));
     commit(&mut h);
     assert_eq!(h.depth(), 1);
     assert!(matches!(h.close_step(outer), Closed::Committed(_)));
+    assert!(!h.stepping());
     assert_eq!((h.depth(), h.open(), h.can_undo()), (2, false, true));
     // one node with both edits
     assert_eq!(h.undo_ops().unwrap().len(), 2);
@@ -273,6 +276,24 @@ fn the_change_list_runs_newest_first_along_the_current_branch() {
     assert_eq!(h.change_positions(), vec![9, 7, 3]);
     h.ops_to(3).unwrap();
     assert_eq!(h.change_positions(), vec![5, 3]);
+}
+
+#[test]
+fn the_change_list_tracks_newer_insertions_and_deletions_in_bytes() {
+    let mut h = History::default();
+    // Starting with "abcd", append x, insert 日 after a, then remove b.
+    step(&mut h, 4, &["x"]);
+    step(&mut h, 1, &["日"]);
+    assert_eq!(h.change_positions(), [1, 7]);
+    let remove = h.open_step();
+    h.record(
+        edit(4, "b", EditKind::Insert),
+        edit(4, "b", EditKind::Delete),
+    );
+    assert!(matches!(h.close_step(remove), Closed::Committed(_)));
+    assert_eq!(h.change_positions(), [4, 1, 6]);
+    h.undo_ops();
+    assert_eq!(h.change_positions(), [1, 7]);
 }
 
 #[test]
