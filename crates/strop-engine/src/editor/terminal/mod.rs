@@ -66,6 +66,9 @@ struct Entry {
     attached: bool,
     queued: Vec<strop_core::frontend_input::Input>,
     queued_bytes: usize,
+    /// The ticket of the session's whole life, from the start that attached it to the update that
+    /// retired it. It is pending only while the service owes something (scheduler.md).
+    stream: Option<strop_core::worker::WorkerId>,
 }
 
 /// What a session still starting will hold for the child: bounded, so a
@@ -159,14 +162,6 @@ impl State {
     }
 }
 impl State {
-    pub(crate) fn pending(&self) -> bool {
-        self.entries.values().any(|entry| {
-            entry
-                .service
-                .as_ref()
-                .is_some_and(|service| service.pending())
-        })
-    }
     pub(crate) fn live(&self) -> bool {
         self.entries.values().any(|entry| entry.phase.live())
     }
@@ -390,6 +385,7 @@ impl Editor {
                 attached: true,
                 queued: Vec::new(),
                 queued_bytes: 0,
+                stream: None,
             },
         );
         self.switch_to(id);

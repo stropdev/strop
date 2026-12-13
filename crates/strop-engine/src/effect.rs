@@ -31,7 +31,7 @@ pub use probe::AdmissionProbe;
 pub use rank::{Event as RankEvent, Key as RankKey, RankJob, RankSink};
 pub use scheduler::{Launched, Scheduler};
 pub use search::{Attachments, PickerEvent, PickerId, PickerKey, SearchJob, SearchKind};
-pub use table::{End, TicketTable};
+pub use table::{End, Owed, TicketTable};
 
 use std::sync::Arc;
 use strop_core::{

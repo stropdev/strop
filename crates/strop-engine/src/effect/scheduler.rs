@@ -152,6 +152,17 @@ impl<X: Send + 'static> Scheduler<X> {
         self.table.issue(&mut self.ids, scope, class)
     }
 
+    /// Issue the ticket of a service's whole life; see [`TicketTable::mark_service`].
+    pub(crate) fn issue_service(
+        &mut self,
+        scope: Scope,
+        owed: super::table::Owed,
+    ) -> Result<Ticket, Failure> {
+        let ticket = self.table.issue(&mut self.ids, scope, Class::Read)?;
+        self.table.mark_service(ticket.id, owed);
+        Ok(ticket)
+    }
+
     /// How to start the ranking actor of a picker: its updates ride the one
     /// channel. Owned, so a job's start can carry it.
     pub(crate) fn rank_starter(

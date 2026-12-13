@@ -73,7 +73,9 @@ use crate::editor::{Document, Editor, Pane};
 // Version 38: a completion words query, a documentation preparation and an acceptance preparation
 // are `completion.words` / `completion.documentation` / `completion.prepare` table tickets (their
 // ids came from the id allocator), so every id a tape records after one shifts (#499).
-const SEMANTIC_VERSION: u32 = 38;
+// Version 39: a terminal session holds a `terminal.session` ticket from the start that attached it
+// to the update that retired it, so every id a tape records after a terminal start shifts (#499).
+const SEMANTIC_VERSION: u32 = 39;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
