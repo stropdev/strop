@@ -2,7 +2,7 @@
 
 Earlier releases cite designs by number; find the original decision and its delivery issue in the [RFC registry](https://github.com/stropdev/strop/blob/main/docs/rfcs/README.md).
 
-## 0.82.0 — 2026-12-13
+## 0.82.0 — 2026-12-14
 
 ### Changed
 
