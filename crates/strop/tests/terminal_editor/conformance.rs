@@ -265,6 +265,7 @@ scenarios! {
     bracketed_paste_in_normal,
     clipboard_put,
     clipboard_yank,
+    copper_light,
     cursor_style,
     edit_and_undo,
     edit_insert,
@@ -281,7 +282,6 @@ scenarios! {
     selection_over_wide_glyph,
     terminal_pane,
     theme,
-    copper_light,
     visual_delete,
     wide_and_combining_glyphs,
 }
