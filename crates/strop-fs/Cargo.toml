@@ -18,5 +18,6 @@ unicode-normalization = "0.1"
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 mutants = "ratchet"
+mutant-test-gib = 4
 tier = "core"
 layer = "foundation"

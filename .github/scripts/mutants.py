@@ -39,16 +39,10 @@ POLICIES = ("strict", "ratchet")
 # allocates without bound then aborts its test process, which cargo-mutants
 # records as a caught mutant like any other failing test (a crash is caught),
 # instead of starving the runner (#529: strop-lsp-io shard 0 lost its runner).
-# Only crates whose whole suite was run under the cap are listed; strop-engine's
-# lib tests alone reserve more than 16 GiB of address space (thread stacks and
-# lazily touched tables), so a virtual-memory cap cannot protect them: list a
-# crate here only after its tests pass under the cap. STROP_MUTANTS_TEST_GIB
-# overrides every crate (0 turns the cap off).
-TEST_MEMORY_GIB = {name: 4 for name in (
-    "strop-bridge", "strop-core", "strop-fs", "strop-fs-io", "strop-git",
-    "strop-git-io", "strop-kernel", "strop-lsp", "strop-lsp-io", "strop-terminal",
-    "strop-terminal-io", "strop-trace", "strop-workspace",
-)}
+# Use the same per-package metadata and override as cargo-tauten 0.10.1.
+# Opt in only after the suite passes under the cap: strop-engine's lib tests
+# alone reserve more than 16 GiB (thread stacks and lazily touched tables).
+TEST_MEMORY_GIB = {}
 
 
 def fail(msg):
@@ -78,6 +72,7 @@ def packages(root):
         if policy not in POLICIES:
             fail(f"{pkg['name']}: mutants = {policy!r}, expected one of {POLICIES}")
         found[pkg["name"]] = (policy, tauten.get("mutant-paths", []))
+        TEST_MEMORY_GIB[pkg["name"]] = tauten.get("mutant-test-gib", 0)
         TEST_ARGS[pkg["name"]] = tauten.get("mutant-test-args", [])
     return found
 
@@ -109,7 +104,7 @@ def cap_test_memory(env, out, name):
     runner: only the tests are capped, never rustc or the linker. Allocation
     beyond the cap fails inside the test process (Rust aborts), the test
     fails, and the mutant counts as caught, as a crash does."""
-    gib = int(os.environ.get("STROP_MUTANTS_TEST_GIB", TEST_MEMORY_GIB.get(name, 0)))
+    gib = int(os.environ.get("TAUTEN_MUTANTS_TEST_GIB", TEST_MEMORY_GIB[name]))
     if gib <= 0 or shutil.which("prlimit") is None:
         return
     host = next((l.split(": ", 1)[1] for l in subprocess.run(
