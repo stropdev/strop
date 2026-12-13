@@ -1,0 +1,8 @@
+# Switch from the default Copper to its light companion before selecting text.
+#! file file "Warm paper\nGreen-black ink\n"
+#! open file
+#! expect "Warm paper"
+resize 80 24
+keys :theme copper-light<CR>
+keys Vj
+frame

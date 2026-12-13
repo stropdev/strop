@@ -77,7 +77,9 @@ use crate::editor::{Document, Editor, Pane};
 // to the update that retired it, so every id a tape records after a terminal start shifts (#499).
 // Version 40: a repeated Visual verb leaves a caret, changing the primary anchor
 // in the recorded pane witness when the replay covered multiple positions (#941).
-const SEMANTIC_VERSION: u32 = 40;
+// Version 41: Copper and Copper Light change the theme picker rows and
+// the frame checks of recordings that open it (#945).
+const SEMANTIC_VERSION: u32 = 41;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

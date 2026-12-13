@@ -7,7 +7,7 @@
 //! tab_size = 4
 //! indent_style = "spaces"   # or "tabs"
 //! auto_format = true        # LSP format before :w (helix parity)
-//! theme = "hone"            # built-in palette (:theme lists choices)
+//! theme = "copper"          # built-in palette (:theme lists choices)
 //! mouse = false             # leave the mouse to the terminal (`:set mouse=`)
 //!
 //! [completion]

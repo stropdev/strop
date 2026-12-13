@@ -281,6 +281,7 @@ scenarios! {
     selection_over_wide_glyph,
     terminal_pane,
     theme,
+    copper_light,
     visual_delete,
     wide_and_combining_glyphs,
 }
