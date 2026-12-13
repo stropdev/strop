@@ -139,11 +139,18 @@ impl History {
                 if target >= self.revisions.len() {
                     return None;
                 }
-                let depth = |mut at: usize| {
+                // HIST-1: both walks must make progress. Only the root is
+                // its own parent, and neither walk should climb above it.
+                let parent = |at: usize| {
+                    let parent = self.revisions[at].parent;
+                    debug_assert!(parent < at);
+                    parent
+                };
+                let depth = |mut at: usize| -> usize {
                     let mut depth = 0;
                     while at != 0 {
                         depth += 1;
-                        at = self.revisions[at].parent;
+                        at = parent(at);
                     }
                     depth
                 };
@@ -153,11 +160,11 @@ impl History {
                 while from != to {
                     if left >= right {
                         count += self.revisions[from].undo.len();
-                        from = self.revisions[from].parent;
+                        from = parent(from);
                         left -= 1;
                     } else {
                         count += self.revisions[to].redo.len();
-                        to = self.revisions[to].parent;
+                        to = parent(to);
                         right -= 1;
                     }
                 }
