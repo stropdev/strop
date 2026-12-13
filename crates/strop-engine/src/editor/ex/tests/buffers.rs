@@ -96,6 +96,17 @@ fn bd_deletes_another_buffer_in_place_and_numbers_stay_put() {
 }
 
 #[test]
+fn jumping_to_a_mark_in_a_deleted_buffer_leaves_the_window_alone() {
+    let (mut e, [a, _, _]) = three_buffers();
+    e.feed_text(":b 2<cr>gma:b 1<cr>$:bd 2<cr>");
+    let head = e.head();
+    e.feed_text("`a");
+    assert_eq!(e.message(), "mark a is no longer available");
+    assert_eq!(e.current(), a);
+    assert_eq!(e.head(), head);
+}
+
+#[test]
 fn bd_keeps_a_modified_buffer_unless_forced() {
     let (mut e, [a, b, _]) = three_buffers();
     e.feed_text(":b 2<cr>x:b 1<cr>");

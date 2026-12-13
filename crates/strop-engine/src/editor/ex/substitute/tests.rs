@@ -200,6 +200,40 @@ fn cursor_identity_no_target_and_offscreen_counts_are_truthful() {
 }
 
 #[test]
+fn a_visible_range_previews_only_changed_rows_and_omits_offscreen_counts() {
+    let mut editor = Editor::new(Buffer::from_text(
+        "alpha\nalpha alpha\nskip\nalpha\nalpha\n",
+    ));
+    editor.scroll_to_cursor(5);
+    editor.feed_text(":2,4s/alpha/X/g");
+    let preview = ready(&editor);
+    assert_eq!(preview.scope(), (1, 3));
+    assert_eq!(preview.summary(), "3 changes");
+    let rows: Vec<_> = preview
+        .lines()
+        .iter()
+        .map(|row| (row.line, row.text.as_str()))
+        .collect();
+    assert_eq!(rows, [(1, "X X"), (3, "X")]);
+    editor.feed(Key::Enter);
+    assert_eq!(editor.buf().text(), "alpha\nX X\nskip\nX\nalpha\n");
+}
+
+#[test]
+fn no_match_is_a_failure_unless_the_e_flag_silences_it() {
+    for (flags, failed) in [("g", true), ("ge", false)] {
+        let mut editor = Editor::new(Buffer::from_text("alpha\n"));
+        let revision = editor.buf().revision();
+        editor.feed_text(&format!(":%s/missing/X/{flags}<cr>"));
+        assert_eq!(editor.message_failed(), failed, "{flags}");
+        if failed {
+            assert_eq!(editor.message(), "pattern not found: missing");
+        }
+        assert_eq!(editor.buf().revision(), revision);
+    }
+}
+
+#[test]
 fn whole_buffer_offsets_are_invalid_instead_of_substituting_everything() {
     let original = "alpha\n";
     let mut editor = Editor::new(Buffer::from_text(original));

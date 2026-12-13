@@ -93,6 +93,16 @@ fn escape_then_a_key_is_alt_and_a_lone_escape_is_escape() {
 }
 
 #[test]
+fn alt_consumes_exactly_one_utf8_character_even_across_reads() {
+    assert_eq!(
+        keys(&[b"\x1b\xf0\x9f", b"\x8e\x89x"]),
+        [(KeyCode::Char('🎉'), ALT), (KeyCode::Char('x'), NONE)]
+    );
+    // A broken sequence drops the Alt prefix, not the next valid key.
+    assert_eq!(keys(&[b"\x1b\xe7", b"x"]), [(KeyCode::Char('x'), NONE)]);
+}
+
+#[test]
 fn a_full_read_waits_for_the_rest_of_a_sequence() {
     let mut decoder = Decoder::default();
     let mut out = Vec::new();
@@ -140,6 +150,94 @@ fn legacy_cursor_function_and_editing_keys() {
             (KeyCode::Function(1), NONE),
         ]
     );
+}
+
+#[test]
+fn ss3_and_csi_agree_on_cursor_and_function_keys() {
+    for (last, code) in [
+        ('A', KeyCode::Up),
+        ('B', KeyCode::Down),
+        ('C', KeyCode::Right),
+        ('D', KeyCode::Left),
+        ('H', KeyCode::Home),
+        ('F', KeyCode::End),
+        ('P', KeyCode::Function(1)),
+        ('Q', KeyCode::Function(2)),
+        ('S', KeyCode::Function(4)),
+    ] {
+        for (prefix, modifiers) in [("\x1bO", NONE), ("\x1b[", NONE), ("\x1b[1;5", CTRL)] {
+            let seq = format!("{prefix}{last}");
+            assert_eq!(keys(&[seq.as_bytes()]), [(code, modifiers)], "{seq:?}");
+        }
+    }
+    // SS3 R is F3, but CSI R is reserved for cursor reports.
+    assert_eq!(
+        keys(&[b"\x1bOR\x1b[R\x1b[1;5R"]),
+        [(KeyCode::Function(3), NONE)]
+    );
+}
+
+#[test]
+fn tilde_keys_accept_both_home_and_end_codes_and_extended_functions() {
+    for (number, code) in [
+        (1, KeyCode::Home),
+        (7, KeyCode::Home),
+        (4, KeyCode::End),
+        (8, KeyCode::End),
+        // Crossterm's legacy tilde ranges overlap at F14.
+        (28, KeyCode::Function(13)),
+        (29, KeyCode::Function(14)),
+        (31, KeyCode::Function(14)),
+        (34, KeyCode::Function(17)),
+    ] {
+        let seq = format!("\x1b[{number};2~");
+        assert_eq!(keys(&[seq.as_bytes()]), [(code, SHIFT)], "{seq:?}");
+    }
+}
+
+#[test]
+fn kitty_keypad_codes_keep_the_keypad_flag_and_repeat_kind() {
+    let codes = "0123456789./*-+".chars().map(KeyCode::Char).chain([
+        KeyCode::Enter,
+        KeyCode::Char('='),
+        KeyCode::Char(','),
+        KeyCode::Left,
+        KeyCode::Right,
+        KeyCode::Up,
+        KeyCode::Down,
+        KeyCode::PageUp,
+        KeyCode::PageDown,
+        KeyCode::Home,
+        KeyCode::End,
+        KeyCode::Insert,
+        KeyCode::Delete,
+        KeyCode::KeypadBegin,
+    ]);
+    for (number, code) in (57399..).zip(codes) {
+        let seq = format!("\x1b[{number};5:2u");
+        let mut expected = KeyEvent::press(code);
+        expected.modifiers = CTRL;
+        expected.kind = KeyKind::Repeat;
+        expected.state.keypad = true;
+        assert_eq!(
+            decode(&[seq.as_bytes()]),
+            [Decoded::Key(expected)],
+            "{seq:?}"
+        );
+    }
+}
+
+#[test]
+fn kitty_extended_function_keys_are_not_keypad_keys() {
+    for (number, function) in (57376..=57398).zip(13..=35) {
+        let seq = format!("\x1b[{number}u");
+        let expected = KeyEvent::press(KeyCode::Function(function));
+        assert_eq!(
+            decode(&[seq.as_bytes()]),
+            [Decoded::Key(expected)],
+            "{seq:?}"
+        );
+    }
 }
 
 #[test]
@@ -192,6 +290,14 @@ fn an_x10_mouse_report_is_swallowed_whole() {
         keys(&[b"\x1b[M ", b"#!", b"y"]),
         [(KeyCode::Char('y'), NONE)]
     );
+    // A report ending exactly at the read boundary is complete. It must
+    // not stay buffered waiting for a seventh byte.
+    let mut decoder = Decoder::default();
+    let mut out = Vec::new();
+    decoder.feed(b"\x1b[M #", false, &mut out);
+    decoder.feed(b"!", false, &mut out);
+    assert!(out.is_empty());
+    assert!(decoder.pending.is_empty());
 }
 
 #[test]

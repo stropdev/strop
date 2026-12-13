@@ -192,8 +192,23 @@ fn history_rows_must_match_the_row_count() {
 }
 
 #[test]
-fn an_oversized_projection_is_refused() {
-    refused(|f| f.projection = ropey::Rope::from_str(&"a".repeat(MAX_PROJECTION_BYTES + 1)));
+fn the_projection_byte_limit_is_inclusive_on_the_wire_and_in_memory() {
+    // Full wrapped rows fill the projection. A final hard break costs one more byte.
+    let count = MAX_PROJECTION_BYTES / MAX_ROW_BYTES;
+    let mut wire = with_rows(vec![repeated(count as u64 - 1, 0), repeated(1, 1)], 2);
+    wire["geometry"]["columns"] = json!(1);
+    wire["geometry"]["rows"] = json!(count);
+    let row = json!({"cells": [run(1, 1, &"x".repeat(MAX_ROW_BYTES))], "wrapped": true});
+    wire["dictionary"] = json!([row, row]);
+    let mut frame = decode(&wire).unwrap();
+    assert_eq!(frame.projection.len_bytes(), MAX_PROJECTION_BYTES);
+    frame.validate().unwrap();
+
+    wire["dictionary"][1]["wrapped"] = json!(false);
+    assert!(decode(&wire).is_err());
+    Arc::make_mut(&mut frame.rows.back_mut().unwrap().row).wrapped = false;
+    frame.projection.append(ropey::Rope::from_str("\n"));
+    assert!(frame.validate().is_err());
 }
 
 #[test]
@@ -270,9 +285,9 @@ fn cell_mapping_is_refused(text: &str, cells: Vec<Cell>) {
 #[test]
 fn invalid_cell_mappings_are_refused() {
     // The end moves backwards.
-    cell_mapping_is_refused("ab", vec![cell(2, 1), cell(1, 1)]);
+    cell_mapping_is_refused("abc", vec![cell(2, 1), cell(1, 1), cell(3, 1)]);
     // The end splits a glyph.
-    cell_mapping_is_refused("\u{3042}", vec![cell(1, 1)]);
+    cell_mapping_is_refused("\u{3042}", vec![cell(1, 1), cell(3, 1)]);
     // Wider than two cells.
     cell_mapping_is_refused("a", vec![cell(1, 3)]);
     // A continuation that moves the end.
@@ -294,8 +309,13 @@ fn invalid_cell_mappings_are_refused() {
 }
 
 #[test]
-fn valid_wide_cells_pass() {
-    one_row_frame(wide_row(), 4).validate().unwrap();
+fn a_wide_glyph_owns_all_its_bytes_and_skips_the_continuation() {
+    let frame = one_row_frame(wide_row(), 4);
+    frame.validate().unwrap();
+    for byte in 1..4 {
+        assert_eq!(frame.cell_at_byte(byte), Some(&cell(4, 2)));
+    }
+    assert_eq!(frame.cell_at_byte(4), Some(&cell(5, 1)));
 }
 
 #[test]
@@ -588,9 +608,18 @@ fn a_leading_continuation_cell_does_not_underflow_the_byte_lookup() {
 }
 
 #[test]
-fn a_frame_over_the_row_storage_budget_is_refused() {
-    let lines = vec!["x"; MAX_HISTORY_LINES + 30];
-    let frame = full_frame(MAX_COLUMNS, &lines);
+fn the_row_storage_budget_includes_spare_capacity_and_is_inclusive() {
+    use crate::projection::{cost, ROW_STORAGE_LIMIT};
+
+    let mut frame = full_frame(1, &["a", "b"]);
+    let first = cost(&frame.rows[0].row);
+    let row = Arc::make_mut(&mut frame.rows[1].row);
+    let spare = ROW_STORAGE_LIMIT - first - cost(row);
+    row.text.reserve_exact(spare);
+    assert_eq!(first + cost(row), ROW_STORAGE_LIMIT);
+    frame.validate().unwrap();
+    let row = Arc::make_mut(&mut frame.rows[1].row);
+    row.text.reserve_exact(spare + 1);
     assert!(matches!(
         frame.validate(),
         Err(crate::Error::Capacity("terminal row storage"))

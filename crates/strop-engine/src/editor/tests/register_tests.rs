@@ -29,6 +29,20 @@ fn block_paste_before_after_and_count_preserve_rectangle_shape() {
 }
 
 #[test]
+fn counted_block_after_a_wide_character_extends_an_unterminated_last_row() {
+    let original = "界z\nq";
+    let mut e = editor(original);
+    block(&mut e, "x\ny\nzz", 2);
+    e.feed_text("2p");
+    // Pad between copies and before following text, never at EOL. The
+    // second and third block rows both insert at the original EOF.
+    assert_eq!(e.buf().text(), "界x x z\nq y y\n  zzzz\n");
+    assert_eq!(e.head(), "界".len());
+    e.feed_text("u");
+    assert_eq!(e.buf().text(), original);
+}
+
+#[test]
 fn configured_tabs_and_empty_rows_keep_block_paste_columns() {
     let mut e = editor("\tabcdef\n\tghijkl\n");
     e.config.tab_size = 4;
