@@ -149,6 +149,10 @@ fn finish_confirm(editor: &mut Editor, ending: Ending) {
 /// One answer: `y` replace, `n` skip, `a` all the rest, `l` this one
 /// and stop, `q` / Esc stop. Any other key asks again.
 pub(crate) fn feed_confirm(editor: &mut Editor, key: Key) {
+    debug_assert!(
+        editor.cmdline.ex.confirm.is_some(),
+        "only an open confirmation can own input"
+    );
     let valid = editor.cmdline.ex.confirm.as_ref().is_some_and(|confirm| {
         confirm.document == editor.current() && confirm.revision == editor.buf().revision()
     });
