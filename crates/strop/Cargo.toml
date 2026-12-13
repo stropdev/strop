@@ -56,7 +56,6 @@ name = "strop-dev"
 path = "src/bin/strop-dev/main.rs"
 
 [dev-dependencies]
-strop-bridge = { path = "../strop-bridge", features = ["test-support"] }
 # Only the SSH exec journeys (tests/ssh_exec) name it; the binary reaches it
 # through strop-engine.
 strop-remote = { path = "../strop-remote" }

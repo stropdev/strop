@@ -21,7 +21,8 @@ fn keys(reads: &[&[u8]]) -> Vec<(KeyCode, Modifiers)> {
 
 #[test]
 fn kitty_matches_the_shared_window_key_table() {
-    let table: Vec<serde_json::Value> = serde_json::from_str(strop_bridge::KEY_CASES).unwrap();
+    let table: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../../strop-gui/tests/keys.json")).unwrap();
     for entry in table {
         let seq = entry["kitty"].as_str().unwrap();
         let decoded = decode(&[seq.as_bytes()]);
