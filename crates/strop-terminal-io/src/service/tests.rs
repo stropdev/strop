@@ -22,6 +22,34 @@ fn service() -> (Service, mpsc::Receiver<Request>, UnixDatagram) {
 }
 
 #[test]
+fn service_ticket_tracks_each_debt_but_not_startup_or_shutdown() {
+    let (mut service, receiver, _listening) = service();
+    let owed = service.owed();
+    assert!(!owed(), "startup has its own ticket");
+    service.budget.lifecycle.store(RUNNING, Ordering::Release);
+
+    service.input(Input::Text("x".into())).unwrap();
+    assert!(owed(), "queued input");
+    drop(receiver.try_recv().unwrap());
+    assert!(!owed());
+
+    service.set_theme(ThemeId::Paper).unwrap();
+    assert!(owed(), "unapplied theme");
+    service.budget.theme.store(0, Ordering::Release);
+    assert!(!owed());
+
+    service
+        .mailbox
+        .publish(empty_update(SessionId::new(1), Phase::Running, None));
+    assert!(owed(), "untaken update");
+    assert!(service.take_update().is_some());
+    assert!(!owed());
+
+    service.stop();
+    assert!(!owed(), "shutdown has its own ticket");
+}
+
+#[test]
 fn theme_requests_coalesce_and_wake_even_when_child_input_is_full() {
     let (service, receiver, listening) = service();
     service.budget.lifecycle.store(RUNNING, Ordering::Release);
