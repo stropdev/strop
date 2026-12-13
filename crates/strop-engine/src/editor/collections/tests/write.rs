@@ -186,6 +186,24 @@ fn an_insert_session_is_one_undo_step_in_the_source_too() {
 }
 
 #[test]
+fn an_unrelated_edit_preserves_the_collections_undo_history() {
+    let (mut e, a, _) = fixture();
+    e.feed(Key::CtrlO);
+    let view = e.current();
+    let a = source(&e, &a);
+    at(&mut e, "alpha one");
+    type_keys(&mut e, "x");
+    assert_eq!(text(&e, a), "lpha one\nalpha two\n");
+    type_keys(&mut e, ":enew<cr>iother<esc>");
+    let unrelated = e.current();
+    e.switch_to(view);
+    type_keys(&mut e, "u");
+    assert_eq!(text(&e, a), "alpha one\nalpha two\n");
+    assert_eq!(text(&e, unrelated), "other");
+    assert_view_is_its_sources(&e, view);
+}
+
+#[test]
 fn a_source_edit_made_elsewhere_restarts_the_collections_history() {
     let (mut e, a, _) = fixture();
     e.feed(Key::CtrlO);

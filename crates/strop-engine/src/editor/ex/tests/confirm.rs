@@ -58,6 +58,21 @@ fn last_replaces_this_one_and_ends() {
 }
 
 #[test]
+fn the_final_answer_decides_where_the_cursor_lands_after_growth() {
+    for (answers, column) in [("yy", 0), ("yl", 0), ("ya", 2)] {
+        let original = "a\n  end a\n";
+        let mut e = editor(original);
+        e.feed_text(":%s/a/long/c<cr>");
+        e.feed_text(answers);
+        assert_eq!(text(&e), "long\n  end long\n", "{answers}");
+        assert_eq!(e.head(), e.buf().line_start(1) + column, "{answers}");
+        assert_eq!(e.input_owner(), InputOwner::Document);
+        e.feed_text("u");
+        assert_eq!(text(&e), original, "one undo for {answers}");
+    }
+}
+
+#[test]
 fn quit_and_escape_end_keeping_what_was_replaced() {
     for stop in ["q", "<esc>"] {
         let e = asking(&format!("y{stop}"));
