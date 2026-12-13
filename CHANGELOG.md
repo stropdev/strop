@@ -14,6 +14,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 - Repeating a Visual edit with `.` no longer leaves a selection anchor that later edits can strand inside a UTF-8 character. `gv` and `gi` track lines added or removed above their positions.
 - Pasting text with bare carriage returns inserts line breaks. Frontend pastes now obey the paste size limit too.
+- Renaming a file no longer stalls subsequent language-server notifications behind `workspace/didRenameFiles`.
 - A normal save checks the original bytes as well as file metadata, so a change on disk with an unchanged modification time is not silently overwritten. Writing a collection no longer reports its own write as an external change.
 
 ### Removed
