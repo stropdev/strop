@@ -50,7 +50,7 @@ impl Projection {
                 entry.absolute_start.saturating_sub(self.origin) as usize
             });
         self.rope.remove(self.rope.byte_to_char(screen_start)..);
-        while self.rows.len() > self.history {
+        for _ in self.history..self.rows.len() {
             if let Some(entry) = self.rows.pop_back() {
                 self.storage -= cost(&entry.row);
             }
@@ -102,11 +102,14 @@ impl Projection {
     }
 
     fn trim(&mut self) -> Result<(), Error> {
-        while self.history > 0
-            && (self.history > MAX_HISTORY_LINES
-                || self.storage > ROW_STORAGE_LIMIT
-                || self.rope.len_bytes() > MAX_PROJECTION_BYTES)
-        {
+        // Only the history present on entry may be retired, never the screen.
+        for _ in 0..self.history {
+            if self.history <= MAX_HISTORY_LINES
+                && self.storage <= ROW_STORAGE_LIMIT
+                && self.rope.len_bytes() <= MAX_PROJECTION_BYTES
+            {
+                break;
+            }
             self.drop_history(1)?;
         }
         Ok(())

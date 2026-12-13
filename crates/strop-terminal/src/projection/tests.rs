@@ -252,6 +252,21 @@ fn history_over_the_storage_budget_is_trimmed() {
 }
 
 #[test]
+fn retiring_history_keeps_charging_for_the_remaining_rows() {
+    let mut projection = Projection::default();
+    let half = ROW_STORAGE_LIMIT / 2;
+    projection
+        .replace(0, [Ok(heavy(half)), Ok(heavy(half))], [])
+        .unwrap();
+    // Retiring one row frees half the budget. The extra byte on screen
+    // must force the other row out too.
+    projection.replace(1, [], [heavy(half + 1)]).unwrap();
+    assert_eq!(projection.history, 0);
+    assert_eq!(projection.origin, 4);
+    assert_eq!(text(&projection), "a\n");
+}
+
+#[test]
 fn history_over_the_rope_budget_is_trimmed() {
     let mut projection = Projection::default();
     projection

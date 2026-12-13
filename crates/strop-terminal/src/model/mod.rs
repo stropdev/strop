@@ -107,8 +107,11 @@ impl Row {
     }
     pub fn byte_at(&self, column: usize) -> usize {
         let mut column = column.min(self.cells.len());
-        while column > 0 && self.cells.get(column).is_some_and(|cell| cell.width == 0) {
-            column -= 1;
+        while self.cells.get(column).is_some_and(|cell| cell.width == 0) {
+            let Some(before) = column.checked_sub(1) else {
+                return 0;
+            };
+            column = before;
         }
         column
             .checked_sub(1)
