@@ -69,6 +69,39 @@ fn queued_versions(shared: &Shared, name: &str) -> Vec<i32> {
 }
 
 #[test]
+fn next_job_retires_superseded_snapshots_and_returns_the_live_byte_budget() {
+    let shared = queue();
+    assert_eq!(
+        admit(&shared, change("a.rs", 1, "first")),
+        Admission::Admitted
+    );
+    assert_eq!(
+        admit(&shared, change("a.rs", 2, "new")),
+        Admission::Coalesced
+    );
+    assert_eq!(
+        admit(&shared, change("b.rs", 1, "other")),
+        Admission::Admitted
+    );
+    // Dropping the last sender still drains work; closing the connection
+    // instead stops the drain even with a job left in the queue.
+    lock_state(&shared).senders = 0;
+    let mut retired = Vec::new();
+    let Some(WireJob::Change { version, text, .. }) = next_job(&shared, &mut retired) else {
+        panic!("the latest admitted change must drain")
+    };
+    assert_eq!(version.get(), 2);
+    assert_eq!(text, "new");
+    let mut state = lock_state(&shared);
+    assert!(state.retired.is_empty());
+    assert_eq!(state.retired_bytes, 0);
+    assert_eq!(state.snapshot_bytes, "other".len());
+    state.accepting = false;
+    drop(state);
+    assert!(next_job(&shared, &mut retired).is_none());
+}
+
+#[test]
 fn superseded_unsent_changes_coalesce_without_a_barrier() {
     let shared = queue();
     assert_eq!(

@@ -64,23 +64,14 @@ fn observer() -> (CompletionSink, Receiver<CompletionTransportEvent>) {
     )
 }
 
-async fn next(rx: &Receiver<CompletionTransportEvent>) -> CompletionTransportEvent {
-    loop {
-        match rx.try_recv() {
-            Ok(event) => return event,
-            Err(TryRecvError::Disconnected) => panic!("completion observer disconnected"),
-            Err(TryRecvError::Empty) => tokio::task::yield_now().await,
-        }
-    }
-}
 async fn reply(rx: &Receiver<CompletionTransportEvent>) -> CompletionReply {
-    let CompletionTransportEvent::Reply(reply) = next(rx).await else {
+    let CompletionTransportEvent::Reply(reply) = event(rx).await else {
         panic!("terminal completion reply expected")
     };
     reply
 }
 async fn capacity(rx: &Receiver<CompletionTransportEvent>, client: &Client) {
-    let CompletionTransportEvent::Capacity { server } = next(rx).await else {
+    let CompletionTransportEvent::Capacity { server } = event(rx).await else {
         panic!("physical request retirement expected")
     };
     assert_eq!(server, client.id());
@@ -265,6 +256,9 @@ fn deadline_settles_logical_ownership_without_freeing_an_unanswered_request() {
         // Cross the deadline and the timer wheel's millisecond rounding;
         // virtual time must not depend on the real sub-millisecond start tick.
         tokio::time::advance(std::time::Duration::from_secs(3)).await;
+        // A polling observer keeps the executor busy, so a paused clock
+        // would never reach the guard if expiry failed to deliver a reply.
+        tokio::time::resume();
         let terminal = reply(&rx).await;
         assert!(
             matches!(terminal.outcome, Outcome::Failed { failure, .. } if failure.kind == FailureKind::Unavailable)
@@ -339,7 +333,7 @@ fn connection_close_settles_sent_owners_and_refuses_resurrection() {
             if failure.kind == FailureKind::Disconnected)
         );
         assert!(
-            matches!(next(&rx).await, CompletionTransportEvent::Closed { server } if server == client.id())
+            matches!(event(&rx).await, CompletionTransportEvent::Closed { server } if server == client.id())
         );
         assert_eq!(client.completion_usage(), Default::default());
         assert_eq!(

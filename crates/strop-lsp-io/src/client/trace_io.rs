@@ -109,6 +109,7 @@ impl Decoder {
         while !bytes.is_empty() {
             if self.omitted_bytes > 0 {
                 let skipped = self.omitted_bytes.min(bytes.len());
+                debug_assert!(skipped > 0, "skipping a payload must consume input");
                 self.omitted_bytes -= skipped;
                 bytes = &bytes[skipped..];
                 continue;

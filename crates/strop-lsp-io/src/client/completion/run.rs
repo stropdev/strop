@@ -322,11 +322,7 @@ async fn exchange<R: lt::request::Request<Result = Value>>(
 fn error_message(error: impl std::fmt::Display) -> String {
     let mut message = format!("completion failed: {error}");
     if message.len() > 4096 {
-        let mut end = 4096;
-        while !message.is_char_boundary(end) {
-            end -= 1;
-        }
-        message.truncate(end);
+        message.truncate(message.floor_char_boundary(4096));
         message.push_str(" … (message truncated)");
     }
     message

@@ -1,5 +1,7 @@
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::time::Duration;
 use strop_core::id::{Arena, BufferRevision, DocumentKind};
 
 struct FlushGate(Arc<AtomicBool>);
@@ -26,6 +28,21 @@ impl AsyncWrite for FlushGate {
 fn frame(body: &str) -> Vec<u8> {
     format!("Content-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
 }
+
+// A lost acknowledgement must fail the assertion, not block the test
+// runner inside the worker's condition variable.
+fn wait_on_worker(
+    outbound: &Arc<Outbound>,
+    ticket: u64,
+    retire: impl FnMut() + Send + 'static,
+) -> mpsc::Receiver<bool> {
+    let (tx, rx) = mpsc::channel();
+    let waiting = outbound.clone();
+    std::thread::spawn(move || tx.send(waiting.wait(ticket, retire)).unwrap());
+    rx
+}
+
+const GUARD: Duration = Duration::from_secs(5);
 
 #[test]
 fn another_frame_and_unflushed_bytes_cannot_release_notification_ownership() {
@@ -69,19 +86,25 @@ fn another_frame_and_unflushed_bytes_cannot_release_notification_ownership() {
         Pin::new(&mut writer).poll_flush(&mut context),
         Poll::Ready(Ok(()))
     ));
-    assert!(outbound.wait(ticket, || {}));
+    assert!(wait_on_worker(&outbound, ticket, || {})
+        .recv_timeout(GUARD)
+        .unwrap());
     assert_eq!(outbound.begin_notification(Method::Close), Ok(ticket + 1));
 }
 
 #[test]
 fn closing_or_aborting_never_attests_an_unwritten_notification() {
-    let outbound = Outbound::default();
+    let outbound = Arc::new(Outbound::default());
     let first = outbound.begin_notification(Method::Open).unwrap();
     outbound.abort(first);
-    assert!(!outbound.wait(first, || {}));
+    assert!(!wait_on_worker(&outbound, first, || {})
+        .recv_timeout(GUARD)
+        .unwrap());
     let second = outbound.begin_notification(Method::Change).unwrap();
     outbound.close();
-    assert!(!outbound.wait(second, || {}));
+    assert!(!wait_on_worker(&outbound, second, || {})
+        .recv_timeout(GUARD)
+        .unwrap());
     assert_eq!(
         outbound.begin_notification(Method::Close),
         Err(WriteRefusal::Closed)
@@ -156,18 +179,13 @@ fn encoded_request_counter_exhaustion_cannot_wrap_into_an_old_owner() {
 fn retirement_wakes_while_the_native_writer_is_still_blocked() {
     let outbound = Arc::new(Outbound::default());
     let ticket = outbound.begin_notification(Method::Change).unwrap();
-    let (retired_tx, retired_rx) = std::sync::mpsc::channel();
-    let waiting = outbound.clone();
-    let worker = std::thread::spawn(move || {
-        waiting.wait(ticket, || {
-            retired_tx.send(()).unwrap();
-        })
-    });
+    let (retired_tx, retired_rx) = mpsc::channel();
+    let worker = wait_on_worker(&outbound, ticket, move || retired_tx.send(()).unwrap());
     outbound.wake_retirement();
-    let retired = retired_rx.recv_timeout(std::time::Duration::from_secs(5));
+    let retired = retired_rx.recv_timeout(GUARD);
     outbound.close();
     assert!(
-        !worker.join().unwrap(),
+        !worker.recv_timeout(GUARD).unwrap(),
         "retirement is not a frame-write acknowledgment"
     );
     retired.expect("retirement must not wait for the blocked language server");

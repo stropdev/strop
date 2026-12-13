@@ -349,6 +349,15 @@ fn will_rename_files_round_trips_pairs_and_null_still_completes() {
             notification["params"]["files"][0]["newUri"],
             "file:///workspace/b.rs"
         );
+        // Seeing the rename on the wire isn't enough: its flush must also
+        // release the ordered worker to deliver the next notification.
+        client.did_close(document, path);
+        let close = wire.next().await;
+        assert_eq!(close["method"], "textDocument/didClose");
+        assert_eq!(
+            close["params"]["textDocument"]["uri"],
+            "file:///workspace/a.rs"
+        );
         wire.stop().await;
     });
 }
