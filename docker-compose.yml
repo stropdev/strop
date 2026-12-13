@@ -96,17 +96,30 @@ services:
     volumes:
       - ${STROP_DIST:-./dist}:/dist
 
-  # Interim mutation lane (#527, RFC 2026-12-09 V2): cargo-mutants 27.1.0 from
-  # tauten's own dev image, built from the tagged tauten source so strop pins
-  # no image of its own. Replaced by `cargo tauten mutants` (tauten-dev/tauten#126,
+  # Build the exact Tauten tool image, then add strop's native build and test
+  # dependencies. Terminal crates use the same checked Zig archive as CI.
+  mutants-tools:
+    build:
+      context: https://github.com/tauten-dev/tauten.git#v0.9.1:docker
+    image: strop-mutants-tools:tauten-0.9.1
+
+  # Interim mutation lane (#527, RFC 2026-12-09 V2): cargo-mutants 27.1.0.
+  # Replaced by `cargo tauten mutants` (tauten-dev/tauten#126,
   # strop#522): the runner and tauten-mutants.json are in that command's shape.
   # The checkout is mounted read-only; cargo-mutants works in copies, one
   # target directory per job. Extra arguments reach the runner:
   #   docker compose run --build --rm mutants -p strop-kernel --shard 1/4
   mutants:
     build:
-      context: https://github.com/tauten-dev/tauten.git#v0.9.1:docker
-    image: strop-mutants-tools:tauten-0.9.1
+      context: .
+      additional_contexts:
+        tools: service:mutants-tools
+      dockerfile_inline: |
+        FROM tools
+        RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils ripgrep pkg-config && rm -rf /var/lib/apt/lists/*
+        COPY .github/scripts/install-zig.sh /tmp/install-zig.sh
+        RUN sh /tmp/install-zig.sh /opt/strop-zig && rm /tmp/install-zig.sh
+        ENV ZIG=/opt/strop-zig/zig
     init: true
     cpus: ${MUTANTS_CPUS:-4}
     mem_limit: ${MUTANTS_MEMORY:-12g}
