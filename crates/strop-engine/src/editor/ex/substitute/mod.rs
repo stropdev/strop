@@ -240,16 +240,15 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
 /// new text says where one is, in either direction).
 fn preview_lines(buf: &Buffer, edits: &[Replacement]) -> Vec<PreviewLine> {
     let mut lines: Vec<PreviewLine> = Vec::new();
-    let mut at = 0;
-    while at < edits.len() {
-        let line = buf.line_of(edits[at].range.start.get());
+    let mut edits = edits.iter().peekable();
+    while let Some(mut edit) = edits.next() {
+        let line = buf.line_of(edit.range.start.get());
         let start = buf.line_start(line);
         let end = buf.line_end(line);
         let mut text = String::new();
         let mut added = Vec::new();
         let mut copied = start;
-        while at < edits.len() && buf.line_of(edits[at].range.start.get()) == line {
-            let edit = &edits[at];
+        loop {
             let from = edit.range.start.get().max(copied);
             text.push_str(&buf.text().byte_slice(copied..from.min(end)).to_string());
             let first = text.len();
@@ -259,7 +258,11 @@ fn preview_lines(buf: &Buffer, edits: &[Replacement]) -> Vec<PreviewLine> {
             }
             added.push((first, text.len()));
             copied = edit.range.end.get().max(copied);
-            at += 1;
+            let Some(next) = edits.next_if(|next| buf.line_of(next.range.start.get()) == line)
+            else {
+                break;
+            };
+            edit = next;
         }
         if copied < end {
             text.push_str(&buf.text().byte_slice(copied..end).to_string());
