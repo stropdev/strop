@@ -123,6 +123,15 @@ services:
     init: true
     cpus: ${MUTANTS_CPUS:-4}
     mem_limit: ${MUTANTS_MEMORY:-12g}
+    # Mutants deliberately abort at the address-space cap. Dumping those
+    # processes can fill the scratch filesystem and hide viable mutants
+    # behind compiler failures. Keep assertions, not symbols or core files.
+    ulimits:
+      core: 0
+    environment:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      PYTHONUNBUFFERED: '1'
     working_dir: /work/strop
     entrypoint:
       - python3
