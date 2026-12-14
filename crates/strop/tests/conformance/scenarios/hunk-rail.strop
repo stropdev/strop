@@ -4,7 +4,9 @@
 #! open file
 #! expect "+old value"
 resize 100 30
+# Live drivers need to see the discovered repository before asking for status.
 settle
+frame
 keys <space>gg
 settle
 frame
