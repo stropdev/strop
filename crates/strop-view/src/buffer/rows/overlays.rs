@@ -120,6 +120,7 @@ mod value_tests {
                     frame,
                     Rect::new(0, 0, 20, 3),
                     &view,
+                    Some(tokens().source_position()),
                 );
             })
             .unwrap();

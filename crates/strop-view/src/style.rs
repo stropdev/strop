@@ -127,6 +127,14 @@ impl Tokens {
         }
     }
 
+    /// The current number and its position at the foot of the screen.
+    pub(crate) fn source_position(&self) -> Style {
+        Style::default()
+            .fg(self.on_accent)
+            .bg(self.accent)
+            .add_modifier(Modifier::BOLD)
+    }
+
     /// Diagnostic severity → ink; one source for the gutter sign, the
     /// EOL note, the statusline counts and the diagnostics picker.
     pub(crate) fn severity(

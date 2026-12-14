@@ -167,7 +167,7 @@ mod tests {
         let area = ratatui::layout::Rect::new(0, 0, 40, 1);
         let mut buffer = ratatui::buffer::Buffer::empty(area);
         let mut row = RowPainter::new(&mut buffer, area, 0);
-        row.gutter(&cells);
+        row.gutter(&cells, None);
         row.at()
     }
 

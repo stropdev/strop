@@ -5,7 +5,7 @@ use strop_core::layout::printable_text;
 
 use strop_paint::{Chip, ChipTone, ServiceBadge, ServicePhase, StatusLine};
 
-use super::super::{Editor, LspPhase, Mode, Surface};
+use super::super::{DocumentSource, Editor, LspPhase, Mode, Surface};
 
 /// The status row of `editor`; `None` when there is no pane or the command
 /// line has the row.
@@ -112,6 +112,11 @@ pub fn status_line(editor: &Editor) -> Option<StatusLine> {
         services: service_badge(editor),
         errors,
         warnings,
+        source_position: editor.picker().is_none()
+            && matches!(
+                editor.cur().source,
+                DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
+            ),
         line,
         col,
         lines: if terminal_input { line } else { content },

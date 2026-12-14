@@ -178,7 +178,7 @@ impl<'b> RowPainter<'b> {
     }
 
     /// A gutter's cells at the next cell.
-    pub(crate) fn gutter(&mut self, cells: &Cells) {
+    pub(crate) fn gutter(&mut self, cells: &Cells, position: Option<Style>) {
         match cells {
             Cells::Blank(width) => self.blanks(self.at, *width, Style::default()),
             Cells::List(mark) => {
@@ -192,13 +192,22 @@ impl<'b> RowPainter<'b> {
                 ink,
             } => {
                 self.text(mark.symbol, mark.style);
+                // The position chip covers the digit field and the first
+                // blank of the gap. The sign and remaining gap keep the band.
+                let band = self.band;
+                if position.is_some() {
+                    self.band = None;
+                }
+                let number_ink = position.unwrap_or(*ink);
                 let mut decimal = [0u8; 20];
                 let shown = number.map_or(0, |number| decimals(number, &mut decimal));
-                self.blanks(self.at, digits.saturating_sub(shown), *ink);
+                self.blanks(self.at, digits.saturating_sub(shown), number_ink);
                 for digit in &decimal[decimal.len() - shown..] {
-                    self.put(self.at, 1, DIGITS[usize::from(*digit)], *ink);
+                    self.put(self.at, 1, DIGITS[usize::from(*digit)], number_ink);
                 }
-                self.blanks(self.at, NUMBER_GAP, *ink);
+                self.blanks(self.at, 1, number_ink);
+                self.band = band;
+                self.blanks(self.at, NUMBER_GAP - 1, *ink);
             }
             Cells::Spans(spans) => self.spans(spans),
         }

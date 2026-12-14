@@ -193,6 +193,8 @@ pub struct StatusLine {
     pub services: Option<ServiceBadge>,
     pub errors: usize,
     pub warnings: usize,
+    /// The position belongs to the active source buffer, not a picker or virtual surface.
+    pub source_position: bool,
     pub line: usize,
     pub col: usize,
     /// The last line's number: the line field's width.
