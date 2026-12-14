@@ -294,6 +294,10 @@ fn replace_rows_keep_the_signs_even_when_the_number_cannot_fit() {
             true,
             4,
         );
+        if width >= 6 {
+            assert!(line_text(&lines[0]).starts_with("╭- foo"));
+            assert!(line_text(&lines[1]).starts_with("╰+ 本"));
+        }
         for (line, corner, sign) in [(&lines[0], '╭', '-'), (&lines[1], '╰', '+')] {
             let text = line_text(line);
             assert_eq!(line.width(), usize::from(width));

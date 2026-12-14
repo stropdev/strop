@@ -12,7 +12,6 @@ use super::super::EditSide;
 use super::{emphasis, finish, generic_row, plain, split_chars};
 use crate::block::heading;
 use crate::card::row_marker;
-use crate::clip;
 use crate::file_name;
 use crate::style::Tokens;
 
@@ -89,14 +88,19 @@ pub(super) fn search_rows(
     };
     // The same checked byte span drives source evidence and the optional delta.
     let (s, e) = strop_picker::replace_span(line_text, *col, *match_len);
-    let numbers = format!(" {line:>4}  ");
-    let numbers_w = clip::width(&numbers);
-    let code_budget = usize::from(width).saturating_sub(numbers_w.saturating_add(3));
+    let mut numbers = format!(" {line:>4}  ");
     // The hit's own replacement (captures expand per hit); a hit the term
     // no longer matches shows no delta, as the review will refuse it.
     let delta = replacer
         .filter(|_| !excluded)
         .and_then(|replacer| replacer.text(&line_text[s..e]));
+    // Keep the marker, sign and at least one wide glyph ahead of the
+    // line number. Return every freed cell to both text windows.
+    if delta.is_some() && usize::from(width) < numbers.len().saturating_add(5) {
+        numbers.clear();
+    }
+    let numbers_w = numbers.len();
+    let code_budget = usize::from(width).saturating_sub(numbers_w.saturating_add(3));
     let old_window = match_window(line_text, s, e, code_budget, tab);
     if let Some(delta) = delta {
         let new_window = replacement_window(line_text, s, e, &delta, code_budget, tab);
@@ -144,9 +148,6 @@ fn edit_row(
         EditSide::New => ("╰", "+ ", t.diff_add),
     };
     let band = if active { t.raised } else { t.surface };
-    // If even the gutter doesn't fit, yield the number before either
-    // sign, and keep the joining corners whenever two cells remain.
-    let compact = usize::from(width) < numbers.len().saturating_add(3);
     let context = Style::default().fg(t.secondary);
     let (prefix, rest) = split_chars(&window, start);
     let (edit, suffix) = split_chars(rest, end.saturating_sub(start));
@@ -158,7 +159,7 @@ fn edit_row(
         } else {
             row_marker(false, t)
         },
-        plain(if compact { String::new() } else { numbers }, context),
+        plain(numbers, context),
         plain(
             if width < 3 { sign.trim_end() } else { sign },
             Style::default()
