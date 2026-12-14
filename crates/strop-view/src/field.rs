@@ -22,6 +22,30 @@ pub(super) struct FieldInk<'a> {
     pub highlights: &'a [HighlightSpan],
 }
 
+/// Keep a cell free for the input, even when the label needs an ellipsis.
+fn label_spans(label: &str, budget: usize, style: Style) -> (Vec<Span<'static>>, usize) {
+    let mut spans = Vec::new();
+    if label.is_empty() {
+        return (spans, 0);
+    }
+    let text = format!("{label} ");
+    let label = super::clip::clip_end(&text, budget);
+    let mut prefix = 0;
+    for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
+        let Some(visible) = clip(glyph, DisplayColumn::new(0), budget) else {
+            continue;
+        };
+        let text = if visible.complete {
+            printable_grapheme(&grapheme).to_string()
+        } else {
+            " ".repeat(visible.width)
+        };
+        spans.push(Span::styled(text, style));
+        prefix = visible.x.saturating_add(visible.width);
+    }
+    (spans, prefix)
+}
+
 pub(super) fn project(
     t: &Tokens,
     label: &str,
@@ -38,31 +62,11 @@ pub(super) fn project(
             marked: None,
         };
     }
-    let label = if label.is_empty() {
-        String::new()
-    } else {
-        format!("{label} ")
-    };
-    let label_budget = usize::from(width.saturating_sub(1));
-    // A narrow field ellipsizes the label instead of letting it vanish
-    // into clipped blanks (0068 B3).
-    let label = super::clip::clip_end(&label, label_budget);
-    let mut spans = Vec::new();
-    let mut prefix = 0usize;
-    for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
-        let Some(visible) = clip(glyph, DisplayColumn::new(0), label_budget) else {
-            continue;
-        };
-        spans.push(Span::styled(
-            if visible.complete {
-                printable_grapheme(&grapheme).to_string()
-            } else {
-                " ".repeat(visible.width)
-            },
-            Style::default().fg(if active { t.accent } else { t.muted }),
-        ));
-        prefix = visible.x.saturating_add(visible.width);
-    }
+    let (mut spans, prefix) = label_spans(
+        label,
+        usize::from(width.saturating_sub(1)),
+        Style::default().fg(if active { t.accent } else { t.muted }),
+    );
     let available = usize::from(width).saturating_sub(prefix);
     let layout = LineLayout::build(value, 4);
     let caret_cell = layout.cell_at_byte(caret.min(value.len())).get();
