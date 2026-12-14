@@ -275,7 +275,6 @@
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/observation.rs", "function": "stat", "mutation": "replace match guard error.kind() == std::io::ErrorKind::NotFound with true in stat", "count": 1, "kind": "debt"},
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/observation.rs", "function": "time", "mutation": "replace < with <= in time", "count": 1, "kind": "debt"},
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/read.rs", "function": "", "mutation": "replace << with >>", "count": 1, "kind": "debt"},
- {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/read.rs", "function": "<impl std::io::Read for Guarded<'_, R>>::read", "mutation": "replace <impl std::io::Read for Guarded<'_, R>>::read -> std::io::Result<usize> with Ok(1)", "count": 1, "kind": "timeout"},
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/read.rs", "function": "cancelled", "mutation": "replace cancelled -> Result<(), FsFailure> with Ok(())", "count": 1, "kind": "debt"},
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/read.rs", "function": "read_with", "mutation": "replace == with != in read_with", "count": 1, "kind": "debt"},
  {"crate": "strop-fs-io", "file": "crates/strop-fs-io/src/read.rs", "function": "read_with", "mutation": "replace match guard error.kind == FsFailureKind::Conflict with false in read_with", "count": 1, "kind": "debt"},
