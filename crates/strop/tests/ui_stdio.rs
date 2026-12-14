@@ -303,6 +303,22 @@ fn a_peer_that_agreed_no_capability_gets_no_facts() {
 }
 
 #[test]
+fn shorter_rows_erase_the_old_tail_even_after_a_resize() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "prefix discarded\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.send(Client::Resize { cols: 91, rows: 27 });
+    peer.until(|rows| rows.len() == 27 && contains(rows, "prefix discarded"));
+    peer.chars("wD");
+    peer.until(|rows| contains(rows, "prefix") && !contains(rows, "discarded"));
+    peer.chars(":q!");
+    peer.key(KeyCode::Enter);
+    while !matches!(peer.recv(), Server::Bye(_)) {}
+    assert!(peer.child.wait().unwrap().success());
+}
+
+#[test]
 fn oversized_yank_refuses_only_the_copy_and_preserves_the_whole_register() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("yank");

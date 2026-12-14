@@ -12,8 +12,7 @@
 //! The binary is `STROP_BENCH_BINARY`, else `strop` beside `strop-dev`.
 //! `release-local.sh package` points it at the extracted tarball, so the
 //! numbers are the shipped program's. A failure is worded as an overrun
-//! ("is over its ... budget") so the package reports it and goes on: the
-//! fixes (#435, #436) have not landed, and 0.81.0 fails (a) and (b).
+//! ("is over its ... budget") so the package reports it and goes on.
 
 use std::io::{self, BufReader};
 use std::path::PathBuf;
@@ -22,7 +21,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use strop_bridge::{codec, input::Input, Client, Hello, Server};
+use strop_bridge::{codec, input::Input, Client, Frame, Hello, Run, Server};
 
 use super::{Fixture, Op};
 
@@ -115,10 +114,9 @@ impl Peer {
             .map_err(|e| e.to_string())
     }
 
-    fn frame(&mut self, wait: Duration) -> Result<(u16, u16), String> {
+    fn frame(&mut self, wait: Duration) -> Result<Frame, String> {
         loop {
             if let Server::Frame(frame) = self.recv(wait)? {
-                let size = frame.size;
                 if std::env::var_os("FELT_DEBUG").is_some() {
                     eprintln!("{:?}", frame.rows.iter().take(3).collect::<Vec<_>>());
                 }
@@ -126,7 +124,7 @@ impl Peer {
                     codec::encode(&Server::Frame(frame.clone())).map_or(0, |bytes| bytes.len());
                 self.send(&Client::FrameAck { seq: frame.seq })
                     .map_err(|e| e.to_string())?;
-                return Ok(size);
+                return Ok(frame);
             }
         }
     }
@@ -172,6 +170,13 @@ fn marked_text(lines: usize, cells: usize, marks: usize) -> String {
     text
 }
 
+// A capped frame carries a prefix of each grapheme (#436). Its wire size
+// is not a lower bound on the amount of text that reached the screen.
+fn has_marked_text(rows: &[(u16, Vec<Run>)]) -> bool {
+    rows.iter()
+        .any(|(_, runs)| runs.iter().any(|run| run.1.starts_with("a\u{0301}")))
+}
+
 fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
     let what = format!("bridge {cols}x{rows} marks={marks}");
     let fixture = Fixture::new("felt_bridge")?;
@@ -185,11 +190,10 @@ fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
     peer.send(&Client::Resize { cols, rows })?;
     // The file arrives after the first frames: wait for a screen that
     // carries the marks, or the scenario measures a blank one.
-    let screen = usize::from(cols) * usize::from(rows);
     let deadline = Instant::now() + FRAME_WAIT;
     loop {
-        let size = peer.frame(FRAME_WAIT).map_err(fail)?;
-        if size == (cols, rows) && peer.last_bytes >= screen * (1 + 2 * marks) / 4 {
+        let frame = peer.frame(FRAME_WAIT).map_err(fail)?;
+        if frame.size == (cols, rows) && has_marked_text(&frame.rows) {
             break;
         }
         if Instant::now() > deadline {
@@ -204,12 +208,15 @@ fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
     let mut bytes = 0;
     // Every resize paints the whole screen: the first one is the cold one.
     for n in 0..RESIZES {
-        let (cols, rows) = (cols - u16::from(n % 2 == 1), rows);
+        let (cols, rows) = (cols - u16::from(n % 2 == 0), rows);
         let started = Instant::now();
         peer.send(&Client::Resize { cols, rows })?;
         loop {
-            let size = peer.frame(FRAME_WAIT).map_err(fail)?;
-            if size == (cols, rows) {
+            let frame = peer.frame(FRAME_WAIT).map_err(fail)?;
+            if frame.size == (cols, rows) {
+                if !has_marked_text(&frame.rows) {
+                    return Err(over(&what, "frame delivery", "missing marked text".into()));
+                }
                 break;
             }
         }
@@ -233,6 +240,16 @@ fn bridge_at(cols: u16, rows: u16, marks: usize) -> io::Result<()> {
         ));
     }
     Ok(())
+}
+
+#[test]
+fn a_capped_grapheme_identifies_the_fixture_but_a_blank_or_plain_grid_does_not() {
+    let run = |symbol: &str| Run(1, symbol.into(), 0, 0, 0, 0, false);
+    assert!(!has_marked_text(&[(0, vec![run(" "), run("a")])]));
+    assert!(has_marked_text(&[
+        (0, vec![run(" ")]),
+        (1, vec![run(" "), run("a\u{0301}\u{0301}")]),
+    ]));
 }
 
 /// Both sizes always run; the first failure is the one reported.

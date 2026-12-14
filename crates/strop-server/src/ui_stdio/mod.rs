@@ -67,9 +67,6 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 full = true;
             }
             if let Some(due) = session.frame_due(Instant::now()) {
-                if full {
-                    terminal.clear()?;
-                }
                 frames.offer(paint(&mut session, &mut terminal, &host, &agreed)?, full);
                 session.painted(due, Instant::now());
             }
@@ -134,7 +131,13 @@ fn paint(
     host: &frontend::HostOutputs,
     agreed: &strop_bridge::Agreed,
 ) -> io::Result<Grid> {
-    let (drawn, cursor) = frame_capture::paint(terminal, |frame| session.draw(frame, true))?;
+    // Only Frames knows which grid the client acknowledged. Paint onto a
+    // fresh buffer, but don't diff against the last paint and flush to an
+    // unread TestBackend as Terminal::draw would do for a terminal.
+    terminal.autoresize()?;
+    terminal.current_buffer_mut().reset();
+    let cursor = session.draw(&mut terminal.get_frame(), true)?;
+    let grid = terminal.current_buffer_mut();
     let editor = session.editor();
     editor.tape().healthy()?;
     let frame_facts = session.frame_facts();
@@ -156,11 +159,11 @@ fn paint(
         blinking: style.blinking,
     };
     let text_input = frame_facts.text_input;
-    let mut rows = frame_capture::frame_observation(drawn.buffer, drawn.area);
+    let mut rows = frame_capture::frame_observation(grid, grid.area);
     frame_capture::extend_covered_cells(&mut rows);
     let facts = facts(editor, host).only(agreed);
     Ok(Grid {
-        size: (drawn.area.width, drawn.area.height),
+        size: (grid.area.width, grid.area.height),
         rows,
         cursor,
         focus,
