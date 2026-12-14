@@ -4,14 +4,19 @@
 use crate::context::ExecutionContext;
 use crate::observation::{metadata, open_read};
 use crate::{failure, io_failure};
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use strop_core::worker::CancelToken;
+use std::sync::mpsc;
+use strop_core::shutdown::send_or_shutdown;
+use strop_core::worker::{CancelToken, FailureKind, Outcome};
 use strop_fs::{Limits, Read, Scope};
 use strop_workspace::operation::{FsFailure, FsFailureKind};
 use strop_workspace::{EntryKind, ResourceLocation};
 
 /// Bytes read from the file per system call while a rope is built.
 const READ_BUFFER: usize = 1 << 20;
+/// Below a few reads there is too little work to overlap with starting a worker.
+const PARALLEL_DIGEST_BYTES: u64 = 4 << 20;
 
 /// Stops at the owner's cancellation and at the size limit, wherever the
 /// file's growth put it.
@@ -117,23 +122,7 @@ fn read_with(
         return Err(too_large(limits.max_bytes));
     }
     opened();
-    let mut guarded = Guarded {
-        inner: std::io::BufReader::with_capacity(READ_BUFFER, &file),
-        token,
-        remaining: limits.max_bytes,
-        over: false,
-    };
-    let rope = ropey::Rope::from_reader(&mut guarded).map_err(|error| {
-        if token.is_cancelled() {
-            failure(FsFailureKind::Cancelled, "cancelled")
-        } else if guarded.over {
-            too_large(limits.max_bytes)
-        } else if error.kind() == std::io::ErrorKind::InvalidData {
-            failure(FsFailureKind::Unsupported, error.to_string())
-        } else {
-            io_failure(error)
-        }
-    })?;
+    let (rope, digest) = read_and_digest(&file, before.size, limits.max_bytes, token)?;
     cancelled(token)?;
     let after = metadata(&file.metadata().map_err(io_failure)?);
     // What a writer changes: the object, its size and its modification time.
@@ -148,26 +137,135 @@ fn read_with(
         ));
     }
     Ok(Some(Read {
-        observation: with_digest_of(before, &rope),
+        observation: strop_workspace::Observation {
+            digest: Some(digest),
+            ..before
+        },
         rope,
         canonical,
     }))
 }
 
-/// The observation with the digest of exactly the bytes read, so a later save can
-/// tell whether the file is still what the buffer is based on.
-fn with_digest_of(
-    observation: strop_workspace::Observation,
+fn digest_inline(size: Option<u64>) -> bool {
+    size.is_none_or(|size| size < PARALLEL_DIGEST_BYTES)
+}
+
+/// Build the rope and the save baseline from one descriptor stream. For a large
+/// document overlap SHA-256 with rope construction instead of walking the entire
+/// rope again. The scope joins the hasher even if decoding or the read fails.
+fn read_and_digest(
+    file: &std::fs::File,
+    size: Option<u64>,
+    max_bytes: u64,
+    token: &CancelToken,
+) -> Result<(ropey::Rope, [u8; 32]), FsFailure> {
+    if digest_inline(size) {
+        let rope = read_rope(file, max_bytes, token)?;
+        let digest = digest_rope(&rope, token)?;
+        return Ok((rope, digest));
+    }
+    std::thread::scope(|scope| {
+        let (send, chunks) = mpsc::sync_channel::<Box<[u8]>>(1);
+        let (finish, done) = mpsc::sync_channel(1);
+        let _handle = strop_core_io::worker::spawn_scoped(
+            scope,
+            "file-digest",
+            move |outcome| {
+                send_or_shutdown(&finish, outcome);
+            },
+            move |_| {
+                let mut hash = Sha256::new();
+                for chunk in chunks {
+                    if token.is_cancelled() {
+                        return Outcome::Cancelled(strop_core::worker::CancelReason::OwnerClosed);
+                    }
+                    hash.update(chunk);
+                }
+                Outcome::Success(hash.finalize().into())
+            },
+        );
+        let reader = DigestReader {
+            file,
+            send: Some(send),
+        };
+        let rope = read_rope(reader, max_bytes, token)?;
+        let outcome = done
+            .recv()
+            .map_err(|error| failure(FsFailureKind::Io, error.to_string()))?;
+        let digest = finish_digest(outcome, &rope, token)?;
+        Ok((rope, digest))
+    })
+}
+
+fn finish_digest(
+    outcome: Outcome<[u8; 32]>,
     rope: &ropey::Rope,
-) -> strop_workspace::Observation {
-    let mut digest = <sha2::Sha256 as sha2::Digest>::new();
+    token: &CancelToken,
+) -> Result<[u8; 32], FsFailure> {
+    match outcome {
+        Outcome::Success(digest) => Ok(digest),
+        // A worker is an optimisation, not a condition for opening a file.
+        Outcome::Failed { failure, .. } if failure.kind == FailureKind::ThreadStart => {
+            digest_rope(rope, token)
+        }
+        Outcome::Failed { failure: error, .. } => Err(failure(FsFailureKind::Io, error.message)),
+        Outcome::Cancelled(_) => Err(failure(FsFailureKind::Cancelled, "cancelled")),
+    }
+}
+
+/// Tee whole refills below the BufReader, not Ropey's much smaller reads.
+struct DigestReader<'a> {
+    file: &'a std::fs::File,
+    send: Option<mpsc::SyncSender<Box<[u8]>>>,
+}
+
+impl std::io::Read for DigestReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let count = self.file.read(buf)?;
+        if let Some(send) = &self.send {
+            let bytes = buf.get(..count).ok_or_else(|| {
+                std::io::Error::other("file read reported more bytes than requested")
+            })?;
+            if !bytes.is_empty() && send.send(bytes.into()).is_err() {
+                // The worker's terminal outcome reports why it stopped.
+                self.send = None;
+            }
+        }
+        Ok(count)
+    }
+}
+
+fn digest_rope(rope: &ropey::Rope, token: &CancelToken) -> Result<[u8; 32], FsFailure> {
+    let mut hash = Sha256::new();
     for chunk in rope.chunks() {
-        sha2::Digest::update(&mut digest, chunk.as_bytes());
+        cancelled(token)?;
+        hash.update(chunk.as_bytes());
     }
-    strop_workspace::Observation {
-        digest: Some(sha2::Digest::finalize(digest).into()),
-        ..observation
-    }
+    Ok(hash.finalize().into())
+}
+
+fn read_rope(
+    reader: impl std::io::Read,
+    max_bytes: u64,
+    token: &CancelToken,
+) -> Result<ropey::Rope, FsFailure> {
+    let mut guarded = Guarded {
+        inner: std::io::BufReader::with_capacity(READ_BUFFER, reader),
+        token,
+        remaining: max_bytes,
+        over: false,
+    };
+    ropey::Rope::from_reader(&mut guarded).map_err(|error| {
+        if token.is_cancelled() {
+            failure(FsFailureKind::Cancelled, "cancelled")
+        } else if guarded.over {
+            too_large(max_bytes)
+        } else if error.kind() == std::io::ErrorKind::InvalidData {
+            failure(FsFailureKind::Unsupported, error.to_string())
+        } else {
+            io_failure(error)
+        }
+    })
 }
 
 /// The path with its links resolved; `None` when nothing is there. A link
@@ -206,9 +304,10 @@ fn cancelled(token: &CancelToken) -> Result<(), FsFailure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sha2::Digest as _;
-    use std::io::Write;
+    use std::io::{Read as _, Seek, Write};
     use strop_workspace::Observation;
+
+    const MIB: usize = 1 << 20;
 
     fn local(path: &Path) -> ResourceLocation {
         ResourceLocation::local(path.to_path_buf())
@@ -242,6 +341,114 @@ mod tests {
             },
             "the observation carries the digest of the bytes read"
         );
+    }
+
+    #[test]
+    fn only_files_of_at_least_four_mib_use_a_digest_worker() {
+        let threshold = 4 * MIB as u64;
+        assert!(digest_inline(None));
+        assert!(digest_inline(Some(threshold - 1)));
+        assert!(!digest_inline(Some(threshold)));
+        assert!(!digest_inline(Some(threshold + 1)));
+    }
+
+    #[test]
+    fn only_a_worker_that_cannot_start_falls_back_to_hashing_the_rope() {
+        let (token, _handle) = CancelToken::standalone();
+        let rope = ropey::Rope::from_str("original\n");
+        let finish = |outcome| finish_digest(outcome, &rope, &token);
+        let expected: [u8; 32] = Sha256::digest(b"original\n").into();
+        assert_eq!(
+            finish(Outcome::failed(FailureKind::ThreadStart, "no thread")).unwrap(),
+            expected
+        );
+        let error = finish(Outcome::failed(FailureKind::Panic, "worker panicked")).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Io);
+        assert_eq!(error.detail, "worker panicked");
+        assert_eq!(
+            finish(Outcome::Cancelled(
+                strop_core::worker::CancelReason::OwnerClosed
+            ))
+            .unwrap_err()
+            .kind,
+            FsFailureKind::Cancelled
+        );
+    }
+
+    #[test]
+    fn digest_reader_reports_a_short_refill_then_eof_without_sending_padding() {
+        let mut file = tempfile::tempfile().unwrap();
+        file.write_all(b"abc").unwrap();
+        file.rewind().unwrap();
+        let (send, chunks) = mpsc::sync_channel(2);
+        let mut reader = DigestReader {
+            file: &file,
+            send: Some(send),
+        };
+        let mut buf = [0; 8];
+        assert_eq!(reader.read(&mut buf).unwrap(), 3);
+        assert_eq!(chunks.try_recv().unwrap().as_ref(), b"abc");
+        assert_eq!(reader.read(&mut buf).unwrap(), 0);
+        assert_eq!(chunks.try_recv(), Err(mpsc::TryRecvError::Empty));
+    }
+
+    #[test]
+    fn a_large_read_hashes_the_exact_stream_across_refills() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("large.txt");
+        // A split codepoint, distinct blocks and a short final read.
+        let mut text = "a".repeat(MIB - 1);
+        text.push_str("🙂\r\n");
+        for ch in ["b", "c", "d"] {
+            text.push_str(&ch.repeat(MIB));
+        }
+        text.push_str("last line");
+        std::fs::write(&path, &text).unwrap();
+        let limits = Limits {
+            max_bytes: text.len() as u64,
+            scope: Scope::Anywhere,
+        };
+        let read = run(&path, limits).unwrap().unwrap();
+        assert!(read.rope == text.as_str());
+        assert_eq!(
+            read.observation.digest,
+            Some(Sha256::digest(text.as_bytes()).into())
+        );
+    }
+
+    #[test]
+    fn a_large_read_refuses_invalid_utf8_even_after_valid_blocks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bad.txt");
+        let mut bytes = vec![b'a'; 4 * MIB];
+        bytes[MIB + 1] = 0xff;
+        let limits = Limits {
+            max_bytes: bytes.len() as u64,
+            scope: Scope::Anywhere,
+        };
+        std::fs::write(&path, bytes).unwrap();
+        let error = run(&path, limits).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Unsupported);
+        assert!(error.detail.contains("UTF-8"));
+    }
+
+    #[test]
+    fn cancelling_a_large_read_after_open_returns_no_rope() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("large.txt");
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(PARALLEL_DIGEST_BYTES)
+            .unwrap();
+        let (token, handle) = CancelToken::standalone();
+        let result = read_with(
+            &ExecutionContext::native(),
+            &local(&path),
+            Limits::DOCUMENT,
+            &token,
+            || handle.cancel(strop_core::worker::CancelReason::OwnerClosed),
+        );
+        assert_eq!(kind(result), FsFailureKind::Cancelled);
     }
 
     #[test]
