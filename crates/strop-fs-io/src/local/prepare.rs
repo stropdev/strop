@@ -1,4 +1,15 @@
 use super::*;
+
+fn require_owner(owner: Option<u32>, principal: Option<u32>) -> Result<(), FsFailure> {
+    match (owner, principal) {
+        (Some(uid), Some(caller)) if uid == caller => Ok(()),
+        _ => Err(failure(
+            FsFailureKind::Permission,
+            "saving requires a file owned by the authenticated user",
+        )),
+    }
+}
+
 pub fn prepare(
     intent: &OperationIntent,
     allow_occupied: bool,
@@ -335,13 +346,7 @@ pub fn prepare(
                 .as_ref()
                 .and_then(|destination| destination.value.as_ref())
                 .and_then(|value| value.uid);
-            let principal = context.capability()?.principal;
-            if owned.is_none() || principal.is_none() || owned != principal {
-                return Err(failure(
-                    FsFailureKind::Permission,
-                    "saving requires a file owned by the authenticated user",
-                ));
-            }
+            require_owner(owned, context.capability()?.principal)?;
         }
     }
     let mut capability = context.capability()?;
@@ -365,4 +370,31 @@ pub fn prepare(
         dependencies: Vec::new(),
         capability,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edit_admission_needs_two_known_equal_principals_even_as_root() {
+        let caller = crate::ExecutionContext::native()
+            .capability()
+            .unwrap()
+            .principal;
+        assert_eq!(caller, Some(rustix::process::geteuid().as_raw()));
+        require_owner(caller, caller).unwrap();
+        for (owner, principal) in [
+            (None, None),
+            (caller, None),
+            (None, caller),
+            (Some(1), Some(0)),
+            (Some(0), Some(1)),
+        ] {
+            assert_eq!(
+                require_owner(owner, principal).unwrap_err().kind,
+                FsFailureKind::Permission
+            );
+        }
+    }
 }

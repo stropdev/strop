@@ -72,6 +72,21 @@ fn drain_idle(mgr: &mut NotifyManager) {
 }
 
 #[test]
+fn a_sibling_change_does_not_invalidate_the_watched_root() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("watched");
+    fs::create_dir(&root).unwrap();
+    let mut mgr = NotifyManager::new(test_config());
+    let sub = subscribe(&mut mgr, &root, false);
+    drain_idle(&mut mgr);
+    fs::write(tmp.path().join("sibling"), b"outside").unwrap();
+    assert!(mgr.drain().unwrap().is_empty());
+    fs::write(root.join("child"), b"inside").unwrap();
+    let events = mgr.drain().unwrap();
+    assert!(hints(&events, sub).contains(&(b"child".to_vec(), NotifyKind::Created)));
+}
+
+#[test]
 fn metadata_changes_drain_in_nonempty_batches() {
     use std::os::unix::fs::PermissionsExt;
 

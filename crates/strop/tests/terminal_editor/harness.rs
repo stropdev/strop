@@ -367,7 +367,10 @@ impl Tui {
 /// post-number text, the same shape the split-geometry checks use.
 pub(crate) fn numbered_line(screen: &str, expected: &str) -> bool {
     screen.lines().any(|row| {
-        strip_track(row)
+        // The asynchronous Git sign can arrive before the text is polled.
+        let row = strip_track(row);
+        row.strip_prefix('▎')
+            .unwrap_or(row)
             .trim_start()
             .split_once(' ')
             .is_some_and(|(number, text)| {
@@ -375,6 +378,15 @@ pub(crate) fn numbered_line(screen: &str, expected: &str) -> bool {
             })
     })
 }
+
+#[test]
+fn a_git_sign_does_not_hide_or_replace_the_line_number() {
+    assert!(numbered_line("   1  honey", "honey"));
+    assert!(numbered_line("▎  1  honey  ▮", "honey"));
+    assert!(!numbered_line("▎  honey", "honey"));
+    assert!(!numbered_line("▎  1  honeybee", "honey"));
+}
+
 impl Drop for Tui {
     fn drop(&mut self) {
         if self.child.try_wait().unwrap().is_none() {
