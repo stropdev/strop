@@ -8,7 +8,8 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 
 use super::super::window::{match_window, replacement_window};
-use super::{emphasis, finish, generic_row, plain};
+use super::super::EditSide;
+use super::{emphasis, finish, generic_row, plain, split_chars};
 use crate::block::heading;
 use crate::card::row_marker;
 use crate::clip;
@@ -96,44 +97,78 @@ pub(super) fn search_rows(
     let delta = replacer
         .filter(|_| !excluded)
         .and_then(|replacer| replacer.text(&line_text[s..e]));
-    let delta = delta.as_deref();
-    let ink = if excluded {
-        Style::default()
-            .fg(t.muted)
-            .add_modifier(Modifier::CROSSED_OUT)
-    } else if delta.is_some() {
-        Style::default().fg(t.diff_del)
+    let old_window = match_window(line_text, s, e, code_budget, tab);
+    if let Some(delta) = delta {
+        let new_window = replacement_window(line_text, s, e, &delta, code_budget, tab);
+        let padding = " ".repeat(numbers_w);
+        return vec![
+            edit_row(t, EditSide::Old, numbers, old_window, width, active),
+            edit_row(t, EditSide::New, padding, new_window, width, active),
+        ];
+    }
+    let (window, matched) = old_window;
+    let (ink, evidence) = if excluded {
+        (
+            Style::default()
+                .fg(t.muted)
+                .add_modifier(Modifier::CROSSED_OUT),
+            Vec::new(),
+        )
     } else {
-        Style::default().fg(t.text)
+        (Style::default().fg(t.text), match_cols_in_window(matched))
     };
-    let (old_window, old_match) = match_window(line_text, s, e, code_budget, tab);
-    let evidence = if excluded {
-        Vec::new()
-    } else {
-        match_cols_in_window(old_match)
+    let mut old = vec![
+        row_marker(active, t),
+        plain(numbers, Style::default().fg(t.secondary)),
+    ];
+    old.extend(emphasis(t, &window, &evidence, ink));
+    let mut lines = vec![finish(t, old, width, active)];
+    if replacer.is_some() {
+        lines.push(finish(t, Vec::new(), width, active));
+    }
+    lines
+}
+
+/// The window already expanded tabs and rounded the hit to whole graphemes.
+/// Its char range, not another search, identifies exactly one edit.
+fn edit_row(
+    t: &Tokens,
+    side: EditSide,
+    numbers: String,
+    (window, (start, end)): (String, (usize, usize)),
+    width: u16,
+    active: bool,
+) -> Line<'static> {
+    let (corner, sign, fg) = match side {
+        EditSide::Old => ("╭", "- ", t.diff_del),
+        EditSide::New => ("╰", "+ ", t.diff_add),
     };
-    let mut old = vec![row_marker(active, t)];
-    old.push(plain(&numbers, Style::default().fg(t.secondary)));
-    old.push(plain(if delta.is_some() { "- " } else { "" }, ink));
-    old.extend(emphasis(t, &old_window, &evidence, ink));
-    let hit = finish(t, old, width, active);
-    let Some(delta) = delta else {
-        let mut lines = vec![hit];
-        if replacer.is_some() {
-            lines.push(finish(t, Vec::new(), width, active));
-        }
-        return lines;
-    };
-    let (new_window, new_match) = replacement_window(line_text, s, e, delta, code_budget, tab);
-    let add = Style::default().fg(t.diff_add);
-    let mut new = vec![plain(" ", Style::default())];
-    new.push(plain(" ".repeat(numbers_w), Style::default()));
-    new.push(plain("+ ", add));
-    new.extend(emphasis(
-        t,
-        &new_window,
-        &match_cols_in_window(new_match),
-        add,
-    ));
-    vec![hit, finish(t, new, width, active)]
+    let band = if active { t.raised } else { t.surface };
+    // If even the gutter doesn't fit, yield the number before either
+    // sign, and keep the joining corners whenever two cells remain.
+    let compact = usize::from(width) < numbers.len().saturating_add(3);
+    let context = Style::default().fg(t.secondary);
+    let (prefix, rest) = split_chars(&window, start);
+    let (edit, suffix) = split_chars(rest, end.saturating_sub(start));
+    let spans = vec![
+        if width < 2 {
+            plain("", Style::default())
+        } else if active {
+            plain(corner, Style::default().fg(t.accent))
+        } else {
+            row_marker(false, t)
+        },
+        plain(if compact { String::new() } else { numbers }, context),
+        plain(
+            if width < 3 { sign.trim_end() } else { sign },
+            Style::default()
+                .fg(t.readable(fg, band))
+                .add_modifier(Modifier::BOLD),
+        ),
+        plain(prefix, context),
+        plain(edit, side.ink(t)),
+        plain(suffix, context),
+    ];
+    // Set the band beneath the spans so the edit keeps its own tint.
+    finish(t, spans, width, false).style(Style::default().bg(band))
 }

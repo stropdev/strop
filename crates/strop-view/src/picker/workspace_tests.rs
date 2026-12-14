@@ -1,5 +1,7 @@
 //! The workspace pickers (find-file, symbols, grep) own one stable
 //! near-full-frame layout; the file preview carries the evidence.
+mod paired_ink;
+
 use crate::editor::Editor;
 use ratatui::{backend::TestBackend, Terminal};
 use strop_core::frontend_input::Key;

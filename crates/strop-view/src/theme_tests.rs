@@ -212,7 +212,7 @@ fn channel(value: u8) -> f64 {
     }
 }
 
-fn contrast(first: ratatui::style::Color, second: ratatui::style::Color) -> f64 {
+pub(crate) fn contrast(first: ratatui::style::Color, second: ratatui::style::Color) -> f64 {
     let ratatui::style::Color::Rgb(r1, g1, b1) = first else {
         panic!("{first:?} is not a true colour")
     };

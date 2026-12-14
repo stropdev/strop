@@ -225,6 +225,29 @@ impl Tokens {
         }
     }
 
+    /// A semantic ink that clears 4.5:1 on the surface can fall short on
+    /// a tint or selected band. Keep that plane and fall back to text.
+    pub(crate) fn readable(&self, ink: Color, background: Color) -> Color {
+        fn channel(value: u8) -> f64 {
+            let value = f64::from(value) / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        let luminance = |r, g, b| 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        let (Color::Rgb(r, g, b), Color::Rgb(br, bg, bb)) = (ink, background) else {
+            return self.text;
+        };
+        let (a, b) = (luminance(r, g, b), luminance(br, bg, bb));
+        if a.max(b) + 0.05 >= 4.5 * (a.min(b) + 0.05) {
+            ink
+        } else {
+            self.text
+        }
+    }
+
     /// Pull a colour toward the base for the picker's dimmed backdrop.
     pub(crate) fn dim(&self, c: Color) -> Color {
         let Color::Rgb(r, g, b) = c else {

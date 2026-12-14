@@ -93,16 +93,16 @@ fn replace_rows_show_the_hit_and_its_delta() {
     assert_eq!(old_sign.style.fg, Some(t.diff_del));
     let new_sign = lines[1].spans.iter().find(|s| s.content == "+ ").unwrap();
     assert_eq!(new_sign.style.fg, Some(t.diff_add));
-    // match/replacement evidence stays accent+bold over the roles
-    let amber = |line: &Line| {
+    // Only the actual hit and replacement receive a tint.
+    let tinted = |line: &Line, bg| {
         line.spans
             .iter()
-            .filter(|span| span.style.fg == Some(t.accent))
+            .filter(|span| span.style.bg == Some(bg))
             .map(|span| span.content.as_ref())
             .collect::<String>()
     };
-    assert_eq!(amber(&lines[0]), "retry_request");
-    assert_eq!(amber(&lines[1]), "dispatch_request");
+    assert_eq!(tinted(&lines[0], t.diff_del_bg), "retry_request");
+    assert_eq!(tinted(&lines[1], t.diff_add_bg), "dispatch_request");
 }
 
 /// U7: a file header once per group — relative path left, the hit
@@ -264,7 +264,7 @@ fn excluded_hits_strike_through_in_muted_not_failure_red() {
 fn replace_rows_selected_band_covers_the_logical_block() {
     let item = grep_item("a.rs", 1, 1, 3, "foo bar");
     let t = t();
-    for line in search_rows(
+    let lines = search_rows(
         &t,
         &item,
         Some(&strop_picker::Replacer::new(None, "baz")),
@@ -272,13 +272,37 @@ fn replace_rows_selected_band_covers_the_logical_block() {
         40,
         true,
         4,
-    ) {
+    );
+    for line in &lines {
         assert_eq!(line.width(), 40, "the band pads to full width");
-        assert!(
-            line.spans.iter().all(|s| s.style.bg == Some(t.raised)),
-            "every cell carries the band"
+        assert_eq!(line.style.bg, Some(t.raised));
+    }
+    assert!(line_text(&lines[0]).starts_with("╭    1  - foo bar"));
+    assert!(line_text(&lines[1]).starts_with("╰       + baz bar"));
+}
+
+#[test]
+fn replace_rows_keep_the_signs_even_when_the_number_cannot_fit() {
+    let item = grep_item("a.rs", 12345, 1, 3, "foo");
+    for width in 1..=12 {
+        let lines = search_rows(
+            &t(),
+            &item,
+            Some(&strop_picker::Replacer::new(None, "本")),
+            false,
+            width,
+            true,
+            4,
         );
-        assert!(line_text(&line).starts_with('▌') || line_text(&line).starts_with(' '));
+        for (line, corner, sign) in [(&lines[0], '╭', '-'), (&lines[1], '╰', '+')] {
+            let text = line_text(line);
+            assert_eq!(line.width(), usize::from(width));
+            assert!(text.contains(sign), "width {width}: {text:?}");
+            assert!(
+                width == 1 || text.starts_with(corner),
+                "width {width}: {text:?}"
+            );
+        }
     }
 }
 
