@@ -146,6 +146,10 @@ fn read_with(
     }))
 }
 
+fn digest_inline(size: Option<u64>) -> bool {
+    size.is_none_or(|size| size < PARALLEL_DIGEST_BYTES)
+}
+
 /// Build the rope and the save baseline from one descriptor stream. For a large
 /// document overlap SHA-256 with rope construction instead of walking the entire
 /// rope again. The scope joins the hasher even if decoding or the read fails.
@@ -155,7 +159,7 @@ fn read_and_digest(
     max_bytes: u64,
     token: &CancelToken,
 ) -> Result<(ropey::Rope, [u8; 32]), FsFailure> {
-    if size.is_none_or(|size| size < PARALLEL_DIGEST_BYTES) {
+    if digest_inline(size) {
         let rope = read_rope(file, max_bytes, token)?;
         let digest = digest_rope(&rope, token)?;
         return Ok((rope, digest));
@@ -185,22 +189,28 @@ fn read_and_digest(
             send: Some(send),
         };
         let rope = read_rope(reader, max_bytes, token)?;
-        let digest = match done.recv() {
-            Ok(Outcome::Success(digest)) => digest,
-            // A worker is an optimisation, not a condition for opening a file.
-            Ok(Outcome::Failed { failure, .. }) if failure.kind == FailureKind::ThreadStart => {
-                digest_rope(&rope, token)?
-            }
-            Ok(Outcome::Failed { failure: error, .. }) => {
-                return Err(failure(FsFailureKind::Io, error.message));
-            }
-            Ok(Outcome::Cancelled(_)) => {
-                return Err(failure(FsFailureKind::Cancelled, "cancelled"))
-            }
-            Err(error) => return Err(failure(FsFailureKind::Io, error.to_string())),
-        };
+        let outcome = done
+            .recv()
+            .map_err(|error| failure(FsFailureKind::Io, error.to_string()))?;
+        let digest = finish_digest(outcome, &rope, token)?;
         Ok((rope, digest))
     })
+}
+
+fn finish_digest(
+    outcome: Outcome<[u8; 32]>,
+    rope: &ropey::Rope,
+    token: &CancelToken,
+) -> Result<[u8; 32], FsFailure> {
+    match outcome {
+        Outcome::Success(digest) => Ok(digest),
+        // A worker is an optimisation, not a condition for opening a file.
+        Outcome::Failed { failure, .. } if failure.kind == FailureKind::ThreadStart => {
+            digest_rope(rope, token)
+        }
+        Outcome::Failed { failure: error, .. } => Err(failure(FsFailureKind::Io, error.message)),
+        Outcome::Cancelled(_) => Err(failure(FsFailureKind::Cancelled, "cancelled")),
+    }
 }
 
 /// Tee whole refills below the BufReader, not Ropey's much smaller reads.
@@ -294,8 +304,10 @@ fn cancelled(token: &CancelToken) -> Result<(), FsFailure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
+    use std::io::{Read as _, Seek, Write};
     use strop_workspace::Observation;
+
+    const MIB: usize = 1 << 20;
 
     fn local(path: &Path) -> ResourceLocation {
         ResourceLocation::local(path.to_path_buf())
@@ -332,14 +344,63 @@ mod tests {
     }
 
     #[test]
+    fn only_files_of_at_least_four_mib_use_a_digest_worker() {
+        let threshold = 4 * MIB as u64;
+        assert!(digest_inline(None));
+        assert!(digest_inline(Some(threshold - 1)));
+        assert!(!digest_inline(Some(threshold)));
+        assert!(!digest_inline(Some(threshold + 1)));
+    }
+
+    #[test]
+    fn only_a_worker_that_cannot_start_falls_back_to_hashing_the_rope() {
+        let (token, _handle) = CancelToken::standalone();
+        let rope = ropey::Rope::from_str("original\n");
+        let finish = |outcome| finish_digest(outcome, &rope, &token);
+        let expected: [u8; 32] = Sha256::digest(b"original\n").into();
+        assert_eq!(
+            finish(Outcome::failed(FailureKind::ThreadStart, "no thread")).unwrap(),
+            expected
+        );
+        let error = finish(Outcome::failed(FailureKind::Panic, "worker panicked")).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Io);
+        assert_eq!(error.detail, "worker panicked");
+        assert_eq!(
+            finish(Outcome::Cancelled(
+                strop_core::worker::CancelReason::OwnerClosed
+            ))
+            .unwrap_err()
+            .kind,
+            FsFailureKind::Cancelled
+        );
+    }
+
+    #[test]
+    fn digest_reader_reports_a_short_refill_then_eof_without_sending_padding() {
+        let mut file = tempfile::tempfile().unwrap();
+        file.write_all(b"abc").unwrap();
+        file.rewind().unwrap();
+        let (send, chunks) = mpsc::sync_channel(2);
+        let mut reader = DigestReader {
+            file: &file,
+            send: Some(send),
+        };
+        let mut buf = [0; 8];
+        assert_eq!(reader.read(&mut buf).unwrap(), 3);
+        assert_eq!(chunks.try_recv().unwrap().as_ref(), b"abc");
+        assert_eq!(reader.read(&mut buf).unwrap(), 0);
+        assert_eq!(chunks.try_recv(), Err(mpsc::TryRecvError::Empty));
+    }
+
+    #[test]
     fn a_large_read_hashes_the_exact_stream_across_refills() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("large.txt");
         // A split codepoint, distinct blocks and a short final read.
-        let mut text = "a".repeat(READ_BUFFER - 1);
+        let mut text = "a".repeat(MIB - 1);
         text.push_str("🙂\r\n");
         for ch in ["b", "c", "d"] {
-            text.push_str(&ch.repeat(READ_BUFFER));
+            text.push_str(&ch.repeat(MIB));
         }
         text.push_str("last line");
         std::fs::write(&path, &text).unwrap();
@@ -359,13 +420,16 @@ mod tests {
     fn a_large_read_refuses_invalid_utf8_even_after_valid_blocks() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bad.txt");
-        let mut bytes = vec![b'a'; 4 * READ_BUFFER];
-        bytes[READ_BUFFER + 1] = 0xff;
+        let mut bytes = vec![b'a'; 4 * MIB];
+        bytes[MIB + 1] = 0xff;
+        let limits = Limits {
+            max_bytes: bytes.len() as u64,
+            scope: Scope::Anywhere,
+        };
         std::fs::write(&path, bytes).unwrap();
-        assert_eq!(
-            kind(run(&path, Limits::DOCUMENT)),
-            FsFailureKind::Unsupported
-        );
+        let error = run(&path, limits).unwrap_err();
+        assert_eq!(error.kind, FsFailureKind::Unsupported);
+        assert!(error.detail.contains("UTF-8"));
     }
 
     #[test]
