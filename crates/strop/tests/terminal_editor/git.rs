@@ -87,7 +87,7 @@ fn edit_two_files_stage_a_file_and_a_hunk_then_commit() {
 
     // one hunk of a.txt: expand, step onto the first hunk, stage it
     tui.send(b"=");
-    tui.until(|screen| list_row(screen, "+top") && list_row(screen, "+bottom"));
+    tui.until(|screen| list_row(screen, "1 +top") && list_row(screen, "22 +bottom"));
     tui.send(b"]c");
     tui.send(b"s");
     tui.until(|screen| screen.contains("hunk staged") && heading_row(screen, "Staged", "1"));

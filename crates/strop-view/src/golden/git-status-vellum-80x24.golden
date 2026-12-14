@@ -9,18 +9,18 @@
   M notes.md                                                              +2 -0 
   M src/lib.rs                                                            +2 -2 
 │ @@ -1,5 +1,5 @@                                                               
-│  line 1                                                                       
-│ -line 2                                                                       
-│ +line two                                                                     
-│  line 3                                                                       
-│  line 4                                                                       
-│  line 5                                                                       
+│   1   1  line 1                                                               
+│   2     -line 2                                                               
+│       2 +line two                                                             
+│   3   3  line 3                                                               
+│   4   4  line 4                                                               
+│   5   5  line 5                                                               
 ▌ @@ -16,5 +16,5 @@                                                             
-│  line 16                                                                      
-│  line 17                                                                      
-│  line 18                                                                      
-│ -line 19                                                                      
-│ +line nineteen                                                                
+│  16  16  line 16                                                              
+│  17  17  line 17                                                              
+│  18  18  line 18                                                              
+│  19     -line 19                                                              
+│      19 +line nineteen                                                        
   NORMAL    main  git status [RO]                                    66%  18:1  
 
   0: 2:reset/#f6f2e9 6:#656d7b/#f6f2e9 4:#8a510f/#f6f2e9+b 67:reset/#f6f2e9 1:#f6f2e9/#656d7b
@@ -32,18 +32,18 @@
   6: 2:reset/#f6f2e9 2:#8a5d13/#f6f2e9 69:#262a30/#f6f2e9 6:#656d7b/#f6f2e9 1:#f6f2e9/#656d7b
   7: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 13:#656d7b/#f6f2e9+i 64:reset/#f6f2e9 1:#f6f2e9/#656d7b
   8: 2:reset/#f6f2e9 2:#8a5d13/#f6f2e9 70:#262a30/#f6f2e9 2:#3f7a3a/#f6f2e9 1:#262a30/#f6f2e9 2:#b8323f/#f6f2e9 1:#f6f2e9/#656d7b
-  9: 2:reset/#f6f2e9 2:#8a5d13/#f6f2e9 4:#4b525c/#f6f2e9 66:#262a30/#f6f2e9 2:#3f7a3a/#f6f2e9 1:#262a30/#f6f2e9 2:#b8323f/#f6f2e9 1:#f6f2e9/#656d7b
+  9: 2:reset/#f0dfb8 2:#71501a/#f0dfb8 4:#4b525c/#f0dfb8 6:#262a30/#f0dfb8+b 60:#262a30/#f0dfb8 2:#386637/#f0dfb8 1:#262a30/#f0dfb8 2:#93303b/#f0dfb8 1:#f6f2e9/#656d7b
  10: 1:#aeb3ba/#fdfbf6 1:reset/#fdfbf6 3:#656d7b/#fdfbf6 4:#b8323f/#fdfbf6 1:#656d7b/#fdfbf6 4:#3f7a3a/#fdfbf6 3:#656d7b/#fdfbf6 62:#fdfbf6/#fdfbf6 1:#f6f2e9/#656d7b
- 11: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 7:#262a30/#f6f2e9 70:reset/#f6f2e9 1:#f6f2e9/#656d7b
- 12: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 1:#b8323f/#f3dcd8 5:#262a30/#f3dcd8 1:#262a30/#e8bfba+b 70:#f3dcd8/#f3dcd8 1:#f6f2e9/#656d7b
- 13: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 1:#3f7a3a/#dfeadb 5:#262a30/#dfeadb 3:#262a30/#c3dbbb+b 68:#dfeadb/#dfeadb 1:#f6f2e9/#656d7b
- 14: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 7:#262a30/#f6f2e9 70:reset/#f6f2e9 1:#f6f2e9/#656d7b
- 15: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 7:#262a30/#f6f2e9 70:reset/#f6f2e9 1:#f6f2e9/#656d7b
- 16: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 7:#262a30/#f6f2e9 70:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 11: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 6:#4b525c/#f6f2e9 62:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 12: 1:#aeb3ba/#f6f2e9 9:#93303b/#f3dcd8 1:#93303b/#f3dcd8+b 5:#262a30/#f6f2e9 1:#262a30/#f6f2e9+b 62:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 13: 1:#aeb3ba/#f6f2e9 9:#386637/#dfeadb 1:#386637/#dfeadb+b 5:#262a30/#f6f2e9 3:#262a30/#f6f2e9+b 60:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 14: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 6:#4b525c/#f6f2e9 62:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 15: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 6:#4b525c/#f6f2e9 62:reset/#f6f2e9 1:#f6f2e9/#656d7b
+ 16: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 6:#4b525c/#f6f2e9 62:reset/#f6f2e9 1:#f6f2e9/#656d7b
  17: 1:#8a510f/#efeadf 1:reset/#efeadf 3:#656d7b/#efeadf 5:#b8323f/#efeadf 1:#656d7b/#efeadf 5:#3f7a3a/#efeadf 3:#656d7b/#efeadf 60:#efeadf/#efeadf 1:#f6f2e9/#656d7b
- 18: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 8:#262a30/#f6f2e9 69:reset/#f6f2e9 1:reset/reset
- 19: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 8:#262a30/#f6f2e9 69:reset/#f6f2e9 1:reset/reset
- 20: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 8:#262a30/#f6f2e9 69:reset/#f6f2e9 1:reset/reset
- 21: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 1:#b8323f/#f3dcd8 5:#262a30/#f3dcd8 2:#262a30/#e8bfba+b 69:#f3dcd8/#f3dcd8 1:reset/reset
- 22: 1:#aeb3ba/#f6f2e9 1:reset/#f6f2e9 1:#3f7a3a/#dfeadb 5:#262a30/#dfeadb 8:#262a30/#c3dbbb+b 63:#dfeadb/#dfeadb 1:reset/reset
+ 18: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 7:#4b525c/#f6f2e9 61:reset/#f6f2e9 1:reset/reset
+ 19: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 7:#4b525c/#f6f2e9 61:reset/#f6f2e9 1:reset/reset
+ 20: 1:#aeb3ba/#f6f2e9 9:#656d7b/#fdfbf6 1:#656d7b/#fdfbf6+b 7:#4b525c/#f6f2e9 61:reset/#f6f2e9 1:reset/reset
+ 21: 1:#aeb3ba/#f6f2e9 9:#93303b/#f3dcd8 1:#93303b/#f3dcd8+b 5:#262a30/#f6f2e9 2:#262a30/#f6f2e9+b 61:reset/#f6f2e9 1:reset/reset
+ 22: 1:#aeb3ba/#f6f2e9 9:#386637/#dfeadb 1:#386637/#dfeadb+b 5:#262a30/#f6f2e9 8:#262a30/#f6f2e9+b 55:reset/#f6f2e9 1:reset/reset
  23: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 10:#262a30/#fdfbf6 5:#8a5d13/#fdfbf6 35:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6

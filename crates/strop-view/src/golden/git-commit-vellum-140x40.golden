@@ -39,7 +39,7 @@
 ~                                                                                                                                           
   NORMAL    main  .git/COMMIT_EDITMSG ●                                                                                          10%   1:1  
 
-  0: 1:#656d7b/#efeadf+b 5:#8a510f/#efeadf 72:#262a30/#efeadf+b 8:#8a5d13/#efeadf+b 53:#efeadf/#efeadf 1:reset/reset
+  0: 1:#656d7b/#efeadf+b 4:#f6f2e9/#8a510f+b 1:#8a510f/#efeadf 72:#262a30/#efeadf+b 8:#8a5d13/#efeadf+b 53:#efeadf/#efeadf 1:reset/reset
   1: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 133:reset/#f6f2e9 1:reset/reset
   2: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 62:#696d77/#f6f2e9+i 71:reset/#f6f2e9 1:reset/reset
   3: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 26:#696d77/#f6f2e9+i 107:reset/#f6f2e9 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#aeb3ba/#f6f2e9 138:reset/#f6f2e9 1:reset/reset
  37: 1:#aeb3ba/#f6f2e9 138:reset/#f6f2e9 1:reset/reset
  38: 1:#aeb3ba/#f6f2e9 138:reset/#f6f2e9 1:reset/reset
- 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 5:#4b525c/#fdfbf6 14:#262a30/#fdfbf6 2:#8a5d13/#fdfbf6 89:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6
+ 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 5:#4b525c/#fdfbf6 14:#262a30/#fdfbf6 2:#8a5d13/#fdfbf6 89:reset/#fdfbf6 4:#656d7b/#fdfbf6 1:reset/#fdfbf6 7:#f6f2e9/#8a510f+b
