@@ -242,6 +242,9 @@ struct Drive {
 
 impl Drive {
     fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
+        // Fixture editors are built with their own cwd, not through the
+        // CLI constructor. Install the same file picker without test-support.
+        editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
         editor.set_session_policy(crate::session::SessionPolicy::Disabled);
         let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
         let mut drive = Self {
