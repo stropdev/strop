@@ -7,6 +7,7 @@
 //! state what it expects; any other `#` line is a comment.
 //!
 //! - `#! file PATH JSON_STRING` writes a file into the project directory first.
+//! - `#! staged` puts those files in the index of a new Git repository.
 //! - `#! open PATH` is the file the editor starts on.
 //! - `#! expect JSON_STRING` must appear in the text of the last `frame`.
 //! - `#! reply JSON_STRING` is what a client answers when the editor reads its clipboard.
@@ -60,6 +61,7 @@ pub struct Scenario {
     pub name: String,
     script: String,
     pub files: Vec<(String, String)>,
+    staged: bool,
     pub open: Option<String>,
     pub expect: Vec<String>,
     pub reply: Option<String>,
@@ -164,6 +166,7 @@ impl Scenario {
             name: name.to_owned(),
             script: String::new(),
             files: Vec::new(),
+            staged: false,
             open: None,
             expect: Vec::new(),
             reply: None,
@@ -188,6 +191,7 @@ impl Scenario {
                         let (path, json) = rest.split_once(' ').expect("#! file PATH JSON_STRING");
                         me.files.push((path.to_owned(), json_string(json, name)));
                     }
+                    "staged" => me.staged = true,
                     "open" => me.open = Some(rest.trim().to_owned()),
                     "expect" => me.expect.push(json_string(rest, name)),
                     "reply" => me.reply = Some(json_string(rest, name)),
@@ -324,7 +328,20 @@ impl Scenario {
             }
             fs::write(work.join(path), text).unwrap();
         }
-        Dirs { base, work, env }
+        let dirs = Dirs { base, work, env };
+        if self.staged {
+            for args in [&["init", "-q", "-b", "main"][..], &["add", "."]] {
+                let mut git = Command::new("git");
+                dirs.apply(&mut git);
+                let output = git
+                    .env("GIT_CONFIG_NOSYSTEM", "1")
+                    .args(args)
+                    .output()
+                    .unwrap();
+                assert!(output.status.success(), "git {args:?}: {output:?}");
+            }
+        }
+        dirs
     }
 
     /// The headless script cut after its `number`th `frame` line.

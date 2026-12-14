@@ -1,0 +1,10 @@
+# Trace the inner block, then leave it. No part of the old bracket may remain.
+#! file main.rs "fn main() {\n    if ready {\n        go();\n    }\n}\n"
+#! open main.rs
+#! expect "go();"
+resize 80 24
+settle
+keys 3G^
+frame
+keys gg
+frame

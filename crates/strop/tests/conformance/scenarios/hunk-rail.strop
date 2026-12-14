@@ -1,0 +1,15 @@
+# Open the staged patch, then shrink it to the signs-only layout.
+#! file file "keep me\nold value\n"
+#! staged
+#! open file
+#! expect "+old value"
+resize 100 30
+settle
+keys <space>gg
+settle
+frame
+keys =
+settle
+frame
+resize 48 20
+frame
