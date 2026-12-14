@@ -33,7 +33,7 @@ fn text_starts_two_cells_after_the_number_and_the_caret_follows() {
 }
 
 #[test]
-fn the_gap_is_blank_and_wears_the_cursor_line() {
+fn the_gap_stays_blank_and_only_its_first_cell_joins_the_position() {
     let mut e = Editor::new(Buffer::from_text("alpha\nbeta\n"));
     let mut terminal = viewport_terminal(30, 6);
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
@@ -42,7 +42,12 @@ fn the_gap_is_blank_and_wears_the_cursor_line() {
     let text = e.left_inset(e.current()) as u16;
     for x in text - NUMBER_GAP as u16..text {
         assert_eq!(grid[(x, 0)].symbol(), " ", "gap cell {x}");
-        assert_eq!(grid[(x, 0)].bg, t.cursorline, "cursor-line gap cell {x}");
+        let bg = if x == text - 1 {
+            t.cursorline
+        } else {
+            t.accent
+        };
+        assert_eq!(grid[(x, 0)].bg, bg, "cursor-line gap cell {x}");
         assert_eq!(grid[(x, 1)].symbol(), " ", "gap cell {x}, row 2");
         assert_ne!(grid[(x, 1)].bg, t.cursorline, "off the cursor line");
     }

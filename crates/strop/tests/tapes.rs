@@ -7,7 +7,8 @@
 //! record them again and review the diff:
 //!
 //! ```sh
-//! STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes
+//! STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes bless_the_golden_tapes
+//! cargo test -p strop-editor --test tapes
 //! ```
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -234,7 +235,7 @@ fn golden_tapes_are_of_the_current_semantic_version() {
             semantic_version(&tape),
             current,
             "{name}.jsonl is not of semantic version {current}: run \
-             STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes and review the diff"
+             STROP_BLESS_TAPES=1 cargo test -p strop-editor --test tapes bless_the_golden_tapes and review the diff"
         );
     }
 }

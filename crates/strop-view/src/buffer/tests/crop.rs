@@ -81,6 +81,7 @@ fn paint(t: &Tokens, view: &PaneView, width: u16, height: u16) -> Grid {
                 frame,
                 Rect::new(0, 0, width, height),
                 view,
+                None,
             )
         })
         .unwrap();

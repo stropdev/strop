@@ -13,6 +13,7 @@ mod matching;
 mod number_gap;
 mod syntax_0083;
 mod syntax_stability;
+mod threadline;
 mod viewport;
 
 #[test]

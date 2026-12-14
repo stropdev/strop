@@ -40,7 +40,7 @@
  PENDING    src/render/statusline.rs                                                                                  space g    10%   2:1  
 
   0: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 51:#696d77/#d1c9b3+i 82:reset/#f6f2e9 1:reset/reset
-  1: 1:#656d7b/#efeadf+b 5:#8a510f/#efeadf 3:#696d77/#d1c9b3+i 130:#efeadf/#efeadf 1:reset/reset
+  1: 1:#656d7b/#efeadf+b 4:#f6f2e9/#8a510f+b 1:#8a510f/#efeadf 3:#696d77/#d1c9b3+i 130:#efeadf/#efeadf 1:reset/reset
   2: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 53:#696d77/#f6f2e9+i 80:reset/#f6f2e9 1:reset/reset
   3: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 133:reset/#f6f2e9 1:reset/reset
   4: 1:#656d7b/#f6f2e9+b 5:#656d7b/#f6f2e9 3:#6f3aa8/#f6f2e9 1:#262a30/#f6f2e9 3:#1f6e5c/#f6f2e9 2:#656d7b/#f6f2e9 4:#262a30/#f6f2e9 2:#656d7b/#f6f2e9 4:#1f6e5c/#f6f2e9 1:#656d7b/#f6f2e9 113:reset/#f6f2e9 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#aeb3ba/#f6f2e9 50:reset/#f6f2e9 1:#656d7b/#fdfbf6 1:reset/#fdfbf6 3:#8a510f/#e5dfd0+b 30:#262a30/#fdfbf6 1:reset/#fdfbf6 1:#656d7b/#fdfbf6 51:reset/#f6f2e9 1:reset/reset
  37: 1:#aeb3ba/#f6f2e9 50:reset/#f6f2e9 37:#656d7b/#fdfbf6 51:reset/#f6f2e9 1:reset/reset
  38: 1:#aeb3ba/#f6f2e9 138:reset/#f6f2e9 1:reset/reset
- 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 11:#4b525c/#fdfbf6 13:#262a30/#fdfbf6 82:reset/#fdfbf6 7:#8a510f/#fdfbf6 3:reset/#fdfbf6 4:#656d7b/#fdfbf6 2:reset/#fdfbf6 6:#4b525c/#fdfbf6
+ 39: 10:#f6f2e9/#8a510f+b 2:reset/#fdfbf6 11:#4b525c/#fdfbf6 13:#262a30/#fdfbf6 82:reset/#fdfbf6 7:#8a510f/#fdfbf6 3:reset/#fdfbf6 4:#656d7b/#fdfbf6 1:reset/#fdfbf6 7:#f6f2e9/#8a510f+b

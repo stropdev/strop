@@ -3,9 +3,9 @@
 //! results left, the file preview right with width reclaimed from short
 //! labels. Transient pickers keep the smaller centered floating card.
 //! House style: the card primitive, `▌` selection marker, accent+bold
-//! matched chars, keycap hints in the bottom border, an honest count
-//! top-right, a thumb-only results scrollbar and one rule between the
-//! list and the preview.
+//! matched chars (paired inks for replacement), keycap hints in the
+//! bottom border, an honest count top-right, a thumb-only results
+//! scrollbar and one rule between the list and the preview.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -27,7 +27,28 @@ mod workspace_tests;
 use rows::render_results;
 
 use super::card::Card;
+use super::field::FieldInk;
 use super::style::Tokens;
+
+#[derive(Clone, Copy)]
+enum EditSide {
+    Old,
+    New,
+}
+
+impl EditSide {
+    /// Each field and the corresponding edit in every row share one ink.
+    fn ink(self, t: &Tokens) -> Style {
+        let (fg, bg) = match self {
+            Self::Old => (t.diff_del, t.diff_del_bg),
+            Self::New => (t.diff_add, t.diff_add_bg),
+        };
+        Style::default()
+            .fg(t.readable(fg, bg))
+            .bg(bg)
+            .add_modifier(Modifier::BOLD)
+    }
+}
 
 /// Dim the backdrop: the editor stays readable under the card (0003 §2.1
 /// live backdrop), with fg colors pulled toward the base.
@@ -153,9 +174,28 @@ pub(crate) fn render_picker(
 
     // input row(s) + content split; replace mode adds a second field
     let input_h = strop_paint::geometry::picker_input_height(kind, p.replacement_visible);
+    let tiny = inner.height < input_h.saturating_add(1);
+    let schema = kind.schema();
+    let query_roles = !schema.is_plain();
+    let find_ink = FieldInk {
+        literal: if replace_mode {
+            EditSide::Old.ink(t)
+        } else {
+            Style::default().fg(t.text)
+        },
+        highlights: if query_roles && (!tiny || replace_mode) {
+            glue.query_highlights
+        } else {
+            &[]
+        },
+    };
+    let with_ink = || FieldInk {
+        literal: EditSide::New.ink(t),
+        highlights: &[],
+    };
     // A tiny terminal spends its last row on the active editor, not results.
     // Do not rewrite the retained viewport while it cannot be displayed.
-    if inner.height < input_h.saturating_add(1) {
+    if tiny {
         let with = replace_mode && p.field == strop_picker::Field::Replace;
         let projected = super::field::project(
             t,
@@ -172,7 +212,7 @@ pub(crate) fn render_picker(
             },
             true,
             inner.width,
-            &[],
+            if with { with_ink() } else { find_ink },
         );
         let cursor = projected.cursor;
         frame.render_widget(Paragraph::new(projected.line), inner);
@@ -190,8 +230,6 @@ pub(crate) fn render_picker(
     // Every surface that takes filters (0109: its schema declares keys)
     // renders their highlighting; the summary line describes source
     // visibility policy, which only the streaming surfaces have.
-    let schema = kind.schema();
-    let query_roles = !schema.is_plain();
     let summary_roles = matches!(kind, strop_picker::Kind::Files | strop_picker::Kind::Search);
     let search_active = !replace_mode || p.field == strop_picker::Field::Search;
     let search_label = if search_mode {
@@ -206,11 +244,7 @@ pub(crate) fn render_picker(
         p.input.cursor(),
         search_active,
         field_area.width,
-        if query_roles {
-            glue.query_highlights
-        } else {
-            &[]
-        },
+        find_ink,
     );
     let mut field_caret = search.cursor.map(|column| (column, 0u16));
     let marked = search.marked;
@@ -223,7 +257,7 @@ pub(crate) fn render_picker(
             p.replace_input.cursor(),
             !search_active,
             field_area.width,
-            &[],
+            with_ink(),
         );
         if let Some(column) = replacement.cursor {
             field_caret = Some((column, 1));

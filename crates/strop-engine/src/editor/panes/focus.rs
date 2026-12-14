@@ -98,15 +98,12 @@ impl Editor {
         let width = usize::from(frame.width).max(1);
         let height = usize::from(frame.height).max(2);
         let head = pane.sels.primary().head;
-        let columns = width.saturating_sub(self.left_inset(pane.doc));
+        let budget = usize::from(strop_paint::geometry::text_budget(frame).width);
+        let line = self.doc(pane.doc).buf().line_of(head);
         let column = self
-            .screen_column(pane.doc, head, pane.hscroll, columns)
+            .screen_column(pane.doc, head, pane.hscroll, line, budget)
             .unwrap_or(0);
-        let row = self
-            .docs
-            .get(pane.doc)
-            .map_or(0, |document| document.buf().line_of(head))
-            .saturating_sub(pane.view_top);
+        let row = line.saturating_sub(pane.view_top);
         (x + column.min(width - 1), y + 1 + row.min(height - 2))
     }
 }

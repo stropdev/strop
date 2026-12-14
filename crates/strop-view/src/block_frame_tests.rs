@@ -119,6 +119,7 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
         };
         let y = row as u16;
         let text = editor.buf().line_text(line);
+        let text_column = editor.row_inset(doc, line, last + 1);
         let shown = cells(grid, y, text_column, last + 1);
         match kind {
             Kind::Heading { seam } => {
@@ -319,7 +320,8 @@ fn caret_truth(editor: &Editor, (x, y): (u16, u16), columns: u16) {
     let view = editor.view();
     let head = editor.head();
     let line = editor.buf().line_of(head);
-    let expected = editor.left_inset(editor.current()) + head - editor.buf().line_start(line);
+    let expected = editor.row_inset(editor.current(), line, usize::from(columns - 1)) + head
+        - editor.buf().line_start(line);
     if view.hscroll.get() != 0
         || !editor.buf().line_text(line).is_ascii()
         || expected + 1 >= usize::from(columns)

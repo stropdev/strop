@@ -78,6 +78,10 @@ changes. Pickers, the key hints, completion, hover and the `:` line are all
 drawn the same way: a rounded box with its title at the top left and its
 keys along the bottom edge.
 
+In the active file, the current line number and the position on the
+status line share a background. A bracket in the indentation traces the
+block around the cursor without shifting the text or covering Git signs.
+
 The right-hand column of a pane is a scrollbar and a map of your changes
 in one. The grey bar is the scrollbar: its length is the part of the file
 you can see and its place is where you are. A coloured `▎` is a changed

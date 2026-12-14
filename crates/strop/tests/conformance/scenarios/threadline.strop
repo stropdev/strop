@@ -1,0 +1,14 @@
+# Use plain text: indentation is independent of an installed language server.
+# Leave the inner block and return; the bracket must disappear and reappear.
+#! file block.txt "fn main() {\n    if ready {\n        go();\n    }\n}\n"
+#! open block.txt
+#! expect "╭ if ready {"
+#! expect "╰ }"
+resize 80 24
+settle
+keys 3G^
+frame
+keys gg
+frame
+keys 3G^
+frame

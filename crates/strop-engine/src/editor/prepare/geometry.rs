@@ -51,16 +51,25 @@ impl Editor {
         self.gutter(doc).1
     }
 
-    /// Total left inset before a pane's content: blame column + the
-    /// surface's number gutter. Cursor placement and the inactive-pane
-    /// caret both derive from here — one composition, no per-surface
-    /// drift.
+    /// Fixed inset on every row: blame column + the surface's gutter.
     pub fn left_inset(&self, buffer: DocumentId) -> usize {
         let mut inset = self.number_gutter_width(buffer);
         if self.blame_gutter_for(buffer).is_some() {
             inset += BLAME_GUTTER_WIDTH;
         }
         inset
+    }
+
+    /// The inset for one row of the pane's text budget (no scrollbar).
+    /// Only expanded status lines add columns to the fixed margin.
+    pub fn row_inset(&self, doc: DocumentId, line: usize, budget: usize) -> usize {
+        let fixed = self.left_inset(doc);
+        match self.doc(doc).surface_payload() {
+            Some(Surface::Status { view, .. }) => {
+                fixed.saturating_add(view.rail(line, budget.saturating_sub(fixed)).width())
+            }
+            _ => fixed,
+        }
     }
 
     /// The text cell `byte` shows on, with its document's tab width: the
@@ -76,7 +85,7 @@ impl Editor {
     /// The single byte-to-screen conversion (mouse RFC): the byte's text
     /// cell projected through the horizontal `origin` by the proved `clip`
     /// and moved right past the gutter, as a column of the pane. `None`
-    /// outside the pane's `columns` text columns or while the layout is
+    /// outside the pane's text budget or while the layout is
     /// cold. A click on that column lands back on the byte's glyph
     /// (`cell_at_clip`).
     pub(crate) fn screen_column(
@@ -84,10 +93,13 @@ impl Editor {
         doc: DocumentId,
         byte: usize,
         origin: DisplayColumn,
-        columns: usize,
+        line: usize,
+        budget: usize,
     ) -> Option<usize> {
+        let inset = self.row_inset(doc, line, budget);
+        let columns = budget.checked_sub(inset)?;
         let cell = self.text_cell(doc, byte)?;
         let visible = strop_kernel::viewport::clip(cell.get(), 1, origin.get(), columns)?;
-        Some(self.left_inset(doc) + visible.x)
+        Some(inset + visible.x)
     }
 }

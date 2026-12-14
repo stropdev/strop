@@ -15,6 +15,37 @@ pub(super) struct FieldLine {
     pub marked: Option<(u16, u16)>,
 }
 
+/// Only unqualified text takes the field's ink. Query syntax and
+/// diagnostics keep their own roles even when the value is tinted.
+pub(super) struct FieldInk<'a> {
+    pub literal: Style,
+    pub highlights: &'a [HighlightSpan],
+}
+
+/// Keep a cell free for the input, even when the label needs an ellipsis.
+fn label_spans(label: &str, budget: usize, style: Style) -> (Vec<Span<'static>>, usize) {
+    let mut spans = Vec::new();
+    if label.is_empty() {
+        return (spans, 0);
+    }
+    let text = format!("{label} ");
+    let label = super::clip::clip_end(&text, budget);
+    let mut prefix = 0;
+    for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
+        let Some(visible) = clip(glyph, DisplayColumn::new(0), budget) else {
+            continue;
+        };
+        let text = if visible.complete {
+            printable_grapheme(&grapheme).to_string()
+        } else {
+            " ".repeat(visible.width)
+        };
+        spans.push(Span::styled(text, style));
+        prefix = visible.x.saturating_add(visible.width);
+    }
+    (spans, prefix)
+}
+
 pub(super) fn project(
     t: &Tokens,
     label: &str,
@@ -22,7 +53,7 @@ pub(super) fn project(
     caret: usize,
     active: bool,
     width: u16,
-    highlights: &[HighlightSpan],
+    ink: FieldInk<'_>,
 ) -> FieldLine {
     if width == 0 {
         return FieldLine {
@@ -31,40 +62,27 @@ pub(super) fn project(
             marked: None,
         };
     }
-    let label = if label.is_empty() {
-        String::new()
-    } else {
-        format!("{label} ")
-    };
-    let label_budget = usize::from(width.saturating_sub(1));
-    // A narrow field ellipsizes the label instead of letting it vanish
-    // into clipped blanks (0068 B3).
-    let label = super::clip::clip_end(&label, label_budget);
-    let mut spans = Vec::new();
-    let mut prefix = 0usize;
-    for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
-        let Some(visible) = clip(glyph, DisplayColumn::new(0), label_budget) else {
-            continue;
-        };
-        spans.push(Span::styled(
-            if visible.complete {
-                printable_grapheme(&grapheme).to_string()
-            } else {
-                " ".repeat(visible.width)
-            },
-            Style::default().fg(if active { t.accent } else { t.muted }),
-        ));
-        prefix = visible.x.saturating_add(visible.width);
-    }
+    let (mut spans, prefix) = label_spans(
+        label,
+        usize::from(width.saturating_sub(1)),
+        Style::default().fg(if active { t.accent } else { t.muted }),
+    );
     let available = usize::from(width).saturating_sub(prefix);
     let layout = LineLayout::build(value, 4);
     let caret_cell = layout.cell_at_byte(caret.min(value.len())).get();
     let origin = DisplayColumn::new(caret_cell.saturating_sub(available.saturating_sub(1)));
     let mut used = 0usize;
-    let diagnosed = highlights
+    let diagnosed = ink
+        .highlights
         .iter()
         .find(|span| matches!(span.role, Role::Error | Role::Incomplete))
         .map(|span| span.range.clone());
+    let unmarked = if ink.highlights.is_empty() {
+        ink.literal
+    } else {
+        // Spaces between query tokens don't belong to either token.
+        Style::default().fg(t.text)
+    };
     let mut marked: Option<(usize, usize)> = None;
     for (glyph, grapheme) in RopeGraphemes::new(value.into(), 4) {
         if glyph.cell.get() >= origin.get().saturating_add(available) {
@@ -73,14 +91,12 @@ pub(super) fn project(
         let Some(visible) = clip(glyph, origin, available) else {
             continue;
         };
-        let style = highlights
+        let style = ink
+            .highlights
             .iter()
             .rev()
             .find(|span| span.range.contains(&glyph.byte))
-            .map_or_else(
-                || Style::default().fg(t.text),
-                |span| role_style(t, span.role),
-            );
+            .map_or(unmarked, |span| role_style(t, span.role, ink.literal));
         let text = if visible.complete && grapheme != "\t" {
             printable_grapheme(&grapheme).to_string()
         } else {
@@ -114,12 +130,13 @@ pub(super) fn project(
     }
 }
 
-fn role_style(t: &Tokens, role: Role) -> Style {
+fn role_style(t: &Tokens, role: Role, literal: Style) -> Style {
     match role {
         Role::QualifierKey => Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
         Role::Punctuation => Style::default().fg(t.muted),
         Role::Operator => Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
-        Role::Value | Role::Literal => Style::default().fg(t.text),
+        Role::Literal => literal,
+        Role::Value => Style::default().fg(t.text),
         Role::Regex => Style::default().fg(t.syn.keyword),
         Role::Negation | Role::Error => Style::default()
             .fg(t.error)
@@ -137,7 +154,18 @@ mod tests {
         for width in [1, 4, 12, 40] {
             for caret in [0, 3, 6, text.len()] {
                 let t = Tokens::new(strop_core::theme::ThemeId::Hone);
-                let projection = project(&t, "find", text, caret, true, width, &[]);
+                let projection = project(
+                    &t,
+                    "find",
+                    text,
+                    caret,
+                    true,
+                    width,
+                    FieldInk {
+                        literal: Style::default().fg(t.text),
+                        highlights: &[],
+                    },
+                );
                 assert!(projection.line.width() <= usize::from(width));
                 assert!(projection.cursor.is_some_and(|column| column < width));
                 assert!(projection

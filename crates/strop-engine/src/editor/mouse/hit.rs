@@ -72,7 +72,7 @@ pub(crate) fn hit_in(
     let start = buf.line_start(line);
     let byte = match viewport::cell_at(
         usize::from(x),
-        editor.left_inset(prepared.doc),
+        editor.row_inset(prepared.doc, line, usize::from(budget.width)),
         prepared.hscroll.get(),
     ) {
         // the gutter: the line's first column

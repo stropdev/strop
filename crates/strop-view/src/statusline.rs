@@ -228,18 +228,29 @@ impl<'s> Modeline<'s> {
             row.group();
             row.push(format!("{percent:>3}%"), muted);
         }
-        row.group();
+        // Borrow one separator cell for the leading edge of the position
+        // chip. The digits, colon and every other field stay put.
+        let lead = if self.source_position { " " } else { "" };
+        row.pad(layout::SEP.saturating_sub(lead.len()));
         row.push(
             format!(
-                "{:>line$}:{:<col$}",
+                "{lead}{:>line$}:{:<col$}",
                 self.line,
                 self.col,
                 line = self.line_cells(),
                 col = self.col_cells()
             ),
-            Style::default().fg(t.secondary),
+            self.position_style(t),
         );
         row.spans
+    }
+
+    fn position_style(&self, t: &Tokens) -> Style {
+        if self.source_position {
+            t.source_position()
+        } else {
+            Style::default().fg(t.secondary)
+        }
     }
 
     fn chip_span<'a>(&self, t: &Tokens, text: impl Into<Cow<'a, str>>) -> Span<'a> {
@@ -276,7 +287,7 @@ impl<'s> Modeline<'s> {
                 cells.saturating_sub(chip_cells),
             )
             .into_owned(),
-            Style::default().fg(t.secondary),
+            self.position_style(t),
         ));
         spans
     }

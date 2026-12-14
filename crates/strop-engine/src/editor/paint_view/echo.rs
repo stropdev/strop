@@ -55,12 +55,12 @@ pub fn caret_cell(
     top: usize,
     origin: DisplayColumn,
 ) -> Option<(u16, u16)> {
-    let row = editor.doc(doc).buf().line_of(byte).checked_sub(top)?;
+    let line = editor.doc(doc).buf().line_of(byte);
+    let row = line.checked_sub(top)?;
     if row >= usize::from(area.height) {
         return None;
     }
-    let columns = usize::from(area.width).checked_sub(editor.left_inset(doc))?;
-    let col = editor.screen_column(doc, byte, origin, columns)?;
+    let col = editor.screen_column(doc, byte, origin, line, usize::from(area.width))?;
     Some((
         area.x
             .saturating_add(u16::try_from(col).unwrap_or(u16::MAX)),
@@ -79,7 +79,7 @@ pub fn active_caret(editor: &Editor) -> Option<(u16, u16)> {
             width: 0,
             height: 0,
         },
-        |window| window.rect,
+        |window| window.budget,
     );
     caret_cell(
         editor,

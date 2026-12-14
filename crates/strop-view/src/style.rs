@@ -127,6 +127,14 @@ impl Tokens {
         }
     }
 
+    /// The current number and its position at the foot of the screen.
+    pub(crate) fn source_position(&self) -> Style {
+        Style::default()
+            .fg(self.on_accent)
+            .bg(self.accent)
+            .add_modifier(Modifier::BOLD)
+    }
+
     /// Diagnostic severity → ink; one source for the gutter sign, the
     /// EOL note, the statusline counts and the diagnostics picker.
     pub(crate) fn severity(
@@ -222,6 +230,29 @@ impl Tokens {
             "lsp" => self.syn.r#type,
             "buf" => self.syn.string,
             _ => self.muted,
+        }
+    }
+
+    /// A semantic ink that clears 4.5:1 on the surface can fall short on
+    /// a tint or selected band. Keep that plane and fall back to text.
+    pub(crate) fn readable(&self, ink: Color, background: Color) -> Color {
+        fn channel(value: u8) -> f64 {
+            let value = f64::from(value) / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        let luminance = |r, g, b| 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        let (Color::Rgb(r, g, b), Color::Rgb(br, bg, bb)) = (ink, background) else {
+            return self.text;
+        };
+        let (a, b) = (luminance(r, g, b), luminance(br, bg, bb));
+        if a.max(b) + 0.05 >= 4.5 * (a.min(b) + 0.05) {
+            ink
+        } else {
+            self.text
         }
     }
 

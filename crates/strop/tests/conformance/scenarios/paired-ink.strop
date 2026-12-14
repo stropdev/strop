@@ -1,0 +1,11 @@
+# A replacement pair and its selected marker in a real project search.
+#! file file "keep me\nold value\n"
+#! open file
+#! expect "new value"
+resize 100 30
+settle
+keys <space>R
+settle
+keys old<tab>new
+settle
+frame

@@ -79,7 +79,9 @@ use crate::editor::{Document, Editor, Pane};
 // in the recorded pane witness when the replay covered multiple positions (#941).
 // Version 41: Copper and Copper Light change the theme picker rows and
 // the frame checks of recordings that open it (#945).
-const SEMANTIC_VERSION: u32 = 41;
+// Version 42: the current block and position, Git hunk gutter and paired
+// replacement previews change recorded frame cells (#958).
+const SEMANTIC_VERSION: u32 = 42;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

@@ -156,3 +156,155 @@ fn branch_picker() {
         settle_analysis()
     });
 }
+
+/// Replace line two of the working file and expand its status entry.
+fn expanded_status(replacement: &str) -> (tempfile::TempDir, Editor) {
+    let (root, mut editor) = work_fixture();
+    let path = root.path().join("src/lib.rs");
+    let before = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(path, before.replace("line 2\n", replacement)).unwrap();
+    keys(&mut editor, " gg");
+    keys(&mut editor, "=");
+    (root, editor)
+}
+
+fn cells(grid: &ratatui::buffer::Buffer, y: u16, end: u16) -> String {
+    (0..end).map(|x| grid[(x, y)].symbol()).collect()
+}
+
+#[test]
+fn status_rail_aligns_both_sides_and_keeps_the_tint_off_code() {
+    use crate::style::Tokens;
+    use ratatui::style::Modifier;
+    use strop_core::theme::ThemeId;
+
+    let (_root, mut editor) = expanded_status("line revised\nextra\n");
+    for id in ThemeId::ALL {
+        editor.set_theme(id);
+        let t = Tokens::new(id);
+        let grid = frame(&mut editor, &mut settle_analysis(), (100, 24));
+        assert_eq!(cells(&grid, 3, 14), "▌ M src/lib.rs");
+        assert_eq!(grid[(0, 3)].fg, t.accent);
+        assert!(grid[(8, 3)].modifier.contains(Modifier::BOLD));
+        assert!((0..99).all(|x| grid[(x, 3)].bg == t.preview));
+        assert_eq!(cells(&grid, 4, 4), "│ @@");
+        for (y, patch, tint, ink) in [
+            (5, "│   1   1  line 1", t.surface, t.secondary),
+            (6, "│   2     -line 2", t.diff_del_bg, t.text),
+            (7, "│       2 +line revised", t.diff_add_bg, t.text),
+            (8, "│       3 +extra", t.diff_add_bg, t.text),
+            (9, "│   3   4  line 3", t.surface, t.secondary),
+        ] {
+            assert_eq!(cells(&grid, y, 99).trim_end(), patch);
+            assert!((1..=10).all(|x| grid[(x, y)].bg == tint));
+            assert!((11..99).all(|x| grid[(x, y)].bg == t.base));
+            assert_eq!(grid[(11, y)].fg, ink);
+            assert_eq!(
+                editor.buf().line_text(usize::from(y)),
+                patch.chars().skip(10).collect::<String>()
+            );
+        }
+        // Even the changed substring stays on the base plane; weight
+        // carries intra-line emphasis. The sign uses the rail's ink.
+        assert!(grid[(16, 7)].modifier.contains(Modifier::BOLD));
+        assert_eq!(grid[(10, 7)].fg, grid[(8, 7)].fg);
+        assert_eq!(grid[(10, 6)].fg, grid[(4, 6)].fg);
+        for y in [3, 5, 6, 7, 8, 9] {
+            for x in 1..99 {
+                let cell = &grid[(x, y)];
+                if cell.symbol() != " " {
+                    let ratio = crate::theme_tests::contrast(cell.fg, cell.bg);
+                    assert!(ratio >= 4.5, "{} {x},{y}: {ratio}", id.name());
+                }
+            }
+        }
+    }
+}
+
+fn click(editor: &mut Editor, column: u16, row: u16) {
+    use crate::editor::events::Request;
+    use strop_core::frontend_input::{Input, Modifiers, MouseButton, MouseEvent, MouseKind};
+    let left = MouseButton::Left;
+    for kind in [MouseKind::Press(left), MouseKind::Release(left)] {
+        editor.handle_app_event(Request::Input(Input::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: Modifiers::default(),
+            clicks: 1,
+        })));
+    }
+}
+
+#[test]
+fn status_rail_drops_numbers_before_signs_and_round_trips_pointer_and_caret() {
+    let (_root, mut editor) = expanded_status("a界\tb\n");
+    let start = editor.buf().line_start(7);
+    for (columns, sign) in [(72, 10), (71, 2), (24, 2), (100, 10)] {
+        let grid = frame(&mut editor, &mut settle_analysis(), (columns, 24));
+        assert_eq!(grid[(sign, 7)].symbol(), "+");
+        assert_eq!(grid[(sign, 6)].symbol(), "-");
+        assert_eq!(grid[(sign + 2, 7)].symbol(), "界");
+        assert_eq!(grid[(sign + 8, 7)].symbol(), "b");
+        for (x, byte, caret) in [
+            (sign + 3, 2, sign + 2),
+            (sign + 8, 6, sign + 8),
+            (1, 0, sign),
+        ] {
+            click(&mut editor, x, 7);
+            assert_eq!(editor.head(), start + byte);
+            let grid = frame(&mut editor, &mut settle_analysis(), (columns, 24));
+            assert_eq!(
+                strop_engine::editor::paint_view::active_caret(&editor),
+                Some((caret, 7))
+            );
+            let t = crate::style::Tokens::new(editor.theme());
+            assert_eq!(grid[(0, 7)].symbol(), "▌");
+            assert_eq!(grid[(sign, 7)].bg, t.diff_add_bg);
+            assert_eq!(
+                grid[(0, 3)].bg,
+                t.preview,
+                "file stays selected in its hunk"
+            );
+        }
+    }
+}
+
+#[test]
+fn status_rail_keeps_the_last_code_cell_clear_of_the_scrollbar() {
+    let (_root, mut editor) = expanded_status(&format!("{}end\n", "a".repeat(100)));
+    for (columns, sign) in [(80, 10), (40, 2)] {
+        keys(&mut editor, "8G0");
+        frame(&mut editor, &mut settle_analysis(), (columns, 24));
+        keys(&mut editor, "$");
+        let grid = frame(&mut editor, &mut settle_analysis(), (columns, 24));
+        assert!(editor.view().hscroll.get() > 0);
+        assert_eq!(grid[(sign - 1, 7)].symbol(), "+");
+        let last = columns - 2;
+        assert_eq!(grid[(last, 7)].symbol(), "d");
+        assert_eq!(
+            strop_engine::editor::paint_view::active_caret(&editor),
+            Some((last, 7))
+        );
+        let end = editor.head();
+        click(&mut editor, last - 2, 7);
+        assert_eq!(editor.head(), end - 2);
+        click(&mut editor, sign - 1, 7);
+        assert_eq!(editor.head(), editor.buf().line_start(7));
+        let grid = frame(&mut editor, &mut settle_analysis(), (columns, 24));
+        assert_eq!(grid[(sign, 7)].symbol(), "+");
+    }
+}
+
+#[test]
+fn status_rail_sizes_the_whole_hunk_to_the_largest_number() {
+    let (_root, mut editor) = expanded_status(&"new\n".repeat(999));
+    let grid = frame(&mut editor, &mut settle_analysis(), (74, 24));
+    assert_eq!(cells(&grid, 5, 19), "│    1    1  line 1");
+    assert_eq!(cells(&grid, 6, 19), "│    2      -line 2");
+    keys(&mut editor, "G");
+    let grid = frame(&mut editor, &mut settle_analysis(), (74, 24));
+    assert!((0..23).any(|y| cells(&grid, y, 16) == "│      1000 +new"));
+    let grid = frame(&mut editor, &mut settle_analysis(), (73, 24));
+    assert!((0..23).any(|y| cells(&grid, y, 6) == "│ +new"));
+}

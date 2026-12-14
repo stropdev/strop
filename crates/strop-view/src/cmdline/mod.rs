@@ -92,7 +92,10 @@ pub(super) fn render(
             caret,
             true,
             u16::try_from(field_width.saturating_sub(1)).unwrap_or(u16::MAX),
-            &highlights,
+            super::field::FieldInk {
+                literal: Style::default().fg(t.text),
+                highlights: &highlights,
+            },
         );
         caret_x = field.cursor.map(|column| {
             row.x

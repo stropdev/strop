@@ -4,7 +4,7 @@
 //! prefix. Intra-line emphasis is a byte range the row loop paints over
 //! the tint (delta's two tiers).
 
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
 
 use crate::style::Tokens;
@@ -47,17 +47,45 @@ pub(crate) fn hunk_header(t: &Tokens, hunk: &Hunk) -> Vec<Span<'static>> {
     ]
 }
 
-/// A status buffer's diff line (0100 §4.2): the prefix in the diff ink,
-/// the text in `fg.text`. The spans are the buffer row's own bytes.
-pub(crate) fn prefixed(t: &Tokens, line: &DiffLine) -> Vec<Span<'static>> {
-    let prefix = match line.origin {
+/// Over the status rail's tinted planes, draw semantic inks a quarter
+/// of the way toward text to keep even small digits legible (4.5:1).
+pub(crate) fn over_tint(t: &Tokens, ink: Color) -> Color {
+    let (Color::Rgb(r, g, b), Color::Rgb(tr, tg, tb)) = (ink, t.text) else {
+        return ink;
+    };
+    let lift = |a: u8, b| a.midpoint(a.midpoint(b));
+    Color::Rgb(lift(r, tr), lift(g, tg), lift(b, tb))
+}
+
+pub(crate) fn rail_style(t: &Tokens, origin: LineOrigin) -> Style {
+    match origin_bg(t, origin) {
+        Some(bg) => Style::default()
+            .fg(over_tint(t, origin_fg(t, origin)))
+            .bg(bg),
+        None => Style::default().fg(t.muted).bg(t.surface),
+    }
+}
+
+pub(crate) fn prefix(t: &Tokens, origin: LineOrigin) -> Span<'static> {
+    let prefix = match origin {
         LineOrigin::Addition => "+",
         LineOrigin::Deletion => "-",
         LineOrigin::Context => " ",
     };
+    Span::styled(prefix, rail_style(t, origin).add_modifier(Modifier::BOLD))
+}
+
+/// A status buffer's diff line: the tinted prefix remains byte zero;
+/// only the rail, not the code, carries the change colour.
+pub(crate) fn prefixed(t: &Tokens, line: &DiffLine) -> Vec<Span<'static>> {
+    let text = if line.origin == LineOrigin::Context {
+        t.secondary
+    } else {
+        t.text
+    };
     vec![
-        Span::styled(prefix, Style::default().fg(origin_fg(t, line.origin))),
-        Span::styled(line.text_str().into_owned(), Style::default().fg(t.text)),
+        prefix(t, line.origin),
+        Span::styled(line.text_str().into_owned(), Style::default().fg(text)),
     ]
 }
 
@@ -98,7 +126,7 @@ mod tests {
         };
         let spans = prefixed(&t, &line);
         assert_eq!(spans[0].content, "-");
-        assert_eq!(spans[0].style.fg, Some(t.diff_del));
+        assert_eq!(spans[0].style.bg, Some(t.diff_del_bg));
         assert_eq!(spans[1].content, "line 2");
         assert_eq!(spans[1].style.fg, Some(t.text));
     }

@@ -11,6 +11,7 @@ use super::*;
 
 mod collection;
 mod commit_message;
+mod guides;
 mod overlays;
 mod owner;
 mod substitute;
@@ -25,6 +26,7 @@ pub(super) fn render_pane(
     frame: &mut Frame,
     area: Rect,
     view: &PaneView,
+    position: Option<Style>,
 ) {
     let rows = usize::from(area.height);
     let body = view.body;
@@ -77,6 +79,10 @@ pub(super) fn render_pane(
     let blame = body.blame;
     let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
+    let extra_gutter = |line| match surface {
+        Some(strop_paint::surface::SurfaceView::Status { view }) => view.rail(line, width).width(),
+        _ => 0,
+    };
     let cells = Cells {
         gutter: number_width,
         text: width,
@@ -156,10 +162,11 @@ pub(super) fn render_pane(
                 },
                 cells,
             );
+            let width = width.saturating_sub(extra_gutter(line_idx));
             if let Some(line) = view.over.substituted(line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
                 out.band(painted.gutter_bg);
-                out.gutter(&painted.gutter);
+                out.gutter(&painted.gutter, None);
                 out.band(None);
                 out.spans(&substitute::spans(
                     t,
@@ -177,7 +184,7 @@ pub(super) fn render_pane(
             out.band(band);
             margins.paint(&mut out, scratch, t, line_idx);
             out.band(band.or(painted.gutter_bg));
-            out.gutter(&painted.gutter);
+            out.gutter(&painted.gutter, position.filter(|_| cursor));
             out.band(None);
             style.decorations = painted.text;
             style.row_bg = painted.row_bg;
@@ -209,27 +216,31 @@ pub(super) fn render_pane(
             out.pad();
         }
     };
-    if let Some(analysis) = &analysis {
-        for row in 0..rows {
-            let line = view.view_top.saturating_add(row);
-            if !shown.contains(&line) {
-                break;
-            }
-            for column in analysis.guides.columns(line) {
-                let Some(x) = column
-                    .get()
-                    .checked_sub(view.hscroll.get())
-                    .filter(|x| *x < width)
-                else {
-                    continue;
-                };
-                let at = (area.x + (inset + x) as u16, area.y + row as u16);
-                let cell = &mut frame.buffer_mut()[at];
-                if cell.symbol() == " " {
-                    cell.set_symbol("│").set_fg(t.guide);
-                }
-            }
-        }
+    if let Some(analysis) = analysis.filter(|_| {
+        width > 0
+            && !shown.is_empty()
+            && !matches!(
+                surface,
+                Some(strop_paint::surface::SurfaceView::Status { .. })
+            )
+    }) {
+        // The guides never enter a margin, a filler row or the scrollbar.
+        let width = u16::try_from(width).unwrap_or(area.width);
+        let text = Rect::new(
+            area.right().saturating_sub(width),
+            area.y,
+            width,
+            u16::try_from(shown.len()).unwrap_or(area.height),
+        );
+        guides::paint(
+            cells_buf,
+            text,
+            t,
+            &analysis.guides,
+            view.hscroll,
+            shown.start,
+            position.map(|_| cur_line),
+        );
     }
 }
 

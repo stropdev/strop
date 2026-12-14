@@ -634,6 +634,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
         services: None,
         errors: 1,
         warnings: 0,
+        source_position: true,
         line: 12,
         col: 3,
         lines: 99,

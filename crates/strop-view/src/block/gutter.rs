@@ -54,7 +54,11 @@ impl Default for Cells {
 
 /// The list gutter (status, log, files): the sign column and a space.
 pub(crate) fn list(t: &Tokens, sign: Sign) -> Cells {
-    Cells::List(match sign {
+    Cells::List(list_mark(t, sign))
+}
+
+pub(crate) fn list_mark(t: &Tokens, sign: Sign) -> Mark {
+    match sign {
         Sign::Blank => Mark {
             symbol: " ",
             style: Style::default(),
@@ -67,7 +71,7 @@ pub(crate) fn list(t: &Tokens, sign: Sign) -> Cells {
             symbol: "│",
             style: Style::default().fg(t.faint),
         },
-    })
+    }
 }
 
 /// The lines and source gutters: a sign, the number right-aligned, the
@@ -167,7 +171,7 @@ mod tests {
         let area = ratatui::layout::Rect::new(0, 0, 40, 1);
         let mut buffer = ratatui::buffer::Buffer::empty(area);
         let mut row = RowPainter::new(&mut buffer, area, 0);
-        row.gutter(&cells);
+        row.gutter(&cells, None);
         row.at()
     }
 

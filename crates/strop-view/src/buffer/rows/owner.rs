@@ -131,8 +131,8 @@ impl<'a> Owner<'a> {
                 status,
                 line,
                 row.text,
-                row.cursor_line,
-                row.cursor,
+                (row.cursor_line, view.overlays),
+                view.hscroll.get() != 0,
                 cells.text,
             )
             .unwrap_or_else(|| list_blank(t, row.cursor)),
