@@ -79,6 +79,10 @@ pub(super) fn render_pane(
     let blame = body.blame;
     let inset = blame.map_or(0, |_| strop_paint::geometry::BLAME_GUTTER_WIDTH) + number_width;
     let width = usize::from(area.width).saturating_sub(inset);
+    let extra_gutter = |line| match surface {
+        Some(strop_paint::surface::SurfaceView::Status { view }) => view.rail(line, width).width(),
+        _ => 0,
+    };
     let cells = Cells {
         gutter: number_width,
         text: width,
@@ -158,6 +162,7 @@ pub(super) fn render_pane(
                 },
                 cells,
             );
+            let width = width.saturating_sub(extra_gutter(line_idx));
             if let Some(line) = view.over.substituted(line_idx) {
                 margins.paint(&mut out, scratch, t, line_idx);
                 out.band(painted.gutter_bg);
@@ -211,7 +216,14 @@ pub(super) fn render_pane(
             out.pad();
         }
     };
-    if let Some(analysis) = analysis.filter(|_| width > 0 && !shown.is_empty()) {
+    if let Some(analysis) = analysis.filter(|_| {
+        width > 0
+            && !shown.is_empty()
+            && !matches!(
+                surface,
+                Some(strop_paint::surface::SurfaceView::Status { .. })
+            )
+    }) {
         // The guides never enter a margin, a filler row or the scrollbar.
         let width = u16::try_from(width).unwrap_or(area.width);
         let text = Rect::new(

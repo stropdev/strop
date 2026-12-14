@@ -78,11 +78,41 @@ pub struct StatusView {
     /// What `=` opened; carried into every refresh.
     pub expanded: Vec<StatusEntry>,
     pub rows: Vec<StatusRow>,
+    /// One width across all expanded hunks, measured with the snapshot.
+    rail: StatusRail,
     /// False until the first snapshot lands (the buffer says "loading").
     pub loaded: bool,
 }
 
+/// Old and new numbers inserted between the list gutter and the real
+/// patch prefix. A missing side still occupies its column.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StatusRail {
+    pub digits: usize,
+}
+
+impl StatusRail {
+    pub fn width(self) -> usize {
+        if self.digits == 0 {
+            return 0;
+        }
+        self.digits.saturating_add(1).saturating_mul(2)
+    }
+}
+
 impl StatusView {
+    /// `available` excludes the list gutter and scrollbar. Drop both
+    /// columns together before the sign and 60 code cells stop fitting.
+    pub fn rail(&self, line: usize, available: usize) -> StatusRail {
+        if matches!(self.row(line), Some(StatusRow::Line { .. }))
+            && available.saturating_sub(self.rail.width()) > 60
+        {
+            self.rail
+        } else {
+            StatusRail::default()
+        }
+    }
+
     pub fn row(&self, line: usize) -> Option<StatusRow> {
         self.rows.get(line).copied()
     }
@@ -142,7 +172,8 @@ impl StatusView {
         self.tree = tree;
         self.deltas = deltas;
         self.loaded = true;
-        let (text, rows) = build(&self.tree, &self.deltas);
+        let (text, rows, rail) = build(&self.tree, &self.deltas);
+        self.rail = rail;
         self.rows = rows;
         text
     }
@@ -156,8 +187,12 @@ fn origin_prefix(origin: LineOrigin) -> char {
     }
 }
 
-/// The buffer text and one row per line of it.
-pub fn build(tree: &WorkingTree, deltas: &[(StatusEntry, FileDelta)]) -> (String, Vec<StatusRow>) {
+/// The buffer text, one row per line and the rail measured over both sides.
+fn build(
+    tree: &WorkingTree,
+    deltas: &[(StatusEntry, FileDelta)],
+) -> (String, Vec<StatusRow>, StatusRail) {
+    let mut largest = 0;
     let mut text = String::new();
     let mut rows = Vec::new();
     let mut push = |line: &str, row: StatusRow| {
@@ -222,6 +257,9 @@ pub fn build(tree: &WorkingTree, deltas: &[(StatusEntry, FileDelta)]) -> (String
                             },
                         );
                         for (line_at, line) in hunk.lines.iter().enumerate() {
+                            largest = largest
+                                .max(line.old_lineno.unwrap_or(0))
+                                .max(line.new_lineno.unwrap_or(0));
                             push(
                                 &format!("{}{}", origin_prefix(line.origin), line.text_str()),
                                 StatusRow::Line {
@@ -236,7 +274,11 @@ pub fn build(tree: &WorkingTree, deltas: &[(StatusEntry, FileDelta)]) -> (String
             }
         }
     }
-    (text, rows)
+    let digits = usize::try_from(largest.checked_ilog10().unwrap_or(0))
+        .unwrap_or(0)
+        .saturating_add(1)
+        .max(3);
+    (text, rows, StatusRail { digits })
 }
 
 #[cfg(test)]
@@ -258,7 +300,7 @@ mod tests {
             head: Some("main".into()),
             ..Default::default()
         };
-        let (text, rows) = build(&tree, &[]);
+        let (text, rows, _) = build(&tree, &[]);
         assert_eq!(
             text,
             "Head: main\n\nNothing to commit, working tree clean\n"
@@ -302,7 +344,7 @@ mod tests {
                 line(LineOrigin::Addition, "fn b() {}"),
             ],
         );
-        let (text, rows) = build(&tree, &[(unstaged, FileDelta::Hunks(vec![hunk]))]);
+        let (text, rows, _) = build(&tree, &[(unstaged, FileDelta::Hunks(vec![hunk]))]);
         assert_eq!(
             text,
             "Head: main\n\

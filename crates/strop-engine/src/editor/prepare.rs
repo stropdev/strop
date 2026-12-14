@@ -184,8 +184,9 @@ impl Editor {
             if !terminal_input && h != 0 {
                 // 0064 §1: clamp against the same reserved budget paint
                 // draws into — the track column is never content.
-                let width = usize::from(text_budget(*rect).width)
-                    .saturating_sub(self.left_inset(self.current()));
+                let budget = usize::from(text_budget(*rect).width);
+                let line = self.buf().line_of(self.head());
+                let width = budget.saturating_sub(self.row_inset(pane_doc, line, budget));
                 if let Some(column) = self.text_cell(pane_doc, self.head()) {
                     self.view_mut().reveal_column(column, width);
                 } else {

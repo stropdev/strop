@@ -121,7 +121,12 @@ pub(super) fn paint_content(
                         t.diff_del_strong_bg
                     }
                 };
-                cell = cell.bg(bg).add_modifier(Modifier::BOLD);
+                // The status rail leaves code on the base plane: keep the
+                // emphasis, but strengthen a tint only where one exists.
+                if style.row_bg.is_some() {
+                    cell = cell.bg(bg);
+                }
+                cell = cell.add_modifier(Modifier::BOLD);
             }
         }
         if is_source {

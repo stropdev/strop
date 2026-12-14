@@ -78,15 +78,15 @@ impl Editor {
             return;
         };
         self.on_pane(index, |editor| {
-            let width =
-                usize::from(budget.width).saturating_sub(editor.left_inset(editor.current()));
+            let line = editor.buf().line_of(editor.head());
+            let budget = usize::from(budget.width);
+            let width = budget.saturating_sub(editor.row_inset(editor.current(), line, budget));
             let origin = editor.view().hscroll.get();
             let moved = if right {
                 origin.saturating_add(cells)
             } else {
                 origin.saturating_sub(cells)
             };
-            let line = editor.buf().line_of(editor.head());
             let (end, _) = editor.cluster_cells(editor.buf().line_end(line));
             // the cells a cursor can sit on: past the end outside Normal
             let reach = end.get() + usize::from(editor.mode != Mode::Normal);
