@@ -40,11 +40,11 @@ The same letters mean the same thing everywhere: `s` stages, `u` unstages,
 ```
 
 Each section starts with a rule that names it and counts its files; each
-file row ends in its own `+N -M` (or `binary`). The rows are entries, not
-lines, so there are no line numbers: `▌` marks the cursor's
-row, and a `│` runs down the rows of a file you expanded with `=`. An
-expanded diff reads like the diff view: the changed text on a quiet tint,
-the changed part of a line emphasised. The buffer holds the words — a
+file row ends in its own `+N -M` (or `binary`). Press `=` to expand a file.
+The file stays highlighted while you move through its patch. The gutter
+shows old and new line numbers beside the changes, leaving the code on
+plain paper. In a narrow pane the numbers disappear but the signs stay.
+The buffer holds the words — a
 section's row holds `Staged`, a diff row its `+` or `-` and the line — so a
 yank of a hunk is still a patch.
 

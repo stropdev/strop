@@ -8,7 +8,8 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 - **Copper is the new default.** For the same palette on warm paper, use `:theme copper-light`. Both draw on [Alder Linux](https://alderlinux.dev/) and Sanzo Wada’s *A Dictionary of Color Combinations*. All seven earlier themes are still available. To keep the previous default, set `theme = "hone"` in `~/.config/strop/config.toml`.
 - `Ctrl-d` and `Ctrl-u` scroll the window as in Vim. The scrollbar now sits behind Git marks rather than hiding them.
-- **Recordings:** replay and export read trace schema 3 only. Tape semantics are now version 41; older semantics are refused. Record a new tape with this version before replaying it.
+- **Threadline** links the current line number and status position and traces the block around the cursor. **Hunk rail** puts old and new line numbers beside an expanded Git patch. **Paired ink** highlights just the match and its replacement in `Space R` and joins the selected pair with a bracket.
+- **Recordings:** replay and export read trace schema 3 only. Tape semantics are now version 42; older semantics are refused. Record a new tape with this version before replaying it.
 
 ### Fixed
 

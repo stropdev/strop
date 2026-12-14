@@ -339,8 +339,10 @@ Replace is two steps.
 
 1. `Space R`, type the term, `Tab`, type the replacement. (If Search already
    holds a term, `Space R` keeps it and starts in **With**.) Every hit shows a
-   `-`/`+` pair that follows your typing; `Ctrl-X` and `Ctrl-D` exclude a hit
-   or a file. `Enter` in **With** opens the review: the exact diff, nothing
+   `-`/`+` pair that follows your typing. A bracket joins the selected pair.
+   The matched text and its replacement use the colours of **Find** and
+   **With**; the surrounding text stays plain. `Ctrl-X` and `Ctrl-D` exclude
+   a hit or a file. `Enter` in **With** opens the review: the exact diff, nothing
    changed yet.
 2. `Enter` in the review changes every file and writes it. The heading says
    how many files were changed and written.
