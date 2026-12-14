@@ -220,6 +220,9 @@ impl<'a> RopeGraphemes<'a> {
 
     /// The cluster `start..end`, placed at the current cell.
     fn emit(&mut self, start: usize, end: usize) -> (GraphemeSpan, Cow<'a, str>) {
+        // A zero-cell cluster still consumes bytes. Returning an empty
+        // cluster would leave the iterator at the same start forever.
+        debug_assert!(start < end);
         let text = if start >= self.chunk_start && end <= self.chunk_start + self.chunk.len() {
             // fast path: borrow straight out of the current chunk
             Cow::Borrowed(&self.chunk[start - self.chunk_start..end - self.chunk_start])
