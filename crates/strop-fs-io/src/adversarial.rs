@@ -214,6 +214,8 @@ fn permission_transition_between_prepare_and_apply_fails_closed() {
             &token,
         )
         .unwrap();
+        let observed = operation.source.as_ref().unwrap().value.as_ref().unwrap();
+        assert_eq!(observed.digest, None, "remove must not read the contents");
         std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o000)).unwrap();
         let failure = refused(local::execute(&operation, None, &[], context, &token));
         assert_eq!(failure.kind, FsFailureKind::Conflict);

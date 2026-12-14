@@ -106,7 +106,7 @@ impl ExecutionContext {
     /// as when it was derived per call.
     pub(crate) fn capability(&self) -> Result<OperationCapability, FsFailure> {
         Ok(OperationCapability {
-            principal: principal(),
+            principal: Some(rustix::process::geteuid().as_raw()),
             incarnation: self.incarnation()?,
             no_replace: true,
             trash: true,
@@ -115,11 +115,6 @@ impl ExecutionContext {
             concurrency_policy: "descriptor-pinned parents, final observations and cooperative name locks; no universal CAS against nonparticipants".into(),
         })
     }
-}
-
-/// The calling process's effective principal, when the platform has one.
-fn principal() -> Option<u32> {
-    Some(rustix::process::geteuid().as_raw())
 }
 
 /// 128 bits of fresh randomness as hex: session incarnations and private
