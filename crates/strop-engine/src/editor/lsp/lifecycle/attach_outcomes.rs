@@ -393,12 +393,8 @@ mod tests {
         let mut editor = Editor::new(Buffer::from_text("x\n"));
         let root = editor.cwd.clone();
         let (lane, events_rx) = crate::editor::events::channel();
+        editor.disable_notifications();
         editor.connect_events(crate::editor::events::TestLane::arc(lane));
-        // What connecting itself posts is not this test's concern.
-        while events_rx
-            .recv_timeout(std::time::Duration::from_millis(100))
-            .is_ok()
-        {}
         let spec = ServerSpec {
             name: "rust-analyzer",
             command: "strop-test-no-such-lsp-server",
@@ -508,12 +504,10 @@ mod tests {
             ticket,
         );
         let (tx, rx) = crate::editor::events::channel();
+        // The watcher posts hints on a separate lane. A slow subscription can
+        // interleave a hint with the Quit backlog even after a quiet period.
+        editor.disable_notifications();
         editor.connect_events(crate::editor::events::TestLane::arc(tx.clone()));
-        // What connecting itself posts is not this test's concern.
-        while rx
-            .recv_timeout(std::time::Duration::from_millis(100))
-            .is_ok()
-        {}
         editor.handle_lsp_attach(AttachRecord {
             ticket,
             server: Some(server),
