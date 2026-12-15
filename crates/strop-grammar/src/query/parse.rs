@@ -103,6 +103,13 @@ enum Magic {
     VeryMagic,
 }
 
+/// What ends a sequence: an alternative, a group closer, or EOF.
+enum BranchBoundary {
+    Alternative(usize),
+    End,
+    Atom,
+}
+
 struct Parser<'a> {
     pat: &'a [u8],
     at: usize,
@@ -197,6 +204,18 @@ impl<'a> Parser<'a> {
             .ok_or(InvalidUtf8 { at })
     }
 
+    /// Sequences and alternatives must agree on which bytes end a branch.
+    fn branch_boundary(&self) -> BranchBoundary {
+        match (self.mode, self.pat.get(self.at..)) {
+            (Magic::Magic, Some([b'\\', b'|', ..])) => BranchBoundary::Alternative(2),
+            (Magic::VeryMagic, Some([b'|', ..])) => BranchBoundary::Alternative(1),
+            (Magic::Magic, Some([b'\\', b')', ..]))
+            | (Magic::VeryMagic, Some([b')', ..]))
+            | (_, Some([]) | None) => BranchBoundary::End,
+            _ => BranchBoundary::Atom,
+        }
+    }
+
     /// alt := seq ( '|' seq )*
     fn parse_alt(&mut self) -> Result<Node, QueryError> {
         self.depth += 1;
@@ -204,15 +223,8 @@ impl<'a> Parser<'a> {
             return Err(QueryError::TooComplex);
         }
         let mut branches = vec![self.parse_seq()?];
-        loop {
-            let sep: &[u8] = match self.mode {
-                Magic::Magic => b"\\|",
-                Magic::VeryMagic => b"|",
-            };
-            if !self.starts_with(sep) {
-                break;
-            }
-            self.at += sep.len();
+        while let BranchBoundary::Alternative(width) = self.branch_boundary() {
+            self.at += width;
             self.branch_start = true;
             branches.push(self.parse_seq()?);
         }
@@ -227,19 +239,7 @@ impl<'a> Parser<'a> {
     /// seq := rep* — stops at the branch separator / group closer.
     fn parse_seq(&mut self) -> Result<Node, QueryError> {
         let mut items: Vec<Node> = Vec::new();
-        while let Some(c) = self.peek() {
-            match self.mode {
-                Magic::Magic => {
-                    if self.starts_with(b"\\|") || self.starts_with(b"\\)") {
-                        break;
-                    }
-                }
-                Magic::VeryMagic => {
-                    if c == b'|' || c == b')' {
-                        break;
-                    }
-                }
-            }
+        while let BranchBoundary::Atom = self.branch_boundary() {
             let atom = self.parse_atom()?;
             let atom = self.parse_quantifier(atom)?;
             let empty_seq = if let Node::Seq(items) = &atom {
