@@ -61,6 +61,26 @@ fn captures_ride_each_match_and_an_unused_group_is_none() {
 }
 
 #[test]
+fn alternatives_stop_at_the_closer_of_their_own_group() {
+    let buf = Buffer::from_text("ax bx c a dx\n");
+    for pattern in [r"\(a\|b\)x\|c", r"\v(a|b)x|c"] {
+        assert_eq!(hits(&buf, pattern), [(0, 2), (3, 5), (6, 7)], "{pattern}");
+    }
+    let buf = Buffer::from_text("a|b)\naqb\n");
+    for pattern in [r"[a]|b)", r"\va\|b\)"] {
+        assert_eq!(hits(&buf, pattern), [(0, 4)], "{pattern}");
+    }
+}
+
+#[test]
+fn an_empty_branch_still_consumes_its_separator() {
+    let buf = Buffer::from_text("ax x bx\n");
+    for pattern in [r"\(a\|\|b\)x", r"\v(a||b)x"] {
+        assert_eq!(hits(&buf, pattern), [(0, 2), (3, 4), (5, 7)], "{pattern}");
+    }
+}
+
+#[test]
 fn empty_matches_walk_but_never_past_eof() {
     // vim counts 3 matches for x* on "aaa": one per position, none
     // after the final char

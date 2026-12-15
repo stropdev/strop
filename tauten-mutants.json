@@ -379,8 +379,6 @@
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/mod.rs", "function": "SearchMatch::len", "mutation": "replace SearchMatch::len -> usize with 0", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/mod.rs", "function": "SearchMatch::len", "mutation": "replace SearchMatch::len -> usize with 1", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/mod.rs", "function": "search_visit", "mutation": "replace search_visit -> Result<(), QueryError> with Ok(())", "count": 1, "kind": "debt"},
- {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/parse.rs", "function": "Parser<'a>::parse_alt", "mutation": "replace += with *= in Parser<'a>::parse_alt", "count": 1, "kind": "timeout"},
- {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/parse.rs", "function": "Parser<'a>::parse_alt", "mutation": "replace += with -= in Parser<'a>::parse_alt", "count": 1, "kind": "timeout"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/parse.rs", "function": "Parser<'a>::parse_alt", "mutation": "replace -= with += in Parser<'a>::parse_alt", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/parse.rs", "function": "Parser<'a>::parse_alt", "mutation": "replace -= with /= in Parser<'a>::parse_alt", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/parse.rs", "function": "Parser<'a>::parse_alt", "mutation": "replace > with == in Parser<'a>::parse_alt", "count": 1, "kind": "debt"},
