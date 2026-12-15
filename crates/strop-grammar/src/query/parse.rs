@@ -224,7 +224,10 @@ impl<'a> Parser<'a> {
         }
         let mut branches = vec![self.parse_seq()?];
         while let BranchBoundary::Alternative(width) = self.branch_boundary() {
+            // Either branch can be empty. Only the separator guarantees progress.
+            let separator = self.at;
             self.at += width;
+            debug_assert!(self.at > separator && self.at <= self.pat.len());
             self.branch_start = true;
             branches.push(self.parse_seq()?);
         }
