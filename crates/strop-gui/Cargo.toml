@@ -71,4 +71,13 @@ layer = "presentation"
 # Mutation testing (tauten-mutants.json): the logic modules that do not need
 # a window. Run on the Windows runner (`mutants.yml`, nightly).
 mutants = "ratchet"
-mutant-paths = ["src/session.rs", "src/grid.rs", "src/keys.rs", "src/clipboard/rules.rs"]
+mutant-paths = [
+  "src/session.rs",
+  "src/grid.rs",
+  "src/keys.rs",
+  "src/clipboard/rules.rs",
+  "src/metrics.rs",
+  "src/fallback.rs",
+  "src/palette.rs",
+  "src/mouse/pointer.rs",
+]

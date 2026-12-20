@@ -229,3 +229,120 @@ fn deactivation_clears_pending_key_downs() {
     assert_eq!(keys.up(&a.keystroke), None);
     assert_eq!(keys.up(&b.keystroke), None);
 }
+#[test]
+fn each_held_modifier_is_reported_as_its_own_and_only_its_own() {
+    let on = |f: fn(&mut gpui::Modifiers)| {
+        let mut m = gpui::Modifiers::default();
+        f(&mut m);
+        let mut keys = Keys::default();
+        let e = key(keys.down(&down("a", m, false, false)));
+        assert_eq!(e.code, Code::Char('a'));
+        (
+            e.modifiers.control,
+            e.modifiers.alt,
+            e.modifiers.shift,
+            e.modifiers.super_key,
+        )
+    };
+    assert_eq!(on(|m| m.control = true), (true, false, false, false));
+    assert_eq!(on(|m| m.alt = true), (false, true, false, false));
+    assert_eq!(on(|m| m.platform = true), (false, false, false, true));
+    // Shift alone is text, so it only shows next to a special key.
+    let mut keys = Keys::default();
+    let shift = gpui::Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    let e = key(keys.down(&down("tab", shift, false, false)));
+    assert_eq!(e.code, Code::BackTab);
+    assert!(
+        e.modifiers.shift && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.super_key
+    );
+}
+#[test]
+fn ctrl_space_is_a_space_altgr_composes_and_unknown_names_make_no_chord() {
+    let ctrl = gpui::Modifiers {
+        control: true,
+        ..Default::default()
+    };
+    let mut keys = Keys::default();
+    assert_eq!(
+        key(keys.down(&down("space", ctrl, false, false))).code,
+        Code::Char(' ')
+    );
+    // AltGr arrives as control+alt and prefers the character it composes: the
+    // commit supplies the scalar.
+    let altgr = gpui::Modifiers {
+        control: true,
+        alt: true,
+        ..Default::default()
+    };
+    assert_eq!(keys.down(&down("q", altgr, true, false)), None);
+    assert_eq!(
+        keys.commit("@"),
+        Some(Input::Key(KeyEvent {
+            code: Code::Char('@'),
+            kind: KeyKind::Press,
+            modifiers: Default::default(),
+            state: Default::default(),
+        }))
+    );
+    // A key name that is neither special nor one scalar makes no chord.
+    assert_eq!(keys.down(&down("nonsense", ctrl, false, false)), None);
+    assert_eq!(keys.down(&down("f25", ctrl, false, false)), None);
+    assert_eq!(keys.down(&down("f0", ctrl, false, false)), None);
+}
+#[test]
+fn a_non_printing_key_cancels_a_dead_key_but_not_the_characters_owed_before_it() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let dead = down("^", Default::default(), true, false);
+    let left = down("left", Default::default(), false, false);
+    assert_eq!(keys.down(&a), None);
+    assert_eq!(keys.down(&dead), None);
+    assert!(keys.down(&left).is_some());
+    assert!(is(key(keys.commit("a")), KeyKind::Press, 'a'));
+    // No composition is left to come: the next commit is just text.
+    assert_eq!(keys.commit("x"), Some(Input::Text("x".into())));
+}
+#[test]
+fn space_is_a_printable_key_whose_commit_is_its_character() {
+    let mut keys = Keys::default();
+    let space = down("space", Default::default(), false, false);
+    assert_eq!(keys.down(&space), None);
+    assert!(is(key(keys.commit(" ")), KeyKind::Press, ' '));
+    assert!(is(key(keys.up(&space.keystroke)), KeyKind::Release, ' '));
+}
+#[test]
+fn only_a_bare_character_key_that_prefers_text_is_a_dead_key() {
+    let mods = |control, alt, platform| gpui::Modifiers {
+        control,
+        alt,
+        platform,
+        ..Default::default()
+    };
+    for m in [
+        mods(true, false, false),
+        mods(false, true, false),
+        mods(false, false, true),
+    ] {
+        let mut keys = Keys::default();
+        assert_eq!(keys.down(&down("q", m, true, false)), None);
+        assert!(is(key(keys.commit("@")), KeyKind::Press, '@'));
+    }
+    let mut keys = Keys::default();
+    assert_eq!(keys.down(&down("q", Default::default(), true, false)), None);
+    assert_eq!(keys.commit("é"), Some(Input::Text("é".into())));
+}
+#[test]
+fn a_key_up_before_its_character_drops_only_that_key_from_the_queue() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let b = down("b", Default::default(), false, false);
+    keys.down(&a);
+    keys.down(&b);
+    assert_eq!(keys.up(&a.keystroke), None);
+    assert!(is(key(keys.commit("b")), KeyKind::Press, 'b'));
+    assert!(is(key(keys.up(&b.keystroke)), KeyKind::Release, 'b'));
+    assert_eq!(keys.up(&a.keystroke), None);
+}

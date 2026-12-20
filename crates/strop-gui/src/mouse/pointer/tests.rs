@@ -72,6 +72,36 @@ fn clicks_count_one_two_three_and_restart_on_another_cell_or_button() {
     );
 }
 #[test]
+fn a_platform_count_of_one_restarts_even_on_the_same_cell_and_button() {
+    let mut p = Pointer::default();
+    let count =
+        |p: &mut Pointer, platform| p.press(true, LEFT, (2, 1), NONE, platform).unwrap().clicks;
+    assert_eq!(
+        [count(&mut p, 1), count(&mut p, 2), count(&mut p, 1)],
+        [1, 2, 1]
+    );
+}
+#[test]
+fn each_modifier_maps_to_its_own_field() {
+    let only = |m: Modifiers| [m.control, m.shift, m.alt, m.super_key, m.hyper, m.meta];
+    assert_eq!(
+        only(modifiers(true, false, false, false)),
+        [true, false, false, false, false, false]
+    );
+    assert_eq!(
+        only(modifiers(false, true, false, false)),
+        [false, true, false, false, false, false]
+    );
+    assert_eq!(
+        only(modifiers(false, false, true, false)),
+        [false, false, true, false, false, false]
+    );
+    assert_eq!(
+        only(modifiers(false, false, false, true)),
+        [false, false, false, true, false, false]
+    );
+}
+#[test]
 fn modifiers_map_the_windows_key_to_super() {
     let m = modifiers(true, false, true, true);
     assert_eq!(

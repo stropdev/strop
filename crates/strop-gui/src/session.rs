@@ -4,6 +4,7 @@ use crate::{platform, settings::Settings, startup};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
+    process::{Child, ExitStatus},
     sync::mpsc,
     thread,
 };
@@ -18,6 +19,38 @@ pub enum Update {
     Quit,
     Error(String),
 }
+/// What `run` needs of the editor's process, so a test can stand in for WSL.
+pub trait Process {
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>>;
+    fn kill(&mut self) -> io::Result<()>;
+    fn wait(&mut self) -> io::Result<ExitStatus>;
+}
+impl Process for Child {
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        Child::try_wait(self)
+    }
+    fn kill(&mut self) -> io::Result<()> {
+        Child::kill(self)
+    }
+    fn wait(&mut self) -> io::Result<ExitStatus> {
+        Child::wait(self)
+    }
+}
+/// A launched editor: its process and the three streams.
+pub struct Launched {
+    process: Box<dyn Process>,
+    stdout: Box<dyn Read>,
+    stdin: Box<dyn Write + Send>,
+    stderr: Box<dyn Read + Send>,
+}
+fn launched(mut child: Child) -> Result<Launched, String> {
+    Ok(Launched {
+        stderr: Box::new(child.stderr.take().ok_or("missing WSL stderr")?),
+        stdout: Box::new(child.stdout.take().ok_or("missing WSL stdout")?),
+        stdin: Box::new(child.stdin.take().ok_or("missing WSL stdin")?),
+        process: Box::new(child),
+    })
+}
 pub fn start(
     settings: Settings,
     operand: Option<OsString>,
@@ -25,7 +58,8 @@ pub fn start(
     events: async_channel::Sender<Update>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        let result = run(settings, operand, inputs, &events);
+        let launch = || platform::launch(&settings, operand).and_then(launched);
+        let result = run(&settings.strop, launch, inputs, &events);
         crate::shutdown::delivered(events.send_blocking(match result {
             Ok(()) => Update::Quit,
             Err(e) => Update::Error(e),
@@ -33,35 +67,34 @@ pub fn start(
     })
 }
 fn run(
-    settings: Settings,
-    operand: Option<OsString>,
+    strop: &str,
+    launch: impl FnOnce() -> Result<Launched, String>,
     inputs: mpsc::Receiver<Client>,
     events: &async_channel::Sender<Update>,
 ) -> Result<(), String> {
-    let mut child = platform::launch(&settings, operand)?;
-    let mut stderr = child.stderr.take().ok_or("missing WSL stderr")?;
+    let Launched {
+        mut process,
+        stdout,
+        stdin,
+        mut stderr,
+    } = launch()?;
     let tail = thread::spawn(move || -> io::Result<String> {
         let mut tail = Vec::new();
         let mut buf = [0; 2048];
-        loop {
-            let n = stderr.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
+        // Ends at EOF, when the read is 0 bytes.
+        while let n @ 1.. = stderr.read(&mut buf)? {
             tail.extend_from_slice(&buf[..n]);
             tail.drain(..tail.len().saturating_sub(8192));
         }
         Ok(String::from_utf8_lossy(&tail).trim().into())
     });
-    let reader = BufReader::new(child.stdout.take().ok_or("missing WSL stdout")?);
-    let writer = child.stdin.take().ok_or("missing WSL stdin")?;
-    let result = drive(reader, writer, inputs, events);
+    let result = drive(BufReader::new(stdout), stdin, inputs, events);
     // A malformed peer can keep its stdin open after the reader has failed.
     // Don't wait forever for its writer to drain; this is not the normal Close path.
-    if result.is_err() && child.try_wait().map_err(|e| e.to_string())?.is_none() {
-        child.kill().map_err(|e| e.to_string())?;
+    if result.is_err() && process.try_wait().map_err(|e| e.to_string())?.is_none() {
+        process.kill().map_err(|e| e.to_string())?;
     }
-    let status = child.wait().map_err(|e| e.to_string())?;
+    let status = process.wait().map_err(|e| e.to_string())?;
     let tail = tail
         .join()
         .map_err(|_panic| "WSL stderr reader stopped")?
@@ -70,7 +103,7 @@ fn run(
         return Err(startup::explain_exit(
             &result.err().unwrap_or_else(|| "child exited early".into()),
             &status.to_string(),
-            &settings.strop,
+            strop,
             &tail,
         ));
     }

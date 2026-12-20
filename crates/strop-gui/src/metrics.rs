@@ -87,6 +87,19 @@ mod tests {
     }
 
     #[test]
+    fn the_window_never_holds_more_cells_than_a_frame_may() {
+        let one = Geometry::new(1., 1., 1.);
+        // Columns stop at u16::MAX, and rows at what is left of the 131072-cell frame.
+        assert_eq!(one.cells(70000., 70000.), (65535, 2));
+        assert_eq!(one.cells(1000., 1_000_000.), (1000, 131));
+        assert_eq!(one.cells(100., 1_000_000.), (100, 1310));
+        // Under the cap, rows are the window's own.
+        assert_eq!(one.cells(100., 50.), (100, 50));
+        assert_eq!(one.cells(10., 70000.), (10, 13107));
+        assert_eq!(one.cells(1., 70000.), (1, 65535));
+    }
+
+    #[test]
     fn a_resize_is_sent_only_when_the_cell_count_changes() {
         assert_eq!(resize_to_send(None, (80, 24)), Some((80, 24)));
         assert_eq!(resize_to_send(Some((80, 24)), (80, 24)), None);

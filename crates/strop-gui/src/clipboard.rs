@@ -195,6 +195,26 @@ mod native {
 mod tests {
     use super::*;
     const LONG: Duration = Duration::from_secs(30);
+    /// How long a test waits for something that must happen: only a failure waits it out.
+    const WAIT: Duration = Duration::from_secs(10);
+    fn got<T>(rx: &mpsc::Receiver<T>) -> T {
+        rx.recv_timeout(WAIT).expect("nothing arrived in time")
+    }
+    /// The next update; the clipboard worker keeps the channel open, so a missing
+    /// notice would otherwise wait forever.
+    fn update(rx: &async_channel::Receiver<Update>) -> Update {
+        let deadline = std::time::Instant::now() + WAIT;
+        loop {
+            match rx.try_recv() {
+                Ok(update) => return update,
+                Err(async_channel::TryRecvError::Closed) => panic!("the worker ended"),
+                Err(async_channel::TryRecvError::Empty) => {
+                    assert!(std::time::Instant::now() < deadline, "no update in time");
+                    thread::sleep(Duration::from_millis(1));
+                }
+            }
+        }
+    }
     #[test]
     fn a_delayed_register_read_does_not_hold_later_user_input() {
         let (wire, rx) = mpsc::channel();
@@ -207,17 +227,14 @@ mod tests {
             Ok("late".into())
         });
         clipboard.send(Request::Read(7)).unwrap();
-        started.recv().unwrap();
+        got(&started);
         clipboard
             .send(Request::Forward(Client::Focus(false)))
             .unwrap();
-        assert_eq!(
-            rx.recv_timeout(Duration::from_secs(10)).unwrap(),
-            Client::Focus(false)
-        );
+        assert_eq!(got(&rx), Client::Focus(false));
         finish.send(()).unwrap();
         assert_eq!(
-            rx.recv().unwrap(),
+            got(&rx),
             Client::ClipboardReply {
                 id: 7,
                 result: Ok("late".into())
@@ -233,9 +250,9 @@ mod tests {
         clipboard
             .send(Request::Forward(Client::Focus(true)))
             .unwrap();
-        let paste = rx.recv().unwrap();
+        let paste = got(&rx);
         assert!(matches!(paste, Client::Input(_)), "{paste:?}");
-        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert_eq!(got(&rx), Client::Focus(true));
     }
     #[test]
     fn a_paste_that_finds_no_text_shows_a_notice_and_sends_nothing() {
@@ -244,7 +261,7 @@ mod tests {
         let clipboard =
             Clipboard::with_reader(wire, updates, LONG, || Err(ClipboardError::Unavailable));
         clipboard.send(Request::Paste).unwrap();
-        let Update::Notice(text) = notices.recv_blocking().unwrap() else {
+        let Update::Notice(text) = update(&notices) else {
             panic!("expected a notice")
         };
         assert!(text.contains("no text"), "{text}");
@@ -269,19 +286,19 @@ mod tests {
         clipboard
             .send(Request::Forward(Client::Focus(false)))
             .unwrap();
-        started.recv().unwrap();
-        let Update::Notice(text) = notices.recv_blocking().unwrap() else {
+        got(&started);
+        let Update::Notice(text) = update(&notices) else {
             panic!("expected a notice")
         };
         assert!(text.contains("did not answer"), "{text}");
-        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
-        assert_eq!(rx.recv().unwrap(), Client::Focus(false));
+        assert_eq!(got(&rx), Client::Focus(true));
+        assert_eq!(got(&rx), Client::Focus(false));
         // The owner finally answers: nothing is pasted.
         release.send(()).unwrap();
         clipboard
             .send(Request::Forward(Client::Focus(true)))
             .unwrap();
-        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert_eq!(got(&rx), Client::Focus(true));
         assert!(rx.try_recv().is_err());
     }
     #[test]
@@ -297,10 +314,10 @@ mod tests {
             .send(Request::Forward(Client::Focus(true)))
             .unwrap();
         assert_eq!(
-            rx.recv().unwrap(),
+            got(&rx),
             Client::Input(strop_bridge::input::Input::Paste("slow".into()))
         );
-        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert_eq!(got(&rx), Client::Focus(true));
         assert!(notices.try_recv().is_err());
     }
 }

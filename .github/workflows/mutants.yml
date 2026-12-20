@@ -110,14 +110,13 @@ jobs:
           python3 .github/scripts/mutants.py --shard "${{ matrix.shard }}/4" --jobs 4 "$@"
 
   # strop-gui is its own workspace and builds only where gpui does, so its
-  # ratchet (`session`, `grid`, `keys`) runs on the Windows runner. Nightly
-  # or manual. Until the first run's `--print-entries` output is reviewed
-  # and added to tauten-mutants.json, only a GUI-only dispatch blocks on it.
+  # ratchet (the `mutant-paths` of its Cargo.toml) runs on the Windows runner,
+  # nightly or by dispatch, and a survivor or a timeout the list does not hold
+  # fails the job (#944).
   gui-windows:
     if: github.event_name != 'pull_request' && (inputs.gui_only || github.event.inputs.packages == '')
     runs-on: windows-latest
     timeout-minutes: 240
-    continue-on-error: ${{ !inputs.gui_only }}
     defaults:
       run:
         shell: bash
@@ -128,7 +127,7 @@ jobs:
           workspaces: crates/strop-gui
       - name: cargo-mutants (the version tauten's image pins)
         run: cargo install --locked "cargo-mutants@$CARGO_MUTANTS_VERSION"
-      - name: Mutants in strop-gui (session, grid, keys)
+      - name: Mutants in strop-gui
         run: python .github/scripts/mutants.py --dir crates/strop-gui --jobs 2 --print-entries --out "$RUNNER_TEMP/mutants-gui" | tee "$RUNNER_TEMP/gui-mutants.txt"
       - uses: actions/upload-artifact@v4
         if: always()
