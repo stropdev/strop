@@ -114,7 +114,10 @@ pub fn take_pending(dir: &Path) -> Option<PathBuf> {
 
 /// The line the error strip shows for a recorded crash.
 pub fn notice(log: &Path) -> String {
-    format!("strop-gui crashed last time; details are in {}", log.display())
+    format!(
+        "strop-gui crashed last time; details are in {}",
+        log.display()
+    )
 }
 
 /// Install the hook. It writes the record, then runs the previous hook.
@@ -259,7 +262,10 @@ mod tests {
 
     #[test]
     fn rotate_ignores_damage_and_embedded_header_text() {
-        let old = format!("junk\n{}", format_record(&rec(1, "x === strop-gui crash ===")));
+        let old = format!(
+            "junk\n{}",
+            format_record(&rec(1, "x === strop-gui crash ==="))
+        );
         let log = rotate(&old, &format_record(&rec(2, "new")), 5);
         assert!(!log.contains("junk"));
         assert_eq!(log.matches(HEADER).count(), 3);
@@ -283,7 +289,9 @@ mod tests {
     #[test]
     fn gpui_revision_comes_from_the_manifest() {
         assert_eq!(
-            rev_in("[dependencies]\ngpui = { git = \"u\", rev = \"deadbeef\", default-features = false }\n"),
+            rev_in(
+                "[dependencies]\ngpui = { git = \"u\", rev = \"deadbeef\", default-features = false }\n"
+            ),
             "deadbeef"
         );
         assert_eq!(rev_in("nothing"), "unknown");
