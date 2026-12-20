@@ -76,7 +76,7 @@ pub fn draw(
 }
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::clusters;
 
     #[test]
     fn wide_and_combining_scalars_take_their_cells() {
