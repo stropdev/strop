@@ -58,3 +58,40 @@ impl Cursor for RopeCursor<'_> {
         self.chunks.offset()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    fn long_rope() -> Rope {
+        Rope::from_str(&"line of text\n".repeat(2000))
+    }
+
+    #[test]
+    fn the_cursor_walks_chunks_forward_and_back() {
+        let rope = long_rope();
+        let mut cursor = RopeCursor::at(&rope, 0, None);
+        assert!(cursor.utf8_aware());
+        assert_eq!(cursor.total_bytes(), Some(rope.len_bytes()));
+        assert_eq!(cursor.offset(), 0);
+        assert!(!cursor.backtrack(), "nothing before the first chunk");
+        let first = cursor.chunk().len();
+        assert!(cursor.advance());
+        assert_eq!(cursor.offset(), first);
+        assert!(cursor.backtrack());
+        assert_eq!(cursor.offset(), 0);
+        let mut end = RopeCursor::at(&rope, rope.len_bytes(), None);
+        assert!(!end.advance(), "nothing past the last chunk");
+    }
+
+    #[test]
+    fn a_cancelled_cursor_sees_the_text_end_early() {
+        let rope = long_rope();
+        let cancel = AtomicBool::new(false);
+        let mut cursor = RopeCursor::at(&rope, 0, Some(&cancel));
+        assert!(cursor.advance());
+        cancel.store(true, Ordering::Release);
+        assert!(!cursor.advance());
+    }
+}
