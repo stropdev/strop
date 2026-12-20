@@ -72,6 +72,15 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_measure_never_shrinks_a_glyph() {
+        // No span to fit into, or no glyph: draw it as it is rather than at 0 or less.
+        assert_eq!(fit(25., 0., 1.), 1.);
+        assert_eq!(fit(25., -5., 1.), 1.);
+        assert_eq!(fit(0., -5., 1.), 1.);
+        assert_eq!(fit(-3., 9., 1.), 1.);
+    }
+
+    #[test]
     fn an_overwide_fallback_glyph_shrinks_into_its_cells() {
         // A colour emoji 1.4x a 9px cell pair is 25px: it must fit 18.
         let scale = fit(25., 18., 1.);

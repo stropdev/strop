@@ -109,6 +109,17 @@ mod tests {
     ];
 
     #[test]
+    fn dark_channels_use_the_linear_segment_and_light_ones_the_power_curve() {
+        // 10/255 is under 0.04045: its luminance is c / 12.92, so black against
+        // 0x0a0a0a is (10/255/12.92 + 0.05) / 0.05.
+        assert!((contrast(0x0a0a0a, 0x000000) - 1.060_705_396_709_767_5).abs() < 1e-9);
+        // 200/255 is on the curve: ((c + 0.055) / 1.055) ^ 2.4 = 0.577_580_44.
+        let white = 1.05;
+        let light = 0.577_580_440_429_650_6 + 0.05;
+        assert!((contrast(0xc8c8c8, 0xffffff) - white / light).abs() < 1e-9);
+    }
+
+    #[test]
     fn contrast_matches_the_wcag_extremes() {
         assert!((contrast(0x000000, 0xffffff) - 21.).abs() < 1e-9);
         assert!((contrast(0x777777, 0x777777) - 1.).abs() < 1e-9);
