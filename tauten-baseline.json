@@ -3,38 +3,6 @@
   "entries": [
     {
       "id": "TAU-A000",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/buffer/mutation.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::insert`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A000",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/buffer/mutation.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::remove`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A000",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/history/validate.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::insert`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A000",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/history/validate.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::remove`",
-      "count": 1
-    },
-    {
-      "id": "TAU-A000",
       "crate": "strop-terminal",
       "file": "crates/strop-terminal/src/projection.rs",
       "source": "clippy::disallowed_methods",
@@ -747,30 +715,6 @@
     },
     {
       "id": "TAU-E003",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/buffer/seed.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/worker.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-core-io",
-      "file": "crates/strop-core-io/src/process.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 3
-    },
-    {
-      "id": "TAU-E003",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/editor/collections/build.rs",
       "source": "clippy::let_underscore_must_use",
@@ -936,14 +880,6 @@
       "source": "clippy::let_underscore_must_use",
       "message": "non-binding `let` on an expression with `#[must_use]` type",
       "count": 2
-    },
-    {
-      "id": "TAU-E003",
-      "crate": "strop-trace-io",
-      "file": "crates/strop-trace-io/src/lib.rs",
-      "source": "clippy::let_underscore_must_use",
-      "message": "non-binding `let` on an expression with `#[must_use]` type",
-      "count": 1
     },
     {
       "id": "TAU-G001",
@@ -5871,30 +5807,6 @@
       "file": "crates/strop-picker-io/src/worker.rs",
       "source": "clippy::expect_used",
       "message": "used `expect()` on an `Option` value",
-      "count": 1
-    },
-    {
-      "id": "TAU-P001",
-      "crate": "strop-trace",
-      "file": "crates/strop-trace/src/replay.rs",
-      "source": "clippy::expect_used",
-      "message": "used `expect()` on an `Option` value",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/buffer.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
-      "count": 1
-    },
-    {
-      "id": "TAU-P002",
-      "crate": "strop-core",
-      "file": "crates/strop-core/src/layout.rs",
-      "source": "clippy::unreachable",
-      "message": "usage of the `unreachable!` macro",
       "count": 1
     },
     {
