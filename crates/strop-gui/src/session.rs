@@ -1,6 +1,6 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
-use crate::{grid::Grid, platform, settings::Settings};
+use crate::{grid::Grid, platform, settings::Settings, startup};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
@@ -64,11 +64,11 @@ fn run(
         .map_err(|_panic| "WSL stderr reader stopped")?
         .map_err(|e| e.to_string())?;
     if result.is_err() || !status.success() {
-        return Err(format!(
-            "{} (WSL {status}; editor {:?}). {}",
-            result.err().unwrap_or_else(|| "child exited early".into()),
-            settings.strop,
-            tail
+        return Err(startup::explain_exit(
+            &result.err().unwrap_or_else(|| "child exited early".into()),
+            &status.to_string(),
+            &settings.strop,
+            &tail,
         ));
     }
     Ok(())
@@ -134,7 +134,7 @@ fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
             }
         },
         Some(Server::Bye(bye)) => Err(bye.detail),
-        _ => Err("expected strop Hello; check the strop path in gui.toml".into()),
+        _ => Err("expected strop Hello".into()),
     }
 }
 pub fn apply(grid: &mut Grid, update: Update) -> Result<Option<Client>, String> {

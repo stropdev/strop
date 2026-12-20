@@ -1,5 +1,9 @@
 //! Native resources and process creation. Do not launch through cmd.exe or a WSL shell.
-use crate::{operand, settings::Settings};
+use crate::{
+    operand,
+    settings::Settings,
+    startup::{self, Probe},
+};
 use gpui::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
@@ -72,6 +76,37 @@ fn path_operand(settings: &Settings, operand: OsString) -> Result<OsString, Stri
     }
     Ok(path.into())
 }
+/// Find the editor, and check the user and `cwd`, with one `wsl.exe --exec sh -c` probe
+/// (see `startup`); the answer is the command to launch.
+fn resolve_command(settings: &Settings) -> Result<String, String> {
+    let out = wsl(settings)
+        .args(["sh", "-c", startup::PROBE, "_"])
+        .arg(&settings.cwd)
+        .arg(&settings.strop)
+        .arg(if settings.strop == startup::DEFAULT_COMMAND {
+            "1"
+        } else {
+            "0"
+        })
+        .output()
+        .map_err(launch_error)?;
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    startup::classify(
+        &startup::Settings {
+            cwd: &settings.cwd,
+            strop: &settings.strop,
+            user: settings.user.as_deref(),
+        },
+        &Probe {
+            code: out.status.code(),
+            stdout: &stdout,
+            stderr: &stderr,
+        },
+    )
+}
 pub fn launch(settings: &Settings, operand: Option<OsString>) -> Result<Child, String> {
     if let Some(wanted) = &settings.distro {
         let out = Command::new("wsl.exe")
@@ -101,8 +136,9 @@ pub fn launch(settings: &Settings, operand: Option<OsString>) -> Result<Child, S
             return Err(format!("WSL distribution {wanted:?} is unavailable"));
         }
     }
+    let command = resolve_command(settings)?;
     let mut c = wsl(settings);
-    c.arg(&settings.strop).arg("--ui-stdio");
+    c.arg(command).arg("--ui-stdio");
     if let Some(op) = operand {
         c.arg("--").arg(path_operand(settings, op)?);
     }
