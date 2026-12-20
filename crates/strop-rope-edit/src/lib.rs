@@ -7,8 +7,10 @@
 //! `Buffer::replace_validated`, which rewrites a document's rope, and the
 //! history validation, which rewrites a scratch rope off to the side.
 
+#![no_std]
+
+use core::ops::Range;
 use ropey::Rope;
-use std::ops::Range;
 
 /// Remove the characters in `range` from `rope`.
 pub fn remove(rope: &mut Rope, range: Range<usize>) {
@@ -22,7 +24,9 @@ pub fn insert(rope: &mut Rope, at: usize, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
+    use std::string::ToString;
 
     #[test]
     fn insert_and_remove_rewrite_by_character() {

@@ -12,10 +12,12 @@ homepage.workspace = true
 ropey.workspace = true
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
-# The crate is an edge so that the workspace's ban on `Rope::insert` and
-# `Rope::remove` (core and kernel tiers only) does not apply to it: the
+# The crate is kernel tier, so core may depend on it (an edge crate may not:
+# TAU-T002), and the workspace's ban on `Rope::insert` and `Rope::remove`
+# (core tier only) does not apply to it: the
 # crate boundary is the scope of the sanctioned site, which tauten cannot
 # express inside one crate (tauten-dev/tauten#142).
 [package.metadata.tauten]
-tier = "edge"
+tier = "kernel"
+allowed-deps = ["ropey"]
 layer = "foundation"
