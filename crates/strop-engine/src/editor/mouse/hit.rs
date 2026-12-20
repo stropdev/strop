@@ -62,7 +62,10 @@ pub(crate) fn title_at(editor: &Editor, column: u16, row: u16) -> Option<usize> 
     }
     panes.iter().position(|pane| {
         let rect = pane.rect;
-        rect.y.checked_sub(1) == Some(row) && column >= rect.x && column - rect.x < rect.width
+        rect.y.checked_sub(1) == Some(row)
+            && column
+                .checked_sub(rect.x)
+                .is_some_and(|inside| inside < rect.width)
     })
 }
 

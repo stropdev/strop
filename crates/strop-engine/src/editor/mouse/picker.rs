@@ -12,7 +12,9 @@ use super::WHEEL_LINES;
 use crate::editor::Editor;
 
 fn inside(rect: CellRect, column: u16, row: u16) -> bool {
-    column >= rect.x && row >= rect.y && column - rect.x < rect.width && row - rect.y < rect.height
+    let across = column.checked_sub(rect.x).is_some_and(|at| at < rect.width);
+    let down = row.checked_sub(rect.y).is_some_and(|at| at < rect.height);
+    across && down
 }
 
 /// The list's area as the painter draws rows into it: the results rectangle
@@ -113,7 +115,6 @@ fn scroll(editor: &mut Editor, wheel: Wheel, column: u16, row: u16) {
     else {
         return;
     };
-    let lines = isize::try_from(WHEEL_LINES).unwrap_or(isize::MAX);
     let visible = usize::from(preview.height.saturating_sub(1));
-    editor.scroll_picker_preview(if down { lines } else { -lines }, visible);
+    editor.scroll_picker_preview(down, WHEEL_LINES, visible);
 }

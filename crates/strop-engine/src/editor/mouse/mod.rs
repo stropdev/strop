@@ -214,12 +214,21 @@ fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
     if visual(editor) {
         return;
     }
+    let Some(top) = editor
+        .view
+        .prepared
+        .panes
+        .get(editor.active_pane)
+        .map(|pane| pane.view_top)
+    else {
+        return;
+    };
     let Some(hit) = hit::hit_in(
         editor,
         editor.active_pane,
         column,
         row,
-        editor.view.prepared.panes[editor.active_pane].view_top,
+        top,
         editor.mode == Mode::Insert,
     ) else {
         return;

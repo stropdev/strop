@@ -107,15 +107,17 @@ pub(super) fn render_results(
         if lines.len() >= height {
             break;
         }
-        let row = &picker.rows[slot.row];
+        let Some(row) = picker.rows.get(slot.row) else {
+            continue;
+        };
         let active = slot.row == selected;
         let Some(item) = picker.items.get(row.item) else {
             continue;
         };
         let match_cols = picker.match_columns(row);
-        let grep = match &item.payload {
-            strop_picker::Payload::Grep { location, .. } if search => Some(location),
-            _ => None,
+        let grep = match (search, &item.payload) {
+            (true, strop_picker::Payload::Grep { location, .. }) => Some(location),
+            (_, _) => None,
         };
         match (slot.part, grep) {
             (strop_paint::results::Part::Header, Some(location)) => lines.push(file_header(
