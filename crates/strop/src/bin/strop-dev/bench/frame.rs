@@ -222,7 +222,7 @@ fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result
         Err(io::Error::other(format!(
             "the {name} view did not open: {surface}, log loading: {}, pending: {}, text {text:?}, message {:?}",
             editor.log_loading(),
-            editor.async_pending(),
+            live.drive.session.pending(),
             editor.message(),
         )))
     }
