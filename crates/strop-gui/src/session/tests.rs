@@ -23,18 +23,19 @@ fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
 fn run(n: u16, s: &str, skip: bool) -> Run {
     Run(n, s.into(), 1, 2, 0, 0, skip)
 }
-/// The next update, failing fast when the peer thread has died (its panic is the
-/// reason) or after a backstop deadline. The writer thread holds a sender clone
-/// until `tx` drops, so a dead peer never closes the channel on its own.
-fn next(updates: &async_channel::Receiver<Update>, peer: &thread::JoinHandle<()>) -> Update {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+/// The next update, failing fast once `ended` says a thread that must outlive
+/// the exchange (the peer, the driver) is gone, and after a backstop deadline.
+/// The writer thread holds a sender clone until `tx` drops, so the channel
+/// never closes on its own when either side fails.
+fn next(updates: &async_channel::Receiver<Update>, ended: impl Fn() -> bool) -> Update {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
         match updates.try_recv() {
             Ok(update) => return update,
             Err(async_channel::TryRecvError::Closed) => panic!("the driver ended"),
             Err(async_channel::TryRecvError::Empty) => {
-                assert!(!peer.is_finished(), "the peer stopped before the update");
-                assert!(std::time::Instant::now() < deadline, "no update in 30 s");
+                assert!(!ended(), "the peer or the driver stopped before the update");
+                assert!(std::time::Instant::now() < deadline, "no update in 10 s");
                 thread::sleep(std::time::Duration::from_millis(1));
             }
         }
@@ -150,11 +151,13 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
     });
     // The window writes the native clipboard (CRLF there) and answers the read from it.
-    let Update::SetClipboard(text) = next(&updates, &peer) else {
+    let Update::SetClipboard(text) = next(&updates, || peer.is_finished() || driver.is_finished())
+    else {
         panic!("expected a clipboard write")
     };
     let native = text.replace('\n', "\r\n");
-    let Update::ClipboardRead(id) = next(&updates, &peer) else {
+    let Update::ClipboardRead(id) = next(&updates, || peer.is_finished() || driver.is_finished())
+    else {
         panic!("expected a clipboard read")
     };
     use crate::clipboard::rules::{Request, resolve};
@@ -162,7 +165,8 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
     let mut grid = Grid::default();
     for seq in 1..=3 {
-        let Update::Frame(frame) = next(&updates, &peer) else {
+        let Update::Frame(frame) = next(&updates, || peer.is_finished() || driver.is_finished())
+        else {
             panic!("expected a frame")
         };
         let ack = grid.apply(frame).unwrap();
@@ -410,4 +414,33 @@ fn a_bye_instead_of_a_hello_is_the_peers_reason_and_anything_else_is_not_strop()
         negotiate(&mut [].as_slice(), &mut out),
         Err("expected strop Hello".into())
     );
+}
+/// Not a test of its own: the editor stand-in for `a_real_child_is_waited_on_polled_and_killed`.
+/// It blocks until its stdin closes, so it ends only when killed or abandoned.
+#[test]
+#[ignore = "only runs as the child of a_real_child_is_waited_on_polled_and_killed"]
+fn blocks_on_stdin() {
+    io::copy(&mut io::stdin(), &mut io::sink()).unwrap();
+}
+#[test]
+fn a_real_child_is_waited_on_polled_and_killed() {
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "session::tests::blocks_on_stdin"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let process: &mut dyn Process = &mut child;
+    assert_eq!(process.try_wait().unwrap(), None);
+    process.kill().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while process.try_wait().unwrap().is_none() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the kill did not end it"
+        );
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!process.wait().unwrap().success());
 }

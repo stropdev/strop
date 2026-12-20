@@ -81,11 +81,8 @@ fn run(
     let tail = thread::spawn(move || -> io::Result<String> {
         let mut tail = Vec::new();
         let mut buf = [0; 2048];
-        loop {
-            let n = stderr.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
+        // Ends at EOF, when the read is 0 bytes.
+        while let n @ 1.. = stderr.read(&mut buf)? {
             tail.extend_from_slice(&buf[..n]);
             tail.drain(..tail.len().saturating_sub(8192));
         }

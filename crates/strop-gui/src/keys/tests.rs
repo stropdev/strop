@@ -292,3 +292,57 @@ fn ctrl_space_is_a_space_altgr_composes_and_unknown_names_make_no_chord() {
     assert_eq!(keys.down(&down("f25", ctrl, false, false)), None);
     assert_eq!(keys.down(&down("f0", ctrl, false, false)), None);
 }
+#[test]
+fn a_non_printing_key_cancels_a_dead_key_but_not_the_characters_owed_before_it() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let dead = down("^", Default::default(), true, false);
+    let left = down("left", Default::default(), false, false);
+    assert_eq!(keys.down(&a), None);
+    assert_eq!(keys.down(&dead), None);
+    assert!(keys.down(&left).is_some());
+    assert!(is(key(keys.commit("a")), KeyKind::Press, 'a'));
+    // No composition is left to come: the next commit is just text.
+    assert_eq!(keys.commit("x"), Some(Input::Text("x".into())));
+}
+#[test]
+fn space_is_a_printable_key_whose_commit_is_its_character() {
+    let mut keys = Keys::default();
+    let space = down("space", Default::default(), false, false);
+    assert_eq!(keys.down(&space), None);
+    assert!(is(key(keys.commit(" ")), KeyKind::Press, ' '));
+    assert!(is(key(keys.up(&space.keystroke)), KeyKind::Release, ' '));
+}
+#[test]
+fn only_a_bare_character_key_that_prefers_text_is_a_dead_key() {
+    let mods = |control, alt, platform| gpui::Modifiers {
+        control,
+        alt,
+        platform,
+        ..Default::default()
+    };
+    for m in [
+        mods(true, false, false),
+        mods(false, true, false),
+        mods(false, false, true),
+    ] {
+        let mut keys = Keys::default();
+        assert_eq!(keys.down(&down("q", m, true, false)), None);
+        assert!(is(key(keys.commit("@")), KeyKind::Press, '@'));
+    }
+    let mut keys = Keys::default();
+    assert_eq!(keys.down(&down("q", Default::default(), true, false)), None);
+    assert_eq!(keys.commit("é"), Some(Input::Text("é".into())));
+}
+#[test]
+fn a_key_up_before_its_character_drops_only_that_key_from_the_queue() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let b = down("b", Default::default(), false, false);
+    keys.down(&a);
+    keys.down(&b);
+    assert_eq!(keys.up(&a.keystroke), None);
+    assert!(is(key(keys.commit("b")), KeyKind::Press, 'b'));
+    assert!(is(key(keys.up(&b.keystroke)), KeyKind::Release, 'b'));
+    assert_eq!(keys.up(&a.keystroke), None);
+}
