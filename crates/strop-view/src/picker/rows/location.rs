@@ -9,9 +9,9 @@ use ratatui::text::Line;
 
 use super::{emphasis, finish, generic_row, plain, split_match_cols};
 use crate::card::row_marker;
-use crate::clip;
 use crate::file_name::{self, Label, Role};
 use crate::style::Tokens;
+use strop_paint::clip;
 
 /// Cells a place keeps however narrow the row: enough for `…/name.rs`.
 const PLACE_FLOOR: usize = 12;

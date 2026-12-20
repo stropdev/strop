@@ -7,6 +7,8 @@
 //! (`hit`). The mouse keeps no state of its own: a press leaves the caret
 //! where a drag's selection starts.
 
+#[cfg(test)]
+mod chrome_tests;
 mod hit;
 #[cfg(test)]
 mod tests;
@@ -47,7 +49,13 @@ pub(crate) fn handle(editor: &mut Editor, event: MouseEvent) {
 pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     // a prompt, a picker or a menu owns the screen: nothing behind it is
     // clicked
-    if editor.cmdline.is_open() || editor.picker_open() || editor.completion_menu().is_some() {
+    // (a card that owns input does the same)
+    if editor.cmdline.is_open()
+        || editor.picker_open()
+        || editor.completion_menu().is_some()
+        || editor.hover_card().is_some()
+        || editor.recovery_offer().is_some()
+    {
         return;
     }
     let MouseEvent {
@@ -58,7 +66,11 @@ pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     } = event;
     match event.kind {
         MouseKind::Wheel(wheel) => scroll(editor, wheel, column, row),
-        MouseKind::Press(MouseButton::Left) => left_press(editor, column, row, clicks),
+        MouseKind::Press(MouseButton::Left) => {
+            if !chrome_press(editor, column, row) {
+                left_press(editor, column, row, clicks);
+            }
+        }
         MouseKind::Drag(MouseButton::Left) => left_drag(editor, column, row),
         MouseKind::Press(MouseButton::Right) => extend_to(editor, column, row),
         MouseKind::Press(MouseButton::Middle) => put_at(editor, column, row),
@@ -112,6 +124,26 @@ fn point(editor: &mut Editor, column: u16, row: u16) -> Option<hit::Hit> {
     editor.places.selecting.occurrence = None;
     editor.sels_mut().collapse_extras();
     Some(hit)
+}
+
+/// A press on the chrome around the text: a tab label switches to its tab
+/// page, a pane's title row focuses the pane. `false` when the cell is
+/// neither.
+fn chrome_press(editor: &mut Editor, column: u16, row: u16) -> bool {
+    if let Some(tab) = hit::tab_at(editor, column, row) {
+        editor.walker.clear();
+        super::tabs::go(editor, tab);
+        return true;
+    }
+    if let Some(pane) = hit::title_at(editor, column, row) {
+        editor.walker.clear();
+        if visual(editor) {
+            editor.mode = Mode::Normal;
+        }
+        editor.focus_pane(pane);
+        return true;
+    }
+    false
 }
 
 /// Left press: the cursor to the glyph; a double click selects the word

@@ -159,7 +159,7 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
             Kind::Other | Kind::Blank | Kind::Line if view.hscroll.get() == 0 => {
                 // caret truth: the painted cells begin with the line
                 let visible: String = text.chars().take(shown.chars().count()).collect();
-                let cut = crate::clip::width(&text) > last + 1 - text_column;
+                let cut = strop_paint::clip::width(&text) > last + 1 - text_column;
                 if cut && kind == Kind::Other && gutter_kind == Gutter::List {
                     assert!(shown.contains('…'), "{what}: row {row} cut without …");
                 }

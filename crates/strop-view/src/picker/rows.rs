@@ -14,9 +14,9 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 use super::super::card::{band, row_marker};
-use super::super::clip;
 use super::super::file_name::{self, Label, Role};
 use super::super::style::Tokens;
+use strop_paint::clip;
 
 mod file;
 mod location;

@@ -12,9 +12,9 @@
 use ratatui::style::{Color, Style};
 use ratatui::text::Span;
 
-use crate::clip;
 use crate::file_name::{self, Label, Role};
 use crate::style::Tokens;
+use strop_paint::clip;
 
 /// The parts of a heading, in the order they are drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

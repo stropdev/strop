@@ -32,7 +32,7 @@ pub(super) fn spans(
         let cells = if c == '\t' {
             tab - column % tab
         } else {
-            crate::clip::width(c.encode_utf8(&mut [0u8; 4]))
+            strop_paint::clip::width(c.encode_utf8(&mut [0u8; 4]))
         };
         let next = column + cells;
         if next <= hscroll {

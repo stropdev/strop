@@ -38,6 +38,37 @@ pub(crate) fn pane_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
     viewport::pick(&rects, usize::from(column), usize::from(row))
 }
 
+/// The tab page whose label is under the cell: row 0 while there are two
+/// or more tab pages, the labels the painter draws (`strop_paint::tabline`).
+pub(crate) fn tab_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
+    if row != 0 {
+        return None;
+    }
+    let columns = usize::from(editor.view.prepared.geometry.columns);
+    strop_paint::tabline::tab_at(
+        &crate::editor::paint_view::tab_line(editor),
+        columns,
+        usize::from(column),
+    )
+}
+
+/// The pane whose title row is under the cell: the row above its text,
+/// across its width; only while there is more than one pane (a single
+/// pane has no title rule).
+pub(crate) fn title_at(editor: &Editor, column: u16, row: u16) -> Option<usize> {
+    let panes = &editor.view.prepared.panes;
+    if panes.len() < 2 {
+        return None;
+    }
+    panes.iter().position(|pane| {
+        let rect = pane.rect;
+        rect.y.checked_sub(1) == Some(row)
+            && column
+                .checked_sub(rect.x)
+                .is_some_and(|inside| inside < rect.width)
+    })
+}
+
 /// Where the cell lands in pane `index`, the pointer held inside its
 /// text area; `top` is the first line the pane shows. `None` when the
 /// pane's document changed since the frame was prepared: the user

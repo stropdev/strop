@@ -233,10 +233,10 @@ pub(super) fn paint_content(
                     at += to_stop;
                 } else {
                     expanded.push_str(strop_core::layout::printable_grapheme(grapheme));
-                    at += crate::clip::width(grapheme);
+                    at += strop_paint::clip::width(grapheme);
                 }
             }
-            let note = crate::clip::clip_end(&expanded, budget);
+            let note = strop_paint::clip::clip_end(&expanded, budget);
             for (glyph, grapheme) in RopeGraphemes::new_at(note.as_ref().into(), tab, end_cell) {
                 if glyph.cell.get() >= right {
                     break;

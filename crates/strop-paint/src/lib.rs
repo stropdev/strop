@@ -5,6 +5,7 @@
 #![deny(unreachable_pub)]
 
 pub mod analysis;
+pub mod clip;
 pub mod geometry;
 pub mod git;
 pub mod help;
@@ -18,6 +19,7 @@ pub mod prepared;
 pub mod rows;
 pub mod source;
 pub mod surface;
+pub mod tabline;
 
 pub use pane::{PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};

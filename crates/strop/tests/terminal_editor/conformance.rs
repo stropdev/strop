@@ -273,6 +273,7 @@ scenarios! {
     hunk_rail,
     mouse_capture_off,
     mouse_click,
+    mouse_tab_click,
     mouse_wheel,
     paired_ink,
     paste_in_insert,
