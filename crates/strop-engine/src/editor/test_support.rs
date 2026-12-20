@@ -1,12 +1,12 @@
 //! Local-channel delivery for tests; live drivers use the shared Event channel.
-use super::{trace, Editor};
+use super::{terminal, trace, Editor};
 use strop_core::worker::Load;
 
 /// How long a test waits for something that WILL happen (a worker's answer, a delivery, a
 /// watchdog recovery). Generous, because a loaded runner starves threads for seconds; every
 /// wait returns the moment its event arrives, so the fast path is unchanged. Waits that assert
 /// something does NOT happen keep their own short windows.
-pub(crate) const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+pub const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// A file opened as the startup read opens it (the shipping local read:
 /// a missing file is a new empty buffer carrying that path).
@@ -84,9 +84,71 @@ impl Editor {
         Ok(())
     }
 
+    /// Drive a terminal's real service loop until `condition` holds (see `terminal::seam`).
+    pub fn wait_terminal_until(&mut self, condition: impl Fn(&Editor) -> bool, what: &str) {
+        terminal::seam::wait_terminal_until(self, condition, what);
+    }
+
+    /// After `finish_background_work`: serve terminal deliveries until nothing is pending.
+    pub fn settle_terminals(&mut self, timeout: std::time::Duration) -> Result<(), String> {
+        terminal::seam::settle_terminals(self, timeout)
+    }
+
+    /// Whether the session's service has attached: `None` for an unknown session.
+    pub fn terminal_attached(&self, session: strop_terminal::model::SessionId) -> Option<bool> {
+        terminal::seam::terminal_attached(self, session)
+    }
+
+    /// Whether the session is known and no longer live.
+    pub fn terminal_ended(&self, session: strop_terminal::model::SessionId) -> bool {
+        terminal::seam::terminal_ended(self, session)
+    }
+
+    pub fn terminal_count(&self) -> usize {
+        terminal::seam::terminal_count(self)
+    }
+
+    /// No ticket is held by a running job.
+    pub fn scheduler_idle(&self) -> bool {
+        terminal::seam::scheduler_idle(self)
+    }
+
+    /// Burn one ticket identifier, so a test can show a session's number is its own.
+    pub fn allocate_ticket_id(&mut self) {
+        terminal::seam::allocate_ticket_id(self);
+    }
+
+    /// The text area's height, as a frontend's first resize sets it.
+    pub fn seam_set_view_rows(&mut self, rows: usize) {
+        terminal::seam::seam_set_view_rows(self, rows);
+    }
+
+    /// Leave the focused pane's keys to the editor, not the session.
+    pub fn seam_release_terminal_input(&mut self) {
+        terminal::seam::seam_release_terminal_input(self);
+    }
+
+    /// Close the current buffer, without going through the command line.
+    pub fn seam_close_buffer(&mut self, force: bool) -> bool {
+        terminal::seam::seam_close_buffer(self, force)
+    }
+
+    /// The label the buffer list shows for `document`.
+    pub fn seam_document_label(
+        &self,
+        document: strop_core::id::DocumentId,
+        directory: &std::path::Path,
+    ) -> String {
+        terminal::seam::seam_document_label(self, document, directory)
+    }
+
+    /// The panes: their count, the focused one, the layout outline and the first pane's document.
+    pub fn seam_panes(&self) -> (usize, usize, String, strop_core::id::DocumentId) {
+        terminal::seam::seam_panes(self)
+    }
+
     /// The next terminal wake or ticket outcome, others' deliveries parked
     /// (local-channel fixture).
-    #[cfg(test)]
     pub(crate) fn recv_terminal(
         &mut self,
         timeout: std::time::Duration,
@@ -644,7 +706,6 @@ fn is_lsp_attach(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_lsp_attach())
 }
 
-#[cfg(test)]
 fn is_terminal(delivery: &super::events::Delivery) -> bool {
     matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_terminal())
 }

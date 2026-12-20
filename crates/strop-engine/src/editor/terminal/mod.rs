@@ -10,12 +10,10 @@ mod input;
 mod lifecycle;
 mod presentation;
 mod privacy;
-#[cfg(test)]
-mod pty_tests;
+#[cfg(any(test, feature = "test-support"))]
+pub(super) mod seam;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod theme_tests;
 use super::{Editor, Pane};
 use std::{collections::HashMap, sync::Arc};
 use strop_core::id::DocumentId;
@@ -226,7 +224,8 @@ impl Editor {
     pub fn terminal_frame(&self, document: DocumentId) -> Option<&Arc<Frame>> {
         self.terminal_document(document)?.frame.as_ref()
     }
-    pub(crate) fn terminal_phase(&self, document: DocumentId) -> Option<&Phase> {
+    #[doc(hidden)]
+    pub fn terminal_phase(&self, document: DocumentId) -> Option<&Phase> {
         let terminal = self.terminal_document(document)?;
         Some(&self.terminals.entries.get(&terminal.session)?.phase)
     }

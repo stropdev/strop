@@ -332,14 +332,10 @@ pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
         home: std::env::var_os("HOME").map(std::path::PathBuf::from),
         path: std::env::var_os("PATH"),
     });
-    // The terminal's PTYs and emulator live in the I/O crate; the engine only
-    // knows the port (#532).
+    // The terminal's PTYs and emulator live in the I/O crate, wired in by the
+    // server; the engine only knows the port (#532).
     #[cfg(feature = "terminal")]
-    let editor = {
-        let mut editor = editor;
-        editor.set_terminal_host(std::sync::Arc::new(strop_terminal_io::LocalHost));
-        editor
-    };
+    strop_server::terminal::install(&mut editor);
     editor
 }
 

@@ -49,7 +49,8 @@ impl Projection {
             .map_or(self.rope.len_bytes(), |entry| {
                 entry.absolute_start.saturating_sub(self.origin) as usize
             });
-        self.rope.remove(self.rope.byte_to_char(screen_start)..);
+        // The screen is the tail: cut it off and keep the history.
+        drop(self.rope.split_off(self.rope.byte_to_char(screen_start)));
         for _ in self.history..self.rows.len() {
             if let Some(entry) = self.rows.pop_back() {
                 self.storage -= cost(&entry.row);
@@ -90,9 +91,9 @@ impl Projection {
             .storage
             .checked_add(cost(&row))
             .ok_or(Error::Capacity("terminal row storage overflow"))?;
-        self.rope.insert(self.rope.len_chars(), &row.text);
+        self.rope.append(Rope::from_str(&row.text));
         if !row.wrapped {
-            self.rope.insert(self.rope.len_chars(), "\n");
+            self.rope.append(Rope::from_str("\n"));
         }
         self.rows.push_back(ProjectedRow {
             absolute_start,
@@ -126,7 +127,8 @@ impl Projection {
             .origin
             .checked_add(bytes as u64)
             .ok_or(Error::Capacity("terminal text identity exhausted"))?;
-        self.rope.remove(..self.rope.byte_to_char(bytes));
+        // Retire the oldest rows: the rope keeps what follows them.
+        self.rope = self.rope.split_off(self.rope.byte_to_char(bytes));
         for _ in 0..count {
             if let Some(entry) = self.rows.pop_front() {
                 self.storage -= cost(&entry.row);

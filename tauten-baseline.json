@@ -2,22 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "id": "TAU-A000",
-      "crate": "strop-terminal",
-      "file": "crates/strop-terminal/src/projection.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::insert`",
-      "count": 2
-    },
-    {
-      "id": "TAU-A000",
-      "crate": "strop-terminal",
-      "file": "crates/strop-terminal/src/projection.rs",
-      "source": "clippy::disallowed_methods",
-      "message": "use of a disallowed method `ropey::Rope::remove`",
-      "count": 2
-    },
-    {
       "id": "TAU-A001",
       "crate": "strop-engine",
       "file": "crates/strop-engine/src/config.rs",
@@ -1887,14 +1871,6 @@
       "file": "crates/strop-remote/src/transport/error.rs",
       "source": "clippy::wildcard_enum_match_arm",
       "message": "wildcard match will also match any future added variants",
-      "count": 1
-    },
-    {
-      "id": "TAU-M001",
-      "crate": "strop-terminal",
-      "file": "crates/strop-terminal/src/model/wire.rs",
-      "source": "clippy::match_wildcard_for_single_variants",
-      "message": "wildcard matches only a single variant and will also match any future added variants",
       "count": 1
     },
     {

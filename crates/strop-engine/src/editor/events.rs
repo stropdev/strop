@@ -283,7 +283,8 @@ impl Editor {
 
     /// Finish is an explicit action in both modes. Preserve accepted writes;
     /// cancel observational work so shutdown cannot depend on a slow reader.
-    pub(crate) fn finish_background_work(&mut self) {
+    #[doc(hidden)]
+    pub fn finish_background_work(&mut self) {
         self.finishing = true;
         self.lsp_state.attach.enabled = false;
         self.lsp_stop_initializing();
