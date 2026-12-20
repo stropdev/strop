@@ -77,7 +77,7 @@ pub struct Agreed { pub protocol: u32, pub capabilities: BTreeSet<Capability> }
 
 **Compatibility.** `Hello` is the one message every protocol can read: `{"Hello":{"protocol":1}}` from a protocol 1 peer is a `Hello` with `lowest = 1` and no capabilities, and is refused by the rule above. A release that raises `PROTOCOL` to N keeps `LOWEST` at N-1 or lower for at least one release cycle (F10). Protocol 2 is the floor: protocol 1 had no range and no public window. The number is raised only when an existing message changes shape or meaning. Anything a peer can do without (a new message, a new optional field) is a capability, and a side never sends a message or a field whose capability was not agreed, so no side ever receives a message it can't decode.
 
-**Capabilities.** The list is closed: `title`, `theme`, `mouse_capture` (#533). Reserved for their issues and not specified here: `detach` (#405), `clipboard_chunks` (#408), `open` (#409). The overview ruler (#449) is the one candidate for a further fact and waits on its own decision. Adding a name is a change to this spec. Cells remain the output: a fact is added only for something a client can't read off the cells.
+**Capabilities.** The list is closed: `title`, `theme`, `mouse_capture` (#533), `detach` (#405, see *Detach and reattach*). Reserved for their issues and not specified here: `clipboard_chunks` (#408), `open` (#409). The overview ruler (#449) is the one candidate for a further fact and waits on its own decision. Adding a name is a change to this spec. Cells remain the output: a fact is added only for something a client can't read off the cells.
 
 **Frames.** The server keeps the grid the client has acknowledged, at most one frame in flight, and at most one painted grid waiting behind it; a newer paint replaces the waiting one.
 
@@ -97,7 +97,7 @@ The client paints the grid at the size the frame says, which after a resize can 
 
 **Clipboard.** `SetClipboard` is a copy and has no answer. A text that does not fit in one message is not sent: the editor keeps the register and shows a notice. `ClipboardRead { id }` asks for the system clipboard: one is outstanding at a time, ids increase, the client answers with `ClipboardReply` carrying the same `id`. A reply with another `id` is ignored. No reply within 2 s fails that paste and nothing else.
 
-**The end.** `Close` asks the editor to quit, as `:qa` would; the session goes on until the editor does. The model lets the editor refuse it (a modified buffer) while the reader goes on. **today:** the reader stops at `Close` and the editor quits whatever it holds (`ui_stdio/transport.rs`, `AppEvent::QuitIntent`). End of the client's output without `Close` shuts the session down: accepted saves finish first. The server sends exactly one `Bye` as its last message, also after a failure, and then closes its output (it waits up to 2 s for the queue to drain): `Quit` when the editor quit, `Failed` with the error otherwise, `Detached` when another client took the session (#405). The client exits cleanly on `Quit` and `Detached`, and shows the detail otherwise. End of the server's output without a `Bye` is a failure. Nothing follows a `Bye`, and a second `Hello` ends the session.
+**The end.** `Close` asks the editor to quit, as `:qa` would; the session goes on until the editor does. The model lets the editor refuse it (a modified buffer) while the reader goes on. **today:** the reader stops at `Close` and the editor quits whatever it holds (`ui_stdio/transport.rs`, `AppEvent::QuitIntent`). End of the client's output without `Close` shuts the session down: accepted saves finish first. The server sends exactly one `Bye` as its last message, also after a failure, and then closes its output (it waits up to 2 s for the queue to drain): `Quit` when the editor quit, `Failed` with the error otherwise, `Detached` when another client took the session or the client asked to detach (*Detach and reattach*). The client exits cleanly on `Quit` and `Detached`, and shows the detail otherwise. End of the server's output without a `Bye` is a failure. Nothing follows a `Bye`, and a second `Hello` ends the session.
 
 **Reading while writing.** Both pipes are bounded. A side that blocks writing while it is not reading can stop the other side from ever reading, and then both wait for ever. So:
 
@@ -106,6 +106,49 @@ The client paints the grid at the size the frame says, which after a resize can 
 - **The server holds at most one batch of output.** While the client has not read it, the session's loop is parked: no request and no completion is applied, the client's `Close` included. A client that stops reading stops the editor, and one that exits breaks the pipe and ends the session.
 
 **The wire log.** `--bridge-log=FILE` on either side writes one JSON line per message sent or received, in order: `{"n":7,"dir":"send","kind":"Frame","seq":3,"size":[120,40],"rows":2}`. Fields: `n`, `dir` (`send` or `recv`), `kind` (the variant's name), and by kind: `seq` (`Frame`, `FrameAck`), `size` (`Frame`, `Resize`), `rows` (`Frame`: how many it carries), `facts` (`Frame`: whether present), `id` (`ClipboardRead`, `ClipboardReply`), `ok` (`ClipboardReply`), `bytes` (`SetClipboard`, `Input` that is a paste), `protocol`, `lowest`, `capabilities` (`Hello`), `bye` (`Bye`: its kind), and `{"kind":"Eof"}` at the end of input. Never a symbol, a key, a text or a detail. The model's trace validation (`models/validate_trace.py`, #515) reads this log. **today:** only `strop --ui-stdio` writes it (`--bridge-log=FILE`, in `strop-bridge::wirelog` and `codec::{encode,send,receive}_logged`); since #523 a `Hello` logs `protocol`, `lowest` and `capabilities` and a `Bye` logs its kind.
+
+## Detach and reattach
+
+A **session server** (`strop session serve`, #405) keeps one editor running across clients: the window can close and the next one finds the buffers, undo history, registers, language servers and terminals as they were. This section is the protocol of that; `--ui-stdio` is not changed and its session still ends with its client. The model is `models/Detach.tla` (the session around the connection; `Bridge.tla` is the connection). Part of the session's side is in [session.md](session.md) (*Lifetime*, `SESS-12`). Protocol 2 stays: nothing here changes an existing message (D-034).
+
+**The capability and the message.** `detach` is a capability. A session server names it; a client names it when it can send `Detach` and can show `Bye(Detached)`. `Detach` is a client message, and a client sends it only when `detach` was agreed (`BRIDGE-4`: a side never sends a message whose capability was not agreed). A client that did not agree leaves by closing its output, which detaches as well (rule 4).
+
+```rust
+pub enum Client { /* .. */ Detach }   // close the window, keep the session; capability "detach"
+```
+
+**Rules.**
+
+1. **One client at a time.** The server accepts connections one after another on its socket. Each runs the handshake of this spec unchanged, with its own `Hello`s, its own frame sequence (`seq` starts at 1) and its own acknowledged grid. At most one negotiated connection is open.
+2. **Attaching.** A connection is attached when its handshake succeeded. The editor sees a `Resize` (the client's) and a `Focus(true)`, and nothing else: its buffers, modifications, undo history and open services are untouched. The server has no acknowledged grid for the new connection, so its first frame is full (`Frames` rule 2), at the size of the client's first `Resize`.
+3. **Take-over.** When a connection attaches while another is, the server sends the old one `Bye(Detached, "attached elsewhere")`, closes its socket, and drops what it had not yet read from it: a message of a connection that is not the attached one never reaches the editor. This happens only after the new connection's handshake succeeded. A refused connection (`Bye(Mismatch)`), or one that fails before its `Hello`, displaces no one. The old client may be stuck or not reading, so the `Bye` is given the same 2 s to drain as at the end of a session, then the socket is closed regardless; the take-over never waits on the old client for longer.
+4. **Leaving without ending.** These detach, and the session goes on: `Detach` from the attached client (the server answers `Bye(Detached)` as its last message if the connection is still open, then closes it); the end of the client's output with no message (the window was killed, the pipe broke); a client `Bye` (it is the client's last message, as for end of input, and in a session server the end of a connection is not the end of the session). **`Close` is not one of them:** it keeps its meaning from `--ui-stdio`, a request to quit as `:qa` would. It is refused while a buffer is modified, and the client stays attached. The window's close button sends `Detach` in session mode, and `Close` is what a client without the capability sends if it wants the session to end.
+5. **While detached.** The loop keeps running turns: completions, language servers and terminals carry on, and their output is applied. No frame is produced (`Session::frame` is not called) and nothing is sent. A `ClipboardRead` outstanding when its client leaves fails as if its reply had timed out, and its id is never reused (ids increase over the whole session); a reply to it from a later connection is ignored by the id rule.
+6. **The end.** Only `:qa` (and the other editor quit paths) and `strop session stop` end a session, and the latter refuses while a buffer is modified unless `--force`. The attached client, if any, gets `Bye(Quit)` and a connection not yet accepted is closed. Losing a client never ends it.
+7. **What `Bye(Detached)` says.** You are no longer attached and the session lives on: sent on take-over and as the answer to `Detach`. A client exits cleanly on it and shows the detail when it did not ask to leave ("attached elsewhere"). It never means that the session ended: that is `Quit`.
+8. **Not promised.** If the server process dies or WSL shuts down, the session is gone; draft recovery offers the unsaved drafts at the next start. A socket whose server is gone is removed when next used and reported, never silently reused. Neither is in the model: the session is gone and nothing follows.
+
+**The wire log** records `Detach` as `{"kind":"Detach"}`, like any message without fields.
+
+**Invariants of the section.** `models/Detach.tla`, `Detach.cfg` (safety) and `Detach-live.cfg` (liveness under weak fairness of the server's threads), each held by a mutant that TLC must reject (`models/mutants/Detach-*.cfg`, `models/check.sh`).
+
+| ID | Statement | Held by |
+|---|---|---|
+| `DETACH-1` | At most one accepted connection is open | `tla`: `AtMostOneAttached`, mutant `Detach-takeover-keeps-old` |
+| `DETACH-2` | A connection the server closes was told why first (unless the client had vanished) | `tla`: `ByeBeforeClose`, mutant `Detach-takeover-no-bye` |
+| `DETACH-3` | `Bye(Quit)` only when the session ended; `Bye(Detached)` only for a take-over or a `Detach` | `tla`: `ByeKindMatches`, mutant `Detach-takeover-wrong-kind` |
+| `DETACH-4` | `Detach` is sent only when `detach` was agreed | `tla`: `DetachNeedsCapability`, mutant `Detach-unagreed` |
+| `DETACH-5` | A refused connection displaces no one | `tla`: `RefusedNeverDisplaces`, mutant `Detach-refused-takes-over` |
+| `DETACH-6` | A message of a connection that is not the attached one never reaches the editor | `tla`: `StaleInputNeverApplied`, mutant `Detach-stale-input` |
+| `DETACH-7` | Attaching and detaching change nothing in the editor | `tla`: `EditorSurvives`, mutant `Detach-attach-resets-editor` |
+| `DETACH-8` | A session ends by `:qa` or `session stop` only; losing the client is not one | `tla`: `SessionEndsOnlyOnRequest`, mutant `Detach-quits` |
+| `DETACH-9` | `:qa` and `session stop` without `--force` never end a session with unsaved changes | `tla`: `NoSilentLoss`, mutant `Detach-stop-ignores-dirty` |
+| `DETACH-10` | The first frame of every connection is full (`SESS-12`) | `tla`: `AttachFullFrame`, mutant `Detach-reattach-diff` |
+| `DETACH-11` | No frame is produced while detached (`SESS-12`) | `tla`: `NoFrameWhileDetached`, mutant `Detach-frame-while-detached` |
+| `DETACH-12` | While detached, completions are still applied (`SESS-12`) | `tla`: `CompletionsApplied` (`Detach-live.cfg`), mutant `Detach-parked-while-detached` |
+| `DETACH-13` | An attached client is shown its first frame (`SESS-12`) | `tla`: `AttachShowsFrame` (`Detach-live.cfg`), mutant `Detach-reattach-no-repaint` |
+
+The tests that hold these in code arrive with the session server (#405, part b): `serve, attach, type, detach, reattach` keeps the buffer and the undo; a second attach takes over and the first gets `Bye`; `:qa` while attached ends the server; `session stop` refuses with unsaved buffers; a terminal's output while detached is there after reattach.
 
 ## Invariants
 
@@ -159,8 +202,8 @@ Every failure path still runs `Session::shutdown`, so an accepted save is finish
 | The bridge server has its own loop | `ui_stdio/mod.rs:24-100` | `serve` over `Session` | #479 |
 | No wire log, no model | | the log above; `models/Bridge.tla`, `models/validate_trace.py` | #515 (done for the server side) |
 
-Order: the model with ranges, capabilities and the typed end (#515), then #523, then #533. #405 adds detach to the model and to this spec before it is built.
+Order: the model with ranges, capabilities and the typed end (#515), then #523, then #533. #405 part (a) adds detach to this spec and to the model (`models/Detach.tla`) before the session server is built.
 
 ## Out of scope
 
-More than one client. Detach and reattach beyond the `Bye` kind and the reserved name (#405). Chunked clipboard transfer (#408). A transport other than a pipe; `ssh://` runs the same protocol over the SSH channel (#421). Any message that describes the editor's state instead of its picture.
+More than one client at a time. Detach and reattach across a server crash, a reboot or a stale socket (*Detach and reattach*, rule 8). Chunked clipboard transfer (#408). A transport other than a pipe; `ssh://` runs the same protocol over the SSH channel (#421). Any message that describes the editor's state instead of its picture.
