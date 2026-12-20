@@ -1,4 +1,5 @@
 use crate::{
+    fallback,
     grid::{Geometry, Grid},
     settings::Settings,
 };
@@ -31,8 +32,16 @@ pub fn geometry(settings: &Settings, w: &Window) -> Result<Geometry, String> {
     let height = f32::from(ts.ascent(face, size)).abs() + f32::from(ts.descent(face, size)).abs();
     Ok(Geometry::new(advance.into(), height, w.scale_factor()))
 }
-/// A cell's glyph shaped in `ink`, bold and italic from the cell's modifiers.
-fn shape(w: &Window, settings: &Settings, glyph: &str, mods: u16, ink: Hsla) -> ShapedLine {
+/// A cell's glyph shaped in `ink`, bold and italic from the cell's modifiers. A glyph wider
+/// than the `cells` strop gave it (typically one a fallback font drew) is shaped smaller so it
+/// stays inside them; the grid never moves for it.
+fn shape(
+    w: &Window,
+    settings: &Settings,
+    g: Geometry,
+    (glyph, mods, cells): (&str, u16, u32),
+    ink: Hsla,
+) -> ShapedLine {
     let mut face = font(settings.font.clone());
     if mods & 1 != 0 {
         face.weight = FontWeight::BOLD
@@ -48,12 +57,19 @@ fn shape(w: &Window, settings: &Settings, glyph: &str, mods: u16, ink: Hsla) -> 
         underline: None,
         strikethrough: None,
     };
-    w.text_system().shape_line(
-        glyph.to_owned().into(),
-        px(settings.font_size),
-        &[run],
-        None,
-    )
+    let text: SharedString = glyph.to_owned().into();
+    let at = |size: f32| {
+        w.text_system()
+            .shape_line(text.clone(), px(size), &[run.clone()], None)
+    };
+    let line = at(settings.font_size);
+    let span = (g.width * cells) as f32 / g.scale;
+    let factor = fallback::fit(line.width.into(), span, 1. / g.scale);
+    if factor < 1. {
+        at(settings.font_size * factor)
+    } else {
+        line
+    }
 }
 pub fn draw(
     grid: &Grid,
@@ -83,7 +99,7 @@ pub fn draw(
                 break;
             }
             let mut col = 0;
-            for Run(n, glyph, fg, bg, ul, mods, skip) in row {
+            for (idx, Run(n, glyph, fg, bg, ul, mods, skip)) in row.iter().enumerate() {
                 let x = col;
                 col += u32::from(*n);
                 if pos(x, y).x >= b.right() {
@@ -105,7 +121,9 @@ pub fn draw(
                     continue;
                 }
                 if glyph != " " && !glyph.is_empty() {
-                    let line = shape(w, settings, glyph, *mods, ink);
+                    let next_skip = row.get(idx + 1).is_some_and(|r| r.6);
+                    let cells = fallback::cells(glyph, *n, next_skip);
+                    let line = shape(w, settings, g, (glyph.as_str(), *mods, cells), ink);
                     for i in x..col {
                         line.paint(pos(i, y), h, TextAlign::Left, None, w, cx)
                             .map_err(|e| e.to_string())?;
@@ -154,7 +172,13 @@ pub fn draw(
                 && glyph != " "
                 && !glyph.is_empty()
             {
-                let line = shape(w, settings, glyph, *mods, rgb(palette.base).into());
+                let line = shape(
+                    w,
+                    settings,
+                    g,
+                    (glyph.as_str(), *mods, grid.cells_at(x, y)),
+                    rgb(palette.base).into(),
+                );
                 line.paint(p, h, TextAlign::Left, None, w, cx)
                     .map_err(|e| e.to_string())?;
             }
