@@ -114,6 +114,51 @@ fn diff_is_based_on_the_acknowledged_grid_not_a_skipped_paint() {
     assert_eq!(resized.rows.len(), 2);
     assert!(flow.acknowledge(resized.seq + 1).is_err());
 }
+fn copy(g: &Grid) -> Grid {
+    Grid {
+        size: g.size,
+        rows: g.rows.clone(),
+        cursor: g.cursor,
+        cursor_style: g.cursor_style,
+        focus: g.focus,
+        text_input: g.text_input,
+        facts: g.facts.clone(),
+    }
+}
+/// #442: a paint that shows the client nothing new produces no frame; any visible change does.
+#[test]
+fn a_paint_equal_to_the_acknowledged_grid_sends_no_frame() {
+    let mut flow = Frames::default();
+    flow.offer(grid(&["a", "b"]), false);
+    let first = flow.next_frame().unwrap().unwrap();
+    flow.acknowledge(first.seq).unwrap();
+    flow.offer(grid(&["a", "b"]), false);
+    assert!(flow.next_frame().unwrap().is_none());
+    // The skipped paint consumed no sequence number.
+    let changes: [fn(&mut Grid); 5] = [
+        |g| g.cursor = Some((0, 1)),
+        |g| g.cursor_style.blinking = false,
+        |g| g.focus.revision += 1,
+        |g| g.text_input = false,
+        |g| g.facts.mouse_capture = Some(true),
+    ];
+    let mut seq = first.seq;
+    let mut shown = grid(&["a", "b"]);
+    for change in changes {
+        change(&mut shown);
+        flow.offer(copy(&shown), false);
+        let frame = flow
+            .next_frame()
+            .unwrap()
+            .expect("a visible change is sent");
+        assert_eq!(frame.seq, seq + 1);
+        seq = frame.seq;
+        flow.acknowledge(seq).unwrap();
+    }
+    // A forced full frame is sent even when nothing differs.
+    flow.offer(grid(&["a", "b"]), true);
+    assert_eq!(flow.next_frame().unwrap().unwrap().rows.len(), 2);
+}
 /// A JSON string whose encoded payload (quotes included) is exactly `payload` bytes.
 fn text_of_payload(payload: usize) -> String {
     "a".repeat(payload - 2)

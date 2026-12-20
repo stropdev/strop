@@ -428,3 +428,48 @@ fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
     );
     peer.close();
 }
+
+/// #442: an event that changes nothing the client can see (a key release, a modifier-only key)
+/// costs no frame and no acknowledgement; the next real key still produces one.
+#[test]
+fn events_that_change_nothing_visible_send_no_frame() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.until(|_| true);
+    peer.chars("iQZ");
+    peer.until(|rows| contains(rows, "QZtext"));
+    assert!(
+        peer.messages
+            .recv_timeout(Duration::from_millis(200))
+            .is_err(),
+        "a frame arrived with nothing left to show"
+    );
+    let release = Input::Key(KeyEvent {
+        code: KeyCode::Char('Z'),
+        kind: KeyKind::Release,
+        modifiers: Default::default(),
+        state: Default::default(),
+    });
+    let shift = |kind| {
+        Input::Key(KeyEvent {
+            code: KeyCode::Modifier(ModifierKey::LeftShift),
+            kind,
+            modifiers: Default::default(),
+            state: Default::default(),
+        })
+    };
+    for input in [release, shift(KeyKind::Press), shift(KeyKind::Release)] {
+        peer.send(Client::Input(input));
+    }
+    assert!(
+        peer.messages
+            .recv_timeout(Duration::from_millis(200))
+            .is_err(),
+        "a release or a modifier-only key sent a frame"
+    );
+    peer.chars("W");
+    peer.until(|rows| contains(rows, "QZWtext"));
+    peer.close();
+}
