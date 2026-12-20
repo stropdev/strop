@@ -8,6 +8,7 @@ mod platform;
 mod session;
 mod settings;
 mod shutdown;
+mod startup;
 mod text;
 mod timings;
 use gpui::{prelude::*, *};
@@ -32,12 +33,23 @@ struct EditorWindow {
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
     drop_until: Option<Instant>,
+    /// The message the user dismissed; the strip stays hidden while it is unchanged.
+    dismissed: Option<String>,
+    started: Instant,
     fatal: Option<String>,
     blink: bool,
     closing: bool,
     timings: Option<Rc<timings::Timings>>,
 }
 impl EditorWindow {
+    fn message(&self) -> Option<String> {
+        self.fatal
+            .clone()
+            .or(self
+                .drop_until
+                .map(|_| "Dropping files is not supported yet".into()))
+            .or(self.notice.clone())
+    }
     fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
         if let Some(tx) = &self.tx
             && tx.send(msg).is_err()
@@ -137,6 +149,10 @@ impl EditorWindow {
                             v.drop_until = None;
                             cx.notify();
                         }
+                        // The placeholder changes wording after 3 s; nothing else ticks before the first frame.
+                        if v.fatal.is_none() && v.grid.borrow().size.0 == 0 {
+                            cx.notify();
+                        }
                         if v.grid.borrow().cursor.is_some_and(|(_, s)| s.blinking) {
                             v.blink = !v.blink;
                             cx.notify()
@@ -213,6 +229,7 @@ impl Render for EditorWindow {
             .on_key_up(cx.listener(Self::up))
             .on_drop(cx.listener(|v, _: &ExternalPaths, _, cx| {
                 v.drop_until = Some(Instant::now() + Duration::from_secs(3));
+                v.dismissed = None;
                 cx.notify();
             }));
         if self.fatal.is_none() {
@@ -235,12 +252,27 @@ impl Render for EditorWindow {
                 Err(e) => self.fatal = Some(e),
             }
         }
-        let message = self
-            .fatal
-            .as_deref()
-            .or(self.drop_until.map(|_| "drag-and-drop arrives in #409"))
-            .or(self.notice.as_deref());
-        if let Some(message) = message {
+        if self.fatal.is_none() && self.grid.borrow().size.0 == 0 {
+            let text = if self.started.elapsed() < Duration::from_secs(3) {
+                "Starting strop in WSL…"
+            } else {
+                "Still waiting for WSL…"
+            };
+            root = root.child(
+                div()
+                    .absolute()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(rgb(0x8d8a82))
+                    .child(text),
+            );
+        }
+        if let Some(message) = self
+            .message()
+            .filter(|m| self.dismissed.as_ref() != Some(m))
+        {
             root = root.child(
                 div()
                     .absolute()
@@ -248,8 +280,31 @@ impl Render for EditorWindow {
                     .left_0()
                     .right_0()
                     .p_2()
+                    .gap_2()
+                    .flex()
                     .bg(rgb(0x292b31))
-                    .child(message.to_owned()),
+                    .child(div().flex_1().child(message))
+                    .child(
+                        div()
+                            .id("copy-message")
+                            .cursor_pointer()
+                            .child("Copy")
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                if let Some(m) = v.message() {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(m));
+                                }
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("dismiss-message")
+                            .cursor_pointer()
+                            .child("Dismiss")
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.dismissed = v.message();
+                                cx.notify();
+                            })),
+                    ),
             )
         }
         root
@@ -324,6 +379,8 @@ fn main() {
                         sent_size: None,
                         notice,
                         drop_until: None,
+                        dismissed: None,
+                        started: Instant::now(),
                         fatal: invalid.then(|| "expected zero or one file operand (not -)".into()),
                         closing: false,
                         timings,

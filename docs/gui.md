@@ -38,6 +38,17 @@ bottom of the window. Nothing is sent anywhere; attach the file to a bug
 report if you want to share it. Setting `STROP_GUI_TEST_PANIC` to any value
 makes the window panic at startup, to check all of this.
 
+## When the editor does not start
+
+Before it launches the editor the window runs one short probe in WSL, and
+turns each failure into a sentence with the raw WSL text after it under
+"Details": strop not found (it names what it tried and the `install.sh`
+command), a `cwd` that does not exist in the distribution, a `user` WSL does
+not know, and a strop older than 0.81 (which has no `--ui-stdio`; run
+`strop update` or `install.sh` inside WSL). Until the first frame arrives the
+window says "Starting strop in WSL…", and "Still waiting for WSL…" after 3
+seconds. The message strip at the bottom has **Copy** and **Dismiss**.
+
 ## Settings: `%APPDATA%\strop\gui.toml`
 
 The file is optional. A missing file means the defaults; an unknown key, an
@@ -48,7 +59,7 @@ empty value or a `font_size` outside 6 to 96 is an error the window shows.
 | `distro` | the default WSL distribution | the distribution to start (`wsl.exe -d`) |
 | `user` | the distribution's default user | the user to run as (`wsl.exe -u`) |
 | `cwd` | `~` | the directory strop starts in inside WSL |
-| `strop` | `strop` | the command that starts the editor in WSL; set a full path if it is not on the `PATH` |
+| `strop` | `strop` | the command that starts the editor in WSL. `wsl.exe --exec` reads no profile, so `~/.local/bin` is not on its `PATH`: while this is the default `strop`, the window also tries `~/.local/bin/strop` (where `install.sh` puts it). Set a full path for any other place |
 | `font` | `Consolas` | the font, which should be monospaced |
 | `font_size` | `15` | the size in points |
 
