@@ -1,5 +1,5 @@
 //! Native resources and process creation. Do not launch through cmd.exe or a WSL shell.
-use crate::settings::Settings;
+use crate::{operand, settings::Settings};
 use gpui::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
@@ -39,12 +39,17 @@ fn launch_error(e: io::Error) -> String {
     }
 }
 fn path_operand(settings: &Settings, operand: OsString) -> Result<OsString, String> {
-    if !Path::new(&operand)
-        .components()
-        .any(|c| matches!(c, std::path::Component::Prefix(_)))
-    {
+    let Some(text) = operand.to_str() else {
         return Ok(operand);
-    }
+    };
+    let cwd = env::current_dir().ok();
+    let windows_cwd = cwd.as_deref().and_then(Path::to_str);
+    let operand = match operand::decide(text, windows_cwd, &settings.cwd, |p| Path::new(p).exists())
+    {
+        operand::Decision::PassThrough => return Ok(operand),
+        operand::Decision::Refuse(message) => return Err(message),
+        operand::Decision::Convert(absolute) => OsString::from(absolute),
+    };
     let out = wsl(settings)
         .arg("wslpath")
         .arg("-u")
