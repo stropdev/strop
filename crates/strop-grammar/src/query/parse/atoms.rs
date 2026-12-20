@@ -146,12 +146,8 @@ impl Parser<'_> {
                 at,
             }),
             '%' => self.parse_percent(at),
-            '*' => {
-                // a star with nothing to repeat is a literal (vim)
-                self.at += 1;
-                Ok(Node::Literal(b"*".to_vec()))
-            }
             '+' | '=' | '?' | '{' => Err(QueryError::BadRepeat { at }),
+            // includes `*`: a star with nothing to repeat is a literal (vim)
             _ => {
                 self.at += ch.len_utf8();
                 Ok(Node::Literal(ch.to_string().into_bytes()))
