@@ -120,6 +120,35 @@ def cap_test_memory(env, out, name):
     env.setdefault(key, runner)
 
 
+def list_selection(name, paths, args, env, shard=None):
+    """The mutant names cargo-mutants would select for this crate, listed
+    without running anything (`--list` only lists), under the same filters as
+    the run; `shard` adds a `k/n` partition. None if the listing failed."""
+    cmd = ["cargo", "mutants", "--package", name, "--list", "--no-shuffle"]
+    if shard:
+        cmd += ["--shard", shard]
+    if args.in_diff:
+        cmd += ["--in-diff", args.in_diff]
+    for p in paths:
+        cmd += ["--file", p]
+    done = subprocess.run(cmd, cwd=args.dir, env=env, capture_output=True, text=True)
+    if done.returncode != 0:
+        return None
+    return [l for l in done.stdout.splitlines() if l.strip()]
+
+
+def empty_shard_is_genuine(name, paths, args, env):
+    """A shard may legitimately select nothing (strop-fs has nine mutants, so
+    shard 3/4 is empty, #951) and cargo-mutants then exits 0 without an
+    outcomes file. That is only believed after listing the selection twice:
+    the shard is empty and the whole crate, under the same filters, is not.
+    An empty whole crate is never a tested one, and a non-empty shard without
+    outcomes means the run broke."""
+    whole = list_selection(name, paths, args, env)
+    part = list_selection(name, paths, args, env, shard=args.shard)
+    return bool(whole) and part == []
+
+
 def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
               skip_baseline=False):
     """One cargo-mutants run; `only` re-runs just those mutant names.
@@ -176,6 +205,12 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
     # failure to run.
     if status == 0 and not os.path.exists(outcomes) and args.in_diff and only is None:
         # No mutable line in the diff: nothing to judge, which is a result.
+        return [], seconds
+    if (status == 0 and not os.path.exists(outcomes) and args.shard
+            and not args.in_diff and only is None
+            and empty_shard_is_genuine(name, paths, args, env)):
+        print(f"mutants: {name}: shard {args.shard} is empty (the crate has "
+              f"mutants, none in this partition); nothing to judge")
         return [], seconds
     if status not in (0, 2, 3) or not os.path.exists(outcomes):
         fail(f"{name}: cargo-mutants exited {status}; the run does not count")
