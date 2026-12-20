@@ -28,7 +28,7 @@ impl Palette {
         theme.map_or(Self::FALLBACK, |(base, text, cursor)| Palette {
             base,
             text,
-            cursor,
+            cursor: legible(cursor, base),
         })
     }
 
@@ -40,6 +40,20 @@ impl Palette {
     /// Secondary text (the "waiting for WSL" placeholder): 60% of the way from base to text.
     pub fn muted(self) -> u32 {
         mix(self.base, self.text, 60)
+    }
+}
+
+/// The cursor must stand out from the base by at least this ratio (#443).
+const CURSOR_CONTRAST: f64 = 3.;
+
+/// `cursor` if it meets `CURSOR_CONTRAST` on `base`, else black or white, whichever stands out more.
+fn legible(cursor: u32, base: u32) -> u32 {
+    if contrast(cursor, base) >= CURSOR_CONTRAST {
+        cursor
+    } else if contrast(0x000000, base) >= contrast(0xffffff, base) {
+        0x000000
+    } else {
+        0xffffff
     }
 }
 
@@ -122,6 +136,16 @@ mod tests {
             let muted = contrast(palette.muted(), palette.base);
             assert!(muted >= 3., "{name}: placeholder {muted:.2}:1");
         }
+    }
+
+    #[test]
+    fn a_cursor_that_would_vanish_is_replaced() {
+        let faint = Palette::from_theme(Some((0xf8f8f3, 0x20362d, 0xe8a848)));
+        assert_eq!(faint.cursor, 0x000000);
+        let dark = Palette::from_theme(Some((0x15171c, 0x20362d, 0x15171d)));
+        assert_eq!(dark.cursor, 0xffffff);
+        let fine = Palette::from_theme(Some((0x15171c, 0xe6e1d6, 0xe8a848)));
+        assert_eq!(fine.cursor, 0xe8a848);
     }
 
     #[test]
