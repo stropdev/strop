@@ -43,6 +43,8 @@ POLICIES = ("strict", "ratchet")
 # Opt in only after the suite passes under the cap: strop-engine's lib tests
 # alone reserve more than 16 GiB (thread stacks and lazily touched tables).
 TEST_MEMORY_GIB = {}
+# Parallel jobs for re-running unlisted timeouts (see settle_timeouts).
+RETRY_JOBS = 1
 
 
 def fail(msg):
@@ -150,13 +152,14 @@ def empty_shard_is_genuine(name, paths, args, env):
 
 
 def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
-              skip_baseline=False):
+              skip_baseline=False, jobs=None):
     """One cargo-mutants run; `only` re-runs just those mutant names.
-    `skip_baseline` is for a re-run whose unmutated tree already passed."""
+    `skip_baseline` is for a re-run whose unmutated tree already passed.
+    `jobs` overrides `args.jobs`."""
     out = os.path.join(outdir, label or name)
     os.makedirs(out, exist_ok=True)
     cmd = ["cargo", "mutants", "--package", name, "--output", out,
-           "--jobs", str(args.jobs), "--cargo-arg=--locked", "--no-shuffle"]
+           "--jobs", str(jobs or args.jobs), "--cargo-arg=--locked", "--no-shuffle"]
     for extra in TEST_ARGS.get(name, []):
         cmd.append(f"--cargo-arg={extra}")
     if only is None:
@@ -242,10 +245,19 @@ def settle_timeouts(name, paths, args, outdir, outcomes, listed):
     # tests alone took 68 s on a runner, so a flat 60 s timed out even the
     # baseline (#727). The first run's baseline already passed, so skip it.
     limit = max(60, 3 * (args.timeout or 20), 3 * baseline_test_seconds(outcomes))
-    print(f"mutants: {name}: re-running {len(names)} unlisted timeout(s) with a {limit} s limit")
+    # One at a time: an unlisted timeout is a mutant that may fill memory
+    # (a stalled loop that keeps pushing into a Vec peaks near the test cap,
+    # ~3 GiB), so `--jobs N` of them can need N times the cap and take the
+    # hosted runner down with no verdict (#987). The names are printed first,
+    # so even a lost runner leaves the mutants it was running in the log.
+    print(f"mutants: {name}: re-running {len(names)} unlisted timeout(s) one at a "
+          f"time with a {limit} s limit:")
+    for n in names:
+        print(f"mutants:   {n}")
+    sys.stdout.flush()
     again, seconds = run_crate(name, paths, args, outdir, only=names,
                                timeout=limit, label=name + "-retry",
-                               skip_baseline=True)
+                               skip_baseline=True, jobs=RETRY_JOBS)
     by_name = {o["scenario"]["Mutant"]["name"]: o for o in again if o["scenario"] != "Baseline"}
     return [by_name.get(o["scenario"]["Mutant"]["name"], o) if unlisted(o) else o
             for o in outcomes], seconds
