@@ -1,5 +1,9 @@
 //! What the window does with the clipboard, as pure functions: which chords paste, how a
 //! read becomes a bridge message, how a failure reads. No window, no Windows API.
+use std::{
+    sync::mpsc::{Receiver, RecvTimeoutError},
+    time::Duration,
+};
 use strop_bridge::{Client, ClipboardError, codec, input::Input};
 
 /// The keys GPUI reports for a chord, without GPUI's types.
@@ -97,6 +101,25 @@ pub fn paste_notice(e: &ClipboardError) -> String {
         ClipboardError::Unavailable => "paste: the clipboard holds no text".into(),
         ClipboardError::TooLarge => "paste: the clipboard text is over 8 MiB".into(),
         ClipboardError::Failed(why) => format!("paste: {why}"),
+    }
+}
+/// How long a paste shortcut waits for the clipboard owner before the paste is dropped.
+pub const PASTE_TIMEOUT: Duration = Duration::from_secs(1);
+/// The answer to a paste's read, waited for at most `limit`. The reader runs elsewhere and
+/// owns the sending half: when this gives up it is dropped with the receiver, so an answer
+/// that comes later has nowhere to go and can never be applied out of order.
+pub fn await_read(
+    answer: &Receiver<Result<String, ClipboardError>>,
+    limit: Duration,
+) -> Result<String, ClipboardError> {
+    match answer.recv_timeout(limit) {
+        Ok(read) => read,
+        Err(RecvTimeoutError::Timeout) => Err(ClipboardError::Failed(
+            "the clipboard owner did not answer".into(),
+        )),
+        Err(RecvTimeoutError::Disconnected) => {
+            Err(ClipboardError::Failed("clipboard reader stopped".into()))
+        }
     }
 }
 /// CF_UNICODETEXT is NUL-terminated UTF-16. `words` is the start of the allocation, at most
@@ -256,5 +279,24 @@ mod tests {
         ];
         assert!(notices[2].contains("busy"));
         assert!(notices[0] != notices[1] && notices[1] != notices[2]);
+    }
+    #[test]
+    fn a_paste_read_is_bounded_and_a_late_answer_has_nowhere_to_go() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let quick = Duration::from_millis(20);
+        assert!(matches!(
+            await_read(&rx, quick).unwrap_err(),
+            ClipboardError::Failed(why) if why.contains("did not answer")
+        ));
+        drop(rx);
+        assert!(tx.send(Ok("late".into())).is_err());
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Ok("on time".into())).unwrap();
+        assert_eq!(await_read(&rx, quick).unwrap(), "on time");
+        drop(tx);
+        assert!(matches!(
+            await_read(&rx, quick).unwrap_err(),
+            ClipboardError::Failed(_)
+        ));
     }
 }

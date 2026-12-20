@@ -1,15 +1,17 @@
 //! The Windows clipboard, read off the UI thread. A clipboard owner that renders its data
 //! on demand can stall `GetClipboardData` (GPUI's own read is synchronous on Windows), so
-//! reads run on workers. Messages to the editor stay in order behind a paste shortcut; a
+//! reads run on workers. Messages to the editor stay in order behind a paste shortcut, whose
+//! read is dropped with a notice if the owner is silent for 1 s (`PASTE_TIMEOUT`); a
 //! register read the editor asked for runs on its own lane, so keys keep flowing while it
 //! waits (the editor gives up on it after 2 s, BRIDGE-9). Writes use GPUI, which already
 //! converts LF to CRLF for CF_UNICODETEXT on Windows. The rules are in `rules`.
 pub mod rules;
 use crate::session::Update;
-use rules::{Chord, Request, paste_notice, resolve};
+use rules::{Chord, PASTE_TIMEOUT, Request, await_read, paste_notice, resolve};
 use std::{
     sync::{Arc, Mutex, mpsc},
     thread,
+    time::Duration,
 };
 use strop_bridge::{Client, ClipboardError};
 
@@ -30,28 +32,30 @@ pub struct Clipboard {
 }
 impl Clipboard {
     pub fn new(wire: mpsc::Sender<Client>, updates: async_channel::Sender<Update>) -> Self {
-        Self::with_reader(wire, updates, native::read)
+        Self::with_reader(wire, updates, PASTE_TIMEOUT, native::read)
     }
     fn with_reader(
         wire: mpsc::Sender<Client>,
         updates: async_channel::Sender<Update>,
+        paste_timeout: Duration,
         read: impl FnMut() -> Result<String, ClipboardError> + Send + 'static,
     ) -> Self {
         // OpenClipboard is exclusive: the two lanes take turns at the native read, but
         // neither waits for anything else (not for non-clipboard input, acks or paint).
         let read = Arc::new(Mutex::new(read));
-        let lane = |wire, updates| {
-            let read = read.clone();
-            worker(wire, updates, move || {
-                let mut reader = read.lock().map_err(|_poisoned| {
-                    ClipboardError::Failed("clipboard reader stopped".into())
-                })?;
-                reader()
-            })
-        };
+        let shared: Arc<Reader> = Arc::new(move || {
+            let mut reader = read
+                .lock()
+                .map_err(|_poisoned| ClipboardError::Failed("clipboard reader stopped".into()))?;
+            reader()
+        });
         Self {
-            ordered: lane(wire.clone(), updates.clone()),
-            reads: lane(wire, updates),
+            ordered: worker(
+                wire.clone(),
+                updates.clone(),
+                bounded(shared.clone(), paste_timeout),
+            ),
+            reads: worker(wire, updates, move || shared()),
         }
     }
     pub fn send(&self, req: Request) -> Result<(), mpsc::SendError<Request>> {
@@ -60,6 +64,24 @@ impl Clipboard {
             Request::Forward(_) | Request::Paste => &self.ordered,
         }
         .send(req)
+    }
+}
+type Reader = dyn Fn() -> Result<String, ClipboardError> + Send + Sync;
+/// A read that gives up after `limit`, for the ordered lane: a paste shortcut must not hold
+/// the keys behind it for ever. The read runs on its own thread and answers over a channel
+/// that dies with the wait, so an answer after the limit is discarded, never applied late.
+fn bounded(
+    read: Arc<Reader>,
+    limit: Duration,
+) -> impl FnMut() -> Result<String, ClipboardError> + Send + 'static {
+    move || {
+        let (answer, wait) = mpsc::channel();
+        let read = read.clone();
+        thread::spawn(move || {
+            // The waiter is gone when it timed out: the late answer is dropped here.
+            answer.send(read()).ok();
+        });
+        await_read(&wait, limit)
     }
 }
 fn worker(
@@ -172,14 +194,14 @@ mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    const LONG: Duration = Duration::from_secs(30);
     #[test]
     fn a_delayed_register_read_does_not_hold_later_user_input() {
         let (wire, rx) = mpsc::channel();
         let (updates, _) = async_channel::bounded(1);
         let (entered, started) = mpsc::channel();
         let (finish, wait) = mpsc::channel();
-        let clipboard = Clipboard::with_reader(wire, updates, move || {
+        let clipboard = Clipboard::with_reader(wire, updates, LONG, move || {
             entered.send(()).unwrap();
             wait.recv().unwrap();
             Ok("late".into())
@@ -206,7 +228,7 @@ mod tests {
     fn keys_after_a_paste_shortcut_arrive_after_the_paste() {
         let (wire, rx) = mpsc::channel();
         let (updates, _) = async_channel::bounded(1);
-        let clipboard = Clipboard::with_reader(wire, updates, || Ok("p".into()));
+        let clipboard = Clipboard::with_reader(wire, updates, LONG, || Ok("p".into()));
         clipboard.send(Request::Paste).unwrap();
         clipboard
             .send(Request::Forward(Client::Focus(true)))
@@ -219,12 +241,66 @@ mod tests {
     fn a_paste_that_finds_no_text_shows_a_notice_and_sends_nothing() {
         let (wire, rx) = mpsc::channel();
         let (updates, notices) = async_channel::bounded(1);
-        let clipboard = Clipboard::with_reader(wire, updates, || Err(ClipboardError::Unavailable));
+        let clipboard =
+            Clipboard::with_reader(wire, updates, LONG, || Err(ClipboardError::Unavailable));
         clipboard.send(Request::Paste).unwrap();
         let Update::Notice(text) = notices.recv_blocking().unwrap() else {
             panic!("expected a notice")
         };
         assert!(text.contains("no text"), "{text}");
         assert!(rx.try_recv().is_err());
+    }
+    #[test]
+    fn a_paste_the_owner_never_answers_is_dropped_and_later_keys_follow_in_order() {
+        let (wire, rx) = mpsc::channel();
+        let (updates, notices) = async_channel::bounded(1);
+        let (entered, started) = mpsc::channel();
+        let (release, held) = mpsc::channel::<()>();
+        let clipboard =
+            Clipboard::with_reader(wire, updates, Duration::from_millis(50), move || {
+                entered.send(()).unwrap();
+                held.recv().ok();
+                Ok("too late".into())
+            });
+        clipboard.send(Request::Paste).unwrap();
+        clipboard
+            .send(Request::Forward(Client::Focus(true)))
+            .unwrap();
+        clipboard
+            .send(Request::Forward(Client::Focus(false)))
+            .unwrap();
+        started.recv().unwrap();
+        let Update::Notice(text) = notices.recv_blocking().unwrap() else {
+            panic!("expected a notice")
+        };
+        assert!(text.contains("did not answer"), "{text}");
+        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert_eq!(rx.recv().unwrap(), Client::Focus(false));
+        // The owner finally answers: nothing is pasted.
+        release.send(()).unwrap();
+        clipboard
+            .send(Request::Forward(Client::Focus(true)))
+            .unwrap();
+        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert!(rx.try_recv().is_err());
+    }
+    #[test]
+    fn a_slow_paste_that_answers_in_time_is_pasted_in_order() {
+        let (wire, rx) = mpsc::channel();
+        let (updates, notices) = async_channel::bounded(1);
+        let clipboard = Clipboard::with_reader(wire, updates, Duration::from_secs(10), || {
+            thread::sleep(Duration::from_millis(100));
+            Ok("slow".into())
+        });
+        clipboard.send(Request::Paste).unwrap();
+        clipboard
+            .send(Request::Forward(Client::Focus(true)))
+            .unwrap();
+        assert_eq!(
+            rx.recv().unwrap(),
+            Client::Input(strop_bridge::input::Input::Paste("slow".into()))
+        );
+        assert_eq!(rx.recv().unwrap(), Client::Focus(true));
+        assert!(notices.try_recv().is_err());
     }
 }
