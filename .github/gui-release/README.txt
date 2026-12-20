@@ -8,7 +8,7 @@ tells you the file is the one that was published.
 To use it:
 
   1. Install strop inside WSL (once), from a WSL shell:
-       curl -fsSL https://raw.githubusercontent.com/stropdev/strop/main/install.sh | sh
+       curl -fsSL https://strop.dev/install.sh | sh
   2. Unzip this archive anywhere and run strop-gui.exe.
 
 To update, replace strop-gui.exe with the new one. To remove it, delete the

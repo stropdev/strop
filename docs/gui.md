@@ -1,11 +1,68 @@
 # The Windows window
 
 `strop-gui` is a native Windows program that runs strop inside WSL, next to
-your files, and paints its screen in a window of its own. There is no download
-yet ([#382](https://github.com/stropdev/strop/issues/382)): build it on
-Windows with `cargo build --release` in `crates/strop-gui`, install strop
-inside WSL with `install.sh`, and run `target\release\strop-gui.exe`. A file
-operand is turned into a WSL path with `wslpath` by this rule:
+your files, and paints its screen in a window of its own. It is a separate,
+optional download: the Linux editor, `install.sh` and `strop update` do not
+include it, and it never installs or replaces anything in WSL. Your files stay
+in WSL; the window is only a way to see and drive the editor.
+
+You need Windows 11 (or 10) on x86_64 with WSL 2 and a distribution, such as
+Ubuntu. strop has to be installed inside it.
+
+## Download, verify, install
+
+1. Install strop inside WSL, from a WSL shell:
+
+   ```sh
+   curl -fsSL https://strop.dev/install.sh | sh
+   ```
+
+2. From the [latest release](https://github.com/stropdev/strop/releases/latest)
+   download `strop-gui-<version>-x86_64-pc-windows-msvc.zip` and its
+   `.sha256` file.
+3. Check the download. In PowerShell, in the folder you saved both files in:
+
+   ```powershell
+   (Get-FileHash .\strop-gui-<version>-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower()
+   Get-Content .\strop-gui-<version>-x86_64-pc-windows-msvc.zip.sha256
+   ```
+
+   The first line must equal the start of the second. If it does not, delete
+   the download and fetch it again.
+4. Unzip it anywhere you like (it needs no installer and writes nothing
+   outside `%APPDATA%\strop` and `%LOCALAPPDATA%\strop`) and run
+   `strop-gui.exe`. The zip also holds `THIRD-PARTY-LICENSES.txt` (the
+   licences of GPUI and the libraries inside the program), `LICENSE` and a
+   short README that points here.
+
+**SmartScreen.** The program is not code-signed, so the first run shows
+"Windows protected your PC". The checksum above is how you know the file is
+the one that was published. If you accept it, choose **More info**, then
+**Run anyway**. Windows also marks a downloaded zip: right-click the zip,
+Properties, **Unblock**, before unzipping, to avoid the warning for every file
+in it. Signing may come later; nothing else about the program depends on it.
+
+**Updating.** Download the new zip, check it, and replace `strop-gui.exe`
+with the new one (close the window first). To update strop itself, run
+`strop update` (or the `install.sh` line above) inside WSL. Updating one side
+never needs the other; see "When the two sides disagree" below.
+
+**Removing it.** Delete the folder you unzipped it into. That is all of the
+program. Your work is not in it: files live in WSL and are untouched, and an
+unsaved buffer is handled by strop in WSL, not by the window. The two small
+folders `%APPDATA%\strop` (`gui.toml`) and `%LOCALAPPDATA%\strop` (`crash.log`)
+are yours to keep or delete.
+
+**Inside WSL.** `install.sh` puts `strop` in `~/.local/bin`. A program started
+by `wsl.exe --exec` reads no profile, so that directory is not on its `PATH`;
+the window therefore also tries `~/.local/bin/strop` itself, and no change to
+your shell setup is needed. If you installed strop somewhere else, set `strop`
+in `gui.toml` to its full path.
+
+## Running it
+
+`strop-gui.exe` starts the editor in your default WSL distribution, in your WSL
+home directory (change that in `gui.toml`, below). A file operand is turned into a WSL path with `wslpath` by this rule:
 
 - `strop-gui.exe C:\src\main.rs` (a drive or `\\server` prefix) is converted.
 - Any other operand that exists relative to the Windows directory the program
@@ -18,14 +75,31 @@ operand is turned into a WSL path with `wslpath` by this rule:
   with a message naming both directories, rather than opening a buffer with a
   backslash in its name.
 
-The window talks to the editor over a protocol with a version number. When
-the editor in WSL is older or newer than the window, the window says so and
-asks you to run `install.sh` inside WSL.
+## Keys, mouse and clipboard
 
-Because the window paints its own screen, the terminal requirements in
-[your-terminal.md](your-terminal.md) do not apply to it. It is keyboard
-only for now: the mouse, the Windows clipboard for `"+` and `"*`, and
-Narrator are not in it yet, and dropping a file only says so.
+The window sends keys to strop as you type them, with these exceptions that
+Windows keeps (the list lives in one table in `crates/strop-gui/src/keys.rs`):
+
+- Alt+F4 closes the window the same way the close button does: strop is asked
+  to quit, so an unsaved buffer prompts as usual.
+- Alt+Space opens the window menu.
+
+Every other Alt chord, such as Alt+letter, goes to strop.
+
+**Mouse.** Clicks, drags, double and triple clicks (the same count as Windows
+gives, counted per cell), the wheel and a right or middle button are sent to
+strop, which owns selection, scrolling and panes. `:set mouse=` turns the mouse
+off in the editor, and the window then sends nothing.
+
+**Clipboard.** Anything strop yanks into `"+` or `"*` goes to the Windows
+clipboard, and `"+p`, `"*p` read from it. Ctrl+Shift+V and Shift+Insert paste
+the Windows clipboard as text into the focused field or buffer; no other chord
+is taken from the editor. Line endings are converted (CRLF to LF) on the way
+in. A clipboard that holds no text, or text larger than one message, is
+refused with a notice. If the program holding the clipboard does not answer,
+that one paste is dropped after a second or two; nothing else stops.
+
+**Dropping a file** on the window only says it is not supported yet.
 
 ## Input methods
 
@@ -38,14 +112,17 @@ method is off, so keys stay commands. Clicking another pane, or anything that
 moves the cursor, while composing drops the composition: nothing is inserted,
 here or in the other pane.
 
-## Keys Windows keeps
+## Themes and scaling
 
-Alt+F4 and Alt+Space belong to Windows, not to strop: the window does not
-send them to the editor. Alt+F4 closes the window the same way the close
-button does (strop is asked to quit, so an unsaved buffer prompts as usual),
-and Alt+Space opens the window menu. Every other Alt chord, such as
-Alt+letter, still goes to strop. The list lives in one table in
-`crates/strop-gui/src/keys.rs`.
+The window paints the editor's own theme: its margin, cursor and notice strip
+follow `:theme`, light or dark, as soon as the editor sends it. Until then (or
+with an older editor that does not send it) it uses a built-in dark palette.
+
+The font and size come from `gui.toml`. The window follows the Windows display
+scale: it snaps a cell to whole device pixels, so a fractional scale leaves no
+seams, and it re-lays out when you move the window to a monitor with another
+scale. A character from a font the configured one lacks (CJK, emoji, symbols)
+is drawn smaller to fit its cells rather than shifting the grid.
 
 ## Sessions that outlive the window
 
@@ -87,6 +164,34 @@ not know, and a strop older than 0.81 (which has no `--ui-stdio`; run
 `strop update` or `install.sh` inside WSL). Until the first frame arrives the
 window says "Starting strop in WSL…", and "Still waiting for WSL…" after 3
 seconds. The message strip at the bottom has **Copy** and **Dismiss**.
+
+## When the two sides disagree
+
+The window and the editor in WSL speak a protocol with a version number, and
+each says which versions it can talk. In user terms:
+
+- A release that raises the protocol still accepts the previous one for at
+  least one release cycle, so updating one side first keeps working.
+- Features that can be left out (a theme, mouse reports, later detach) are
+  agreed separately; a missing one is just missing, not an error.
+- When the two cannot talk, the window shows a message that names both
+  versions, says which side is older, and says how to update it: **strop in
+  WSL** is updated with `strop update` (or `install.sh`); **the window** is
+  updated by downloading the new zip from the release page. It never says to
+  update the wrong side.
+
+Nothing is lost when this happens: the editor in WSL has not opened your files
+yet. The rules are in [bridge.md](specs/bridge.md) ("Compatibility") and
+decisions F10, D-033 and D-034.
+
+## Detach and reattach: coming
+
+Today closing the window ends the editor session, so quit with strop's own
+commands as usual. Keeping strop running in WSL when the window closes, and
+reattaching the next window to it, is planned
+([#998](https://github.com/stropdev/strop/issues/998) and
+[#405](https://github.com/stropdev/strop/issues/405)); it is not in this
+release.
 
 ## Settings: `%APPDATA%\strop\gui.toml`
 

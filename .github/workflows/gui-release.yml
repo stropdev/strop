@@ -59,7 +59,7 @@ jobs:
           cp ../../LICENSE "$out/$NAME/LICENSE"
           sed "s/@VERSION@/$VERSION/g" ../../.github/gui-release/README.txt > "$out/$NAME/README.txt"
           (cd "$out" && 7z a -tzip -mx=9 "$NAME.zip" "$NAME" > /dev/null)
-          (cd "$out" && sha256sum "$NAME.zip" > "$NAME.zip.sha256" && sha256sum -c "$NAME.zip.sha256")
+          (cd "$out" && sha256sum --text "$NAME.zip" > "$NAME.zip.sha256" && sha256sum -c "$NAME.zip.sha256")
           mkdir -p "$GITHUB_WORKSPACE/upload"
           cp "$out/$NAME.zip" "$out/$NAME.zip.sha256" "$GITHUB_WORKSPACE/upload/"
           (cd "$out" && 7z l "$NAME.zip")

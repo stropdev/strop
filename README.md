@@ -47,7 +47,8 @@ Already installed? `strop update` updates it in place. It downloads with your sy
 
 strop runs on Linux and WSL, x86_64. The older crates.io, Homebrew, Linux
 aarch64 and macOS releases can still be downloaded but get no new versions.
-On Windows, run strop inside WSL.
+On Windows, run strop inside WSL, in a terminal or in the native window
+([docs/gui.md](docs/gui.md), a separate download on each release).
 
 Building from source needs Zig 0.16.0 for the embedded terminal.
 `cargo build -p strop-editor --no-default-features` leaves the terminal out and needs no Zig;
