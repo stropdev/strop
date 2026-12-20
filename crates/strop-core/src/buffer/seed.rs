@@ -98,16 +98,18 @@ impl Buffer {
     /// SHA-256 over the buffer text, streamed chunk-wise without a copy.
     pub(crate) fn text_digest(&self) -> String {
         use sha2::{Digest, Sha256};
-        use std::fmt::Write as _;
         let mut hasher = Sha256::new();
         for chunk in self.rope.chunks() {
             hasher.update(chunk.as_bytes());
         }
         let digest: [u8; 32] = hasher.finalize().into();
         let mut text = String::with_capacity(64);
-        let _ = digest
-            .iter()
-            .try_for_each(|byte| write!(text, "{byte:02x}"));
+        for byte in digest {
+            for nibble in [byte >> 4, byte & 0x0f] {
+                // a nibble is below 16, so every one is a hex digit
+                text.extend(char::from_digit(u32::from(nibble), 16));
+            }
+        }
         text
     }
 }

@@ -78,7 +78,10 @@ fn apply<'a>(text: &mut Rope, edits: impl Iterator<Item = &'a Edit>) -> Result<(
             return Err(HistoryError::Range);
         }
         match edit.kind {
-            EditKind::Insert => text.insert(text.byte_to_char(edit.at), &edit.text),
+            EditKind::Insert => {
+                let at = text.byte_to_char(edit.at);
+                strop_rope_edit::insert(text, at, &edit.text);
+            }
             EditKind::Delete => {
                 let end = edit
                     .at
@@ -90,7 +93,8 @@ fn apply<'a>(text: &mut Rope, edits: impl Iterator<Item = &'a Edit>) -> Result<(
                 if text.byte_slice(edit.at..end) != edit.text {
                     return Err(HistoryError::TextMismatch);
                 }
-                text.remove(text.byte_to_char(edit.at)..text.byte_to_char(end));
+                let range = text.byte_to_char(edit.at)..text.byte_to_char(end);
+                strop_rope_edit::remove(text, range);
             }
         }
     }

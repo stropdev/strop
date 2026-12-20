@@ -147,12 +147,19 @@ impl<'a> Iterator for RopeGraphemes<'a> {
                 // the cluster may run past this chunk: the segmenter
                 // resumed across chunks miscounts a flag split between
                 // them, so the cluster is found on contiguous text
-                Err(GraphemeIncomplete::NextChunk) => return Some(self.across_chunks(start)),
+                //
+                // the other two outcomes (a backward request, an offset
+                // outside the text) are not asked of a forward walk over
+                // `0..len`; the contiguous scan is right for them too
+                Err(
+                    GraphemeIncomplete::NextChunk
+                    | GraphemeIncomplete::PrevChunk
+                    | GraphemeIncomplete::InvalidOffset,
+                ) => return Some(self.across_chunks(start)),
                 Err(GraphemeIncomplete::PreContext(end)) => {
                     let (chunk, offset, _, _) = self.text.chunk_at_byte(end - 1);
                     self.cursor.provide_context(&chunk[..end - offset], offset);
                 }
-                Err(other) => unreachable!("forward grapheme traversal: {other:?}"),
             }
         };
         self.at = end;

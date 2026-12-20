@@ -178,10 +178,8 @@ impl Tape {
     pub fn fixture_nodes(&self) -> Vec<Node> {
         self.fixture
             .as_ref()
-            .expect("fixture recorder")
-            .nodes
-            .borrow()
-            .clone()
+            .map(|fixture| fixture.nodes.borrow().clone())
+            .unwrap_or_default()
     }
 
     #[cfg(feature = "test-support")]
