@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod clipboard;
 mod crash;
 mod grid;
 mod keys;
@@ -11,6 +12,7 @@ mod shutdown;
 mod startup;
 mod text;
 mod timings;
+use clipboard::rules::{Lane, Request, lane};
 use gpui::{prelude::*, *};
 use grid::{Geometry, Grid};
 use keys::Keys;
@@ -30,6 +32,7 @@ struct EditorWindow {
     keys: Keys,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
+    clipboard: clipboard::Clipboard,
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
     drop_until: Option<Instant>,
@@ -51,15 +54,29 @@ impl EditorWindow {
             .or(self.notice.clone())
     }
     fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
-        if let Some(tx) = &self.tx
-            && tx.send(msg).is_err()
-        {
+        let Some(tx) = &self.tx else { return };
+        let failed = match lane(&msg) {
+            Lane::Direct => tx.send(msg).is_err(),
+            Lane::Ordered => self.clipboard.send(Request::Forward(msg)).is_err(),
+        };
+        if failed {
             self.tx = None;
+            cx.notify();
+        }
+    }
+    fn ask(&mut self, req: Request, cx: &mut Context<Self>) {
+        if self.clipboard.send(req).is_err() {
+            self.notice = Some("clipboard worker stopped".into());
             cx.notify();
         }
     }
     fn down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.fatal.is_some() || self.closing {
+            return;
+        }
+        if clipboard::is_paste_shortcut(e) {
+            self.ask(Request::Paste, cx);
+            cx.stop_propagation();
             return;
         }
         let at = Instant::now();
@@ -82,44 +99,49 @@ impl EditorWindow {
         }
     }
     fn receive(&mut self, msg: Update, w: &mut Window, cx: &mut Context<Self>) {
-        let frame = matches!(&msg, Update::Frame(_));
-        let result = session::apply(&mut self.grid.borrow_mut(), msg);
-        match result {
-            Ok(Some(reply)) => {
-                self.send(reply, cx);
-                if frame {
-                    if let Some(title) = &self.grid.borrow().facts.title {
-                        let dirty = if title.dirty { " ●" } else { "" };
-                        w.set_window_title(&format!("{}{dirty} — strop", title.name));
+        match msg {
+            Update::SetClipboard(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Update::ClipboardRead(id) => self.ask(Request::Read(id), cx),
+            Update::Notice(notice) => {
+                self.notice = Some(notice);
+                cx.notify();
+            }
+            Update::Frame(frame) => {
+                let applied = self.grid.borrow_mut().apply(frame);
+                match applied {
+                    Ok(ack) => {
+                        self.send(ack, cx);
+                        if let Some(title) = &self.grid.borrow().facts.title {
+                            let dirty = if title.dirty { " ●" } else { "" };
+                            w.set_window_title(&format!("{}{dirty} — strop", title.name));
+                        }
+                        self.blink = true;
+                        cx.notify()
                     }
-                    self.blink = true;
-                    cx.notify()
+                    // A frame that fails its checks ends the session with the client's last
+                    // message, a `Bye(Failed)` (bridge spec).
+                    Err(e) => {
+                        let bye = strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, e.clone());
+                        self.fail(e, Client::Bye(bye), cx)
+                    }
                 }
             }
-            Ok(None) => {
+            Update::Quit => {
                 self.tx = None;
                 if self.fatal.is_none() {
                     w.remove_window()
                 }
             }
-            Err(e) => {
-                // A frame that fails its checks ends the session with the client's last
-                // message, a `Bye(Failed)`; any other failure just closes (bridge spec).
-                let last = if frame {
-                    Client::Bye(strop_bridge::Bye::new(
-                        strop_bridge::ByeKind::Failed,
-                        e.clone(),
-                    ))
-                } else {
-                    Client::Close
-                };
-                self.fatal = Some(e);
-                if let Some(tx) = self.tx.take() {
-                    shutdown::delivered(tx.send(last));
-                }
-                cx.notify();
-            }
+            // Any other failure just closes.
+            Update::Error(e) => self.fail(e, Client::Close, cx),
         }
+    }
+    fn fail(&mut self, error: String, last: Client, cx: &mut Context<Self>) {
+        self.fatal = Some(error);
+        if let Some(tx) = self.tx.take() {
+            shutdown::delivered(tx.send(last));
+        }
+        cx.notify();
     }
     fn connect(
         &mut self,
@@ -339,6 +361,7 @@ fn main() {
         });
     let (tx, rx) = mpsc::channel();
     let (events, updates) = async_channel::bounded(4);
+    let clipboard = clipboard::Clipboard::new(tx.clone(), events.clone());
     let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
     let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
     let icons = icon_owner.clone();
@@ -380,6 +403,7 @@ fn main() {
                         focus,
                         keys: Keys::default(),
                         tx: (!invalid).then_some(tx),
+                        clipboard,
                         blink: true,
                         sent_size: None,
                         notice,

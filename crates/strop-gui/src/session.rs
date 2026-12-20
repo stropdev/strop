@@ -1,17 +1,20 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
-use crate::{grid::Grid, platform, settings::Settings, startup};
+use crate::{platform, settings::Settings, startup};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
     sync::mpsc,
     thread,
 };
-use strop_bridge::{ByeKind, Capability, Client, ClipboardError, Frame, Hello, Server, codec};
+use strop_bridge::{ByeKind, Capability, Client, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
     ClipboardRead(u64),
+    SetClipboard(String),
+    /// A message for the window's strip, from a worker that has no window.
+    Notice(String),
     Quit,
     Error(String),
 }
@@ -103,7 +106,9 @@ fn drive(
                 Some(Server::ClipboardRead { id }) => {
                     crate::shutdown::delivered(events.send_blocking(Update::ClipboardRead(id)));
                 }
-                Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
+                Some(Server::SetClipboard { text }) => {
+                    crate::shutdown::delivered(events.send_blocking(Update::SetClipboard(text)));
+                }
                 // The kind decides, never the detail (BRIDGE-11).
                 Some(Server::Bye(bye)) => {
                     return match bye.kind {
@@ -135,16 +140,5 @@ fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
         },
         Some(Server::Bye(bye)) => Err(bye.detail),
         _ => Err("expected strop Hello".into()),
-    }
-}
-pub fn apply(grid: &mut Grid, update: Update) -> Result<Option<Client>, String> {
-    match update {
-        Update::Frame(frame) => grid.apply(frame).map(Some),
-        Update::ClipboardRead(id) => Ok(Some(Client::ClipboardReply {
-            id,
-            result: Err(ClipboardError::Unavailable),
-        })),
-        Update::Error(e) => Err(e),
-        Update::Quit => Ok(None),
     }
 }
