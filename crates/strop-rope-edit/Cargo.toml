@@ -1,0 +1,23 @@
+[package]
+name = "strop-rope-edit"
+description = "The one place strop rewrites the text of a rope (EDIT-1)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+ropey.workspace = true
+
+# Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
+# The crate is kernel tier, so core may depend on it (an edge crate may not:
+# TAU-T002), and the workspace's ban on `Rope::insert` and `Rope::remove`
+# (core tier only) does not apply to it: the
+# crate boundary is the scope of the sanctioned site, which tauten cannot
+# express inside one crate (tauten-dev/tauten#142).
+[package.metadata.tauten]
+tier = "kernel"
+allowed-deps = ["ropey"]
+layer = "foundation"

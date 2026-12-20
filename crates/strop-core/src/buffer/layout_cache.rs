@@ -163,15 +163,27 @@ impl Buffer {
     }
 
     pub fn try_cell_col_with_tab(&self, offset: usize, tab: usize) -> Option<DisplayColumn> {
-        self.column_from_layout(offset, tab, true)
+        let (text, byte, point, indexed) = self.column_probe(offset, tab);
+        if !indexed && byte.saturating_sub(point.byte.get()) > INLINE_LAYOUT_BYTES {
+            return None;
+        }
+        Some(scan_column(text, byte, tab, point))
     }
 
-    pub(super) fn column_from_layout(
+    /// The column with no bound on the scan: it always completes, so there
+    /// is no "refused" outcome to represent.
+    pub(super) fn column_from_layout(&self, offset: usize, tab: usize) -> DisplayColumn {
+        let (text, byte, point, _) = self.column_probe(offset, tab);
+        scan_column(text, byte, tab, point)
+    }
+
+    /// The line text, the byte of `offset` in it, the checkpoint the scan
+    /// can resume from, and whether the line's index covers `byte`.
+    fn column_probe(
         &self,
         offset: usize,
         tab: usize,
-        bounded: bool,
-    ) -> Option<DisplayColumn> {
+    ) -> (ropey::RopeSlice<'_>, usize, LayoutCheckpoint, bool) {
         let offset = offset.min(self.len_bytes());
         let line = LineIndex::new(self.line_of(offset));
         let start = self.line_start(line);
@@ -189,18 +201,24 @@ impl Buffer {
                     entry.valid == entry.index.checkpoints.len(),
                 )
             });
-        if bounded && !indexed && byte.saturating_sub(point.byte.get()) > INLINE_LAYOUT_BYTES {
-            return None;
-        }
-        let mut end = point.cell;
-        for (span, cluster) in RopeGraphemes::from_checkpoint(text, tab, point) {
-            if byte < span.byte + cluster.len() {
-                return Some(span.cell);
-            }
-            end = span.cell + span.width;
-        }
-        Some(end)
+        (text, byte, point, indexed)
     }
+}
+
+fn scan_column(
+    text: ropey::RopeSlice<'_>,
+    byte: usize,
+    tab: usize,
+    point: LayoutCheckpoint,
+) -> DisplayColumn {
+    let mut end = point.cell;
+    for (span, cluster) in RopeGraphemes::from_checkpoint(text, tab, point) {
+        if byte < span.byte + cluster.len() {
+            return span.cell;
+        }
+        end = span.cell + span.width;
+    }
+    end
 }
 
 #[cfg(test)]
@@ -598,10 +616,7 @@ mod tests {
             Some(4096)
         );
         assert_eq!(buffer.try_cell_col_with_tab(4097, 4), None);
-        assert_eq!(
-            buffer.column_from_layout(4097, 4, false).map(|c| c.get()),
-            Some(4097)
-        );
+        assert_eq!(buffer.column_from_layout(4097, 4).get(), 4097);
         assert_eq!(buffer.try_cell_col_with_tab(0, 4).map(|c| c.get()), Some(0));
         warm(&mut buffer, 0, 4);
         assert_eq!(

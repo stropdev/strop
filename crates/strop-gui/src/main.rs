@@ -1,13 +1,17 @@
 #![windows_subsystem = "windows"]
 mod clipboard;
 mod crash;
+mod fallback;
 mod grid;
+mod ime;
 mod keys;
+mod metrics;
 mod mouse;
 mod operand;
 mod paint;
 mod palette;
 mod platform;
+mod preedit;
 mod session;
 mod settings;
 mod shutdown;
@@ -17,6 +21,7 @@ mod timings;
 use clipboard::rules::{Lane, Request, lane};
 use gpui::{prelude::*, *};
 use grid::{Geometry, Grid};
+use ime::Ime;
 use keys::Keys;
 use session::Update;
 use settings::Settings;
@@ -32,6 +37,7 @@ struct EditorWindow {
     icons: Rc<RefCell<platform::Icons>>,
     grid: Rc<RefCell<Grid>>,
     keys: Keys,
+    ime: Ime,
     pointer: mouse::Pointer,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
@@ -81,6 +87,7 @@ impl EditorWindow {
             // Not consumed: GPUI passes it to DefWindowProc (Alt+F4, Alt+Space).
             return;
         }
+        self.ime.key_down();
         if clipboard::is_paste_shortcut(e) {
             self.ask(Request::Paste, cx);
             cx.stop_propagation();
@@ -117,6 +124,13 @@ impl EditorWindow {
                 let applied = self.grid.borrow_mut().apply(frame);
                 match applied {
                     Ok(ack) => {
+                        {
+                            let grid = self.grid.borrow();
+                            if let Some(focus) = grid.focus {
+                                self.ime
+                                    .frame(focus, grid.cursor.map(|c| c.0), grid.text_input);
+                            }
+                        }
                         self.send(ack, cx);
                         if let Some(title) = &self.grid.borrow().facts.title {
                             let dirty = if title.dirty { " ●" } else { "" };
@@ -207,6 +221,9 @@ impl EditorWindow {
             v.send(Client::Focus(active), cx);
         })
         .detach();
+        // A scale change (a drag to another monitor, Windows display scaling) arrives as a
+        // bounds change: render again so the cell is recomputed and a new cell count is sent.
+        cx.observe_window_bounds(w, |_, _, cx| cx.notify()).detach();
         self.send(Client::Focus(w.is_window_active()), cx);
         let view = cx.weak_entity();
         w.on_window_should_close(cx, move |_, cx| {
@@ -228,13 +245,19 @@ impl EditorWindow {
         let focus = self.focus.clone();
         let blink = self.blink;
         let timings = self.timings.clone();
+        let preedit = self.ime.preedit_text().map(str::to_owned);
         canvas(
             |_, _, _| {},
             move |bounds, _, w, cx| {
                 w.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let grid = grid.borrow();
                 mouse::listen(view.clone(), g, bounds, grid.size, w);
-                if let Err(e) = paint::draw(&grid, g, bounds, &settings, blink, w, cx) {
+                let drawn = paint::draw(&grid, g, bounds, &settings, blink, w, cx).and_then(|()| {
+                    preedit.as_deref().map_or(Ok(()), |p| {
+                        preedit::draw(p, &grid, g, bounds, &settings, w, cx)
+                    })
+                });
+                if let Err(e) = drawn {
                     let view = view.clone();
                     cx.defer(move |cx| {
                         view.update(cx, |v, cx| {
@@ -276,15 +299,9 @@ impl Render for EditorWindow {
                 Ok(g) => {
                     let b = w.viewport_size();
                     let dims = g.cells(b.width.into(), b.height.into());
-                    if self.sent_size != Some(dims) {
+                    if let Some((cols, rows)) = metrics::resize_to_send(self.sent_size, dims) {
                         self.sent_size = Some(dims);
-                        self.send(
-                            Client::Resize {
-                                cols: dims.0,
-                                rows: dims.1,
-                            },
-                            cx,
-                        );
+                        self.send(Client::Resize { cols, rows }, cx);
                     }
                     root = root.child(self.surface(g, cx));
                 }
@@ -414,6 +431,7 @@ fn main() {
                         grid: Rc::default(),
                         focus,
                         keys: Keys::default(),
+                        ime: Ime::default(),
                         pointer: mouse::Pointer::default(),
                         tx: (!invalid).then_some(tx),
                         clipboard,

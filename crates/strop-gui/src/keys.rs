@@ -3,13 +3,24 @@
 #[cfg(test)]
 mod tests;
 use gpui::{KeyDownEvent, Keystroke};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use strop_bridge::input::{Input, KeyCode as Code, KeyEvent, KeyKind, Modifiers};
 
+/// Most key-downs kept while waiting for their committed character. GPUI can
+/// deliver a burst (down A, down B, char A, char B) after a slow frame; a key
+/// beyond this is not queued, so its commit finds no key and is plain text.
+const PENDING_CAP: usize = 8;
+/// A key-down whose character has not been committed yet.
+struct Pending {
+    key: String,
+    kind: KeyKind,
+    /// Windows marks a dead key as preferring character input, but it
+    /// produces no WM_CHAR. The next committed result is a composition.
+    dead: bool,
+}
 #[derive(Default)]
 pub struct Keys {
-    pending: Option<(String, KeyKind)>,
-    dead: bool,
+    pending: VecDeque<Pending>,
     held: HashMap<String, KeyEvent>,
 }
 /// Window-manager chords: Alt plus one of these keys belongs to Windows
@@ -86,8 +97,9 @@ impl Keys {
             }
         });
         if let Some(code) = code {
-            self.pending = None;
-            self.dead = false;
+            // A non-printing key cancels a dead key, but characters still owed
+            // to earlier key-downs keep their place in the queue.
+            self.pending.retain(|p| !p.dead);
             let event = KeyEvent {
                 code,
                 kind,
@@ -98,12 +110,14 @@ impl Keys {
             return Some(Input::Key(event));
         }
         if k.key == "space" || scalar(&k.key).is_some() {
-            // Windows marks a dead key as preferring character input, but it
-            // produces no WM_CHAR. The next committed result is a composition.
-            if e.prefer_character_input && !(m.control || m.alt || m.platform) {
-                self.dead = true;
+            let dead = e.prefer_character_input && !(m.control || m.alt || m.platform);
+            if self.pending.len() < PENDING_CAP {
+                self.pending.push_back(Pending {
+                    key: k.key.clone(),
+                    kind,
+                    dead,
+                });
             }
-            self.pending = Some((k.key.clone(), kind));
         }
         None
     }
@@ -111,10 +125,14 @@ impl Keys {
         if text.is_empty() {
             return None;
         }
-        let pending = self.pending.take();
-        if !std::mem::take(&mut self.dead)
-            && let (Some((key, kind)), Some(c)) = (pending, scalar(text))
-        {
+        let mut pending = self.pending.pop_front();
+        // A dead key has no character of its own: this commit is the
+        // composition, produced by the key-down after it.
+        if pending.as_ref().is_some_and(|p| p.dead) {
+            self.pending.pop_front();
+            pending = None;
+        }
+        if let (Some(Pending { key, kind, .. }), Some(c)) = (pending, scalar(text)) {
             let event = KeyEvent {
                 code: Code::Char(c),
                 kind,
@@ -131,9 +149,8 @@ impl Keys {
         std::mem::take(self).held.into_values().map(release)
     }
     pub fn up(&mut self, k: &Keystroke) -> Option<Input> {
-        if self.pending.as_ref().is_some_and(|(key, _)| key == &k.key) {
-            self.pending = None;
-        }
+        // A dead key stays queued: its composition is still to come.
+        self.pending.retain(|p| p.dead || p.key != k.key);
         self.held.remove(&k.key).map(release)
     }
 }

@@ -168,14 +168,14 @@ impl Drop for OwnedProcess {
     fn drop(&mut self) {
         if !self.reaped {
             // best effort in Drop: the child may already be gone, and Drop cannot report
-            let _ = self.terminate();
+            drop(self.terminate());
             // A leased helper must finish its own cross-group cleanup; killing it
             // here would bypass that ownership protocol and orphan its descendants.
             if self.group.lock().lease.is_none() {
-                let _ = self.child.kill();
+                drop(self.child.kill());
             }
             // nothing left to do with a wait failure once the child was signalled
-            let _ = self.wait();
+            drop(self.wait());
         }
         self.token.clear_cancel_resource();
     }

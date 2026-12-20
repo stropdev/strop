@@ -24,9 +24,19 @@ asks you to run `install.sh` inside WSL.
 
 Because the window paints its own screen, the terminal requirements in
 [your-terminal.md](your-terminal.md) do not apply to it. It is keyboard
-only for now: the mouse, the Windows clipboard for `"+` and `"*`, IME
-composition and Narrator are not in it yet, and dropping a file only says
-so.
+only for now: the mouse, the Windows clipboard for `"+` and `"*`, and
+Narrator are not in it yet, and dropping a file only says so.
+
+## Input methods
+
+You can type through an input method (Japanese, Chinese or Korean IMEs, the
+emoji panel on Win+.) wherever strop takes text: Insert mode, the command
+line and picker fields. The text you are still composing is drawn at the
+cursor and strop does not change until you commit it, which arrives as one
+text input. Cancelling leaves nothing. In Normal and Visual mode the input
+method is off, so keys stay commands. Clicking another pane, or anything that
+moves the cursor, while composing drops the composition: nothing is inserted,
+here or in the other pane.
 
 ## Keys Windows keeps
 

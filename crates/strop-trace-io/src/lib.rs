@@ -343,7 +343,7 @@ impl Drop for TraceSession {
     fn drop(&mut self) {
         // Explicit finish is the reporting boundary. Drop guarantees durability
         // during unwinding without risking a second panic or corrupting the TUI.
-        let _ = self.close();
+        drop(self.close());
     }
 }
 
