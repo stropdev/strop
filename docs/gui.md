@@ -18,6 +18,16 @@ only for now: the mouse, the Windows clipboard for `"+` and `"*`, IME
 composition and Narrator are not in it yet, and dropping a file only says
 so.
 
+## When the window crashes
+
+A panic in the window (it would otherwise just vanish) is written to
+`%LOCALAPPDATA%\strop\crash.log`: the message, location, backtrace, window
+version, protocol version and GPUI revision. The log keeps the last five
+crashes. The next start says where the log is, once, in the strip at the
+bottom of the window. Nothing is sent anywhere; attach the file to a bug
+report if you want to share it. Setting `STROP_GUI_TEST_PANIC` to any value
+makes the window panic at startup, to check all of this.
+
 ## Settings: `%APPDATA%\strop\gui.toml`
 
 The file is optional. A missing file means the defaults; an unknown key, an
