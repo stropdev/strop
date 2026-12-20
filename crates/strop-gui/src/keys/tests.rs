@@ -143,3 +143,89 @@ fn window_chords_are_reserved_and_not_bridge_input() {
     let mut keys = Keys::default();
     assert!(keys.down(&down("a", alt, false, false)).is_some());
 }
+fn key(input: Option<Input>) -> KeyEvent {
+    match input {
+        Some(Input::Key(k)) => k,
+        other => panic!("expected a key event, got {other:?}"),
+    }
+}
+fn is(event: KeyEvent, kind: KeyKind, c: char) -> bool {
+    event.kind == kind && event.code == Code::Char(c)
+}
+#[test]
+fn a_burst_of_key_downs_pairs_each_commit_with_its_own_key() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let b = down("b", Default::default(), false, false);
+    assert_eq!(keys.down(&a), None);
+    assert_eq!(keys.down(&b), None);
+    assert!(is(key(keys.commit("a")), KeyKind::Press, 'a'));
+    assert!(is(key(keys.commit("b")), KeyKind::Press, 'b'));
+    assert!(is(key(keys.up(&a.keystroke)), KeyKind::Release, 'a'));
+    assert!(is(key(keys.up(&b.keystroke)), KeyKind::Release, 'b'));
+    assert_eq!(keys.up(&a.keystroke), None);
+}
+#[test]
+fn a_burst_keeps_each_keys_press_or_repeat_kind() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, true);
+    let b = down("b", Default::default(), false, false);
+    keys.down(&a);
+    keys.down(&b);
+    assert!(is(key(keys.commit("a")), KeyKind::Repeat, 'a'));
+    assert!(is(key(keys.commit("b")), KeyKind::Press, 'b'));
+}
+#[test]
+fn key_downs_beyond_the_queue_fall_back_to_text() {
+    let mut keys = Keys::default();
+    let names: Vec<String> = (0..=PENDING_CAP)
+        .map(|i| ((b'a' + i as u8) as char).to_string())
+        .collect();
+    for n in &names {
+        assert_eq!(keys.down(&down(n, Default::default(), false, false)), None);
+    }
+    for n in &names[..PENDING_CAP] {
+        let c = n.chars().next().unwrap();
+        assert!(is(key(keys.commit(n)), KeyKind::Press, c));
+    }
+    let last = &names[PENDING_CAP];
+    assert_eq!(keys.commit(last), Some(Input::Text(last.clone())));
+    assert_eq!(
+        keys.up(&down(last, Default::default(), false, false).keystroke),
+        None
+    );
+    assert!(
+        keys.up(&down("a", Default::default(), false, false).keystroke)
+            .is_some()
+    );
+}
+#[test]
+fn a_dead_key_inside_a_burst_composes_with_the_key_after_it() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let dead = down("^", Default::default(), true, false);
+    let e = down("e", Default::default(), false, false);
+    let b = down("b", Default::default(), false, false);
+    for ev in [&a, &dead, &e, &b] {
+        assert_eq!(keys.down(ev), None);
+    }
+    assert!(is(key(keys.commit("a")), KeyKind::Press, 'a'));
+    assert_eq!(keys.commit("ê"), Some(Input::Text("ê".into())));
+    assert!(is(key(keys.commit("b")), KeyKind::Press, 'b'));
+    assert_eq!(keys.up(&dead.keystroke), None);
+    assert_eq!(keys.up(&e.keystroke), None);
+    assert!(is(key(keys.up(&a.keystroke)), KeyKind::Release, 'a'));
+    assert!(is(key(keys.up(&b.keystroke)), KeyKind::Release, 'b'));
+}
+#[test]
+fn deactivation_clears_pending_key_downs() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    let b = down("b", Default::default(), false, false);
+    keys.down(&a);
+    keys.down(&b);
+    assert_eq!(keys.deactivate().count(), 0);
+    assert_eq!(keys.commit("a"), Some(Input::Text("a".into())));
+    assert_eq!(keys.up(&a.keystroke), None);
+    assert_eq!(keys.up(&b.keystroke), None);
+}
