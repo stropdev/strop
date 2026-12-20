@@ -23,6 +23,23 @@ fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
 fn run(n: u16, s: &str, skip: bool) -> Run {
     Run(n, s.into(), 1, 2, 0, 0, skip)
 }
+/// The next update, failing fast when the peer thread has died (its panic is the
+/// reason) or after a backstop deadline. The writer thread holds a sender clone
+/// until `tx` drops, so a dead peer never closes the channel on its own.
+fn next(updates: &async_channel::Receiver<Update>, peer: &thread::JoinHandle<()>) -> Update {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        match updates.try_recv() {
+            Ok(update) => return update,
+            Err(async_channel::TryRecvError::Closed) => panic!("the driver ended"),
+            Err(async_channel::TryRecvError::Empty) => {
+                assert!(!peer.is_finished(), "the peer stopped before the update");
+                assert!(std::time::Instant::now() < deadline, "no update in 30 s");
+                thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+    }
+}
 #[test]
 fn mismatch_names_versions_and_sends_bye() {
     let mut later = Hello::local(&[]);
@@ -133,11 +150,11 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
     });
     // The window writes the native clipboard (CRLF there) and answers the read from it.
-    let Update::SetClipboard(text) = updates.recv_blocking().unwrap() else {
+    let Update::SetClipboard(text) = next(&updates, &peer) else {
         panic!("expected a clipboard write")
     };
     let native = text.replace('\n', "\r\n");
-    let Update::ClipboardRead(id) = updates.recv_blocking().unwrap() else {
+    let Update::ClipboardRead(id) = next(&updates, &peer) else {
         panic!("expected a clipboard read")
     };
     use crate::clipboard::rules::{Request, resolve};
@@ -145,7 +162,7 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
     let mut grid = Grid::default();
     for seq in 1..=3 {
-        let Update::Frame(frame) = updates.recv_blocking().unwrap() else {
+        let Update::Frame(frame) = next(&updates, &peer) else {
             panic!("expected a frame")
         };
         let ack = grid.apply(frame).unwrap();
@@ -178,4 +195,219 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
     tx.send(Client::Close).unwrap();
     peer.join().unwrap();
     driver.join().unwrap().unwrap();
+}
+#[cfg(unix)]
+fn exit(code: u8) -> ExitStatus {
+    std::os::unix::process::ExitStatusExt::from_raw(i32::from(code) << 8)
+}
+#[cfg(windows)]
+fn exit(code: u8) -> ExitStatus {
+    std::os::windows::process::ExitStatusExt::from_raw(u32::from(code))
+}
+/// A process that is still running (`running`) until killed, or has already exited.
+struct Fake {
+    status: ExitStatus,
+    running: bool,
+    killed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+impl Process for Fake {
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        Ok((!self.running).then_some(self.status))
+    }
+    fn kill(&mut self) -> io::Result<()> {
+        self.killed.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.running = false;
+        Ok(())
+    }
+    fn wait(&mut self) -> io::Result<ExitStatus> {
+        Ok(self.status)
+    }
+}
+struct Outcome {
+    result: Result<(), String>,
+    killed: bool,
+}
+/// Runs `run` against a fake editor whose protocol side is `peer`, given the
+/// editor's end of the pipes, with the stated stderr and exit.
+fn supervised(
+    peer: impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static,
+    stderr: Vec<u8>,
+    status: ExitStatus,
+    running: bool,
+) -> Outcome {
+    let (mut from_client, to_server) = io::pipe().unwrap();
+    let (from_server, mut to_client) = io::pipe().unwrap();
+    let killed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let process = Fake {
+        status,
+        running,
+        killed: killed.clone(),
+    };
+    let (events, _updates) = async_channel::unbounded();
+    let (tx, inputs) = mpsc::channel();
+    let peer = thread::spawn(move || peer(&mut from_client, &mut to_client));
+    let launch = move || {
+        Ok(Launched {
+            process: Box::new(process),
+            stdout: Box::new(from_server),
+            stdin: Box::new(to_server),
+            stderr: Box::new(io::Cursor::new(stderr)),
+        })
+    };
+    let result = super::run("strop", launch, inputs, &events);
+    // The input writer holds the editor's stdin until its queue closes; without
+    // this a peer still waiting for a Hello that never came would wait forever.
+    drop(tx);
+    peer.join().unwrap();
+    Outcome {
+        result,
+        killed: killed.load(std::sync::atomic::Ordering::SeqCst),
+    }
+}
+fn handshake_then(bye: Bye) -> impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static {
+    move |from_client, to_client| {
+        codec::send(
+            to_client,
+            &Server::Hello(Hello {
+                strop_version: "test".into(),
+                ..Hello::local(&[])
+            }),
+        )
+        .unwrap();
+        assert!(matches!(
+            codec::receive(from_client).unwrap(),
+            Some(Client::Hello(_))
+        ));
+        codec::send(to_client, &Server::Bye(bye)).unwrap();
+    }
+}
+#[test]
+fn a_quit_and_a_clean_exit_end_the_session_without_killing_the_editor() {
+    let out = supervised(
+        handshake_then(Bye::new(ByeKind::Quit, "the editor quit")),
+        b"noise".to_vec(),
+        exit(0),
+        true,
+    );
+    assert_eq!(out.result, Ok(()));
+    assert!(!out.killed);
+}
+#[test]
+fn a_failed_editor_that_keeps_running_is_killed_and_explained_with_its_stderr() {
+    let out = supervised(
+        handshake_then(Bye::new(ByeKind::Failed, "no room")),
+        b"  disk is full\n".to_vec(),
+        exit(3),
+        true,
+    );
+    let e = out.result.unwrap_err();
+    assert!(
+        e.starts_with(&format!(
+            "no room (editor \"strop\", WSL {})",
+            exit(3)
+        )) && e.ends_with("Details: disk is full"),
+        "{e}"
+    );
+    assert!(out.killed);
+}
+#[test]
+fn a_failure_after_the_editor_exited_is_not_a_kill() {
+    let out = supervised(
+        handshake_then(Bye::new(ByeKind::Failed, "no room")),
+        Vec::new(),
+        exit(0),
+        false,
+    );
+    assert!(out.result.unwrap_err().starts_with("no room (editor"));
+    assert!(!out.killed);
+}
+#[test]
+fn a_bad_exit_status_fails_a_session_that_ended_with_a_quit() {
+    let out = supervised(
+        handshake_then(Bye::new(ByeKind::Quit, "the editor quit")),
+        Vec::new(),
+        exit(2),
+        false,
+    );
+    let e = out.result.unwrap_err();
+    assert_eq!(
+        e,
+        format!("child exited early (editor \"strop\", WSL {})", exit(2))
+    );
+    assert!(!out.killed);
+}
+#[test]
+fn only_the_last_8192_bytes_of_stderr_are_kept() {
+    let mut stderr = vec![b'A'; 5000];
+    stderr.extend([b'B'; 5000]);
+    let out = supervised(
+        handshake_then(Bye::new(ByeKind::Failed, "x")),
+        stderr,
+        exit(1),
+        false,
+    );
+    let e = out.result.unwrap_err();
+    let details = e.split_once("Details: ").unwrap().1;
+    assert_eq!(details, format!("{}{}", "A".repeat(3192), "B".repeat(5000)));
+}
+/// What `drive` makes of a peer that sends `script` and then closes.
+fn driven(script: &[Server]) -> Result<(), String> {
+    let bytes: Vec<u8> = script
+        .iter()
+        .flat_map(|m| codec::encode(m).unwrap())
+        .collect();
+    let (events, _updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    drive(bytes.as_slice(), io::sink(), inputs, &events)
+}
+fn peer_hello() -> Server {
+    Server::Hello(Hello {
+        strop_version: "test".into(),
+        ..Hello::local(&[])
+    })
+}
+#[test]
+fn the_bye_kind_decides_whether_the_session_failed() {
+    for (kind, ok) in [
+        (ByeKind::Quit, true),
+        (ByeKind::Detached, true),
+        (ByeKind::Mismatch, false),
+        (ByeKind::Failed, false),
+    ] {
+        let result = driven(&[peer_hello(), Server::Bye(Bye::new(kind, "detail"))]);
+        assert_eq!(result.is_ok(), ok, "{kind:?}");
+        if !ok {
+            assert_eq!(result, Err("detail".into()));
+        }
+    }
+}
+#[test]
+fn a_second_hello_and_a_missing_bye_are_errors() {
+    assert_eq!(
+        driven(&[peer_hello(), peer_hello()]),
+        Err("unexpected second Hello".into())
+    );
+    assert_eq!(
+        driven(&[peer_hello()]),
+        Err("WSL exited without Bye".into())
+    );
+}
+#[test]
+fn a_bye_instead_of_a_hello_is_the_peers_reason_and_anything_else_is_not_strop() {
+    let mut out = Vec::new();
+    let bye = Server::Bye(Bye::new(ByeKind::Failed, "no strop here"));
+    let input = codec::encode(&bye).unwrap();
+    assert_eq!(
+        negotiate(&mut input.as_slice(), &mut out),
+        Err("no strop here".into())
+    );
+    let input = codec::encode(&Server::ClipboardRead { id: 1 }).unwrap();
+    assert_eq!(
+        negotiate(&mut input.as_slice(), &mut out),
+        Err("expected strop Hello".into())
+    );
+    assert_eq!(
+        negotiate(&mut [].as_slice(), &mut out),
+        Err("expected strop Hello".into())
+    );
 }

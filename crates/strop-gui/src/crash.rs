@@ -40,18 +40,24 @@ pub fn dir() -> Option<PathBuf> {
 }
 
 /// The GPUI revision this binary was built against, read from the manifest so
-/// it cannot drift from the dependency.
-pub fn gpui_rev() -> &'static str {
+/// it cannot drift from the dependency. Parsed as TOML: the mutation lane
+/// re-serialises the manifest (`[dependencies.gpui]` instead of an inline table).
+pub fn gpui_rev() -> String {
     rev_in(include_str!("../Cargo.toml"))
 }
 
-fn rev_in(manifest: &str) -> &str {
+fn rev_in(manifest: &str) -> String {
     manifest
-        .lines()
-        .find(|l| l.trim_start().starts_with("gpui = "))
-        .and_then(|l| l.split("rev = \"").nth(1))
-        .and_then(|r| r.split('"').next())
-        .unwrap_or("unknown")
+        .parse::<toml::Table>()
+        .ok()
+        .and_then(|t| {
+            t.get("dependencies")?
+                .get("gpui")?
+                .get("rev")?
+                .as_str()
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| "unknown".into())
 }
 
 /// The text of one record, ending in a newline.
@@ -171,7 +177,7 @@ fn record_panic(dir: &Path, info: &PanicHookInfo, unix_secs: u64) -> io::Result<
             backtrace: &Backtrace::force_capture().to_string(),
             client_version: env!("CARGO_PKG_VERSION"),
             protocol: strop_bridge::PROTOCOL,
-            gpui_rev: gpui_rev(),
+            gpui_rev: &gpui_rev(),
         },
     )
 }
@@ -293,6 +299,11 @@ mod tests {
                 "[dependencies]\ngpui = { git = \"u\", rev = \"deadbeef\", default-features = false }\n"
             ),
             "deadbeef"
+        );
+        assert_eq!(
+            rev_in("[dependencies.gpui]\ngit = \"u\"\nrev = \"cafe\"\n"),
+            "cafe",
+            "the form cargo-mutants rewrites the manifest to"
         );
         assert_eq!(rev_in("nothing"), "unknown");
         assert_eq!(gpui_rev().len(), 40);
