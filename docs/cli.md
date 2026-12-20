@@ -27,6 +27,10 @@ strop needs a true-colour terminal; see [your-terminal.md](your-terminal.md).
 | `strop replay LOG` | show a recorded session again (`--script` prints its keys as a script) |
 | `strop export LOG` | strip a recording down to event types, safe to share |
 | `strop config` | show the six config settings and their current values |
+| `strop session serve NAME [FILE]` | run an editor in the background that outlives its windows, behind a Unix socket (`$XDG_RUNTIME_DIR/strop/sessions/NAME.sock`) |
+| `strop session attach [NAME] [FILE]` | connect stdin and stdout to that session (the bridge protocol), starting it when none runs; the name defaults to `default` |
+| `strop session list` | the sessions, their process ids and start times, and whether a client is attached |
+| `strop session stop NAME [--force]` | quit the session as `:qa` would; refused while a buffer is modified unless `--force` |
 | `strop update` | update strop itself (`--check` only checks); needs the `.strop-install.json` that `install.sh` writes beside the binary |
 | `strop compat` | print the list of Vim keys strop supports |
 

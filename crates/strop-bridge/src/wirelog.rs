@@ -128,6 +128,7 @@ impl Describe for Client {
                 with("ClipboardReply", json!({ "id": id, "ok": result.is_ok() }))
             }
             Client::Close => kind("Close"),
+            Client::Detach => kind("Detach"),
         }
     }
 }

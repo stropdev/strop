@@ -317,6 +317,16 @@ impl Session {
         })
     }
 
+    /// [`Session::idle`] while no client is attached: no frame is due, so only a retiring
+    /// completion provider sets a deadline (`SESS-12`).
+    pub fn idle_detached(&mut self) -> io::Result<Idle> {
+        let woken = self.completion_wake()?;
+        Ok(Idle {
+            woken,
+            wait: self.editor.completion_retiring().then_some(FRAME_INTERVAL),
+        })
+    }
+
     /// Deliver the completion wake the retiring provider is owed, if any.
     pub fn completion_wake(&mut self) -> io::Result<Option<HostOutputs>> {
         if !self.editor.completion_retiring() {

@@ -415,3 +415,24 @@ fn an_open_ticket_is_pending_work_and_its_end_is_not() {
     editor.end_engine_ticket(id, &Outcome::<()>::Success(()));
     assert!(!editor.async_pending());
 }
+
+/// `Request::Close` is `:qa` as a request: refused with the editor's message while a buffer
+/// is modified (the client stays attached), and it quits once nothing is. `Request::Quit` is
+/// the one that does not ask (#405).
+#[test]
+fn close_quits_as_qa_does_and_quit_does_not_ask() {
+    let mut e = Editor::new(strop_core::Buffer::from_text("x\n"));
+    e.session_policy = crate::session::SessionPolicy::Disabled;
+    e.handle_app_event(key('i'));
+    e.handle_app_event(key('y'));
+    e.handle_app_event(Request::Close);
+    assert!(!e.should_quit());
+    assert!(e.message.contains("unsaved buffer"), "{}", e.message);
+    e.handle_app_event(Request::Quit);
+    assert!(e.should_quit());
+
+    let mut clean = Editor::new(strop_core::Buffer::from_text("x\n"));
+    clean.session_policy = crate::session::SessionPolicy::Disabled;
+    clean.handle_app_event(Request::Close);
+    assert!(clean.should_quit());
+}

@@ -2,6 +2,7 @@
 //! The `strop` binary only calls [`run`]; the development binary `strop-dev`
 //! (speed scenarios) drives the same headless and render paths.
 mod cli;
+mod session_command;
 mod system_clipboard;
 pub mod terminal;
 mod update;
@@ -120,6 +121,9 @@ fn execute(
             configuration.print_knobs();
         }
         cli::Command::Update { check_only } => update::update(check_only)?,
+        cli::Command::Session(command) => {
+            session_command::run(command, terminal_capture, theme_flag, bridge_log)?;
+        }
         cli::Command::Replay { trace } => {
             // `strop replay --script LOG | head` closes the pipe early;
             // that is the reader being done, not an error.
@@ -174,33 +178,15 @@ fn execute(
             let bridge = ui_stdio
                 .then(|| strop_server::negotiate(wire_log))
                 .transpose()?;
-            let Initial {
-                mut editor,
-                open,
-                refusal,
-            } = initial_editor(&path, readonly, false)?;
-            editor.set_terminal_capture(terminal_capture);
-            if bridge.is_some() {
-                editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
-            }
-            let (configuration, error) = config::Config::load();
-            editor.set_theme(theme_flag.unwrap_or(configuration.theme));
-            editor.set_config(configuration);
-            editor.reresolve_indents();
-            editor.set_state_dir(state_root());
-            if stdin {
-                editor.adopt_stdin();
-            } else if path.is_none() {
-                if let Err(error) = session::restore(&mut editor) {
-                    editor.set_message(format!("session restore failed: {error}"));
-                }
-            }
-            editor.load_recent_files();
-            apply_initial_line(
-                &mut editor,
-                path.as_ref().and_then(|location| location.line),
-            );
-            strop_server::start(&mut editor, refusal.or(error), open)?;
+            let (mut editor, open, message) = prepared_editor(
+                &path,
+                readonly,
+                stdin,
+                terminal_capture,
+                theme_flag,
+                bridge.is_some(),
+            )?;
+            strop_server::start(&mut editor, message, open)?;
             match bridge {
                 Some(transport) => strop_server::serve(editor, transport)?,
                 None => terminal::run(editor)?,
@@ -210,6 +196,54 @@ fn execute(
     io::stdout().flush()?;
     Ok(())
 }
+/// The editor, the deferred open and the message to show.
+type Prepared = (
+    editor::Editor,
+    Option<editor::trace::drive::StartupOpen>,
+    Option<String>,
+);
+
+/// The editor a live driver starts: the operand open, the settings loaded, the session
+/// restored when no file was named. `bridge` is a painted-grid client (`--ui-stdio`, a
+/// session server) rather than the terminal. Also what to show on the message line, and
+/// the deferred open.
+fn prepared_editor(
+    path: &Option<cli::FileLocation>,
+    readonly: bool,
+    stdin: bool,
+    terminal_capture: bool,
+    theme_flag: Option<strop_core::theme::ThemeId>,
+    bridge: bool,
+) -> Result<Prepared, Box<dyn Error>> {
+    let Initial {
+        mut editor,
+        open,
+        refusal,
+    } = initial_editor(path, readonly, false)?;
+    editor.set_terminal_capture(terminal_capture);
+    if bridge {
+        editor.set_terminal_keyboard(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)?;
+    }
+    let (configuration, error) = config::Config::load();
+    editor.set_theme(theme_flag.unwrap_or(configuration.theme));
+    editor.set_config(configuration);
+    editor.reresolve_indents();
+    editor.set_state_dir(state_root());
+    if stdin {
+        editor.adopt_stdin();
+    } else if path.is_none() {
+        if let Err(error) = session::restore(&mut editor) {
+            editor.set_message(format!("session restore failed: {error}"));
+        }
+    }
+    editor.load_recent_files();
+    apply_initial_line(
+        &mut editor,
+        path.as_ref().and_then(|location| location.line),
+    );
+    Ok((editor, open, refusal.or(error)))
+}
+
 fn initial_editor(
     location: &Option<cli::FileLocation>,
     readonly: bool,
@@ -421,6 +455,10 @@ fn print_help() {
                 "strip a recording down to event types, safe to share",
             ),
             ("config", "show the config file and its current values"),
+            (
+                "session",
+                "keep one editor running across windows: serve, attach, list, stop",
+            ),
             (
                 "update",
                 "self-update an install.sh install (--check only checks)",

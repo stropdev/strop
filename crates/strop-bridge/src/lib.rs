@@ -61,12 +61,15 @@ impl Hello {
 }
 
 /// The closed list of capability names (spec, "Capabilities"). Reserved for their issues and
-/// not here: `detach` (#405), `clipboard_chunks` (#408), `open` (#409).
+/// not here: `clipboard_chunks` (#408), `open` (#409).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Capability {
     Title,
     Theme,
     MouseCapture,
+    /// A session server names it; a client names it when it can send `Client::Detach` and
+    /// show `Bye(Detached)` (bridge.md, "Detach and reattach").
+    Detach,
 }
 impl Capability {
     pub fn name(self) -> &'static str {
@@ -74,10 +77,11 @@ impl Capability {
             Self::Title => "title",
             Self::Theme => "theme",
             Self::MouseCapture => "mouse_capture",
+            Self::Detach => "detach",
         }
     }
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Title, Self::Theme, Self::MouseCapture]
+        [Self::Title, Self::Theme, Self::MouseCapture, Self::Detach]
             .into_iter()
             .find(|capability| capability.name() == name)
     }
@@ -174,6 +178,9 @@ pub enum Client {
         result: Result<String, ClipboardError>,
     },
     Close,
+    /// Close the window and keep the session. Sent only when `detach` was agreed (BRIDGE-4);
+    /// the server answers `Bye(Detached)`.
+    Detach,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

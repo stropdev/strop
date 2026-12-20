@@ -1,0 +1,450 @@
+//! `strop session serve | attach | list | stop` (#405, docs/specs/bridge.md "Detach and
+//! reattach"), through the real binary: hermetic `$HOME` and `$XDG_RUNTIME_DIR`, a bridge
+//! client over `strop session attach`. A `serve` child announces on stderr when it listens, so
+//! no test waits on a clock for a server to be up.
+use std::{
+    fs,
+    io::{self, BufRead, BufReader},
+    os::unix::net::UnixStream,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
+use strop_bridge::{
+    codec, input::*, ByeKind, Capability, Client, Frame, Hello, Run, Server, PROTOCOL,
+};
+
+fn strop_bin() -> PathBuf {
+    std::env::var_os("STROP_BIN").map_or_else(
+        || env!("CARGO_BIN_EXE_strop").into(),
+        std::path::PathBuf::from,
+    )
+}
+
+/// A hermetic home and runtime directory; `path` is where the editor runs.
+struct Env {
+    dir: tempfile::TempDir,
+}
+impl Env {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("run")).unwrap();
+        Self { dir }
+    }
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+    fn sockets(&self) -> PathBuf {
+        self.path().join("run/strop/sessions")
+    }
+    fn strop(&self, args: &[&str]) -> Command {
+        let mut cmd = Command::new(strop_bin());
+        cmd.current_dir(self.path())
+            .env_clear()
+            .env("HOME", self.path())
+            .env("XDG_RUNTIME_DIR", self.path().join("run"))
+            .env("PATH", "/usr/bin:/bin")
+            .args(args);
+        cmd
+    }
+}
+
+/// A `strop session serve` child. Dropping it kills it.
+struct Serve {
+    child: Child,
+}
+impl Serve {
+    fn start(env: &Env, name: &str, args: &[&str]) -> Self {
+        let mut child = env
+            .strop(&["session", "serve", name])
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stderr.as_mut().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        assert!(line.contains("listening"), "serve said {line:?}");
+        Self { child }
+    }
+    fn wait(mut self) -> std::process::ExitStatus {
+        self.child.wait().unwrap()
+    }
+}
+impl Drop for Serve {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A bridge client over `strop session attach`.
+struct Window {
+    child: Child,
+    messages: mpsc::Receiver<io::Result<Server>>,
+    rows: Vec<Vec<Run>>,
+    /// The first frame of this connection: its sequence number and how many rows it carried.
+    opening: Option<(u64, usize)>,
+}
+impl Drop for Window {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+impl Window {
+    /// Attach, and complete the handshake with `capabilities` and a 80x24 grid.
+    fn attach(env: &Env, name: &str, capabilities: &[Capability]) -> Self {
+        let mut child = env
+            .strop(&["session", "attach", name])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stream = BufReader::new(child.stdout.take().unwrap());
+        let (tx, messages) = mpsc::channel();
+        thread::spawn(move || loop {
+            match codec::receive(&mut stream) {
+                Ok(Some(msg)) => {
+                    if tx.send(Ok(msg)).is_err() {
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(e) => {
+                    let _ = tx.send(Err(e));
+                    break;
+                }
+            }
+        });
+        let mut window = Self {
+            child,
+            messages,
+            rows: Vec::new(),
+            opening: None,
+        };
+        assert!(matches!(
+            window.recv(),
+            Server::Hello(Hello {
+                protocol: PROTOCOL,
+                ..
+            })
+        ));
+        window.send(Client::Hello(Hello::local(capabilities)));
+        window.send(Client::Resize { cols: 80, rows: 24 });
+        window
+    }
+    fn send(&mut self, msg: Client) {
+        codec::send(self.child.stdin.as_mut().unwrap(), &msg).unwrap()
+    }
+    fn recv(&self) -> Server {
+        self.messages
+            .recv_timeout(Duration::from_secs(20))
+            .expect("a message from the session")
+            .unwrap()
+    }
+    fn key(&mut self, code: KeyCode) {
+        self.send(Client::Input(Input::Key(KeyEvent {
+            code,
+            kind: KeyKind::Press,
+            modifiers: Default::default(),
+            state: Default::default(),
+        })))
+    }
+    fn chars(&mut self, text: &str) {
+        for c in text.chars() {
+            self.key(KeyCode::Char(c))
+        }
+    }
+    fn apply(&mut self, frame: Frame) {
+        let (cols, rows) = frame.size;
+        self.rows.resize(rows.into(), Vec::new());
+        self.opening.get_or_insert((frame.seq, frame.rows.len()));
+        for (i, runs) in frame.rows {
+            assert_eq!(
+                runs.iter().map(|run| usize::from(run.0)).sum::<usize>(),
+                usize::from(cols)
+            );
+            self.rows[usize::from(i)] = runs;
+        }
+        // the session may have closed already (it said Bye after this frame)
+        let _ = codec::send(
+            self.child.stdin.as_mut().unwrap(),
+            &Client::FrameAck { seq: frame.seq },
+        );
+    }
+    /// Read until the screen satisfies `condition`.
+    fn until(&mut self, what: &str, condition: impl Fn(&[Vec<Run>]) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            assert!(Instant::now() < deadline, "never saw {what}");
+            match self.recv() {
+                Server::Frame(frame) => {
+                    self.apply(frame);
+                    if condition(&self.rows) {
+                        return;
+                    }
+                }
+                other => panic!("expected a frame while waiting for {what}, got {other:?}"),
+            }
+        }
+    }
+    fn shows(&mut self, text: &str) {
+        self.until(text, |rows| contains(rows, text));
+    }
+    /// The next message that is not a frame, acknowledging frames on the way.
+    fn next_bye(&mut self) -> strop_bridge::Bye {
+        loop {
+            match self.recv() {
+                Server::Frame(frame) => self.apply(frame),
+                Server::Bye(bye) => return bye,
+                other => panic!("expected a Bye, got {other:?}"),
+            }
+        }
+    }
+}
+fn contains(rows: &[Vec<Run>], needle: &str) -> bool {
+    rows.iter().any(|row| {
+        row.iter()
+            .map(|run| run.1.repeat(run.0.into()))
+            .collect::<String>()
+            .contains(needle)
+    })
+}
+
+const DETACH: &[Capability] = &[Capability::Detach, Capability::Title];
+
+/// serve, attach, type, detach, reattach: the buffer, the undo history and the registers are
+/// as they were (DETACH-7), and the first frame of the new connection is full (DETACH-10).
+#[test]
+fn detach_then_reattach_keeps_buffer_undo_and_registers() {
+    let env = Env::new();
+    let serve = Serve::start(&env, "work", &[]);
+    let mut first = Window::attach(&env, "work", DETACH);
+    first.until("an empty buffer", |rows| !rows.is_empty());
+    first.chars("ihello");
+    first.key(KeyCode::Escape);
+    first.chars("\"ayy");
+    first.shows("hello");
+    first.send(Client::Detach);
+    let bye = first.next_bye();
+    assert_eq!(bye.kind, ByeKind::Detached);
+    assert!(first.child.wait().unwrap().success());
+
+    let mut second = Window::attach(&env, "work", DETACH);
+    second.shows("hello");
+    let (seq, rows) = second.opening.unwrap();
+    assert_eq!(seq, 1, "a new connection counts its frames from 1");
+    assert_eq!(rows, 24, "the first frame of a connection is full");
+    // the undo history survived: one `u` takes the whole insert back
+    second.chars("u");
+    second.until("the insert undone", |rows| !contains(rows, "hello"));
+    // and so did register a
+    second.chars("\"ap");
+    second.shows("hello");
+    drop(serve);
+}
+
+/// The end of the client's output detaches too, with nothing said (DETACH rule 4).
+#[test]
+fn a_vanished_window_detaches_and_the_session_goes_on() {
+    let env = Env::new();
+    let _serve = Serve::start(&env, "gone", &[]);
+    let mut first = Window::attach(&env, "gone", &[]);
+    first.chars("ikept");
+    first.shows("kept");
+    // the window is killed: its pipes close
+    first.child.kill().unwrap();
+    first.child.wait().unwrap();
+    let mut second = Window::attach(&env, "gone", &[]);
+    second.shows("kept");
+}
+
+/// A terminal started in the session keeps running with no window, and what it printed is on
+/// the screen of the next one.
+#[test]
+fn a_running_terminal_keeps_running_while_detached() {
+    let env = Env::new();
+    let fifo = env.path().join("go");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let _serve = Serve::start(&env, "build", &[]);
+    let mut first = Window::attach(&env, "build", DETACH);
+    first.chars(":terminal sh -c 'read x < go; echo BUILD_FINISHED_OK'");
+    first.key(KeyCode::Enter);
+    first.shows("terminal");
+    first.send(Client::Detach);
+    assert_eq!(first.next_bye().kind, ByeKind::Detached);
+    // the build finishes while nobody is attached
+    fs::write(&fifo, "go\n").unwrap();
+    let mut second = Window::attach(&env, "build", DETACH);
+    second.shows("BUILD_FINISHED_OK");
+}
+
+/// A second attach takes over: the first gets `Bye(Detached, "attached elsewhere")` and
+/// exits, a refused connection displaces no one, and what the first typed is still there.
+#[test]
+fn a_second_attach_takes_over_and_a_refused_one_does_not() {
+    let env = Env::new();
+    let _serve = Serve::start(&env, "shared", &[]);
+    let mut first = Window::attach(&env, "shared", DETACH);
+    first.chars("ione");
+    first.shows("one");
+
+    // an incompatible peer on the same socket is refused and displaces no one
+    let mut raw = UnixStream::connect(env.sockets().join("shared.sock")).unwrap();
+    assert!(matches!(
+        codec::receive::<Server>(&mut raw).unwrap(),
+        Some(Server::Hello(_))
+    ));
+    let old = Hello {
+        protocol: 1,
+        lowest: 1,
+        capabilities: vec![],
+        strop_version: "0".into(),
+    };
+    codec::send(&mut raw, &Client::Hello(old)).unwrap();
+    match codec::receive::<Server>(&mut raw).unwrap() {
+        Some(Server::Bye(bye)) => assert_eq!(bye.kind, ByeKind::Mismatch),
+        other => panic!("expected Bye(Mismatch), got {other:?}"),
+    }
+    first.chars("two");
+    first.shows("onetwo");
+
+    let mut second = Window::attach(&env, "shared", DETACH);
+    let bye = first.next_bye();
+    assert_eq!(bye.kind, ByeKind::Detached);
+    assert_eq!(bye.detail, "attached elsewhere");
+    assert!(first.child.wait().unwrap().success());
+    second.shows("onetwo");
+    second.chars("three");
+    second.shows("onetwothree");
+}
+
+/// `Close` keeps its meaning: quit as `:qa` would. With a modified buffer it is refused and the
+/// client stays attached; `:qa` with nothing unsaved ends the session and the server exits.
+#[test]
+fn close_is_refused_while_modified_and_qa_ends_the_session() {
+    let env = Env::new();
+    let serve = Serve::start(&env, "qa", &[]);
+    let mut window = Window::attach(&env, "qa", DETACH);
+    window.chars("idirty");
+    window.shows("dirty");
+    window.send(Client::Close);
+    window.shows("unsaved");
+    window.chars("!");
+    window.shows("dirty!");
+    window.key(KeyCode::Escape);
+    window.chars(":qa!");
+    window.key(KeyCode::Enter);
+    assert_eq!(window.next_bye().kind, ByeKind::Quit);
+    assert!(serve.wait().success());
+    assert!(!env.sockets().join("qa.sock").exists());
+}
+
+/// `session stop` is `:qa`: refused with an unsaved buffer, and `--force` quits anyway.
+#[test]
+fn stop_refuses_with_unsaved_buffers_and_force_works() {
+    let env = Env::new();
+    let serve = Serve::start(&env, "stopme", &[]);
+    let mut window = Window::attach(&env, "stopme", DETACH);
+    window.chars("iunsaved");
+    window.shows("unsaved");
+    let refused = env.strop(&["session", "stop", "stopme"]).output().unwrap();
+    assert!(!refused.status.success());
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        said.contains("unsaved") && said.contains("--force"),
+        "{said}"
+    );
+    let list = env.strop(&["session", "list"]).output().unwrap();
+    let listed = String::from_utf8_lossy(&list.stdout);
+    assert!(
+        listed.starts_with("stopme\t") && listed.contains("attached"),
+        "{listed}"
+    );
+
+    let forced = env
+        .strop(&["session", "stop", "--force", "stopme"])
+        .status()
+        .unwrap();
+    assert!(forced.success());
+    assert_eq!(window.next_bye().kind, ByeKind::Quit);
+    assert!(serve.wait().success());
+    let after = env.strop(&["session", "list"]).output().unwrap();
+    assert!(after.stdout.is_empty());
+}
+
+/// A socket whose server was killed is removed and reported when next used, never reused.
+#[test]
+fn a_stale_socket_is_detected_removed_and_reported() {
+    let env = Env::new();
+    let mut serve = Serve::start(&env, "dead", &[]);
+    let mut window = Window::attach(&env, "dead", &[]);
+    window.chars("ix");
+    window.shows("x");
+    serve.child.kill().unwrap();
+    serve.child.wait().unwrap();
+    drop(window);
+    assert!(
+        env.sockets().join("dead.sock").exists(),
+        "a killed server leaves its socket"
+    );
+
+    let list = env.strop(&["session", "list"]).output().unwrap();
+    assert!(list.status.success());
+    assert!(list.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&list.stderr).contains("stale"));
+    assert!(!env.sockets().join("dead.sock").exists());
+
+    // `serve` over a stale socket says so and replaces it
+    let mut dead = Serve::start(&env, "again", &[]);
+    dead.child.kill().unwrap();
+    dead.child.wait().unwrap();
+    let mut serve = env
+        .strop(&["session", "serve", "again"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    let mut stderr = BufReader::new(serve.stderr.take().unwrap());
+    stderr.read_line(&mut said).unwrap();
+    assert!(said.contains("stale"), "{said}");
+    said.clear();
+    stderr.read_line(&mut said).unwrap();
+    assert!(said.contains("listening"), "{said}");
+    let _ = serve.kill();
+    let _ = serve.wait();
+}
+
+/// One server per name: a second `serve` of a running session is refused.
+#[test]
+fn a_second_serve_of_one_name_is_refused() {
+    let env = Env::new();
+    let _serve = Serve::start(&env, "one", &[]);
+    let second = env.strop(&["session", "serve", "one"]).output().unwrap();
+    assert!(!second.status.success());
+    assert!(String::from_utf8_lossy(&second.stderr).contains("already running"));
+}
+
+/// The directory of sockets is private to the user.
+#[test]
+fn the_socket_directory_is_mode_0700() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::new();
+    let _serve = Serve::start(&env, "private", &[]);
+    for path in [env.path().join("run/strop"), env.sockets()] {
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "{}", path.display());
+    }
+}

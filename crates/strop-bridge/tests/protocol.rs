@@ -52,6 +52,7 @@ fn every_v1_message_is_framed_and_roundtrips() {
             result: Err(ClipboardError::Failed("busy".into())),
         },
         Client::Close,
+        Client::Detach,
     ] {
         roundtrip(msg);
     }
@@ -300,6 +301,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
             result: Ok(secret.into()),
         },
         Client::Close,
+        Client::Detach,
     ] {
         wire.extend(encode(&message).unwrap());
     }
@@ -351,6 +353,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
             "FrameAck",
             "ClipboardReply",
             "Close",
+            "Detach",
             "Eof"
         ]
     );
@@ -358,7 +361,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     assert_eq!(lines[2]["id"], 7);
     assert_eq!(lines[6]["bytes"], secret.len());
     assert_eq!(
-        lines[11].get("dir"),
+        lines[12].get("dir"),
         None,
         "the end of input has no direction"
     );

@@ -4,6 +4,7 @@ mod clipboard;
 mod handoff;
 mod input;
 mod seam;
+mod session_server;
 mod transport;
 use crate::{
     editor::{
@@ -13,6 +14,10 @@ use crate::{
     frame_capture, Session, Step, Turn,
 };
 use ratatui::{backend::TestBackend, Terminal};
+pub use session_server::{
+    attach, list, probe, serve_session, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
+    StopOutcome,
+};
 use std::{io, thread, time::Instant};
 use strop_bridge::{
     frames::{Frames, Grid},
@@ -48,17 +53,7 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 writer.queue(&Server::ClipboardRead { id })?;
             }
             let mut full = std::mem::take(&mut owed_repaint);
-            let end = loop {
-                let Turn { step, host: last } = session.turn(Instant::now())?;
-                full |= last.repaint;
-                if let Some(text) = last.set_clipboard.clone() {
-                    publish_copy(&mut session, &mut writer, text)?;
-                }
-                host = last;
-                if step != Step::Applied {
-                    break step;
-                }
-            };
+            let end = run_turns(&mut session, Some(&mut writer), &mut host, &mut full)?;
             if host.quit || end == Step::InputClosed {
                 break;
             }
@@ -93,12 +88,38 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let close = clipboard.close();
     let settle = session.shutdown();
     let result = result.and(close).and(settle);
-    let bye = match &result {
-        Ok(()) => strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "editor quit"),
-        Err(error) => strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, error.to_string()),
-    };
+    let bye = final_bye(&result);
     result.and(writer.finish(bye))
 }
+
+/// The one `Bye` that ends a session, from how it went: `Quit` or `Failed` with the error.
+fn final_bye(result: &io::Result<()>) -> strop_bridge::Bye {
+    match result {
+        Ok(()) => strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "editor quit"),
+        Err(error) => strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, error.to_string()),
+    }
+}
+/// `turn` until one does not apply an event. A copy goes to the client when there is one;
+/// `full` collects the engine's requests for a repaint, `host` is the last step's outputs.
+fn run_turns(
+    session: &mut Session,
+    mut writer: Option<&mut Writer>,
+    host: &mut frontend::HostOutputs,
+    full: &mut bool,
+) -> io::Result<Step> {
+    loop {
+        let Turn { step, host: last } = session.turn(Instant::now())?;
+        *full |= last.repaint;
+        if let (Some(text), Some(writer)) = (last.set_clipboard.clone(), writer.as_deref_mut()) {
+            publish_copy(session, writer, text)?;
+        }
+        *host = last;
+        if step != Step::Applied {
+            return Ok(step);
+        }
+    }
+}
+
 /// A frame too large for one message keeps fewer scalar values of each cell symbol instead of
 /// ending the session (#436). The last cap provably fits (`Frame::cap_symbols`).
 fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<()> {
