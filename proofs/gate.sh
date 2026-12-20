@@ -12,9 +12,15 @@
 #   sh proofs/gate.sh --only a,b     # every stage, but only the mutants named
 #                                    # (`cargo tauten proofs --level ship`, which
 #                                    # reuses the kills of claims that did not change)
+#   sh proofs/gate.sh --shard i/N    # every stage, but only the i-th of N round-robin
+#                                    # slices of the mutants (nightly CI matrix); every
+#                                    # shard still checks that the union covers each claim.
+#                                    # PROOF_MUTANT_DEADLINE=<seconds> fails, naming them,
+#                                    # any mutant not started by then
 set -eu
 mutants=yes
 only=""
+shard=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --no-mutants) mutants=no ;;
@@ -23,7 +29,11 @@ while [ "$#" -gt 0 ]; do
             only="$(echo "$2" | tr ',' ' ')"
             [ -n "$only" ] || mutants=no
             shift ;;
-        *) echo "usage: gate.sh [--no-mutants | --only a,b]" >&2; exit 2 ;;
+        --shard)
+            [ "$#" -ge 2 ] || { echo "usage: gate.sh [--no-mutants | --only a,b | --shard i/N]" >&2; exit 2; }
+            shard="$2"
+            shift ;;
+        *) echo "usage: gate.sh [--no-mutants | --only a,b | --shard i/N]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -75,7 +85,11 @@ python3 proofs/claims_check.py check "$audit"
 if [ "$mutants" = yes ]; then
     stamp "mutant calibration"
     # shellcheck disable=SC2086 # the names are words
-    python3 proofs/mutants.py $only
+    if [ -n "$shard" ]; then
+        python3 proofs/mutants.py --shard "$shard"
+    else
+        python3 proofs/mutants.py $only
+    fi
     stamp "proofs gate: OK"
 else
     stamp "proofs gate: OK without the mutant calibration"

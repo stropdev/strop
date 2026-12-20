@@ -56,14 +56,23 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
 
-  # The whole kernel proofs gate, mutant calibration included (#507): every
-  # stage of proofs/gate.sh in tauten's public toolchain image. Pull requests
-  # run it without the mutants (ci.yml, `proofs`); release qualification runs
-  # it locally before a tag.
+  # The kernel proofs gate with its mutant calibration (#507), sharded (#857).
+  # One 147-mutant run took more than 5.5 h on a hosted runner (about 5 min of
+  # extract, build and audit, then about 3.7 min per mutant at two in
+  # parallel) and was cancelled at the job limit every night. The mutants are
+  # split round-robin over six jobs of about 25 each (about 1.6 h). Every
+  # shard checks that all mutants together break every claim, and any mutant
+  # that has not started 2 h in fails the shard by name instead of letting the
+  # job time out. Pull requests run the gate without the mutants (ci.yml,
+  # `proofs`); release qualification runs the whole calibration locally
+  # (.github/scripts/release-local.sh).
   proofs:
     runs-on: ubuntu-latest
-    # Measured per mutant: one Charon/Aeneas run plus a scratch `lake build`.
-    timeout-minutes: 330
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space for the image
@@ -72,14 +81,15 @@ jobs:
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
             /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
           sudo docker image prune --all --force
-      - name: The whole proofs gate
+      - name: The proofs gate, mutant shard ${{ matrix.shard }} of 6
         env:
           PROOF_MUTANT_JOBS: "2"
+          PROOF_MUTANT_DEADLINE: "7200"
         run: |
           start=$(date +%s)
           docker pull "$(sh .github/scripts/proofs-ci.sh --image)"
-          sh .github/scripts/proofs-ci.sh --mutants
-          echo "whole gate: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          sh .github/scripts/proofs-ci.sh --mutants --shard ${{ matrix.shard }}/6
+          echo "gate, shard ${{ matrix.shard }}/6: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The differential's offset sweep (#681) runs a sample in pull requests;
   # here it runs every position of every text (about 25k cases).
