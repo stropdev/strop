@@ -76,6 +76,10 @@ impl EditorWindow {
         if self.fatal.is_some() || self.closing {
             return;
         }
+        if keys::reserved(&e.keystroke) {
+            // Not consumed: GPUI passes it to DefWindowProc (Alt+F4, Alt+Space).
+            return;
+        }
         if clipboard::is_paste_shortcut(e) {
             self.ask(Request::Paste, cx);
             cx.stop_propagation();

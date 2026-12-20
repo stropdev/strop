@@ -12,6 +12,17 @@ pub struct Keys {
     dead: bool,
     held: HashMap<String, KeyEvent>,
 }
+/// Window-manager chords: Alt plus one of these keys belongs to Windows
+/// (`DefWindowProc`: Alt+F4 closes, Alt+Space opens the window menu). They
+/// are never bridge input and their propagation is not stopped, so GPUI's
+/// message loop hands them on (`translate_accelerator` only consumes a
+/// key-down whose handler stopped propagation). Keep docs/gui.md in step.
+const WINDOW_CHORDS: [&str; 2] = ["f4", "space"];
+/// True for a reserved chord. Ctrl or Win with the key is not one.
+pub fn reserved(k: &Keystroke) -> bool {
+    let m = k.modifiers;
+    m.alt && !m.control && !m.platform && WINDOW_CHORDS.contains(&k.key.as_str())
+}
 fn special(name: &str, shift: bool) -> Option<Code> {
     Some(match name {
         "up" => Code::Up,
@@ -46,6 +57,9 @@ fn scalar(s: &str) -> Option<char> {
 impl Keys {
     pub fn down(&mut self, e: &KeyDownEvent) -> Option<Input> {
         let k = &e.keystroke;
+        if reserved(k) {
+            return None;
+        }
         let m = k.modifiers;
         let modifiers = Modifiers {
             control: m.control,
