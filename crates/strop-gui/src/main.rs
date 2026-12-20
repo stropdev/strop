@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod crash;
 mod grid;
 mod keys;
 mod paint;
@@ -254,6 +255,7 @@ impl Render for EditorWindow {
     }
 }
 fn main() {
+    let crashed = crash::startup();
     let mut args = std::env::args_os().skip(1);
     let operand = args.next();
     let invalid = args.next().is_some() || operand.as_deref() == Some(std::ffi::OsStr::new("-"));
@@ -261,6 +263,9 @@ fn main() {
         Ok(c) => (c, None),
         Err(e) => (Settings::default(), Some(e)),
     };
+    if let Some(line) = crashed {
+        notice = Some(notice.map_or(line.clone(), |n| format!("{n}; {line}")));
+    }
     let timings =
         std::env::var_os("STROP_GUI_TIMINGS").and_then(|p| {
             match timings::Timings::open(p.into()) {
