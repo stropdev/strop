@@ -19,6 +19,7 @@ on:
       - "tauten-mutants.json"
       - "Cargo.lock"
       - ".github/scripts/mutants.py"
+      - ".github/scripts/test_mutants.py"
       - ".github/workflows/mutants.yml"
   schedule:
     - cron: "43 4 * * *"
