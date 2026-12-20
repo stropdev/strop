@@ -6,6 +6,7 @@ mod keys;
 mod mouse;
 mod operand;
 mod paint;
+mod palette;
 mod platform;
 mod session;
 mod settings;
@@ -250,12 +251,13 @@ impl Render for EditorWindow {
         if let Err(e) = self.icons.borrow_mut().install(w) {
             self.notice = Some(format!("window icon: {e}"));
         }
+        let palette = self.grid.borrow().palette();
         let mut root = div()
             .id("editor")
             .relative()
             .size_full()
-            .bg(rgb(0x15171c))
-            .text_color(rgb(0xe6e1d6))
+            .bg(rgb(palette.base))
+            .text_color(rgb(palette.text))
             .overflow_hidden()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::down))
@@ -298,7 +300,7 @@ impl Render for EditorWindow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_color(rgb(0x8d8a82))
+                    .text_color(rgb(palette.muted()))
                     .child(text),
             );
         }
@@ -315,7 +317,7 @@ impl Render for EditorWindow {
                     .p_2()
                     .gap_2()
                     .flex()
-                    .bg(rgb(0x292b31))
+                    .bg(rgb(palette.strip()))
                     .child(div().flex_1().child(message))
                     .child(
                         div()
