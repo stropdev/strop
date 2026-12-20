@@ -28,6 +28,15 @@ only for now: the mouse, the Windows clipboard for `"+` and `"*`, IME
 composition and Narrator are not in it yet, and dropping a file only says
 so.
 
+## Keys Windows keeps
+
+Alt+F4 and Alt+Space belong to Windows, not to strop: the window does not
+send them to the editor. Alt+F4 closes the window the same way the close
+button does (strop is asked to quit, so an unsaved buffer prompts as usual),
+and Alt+Space opens the window menu. Every other Alt chord, such as
+Alt+letter, still goes to strop. The list lives in one table in
+`crates/strop-gui/src/keys.rs`.
+
 ## When the window crashes
 
 A panic in the window (it would otherwise just vanish) is written to
