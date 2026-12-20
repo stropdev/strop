@@ -60,7 +60,7 @@ fn shape(
     let text: SharedString = glyph.to_owned().into();
     let at = |size: f32| {
         w.text_system()
-            .shape_line(text.clone(), px(size), &[run.clone()], None)
+            .shape_line(text.clone(), px(size), std::slice::from_ref(&run), None)
     };
     let line = at(settings.font_size);
     let span = (g.width * cells) as f32 / g.scale;

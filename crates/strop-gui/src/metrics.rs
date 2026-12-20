@@ -39,7 +39,8 @@ mod tests {
     use super::*;
 
     /// A 9 x 19 logical cell in a 1000 x 720 logical window, at each scale Windows offers.
-    const CASES: [(f32, (u32, u32), (u16, u16)); 5] = [
+    type Case = (f32, (u32, u32), (u16, u16));
+    const CASES: [Case; 5] = [
         (1., (9, 19), (111, 37)),
         (1.25, (11, 24), (113, 37)),
         (1.5, (14, 29), (107, 37)),
