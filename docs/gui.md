@@ -47,6 +47,26 @@ and Alt+Space opens the window menu. Every other Alt chord, such as
 Alt+letter, still goes to strop. The list lives in one table in
 `crates/strop-gui/src/keys.rs`.
 
+## Sessions that outlive the window
+
+The editor side of detach and reattach is in the `strop` that runs in WSL; the window's side
+(a `session` setting, the close button, the "attached elsewhere" message) comes after it (#405).
+In a WSL shell:
+
+```text
+strop session serve work notes.md    # an editor with no window; it keeps running
+strop session attach work            # a client over stdin and stdout (the bridge protocol)
+strop session list                   # names, process ids, start times, attached or not
+strop session stop work              # quit as :qa would; --force quits anyway
+```
+
+`attach` starts the session when none runs. One client is attached at a time; a second `attach` takes
+over and the first is told "attached elsewhere". Closing a client leaves the session running with
+its buffers, undo history, registers, language servers and terminals. `:qa` and `session stop` end it.
+Sockets live in `$XDG_RUNTIME_DIR/strop/sessions` (or `/tmp/strop-$UID/sessions`), in a directory only
+you can enter. If WSL shuts down the session is gone; the usual draft recovery offers what was
+unsaved.
+
 ## When the window crashes
 
 A panic in the window (it would otherwise just vanish) is written to

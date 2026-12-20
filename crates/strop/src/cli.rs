@@ -36,6 +36,8 @@ pub enum Command {
     ExportMetadata {
         trace: PathBuf,
     },
+    /// `session serve | attach | list | stop` (docs/specs/bridge.md, "Detach and reattach").
+    Session(SessionCommand),
     Help,
     Version,
     Compat,
@@ -44,6 +46,29 @@ pub enum Command {
         check_only: bool,
     },
 }
+/// The name `session attach` uses without one.
+pub const DEFAULT_SESSION: &str = "default";
+
+#[derive(Debug)]
+pub enum SessionCommand {
+    /// Run a session in this process until the editor quits.
+    Serve {
+        name: String,
+        path: Option<FileLocation>,
+        readonly: bool,
+    },
+    /// Connect stdin and stdout to a session, starting it when none runs.
+    Attach {
+        name: String,
+        path: Option<FileLocation>,
+    },
+    List,
+    Stop {
+        name: String,
+        force: bool,
+    },
+}
+
 #[derive(Debug)]
 pub struct Options {
     pub command: Command,
@@ -214,6 +239,14 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
                     command = Some(Command::ExportMetadata { trace });
                     continue;
                 }
+                "session"
+                    if command.is_none() && !headless && replay.is_none() && operand.is_none() =>
+                {
+                    let (session, log) = parse_session(args.by_ref())?;
+                    bridge_log = log.or(bridge_log);
+                    command = Some(Command::Session(session));
+                    continue;
+                }
                 "compat" if command.is_none() && !headless && replay.is_none() => {
                     command = Some(Command::Compat);
                     continue;
@@ -295,6 +328,84 @@ fn parse_with_log(args: Vec<OsString>, log: Option<OsString>) -> Result<Options,
         bridge_log,
         theme,
     })
+}
+
+/// The words after `session`: `serve NAME [FILE]`, `attach [NAME] [FILE]`, `list`,
+/// `stop NAME [--force]`; `serve` also takes `--readonly` and `--bridge-log=FILE`.
+fn parse_session(
+    args: impl Iterator<Item = OsString>,
+) -> Result<(SessionCommand, Option<PathBuf>), String> {
+    let (mut force, mut readonly, mut log) = (false, false, None);
+    let mut words = Vec::new();
+    for argument in args {
+        let text = argument.to_string_lossy();
+        if let Some(path) = argument.as_bytes().strip_prefix(b"--bridge-log=") {
+            if path.is_empty() {
+                return Err("--bridge-log= requires a nonempty path".into());
+            }
+            log = Some(PathBuf::from(OsStr::from_bytes(path)));
+        } else if text == "--force" {
+            force = true;
+        } else if text == "--readonly" || text == "-R" {
+            readonly = true;
+        } else if text.starts_with('-') && text != "-" {
+            return Err(format!("unknown session option: {text}"));
+        } else {
+            words.push(argument);
+        }
+    }
+    let mut words = words.into_iter();
+    let verb = words
+        .next()
+        .ok_or("session requires serve, attach, list or stop")?;
+    let name = |word: Option<OsString>| -> Result<String, String> {
+        let word = word.ok_or("session commands need a session name")?;
+        word.to_str()
+            .map(str::to_owned)
+            .ok_or_else(|| "a session name is UTF-8".to_owned())
+    };
+    let file = |words: std::vec::IntoIter<OsString>| -> Result<Option<FileLocation>, String> {
+        let mut files = words.map(|word| FileLocation::parse(word, false));
+        let first = files
+            .next()
+            .transpose()
+            .map_err(|error| error.to_string())?;
+        if files.next().is_some() {
+            return Err("a session opens one file when it starts; open more with :e".into());
+        }
+        Ok(first)
+    };
+    let command = match verb.to_string_lossy().as_ref() {
+        "serve" => SessionCommand::Serve {
+            name: name(words.next())?,
+            path: file(words)?,
+            readonly,
+        },
+        "attach" => SessionCommand::Attach {
+            name: match words.next() {
+                Some(word) => name(Some(word))?,
+                None => DEFAULT_SESSION.to_owned(),
+            },
+            path: file(words)?,
+        },
+        "list" if words.len() == 0 => SessionCommand::List,
+        "stop" if words.len() == 1 => SessionCommand::Stop {
+            name: name(words.next())?,
+            force,
+        },
+        other => return Err(format!("unknown or incomplete session command: {other}")),
+    };
+    let options_fit = match &command {
+        SessionCommand::Serve { .. } => !force,
+        SessionCommand::Stop { .. } => !readonly && log.is_none(),
+        SessionCommand::Attach { .. } | SessionCommand::List => {
+            !force && !readonly && log.is_none()
+        }
+    };
+    if !options_fit {
+        return Err("that option does not belong to this session command".into());
+    }
+    Ok((command, log))
 }
 
 #[cfg(test)]
@@ -492,5 +603,60 @@ mod tests {
             panic!("expected to edit the literal file");
         };
         assert_eq!(file.path, crate::files::FileTarget::Local("compat".into()));
+    }
+
+    fn session(args: &[&str]) -> Result<SessionCommand, String> {
+        let mut words = vec!["session"];
+        words.extend_from_slice(args);
+        match parse(&words)?.command {
+            Command::Session(command) => Ok(command),
+            other => panic!("not a session command: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn session_commands_take_a_name_and_their_own_options() {
+        assert!(matches!(
+            session(&["serve", "work"]),
+            Ok(SessionCommand::Serve { name, path: None, readonly: false }) if name == "work"
+        ));
+        assert!(matches!(
+            session(&["serve", "work", "a.rs"]),
+            Ok(SessionCommand::Serve { path: Some(_), .. })
+        ));
+        assert!(matches!(
+            session(&["attach"]),
+            Ok(SessionCommand::Attach { name, .. }) if name == DEFAULT_SESSION
+        ));
+        assert!(matches!(session(&["list"]), Ok(SessionCommand::List)));
+        assert!(matches!(
+            session(&["stop", "--force", "work"]),
+            Ok(SessionCommand::Stop { name, force: true }) if name == "work"
+        ));
+        for refused in [
+            &["serve"][..],
+            &["serve", "a", "b.rs", "c.rs"],
+            &["stop"],
+            &["stop", "a", "b"],
+            &["list", "x"],
+            &["attach", "a", "--force"],
+            &["serve", "a", "--force"],
+            &["stop", "a", "--readonly"],
+            &["nonsense"],
+            &[],
+        ] {
+            assert!(session(refused).is_err(), "{refused:?}");
+        }
+        let options = parse(&["session", "serve", "w", "--bridge-log=wire"]).unwrap();
+        assert_eq!(options.bridge_log, Some("wire".into()));
+    }
+
+    #[test]
+    fn a_file_named_session_is_still_a_file_after_a_separator() {
+        let options = parse(&["--", "session"]).unwrap();
+        assert!(matches!(
+            options.command,
+            Command::Edit { path: Some(_), .. }
+        ));
     }
 }

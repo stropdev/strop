@@ -103,6 +103,10 @@ impl Editor {
                 self.should_quit = true;
                 self.after_event(false);
             }
+            Request::Close => {
+                self.quit_all(false);
+                self.after_event(false);
+            }
         }
     }
 

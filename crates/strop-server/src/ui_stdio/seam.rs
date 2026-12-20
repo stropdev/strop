@@ -5,7 +5,7 @@
 #[cfg(strop_loom)]
 pub(super) use loom::{
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Condvar, Mutex, MutexGuard,
     },
     thread::{current, Builder, Thread},
@@ -13,7 +13,7 @@ pub(super) use loom::{
 #[cfg(not(strop_loom))]
 pub(super) use std::{
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Condvar, Mutex, MutexGuard,
     },
     thread::{current, Builder, Thread},

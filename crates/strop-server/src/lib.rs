@@ -17,7 +17,10 @@ pub use frames::{draw, frame_string};
 pub use headless::run_script;
 pub use replay::{run_full, write_script};
 pub use session::{Delivery, FrameDue, Idle, Session, Step, Turn, WaitError};
-pub use ui_stdio::{negotiate, serve, Transport};
+pub use ui_stdio::{
+    attach, list, negotiate, probe, serve, serve_session, stop, AlreadyRunning, Bound, Listed,
+    Probe, SessionDir, StopOutcome, Transport,
+};
 
 /// Seed the tape and record the start step: what a live driver does once
 /// the editor is configured, before it hands the editor to a session.

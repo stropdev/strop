@@ -25,6 +25,9 @@ pub enum Request {
     Notice(Notice),
     /// The window was closed, or the process was told to end.
     Quit,
+    /// A request to quit as `:qa` would: refused, with a message, while a buffer is
+    /// modified or a terminal runs. A session server's `Close` and `session stop` (#405).
+    Close,
 }
 
 /// What a presentation can tell the user through the editor.
@@ -54,7 +57,10 @@ impl Request {
 
     /// Input the editor ignores once it is finishing.
     pub(super) fn needs_live_view(&self) -> bool {
-        matches!(self, Self::Input(_) | Self::Focus(_) | Self::Resize { .. })
+        matches!(
+            self,
+            Self::Input(_) | Self::Focus(_) | Self::Resize { .. } | Self::Close
+        )
     }
 }
 

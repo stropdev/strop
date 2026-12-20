@@ -6,7 +6,7 @@ use super::{
 };
 use crate::editor::events::{Request, RequestSender};
 use std::{
-    io::{self, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     sync::mpsc,
     time::{Duration, Instant},
 };
@@ -17,7 +17,8 @@ use strop_bridge::{
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
-pub struct Transport(BufReader<io::Stdin>, WireLog, Agreed);
+/// A negotiated connection's input half, with what both sides agreed on.
+pub struct Transport(Box<dyn Read + Send>, WireLog, Agreed);
 impl Transport {
     /// What both sides agreed on at the handshake.
     pub fn agreed(&self) -> &Agreed {
@@ -26,17 +27,36 @@ impl Transport {
     pub(super) fn log(&self) -> WireLog {
         self.1.clone()
     }
+    /// The input half, the wire log and what was agreed, for a reader of its own.
+    pub(super) fn into_parts(self) -> (Box<dyn Read + Send>, WireLog, Agreed) {
+        (self.0, self.1, self.2)
+    }
 }
 pub fn negotiate(log: WireLog) -> io::Result<Transport> {
-    let mut input = BufReader::new(io::stdin());
-    let mut output = io::stdout().lock();
+    negotiate_over(
+        BufReader::new(io::stdin()),
+        io::stdout().lock(),
+        &[
+            Capability::Title,
+            Capability::Theme,
+            Capability::MouseCapture,
+        ],
+        log,
+    )
+}
+
+/// The server's side of the handshake over any pair of streams: `capabilities` are what this
+/// server names. A refusal is answered with its one `Bye`, and is also the error.
+pub(crate) fn negotiate_over(
+    mut input: impl BufRead + Send + 'static,
+    mut output: impl Write,
+    capabilities: &[Capability],
+    log: WireLog,
+) -> io::Result<Transport> {
+    let output = &mut output;
     // Each side sends its Hello first, without waiting.
-    let local = Hello::local(&[
-        Capability::Title,
-        Capability::Theme,
-        Capability::MouseCapture,
-    ]);
-    codec::send_logged(&mut output, &Server::Hello(local.clone()), &log)?;
+    let local = Hello::local(capabilities);
+    codec::send_logged(output, &Server::Hello(local.clone()), &log)?;
     let outcome = match codec::receive_logged(&mut input, &log)? {
         Some(Client::Hello(peer)) => strop_bridge::negotiate(&local, &peer),
         Some(Client::Bye(bye)) => return Err(invalid(bye.detail)),
@@ -44,9 +64,9 @@ pub fn negotiate(log: WireLog) -> io::Result<Transport> {
     };
     // A side that refuses sends one Bye and stops; it does not wait for the peer's.
     match outcome {
-        Ok(agreed) => Ok(Transport(input, log, agreed)),
+        Ok(agreed) => Ok(Transport(Box::new(input), log, agreed)),
         Err(bye) => {
-            codec::send_logged(&mut output, &Server::Bye(bye.clone()), &log)?;
+            codec::send_logged(output, &Server::Bye(bye.clone()), &log)?;
             Err(invalid(bye.detail))
         }
     }
@@ -119,6 +139,53 @@ impl Reader {
         self.error.try_recv().ok()
     }
 }
+/// What one client message asks of the reader.
+pub(super) enum Inbound {
+    /// A request for the editor.
+    Request(Request),
+    /// Taken here: an acknowledgement, a clipboard reply.
+    Handled,
+    /// `Close`: a request to quit as `:qa` would.
+    Close,
+    /// The client's last message.
+    Bye,
+    /// `Detach`: close the window and keep the session.
+    Detach,
+}
+
+/// Validate one client message and say what it asks. A resize outside the bound, a zero
+/// acknowledgement and a second `Hello` end the connection.
+pub(super) fn inbound(msg: Client, clip: &Clipboard, ack: &impl Fn(u64)) -> io::Result<Inbound> {
+    Ok(match msg {
+        Client::Input(input) => Inbound::Request(Request::Input(input.mirror())),
+        Client::Resize { cols, rows } => {
+            if cols == 0 || rows == 0 || u32::from(cols) * u32::from(rows) > 131072 {
+                return Err(invalid("invalid bridge grid size"));
+            }
+            Inbound::Request(Request::Resize {
+                columns: cols,
+                rows,
+            })
+        }
+        Client::Focus(focus) => Inbound::Request(Request::Focus(focus)),
+        Client::FrameAck { seq } => {
+            if seq == 0 {
+                return Err(invalid("invalid zero frame acknowledgement"));
+            }
+            ack(seq);
+            Inbound::Handled
+        }
+        Client::ClipboardReply { id, result } => {
+            clip.reply(id, result)?;
+            Inbound::Handled
+        }
+        Client::Close => Inbound::Close,
+        Client::Bye(_) => Inbound::Bye,
+        Client::Detach => Inbound::Detach,
+        Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
+    })
+}
+
 fn read_loop(
     mut stream: impl Read,
     log: &WireLog,
@@ -127,36 +194,17 @@ fn read_loop(
     ack: impl Fn(u64),
 ) -> io::Result<()> {
     while let Some(msg) = codec::receive_logged(&mut stream, log)? {
-        let event = match msg {
-            Client::Input(input) => Request::Input(input.mirror()),
-            Client::Resize { cols, rows } => {
-                if cols == 0 || rows == 0 || u32::from(cols) * u32::from(rows) > 131072 {
-                    return Err(invalid("invalid bridge grid size"));
-                }
-                Request::Resize {
-                    columns: cols,
-                    rows,
+        match inbound(msg, clip, &ack)? {
+            Inbound::Request(request) => {
+                if input.send_blocking(request).is_err() {
+                    break;
                 }
             }
-            Client::Focus(focus) => Request::Focus(focus),
-            Client::FrameAck { seq } => {
-                if seq == 0 {
-                    return Err(invalid("invalid zero frame acknowledgement"));
-                }
-                ack(seq);
-                continue;
-            }
-            Client::ClipboardReply { id, result } => {
-                clip.reply(id, result)?;
-                continue;
-            }
-            Client::Close => break,
+            Inbound::Handled => {}
             // The client's last message: as for the end of its output.
-            Client::Bye(_) => break,
-            Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
-        };
-        if input.send_blocking(event).is_err() {
-            break;
+            Inbound::Close | Inbound::Bye => break,
+            // `--ui-stdio` never names `detach`, so a client may not send it (BRIDGE-4).
+            Inbound::Detach => return Err(invalid("Detach was not agreed")),
         }
     }
     Ok(())
@@ -174,6 +222,10 @@ pub(super) struct Writer {
 impl Writer {
     pub(crate) fn start(log: WireLog) -> io::Result<Self> {
         Self::spawn(log, || io::stdout().lock())
+    }
+    /// A writer over a stream the caller opened, for a session server's connection.
+    pub(crate) fn over(log: WireLog, stream: impl Write + Send + 'static) -> io::Result<Self> {
+        Self::spawn(log, move || stream)
     }
     /// The writer thread writes to the sink `open` makes on that thread.
     fn spawn<W: Write>(
@@ -231,7 +283,17 @@ impl Writer {
             )),
         }
     }
-    pub(crate) fn finish(mut self, bye: Bye) -> io::Result<()> {
+    pub(crate) fn finish(self, bye: Bye) -> io::Result<()> {
+        self.finish_waiting(bye, seam::park_timeout)
+    }
+    /// [`Writer::finish`] from a thread that is not the writer's owner, which the writer
+    /// thread does not wake: it polls instead of parking.
+    pub(crate) fn finish_polling(self, bye: Bye) -> io::Result<()> {
+        self.finish_waiting(bye, |left| {
+            std::thread::sleep(left.min(Duration::from_millis(5)));
+        })
+    }
+    fn finish_waiting(mut self, bye: Bye, wait: impl Fn(Duration)) -> io::Result<()> {
         self.queue(&Server::Bye(bye))?;
         let deadline = Instant::now() + Duration::from_secs(2);
         while !self.flush()? {
@@ -242,7 +304,7 @@ impl Writer {
                     "bridge output did not drain",
                 ));
             }
-            seam::park_timeout(left);
+            wait(left);
         }
         drop(self.tx);
         self.done

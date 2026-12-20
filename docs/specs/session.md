@@ -105,7 +105,7 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 | terminal, `--ui-stdio`, headless | `shutdown` | `shutdown` |
 | session server (#405) | **detach**: keep the session, wait for the next client | `shutdown`; the client is told `Bye(Quit)` |
 
-While detached, the loop keeps running turns, so completions, language servers and terminals carry on; `frame` is not called. A client that attaches gets a full frame at its size, and the editor sees a `Resize` and a `Focus(true)`. One client at a time: a new one replaces the old, which is told `Bye(Detached)` (the protocol is [bridge.md](bridge.md), *Detach and reattach*). **today:** `Turn::step` asks the editor to quit when input closes (`editor/frontend.rs:86-89`), so the two cases can't be told apart.
+While detached, the loop keeps running turns, so completions, language servers and terminals carry on; `frame` is not called. A client that attaches gets a full frame at its size, and the editor sees a `Resize` and a `Focus(true)`. One client at a time: a new one replaces the old, which is told `Bye(Detached)` (the protocol is [bridge.md](bridge.md), *Detach and reattach*). The session server is `strop_server::serve_session` (`ui_stdio/session_server`): it holds a `RequestSender` itself, so `turn` never reports `InputClosed`, and a client's end is an event of its connection, not of the session. `Session::idle_detached` is the idle step without a frame deadline. The engine's `Request::Close` is `:qa` as a request (refused with a message while a buffer is modified); `Request::Quit` is the unconditional one.
 
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 
@@ -126,7 +126,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `SESS-9` | `shutdown` lets accepted writes finish, also after a transport failure | `test`: `editor/events/tests.rs::shutdown_settles_owned_work_without_waiting_for_service_liveness`; the pipe closed during a save, planned #479 |
 | `SESS-10` | Painting changes nothing: `strop-view` takes `&View` and has no `&mut Editor`, no thread-local and no tape | `type`: the signature of `paint`, planned #502; `gate`: `strop-view` on the clean list of #521 |
 | `SESS-11` | A notice from a presentation is one of a closed list; it can't put its own text on the message line | `type`: `Notice`, planned #498 |
-| `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: `models/Detach.tla` (`DETACH-10` to `DETACH-13` in [bridge.md](bridge.md)); `test`: planned #405 (part b) |
+| `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: `models/Detach.tla` (`DETACH-10` to `DETACH-13` in [bridge.md](bridge.md)); `test`: `crates/strop/tests/session.rs::detach_then_reattach_keeps_buffer_undo_and_registers`, `::a_running_terminal_keeps_running_while_detached` |
 
 ## Errors
 
@@ -148,7 +148,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `FrontendEffect` plus polled `cursor_style`, `mouse_capture`, `should_quit` | `editor/frontend.rs:8-13`; `terminal.rs:82,93,101,133,177`; `ui_stdio/mod.rs:36,52,64,126` | `HostOutputs` | #526 |
 | The renderer reads `Editor` | `crates/strop/src/render/` | `paint(&View, ..)` | #478, #502 |
 | The clipboard read is a trait object the presentation installs; its reply bypasses the event queue | `ui_stdio/mod.rs:25-26`, `ui_stdio/clipboard.rs` | `Job::Clipboard`, `read_clipboard`, `Request::ClipboardReply` | #499 |
-| Input closing makes the editor quit | `editor/frontend.rs:86-89` | `Step::InputClosed`; the driver decides | #479, then #405 |
+| Input closing makes the editor quit | done: `Step::InputClosed`; the driver decides | the session server detaches (#405) | #479, #405 |
 
 Order: #498 and #526 first (the session's input and output types), then #478, #479, #480, and the first half of #502.
 

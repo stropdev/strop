@@ -64,6 +64,12 @@ impl Clipboard {
         self.answered.notify_all();
         Ok(())
     }
+    /// A new client is attached: reads are asked of it again. The ids go on from where they
+    /// were, so an answer of an earlier client never fits a new ticket.
+    pub(crate) fn reopen(&self) -> io::Result<()> {
+        self.state()?.closed = false;
+        Ok(())
+    }
     fn request(&self) -> io::Result<Reply> {
         let id = {
             let mut state = self.state()?;
