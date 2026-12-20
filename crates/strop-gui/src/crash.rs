@@ -118,6 +118,22 @@ pub fn notice(log: &Path) -> String {
 }
 
 /// Install the hook. It writes the record, then runs the previous hook.
+/// Installs the hook and returns the notice for a crash recorded since the
+/// last start, if any. With [`TEST_PANIC_VAR`] set it then panics on purpose,
+/// so a release build can prove the hook end to end (#445).
+pub fn startup() -> Option<String> {
+    let crashed = dir().and_then(|dir| {
+        let previous = take_pending(&dir);
+        install(dir);
+        previous
+    });
+    if std::env::var_os(TEST_PANIC_VAR).is_some() {
+        // The one intentional panic in the client: it exists only to exercise
+        // the hook above, so it is not a failure path that could return an error.
+        std::panic::panic_any(format!("deliberate panic requested by {TEST_PANIC_VAR}"));
+    }
+    crashed.map(|log| notice(&log))
+}
 pub fn install(dir: PathBuf) {
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {

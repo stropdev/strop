@@ -255,14 +255,7 @@ impl Render for EditorWindow {
     }
 }
 fn main() {
-    let crashed = crash::dir().and_then(|dir| {
-        let previous = crash::take_pending(&dir);
-        crash::install(dir);
-        previous
-    });
-    if std::env::var_os(crash::TEST_PANIC_VAR).is_some() {
-        panic!("deliberate panic requested by {}", crash::TEST_PANIC_VAR);
-    }
+    let crashed = crash::startup();
     let mut args = std::env::args_os().skip(1);
     let operand = args.next();
     let invalid = args.next().is_some() || operand.as_deref() == Some(std::ffi::OsStr::new("-"));
@@ -270,8 +263,7 @@ fn main() {
         Ok(c) => (c, None),
         Err(e) => (Settings::default(), Some(e)),
     };
-    if let Some(log) = crashed {
-        let line = crash::notice(&log);
+    if let Some(line) = crashed {
         notice = Some(notice.map_or(line.clone(), |n| format!("{n}; {line}")));
     }
     let timings =
