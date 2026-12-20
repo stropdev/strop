@@ -25,7 +25,11 @@ pub(crate) fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Fram
         return;
     };
     let area = frame.area();
-    let longest = text.lines().map(super::clip::width).max().unwrap_or(0);
+    let longest = text
+        .lines()
+        .map(strop_paint::clip::width)
+        .max()
+        .unwrap_or(0);
     let width =
         card_width(longest.saturating_add(4), area.width).max(40.min(area.width.saturating_sub(4)));
     // 0068 C3: size from the WRAPPED row count — counting source lines
@@ -68,7 +72,7 @@ fn wrapped_rows(text: &str, width: u16) -> usize {
             let mut used = 0usize;
             let mut last_space = 0usize; // `used` before the last space
             for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(line, true) {
-                let w = super::clip::width(grapheme);
+                let w = strop_paint::clip::width(grapheme);
                 if used.saturating_add(w) > width {
                     rows = rows.saturating_add(1);
                     if grapheme.trim().is_empty() {

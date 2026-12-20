@@ -1,7 +1,7 @@
 //! Cell-budgeted match windows. Seek around the known byte span rather than
 //! allocating/scanning a complete long line on every frame.
-use super::super::clip;
 use strop_core::layout::{printable_grapheme, RopeGraphemes};
+use strop_paint::clip;
 use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 fn char_floor(input: &str, at: usize) -> usize {

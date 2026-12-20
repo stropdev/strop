@@ -30,7 +30,6 @@ mod buffer;
 pub(crate) mod card;
 #[cfg(test)]
 mod cards_tests;
-mod clip;
 mod cmdline;
 mod completion;
 pub(crate) mod diff;
@@ -316,12 +315,17 @@ fn render_welcome(shown: bool, t: &Tokens, frame: &mut Frame) {
     ];
     let keys_row: usize = keys
         .iter()
-        .map(|(key, desc)| clip::width(key) + 2 + 1 + clip::width(desc) + 3)
+        .map(|(key, desc)| {
+            strop_paint::clip::width(key) + 2 + 1 + strop_paint::clip::width(desc) + 3
+        })
         .sum();
     let tagline = "Vim's keys. Nothing to configure.";
     // Only keys that do what the card says (0091 B10).
     let note = "space f finds a file · space / searches the project";
-    let content = keys_row.max(clip::width(note)).max(clip::width(tagline)) + 4;
+    let content = keys_row
+        .max(strop_paint::clip::width(note))
+        .max(strop_paint::clip::width(tagline))
+        + 4;
     // The card is alone on an empty screen: it takes the width its lines
     // need (clipping the first thing a user reads helps nobody) and
     // falls back to the 60 % rule only on terminals too narrow for that.

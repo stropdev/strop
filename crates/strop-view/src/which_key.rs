@@ -14,8 +14,8 @@ use ratatui::Frame;
 use strop_paint::{Card as PendingCard, CardRow};
 
 use super::card::{card_width, keycap, Card};
-use super::clip::{clip_end, width};
 use super::style::Tokens;
+use strop_paint::clip::{clip_end, width};
 
 /// Ten rows or more take at least two columns.
 const TWO_COLUMNS_AT: usize = 10;

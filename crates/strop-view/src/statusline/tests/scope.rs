@@ -6,9 +6,9 @@ use strop_git::GitContext;
 use super::super::scope::fit;
 use super::super::Modeline;
 use super::{editor, grid, row};
-use crate::clip::width;
 use crate::editor::Editor;
 use crate::tokens;
+use strop_paint::clip::width;
 
 /// A small Rust file: an impl with two methods, a free function, and a
 /// method three levels deep (`tests › impl Fixture ›

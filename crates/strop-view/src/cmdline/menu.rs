@@ -16,8 +16,8 @@ use strop_paint::MenuKind;
 use strop_paint::{CmdlineView, MenuItem};
 
 use super::super::card::{card_width, row_marker, Card, Hint};
-use super::super::clip::{clip_end, width};
 use super::super::style::Tokens;
+use strop_paint::clip::{clip_end, width};
 
 /// The most rows the menu shows; the list scrolls past them.
 const ROWS: usize = 10;

@@ -1,15 +1,17 @@
-//! Printable, grapheme-safe display-cell clipping for editor chrome.
+//! Printable, grapheme-safe display-cell clipping for editor chrome. It
+//! lives in the paint model so the painter and the engine's hit tests measure
+//! the same cells.
 use std::borrow::Cow;
 
-use ratatui::text::Span;
 use strop_core::layout::{printable_grapheme, printable_text};
 use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
 
 fn grapheme_width(grapheme: &str) -> usize {
-    Span::raw(printable_text(grapheme)).width()
+    UnicodeWidthStr::width(printable_text(grapheme).as_ref())
 }
 
-pub(super) fn width(text: &str) -> usize {
+pub fn width(text: &str) -> usize {
     text.graphemes(true).map(grapheme_width).sum()
 }
 
@@ -20,7 +22,7 @@ fn append_printable(output: &mut String, text: &str) {
 }
 
 /// Keep the beginning, reserving a cell for an ellipsis only when clipped.
-pub(super) fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
+pub fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
@@ -36,7 +38,7 @@ pub(super) fn clip_end(text: &str, cells: usize) -> Cow<'_, str> {
 }
 
 /// [`clip_end`] appended to `out`, with no allocation of its own.
-pub(super) fn push_end(out: &mut String, text: &str, cells: usize) {
+pub fn push_end(out: &mut String, text: &str, cells: usize) {
     if cells == 0 {
         return;
     }
@@ -69,7 +71,7 @@ fn end_cut(text: &str, cells: usize) -> Option<usize> {
 /// Word-wrap into at most `rows` lines of `cells` cells. A word wider than
 /// a line breaks between graphemes; text left over after the last line
 /// clips it with an ellipsis.
-pub(super) fn wrap(text: &str, cells: usize, rows: usize) -> Vec<String> {
+pub fn wrap(text: &str, cells: usize, rows: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut rest = text.trim_start();
     while !rest.is_empty() && lines.len() < rows && cells > 0 {
@@ -102,7 +104,7 @@ pub(super) fn wrap(text: &str, cells: usize, rows: usize) -> Vec<String> {
 }
 
 /// Keep the end, so a long path can retain its filename instead of its prefix.
-pub(super) fn clip_start(text: &str, cells: usize) -> Cow<'_, str> {
+pub fn clip_start(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
@@ -130,7 +132,7 @@ pub(super) fn clip_start(text: &str, cells: usize) -> Cow<'_, str> {
 /// Keep the greatest whole-grapheme suffix without spending a cell on an
 /// ellipsis. Workspace-relative pane titles use this when one parent character
 /// is the only duplicate-basename disambiguator available at narrow widths.
-pub(super) fn suffix(text: &str, cells: usize) -> Cow<'_, str> {
+pub fn suffix(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }
@@ -151,7 +153,7 @@ pub(super) fn suffix(text: &str, cells: usize) -> Cow<'_, str> {
 
 /// Keep a local path's basename and a short parent-prefix disambiguator.
 /// The parent yields first at narrow widths; no grapheme is split.
-pub(super) fn path_suffix(text: &str, cells: usize) -> Cow<'_, str> {
+pub fn path_suffix(text: &str, cells: usize) -> Cow<'_, str> {
     if cells == 0 {
         return Cow::Borrowed("");
     }

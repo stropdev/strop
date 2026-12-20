@@ -1,0 +1,16 @@
+# Two tab pages, the second current: a press on the first tab label switches
+# to it, a press on the pane's title row (split first) focuses that pane.
+#! file file "alpha\nbeta\n"
+#! open file
+#! expect "alpha"
+resize 120 30
+keys :tabnew<CR>
+frame
+input {"Mouse":{"kind":{"Press":"Left"},"column":2,"row":0,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":2,"row":0,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+frame
+keys :sp<CR>
+frame
+input {"Mouse":{"kind":{"Press":"Left"},"column":5,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":5,"row":1,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+frame

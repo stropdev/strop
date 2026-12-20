@@ -9,8 +9,8 @@ use ratatui::text::Span;
 use strop_git::log::{LogCommit, LogRow};
 use strop_paint::git::log::LogColumns;
 
-use super::super::clip;
 use super::super::style::Tokens;
+use strop_paint::clip;
 
 /// The widest the author column grows; longer names end in `…`.
 const AUTHOR_MAX: usize = 16;

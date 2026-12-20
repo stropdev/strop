@@ -2,8 +2,8 @@
 
 use ratatui::style::Style;
 
-use super::super::clip;
 use super::super::style::Tokens;
+use strop_paint::clip;
 
 /// Blame gutter width: `sha˟7 author˟9 age˟3` + separators — the
 /// engine-owned constant preparation's left inset clamps against.

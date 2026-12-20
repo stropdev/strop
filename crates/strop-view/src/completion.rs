@@ -52,9 +52,9 @@ fn footer_width() -> usize {
         .enumerate()
         .map(|(index, hint)| {
             (if index == 0 { 1usize } else { 2 })
-                .saturating_add(super::clip::width(hint.key))
+                .saturating_add(strop_paint::clip::width(hint.key))
                 .saturating_add(3)
-                .saturating_add(super::clip::width(hint.desc))
+                .saturating_add(strop_paint::clip::width(hint.desc))
         })
         .fold(5usize, usize::saturating_add)
 }
@@ -144,7 +144,7 @@ pub(super) fn render(
                         Style::default().fg(t.source(provider.source)),
                     ),
                     Span::styled(
-                        super::clip::clip_end(
+                        strop_paint::clip::clip_end(
                             &provider.explanation,
                             usize::from(inner.width.saturating_sub(6)),
                         ),
@@ -173,9 +173,10 @@ pub(super) fn render(
             selected.map_or(start.saturating_add(1), |index| index.saturating_add(1)),
             menu.len
         );
-        let cells =
-            u16::try_from(super::clip::width(&indicator).min(usize::from(width.saturating_sub(2))))
-                .unwrap_or(u16::MAX);
+        let cells = u16::try_from(
+            strop_paint::clip::width(&indicator).min(usize::from(width.saturating_sub(2))),
+        )
+        .unwrap_or(u16::MAX);
         frame.render_widget(
             Paragraph::new(indicator).style(Style::default().fg(t.muted).bg(t.surface)),
             Rect::new(
@@ -210,7 +211,7 @@ fn render_row(
     let available = usize::from(area.width).saturating_sub(kind_width.saturating_add(SOURCE_W + 4));
     let label_width = if wide { available.min(27) } else { available };
     let detail_width = available.saturating_sub(label_width.saturating_add(1));
-    let label = super::clip::clip_end(&row.label, label_width);
+    let label = strop_paint::clip::clip_end(&row.label, label_width);
     let matched = prefix_end(&label, &menu.prefix);
     let mut spans = Vec::with_capacity(9);
     spans.push(row_marker(selected, t).style(base.fg(t.accent)));
@@ -226,15 +227,17 @@ fn render_row(
         base.fg(t.accent).add_modifier(Modifier::BOLD),
     ));
     spans.push(Span::styled(label[matched..].to_owned(), base));
-    let label_cells = super::clip::width(&label);
+    let label_cells = strop_paint::clip::width(&label);
     spans.push(Span::styled(
         " ".repeat(label_width.saturating_sub(label_cells)),
         base,
     ));
     if detail_width > 0 {
-        let detail =
-            super::clip::clip_end(row.unsupported.unwrap_or(row.detail.as_str()), detail_width);
-        let padding = detail_width.saturating_sub(super::clip::width(&detail));
+        let detail = strop_paint::clip::clip_end(
+            row.unsupported.unwrap_or(row.detail.as_str()),
+            detail_width,
+        );
+        let padding = detail_width.saturating_sub(strop_paint::clip::width(&detail));
         spans.push(Span::styled(" ", base));
         spans.push(Span::styled(detail.into_owned(), base.fg(t.secondary)));
         spans.push(Span::styled(" ".repeat(padding), base));
