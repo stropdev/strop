@@ -9,12 +9,19 @@
 
 #[cfg(test)]
 mod chrome_tests;
+#[cfg(test)]
+mod click_tests;
 mod hit;
+mod picker;
+#[cfg(test)]
+mod picker_tests;
 #[cfg(test)]
 mod tests;
 
-use strop_core::frontend_input::{MouseButton, MouseEvent, MouseKind, Wheel};
+use strop_core::frontend_input::{Key, MouseButton, MouseEvent, MouseKind, Wheel};
 use strop_grammar as grammar;
+
+use strop_paint::geometry::Gutter;
 
 use super::registers::PasteDestination;
 use super::{Editor, Mode};
@@ -49,9 +56,11 @@ pub(crate) fn handle(editor: &mut Editor, event: MouseEvent) {
 pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     // a prompt, a picker or a menu owns the screen: nothing behind it is
     // clicked
+    if editor.picker_open() {
+        return picker::apply(editor, event);
+    }
     // (a card that owns input does the same)
     if editor.cmdline.is_open()
-        || editor.picker_open()
         || editor.completion_menu().is_some()
         || editor.hover_card().is_some()
         || editor.recovery_offer().is_some()
@@ -67,7 +76,15 @@ pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     match event.kind {
         MouseKind::Wheel(wheel) => scroll(editor, wheel, column, row),
         MouseKind::Press(MouseButton::Left) => {
-            if !chrome_press(editor, column, row) {
+            if chrome_press(editor, column, row) {
+                return;
+            }
+            let modifiers = event.modifiers;
+            if modifiers.alt {
+                alt_press(editor, column, row, clicks);
+            } else if modifiers.control {
+                ctrl_press(editor, column, row, clicks);
+            } else {
                 left_press(editor, column, row, clicks);
             }
         }
@@ -148,16 +165,18 @@ fn chrome_press(editor: &mut Editor, column: u16, row: u16) -> bool {
 
 /// Left press: the cursor to the glyph; a double click selects the word
 /// (`iw`), a triple click the line (`V`).
-fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
+fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) -> bool {
     let Some(hit) = point(editor, column, row) else {
-        return;
+        return false;
     };
     editor.set_head(hit.byte);
     editor.clamp_cursor();
     if editor.mode == Mode::Insert {
-        return;
+        return true;
     }
     match clicks {
+        // in a list a double click is Enter on the row
+        2 if list_buffer(editor) => editor.feed(Key::Enter),
         2 => {
             editor.enter_visual_mode(Mode::Visual);
             editor.select_visual_object(&grammar::Command {
@@ -174,6 +193,68 @@ fn left_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
         }
         3 => editor.enter_visual_mode(Mode::VisualLine),
         _ => {}
+    }
+    true
+}
+
+/// Whether the focused buffer is a list of rows: a folder, the git status,
+/// a log, a help page.
+fn list_buffer(editor: &Editor) -> bool {
+    editor.gutter(editor.current()).0 == Gutter::List || editor.directory().is_some()
+}
+
+/// Alt-left: plant a cursor at the pointer, or take away the extra cursor
+/// that is there. On another pane it is a plain click; in Visual it does
+/// nothing.
+fn alt_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
+    if hit::pane_at(editor, column, row) != Some(editor.active_pane) {
+        left_press(editor, column, row, clicks);
+        return;
+    }
+    if visual(editor) {
+        return;
+    }
+    let Some(top) = editor
+        .view
+        .prepared
+        .panes
+        .get(editor.active_pane)
+        .map(|pane| pane.view_top)
+    else {
+        return;
+    };
+    let Some(hit) = hit::hit_in(
+        editor,
+        editor.active_pane,
+        column,
+        row,
+        top,
+        editor.mode == Mode::Insert,
+    ) else {
+        return;
+    };
+    editor.walker.clear();
+    let there = editor
+        .sels()
+        .extra_heads()
+        .iter()
+        .copied()
+        .find(|extra| extra.range().0 <= hit.byte && hit.byte <= extra.range().1);
+    match there {
+        Some(extra) => {
+            editor.sels_mut().remove_extra(extra);
+        }
+        None if hit.byte != editor.head() => editor.sels_mut().plant_extra(hit.byte),
+        None => {}
+    }
+    editor.view_mut().desired_column = None;
+}
+
+/// Ctrl-left: place the cursor, then go to the definition (`gd`).
+fn ctrl_press(editor: &mut Editor, column: u16, row: u16, clicks: u8) {
+    let placed = left_press(editor, column, row, clicks.min(1));
+    if placed && editor.mode == Mode::Normal {
+        editor.lsp_goto_definition();
     }
 }
 

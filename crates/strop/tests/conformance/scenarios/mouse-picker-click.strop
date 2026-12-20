@@ -1,0 +1,16 @@
+# `:theme` opens the theme picker: a press on a row selects it, a double
+# click (two presses on one cell) on another row is Enter and closes it.
+#! file file "text\n"
+#! open file
+#! expect "text"
+resize 120 30
+keys :theme<CR>
+frame
+input {"Mouse":{"kind":{"Press":"Left"},"column":14,"row":9,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":14,"row":9,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+frame
+input {"Mouse":{"kind":{"Press":"Left"},"column":14,"row":10,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":14,"row":10,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":1}}
+input {"Mouse":{"kind":{"Press":"Left"},"column":14,"row":10,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":2}}
+input {"Mouse":{"kind":{"Release":"Left"},"column":14,"row":10,"modifiers":{"shift":false,"control":false,"alt":false,"super_key":false,"hyper":false,"meta":false},"clicks":2}}
+frame
