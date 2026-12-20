@@ -73,6 +73,32 @@ fn press_repeat_release_and_modifier_only() {
     );
 }
 #[test]
+fn deactivation_releases_each_held_key_once_and_late_key_ups_send_nothing() {
+    let mut keys = Keys::default();
+    let a = down("a", Default::default(), false, false);
+    assert_eq!(keys.down(&a), None);
+    let Some(Input::Key(a_press)) = keys.commit("a") else {
+        panic!("a commits as a key press")
+    };
+    let right = down("right", Default::default(), false, false);
+    let Some(Input::Key(right_press)) = keys.down(&right) else {
+        panic!("right is a key press")
+    };
+    let released: Vec<_> = keys.deactivate().collect();
+    assert_eq!(released.len(), 2);
+    for press in [a_press, right_press] {
+        let release = Input::Key(KeyEvent {
+            kind: KeyKind::Release,
+            ..press
+        });
+        assert_eq!(released.iter().filter(|r| **r == release).count(), 1);
+    }
+    // Windows delivers the key-ups after the window lost focus.
+    assert_eq!(keys.up(&a.keystroke), None);
+    assert_eq!(keys.up(&right.keystroke), None);
+    assert_eq!(keys.deactivate().count(), 0);
+}
+#[test]
 fn composed_and_multiple_commits_are_text_not_physical_keys() {
     let mut keys = Keys::default();
     let dead = down("^", Default::default(), true, false);

@@ -148,8 +148,13 @@ impl EditorWindow {
         })
         .detach();
         cx.observe_window_activation(w, |v, w, cx| {
-            v.keys = Keys::default();
-            v.send(Client::Focus(w.is_window_active()), cx);
+            let active = w.is_window_active();
+            if !active {
+                for release in v.keys.deactivate() {
+                    v.send(Client::Input(release), cx);
+                }
+            }
+            v.send(Client::Focus(active), cx);
         })
         .detach();
         self.send(Client::Focus(w.is_window_active()), cx);

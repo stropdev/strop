@@ -18,6 +18,24 @@ ok() { echo "ok: $1"; }
 
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 required"; exit 0; }
 
+# The standalone Windows workspace cannot inherit workspace.package.version, so
+# its manifest and the lock lines of its path crates are bumped by hand.
+python3 - "$ROOT" <<'VERSIONS'
+import pathlib, sys, tomllib
+root = pathlib.Path(sys.argv[1])
+def manifest(path):
+    with (root / path).open('rb') as f:
+        return tomllib.load(f)
+workspace = manifest('Cargo.toml')['workspace']['package']['version']
+gui = manifest('crates/strop-gui/Cargo.toml')['package']['version']
+if gui != workspace:
+    sys.exit(f'FAIL: strop-gui version {gui} differs from workspace version {workspace}')
+for package in manifest('crates/strop-gui/Cargo.lock')['package']:
+    if 'source' not in package and package['version'] != workspace:
+        sys.exit(f"FAIL: crates/strop-gui/Cargo.lock has {package['name']} {package['version']}, workspace version is {workspace}")
+VERSIONS
+ok "GUI manifest and lock versions match workspace"
+
 SCRIPT="$ROOT/.github/scripts/release-catalog.py"
 VERSION="9.9.9"
 TARGETS="x86_64-unknown-linux-musl"
