@@ -210,7 +210,21 @@ fn shows(live: &Live, name: &str, shown: impl Fn(&Editor) -> bool) -> io::Result
     if shown(live.drive.editor()) {
         Ok(())
     } else {
-        Err(io::Error::other(format!("the {name} view did not open")))
+        // What the editor holds when the view is missing, so a recurrence says whether the
+        // surface never opened, was still loading or failed (#989).
+        let editor = live.drive.editor();
+        let surface = match editor.surface() {
+            Some(Surface::CommitLog { rows, .. }) => format!("a log of {} rows", rows.len()),
+            Some(_) => "another surface".to_owned(),
+            None => "no surface".to_owned(),
+        };
+        let text: String = editor.buf().text().to_string().chars().take(80).collect();
+        Err(io::Error::other(format!(
+            "the {name} view did not open: {surface}, log loading: {}, pending: {}, text {text:?}, message {:?}",
+            editor.log_loading(),
+            live.drive.session.pending(),
+            editor.message(),
+        )))
     }
 }
 

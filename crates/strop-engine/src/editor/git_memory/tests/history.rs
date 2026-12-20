@@ -237,3 +237,23 @@ fn the_real_log_fills_the_surface() {
     assert!(text.contains("add b") && text.contains("first"), "{text}");
     assert_eq!(rows(&e, e.current()), text.lines().count());
 }
+
+/// #989: the session stays pending until the log's rows are in, not only
+/// until the first page is. A history longer than one page is read to
+/// its last row before `async_pending` may go quiet.
+#[test]
+fn the_session_is_pending_until_every_row_of_a_multi_page_log_is_in() {
+    let (dir, mut e) = fixture();
+    let extra = 120;
+    for n in 0..extra {
+        let status = std::process::Command::new("git")
+            .current_dir(dir.path())
+            .args(["commit", "-q", "--allow-empty", "-m", &format!("more {n}")])
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    e.open_log(false);
+    crate::editor::test_support::git::settle(&mut e, |e| !e.async_pending());
+    assert_eq!(rows(&e, e.current()), extra + 2, "pending went quiet early");
+}
