@@ -18,6 +18,32 @@ use windows_sys::Win32::{
     Foundation::HMODULE, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*,
 };
 
+/// GPUI has already multiplied WM_MOUSE(H)WHEEL / WHEEL_DELTA by the user's scroll
+/// lines/chars setting. Undo that factor (page mode included) to get wheel notches. The
+/// setting is read per event so a change applies without restarting strop.
+pub fn wheel_notches(p: gpui::Point<f32>) -> io::Result<[f64; 2]> {
+    fn axis(delta: f32, setting: SYSTEM_PARAMETERS_INFO_ACTION) -> io::Result<f64> {
+        if delta == 0.0 {
+            return Ok(0.0);
+        }
+        let mut amount = 0u32;
+        // SAFETY: both wheel-scroll queries write one UINT through `pvParam`, and
+        // `amount` is a live u32 for the whole call.
+        if unsafe { SystemParametersInfoW(setting, 0, (&raw mut amount).cast(), 0) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(if amount == 0 {
+            0.0
+        } else {
+            f64::from(delta) / f64::from(amount)
+        })
+    }
+    Ok([
+        axis(p.x, SPI_GETWHEELSCROLLCHARS)?,
+        axis(p.y, SPI_GETWHEELSCROLLLINES)?,
+    ])
+}
+
 pub fn settings_file() -> Result<PathBuf, String> {
     env::var_os("APPDATA")
         .map(|p| PathBuf::from(p).join("strop/gui.toml"))

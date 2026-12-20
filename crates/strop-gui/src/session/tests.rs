@@ -34,7 +34,10 @@ fn mismatch_names_versions_and_sends_bye() {
     let mut bytes = output.as_slice();
     assert_eq!(
         codec::receive(&mut bytes).unwrap(),
-        Some(Client::Hello(Hello::local(&[Capability::Title])))
+        Some(Client::Hello(Hello::local(&[
+            Capability::Title,
+            Capability::MouseCapture
+        ])))
     );
     assert!(matches!(
         codec::receive(&mut bytes).unwrap(),
@@ -62,7 +65,10 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
         .unwrap();
         assert_eq!(
             codec::receive(&mut from_client).unwrap(),
-            Some(Client::Hello(Hello::local(&[Capability::Title])))
+            Some(Client::Hello(Hello::local(&[
+                Capability::Title,
+                Capability::MouseCapture
+            ])))
         );
         codec::send(
             &mut to_client,

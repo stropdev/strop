@@ -125,9 +125,9 @@ fn drive(
 #[cfg(test)]
 mod tests;
 fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
-    // The window sets its title from the title fact; the theme and mouse capture wait for
-    // the window to use them (#443, #398).
-    let local = Hello::local(&[Capability::Title]);
+    // The window sets its title from the title fact and sends mouse input while the
+    // mouse_capture fact is true; the theme waits for the window to use it (#443).
+    let local = Hello::local(&[Capability::Title, Capability::MouseCapture]);
     codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
         Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
