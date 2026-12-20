@@ -1,27 +1,7 @@
-use crate::palette::Palette;
+use crate::{fallback, palette::Palette};
 use strop_bridge::{Client, CursorStyle, Facts, Focus, Frame, Run};
 
-#[derive(Clone, Copy)]
-pub struct Geometry {
-    pub scale: f32,
-    pub width: u32,
-    pub height: u32,
-}
-impl Geometry {
-    pub fn new(advance: f32, line: f32, scale: f32) -> Self {
-        Self {
-            scale,
-            width: (advance * scale).round().max(1.) as u32,
-            height: (line * scale).round().max(1.) as u32,
-        }
-    }
-    pub fn cells(self, width: f32, height: f32) -> (u16, u16) {
-        let cols = ((width * self.scale).round() as u32 / self.width).clamp(1, u16::MAX.into());
-        let rows = ((height * self.scale).round() as u32 / self.height)
-            .clamp(1, (131072 / cols).min(u16::MAX.into()));
-        (cols as u16, rows as u16)
-    }
-}
+pub use crate::metrics::Geometry;
 #[derive(Default)]
 pub struct Grid {
     seq: u64,
@@ -51,8 +31,8 @@ impl Grid {
     pub fn cells_at(&self, x: u16, y: u16) -> u32 {
         match self.run_at(x, y) {
             Some(Run(count, glyph, ..)) => {
-                let width = unicode_width::UnicodeWidthStr::width(glyph.as_str());
-                if *count == 1 && width >= 2 { 2 } else { 1 }
+                let next_skip = self.run_at(x + 1, y).is_some_and(|r| r.6);
+                fallback::cells(glyph, *count, next_skip)
             }
             None => 1,
         }
@@ -99,21 +79,6 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn fit_only_whole_device_cells_after_every_scale_change() {
-        for (scale, w, h) in [(1., 9, 19), (1.25, 11, 24), (1.5, 14, 29), (2., 18, 38)] {
-            let g = Geometry::new(9., 19., scale);
-            assert_eq!((g.width, g.height), (w, h));
-            assert_eq!(
-                g.cells(
-                    (w * 80 + w - 1) as f32 / scale,
-                    (h * 25 + h - 1) as f32 / scale
-                ),
-                (80, 25)
-            );
-        }
-    }
-
     #[test]
     fn a_cursor_on_a_wide_glyph_covers_both_cells() {
         let cell = |count, glyph: &str| Run(count, glyph.into(), 0, 0, 0, 0, false);

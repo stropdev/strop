@@ -1,8 +1,10 @@
 #![windows_subsystem = "windows"]
 mod clipboard;
 mod crash;
+mod fallback;
 mod grid;
 mod keys;
+mod metrics;
 mod mouse;
 mod operand;
 mod paint;
@@ -207,6 +209,9 @@ impl EditorWindow {
             v.send(Client::Focus(active), cx);
         })
         .detach();
+        // A scale change (a drag to another monitor, Windows display scaling) arrives as a
+        // bounds change: render again so the cell is recomputed and a new cell count is sent.
+        cx.observe_window_bounds(w, |_, _, cx| cx.notify()).detach();
         self.send(Client::Focus(w.is_window_active()), cx);
         let view = cx.weak_entity();
         w.on_window_should_close(cx, move |_, cx| {
@@ -276,15 +281,9 @@ impl Render for EditorWindow {
                 Ok(g) => {
                     let b = w.viewport_size();
                     let dims = g.cells(b.width.into(), b.height.into());
-                    if self.sent_size != Some(dims) {
+                    if let Some((cols, rows)) = metrics::resize_to_send(self.sent_size, dims) {
                         self.sent_size = Some(dims);
-                        self.send(
-                            Client::Resize {
-                                cols: dims.0,
-                                rows: dims.1,
-                            },
-                            cx,
-                        );
+                        self.send(Client::Resize { cols, rows }, cx);
                     }
                     root = root.child(self.surface(g, cx));
                 }
