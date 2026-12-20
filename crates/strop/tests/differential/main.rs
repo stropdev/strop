@@ -503,10 +503,10 @@ fn differential_vs_nvim() {
             "the corpus shrank to {} cases",
             runs.len()
         );
-        assert!(
-            divergences::KNOWN.len() <= divergences::MAXIMUM_KNOWN,
-            "{} known divergences: fix one before listing another",
-            divergences::KNOWN.len()
+        assert_eq!(
+            divergences::KNOWN.len(),
+            divergences::MAXIMUM_KNOWN,
+            "known divergences must match the cap: fix one before listing another"
         );
     }
 
