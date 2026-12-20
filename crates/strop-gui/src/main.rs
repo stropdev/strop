@@ -3,6 +3,7 @@ mod clipboard;
 mod crash;
 mod fallback;
 mod grid;
+mod ime;
 mod keys;
 mod metrics;
 mod mouse;
@@ -10,6 +11,7 @@ mod operand;
 mod paint;
 mod palette;
 mod platform;
+mod preedit;
 mod session;
 mod settings;
 mod shutdown;
@@ -19,6 +21,7 @@ mod timings;
 use clipboard::rules::{Lane, Request, lane};
 use gpui::{prelude::*, *};
 use grid::{Geometry, Grid};
+use ime::Ime;
 use keys::Keys;
 use session::Update;
 use settings::Settings;
@@ -34,6 +37,7 @@ struct EditorWindow {
     icons: Rc<RefCell<platform::Icons>>,
     grid: Rc<RefCell<Grid>>,
     keys: Keys,
+    ime: Ime,
     pointer: mouse::Pointer,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
@@ -83,6 +87,7 @@ impl EditorWindow {
             // Not consumed: GPUI passes it to DefWindowProc (Alt+F4, Alt+Space).
             return;
         }
+        self.ime.key_down();
         if clipboard::is_paste_shortcut(e) {
             self.ask(Request::Paste, cx);
             cx.stop_propagation();
@@ -119,6 +124,13 @@ impl EditorWindow {
                 let applied = self.grid.borrow_mut().apply(frame);
                 match applied {
                     Ok(ack) => {
+                        {
+                            let grid = self.grid.borrow();
+                            if let Some(focus) = grid.focus {
+                                self.ime
+                                    .frame(focus, grid.cursor.map(|c| c.0), grid.text_input);
+                            }
+                        }
                         self.send(ack, cx);
                         if let Some(title) = &self.grid.borrow().facts.title {
                             let dirty = if title.dirty { " ●" } else { "" };
@@ -233,13 +245,19 @@ impl EditorWindow {
         let focus = self.focus.clone();
         let blink = self.blink;
         let timings = self.timings.clone();
+        let preedit = self.ime.preedit_text().map(str::to_owned);
         canvas(
             |_, _, _| {},
             move |bounds, _, w, cx| {
                 w.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let grid = grid.borrow();
                 mouse::listen(view.clone(), g, bounds, grid.size, w);
-                if let Err(e) = paint::draw(&grid, g, bounds, &settings, blink, w, cx) {
+                let drawn = paint::draw(&grid, g, bounds, &settings, blink, w, cx).and_then(|()| {
+                    preedit.as_deref().map_or(Ok(()), |p| {
+                        preedit::draw(p, &grid, g, bounds, &settings, w, cx)
+                    })
+                });
+                if let Err(e) = drawn {
                     let view = view.clone();
                     cx.defer(move |cx| {
                         view.update(cx, |v, cx| {
@@ -413,6 +431,7 @@ fn main() {
                         grid: Rc::default(),
                         focus,
                         keys: Keys::default(),
+                        ime: Ime::default(),
                         pointer: mouse::Pointer::default(),
                         tx: (!invalid).then_some(tx),
                         clipboard,

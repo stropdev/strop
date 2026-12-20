@@ -1,6 +1,6 @@
-//! Commit-only input handler. There is no shadow editable document in the
-//! client. Composition ranges/context belong to the later IME issue.
-use super::EditorWindow;
+//! The window's input handler. There is no shadow editable document in the
+//! client: a commit is one `Input::Text`, and the preedit lives in `ime`.
+use super::{EditorWindow, ime::Commit, paint};
 use gpui::*;
 use std::ops::Range;
 impl EntityInputHandler for EditorWindow {
@@ -27,10 +27,14 @@ impl EntityInputHandler for EditorWindow {
             reversed: false,
         })
     }
+    fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        self.ime.enabled()
+    }
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        None
+        self.ime.marked_range()
     }
     fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {}
+    /// A commit, or (empty text) a cancel. Windows never passes a range.
     fn replace_text_in_range(
         &mut self,
         _: Option<Range<usize>>,
@@ -38,27 +42,43 @@ impl EntityInputHandler for EditorWindow {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(input) = self.keys.commit(text) {
+        let input = match self.ime.commit(text) {
+            Commit::Text(text) => Some(strop_bridge::input::Input::Text(text)),
+            Commit::Plain(text) => self.keys.commit(&text),
+            Commit::Nothing => None,
+        };
+        if let Some(input) = input {
             self.send(strop_bridge::Client::Input(input), cx);
         }
+        // The preedit is gone, committed or cancelled.
+        cx.notify();
     }
     fn replace_and_mark_text_in_range(
         &mut self,
         _: Option<Range<usize>>,
-        _: &str,
+        text: &str,
         _: Option<Range<usize>>,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) {
+        self.ime.preedit(text);
+        cx.notify();
     }
+    /// The IME places its candidate window at this rectangle: the cursor cell.
     fn bounds_for_range(
         &mut self,
         _: Range<usize>,
         b: Bounds<Pixels>,
-        _: &mut Window,
+        w: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        Some(b)
+        let ((x, y), _) = self.grid.borrow().cursor?;
+        let g = paint::geometry(&self.settings, w).ok()?;
+        let cell = |n: u16, step: u32| px((u32::from(n) * step) as f32 / g.scale);
+        Some(Bounds::new(
+            b.origin + point(cell(x, g.width), cell(y, g.height)),
+            size(cell(1, g.width), cell(1, g.height)),
+        ))
     }
     fn character_index_for_point(
         &mut self,
