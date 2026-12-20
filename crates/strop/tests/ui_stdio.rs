@@ -157,6 +157,48 @@ fn contains(rows: &[Vec<Run>], needle: &str) -> bool {
             .contains(needle)
     })
 }
+/// The window's drag over whole wide glyphs selects the same cells as the TUI golden
+/// (`render::golden_mouse_tests`); the engine owns the selection, the window sends cells.
+#[test]
+fn mouse_drag_selects_the_same_whole_wide_glyphs_as_the_tui() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("wide");
+    fs::write(&path, "let 名前 = \"山田太郎\";\nlet age = 42;\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["wide"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.send(Client::Resize { cols: 48, rows: 8 });
+    peer.until(|rows| rows.len() == 8 && contains(rows, "let 名"));
+    let (row, runs) = peer
+        .rows
+        .iter()
+        .enumerate()
+        .find(|(_, runs)| runs.iter().any(|r| r.1 == "名"))
+        .unwrap();
+    let start: u16 = runs.iter().take_while(|r| r.1 != "名").map(|r| r.0).sum();
+    // The trailing cells of 前 and 田.
+    let left = MouseButton::Left;
+    for (kind, offset) in [
+        (MouseKind::Press(left), 3),
+        (MouseKind::Drag(left), 10),
+        (MouseKind::Release(left), 10),
+    ] {
+        peer.send(Client::Input(Input::Mouse(MouseEvent {
+            kind,
+            column: start + offset,
+            row: row as u16,
+            modifiers: Modifiers::default(),
+            clicks: 1,
+        })));
+    }
+    peer.chars("d:w");
+    peer.key(KeyCode::Enter);
+    peer.until(|rows| contains(rows, "written"));
+    peer.close();
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        "let 名太郎\";\nlet age = 42;\n"
+    );
+}
 #[test]
 fn incompatible_hello_precedes_the_file_read_and_all_editor_actions() {
     let temp = tempfile::tempdir().unwrap();
@@ -353,6 +395,17 @@ fn clipboard_reply_pastes_and_the_recorded_session_replays() {
     peer.chars("iZ");
     peer.until(|rows| contains(rows, "Zoriginal"));
     peer.key(KeyCode::Escape);
+    peer.chars("\"+yy");
+    loop {
+        match peer.recv() {
+            Server::SetClipboard { text } => {
+                assert_eq!(text, "Zoriginal\n");
+                break;
+            }
+            Server::Frame(frame) => peer.apply(frame),
+            other => panic!("expected clipboard write, got {other:?}"),
+        }
+    }
     peer.chars("\"+p");
     loop {
         match peer.recv() {
@@ -426,5 +479,51 @@ fn bridge_log_session_with_unacknowledged_paints_and_a_resize() {
         full_after_resize || mutant,
         "the frame after a resize carries every row"
     );
+    peer.close();
+}
+
+/// #442: an event that changes nothing the client can see (a key release, a modifier-only key)
+/// costs no frame and no acknowledgement; the next real key still produces one.
+#[test]
+fn events_that_change_nothing_visible_send_no_frame() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "text\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.until(|_| true);
+    peer.chars("iQZ");
+    // Settled includes the completion popup, which the session shows a moment after typing.
+    peer.until(|rows| contains(rows, "QZtext") && contains(rows, "ctrl-y  accept"));
+    assert!(
+        peer.messages
+            .recv_timeout(Duration::from_millis(200))
+            .is_err(),
+        "a frame arrived with nothing left to show"
+    );
+    let release = Input::Key(KeyEvent {
+        code: KeyCode::Char('Z'),
+        kind: KeyKind::Release,
+        modifiers: Default::default(),
+        state: Default::default(),
+    });
+    let shift = |kind| {
+        Input::Key(KeyEvent {
+            code: KeyCode::Modifier(ModifierKey::LeftShift),
+            kind,
+            modifiers: Default::default(),
+            state: Default::default(),
+        })
+    };
+    for input in [release, shift(KeyKind::Press), shift(KeyKind::Release)] {
+        peer.send(Client::Input(input));
+    }
+    assert!(
+        peer.messages
+            .recv_timeout(Duration::from_millis(200))
+            .is_err(),
+        "a release or a modifier-only key sent a frame"
+    );
+    peer.chars("W");
+    peer.until(|rows| contains(rows, "QZWtext"));
     peer.close();
 }

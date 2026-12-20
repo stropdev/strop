@@ -5,9 +5,9 @@ use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_core::Buffer;
 
-use super::clip::width;
-use super::tabline::{fit, runs, Tab};
 use crate::editor::Editor;
+use strop_paint::clip::width;
+use strop_paint::tabline::{fit, runs, Tab};
 
 fn tab(number: usize, name: &str, more: usize, unsaved: bool) -> Tab {
     Tab::new(number.to_string(), name.to_owned(), more, unsaved)
@@ -17,7 +17,7 @@ fn tab(number: usize, name: &str, more: usize, unsaved: bool) -> Tab {
 fn row(tabs: &[Tab], current: usize, columns: usize) -> String {
     let text: String = runs(tabs, current, columns)
         .into_iter()
-        .map(|(text, _, _)| text)
+        .map(|run| run.text)
         .collect();
     let pad = columns.saturating_sub(width(&text));
     format!("{text}{}", " ".repeat(pad))
@@ -115,7 +115,7 @@ fn the_current_label_always_shows_and_the_row_fits() {
     let whole = |tabs: &[Tab]| -> usize {
         runs(tabs, 0, usize::MAX)
             .iter()
-            .map(|(text, _, _)| width(text))
+            .map(|run| width(&run.text))
             .sum()
     };
     let cases: Vec<(Vec<Tab>, Vec<usize>)> = vec![
@@ -134,14 +134,14 @@ fn the_current_label_always_shows_and_the_row_fits() {
                 let runs = runs(&tabs, current, columns);
                 let here: String = runs
                     .iter()
-                    .filter(|(_, _, here)| *here)
-                    .map(|(text, _, _)| text.as_str())
+                    .filter(|run| run.here)
+                    .map(|run| run.text.as_str())
                     .collect();
                 assert!(
                     here.starts_with(&format!(" {} ", current + 1)),
                     "{count} tabs, current {current}, {columns} columns: {here:?}"
                 );
-                let total: usize = runs.iter().map(|(text, _, _)| width(text)).sum();
+                let total: usize = runs.iter().map(|run| width(&run.text)).sum();
                 let fit = fit(&tabs, current, columns);
                 assert!(
                     total <= columns || (fit.first, fit.end) == (current, current + 1),
@@ -239,4 +239,92 @@ fn the_row_paints_from_a_value_without_an_editor() {
         .unwrap();
     let text = crate::grid_text(terminal.backend().buffer(), 1);
     assert_eq!(text.trim_end(), " 1 a.rs  2 b.rs ●");
+}
+
+/// The hit map of a row, one character per cell: the tab page's number for a
+/// label, `.` for an arrow or the band past the labels.
+fn hit_map(tabs: &[Tab], current: usize, columns: usize) -> String {
+    let line = strop_paint::TabLine {
+        tabs: tabs
+            .iter()
+            .map(|tab| strop_paint::TabEntry {
+                number: tab.number.parse().unwrap(),
+                name: tab.name.clone(),
+                more: tab.more,
+                unsaved: tab.unsaved,
+            })
+            .collect(),
+        current,
+    };
+    (0..columns)
+        .map(|column| {
+            strop_paint::tabline::tab_at(&line, columns, column).map_or('.', |tab| {
+                char::from_digit(u32::try_from(tab + 1).unwrap(), 10).unwrap()
+            })
+        })
+        .collect()
+}
+
+/// Where a click lands on the row where names are cut (70 and 56
+/// columns), dropped (40), and tab pages scroll out (30 and 20): one
+/// character per cell, the tab page"s number on a label, `.` on an arrow or
+/// the band. Each map sits under the row the painter draws.
+#[test]
+fn the_hit_regions_follow_the_cut_names() {
+    for (current, columns, row, hits) in [
+        (
+            2,
+            70,
+            " 1 layou… +2  2 statu… ●  3 golde… +1  4 1:fish  5 Cargo…  6 bread…   ",
+            "11111111111112222222222223333333333333444444444455555555556666666666..",
+        ),
+        (
+            2,
+            56,
+            " 1 +2  2 ●  3 golden_modeline_tests.rs +1  4  5  6      ",
+            "111111222223333333333333333333333333333333444555666.....",
+        ),
+        (
+            2,
+            40,
+            " 1 +2  2 ●  3 golden_model… +1  4  5  6 ",
+            "1111112222233333333333333333333444555666",
+        ),
+        (
+            2,
+            30,
+            "‹ 2 ●  3 golde… +1  4  5  6   ",
+            ".222223333333333333444555666..",
+        ),
+        (2, 20, "‹ 3 golde… +1  4 ›  ", ".3333333333333444..."),
+        (
+            0,
+            70,
+            " 1 layou… +2  2 statu… ●  3 golde… +1  4 1:fish  5 Cargo…  6 bread…   ",
+            "11111111111112222222222223333333333333444444444455555555556666666666..",
+        ),
+        (
+            0,
+            56,
+            " 1 layout.rs +2  2 ●  3 +1  4  5  6                     ",
+            "111111111111111122222333333444555666....................",
+        ),
+        (
+            0,
+            40,
+            " 1 layout.rs +2  2 ●  3 +1  4  5  6     ",
+            "111111111111111122222333333444555666....",
+        ),
+        (
+            0,
+            30,
+            " 1 layou… +2  2 ●  3 +1  4 ›  ",
+            "111111111111122222333333444...",
+        ),
+        (0, 20, " 1 layou… +2  2 ● › ", "111111111111122222.."),
+    ] {
+        let tabs = six();
+        assert_eq!(self::row(&tabs, current, columns), row, "{columns} columns");
+        assert_eq!(hit_map(&tabs, current, columns), hits, "{columns} columns");
+    }
 }

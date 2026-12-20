@@ -17,8 +17,8 @@ use ratatui::Frame;
 use strop_paint::{EchoKind, EchoView};
 
 use super::card::{hint_spans, Hint};
-use super::clip::{width, wrap};
 use super::style::Tokens;
+use strop_paint::clip::{width, wrap};
 
 struct Echo {
     glyph: &'static str,

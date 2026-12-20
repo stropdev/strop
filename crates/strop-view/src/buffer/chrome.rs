@@ -63,11 +63,11 @@ pub(super) fn render_title_rule(
     let closes = fixed + label.width() + 3 <= w;
     let budget = w.saturating_sub(fixed + if closes { 3 } else { 0 });
     let label = if is_terminal {
-        crate::file_name::Label::local(crate::clip::clip_end(&label.path, budget))
+        crate::file_name::Label::local(strop_paint::clip::clip_end(&label.path, budget))
     } else if retain_authority {
         label.clipped(budget)
     } else {
-        crate::file_name::Label::local(crate::clip::path_suffix(&label.path, budget))
+        crate::file_name::Label::local(strop_paint::clip::path_suffix(&label.path, budget))
     };
     let (dir, leaf) = if is_terminal {
         ("", label.path.as_ref())
@@ -135,7 +135,7 @@ pub(super) fn render_title_rule(
 
 /// A static flag's cells.
 fn cells(text: &str) -> usize {
-    crate::clip::width(text)
+    strop_paint::clip::width(text)
 }
 
 /// The divider glyph at one cell (plans/0104 §6 rule 3): whether a title

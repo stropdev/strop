@@ -60,7 +60,7 @@ impl Frames {
             .as_ref()
             .filter(|base| !self.full && base.size == grid.size);
         debug_assert_eq!(grid.rows.len(), usize::from(grid.size.1));
-        let rows = grid
+        let rows: Vec<_> = grid
             .rows
             .iter()
             .enumerate()
@@ -71,6 +71,20 @@ impl Frames {
         // frame is full; a side that agreed no capability sends none.
         let facts = (!grid.facts.is_empty() && base.is_none_or(|base| base.facts != grid.facts))
             .then(|| grid.facts.clone());
+        // Nothing the client can see differs from what it has acknowledged: send nothing. A full
+        // frame has no base, so it is never skipped. `flight` is empty here, so the acknowledged
+        // grid is exactly what the client shows.
+        if let Some(base) = base {
+            if rows.is_empty()
+                && facts.is_none()
+                && base.cursor == grid.cursor
+                && base.cursor_style == grid.cursor_style
+                && base.focus == grid.focus
+                && base.text_input == grid.text_input
+            {
+                return Ok(None);
+            }
+        }
         let frame = Frame {
             seq,
             size: grid.size,

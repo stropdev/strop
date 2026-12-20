@@ -489,3 +489,74 @@ fn source_rows_are_total_and_cell_bounded_at_degenerate_widths() {
         assert!(header.width() <= width as usize);
     }
 }
+
+/// The painter draws the lines `strop_paint::results` lays out, which a click
+/// on the list reads: a file header over its first hit, then each hit, a
+/// second line each while With shows.
+#[test]
+fn the_painted_search_lines_are_the_ones_a_click_reads() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    use strop_paint::results::{lines, Part};
+    let items = vec![
+        grep_item("src/one.rs", 11, 0, 3, "foo one"),
+        grep_item("src/one.rs", 12, 0, 3, "foo two"),
+        grep_item("src/two.rs", 13, 0, 3, "foo three"),
+    ];
+    for replace in [false, true] {
+        let mut picker = strop_picker::Picker::search(items.clone(), false, replace);
+        let ranking = strop_picker::rank::rank(&picker.filter_request(), || false)
+            .unwrap()
+            .unwrap();
+        assert!(picker.install_ranking(ranking));
+        for scroll_top in [0, 1, 2] {
+            picker.scroll_top = scroll_top;
+            let height = 9;
+            let replacer = replace.then(|| strop_picker::Replacer::new(None, "bar"));
+            let mut terminal = Terminal::new(TestBackend::new(60, height)).unwrap();
+            terminal
+                .draw(|frame| {
+                    render_results(
+                        frame,
+                        &t(),
+                        Rect::new(0, 0, 60, height),
+                        &picker,
+                        replacer.as_ref(),
+                        Path::new("/"),
+                        &|_| 4,
+                    );
+                })
+                .unwrap();
+            let buffer = terminal.backend().buffer().clone();
+            let text = |y: u16| -> String {
+                (0..60)
+                    .map(|x| buffer[(x, y)].symbol().to_owned())
+                    .collect()
+            };
+            let plan = lines(&picker, replace, usize::from(height));
+            assert_eq!(
+                plan.len(),
+                (3 - scroll_top) * (1 + usize::from(replace)) + if scroll_top < 2 { 2 } else { 1 },
+                "replace {replace}, top {scroll_top}"
+            );
+            for (y, line) in plan.iter().enumerate() {
+                let drawn = text(u16::try_from(y).unwrap());
+                let number = 11 + line.row;
+                match line.part {
+                    Part::Header => assert!(
+                        drawn.contains(".rs") && !drawn.contains(&format!(" {number}  ")),
+                        "header at {y}: {drawn:?}"
+                    ),
+                    Part::Row(0) => assert!(
+                        drawn.contains(&format!(" {number}  ")),
+                        "hit at {y}: {drawn:?}"
+                    ),
+                    Part::Row(_) => assert!(drawn.contains("+ "), "delta at {y}: {drawn:?}"),
+                }
+            }
+            // nothing is drawn below the plan
+            assert!((plan.len()..usize::from(height))
+                .all(|y| text(u16::try_from(y).unwrap()).trim().is_empty()));
+        }
+    }
+}

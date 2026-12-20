@@ -29,7 +29,7 @@ fn label_spans(label: &str, budget: usize, style: Style) -> (Vec<Span<'static>>,
         return (spans, 0);
     }
     let text = format!("{label} ");
-    let label = super::clip::clip_end(&text, budget);
+    let label = strop_paint::clip::clip_end(&text, budget);
     let mut prefix = 0;
     for (glyph, grapheme) in RopeGraphemes::new(label.as_ref().into(), 4) {
         let Some(visible) = clip(glyph, DisplayColumn::new(0), budget) else {

@@ -11,11 +11,11 @@ use strop_git::memory::{ChangedFile, FileStatus};
 use strop_paint::geometry::LIST_GUTTER;
 use strop_paint::git::files::{FilesRow, PreparedFiles};
 
-use super::super::clip;
 use super::super::style::Tokens;
 use crate::block::gutter::{self, Sign};
 use crate::block::{self, heading, Painted};
 use crate::file_name::{self, Role};
+use strop_paint::clip;
 
 /// The least width of a list block with facts (0100 §3.9).
 const BLOCK_FLOOR: usize = 48;

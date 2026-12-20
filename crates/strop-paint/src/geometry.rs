@@ -432,6 +432,33 @@ pub fn preview_window(
             .min(preview_source_lines(rope))
 }
 
+/// The visible source window of a picker preview the user scrolled `shift`
+/// lines (negative up) from where [`preview_window`] puts it; it stays on
+/// the source.
+pub fn preview_window_shifted(
+    rope: &ropey::Rope,
+    focus: Option<usize>,
+    visible: usize,
+    shift: isize,
+) -> std::ops::Range<usize> {
+    let lines = preview_source_lines(rope);
+    let first = preview_window(rope, focus, visible)
+        .start
+        .saturating_add_signed(shift)
+        .min(lines.saturating_sub(1));
+    first..first.saturating_add(visible).min(lines)
+}
+
+/// Rows the theme picker's detail card takes from the list's bottom, when
+/// the list is tall and wide enough to give them up.
+pub const THEME_DETAIL_ROWS: u16 = 3;
+
+/// Whether a theme picker's results area of `width` by `height` cells gives
+/// rows to the detail card.
+pub fn has_theme_detail(width: u16, height: u16) -> bool {
+    height >= 6 && width >= 32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +466,19 @@ mod tests {
 
     fn area(width: u16, height: u16) -> CellRect {
         CellRect::new(0, 0, width, height)
+    }
+
+    #[test]
+    fn a_scrolled_preview_window_moves_by_the_shift_and_stays_on_the_source() {
+        let rope = ropey::Rope::from_str(&"line\n".repeat(30));
+        let home = preview_window(&rope, Some(10), 8);
+        assert_eq!(preview_window_shifted(&rope, Some(10), 8, 0), home);
+        let down = preview_window_shifted(&rope, Some(10), 8, 3);
+        assert_eq!((down.start, down.end), (home.start + 3, home.end + 3));
+        let up = preview_window_shifted(&rope, Some(10), 8, -100);
+        assert_eq!(up.start, 0);
+        let past = preview_window_shifted(&rope, Some(10), 8, 100);
+        assert_eq!((past.start, past.end), (29, 30));
     }
 
     #[test]

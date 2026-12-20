@@ -1,15 +1,20 @@
 #![windows_subsystem = "windows"]
+mod clipboard;
 mod crash;
 mod grid;
 mod keys;
+mod mouse;
 mod operand;
 mod paint;
+mod palette;
 mod platform;
 mod session;
 mod settings;
 mod shutdown;
+mod startup;
 mod text;
 mod timings;
+use clipboard::rules::{Lane, Request, lane};
 use gpui::{prelude::*, *};
 use grid::{Geometry, Grid};
 use keys::Keys;
@@ -27,27 +32,58 @@ struct EditorWindow {
     icons: Rc<RefCell<platform::Icons>>,
     grid: Rc<RefCell<Grid>>,
     keys: Keys,
+    pointer: mouse::Pointer,
     focus: FocusHandle,
     tx: Option<mpsc::Sender<Client>>,
+    clipboard: clipboard::Clipboard,
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
     drop_until: Option<Instant>,
+    /// The message the user dismissed; the strip stays hidden while it is unchanged.
+    dismissed: Option<String>,
+    started: Instant,
     fatal: Option<String>,
     blink: bool,
     closing: bool,
     timings: Option<Rc<timings::Timings>>,
 }
 impl EditorWindow {
+    fn message(&self) -> Option<String> {
+        self.fatal
+            .clone()
+            .or(self
+                .drop_until
+                .map(|_| "Dropping files is not supported yet".into()))
+            .or(self.notice.clone())
+    }
     fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
-        if let Some(tx) = &self.tx
-            && tx.send(msg).is_err()
-        {
+        let Some(tx) = &self.tx else { return };
+        let failed = match lane(&msg) {
+            Lane::Direct => tx.send(msg).is_err(),
+            Lane::Ordered => self.clipboard.send(Request::Forward(msg)).is_err(),
+        };
+        if failed {
             self.tx = None;
+            cx.notify();
+        }
+    }
+    fn ask(&mut self, req: Request, cx: &mut Context<Self>) {
+        if self.clipboard.send(req).is_err() {
+            self.notice = Some("clipboard worker stopped".into());
             cx.notify();
         }
     }
     fn down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.fatal.is_some() || self.closing {
+            return;
+        }
+        if keys::reserved(&e.keystroke) {
+            // Not consumed: GPUI passes it to DefWindowProc (Alt+F4, Alt+Space).
+            return;
+        }
+        if clipboard::is_paste_shortcut(e) {
+            self.ask(Request::Paste, cx);
+            cx.stop_propagation();
             return;
         }
         let at = Instant::now();
@@ -70,44 +106,49 @@ impl EditorWindow {
         }
     }
     fn receive(&mut self, msg: Update, w: &mut Window, cx: &mut Context<Self>) {
-        let frame = matches!(&msg, Update::Frame(_));
-        let result = session::apply(&mut self.grid.borrow_mut(), msg);
-        match result {
-            Ok(Some(reply)) => {
-                self.send(reply, cx);
-                if frame {
-                    if let Some(title) = &self.grid.borrow().facts.title {
-                        let dirty = if title.dirty { " ●" } else { "" };
-                        w.set_window_title(&format!("{}{dirty} — strop", title.name));
+        match msg {
+            Update::SetClipboard(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Update::ClipboardRead(id) => self.ask(Request::Read(id), cx),
+            Update::Notice(notice) => {
+                self.notice = Some(notice);
+                cx.notify();
+            }
+            Update::Frame(frame) => {
+                let applied = self.grid.borrow_mut().apply(frame);
+                match applied {
+                    Ok(ack) => {
+                        self.send(ack, cx);
+                        if let Some(title) = &self.grid.borrow().facts.title {
+                            let dirty = if title.dirty { " ●" } else { "" };
+                            w.set_window_title(&format!("{}{dirty} — strop", title.name));
+                        }
+                        self.blink = true;
+                        cx.notify()
                     }
-                    self.blink = true;
-                    cx.notify()
+                    // A frame that fails its checks ends the session with the client's last
+                    // message, a `Bye(Failed)` (bridge spec).
+                    Err(e) => {
+                        let bye = strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, e.clone());
+                        self.fail(e, Client::Bye(bye), cx)
+                    }
                 }
             }
-            Ok(None) => {
+            Update::Quit => {
                 self.tx = None;
                 if self.fatal.is_none() {
                     w.remove_window()
                 }
             }
-            Err(e) => {
-                // A frame that fails its checks ends the session with the client's last
-                // message, a `Bye(Failed)`; any other failure just closes (bridge spec).
-                let last = if frame {
-                    Client::Bye(strop_bridge::Bye::new(
-                        strop_bridge::ByeKind::Failed,
-                        e.clone(),
-                    ))
-                } else {
-                    Client::Close
-                };
-                self.fatal = Some(e);
-                if let Some(tx) = self.tx.take() {
-                    shutdown::delivered(tx.send(last));
-                }
-                cx.notify();
-            }
+            // Any other failure just closes.
+            Update::Error(e) => self.fail(e, Client::Close, cx),
         }
+    }
+    fn fail(&mut self, error: String, last: Client, cx: &mut Context<Self>) {
+        self.fatal = Some(error);
+        if let Some(tx) = self.tx.take() {
+            shutdown::delivered(tx.send(last));
+        }
+        cx.notify();
     }
     fn connect(
         &mut self,
@@ -137,6 +178,10 @@ impl EditorWindow {
                             v.drop_until = None;
                             cx.notify();
                         }
+                        // The placeholder changes wording after 3 s; nothing else ticks before the first frame.
+                        if v.fatal.is_none() && v.grid.borrow().size.0 == 0 {
+                            cx.notify();
+                        }
                         if v.grid.borrow().cursor.is_some_and(|(_, s)| s.blinking) {
                             v.blink = !v.blink;
                             cx.notify()
@@ -155,6 +200,9 @@ impl EditorWindow {
                 for release in v.keys.deactivate() {
                     v.send(Client::Input(release), cx);
                 }
+            }
+            if !active {
+                v.cancel_pointer(cx);
             }
             v.send(Client::Focus(active), cx);
         })
@@ -185,6 +233,7 @@ impl EditorWindow {
             move |bounds, _, w, cx| {
                 w.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let grid = grid.borrow();
+                mouse::listen(view.clone(), g, bounds, grid.size, w);
                 if let Err(e) = paint::draw(&grid, g, bounds, &settings, blink, w, cx) {
                     let view = view.clone();
                     cx.defer(move |cx| {
@@ -206,18 +255,20 @@ impl Render for EditorWindow {
         if let Err(e) = self.icons.borrow_mut().install(w) {
             self.notice = Some(format!("window icon: {e}"));
         }
+        let palette = self.grid.borrow().palette();
         let mut root = div()
             .id("editor")
             .relative()
             .size_full()
-            .bg(rgb(0x15171c))
-            .text_color(rgb(0xe6e1d6))
+            .bg(rgb(palette.base))
+            .text_color(rgb(palette.text))
             .overflow_hidden()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::down))
             .on_key_up(cx.listener(Self::up))
             .on_drop(cx.listener(|v, _: &ExternalPaths, _, cx| {
                 v.drop_until = Some(Instant::now() + Duration::from_secs(3));
+                v.dismissed = None;
                 cx.notify();
             }));
         if self.fatal.is_none() {
@@ -240,12 +291,27 @@ impl Render for EditorWindow {
                 Err(e) => self.fatal = Some(e),
             }
         }
-        let message = self
-            .fatal
-            .as_deref()
-            .or(self.drop_until.map(|_| "drag-and-drop arrives in #409"))
-            .or(self.notice.as_deref());
-        if let Some(message) = message {
+        if self.fatal.is_none() && self.grid.borrow().size.0 == 0 {
+            let text = if self.started.elapsed() < Duration::from_secs(3) {
+                "Starting strop in WSL…"
+            } else {
+                "Still waiting for WSL…"
+            };
+            root = root.child(
+                div()
+                    .absolute()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(rgb(palette.muted()))
+                    .child(text),
+            );
+        }
+        if let Some(message) = self
+            .message()
+            .filter(|m| self.dismissed.as_ref() != Some(m))
+        {
             root = root.child(
                 div()
                     .absolute()
@@ -253,8 +319,31 @@ impl Render for EditorWindow {
                     .left_0()
                     .right_0()
                     .p_2()
-                    .bg(rgb(0x292b31))
-                    .child(message.to_owned()),
+                    .gap_2()
+                    .flex()
+                    .bg(rgb(palette.strip()))
+                    .child(div().flex_1().child(message))
+                    .child(
+                        div()
+                            .id("copy-message")
+                            .cursor_pointer()
+                            .child("Copy")
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                if let Some(m) = v.message() {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(m));
+                                }
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("dismiss-message")
+                            .cursor_pointer()
+                            .child("Dismiss")
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.dismissed = v.message();
+                                cx.notify();
+                            })),
+                    ),
             )
         }
         root
@@ -284,6 +373,7 @@ fn main() {
         });
     let (tx, rx) = mpsc::channel();
     let (events, updates) = async_channel::bounded(4);
+    let clipboard = clipboard::Clipboard::new(tx.clone(), events.clone());
     let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
     let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
     let icons = icon_owner.clone();
@@ -324,11 +414,15 @@ fn main() {
                         grid: Rc::default(),
                         focus,
                         keys: Keys::default(),
+                        pointer: mouse::Pointer::default(),
                         tx: (!invalid).then_some(tx),
+                        clipboard,
                         blink: true,
                         sent_size: None,
                         notice,
                         drop_until: None,
+                        dismissed: None,
+                        started: Instant::now(),
                         fatal: invalid.then(|| "expected zero or one file operand (not -)".into()),
                         closing: false,
                         timings,

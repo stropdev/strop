@@ -6,9 +6,9 @@ use ratatui::text::Line;
 
 use super::{emphasis, finish, plain, split_match_cols};
 use crate::card::row_marker;
-use crate::clip;
 use crate::file_name::{self, Role};
 use crate::style::Tokens;
+use strop_paint::clip;
 
 /// Rows measured for the folder column: the bound the engine already uses
 /// to size the list pane (`PICKER_MEASURE_ITEMS`), so the cost per frame

@@ -33,9 +33,9 @@ use ratatui::Frame;
 use strop_paint::StatusLine;
 
 use super::card::{hint_spans, Hint};
-use super::clip::{clip_end, clip_start, width};
 use super::file_name;
 use super::style::Tokens;
+use strop_paint::clip::{clip_end, clip_start, width};
 
 pub(super) mod chip;
 mod layout;

@@ -105,7 +105,7 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 | terminal, `--ui-stdio`, headless | `shutdown` | `shutdown` |
 | session server (#405) | **detach**: keep the session, wait for the next client | `shutdown`; the client is told `Bye(Quit)` |
 
-While detached, the loop keeps running turns, so completions, language servers and terminals carry on; `frame` is not called. A client that attaches gets a full frame at its size, and the editor sees a `Resize` and a `Focus(true)`. One client at a time: a new one replaces the old, which is told `Bye(Detached)`. **today:** `Turn::step` asks the editor to quit when input closes (`editor/frontend.rs:86-89`), so the two cases can't be told apart.
+While detached, the loop keeps running turns, so completions, language servers and terminals carry on; `frame` is not called. A client that attaches gets a full frame at its size, and the editor sees a `Resize` and a `Focus(true)`. One client at a time: a new one replaces the old, which is told `Bye(Detached)` (the protocol is [bridge.md](bridge.md), *Detach and reattach*). **today:** `Turn::step` asks the editor to quit when input closes (`editor/frontend.rs:86-89`), so the two cases can't be told apart.
 
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 
@@ -126,7 +126,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `SESS-9` | `shutdown` lets accepted writes finish, also after a transport failure | `test`: `editor/events/tests.rs::shutdown_settles_owned_work_without_waiting_for_service_liveness`; the pipe closed during a save, planned #479 |
 | `SESS-10` | Painting changes nothing: `strop-view` takes `&View` and has no `&mut Editor`, no thread-local and no tape | `type`: the signature of `paint`, planned #502; `gate`: `strop-view` on the clean list of #521 |
 | `SESS-11` | A notice from a presentation is one of a closed list; it can't put its own text on the message line | `type`: `Notice`, planned #498 |
-| `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: planned #515 (detach is added to the model before it is built); `test`: planned #405 |
+| `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: `models/Detach.tla` (`DETACH-10` to `DETACH-13` in [bridge.md](bridge.md)); `test`: planned #405 (part b) |
 
 ## Errors
 

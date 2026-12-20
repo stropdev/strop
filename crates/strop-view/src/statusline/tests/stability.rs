@@ -4,9 +4,9 @@
 use strop_git::GitContext;
 
 use super::{editor, grid, row};
-use crate::clip::width;
 use crate::editor::Editor;
 use crate::tokens;
+use strop_paint::clip::width;
 
 fn cells(row: &str) -> Vec<char> {
     row.chars().collect()

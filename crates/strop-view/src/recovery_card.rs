@@ -12,9 +12,9 @@ use ratatui::Frame;
 use strop_paint::RecoveryOffer;
 
 use super::card::{card_width, keycap, Card, Hint};
-use super::clip::{clip_start, width};
 use super::file_name;
 use super::style::Tokens;
+use strop_paint::clip::{clip_start, width};
 
 const CHOICES: [(&str, &str); 4] = [
     ("r", "recover the draft into this buffer"),
@@ -85,7 +85,7 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
     let mut lines = vec![
         Line::from(file_name::spans(&path, file_name::Role::Heading, t).to_vec()),
         Line::from(Span::styled(
-            super::clip::clip_end(summary, cells).into_owned(),
+            strop_paint::clip::clip_end(summary, cells).into_owned(),
             Style::default().fg(t.secondary),
         )),
     ];
@@ -93,7 +93,7 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
         lines.push(Line::from(vec![
             Span::styled("▲ ", Style::default().fg(t.warning)),
             Span::styled(
-                super::clip::clip_end(changed, cells.saturating_sub(2)).into_owned(),
+                strop_paint::clip::clip_end(changed, cells.saturating_sub(2)).into_owned(),
                 Style::default().fg(t.warning),
             ),
         ]));

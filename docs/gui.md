@@ -28,6 +28,15 @@ only for now: the mouse, the Windows clipboard for `"+` and `"*`, IME
 composition and Narrator are not in it yet, and dropping a file only says
 so.
 
+## Keys Windows keeps
+
+Alt+F4 and Alt+Space belong to Windows, not to strop: the window does not
+send them to the editor. Alt+F4 closes the window the same way the close
+button does (strop is asked to quit, so an unsaved buffer prompts as usual),
+and Alt+Space opens the window menu. Every other Alt chord, such as
+Alt+letter, still goes to strop. The list lives in one table in
+`crates/strop-gui/src/keys.rs`.
+
 ## When the window crashes
 
 A panic in the window (it would otherwise just vanish) is written to
@@ -37,6 +46,17 @@ crashes. The next start says where the log is, once, in the strip at the
 bottom of the window. Nothing is sent anywhere; attach the file to a bug
 report if you want to share it. Setting `STROP_GUI_TEST_PANIC` to any value
 makes the window panic at startup, to check all of this.
+
+## When the editor does not start
+
+Before it launches the editor the window runs one short probe in WSL, and
+turns each failure into a sentence with the raw WSL text after it under
+"Details": strop not found (it names what it tried and the `install.sh`
+command), a `cwd` that does not exist in the distribution, a `user` WSL does
+not know, and a strop older than 0.81 (which has no `--ui-stdio`; run
+`strop update` or `install.sh` inside WSL). Until the first frame arrives the
+window says "Starting strop in WSL…", and "Still waiting for WSL…" after 3
+seconds. The message strip at the bottom has **Copy** and **Dismiss**.
 
 ## Settings: `%APPDATA%\strop\gui.toml`
 
@@ -48,7 +68,7 @@ empty value or a `font_size` outside 6 to 96 is an error the window shows.
 | `distro` | the default WSL distribution | the distribution to start (`wsl.exe -d`) |
 | `user` | the distribution's default user | the user to run as (`wsl.exe -u`) |
 | `cwd` | `~` | the directory strop starts in inside WSL |
-| `strop` | `strop` | the command that starts the editor in WSL; set a full path if it is not on the `PATH` |
+| `strop` | `strop` | the command that starts the editor in WSL. `wsl.exe --exec` reads no profile, so `~/.local/bin` is not on its `PATH`: while this is the default `strop`, the window also tries `~/.local/bin/strop` (where `install.sh` puts it). Set a full path for any other place |
 | `font` | `Consolas` | the font, which should be monospaced |
 | `font_size` | `15` | the size in points |
 

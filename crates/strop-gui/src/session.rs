@@ -1,17 +1,20 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
-use crate::{grid::Grid, platform, settings::Settings};
+use crate::{platform, settings::Settings, startup};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
     sync::mpsc,
     thread,
 };
-use strop_bridge::{ByeKind, Capability, Client, ClipboardError, Frame, Hello, Server, codec};
+use strop_bridge::{ByeKind, Capability, Client, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
     ClipboardRead(u64),
+    SetClipboard(String),
+    /// A message for the window's strip, from a worker that has no window.
+    Notice(String),
     Quit,
     Error(String),
 }
@@ -64,11 +67,11 @@ fn run(
         .map_err(|_panic| "WSL stderr reader stopped")?
         .map_err(|e| e.to_string())?;
     if result.is_err() || !status.success() {
-        return Err(format!(
-            "{} (WSL {status}; editor {:?}). {}",
-            result.err().unwrap_or_else(|| "child exited early".into()),
-            settings.strop,
-            tail
+        return Err(startup::explain_exit(
+            &result.err().unwrap_or_else(|| "child exited early".into()),
+            &status.to_string(),
+            &settings.strop,
+            &tail,
         ));
     }
     Ok(())
@@ -103,7 +106,9 @@ fn drive(
                 Some(Server::ClipboardRead { id }) => {
                     crate::shutdown::delivered(events.send_blocking(Update::ClipboardRead(id)));
                 }
-                Some(Server::SetClipboard { .. }) => {} // Native clipboard is #399. Never log its content.
+                Some(Server::SetClipboard { text }) => {
+                    crate::shutdown::delivered(events.send_blocking(Update::SetClipboard(text)));
+                }
                 // The kind decides, never the detail (BRIDGE-11).
                 Some(Server::Bye(bye)) => {
                     return match bye.kind {
@@ -120,9 +125,13 @@ fn drive(
 #[cfg(test)]
 mod tests;
 fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
-    // The window sets its title from the title fact; the theme and mouse capture wait for
-    // the window to use them (#443, #398).
-    let local = Hello::local(&[Capability::Title]);
+    // The window sets its title from the title fact, paints from the theme fact and sends
+    // mouse input while the mouse_capture fact is true.
+    let local = Hello::local(&[
+        Capability::Title,
+        Capability::Theme,
+        Capability::MouseCapture,
+    ]);
     codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
         Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
@@ -134,17 +143,6 @@ fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
             }
         },
         Some(Server::Bye(bye)) => Err(bye.detail),
-        _ => Err("expected strop Hello; check the strop path in gui.toml".into()),
-    }
-}
-pub fn apply(grid: &mut Grid, update: Update) -> Result<Option<Client>, String> {
-    match update {
-        Update::Frame(frame) => grid.apply(frame).map(Some),
-        Update::ClipboardRead(id) => Ok(Some(Client::ClipboardReply {
-            id,
-            result: Err(ClipboardError::Unavailable),
-        })),
-        Update::Error(e) => Err(e),
-        Update::Quit => Ok(None),
+        _ => Err("expected strop Hello".into()),
     }
 }

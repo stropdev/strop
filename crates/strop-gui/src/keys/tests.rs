@@ -112,3 +112,34 @@ fn composed_and_multiple_commits_are_text_not_physical_keys() {
     assert_eq!(keys.commit("two"), Some(Input::Text("two".into())));
     assert_eq!(keys.up(&e.keystroke), None);
 }
+#[test]
+fn window_chords_are_reserved_and_not_bridge_input() {
+    let alt = gpui::Modifiers {
+        alt: true,
+        ..Default::default()
+    };
+    for key in ["f4", "space"] {
+        for prefer in [false, true] {
+            let mut keys = Keys::default();
+            let event = down(key, alt, prefer, false);
+            assert!(reserved(&event.keystroke), "{key}");
+            assert_eq!(keys.down(&event), None, "{key}");
+            assert_eq!(keys.commit(" "), Some(Input::Text(" ".into())), "{key}");
+            assert_eq!(keys.up(&event.keystroke), None, "{key}");
+        }
+    }
+    let other = |key, mods| reserved(&down(key, mods, false, false).keystroke);
+    assert!(!other("f4", Default::default()));
+    assert!(!other("a", alt));
+    assert!(!other("f5", alt));
+    assert!(!other(
+        "f4",
+        gpui::Modifiers {
+            alt: true,
+            control: true,
+            ..Default::default()
+        }
+    ));
+    let mut keys = Keys::default();
+    assert!(keys.down(&down("a", alt, false, false)).is_some());
+}

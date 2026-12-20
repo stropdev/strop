@@ -78,5 +78,46 @@ class EmptyShard(unittest.TestCase):
         self.assertFalse(any("--list" in c for c in stub.calls))
 
 
+def timeout_outcome(function, mutation):
+    return {"scenario": {"Mutant": {"package": "c", "file": "src/a.rs", "function": {"function_name": function},
+                                    "name": f"src/a.rs:1:1: {mutation}"}},
+            "summary": "Timeout", "phase_results": []}
+
+
+class SettleTimeouts(unittest.TestCase):
+    """Unlisted timeouts are retried one at a time (#987): N parallel mutants
+    that fill memory under the test cap took the hosted runner down."""
+
+    def settle(self, listed, retry_outcomes):
+        args = argparse.Namespace(jobs=4, shard=None, in_diff=None, dir=HERE, timeout=None)
+        first = [timeout_outcome("f", "replace += with *= in f"), timeout_outcome("g", "replace += with *= in g")]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(mutants, "run_crate", return_value=(retry_outcomes, 1.0)) as run_crate:
+            out = mutants.settle_timeouts("c", [], args, tmp, first, listed)
+        return out, run_crate, first
+
+    def test_unlisted_timeouts_are_retried_serially_and_named(self):
+        with mock.patch("sys.stdout") as stdout:
+            (outcomes, _), run_crate, first = self.settle({}, [])
+        self.assertEqual(run_crate.call_args.kwargs["jobs"], 1)
+        self.assertEqual(len(run_crate.call_args.kwargs["only"]), 2)
+        printed = "".join(c.args[0] for c in stdout.write.call_args_list)
+        self.assertIn("src/a.rs:1:1: replace += with *= in f", printed)
+        self.assertIn("src/a.rs:1:1: replace += with *= in g", printed)
+        self.assertEqual(outcomes, first)
+
+    def test_listed_timeouts_are_not_retried(self):
+        listed = {("c", "src/a.rs", fn, f"replace += with *= in {fn}"): {"kind": "timeout"} for fn in "fg"}
+        (outcomes, seconds), run_crate, _ = self.settle(listed, [])
+        run_crate.assert_not_called()
+        self.assertEqual(seconds, 0)
+
+    def test_an_unlisted_timeout_that_stays_one_fails_the_crate_naming_it(self):
+        _, problems = mutants.judge("c", "strict", [timeout_outcome("f", "replace += with *= in f")], 1.0, {}, False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("timeout mutant unlisted", problems[0])
+        self.assertIn("replace += with *= in f", problems[0])
+
+
 if __name__ == "__main__":
     unittest.main()
