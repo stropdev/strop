@@ -183,7 +183,9 @@ impl CancelToken {
         let inner = token.clone();
         let handle = CancelHandle {
             cancel: Some(Box::new(move |_reason| {
-                let _ = inner.cancel_resource();
+                // a standalone handle has no outcome to carry the failure of
+                // the hook; the owner that registered it sees the same result
+                drop(inner.cancel_resource());
             })),
         };
         (token, handle)

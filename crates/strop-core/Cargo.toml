@@ -14,6 +14,7 @@ test-support = []
 [dependencies]
 strop-kernel = { path = "../strop-kernel" }
 strop-trace = { path = "../strop-trace" }
+strop-rope-edit = { path = "../strop-rope-edit" }
 ropey.workspace = true
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"

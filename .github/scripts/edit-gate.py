@@ -28,6 +28,14 @@ ALLOWED = {
     "crates/strop-picker/src/line_edit.rs",
 }
 CORE = "crates/strop-core/"
+# `strop-rope-edit` holds the only calls of `Rope::insert` and `Rope::remove`
+# (the tauten ban reaches every core-tier crate, not this edge crate). Its two
+# callers: the rewrite of a document's rope and the replay onto a scratch rope.
+ROPE_EDIT = re.compile(r"\bstrop_rope_edit\b")
+ROPE_EDIT_CALLERS = {
+    "crates/strop-core/src/buffer/mutation.rs",
+    "crates/strop-core/src/history/validate.rs",
+}
 
 
 def is_test(path: Path) -> bool:
@@ -44,6 +52,14 @@ def main() -> int:
     found = []
     for path in sorted((root / "crates").glob("**/*.rs")):
         rel = str(path.relative_to(root))
+        if (
+            "target" not in path.parts
+            and not rel.startswith("crates/strop-rope-edit/")
+            and rel not in ROPE_EDIT_CALLERS
+        ):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                if ROPE_EDIT.search(line):
+                    found.append(f"{rel}:{number}: {line.strip()}")
         if rel.startswith(CORE) or "target" in path.parts or is_test(path):
             continue
         if rel in ALLOWED:

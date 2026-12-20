@@ -1488,6 +1488,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "strop-kernel",
+ "strop-rope-edit",
  "strop-trace",
  "tempfile",
  "thiserror",
@@ -1779,6 +1780,13 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "strop-rope-edit"
+version = "0.82.0"
+dependencies = [
+ "ropey",
 ]
 
 [[package]]

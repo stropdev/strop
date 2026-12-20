@@ -341,10 +341,10 @@ impl Buffer {
         let start = self.rope.byte_to_char(start_byte);
         let end = self.rope.byte_to_char(end_byte);
         if start != end {
-            self.rope.remove(start..end);
+            strop_rope_edit::remove(&mut self.rope, start..end);
         }
         if !text.is_empty() {
-            self.rope.insert(start, text);
+            strop_rope_edit::insert(&mut self.rope, start, text);
         }
         self.publish_change(edit, origin, history);
         self.trace_edit(origin, start_byte, range.len(), text);

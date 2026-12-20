@@ -271,10 +271,7 @@ impl Buffer {
         offset: impl Into<id::ByteOffset>,
         tab: usize,
     ) -> id::DisplayColumn {
-        match self.column_from_layout(offset.into().get(), tab, false) {
-            Some(column) => column,
-            None => unreachable!("an unbounded layout projection always completes"),
-        }
+        self.column_from_layout(offset.into().get(), tab)
     }
 
     pub fn len_bytes(&self) -> usize {
