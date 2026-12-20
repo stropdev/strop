@@ -26,7 +26,7 @@ unicode-width = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 embed-resource = "3"
@@ -71,4 +71,4 @@ layer = "presentation"
 # Mutation testing (tauten-mutants.json): the logic modules that do not need
 # a window. Run on the Windows runner (`mutants.yml`, nightly).
 mutants = "ratchet"
-mutant-paths = ["src/session.rs", "src/grid.rs", "src/keys.rs"]
+mutant-paths = ["src/session.rs", "src/grid.rs", "src/keys.rs", "src/clipboard/rules.rs"]

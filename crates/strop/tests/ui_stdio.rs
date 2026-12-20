@@ -353,6 +353,17 @@ fn clipboard_reply_pastes_and_the_recorded_session_replays() {
     peer.chars("iZ");
     peer.until(|rows| contains(rows, "Zoriginal"));
     peer.key(KeyCode::Escape);
+    peer.chars("\"+yy");
+    loop {
+        match peer.recv() {
+            Server::SetClipboard { text } => {
+                assert_eq!(text, "Zoriginal\n");
+                break;
+            }
+            Server::Frame(frame) => peer.apply(frame),
+            other => panic!("expected clipboard write, got {other:?}"),
+        }
+    }
     peer.chars("\"+p");
     loop {
         match peer.recv() {
