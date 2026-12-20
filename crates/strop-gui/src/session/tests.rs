@@ -36,6 +36,7 @@ fn mismatch_names_versions_and_sends_bye() {
         codec::receive(&mut bytes).unwrap(),
         Some(Client::Hello(Hello::local(&[
             Capability::Title,
+            Capability::Theme,
             Capability::MouseCapture
         ])))
     );
@@ -67,6 +68,7 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
             codec::receive(&mut from_client).unwrap(),
             Some(Client::Hello(Hello::local(&[
                 Capability::Title,
+                Capability::Theme,
                 Capability::MouseCapture
             ])))
         );

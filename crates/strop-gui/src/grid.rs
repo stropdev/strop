@@ -1,3 +1,4 @@
+use crate::palette::Palette;
 use strop_bridge::{Client, CursorStyle, Facts, Focus, Frame, Run};
 
 #[derive(Clone, Copy)]
@@ -33,18 +34,28 @@ pub struct Grid {
     pub facts: Facts,
 }
 impl Grid {
+    /// The editor's colours, or the compiled-in fallback until it has sent a theme.
+    pub fn palette(&self) -> Palette {
+        Palette::from_theme(self.facts.theme.map(|t| (t.base, t.text, t.cursor)))
+    }
+    /// The run that covers (x, y).
+    pub fn run_at(&self, x: u16, y: u16) -> Option<&Run> {
+        let mut column = 0u32;
+        self.rows.get(usize::from(y))?.iter().find(|run| {
+            column += u32::from(run.0);
+            u32::from(x) < column
+        })
+    }
     /// The cells the glyph under (x, y) covers: 2 for a wide glyph, else 1 (#437), so a block
     /// or underline cursor is as wide as the glyph, as in a terminal.
     pub fn cells_at(&self, x: u16, y: u16) -> u32 {
-        let mut column = 0u32;
-        for Run(count, glyph, ..) in self.rows.get(usize::from(y)).into_iter().flatten() {
-            if u32::from(x) < column + u32::from(*count) {
+        match self.run_at(x, y) {
+            Some(Run(count, glyph, ..)) => {
                 let width = unicode_width::UnicodeWidthStr::width(glyph.as_str());
-                return if *count == 1 && width >= 2 { 2 } else { 1 };
+                if *count == 1 && width >= 2 { 2 } else { 1 }
             }
-            column += u32::from(*count);
+            None => 1,
         }
-        1
     }
     pub fn apply(&mut self, frame: Frame) -> Result<Client, String> {
         let (cols, rows) = frame.size;
@@ -118,5 +129,19 @@ mod tests {
         let widths: Vec<u32> = (0..6).map(|x| grid.cells_at(x, 0)).collect();
         assert_eq!(widths, [1, 2, 1, 1, 1, 1]);
         assert_eq!(grid.cells_at(0, 9), 1, "a row that is not there");
+    }
+
+    #[test]
+    fn the_palette_follows_the_theme_fact_and_falls_back_without_it() {
+        let mut grid = Grid::default();
+        assert_eq!(grid.palette(), Palette::FALLBACK);
+        grid.facts.theme = Some(strop_bridge::Theme {
+            base: 0xf8f8f3,
+            text: 0x20362d,
+            accent: 0x1a6650,
+            cursor: 0x20362d,
+        });
+        let palette = grid.palette();
+        assert_eq!((palette.base, palette.cursor), (0xf8f8f3, 0x20362d));
     }
 }
