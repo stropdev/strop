@@ -439,7 +439,8 @@ fn events_that_change_nothing_visible_send_no_frame() {
     peer.send(Client::Hello(Hello::local(&[])));
     peer.until(|_| true);
     peer.chars("iQZ");
-    peer.until(|rows| contains(rows, "QZtext"));
+    // Settled includes the completion popup, which the session shows a moment after typing.
+    peer.until(|rows| contains(rows, "QZtext") && contains(rows, "ctrl-y  accept"));
     assert!(
         peer.messages
             .recv_timeout(Duration::from_millis(200))
