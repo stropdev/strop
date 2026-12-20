@@ -84,7 +84,8 @@ pub struct Agreed { pub protocol: u32, pub capabilities: BTreeSet<Capability> }
 1. A frame is sent only when none is in flight. Its `seq` is the previous one plus 1.
 2. It carries the rows that differ from the acknowledged grid. It carries every row (a **full** frame) when there is no acknowledged grid, the size differs from it, or the session asked for a repaint.
 3. The client applies frame `k` only if it applied `k - 1` (or `k = 1`), checks it (rows ascending, each row's runs cover exactly `cols` cells, no empty run, a frame of another size has every row, at most 131,072 cells), and then sends `FrameAck { seq: k }`. A frame that fails a check ends the session.
-4. An acknowledgement of the frame in flight makes its grid the acknowledged one. Of an older frame: ignored. Of `0` or a frame never sent: the session ends.
+4. A frame is not sent when it would show the client nothing new: no row differs from the acknowledged grid, and its cursor, cursor style, focus tuple (pane, document, revision) and `text_input` equal the acknowledged frame's, and it carries no facts. A change of facts alone is still sent. A full frame is always sent. The skipped paint takes no sequence number (#442). The acknowledgement rule is unchanged, so `Bridge.tla` is too.
+5. An acknowledgement of the frame in flight makes its grid the acknowledged one. Of an older frame: ignored. Of `0` or a frame never sent: the session ends.
 
 The client paints the grid at the size the frame says, which after a resize can for a moment differ from the window's.
 
