@@ -5,8 +5,18 @@ your files, and paints its screen in a window of its own. There is no download
 yet ([#382](https://github.com/stropdev/strop/issues/382)): build it on
 Windows with `cargo build --release` in `crates/strop-gui`, install strop
 inside WSL with `install.sh`, and run `target\release\strop-gui.exe`. A file
-operand (`strop-gui.exe C:\src\main.rs`) is turned into a WSL path with
-`wslpath`.
+operand is turned into a WSL path with `wslpath` by this rule:
+
+- `strop-gui.exe C:\src\main.rs` (a drive or `\\server` prefix) is converted.
+- Any other operand that exists relative to the Windows directory the program
+  was started from (`.\notes.txt`, `..\src\main.rs`, `notes.txt`) is made
+  absolute there and converted. Windows wins when both places have the name.
+- Otherwise the operand goes to strop as it is and is resolved against the WSL
+  `cwd` of `gui.toml` (`strop-gui.exe Cargo.toml` with `cwd` set to a WSL
+  project).
+- An operand containing a backslash that exists in neither place is refused
+  with a message naming both directories, rather than opening a buffer with a
+  backslash in its name.
 
 The window talks to the editor over a protocol with a version number. When
 the editor in WSL is older or newer than the window, the window says so and
