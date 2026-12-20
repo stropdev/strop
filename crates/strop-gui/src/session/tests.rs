@@ -264,7 +264,9 @@ fn supervised(
         killed: killed.load(std::sync::atomic::Ordering::SeqCst),
     }
 }
-fn handshake_then(bye: Bye) -> impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static {
+fn handshake_then(
+    bye: Bye,
+) -> impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static {
     move |from_client, to_client| {
         codec::send(
             to_client,
@@ -302,10 +304,8 @@ fn a_failed_editor_that_keeps_running_is_killed_and_explained_with_its_stderr() 
     );
     let e = out.result.unwrap_err();
     assert!(
-        e.starts_with(&format!(
-            "no room (editor \"strop\", WSL {})",
-            exit(3)
-        )) && e.ends_with("Details: disk is full"),
+        e.starts_with(&format!("no room (editor \"strop\", WSL {})", exit(3)))
+            && e.ends_with("Details: disk is full"),
         "{e}"
     );
     assert!(out.killed);
