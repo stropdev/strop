@@ -95,97 +95,96 @@ pub(super) fn render_results(
         )));
         lines.push(quiet(t, " edit query · esc close"));
     }
-    let start_row = if search {
-        picker.scroll_top
-    } else {
-        // the window that ends on the selection: the list followed from its top
-        strop_kernel::viewport::follow(0, selected, height, picker.rows.len())
-    };
     let name_column = if picker.kind == strop_picker::Kind::Files {
         file_name_column(picker, area.width)
     } else {
         0
     };
-    let mut last_file: Option<&Path> = None;
-    for (vi, row) in picker.rows.iter().enumerate().skip(start_row) {
+    // the lines of the list come from `strop_paint::results`, which a click
+    // on the list reads too; a row that takes several lines draws them all
+    // at its first
+    for slot in strop_paint::results::lines(picker, replacer.is_some(), height) {
         if lines.len() >= height {
             break;
         }
-        let active = vi == selected;
+        let row = &picker.rows[slot.row];
+        let active = slot.row == selected;
         let Some(item) = picker.items.get(row.item) else {
             continue;
         };
         let match_cols = picker.match_columns(row);
-        if search {
-            let strop_picker::Payload::Grep { location, .. } = &item.payload else {
-                lines.push(generic_row(t, item, match_cols, area.width, active));
-                continue;
-            };
-            if last_file != Some(location.path.as_path()) {
-                last_file = Some(location.path.as_path());
-                lines.push(file_header(
-                    t,
-                    location,
-                    root,
-                    picker.file_match_count(row.item),
-                    area.width,
-                ));
-                if lines.len() >= height {
-                    break;
-                }
-            }
-            let tab = tab_for_path(location);
-            lines.extend(search_rows(
+        let grep = match &item.payload {
+            strop_picker::Payload::Grep { location, .. } if search => Some(location),
+            _ => None,
+        };
+        match (slot.part, grep) {
+            (strop_paint::results::Part::Header, Some(location)) => lines.push(file_header(
                 t,
-                item,
-                replacer,
-                picker.is_excluded(row.item),
+                location,
+                root,
+                picker.file_match_count(row.item),
                 area.width,
-                active,
-                tab,
-            ));
-            continue;
-        }
-        lines.push(match picker.kind {
-            strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
-                symbol_row(t, item, match_cols, area.width, active)
+            )),
+            (strop_paint::results::Part::Row(0), Some(location)) => {
+                let tab = tab_for_path(location);
+                lines.extend(search_rows(
+                    t,
+                    item,
+                    replacer,
+                    picker.is_excluded(row.item),
+                    area.width,
+                    active,
+                    tab,
+                ));
             }
-            strop_picker::Kind::Files => {
-                file_row(t, &item.text, match_cols, name_column, area.width, active)
-            }
-            strop_picker::Kind::Buffers => buffer_row(t, item, match_cols, area.width, active),
-            strop_picker::Kind::Diagnostics => diagnostic_row(t, item, root, area.width, active),
-            strop_picker::Kind::Locations => {
-                location::location_row(t, item, match_cols, root, area.width, active)
-            }
-            strop_picker::Kind::Theme => match &item.payload {
-                strop_picker::Payload::ThemeChoice(id) => {
-                    theme_row(t, *id, match_cols, area.width, active)
+            (strop_paint::results::Part::Row(0), None) => lines.push(match picker.kind {
+                strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
+                    symbol_row(t, item, match_cols, area.width, active)
                 }
-                strop_picker::Payload::File(_)
-                | strop_picker::Payload::Buffer(_)
-                | strop_picker::Payload::Grep { .. }
-                | strop_picker::Payload::Symbol { .. }
-                | strop_picker::Payload::Remote { .. }
-                | strop_picker::Payload::WorkspaceRoot(_)
-                | strop_picker::Payload::RemoteDirectory(_)
-                | strop_picker::Payload::RemoteConnect
-                | strop_picker::Payload::Action(_)
-                | strop_picker::Payload::Jump { .. }
-                | strop_picker::Payload::IndentChoice(_)
-                | strop_picker::Payload::ProjectStatus(_)
-                | strop_picker::Payload::Branch(_) => {
+                strop_picker::Kind::Files => {
+                    file_row(t, &item.text, match_cols, name_column, area.width, active)
+                }
+                strop_picker::Kind::Buffers => buffer_row(t, item, match_cols, area.width, active),
+                strop_picker::Kind::Diagnostics => {
+                    diagnostic_row(t, item, root, area.width, active)
+                }
+                strop_picker::Kind::Locations => {
+                    location::location_row(t, item, match_cols, root, area.width, active)
+                }
+                strop_picker::Kind::Theme => match &item.payload {
+                    strop_picker::Payload::ThemeChoice(id) => {
+                        theme_row(t, *id, match_cols, area.width, active)
+                    }
+                    strop_picker::Payload::File(_)
+                    | strop_picker::Payload::Buffer(_)
+                    | strop_picker::Payload::Grep { .. }
+                    | strop_picker::Payload::Symbol { .. }
+                    | strop_picker::Payload::Remote { .. }
+                    | strop_picker::Payload::WorkspaceRoot(_)
+                    | strop_picker::Payload::RemoteDirectory(_)
+                    | strop_picker::Payload::RemoteConnect
+                    | strop_picker::Payload::Action(_)
+                    | strop_picker::Payload::Jump { .. }
+                    | strop_picker::Payload::IndentChoice(_)
+                    | strop_picker::Payload::ProjectStatus(_)
+                    | strop_picker::Payload::Branch(_) => {
+                        generic_row(t, item, match_cols, area.width, active)
+                    }
+                },
+                strop_picker::Kind::Jumps
+                | strop_picker::Kind::Search
+                | strop_picker::Kind::RemoteHosts
+                | strop_picker::Kind::RemoteAddress
+                | strop_picker::Kind::Actions
+                | strop_picker::Kind::TabSize
+                | strop_picker::Kind::Branches => {
                     generic_row(t, item, match_cols, area.width, active)
                 }
-            },
-            strop_picker::Kind::Jumps
-            | strop_picker::Kind::Search
-            | strop_picker::Kind::RemoteHosts
-            | strop_picker::Kind::RemoteAddress
-            | strop_picker::Kind::Actions
-            | strop_picker::Kind::TabSize
-            | strop_picker::Kind::Branches => generic_row(t, item, match_cols, area.width, active),
-        });
+            }),
+            // the lines after a row's first were drawn with it
+            (strop_paint::results::Part::Header, None)
+            | (strop_paint::results::Part::Row(_), _) => {}
+        }
     }
     lines.truncate(height);
     frame.render_widget(

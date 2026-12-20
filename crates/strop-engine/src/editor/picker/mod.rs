@@ -94,6 +94,8 @@ pub struct PickerGlue {
     pub(crate) document_symbols: Option<super::symbols::store::Current>,
     pub(crate) search: Option<search::SearchContext>,
     preview_witness: Option<preview::WitnessCheck>,
+    /// How far the wheel scrolled the preview of one item, in lines.
+    pub(crate) preview_scroll: preview::Scrolled,
     /// Workspace-symbols ownership (0063 §2): bumped on every query
     /// change; only the live generation's replies merge.
     pub(crate) wsymbols_generation: u64,
@@ -158,6 +160,7 @@ impl PickerGlue {
             document_symbols: None,
             search: None,
             preview_witness: None,
+            preview_scroll: preview::Scrolled::default(),
             wsymbols_generation: 0,
             wsources: Default::default(),
             ws_pending: Vec::new(),

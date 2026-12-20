@@ -16,6 +16,7 @@ pub mod overlays;
 pub mod pane;
 pub mod picker;
 pub mod prepared;
+pub mod results;
 pub mod rows;
 pub mod source;
 pub mod surface;

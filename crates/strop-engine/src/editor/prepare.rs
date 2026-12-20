@@ -24,7 +24,9 @@
 use std::hash::{Hash, Hasher};
 
 use strop_core::id::{BufferRevision, DocumentId};
-use strop_paint::geometry::{picker_rows_per_result, preview_window, text_budget, PreparedPicker};
+use strop_paint::geometry::{
+    picker_rows_per_result, preview_window_shifted, text_budget, PreparedPicker,
+};
 pub use strop_paint::prepared::{PreparedPane, PreparedView, WindowBounds};
 use strop_paint::{CellRect, ViewGeometry};
 
@@ -288,11 +290,12 @@ impl Editor {
             return;
         };
         let visible = preview_area.height.saturating_sub(1) as usize;
+        let shift = self.picker_preview_shift();
         let width = usize::from(preview_area.width.saturating_sub(1));
         match source {
             super::PreviewSource::Buffer(document) => {
                 let rope = self.doc(document).buf().snapshot();
-                let window = preview_window(&rope, focus_line, visible);
+                let window = preview_window_shifted(&rope, focus_line, visible, shift);
                 self.document_analysis(
                     document,
                     rope.line_to_byte(window.start),
@@ -306,7 +309,7 @@ impl Editor {
                     return;
                 };
                 let rope = entry.rope.clone();
-                let window = preview_window(&rope, focus_line, visible);
+                let window = preview_window_shifted(&rope, focus_line, visible, shift);
                 self.preview_analysis(
                     &path,
                     rope.line_to_byte(window.start),
