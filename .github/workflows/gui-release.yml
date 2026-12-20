@@ -1,0 +1,68 @@
+name: gui-release
+
+# Builds the Windows window's release artifact (#382) on a Windows runner:
+# strop-gui-<version>-x86_64-pc-windows-msvc.zip and its .sha256, uploaded as a
+# workflow artifact. It never creates or edits a release: `release-local.sh
+# winclient` downloads this run's artifact, checks the checksum and attaches it
+# to the release (decision D-049: the maintainer's machine cannot build
+# Windows binaries, so the tagged source is built here instead).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag (v0.83.0) or ref to build; the release script wants the tag"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-client:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: crates/strop-gui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/strop-gui
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.8
+      - name: Version
+        id: v
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=strop-gui-$version-x86_64-pc-windows-msvc" >> "$GITHUB_OUTPUT"
+      - name: Build strop-gui.exe
+        run: cargo build --release --locked
+      - name: Licence notice
+        run: cargo about generate --locked -c ../../.github/gui-release/about.toml ../../.github/gui-release/about.hbs -o THIRD-PARTY-LICENSES.txt
+      - name: Assemble the zip and its checksum
+        env:
+          NAME: ${{ steps.v.outputs.name }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out/$NAME"
+          cp target/release/strop-gui.exe "$out/$NAME/"
+          cp THIRD-PARTY-LICENSES.txt "$out/$NAME/"
+          cp ../../LICENSE "$out/$NAME/LICENSE"
+          sed "s/@VERSION@/$VERSION/g" ../../.github/gui-release/README.txt > "$out/$NAME/README.txt"
+          (cd "$out" && 7z a -tzip -mx=9 "$NAME.zip" "$NAME" > /dev/null)
+          (cd "$out" && sha256sum "$NAME.zip" > "$NAME.zip.sha256" && sha256sum -c "$NAME.zip.sha256")
+          mkdir -p "$GITHUB_WORKSPACE/upload"
+          cp "$out/$NAME.zip" "$out/$NAME.zip.sha256" "$GITHUB_WORKSPACE/upload/"
+          (cd "$out" && 7z l "$NAME.zip")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.v.outputs.name }}
+          path: upload/*
+          if-no-files-found: error
