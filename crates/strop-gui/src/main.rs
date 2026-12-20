@@ -2,6 +2,7 @@
 mod crash;
 mod grid;
 mod keys;
+mod operand;
 mod paint;
 mod platform;
 mod session;
