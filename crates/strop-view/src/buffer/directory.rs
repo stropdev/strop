@@ -60,7 +60,7 @@ pub(super) fn row(
             Some(("new".to_string(), pending)),
         ),
     };
-    let width = crate::clip::width(&name);
+    let width = strop_paint::clip::width(&name);
     let note = note.and_then(|(text, style)| {
         let pad = directory.name_width().checked_sub(width)?;
         let style = match row_bg {

@@ -14,8 +14,8 @@ use std::path::Path;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
-use super::clip::{clip_start, width};
 use super::style::Tokens;
+use strop_paint::clip::{clip_start, width};
 
 /// What the name is doing where it appears (rule 7: bold = headings).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

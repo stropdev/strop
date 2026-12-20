@@ -8,8 +8,8 @@
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
-use crate::clip;
 use crate::style::Tokens;
+use strop_paint::clip;
 
 /// Where a subject stops being comfortable to read in `git log`.
 const SUBJECT_CELLS: usize = 72;

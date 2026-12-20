@@ -80,6 +80,69 @@ impl Editor {
     /// Readonly paint query: the same resolution as [`Self::picker_preview`],
     /// but an uncached read reports loading instead of registering and
     /// launching it. Preparation calls [`Self::picker_preview`] first.
+    /// Lines the wheel scrolled the current item's preview from where it
+    /// opens; another item opens at its own place.
+    pub(crate) fn picker_preview_shift(&self) -> isize {
+        let Some(glue) = self.picker.as_ref() else {
+            return 0;
+        };
+        let item = glue
+            .picker
+            .rows
+            .get(glue.picker.selected)
+            .map(|row| row.item);
+        match glue.preview_scroll.of {
+            Some(of) if Some(of) == item => glue.preview_scroll.lines,
+            _ => 0,
+        }
+    }
+
+    /// Scroll the current item's preview `lines` down or up, stopping at the
+    /// first line and the last. Returns whether there is a preview.
+    pub(crate) fn scroll_picker_preview(
+        &mut self,
+        down: bool,
+        lines: usize,
+        visible: usize,
+    ) -> bool {
+        let Some((_, focus, source)) = self.picker_preview_cached() else {
+            return false;
+        };
+        let rope = match source {
+            PreviewSource::Buffer(document) => {
+                self.docs.get(document).map(|doc| doc.buf().snapshot())
+            }
+            PreviewSource::Cached(path) => {
+                self.previews().get(&path).map(|entry| entry.rope.clone())
+            }
+            PreviewSource::Loading | PreviewSource::Failed(_) | PreviewSource::Cancelled(_) => None,
+        };
+        let Some(rope) = rope else {
+            return false;
+        };
+        // the shifted window's start is kept on the source, so the shift
+        // never grows past it
+        let top = strop_paint::geometry::preview_window(&rope, focus, visible).start;
+        let last = strop_paint::geometry::preview_source_lines(&rope).saturating_sub(1);
+        let lowest = isize::try_from(top).map_or(isize::MIN, isize::saturating_neg);
+        let highest = isize::try_from(last.saturating_sub(top)).unwrap_or(isize::MAX);
+        let step = isize::try_from(lines).unwrap_or(isize::MAX);
+        let step = if down { step } else { step.saturating_neg() };
+        let shift = self
+            .picker_preview_shift()
+            .saturating_add(step)
+            .clamp(lowest, highest);
+        if let Some(glue) = self.picker.as_mut() {
+            let of = glue
+                .picker
+                .rows
+                .get(glue.picker.selected)
+                .map(|row| row.item);
+            glue.preview_scroll = Scrolled { of, lines: shift };
+        }
+        true
+    }
+
     pub(crate) fn picker_preview_cached(
         &self,
     ) -> Option<(PreviewTitle, Option<usize>, PreviewSource)> {
@@ -337,6 +400,13 @@ impl Editor {
 /// was checked against — the verified kernel's revision decision; a
 /// moved source recomputes (and refuses when the hit no longer
 /// witnesses) instead of consuming stale evidence.
+/// A preview the wheel scrolled: the item it belongs to and how far.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct Scrolled {
+    pub(crate) of: Option<usize>,
+    pub(crate) lines: isize,
+}
+
 fn witness_document_current(
     cached: &Option<(strop_core::id::DocumentId, strop_core::id::BufferRevision)>,
     current: &Option<(strop_core::id::DocumentId, strop_core::id::BufferRevision)>,

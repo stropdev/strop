@@ -1,6 +1,6 @@
 //! The open picker as the paint model: borrowed state and derived facts.
 
-use strop_paint::geometry::preview_window;
+use strop_paint::geometry::preview_window_shifted;
 use strop_paint::{CellRect, PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
 
 use crate::editor::{Editor, PreviewSource};
@@ -36,6 +36,7 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
 fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
     let (title, focus_line, source) = editor.picker_preview_cached()?;
     let visible = usize::from(area.height.saturating_sub(1));
+    let shift = editor.picker_preview_shift();
     let width = usize::from(area.width.saturating_sub(1));
     let matched = editor.picker_preview_range_cached(&source);
     let body = match source {
@@ -48,7 +49,7 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
                 match matched {
                     Err(message) => PreviewBody::Message(message.to_owned()),
                     Ok(matched) => {
-                        let window = preview_window(&rope, focus_line, visible);
+                        let window = preview_window_shifted(&rope, focus_line, visible, shift);
                         let analysis = editor.document_analysis_cached(
                             document,
                             rope.line_to_byte(window.start),
@@ -76,7 +77,7 @@ fn preview_view(editor: &Editor, area: CellRect) -> Option<PreviewView> {
                     match matched {
                         Err(message) => PreviewBody::Message(message.to_owned()),
                         Ok(matched) => {
-                            let window = preview_window(&rope, focus_line, visible);
+                            let window = preview_window_shifted(&rope, focus_line, visible, shift);
                             let analysis = editor.preview_analysis_cached(
                                 &path,
                                 rope.line_to_byte(window.start),

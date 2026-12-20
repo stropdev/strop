@@ -29,15 +29,15 @@ pub(crate) fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mu
     };
     let area = frame.area();
     let author_age_raw = format!("{} · {} ago", card.author, card.age);
-    let content = super::clip::width(&card.summary)
-        .max(super::clip::width(&author_age_raw).saturating_add(10))
+    let content = strop_paint::clip::width(&card.summary)
+        .max(strop_paint::clip::width(&author_age_raw).saturating_add(10))
         .saturating_add(6);
     let width = card_width(content, area.width);
     // 0068 C4: fit the card to its content (a fixed 7 rows left dead
     // space under three lines), never a cut mid-word summary.
     let content_budget = usize::from(width.saturating_sub(5));
-    let author_age = super::clip::clip_end(&author_age_raw, content_budget);
-    let summary = super::clip::clip_end(&card.summary, content_budget);
+    let author_age = strop_paint::clip::clip_end(&author_age_raw, content_budget);
+    let summary = strop_paint::clip::clip_end(&card.summary, content_budget);
     let height = 5u16.min(area.height.saturating_sub(4)).max(3);
     let rect = Rect {
         x: area.width.saturating_sub(width).checked_div(2).unwrap_or(0),

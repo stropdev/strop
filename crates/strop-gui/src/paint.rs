@@ -4,8 +4,6 @@ use crate::{
 };
 use gpui::*;
 use strop_bridge::{CursorShape, Run};
-const BG: u32 = 0x15171c;
-const FG: u32 = 0xe6e1d6;
 const ANSI: [u32; 16] = [
     0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xc0c0c0, 0x808080, 0xff0000,
     0x00ff00, 0xffff00, 0x0000ff, 0xff00ff, 0x00ffff, 0xffffff,
@@ -33,6 +31,30 @@ pub fn geometry(settings: &Settings, w: &Window) -> Result<Geometry, String> {
     let height = f32::from(ts.ascent(face, size)).abs() + f32::from(ts.descent(face, size)).abs();
     Ok(Geometry::new(advance.into(), height, w.scale_factor()))
 }
+/// A cell's glyph shaped in `ink`, bold and italic from the cell's modifiers.
+fn shape(w: &Window, settings: &Settings, glyph: &str, mods: u16, ink: Hsla) -> ShapedLine {
+    let mut face = font(settings.font.clone());
+    if mods & 1 != 0 {
+        face.weight = FontWeight::BOLD
+    }
+    if mods & 4 != 0 {
+        face.style = FontStyle::Italic
+    }
+    let run = TextRun {
+        len: glyph.len(),
+        font: face,
+        color: ink,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    w.text_system().shape_line(
+        glyph.to_owned().into(),
+        px(settings.font_size),
+        &[run],
+        None,
+    )
+}
 pub fn draw(
     grid: &Grid,
     g: Geometry,
@@ -51,7 +73,8 @@ pub fn draw(
     };
     let h = px(g.height as f32 / g.scale);
     let stroke = px(1. / g.scale);
-    w.paint_quad(fill(b, rgb(BG)));
+    let palette = grid.palette();
+    w.paint_quad(fill(b, rgb(palette.base)));
     // Paint all backgrounds before glyphs: the trailing cell must not erase CJK or emoji.
     for foreground in [false, true] {
         for (y, row) in grid.rows.iter().enumerate() {
@@ -67,7 +90,7 @@ pub fn draw(
                     break;
                 }
                 let rect = Bounds::from_corners(pos(x, y), pos(col, y + 1));
-                let (mut ink, mut paper) = (color(*fg, FG), color(*bg, BG));
+                let (mut ink, mut paper) = (color(*fg, palette.text), color(*bg, palette.base));
                 if mods & 64 != 0 {
                     std::mem::swap(&mut ink, &mut paper)
                 }
@@ -82,27 +105,7 @@ pub fn draw(
                     continue;
                 }
                 if glyph != " " && !glyph.is_empty() {
-                    let mut face = font(settings.font.clone());
-                    if mods & 1 != 0 {
-                        face.weight = FontWeight::BOLD
-                    }
-                    if mods & 4 != 0 {
-                        face.style = FontStyle::Italic
-                    }
-                    let run = TextRun {
-                        len: glyph.len(),
-                        font: face,
-                        color: ink,
-                        background_color: None,
-                        underline: None,
-                        strikethrough: None,
-                    };
-                    let line = w.text_system().shape_line(
-                        glyph.clone().into(),
-                        px(settings.font_size),
-                        &[run],
-                        None,
-                    );
+                    let line = shape(w, settings, glyph, *mods, ink);
                     for i in x..col {
                         line.paint(pos(i, y), h, TextAlign::Left, None, w, cx)
                             .map_err(|e| e.to_string())?;
@@ -112,7 +115,11 @@ pub fn draw(
                     (
                         8,
                         rect.bottom() - stroke,
-                        if *ul == 0 { ink } else { color(*ul, FG) },
+                        if *ul == 0 {
+                            ink
+                        } else {
+                            color(*ul, palette.text)
+                        },
                     ),
                     (256, rect.top() + px((g.height / 2) as f32 / g.scale), ink),
                 ] {
@@ -138,7 +145,20 @@ pub fn draw(
                 Bounds::new(p + point(px(0.), h - stroke * 2.), size(width, stroke * 2.))
             }
         };
-        w.paint_quad(fill(rect, rgba(0xe8a848ae)));
+        w.paint_quad(fill(rect, rgb(palette.cursor)));
+        if style.shape == CursorShape::Block {
+            // The glyph under the block is drawn in the theme's base so it stays legible.
+            if let Some(Run(_, glyph, _, _, _, mods, skip)) = grid.run_at(x, y)
+                && !*skip
+                && mods & 128 == 0
+                && glyph != " "
+                && !glyph.is_empty()
+            {
+                let line = shape(w, settings, glyph, *mods, rgb(palette.base).into());
+                line.paint(p, h, TextAlign::Left, None, w, cx)
+                    .map_err(|e| e.to_string())?;
+            }
+        }
     }
     Ok(())
 }

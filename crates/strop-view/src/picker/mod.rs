@@ -337,14 +337,16 @@ pub(crate) fn render_picker(
     // then the complete description wrapped at the normal compact width. Tiny
     // cards keep the input and scrolling list instead of sacrificing them.
     let (results, theme_detail) = match selected_theme {
-        Some(id) if results.height >= 6 && results.width >= 32 => {
+        Some(id) if strop_paint::geometry::has_theme_detail(results.width, results.height) => {
             let results = Rect {
-                height: results.height.saturating_sub(3),
+                height: results
+                    .height
+                    .saturating_sub(strop_paint::geometry::THEME_DETAIL_ROWS),
                 ..results
             };
             let detail = Rect {
                 y: results.y.saturating_add(results.height),
-                height: 3,
+                height: strop_paint::geometry::THEME_DETAIL_ROWS,
                 width: results.width.saturating_sub(1),
                 ..results
             };

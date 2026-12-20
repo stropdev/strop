@@ -13,8 +13,8 @@ use ratatui::Frame;
 
 use strop_paint::CmdlineView;
 
-use super::clip::{clip_end, width};
 use super::style::Tokens;
+use strop_paint::clip::{clip_end, width};
 
 mod menu;
 #[cfg(test)]

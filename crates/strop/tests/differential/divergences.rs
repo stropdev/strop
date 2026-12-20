@@ -8,7 +8,15 @@
 /// failing run. The comparison prints the count it ran.
 pub const MINIMUM_CASES: usize = 9326;
 
-pub const MAXIMUM_KNOWN: usize = 10;
+/// Exactly the length of [`KNOWN`]: retiring an entry lowers it in the same change,
+/// so the cap never leaves room for a new divergence (#988).
+pub const MAXIMUM_KNOWN: usize = 4;
+
+// Checked at compile time, so every lane enforces it, not only the unsampled nightly run.
+const _: () = assert!(
+    KNOWN.len() == MAXIMUM_KNOWN,
+    "MAXIMUM_KNOWN must equal KNOWN.len(): lower it when retiring a divergence"
+);
 
 /// (cases, reason)
 pub const KNOWN: &[(&[&str], &str)] = &[

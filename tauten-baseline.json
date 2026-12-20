@@ -7723,8 +7723,8 @@
     },
     {
       "id": "TAU-P003",
-      "crate": "strop-view",
-      "file": "crates/strop-view/src/clip.rs",
+      "crate": "strop-paint",
+      "file": "crates/strop-paint/src/clip.rs",
       "source": "clippy::string_slice",
       "message": "indexing into a string may panic if the index is within a UTF-8 character",
       "count": 6

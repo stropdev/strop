@@ -65,7 +65,7 @@ pub fn window_title(editor: &Editor) -> (String, bool) {
         .map_or_else(Default::default, |tab| (tab.name.clone(), tab.unsaved))
 }
 
-fn tab_line(editor: &Editor) -> TabLine {
+pub(super) fn tab_line(editor: &Editor) -> TabLine {
     let count = tabs::count(editor);
     let tabs = (0..count)
         .filter_map(|index| {

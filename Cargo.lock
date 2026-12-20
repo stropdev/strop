@@ -1711,6 +1711,7 @@ dependencies = [
  "strop-core",
  "strop-git",
  "strop-grammar",
+ "strop-kernel",
  "strop-picker",
  "strop-syntax",
  "strop-terminal",

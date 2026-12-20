@@ -12,8 +12,8 @@ use strop_git::GitContext;
 use crate::editor::Editor;
 
 use super::render;
-use crate::clip::width;
 use crate::tokens;
+use strop_paint::clip::width;
 
 mod scope;
 mod stability;
