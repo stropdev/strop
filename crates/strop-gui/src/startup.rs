@@ -9,14 +9,18 @@
 //! it settles the user, the directory and the command before the editor starts,
 //! so a failure of the editor itself is never mistaken for a missing command.
 
+use std::ffi::OsString;
+
 pub const DEFAULT_COMMAND: &str = "strop";
 pub const INSTALL_COMMAND: &str = "curl -fsSL https://strop.dev/install.sh | sh";
 pub const NO_CWD: i32 = 3;
 pub const NO_COMMAND: i32 = 4;
+pub const NO_SESSION: i32 = 5;
 
 /// Arguments: the `cwd` setting, the `strop` setting, and `1` when the command
-/// is the unconfigured default (so `~/.local/bin` is tried too). Prints the
-/// command to run.
+/// is the unconfigured default (so `~/.local/bin` is tried too), and `1` when a session is
+/// configured (the command must then know `session`: its `--help` says so, which starts
+/// nothing, unlike running an old strop with `session` as a file name). Prints the command to run.
 pub const PROBE: &str = r#"d=$1; s=$2
 case $d in
   "~") d=$HOME;;
@@ -26,14 +30,20 @@ case $d in
   *:*|*\\*) ;;
   *) [ -d "$d" ] || exit 3;;
 esac
-command -v "$s" && exit 0
-if [ "$3" = 1 ] && [ -x "$HOME/.local/bin/$s" ]; then echo "$HOME/.local/bin/$s"; exit 0; fi
-exit 4"#;
+c=$(command -v "$s")
+if [ -z "$c" ] && [ "$3" = 1 ] && [ -x "$HOME/.local/bin/$s" ]; then c=$HOME/.local/bin/$s; fi
+[ -n "$c" ] || exit 4
+if [ "$4" = 1 ]; then
+  "$c" --help </dev/null 2>/dev/null | grep -q 'across windows' || exit 5
+fi
+echo "$c""#;
 
 pub struct Settings<'a> {
     pub cwd: &'a str,
     pub strop: &'a str,
     pub user: Option<&'a str>,
+    /// The `session` setting.
+    pub session: Option<&'a str>,
 }
 impl Settings<'_> {
     pub fn is_default_command(&self) -> bool {
@@ -69,6 +79,13 @@ pub fn classify(settings: &Settings, probe: &Probe) -> Result<String, String> {
             details,
         )),
         Some(NO_COMMAND) => Err(no_command(settings, details)),
+        Some(NO_SESSION) => Err(with_details(
+            format!(
+                "strop in WSL is too old for sessions (`session = {:?}` in {SETTINGS_PATH}); run `strop update` or install.sh inside WSL, or remove `session` to start a fresh editor each time.",
+                settings.session.unwrap_or("")
+            ),
+            details,
+        )),
         _ if details.contains("getpwnam") => Err(with_details(
             format!(
                 "WSL has no user {:?}. Fix `user` in {} or remove it to use the default user.",
@@ -109,6 +126,28 @@ pub fn with_details(message: String, details: &str) -> String {
     }
 }
 
+/// The arguments after the command: `--ui-stdio`, or `session attach NAME` when a session is
+/// configured, then the file. `attach` takes no `--`, so a file that starts with `-` gets `./`.
+pub fn launch_args(session: Option<&str>, operand: Option<OsString>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = match session {
+        Some(name) => vec!["session".into(), "attach".into(), name.into()],
+        None => vec!["--ui-stdio".into()],
+    };
+    if let Some(operand) = operand {
+        if session.is_none() {
+            args.push("--".into());
+            args.push(operand);
+        } else if operand.to_string_lossy().starts_with('-') {
+            let mut path = OsString::from("./");
+            path.push(operand);
+            args.push(path);
+        } else {
+            args.push(operand);
+        }
+    }
+    args
+}
+
 /// A session that ended with `reason` (the client's own wording) and the
 /// child's stderr `tail`. A strop older than 0.81 has no `--ui-stdio`.
 pub fn explain_exit(reason: &str, status: &str, command: &str, tail: &str) -> String {
@@ -128,6 +167,7 @@ mod tests {
         cwd: "~/proj",
         strop: "strop",
         user: Some("bob"),
+        session: None,
     };
     fn probe(code: i32, stdout: &'static str, stderr: &'static str) -> Probe<'static> {
         Probe {
@@ -158,6 +198,49 @@ mod tests {
         let m = classify(&custom, &probe(NO_COMMAND, "", "")).unwrap_err();
         assert!(m.contains("\"/opt/s\"") && !m.contains(".local/bin"), "{m}");
         assert!(!m.contains("Relay"), "{m}");
+    }
+    #[test]
+    fn a_strop_without_sessions_says_so_and_names_the_setting() {
+        let configured = Settings {
+            session: Some("work"),
+            ..S
+        };
+        let m = classify(&configured, &probe(NO_SESSION, "", "")).unwrap_err();
+        assert!(
+            m.contains("too old for sessions") && m.contains("\"work\""),
+            "{m}"
+        );
+        assert!(
+            m.contains("strop update") && m.contains("remove `session`"),
+            "{m}"
+        );
+    }
+    #[test]
+    fn the_launch_arguments_follow_the_mode() {
+        let v = |args: Vec<OsString>| -> Vec<String> {
+            args.into_iter().map(|a| a.into_string().unwrap()).collect()
+        };
+        assert_eq!(v(launch_args(None, None)), ["--ui-stdio"]);
+        assert_eq!(
+            v(launch_args(None, Some("-x".into()))),
+            ["--ui-stdio", "--", "-x"]
+        );
+        assert_eq!(
+            v(launch_args(Some("work"), None)),
+            ["session", "attach", "work"]
+        );
+        assert_eq!(
+            v(launch_args(Some("work"), Some("/a/b".into()))),
+            ["session", "attach", "work", "/a/b"]
+        );
+        assert_eq!(
+            v(launch_args(Some("work"), Some("-x".into()))),
+            ["session", "attach", "work", "./-x"]
+        );
+    }
+    #[test]
+    fn the_probe_checks_sessions_only_when_asked() {
+        assert!(PROBE.contains("[ \"$4\" = 1 ]") && PROBE.contains("exit 5"));
     }
     #[test]
     fn a_missing_directory_is_named_and_the_relay_text_follows() {

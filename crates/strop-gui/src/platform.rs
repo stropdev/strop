@@ -114,6 +114,7 @@ fn resolve_command(settings: &Settings) -> Result<String, String> {
         } else {
             "0"
         })
+        .arg(if settings.session.is_some() { "1" } else { "0" })
         .output()
         .map_err(launch_error)?;
     let (stdout, stderr) = (
@@ -125,6 +126,7 @@ fn resolve_command(settings: &Settings) -> Result<String, String> {
             cwd: &settings.cwd,
             strop: &settings.strop,
             user: settings.user.as_deref(),
+            session: settings.session.as_deref(),
         },
         &Probe {
             code: out.status.code(),
@@ -164,10 +166,9 @@ pub fn launch(settings: &Settings, operand: Option<OsString>) -> Result<Child, S
     }
     let command = resolve_command(settings)?;
     let mut c = wsl(settings);
-    c.arg(command).arg("--ui-stdio");
-    if let Some(op) = operand {
-        c.arg("--").arg(path_operand(settings, op)?);
-    }
+    let operand = operand.map(|op| path_operand(settings, op)).transpose()?;
+    c.arg(command)
+        .args(startup::launch_args(settings.session.as_deref(), operand));
     c.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
