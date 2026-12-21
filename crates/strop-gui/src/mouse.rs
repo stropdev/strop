@@ -3,6 +3,7 @@
 //! selection, scrolling, panes and the `mouse` option; the window sends nothing while the
 //! `mouse_capture` fact is false (`:set mouse=`).
 mod pointer;
+pub mod strip;
 use crate::{EditorWindow, grid::Geometry};
 use gpui::{
     App, Bounds, DispatchPhase, Entity, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
@@ -25,6 +26,15 @@ fn button(b: gpui::MouseButton) -> Option<MouseButton> {
 }
 fn mods(m: gpui::Modifiers) -> strop_bridge::input::Modifiers {
     modifiers(m.control, m.shift, m.alt, m.platform)
+}
+/// Where the strip was painted, for `Strip`.
+pub fn strip_rect(b: Bounds<Pixels>) -> strip::Rect {
+    strip::Rect {
+        left: f32::from(b.origin.x),
+        top: f32::from(b.origin.y),
+        right: f32::from(b.origin.x + b.size.width),
+        bottom: f32::from(b.origin.y + b.size.height),
+    }
 }
 fn wire(e: MouseEvent) -> Client {
     Client::Input(Input::Mouse(e))
@@ -82,6 +92,13 @@ pub fn listen(
     }
     on(w, &view, move |e: &MouseDownEvent, v, cx| {
         let on = v.mouse_on();
+        if !v
+            .pointer
+            .strip
+            .press(f32::from(e.position.x), f32::from(e.position.y))
+        {
+            return;
+        }
         if let Some(b) = button(e.button)
             && let Some(msg) =
                 v.pointer
@@ -92,6 +109,9 @@ pub fn listen(
     });
     on(w, &view, move |e: &MouseUpEvent, v, cx| {
         let on = v.mouse_on();
+        if !v.pointer.strip.release() {
+            return;
+        }
         if let Some(b) = button(e.button)
             && let Some(msg) = v.pointer.release(on, b, at(e.position), mods(e.modifiers))
         {
@@ -100,6 +120,9 @@ pub fn listen(
     });
     on(w, &view, move |e: &MouseMoveEvent, v, cx| {
         let on = v.mouse_on();
+        if !v.pointer.strip.drag() {
+            return;
+        }
         if let Some(b) = e.pressed_button.and_then(button)
             && let Some(msg) = v.pointer.drag(on, b, at(e.position), mods(e.modifiers))
         {
@@ -108,6 +131,13 @@ pub fn listen(
     });
     on(w, &view, move |e: &ScrollEvent, v, cx| {
         let on = v.mouse_on();
+        if !v
+            .pointer
+            .strip
+            .scroll(f32::from(e.position.x), f32::from(e.position.y))
+        {
+            return;
+        }
         let steps = match e.delta {
             ScrollDelta::Lines(p) => match crate::platform::wheel_notches(p) {
                 Ok(n) => n,
