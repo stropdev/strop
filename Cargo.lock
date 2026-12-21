@@ -1471,7 +1471,7 @@ checksum = "2b2231b7c3057d5e4ad0156fb3dc807d900806020c5ffa3ee6ff2c8c76fb8520"
 
 [[package]]
 name = "strop-bridge"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1479,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "strop-core"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "loom",
  "parking_lot",
@@ -1498,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "strop-core-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "libc",
  "parking_lot",
@@ -1513,7 +1513,7 @@ dependencies = [
 
 [[package]]
 name = "strop-editor"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "crossterm",
  "libc",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "strop-engine"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "imbl",
  "loom",
@@ -1589,7 +1589,7 @@ dependencies = [
 
 [[package]]
 name = "strop-fs"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "ropey",
  "serde",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "strop-fs-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "getrandom",
  "libc",
@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "strop-git"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1628,7 +1628,7 @@ dependencies = [
 
 [[package]]
 name = "strop-git-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "git2",
  "serde",
@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "strop-grammar"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "memchr",
  "regex-cursor",
@@ -1659,11 +1659,11 @@ dependencies = [
 
 [[package]]
 name = "strop-kernel"
-version = "0.82.0"
+version = "0.83.0"
 
 [[package]]
 name = "strop-lsp"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "async-lsp",
  "parking_lot",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "strop-lsp-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "async-lsp",
  "loom",
@@ -1702,7 +1702,7 @@ dependencies = [
 
 [[package]]
 name = "strop-paint"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "ropey",
  "serde",
@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "strop-picker"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "flate2",
  "globset",
@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "strop-picker-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "base64",
  "flate2",
@@ -1768,7 +1768,7 @@ dependencies = [
 
 [[package]]
 name = "strop-remote"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "parking_lot",
  "rustix 1.1.6",
@@ -1783,14 +1783,14 @@ dependencies = [
 
 [[package]]
 name = "strop-rope-edit"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "ropey",
 ]
 
 [[package]]
 name = "strop-server"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "loom",
  "ratatui",
@@ -1810,7 +1810,7 @@ dependencies = [
 
 [[package]]
 name = "strop-syntax"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "imbl",
  "ropey",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "strop-terminal"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "imbl",
  "ropey",
@@ -1854,7 +1854,7 @@ dependencies = [
 
 [[package]]
 name = "strop-terminal-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "cc",
  "flate2",
@@ -1876,7 +1876,7 @@ dependencies = [
 
 [[package]]
 name = "strop-trace"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1886,7 +1886,7 @@ dependencies = [
 
 [[package]]
 name = "strop-trace-io"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "parking_lot",
  "serde",
@@ -1898,7 +1898,7 @@ dependencies = [
 
 [[package]]
 name = "strop-view"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -1922,7 +1922,7 @@ dependencies = [
 
 [[package]]
 name = "strop-workspace"
-version = "0.82.0"
+version = "0.83.0"
 dependencies = [
  "serde",
  "serde_json",
