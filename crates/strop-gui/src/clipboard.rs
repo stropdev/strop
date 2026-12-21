@@ -3,8 +3,12 @@
 //! reads run on workers. Messages to the editor stay in order behind a paste shortcut, whose
 //! read is dropped with a notice if the owner is silent for 1 s (`PASTE_TIMEOUT`); a
 //! register read the editor asked for runs on its own lane, so keys keep flowing while it
-//! waits (the editor gives up on it after 2 s, BRIDGE-9). Writes use GPUI, which already
-//! converts LF to CRLF for CF_UNICODETEXT on Windows. A register read of more than one
+//! waits (the editor gives up on it after 2 s, BRIDGE-9). Writes (a yank to `"+`) run on a
+//! worker of their own through the same `windows-sys` path as the reads: GPUI's writer
+//! opens the clipboard once, never retries and reports to a logger the window does not
+//! have, and it would hold the UI thread for a copy of tens of MiB. The write retries
+//! `OpenClipboard` for a bounded time, converts LF to CRLF itself, and a failure becomes a
+//! notice (`write_notice`). A register read of more than one
 //! chunk goes in pieces when `clipboard_chunks` was agreed: one chunk is queued for the writer
 //! at a time (`wire`), so keys and acknowledgements wait for at most a chunk, never for the
 //! whole text. The rules are in `rules`.
@@ -12,7 +16,7 @@ pub mod rules;
 use crate::session::Update;
 use rules::{
     Chord, PASTE_TIMEOUT, Pace, Reply, ReplyChunks, Request, await_read, is_reply_chunk,
-    paste_notice, resolve,
+    paste_notice, resolve, write_notice,
 };
 use std::{
     sync::{
@@ -66,6 +70,8 @@ pub struct Clipboard {
     chunks: Arc<AtomicBool>,
     /// The newest read the editor stopped waiting for.
     cancelled: Arc<AtomicU64>,
+    /// Texts to put on the Windows clipboard, in order.
+    writes: mpsc::Sender<String>,
 }
 impl Clipboard {
     pub fn new(
@@ -75,9 +81,20 @@ impl Clipboard {
     ) -> Self {
         let chunks = Arc::new(AtomicBool::new(false));
         let limit = chunks.clone();
-        Self::with_reader(wire, pace, chunks, updates, PASTE_TIMEOUT, move || {
-            native::read(limit.load(Ordering::Acquire))
-        })
+        Self::with_reader(
+            wire,
+            pace,
+            chunks,
+            updates,
+            PASTE_TIMEOUT,
+            move || native::read(limit.load(Ordering::Acquire)),
+            native::write,
+        )
+    }
+    /// Put `text` on the Windows clipboard, off the UI thread. A failure arrives later as an
+    /// `Update::Notice`; an error here means the worker is gone.
+    pub fn write(&self, text: String) -> Result<(), mpsc::SendError<String>> {
+        self.writes.send(text)
     }
     /// The editor and the window agreed `clipboard_chunks`.
     pub fn agree_chunks(&self) {
@@ -95,7 +112,9 @@ impl Clipboard {
         updates: async_channel::Sender<Update>,
         paste_timeout: Duration,
         read: impl FnMut() -> Result<String, ClipboardError> + Send + 'static,
+        write: impl FnMut(&str) -> Result<(), ClipboardError> + Send + 'static,
     ) -> Self {
+        let writes = writer(updates.clone(), write);
         let cancelled = Arc::new(AtomicU64::new(0));
         let lane = |read: Box<dyn FnMut() -> Result<String, ClipboardError> + Send>| {
             worker(Lane {
@@ -121,6 +140,7 @@ impl Clipboard {
             reads: lane(Box::new(move || shared())),
             chunks: chunks.clone(),
             cancelled: cancelled.clone(),
+            writes,
         }
     }
     pub fn send(&self, req: Request) -> Result<(), mpsc::SendError<Request>> {
@@ -148,6 +168,26 @@ fn bounded(
         });
         await_read(&wait, limit)
     }
+}
+/// The thread that writes the clipboard: one text at a time, a failure shown as a notice.
+fn writer(
+    updates: async_channel::Sender<Update>,
+    mut write: impl FnMut(&str) -> Result<(), ClipboardError> + Send + 'static,
+) -> mpsc::Sender<String> {
+    let (tx, rx) = mpsc::channel::<String>();
+    thread::spawn(move || {
+        for text in rx {
+            if let Err(e) = write(&text)
+                && updates
+                    .send_blocking(Update::Notice(write_notice(&e)))
+                    .is_err()
+            {
+                // The window is gone: so is the reason to show anything.
+                break;
+            }
+        }
+    });
+    tx
 }
 /// What one lane's thread works with.
 struct Lane {
@@ -208,19 +248,29 @@ fn send_chunked(lane: &Lane, id: u64, text: String) -> bool {
     true
 }
 mod native {
-    use super::rules::decode_utf16;
-    use std::{ffi::c_void, thread, time::Duration};
+    use super::rules::{READ_PAUSES, WRITE_PAUSES, clipboard_words, decode_utf16, retry};
+    use std::{
+        ffi::c_void,
+        sync::{Mutex, MutexGuard, PoisonError},
+        thread,
+        time::Duration,
+    };
     use strop_bridge::{ClipboardError, clipboard::MAX_TOTAL, codec::MAX_PAYLOAD};
     use windows_sys::Win32::System::{
         DataExchange::{
-            CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+            CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
+            OpenClipboard, SetClipboardData,
         },
-        Memory::{GlobalLock, GlobalSize, GlobalUnlock},
+        Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalFree, GlobalLock, GlobalSize, GlobalUnlock},
         Ole::CF_UNICODETEXT,
     };
-    // Another program holding the clipboard for a moment is ordinary: try a few times.
-    const ATTEMPTS: u32 = 5;
-    const PAUSE: Duration = Duration::from_millis(10);
+    // Another program holding the clipboard for a moment is ordinary: try a few times
+    // (`READ_PAUSES`, `WRITE_PAUSES`). Our own reads and writes take turns here, so they
+    // never spend those attempts on each other.
+    static TURN: Mutex<()> = Mutex::new(());
+    fn take_turn() -> MutexGuard<'static, ()> {
+        TURN.lock().unwrap_or_else(PoisonError::into_inner)
+    }
     // A word of UTF-16 is at least one byte of UTF-8 (and CRLF shrinks), so this many
     // words cover every text that can fit `limit` bytes; one more tells it did not.
     const fn word_limit(limit: usize) -> usize {
@@ -232,18 +282,16 @@ mod native {
     }
     struct Open;
     impl Open {
-        fn acquire() -> Result<Self, ClipboardError> {
-            for attempt in 1..=ATTEMPTS {
+        fn acquire(pauses: &[Duration]) -> Result<Self, ClipboardError> {
+            retry(pauses, thread::sleep, || {
                 // SAFETY: a null owner window opens the clipboard for this thread; the
                 // `Drop` below closes it on the same thread.
                 if unsafe { OpenClipboard(std::ptr::null_mut()) } != 0 {
-                    return Ok(Self);
+                    Ok(Self)
+                } else {
+                    Err(failure())
                 }
-                if attempt < ATTEMPTS {
-                    thread::sleep(PAUSE);
-                }
-            }
-            Err(failure())
+            })
         }
     }
     impl Drop for Open {
@@ -264,7 +312,8 @@ mod native {
     /// The clipboard's Unicode text, CRLF still in it. Only the text format is asked for:
     /// copying image data merely to find it is not text is costly.
     pub fn read(chunks: bool) -> Result<String, ClipboardError> {
-        let _open = Open::acquire()?;
+        let _turn = take_turn();
+        let _open = Open::acquire(&READ_PAUSES)?;
         // SAFETY: the clipboard is open on this thread (`_open`).
         if unsafe { IsClipboardFormatAvailable(u32::from(CF_UNICODETEXT)) } == 0 {
             return Err(ClipboardError::Unavailable);
@@ -288,6 +337,46 @@ mod native {
         let words = unsafe { std::slice::from_raw_parts(ptr.cast::<u16>(), allocated.min(limit)) };
         decode_utf16(words, allocated)
     }
+    /// Replace the clipboard's contents with `text` as `CF_UNICODETEXT` (CRLF line ends).
+    pub fn write(text: &str) -> Result<(), ClipboardError> {
+        let words = clipboard_words(text);
+        let bytes = words.len() * std::mem::size_of::<u16>();
+        let _turn = take_turn();
+        let _open = Open::acquire(&WRITE_PAUSES)?;
+        // SAFETY: the clipboard is open on this thread (`_open`).
+        if unsafe { EmptyClipboard() } == 0 {
+            return Err(failure());
+        }
+        // SAFETY: plain allocation; a null result is the failure, checked next.
+        let memory = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes) };
+        if memory.is_null() {
+            return Err(failure());
+        }
+        // SAFETY: `memory` is the movable block just allocated.
+        let ptr = unsafe { GlobalLock(memory) };
+        if ptr.is_null() {
+            let error = failure();
+            // SAFETY: the block is ours (never given to the clipboard) and unlocked.
+            unsafe { GlobalFree(memory) };
+            return Err(error);
+        }
+        // SAFETY: the block holds `bytes` writable bytes at `ptr`, suitably aligned for
+        // u16, and `words` is a separate allocation of exactly `bytes` bytes.
+        unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), ptr.cast::<u16>(), words.len()) };
+        // SAFETY: `memory` was locked just above and is unlocked once here. GlobalUnlock
+        // reports 0 both for "now unlocked" and for failure.
+        unsafe { GlobalUnlock(memory) };
+        // SAFETY: the clipboard is open (`_open`), `memory` is a movable block holding
+        // NUL-terminated UTF-16.
+        if unsafe { SetClipboardData(u32::from(CF_UNICODETEXT), memory) }.is_null() {
+            let error = failure();
+            // SAFETY: the clipboard did not take the block, so it is still ours to free.
+            unsafe { GlobalFree(memory) };
+            return Err(error);
+        }
+        // The clipboard owns `memory` now: never freed here.
+        Ok(())
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -309,6 +398,7 @@ mod tests {
             updates,
             paste_timeout,
             read,
+            |_| Ok(()),
         )
     }
     fn got<T>(rx: &mpsc::Receiver<T>) -> T {
@@ -437,10 +527,15 @@ mod tests {
         let (tx, rx, pace) = wire();
         let (updates, _) = async_channel::bounded(1);
         let chunks = Arc::new(AtomicBool::new(true));
-        let clipboard =
-            Clipboard::with_reader(tx.clone(), pace, chunks, updates, LONG, move || {
-                Ok(text.clone())
-            });
+        let clipboard = Clipboard::with_reader(
+            tx.clone(),
+            pace,
+            chunks,
+            updates,
+            LONG,
+            move || Ok(text.clone()),
+            |_| Ok(()),
+        );
         (clipboard, tx, rx)
     }
     #[test]
@@ -528,5 +623,40 @@ mod tests {
                 result: Err(ClipboardError::TooLarge)
             }
         );
+    }
+    #[test]
+    fn a_failed_write_shows_a_notice_and_the_next_write_still_runs() {
+        let (wire, _keep) = mpsc::channel();
+        let (updates, seen) = async_channel::unbounded();
+        let (done, written) = mpsc::channel();
+        let mut first = true;
+        let clipboard = Clipboard::with_reader(
+            wire,
+            Arc::new(Pace::new()),
+            Arc::new(AtomicBool::new(false)),
+            updates,
+            LONG,
+            || Ok(String::new()),
+            move |text| {
+                done.send(text.to_owned()).ok();
+                if std::mem::take(&mut first) {
+                    Err(ClipboardError::Failed("Access is denied.".into()))
+                } else {
+                    Ok(())
+                }
+            },
+        );
+        clipboard.write("one".into()).expect("worker is up");
+        clipboard.write("two".into()).expect("worker is up");
+        assert_eq!(got(&written), "one");
+        assert_eq!(got(&written), "two");
+        match update(&seen) {
+            Update::Notice(n) => {
+                assert_eq!(n, "couldn't write the Windows clipboard: Access is denied.")
+            }
+            _ => panic!("expected a notice"),
+        }
+        thread::sleep(Duration::from_millis(50));
+        assert!(seen.try_recv().is_err(), "the good write shows nothing");
     }
 }

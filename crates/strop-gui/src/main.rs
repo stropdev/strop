@@ -145,9 +145,16 @@ impl EditorWindow {
             cx.stop_propagation();
         }
     }
+    /// Write the Windows clipboard on the clipboard worker; it reports a failure itself.
+    fn write_clipboard(&mut self, text: String, cx: &mut Context<Self>) {
+        if self.clipboard.write(text).is_err() {
+            self.notice = Some("clipboard worker stopped".into());
+            cx.notify();
+        }
+    }
     fn receive(&mut self, msg: Update, w: &mut Window, cx: &mut Context<Self>) {
         match msg {
-            Update::SetClipboard(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Update::SetClipboard(text) => self.write_clipboard(text, cx),
             Update::ClipboardRead(id) => self.ask(Request::Read(id), cx),
             Update::ChunksAgreed => self.clipboard.agree_chunks(),
             Update::CancelRead(id) => self.clipboard.cancel_read(id),
@@ -383,10 +390,14 @@ impl Render for EditorWindow {
                     .child(text),
             );
         }
-        if let Some(message) = self
+        let shown = self
             .message()
-            .filter(|m| self.dismissed.as_ref() != Some(m))
-        {
+            .filter(|m| self.dismissed.as_ref() != Some(m));
+        if shown.is_none() {
+            self.pointer.strip.area().set(None);
+        }
+        if let Some(message) = shown {
+            let area = self.pointer.strip.area();
             root = root.child(
                 div()
                     .absolute()
@@ -397,6 +408,16 @@ impl Render for EditorWindow {
                     .gap_2()
                     .flex()
                     .bg(rgb(palette.strip()))
+                    // Records where the strip is: the window's mouse listeners keep its
+                    // clicks from the editor (`mouse::strip`; GPUI would run both).
+                    .child(
+                        canvas(
+                            move |b, _, _| area.set(Some(mouse::strip_rect(b))),
+                            |_, (), _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
                     .child(div().flex_1().child(message))
                     .child(
                         div()
@@ -405,7 +426,7 @@ impl Render for EditorWindow {
                             .child("Copy")
                             .on_click(cx.listener(|v, _, _, cx| {
                                 if let Some(m) = v.message() {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(m));
+                                    v.write_clipboard(m, cx);
                                 }
                             })),
                     )

@@ -63,6 +63,8 @@ pub struct Pointer {
     /// The last press, to count presses of one button on one cell.
     pressed: Option<(MouseButton, (u16, u16), u8)>,
     fraction: [f64; 2],
+    /// The notice strip: clicks on it are not the editor's.
+    pub strip: super::strip::Strip,
 }
 impl Pointer {
     /// `platform_clicks` is the OS's running count (it grows while presses are quick and

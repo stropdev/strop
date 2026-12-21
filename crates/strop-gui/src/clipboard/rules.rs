@@ -288,6 +288,61 @@ pub fn paste_notice(e: &ClipboardError) -> String {
         ClipboardError::Failed(why) => format!("paste: {why}"),
     }
 }
+/// The notice for a yank the Windows clipboard did not take.
+pub fn write_notice(e: &ClipboardError) -> String {
+    let why = match e {
+        ClipboardError::Unavailable => "no clipboard".to_owned(),
+        ClipboardError::TooLarge => "the text is too large".to_owned(),
+        ClipboardError::Failed(why) => why.clone(),
+    };
+    format!("couldn't write the Windows clipboard: {why}")
+}
+/// Pauses between attempts to open the clipboard to read it: five attempts in all.
+pub const READ_PAUSES: [Duration; 4] = [Duration::from_millis(10); 4];
+/// Pauses between attempts to open the clipboard to write it (about 0.3 s in all, doubling):
+/// another program holding it for a moment is ordinary, a yank is worth waiting for a little,
+/// and the wait is on the clipboard worker, never the UI thread.
+pub const WRITE_PAUSES: [Duration; 6] = [
+    Duration::from_millis(5),
+    Duration::from_millis(10),
+    Duration::from_millis(20),
+    Duration::from_millis(40),
+    Duration::from_millis(80),
+    Duration::from_millis(160),
+];
+/// Run `attempt` once, then once more after each of `pauses` (slept with `sleep`) while it
+/// fails; the last failure is the answer.
+pub fn retry<T, E>(
+    pauses: &[Duration],
+    mut sleep: impl FnMut(Duration),
+    mut attempt: impl FnMut() -> Result<T, E>,
+) -> Result<T, E> {
+    let mut result = attempt();
+    for pause in pauses {
+        if result.is_ok() {
+            break;
+        }
+        sleep(*pause);
+        result = attempt();
+    }
+    result
+}
+/// The text as `CF_UNICODETEXT` wants it: UTF-16, every LF not already after a CR becomes
+/// CRLF, and a closing NUL.
+pub fn clipboard_words(text: &str) -> Vec<u16> {
+    let mut words = Vec::with_capacity(text.len() + 1);
+    let mut before = '\0';
+    let mut buf = [0u16; 2];
+    for c in text.chars() {
+        if c == '\n' && before != '\r' {
+            words.push(u16::from(b'\r'));
+        }
+        words.extend_from_slice(c.encode_utf16(&mut buf));
+        before = c;
+    }
+    words.push(0);
+    words
+}
 /// How long a paste shortcut waits for the clipboard owner before the paste is dropped.
 pub const PASTE_TIMEOUT: Duration = Duration::from_secs(1);
 /// The answer to a paste's read, waited for at most `limit`. The reader runs elsewhere and
@@ -642,5 +697,68 @@ mod tests {
             await_read(&rx, quick).unwrap_err(),
             ClipboardError::Failed(_)
         ));
+    }
+    #[test]
+    fn a_write_notice_names_the_reason() {
+        let n = write_notice(&ClipboardError::Failed("Access is denied.".into()));
+        assert_eq!(n, "couldn't write the Windows clipboard: Access is denied.");
+    }
+    #[test]
+    fn the_retry_stops_at_the_first_success_and_sleeps_between_attempts() {
+        let mut slept = Vec::new();
+        let mut calls = 0;
+        let got = retry(
+            &WRITE_PAUSES,
+            |d| slept.push(d),
+            || {
+                calls += 1;
+                if calls < 3 { Err("busy") } else { Ok(calls) }
+            },
+        );
+        assert_eq!(got, Ok(3));
+        assert_eq!(slept, WRITE_PAUSES[..2]);
+    }
+    #[test]
+    fn the_retry_is_bounded_and_returns_the_last_failure() {
+        let mut slept = Duration::ZERO;
+        let mut calls = 0;
+        let got: Result<(), u32> = retry(
+            &WRITE_PAUSES,
+            |d| slept += d,
+            || {
+                calls += 1;
+                Err(calls)
+            },
+        );
+        assert_eq!(got, Err(7));
+        assert!(slept <= Duration::from_millis(400), "{slept:?}");
+        let mut reads = 0;
+        let _ = retry(
+            &READ_PAUSES,
+            |_| {},
+            || -> Result<(), ()> {
+                reads += 1;
+                Err(())
+            },
+        );
+        assert_eq!(reads, 5, "reading keeps its five attempts");
+    }
+    #[test]
+    fn a_success_the_first_time_never_sleeps() {
+        let got: Result<u8, ()> = retry(&WRITE_PAUSES, |_| panic!("slept"), || Ok(1));
+        assert_eq!(got, Ok(1));
+    }
+    #[test]
+    fn the_clipboard_words_are_crlf_utf16_with_a_nul() {
+        let w = |s: &str| {
+            let words = clipboard_words(s);
+            String::from_utf16_lossy(&words[..words.len() - 1])
+        };
+        assert_eq!(w("a\nb"), "a\r\nb");
+        assert_eq!(w("a\r\nb"), "a\r\nb");
+        assert_eq!(w("\n\n"), "\r\n\r\n");
+        assert_eq!(w("é😀"), "é😀");
+        assert_eq!(clipboard_words(""), [0]);
+        assert_eq!(clipboard_words("😀").len(), 3);
     }
 }
