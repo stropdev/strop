@@ -578,5 +578,3 @@ fn a_start_that_fails_is_reported_when_its_ticket_ends() {
         editor.message
     );
 }
-
-

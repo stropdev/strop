@@ -23,10 +23,7 @@ impl Editor {
     /// Let each existing service update its native defaults to `theme` and
     /// publish through the ordinary replay-owned mailbox.
     #[doc(hidden)]
-    pub fn set_terminal_themes(
-        &mut self,
-        theme: strop_core::theme::ThemeId,
-    ) -> Result<(), String> {
+    pub fn set_terminal_themes(&mut self, theme: strop_core::theme::ThemeId) -> Result<(), String> {
         let tape = self.tape.clone();
         let calls: &dyn crate::effect::Calls = &*tape;
         for entry in self.terminals.entries.values_mut() {
@@ -562,12 +559,7 @@ impl Editor {
     }
 
     #[doc(hidden)]
-    pub fn prepare_terminal_geometry(
-        &mut self,
-        document: DocumentId,
-        columns: u16,
-        rows: u16,
-    ) {
+    pub fn prepare_terminal_geometry(&mut self, document: DocumentId, columns: u16, rows: u16) {
         if self.current() != document || !self.terminal_input_active() || columns == 0 || rows == 0
         {
             return;
