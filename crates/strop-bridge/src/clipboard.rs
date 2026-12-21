@@ -62,10 +62,10 @@ pub struct Assembly {
 }
 impl Assembly {
     pub fn begin(total: u64) -> Result<Self, Refusal> {
-        let total = usize::try_from(total).map_err(|_| Refusal::Total)?;
-        if total == 0 || total > MAX_TOTAL {
-            return Err(Refusal::Total);
-        }
+        let total = usize::try_from(total)
+            .ok()
+            .filter(|total| (1..=MAX_TOTAL).contains(total))
+            .ok_or(Refusal::Total)?;
         Ok(Self {
             total,
             text: String::new(),
