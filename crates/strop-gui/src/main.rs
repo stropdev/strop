@@ -144,6 +144,16 @@ impl EditorWindow {
         match msg {
             Update::SetClipboard(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Update::ClipboardRead(id) => self.ask(Request::Read(id), cx),
+            Update::ChunksAgreed => self.clipboard.agree_chunks(),
+            Update::CancelRead(id) => self.clipboard.cancel_read(id),
+            Update::RefuseCopy(transfer, why) => {
+                // Direct: a refusal does not wait behind a paste.
+                if let Some(tx) = &self.tx {
+                    shutdown::delivered(tx.send(Client::SetClipboardCancel { transfer }));
+                }
+                self.notice = Some(why);
+                cx.notify();
+            }
             Update::Notice(notice) => {
                 self.notice = Some(notice);
                 cx.notify();
@@ -418,9 +428,9 @@ fn main() {
                 }
             }
         });
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx, pace) = clipboard::wire();
     let (events, updates) = async_channel::bounded(4);
-    let clipboard = clipboard::Clipboard::new(tx.clone(), events.clone());
+    let clipboard = clipboard::Clipboard::new(tx.clone(), pace, events.clone());
     let supervisor = (!invalid).then(|| session::start(settings.clone(), operand, rx, events));
     let icon_owner = Rc::new(RefCell::new(platform::Icons::default()));
     let icons = icon_owner.clone();
