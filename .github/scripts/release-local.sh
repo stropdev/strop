@@ -4,25 +4,30 @@
 # GitHub ci run for HEAD, the local-only Lean proofs gate and the mutation lane.
 # package: builds into a fresh directory and gives it its qualified name
 # only after the extracted bytes pass the gates. Promotion never rebuilds.
+# gui: attaches the Windows window's zip and checksum (#382) to the release.
+# They are built by the gui-release workflow (D-049), not locally, so they are
+# not part of the bundle id; the catalog and install.sh do not know them.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$ROOT"
 
-COMMAND=${1:?"usage: release-local.sh qualify|package|draft|publish|verify VERSION"}
+COMMAND=${1:?"usage: release-local.sh qualify|package|draft|gui|publish|verify VERSION"}
 VERSION=${2#v}
 TAG="v$VERSION"
 TARGET="x86_64-unknown-linux-musl"
 COMMIT=$(git rev-parse HEAD)
 CANDIDATE="$ROOT/dist/$TAG/$COMMIT"
 ARCHIVE="strop-$VERSION-$TARGET.tar.gz"
+GUI_ZIP="strop-gui-$VERSION-x86_64-pc-windows-msvc.zip"
+GUI_DIR="$ROOT/dist/$TAG/gui/$COMMIT"
 REPO="stropdev/strop"
 
 case "$VERSION" in
     ''|*[!0-9.]*|*.*.*.*|*..*) echo "invalid release version: $VERSION" >&2; exit 2 ;;
 esac
 case "$COMMAND" in
-    qualify|package|draft|publish|verify) ;;
+    qualify|package|draft|gui|publish|verify) ;;
     *) echo "unknown release command: $COMMAND" >&2; exit 2 ;;
 esac
 
@@ -206,6 +211,40 @@ draft)
         "$DIST/$ARCHIVE" "$DIST/$ARCHIVE.sha256" "$DIST/catalog.json"
     gh release view "$TAG" --repo "$REPO"
     ;;
+gui)
+    tagged_bundle
+    if [ -e "$GUI_DIR" ]; then
+        echo "need a fresh directory; move the earlier download aside: $GUI_DIR" >&2
+        exit 1
+    fi
+    # The run that built exactly this commit: a successful dispatch of the
+    # gui-release workflow on the tag (it never makes a release itself).
+    run=$(gh run list --repo "$REPO" --workflow gui-release.yml --event workflow_dispatch \
+        --commit "$COMMIT" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+    if [ -z "$run" ]; then
+        echo "no successful gui-release run for $TAG at $COMMIT; run: gh workflow run gui-release.yml --ref $TAG -f ref=$TAG" >&2
+        exit 1
+    fi
+    mkdir -p "$GUI_DIR.building"
+    trap 'rm -rf "$GUI_DIR.building"' EXIT HUP INT TERM
+    gh run download "$run" --repo "$REPO" --name "${GUI_ZIP%.zip}" --dir "$GUI_DIR.building"
+    (cd "$GUI_DIR.building" && sha256sum -c "$GUI_ZIP.sha256")
+    # Exactly the two files, and the sidecar names the zip, nothing else.
+    found=$(cd "$GUI_DIR.building" && ls)
+    if [ "$found" != "$(printf '%s\n%s' "$GUI_ZIP" "$GUI_ZIP.sha256")" ]; then
+        echo "unexpected files in the gui artifact: $found" >&2
+        exit 1
+    fi
+    if [ "$(awk '{print $2}' "$GUI_DIR.building/$GUI_ZIP.sha256")" != "$GUI_ZIP" ]; then
+        echo "checksum sidecar does not name $GUI_ZIP" >&2
+        exit 1
+    fi
+    mv -T "$GUI_DIR.building" "$GUI_DIR"
+    trap - EXIT HUP INT TERM
+    # A release that already has them is an error: no --clobber.
+    gh release upload "$TAG" --repo "$REPO" "$GUI_DIR/$GUI_ZIP" "$GUI_DIR/$GUI_ZIP.sha256"
+    gh release view "$TAG" --repo "$REPO"
+    ;;
 publish)
     tagged_bundle
     gh release view "$TAG" --repo "$REPO" --json isDraft,body | python3 -c '
@@ -223,7 +262,15 @@ if release["body"].encode("utf-8") != pathlib.Path(sys.argv[1]).read_bytes():
         cmp "$DIST/$asset" "$WORK/$asset"
         rm "$WORK/$asset"
     done
-    # All three assets matched, and no unexpected assets may go public.
+    # The window's zip and checksum (the `gui` command) are optional, but
+    # when attached they must be the bytes `gui` verified.
+    for asset in "$GUI_ZIP" "$GUI_ZIP.sha256"; do
+        if [ -e "$WORK/$asset" ]; then
+            cmp "$GUI_DIR/$asset" "$WORK/$asset"
+            rm "$WORK/$asset"
+        fi
+    done
+    # All assets matched, and no unexpected assets may go public.
     rmdir "$WORK"
     gh release edit "$TAG" --repo "$REPO" --draft=false --latest
     ;;
@@ -238,5 +285,12 @@ verify)
     env STROP_INSTALL_DIR="$WORK/bin" STROP_INSTALL_YES=1 sh install.sh
     "$WORK/bin/strop" --version | grep -q "strop $VERSION"
     "$WORK/bin/strop" --version
+    if [ -d "$GUI_DIR" ]; then
+        mkdir "$WORK/gui"
+        gh release download "$TAG" --repo "$REPO" --dir "$WORK/gui" \
+            --pattern "$GUI_ZIP" --pattern "$GUI_ZIP.sha256"
+        (cd "$WORK/gui" && sha256sum -c "$GUI_ZIP.sha256")
+        cmp "$GUI_DIR/$GUI_ZIP" "$WORK/gui/$GUI_ZIP"
+    fi
     ;;
 esac

@@ -43,6 +43,13 @@ catalog remains the contract for `install.sh`, `strop update`, remote worker
 selection and strop.dev. crates.io and Homebrew are historical installation
 channels and receive no new versions under this model.
 
+The one exception is the Windows window (#382, amendment 2026-12-20): a separate,
+optional `strop-gui-<x.y.z>-x86_64-pc-windows-msvc.zip` with a `.sha256`, unsigned,
+attached to the same GitHub release. It is built from the tag by the dispatch-only
+`gui-release` workflow on a Windows runner (the maintainer's machine cannot build
+Windows binaries, D-051), not locally. It is outside `catalog.json`, `install.sh`,
+`strop update` and the bundle id.
+
 ## Local qualification
 
 Releases are built and qualified on the maintainer's Linux/WSL workstation with
@@ -112,6 +119,12 @@ fails a release. `.github/scripts/binary-report.py` makes both;
    checks, then downloads the draft's assets and compares their names and
    contents and the release body to the local bundle before marking the draft
    public and latest. Neither promotion step rebuilds or replaces assets.
+   After `draft`, `release-local.sh gui` finds the successful `gui-release` run for
+   the tagged commit (`gh workflow run gui-release.yml --ref v<x.y.z> -f ref=v<x.y.z>`
+   starts one), downloads its artifact, checks the checksum and attaches the zip
+   and `.sha256` to the draft. `publish` then also compares those two assets with
+   the downloaded copies. A clean Windows 11 run of the checklist in #382 gates
+   announcing it.
 4. `verify` compares the public catalog to the local artifact facts and installs
    the public tarball into a fresh directory. Both catalogs must name product
    `strop` and the schema number the verifier knows; every other field must

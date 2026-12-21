@@ -175,11 +175,18 @@ and `.github/scripts/release-local.sh`.
    touches `crates/strop-kernel` or `proofs/` runs it without the mutants
    (the `proofs` job, tauten's public toolchain image), and the whole gate
    runs nightly (`nightly.yml`). The supported
-   release artifact is `x86_64-unknown-linux-musl`; every other platform is
-   out of scope. Never claim an unrun lane passed.
+   release artifact is `x86_64-unknown-linux-musl`; the one other artifact is the
+   Windows window (gate 2). Every other platform is out of scope. Never claim an
+   unrun lane passed.
 2. **GitHub release**: `gh release view v<x.y.z>` — exists publicly and latest,
    with the Linux tarball, checksum and `catalog.json` built locally from the
-   tagged source.
+   tagged source. The Windows window's `strop-gui-<x.y.z>-x86_64-pc-windows-msvc.zip`
+   and its `.sha256` are attached to the same release (`release-local.sh gui`): built
+   from the tag by a `gui-release` workflow run on a Windows runner (D-051), checksum
+   verified before upload, never in `catalog.json` or `install.sh`. Its gates: the
+   `windows-gui` CI lane is green for the tagged commit, `gui-release` ran on that
+   tag, and a clean Windows 11 machine started the window against the release's own
+   WSL binary (the checklist in #382; a person does this, no script claims it).
 3. **Public installation**: the live catalog matches the local facts and
    `install.sh` installs the public tarball into a fresh directory; the installed
    `strop --version` reports the new version. crates.io and Homebrew are
@@ -219,7 +226,10 @@ The release is done when all four checks pass, and not one moment before.
   publishing a qualified artifact. A version bump is two moves, both in the
   tagged commit: the workspace `Cargo.toml` version + `cargo check` to sync
   `Cargo.lock` (the release gate runs `--locked` — a stale lock fails the
-  tag's builds). Member crates inherit the version and are `publish = false`;
+  tag's builds). `crates/strop-gui` is its own workspace and cannot inherit: set its
+  `[package] version` and the `strop-bridge` and `strop-gui` version lines of its
+  `Cargo.lock` to the same number in the same commit (`tests/release-catalog.sh`,
+  run by `qualify`, fails a mismatch). Member crates inherit the version and are `publish = false`;
   workspace-internal deps are bare `path` deps with no version pin. A release is done only when the **Release gates**
   section above passes against the live public surfaces.
 - The site must never lie (0004 §4): its frames are captured from the release binary

@@ -1,0 +1,20 @@
+strop-gui bundles the Rust crates listed below (GPUI, which is Apache-2.0, and
+its dependencies) under their own licences. strop itself is MIT: see LICENSE.
+
+Licences used:
+{{#each overview}}
+  {{{name}}} ({{count}} crates)
+{{/each}}
+
+{{#each licenses}}
+================================================================================
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}
