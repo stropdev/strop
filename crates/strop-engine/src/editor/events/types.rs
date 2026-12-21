@@ -47,7 +47,7 @@ impl Notice {
     pub(crate) fn message(self) -> &'static str {
         match self {
             Self::ClipboardCopyTooLarge => {
-                "clipboard copy exceeds bridge message limit; register kept"
+                "clipboard copy is too large for the bridge; register kept"
             }
             Self::ClipboardUnavailable => "clipboard unavailable; register kept",
         }

@@ -1,6 +1,7 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
 use crate::{
+    clipboard::rules::{Copied, Incoming, copy_notice},
     detach::{self, Ending},
     platform,
     settings::Settings,
@@ -23,6 +24,12 @@ pub enum Update {
     Frame(Frame),
     ClipboardRead(u64),
     SetClipboard(String),
+    /// `clipboard_chunks` was agreed: the first update, before any clipboard message.
+    ChunksAgreed,
+    /// The editor stopped waiting for the reply to read `id`.
+    CancelRead(u64),
+    /// A copy in chunks that the window refuses (`transfer`), and what to tell the user.
+    RefuseCopy(u64, String),
     /// A message for the window's strip, from a worker that has no window.
     Notice(String),
     /// Another window took the session (`Bye(Detached)` we did not ask for): stay open and say so.
@@ -135,6 +142,10 @@ fn drive(
     session: bool,
 ) -> Result<(), String> {
     let agreed = negotiate(&mut reader, &mut writer, session)?;
+    if agreed.capabilities.contains(&Capability::ClipboardChunks) {
+        crate::shutdown::delivered(events.send_blocking(Update::ChunksAgreed));
+    }
+    let mut incoming = Incoming::default();
     {
         // Set before `Detach` is written, so the answer is never read as a take-over.
         let detaching = Arc::new(AtomicBool::new(false));
@@ -172,7 +183,20 @@ fn drive(
                     crate::shutdown::delivered(events.send_blocking(Update::ClipboardRead(id)));
                 }
                 Some(Server::SetClipboard { text }) => {
+                    // A whole copy supersedes one that was unfinished.
+                    incoming.cancel(None);
                     crate::shutdown::delivered(events.send_blocking(Update::SetClipboard(text)));
+                }
+                // A copy in chunks is put together here and published only when whole.
+                Some(Server::SetClipboardBegin { transfer, total }) => {
+                    copied(events, incoming.begin(transfer, total));
+                }
+                Some(Server::SetClipboardChunk { transfer, text }) => {
+                    copied(events, incoming.chunk(transfer, &text));
+                }
+                Some(Server::SetClipboardCancel { transfer }) => incoming.cancel(Some(transfer)),
+                Some(Server::ClipboardReadCancel { id }) => {
+                    crate::shutdown::delivered(events.send_blocking(Update::CancelRead(id)));
                 }
                 // The kind decides, never the detail (BRIDGE-11).
                 Some(Server::Bye(bye)) => {
@@ -193,6 +217,18 @@ fn drive(
                 None => return Err("WSL exited without Bye".into()),
             }
         }
+    }
+}
+/// What a piece of a copy in chunks comes to: the whole text, or a refusal.
+fn copied(events: &async_channel::Sender<Update>, copied: Copied) {
+    match copied {
+        Copied::Nothing => {}
+        Copied::Publish(text) => {
+            crate::shutdown::delivered(events.send_blocking(Update::SetClipboard(text)));
+        }
+        Copied::Refuse(transfer, refusal) => crate::shutdown::delivered(
+            events.send_blocking(Update::RefuseCopy(transfer, copy_notice(refusal))),
+        ),
     }
 }
 #[cfg(test)]

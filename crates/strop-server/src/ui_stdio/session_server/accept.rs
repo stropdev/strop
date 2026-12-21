@@ -196,6 +196,7 @@ fn handshake(stream: UnixStream, number: u64, log: WireLog) -> io::Result<Negoti
             Capability::MouseCapture,
             Capability::Detach,
             Capability::Open,
+            Capability::ClipboardChunks,
         ],
         log,
     )?;

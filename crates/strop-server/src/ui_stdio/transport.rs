@@ -41,6 +41,7 @@ pub fn negotiate(log: WireLog) -> io::Result<Transport> {
             Capability::Theme,
             Capability::MouseCapture,
             Capability::Open,
+            Capability::ClipboardChunks,
         ],
         log,
     )
@@ -189,6 +190,18 @@ pub(super) fn inbound(
         }
         Client::ClipboardReply { id, result } => {
             clip.reply(id, result)?;
+            Inbound::Handled
+        }
+        Client::ClipboardReplyBegin { id, total } => {
+            clip.reply_begin(id, total)?;
+            Inbound::Handled
+        }
+        Client::ClipboardReplyChunk { id, text } => {
+            clip.reply_chunk(id, &text)?;
+            Inbound::Handled
+        }
+        Client::SetClipboardCancel { transfer } => {
+            clip.refuse_copy(transfer)?;
             Inbound::Handled
         }
         Client::Close => Inbound::Close,

@@ -9,13 +9,14 @@ mod paths;
 
 use super::{
     clipboard::Clipboard,
+    copy::Copier,
     final_bye, paint, publish_frame, run_turns,
     seam::{self, Arc, AtomicBool},
     transport::{AckSlot, Writer},
 };
 use crate::{
     editor::{
-        events::{Refused, Request, RequestSender},
+        events::{Notice, Refused, Request, RequestSender},
         frontend::HostOutputs,
         Editor,
     },
@@ -35,7 +36,7 @@ use std::{
     thread,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
-use strop_bridge::{frames::Frames, Agreed, Bye, ByeKind, Server};
+use strop_bridge::{frames::Frames, Agreed, Bye, ByeKind};
 
 /// The attached client, if any.
 struct Attached {
@@ -44,6 +45,8 @@ struct Attached {
     ack: AckSlot,
     frames: Frames,
     agreed: Agreed,
+    /// The copy going out to this client, if any.
+    copier: Copier,
     gate: Arc<Gate>,
     stream: UnixStream,
 }
@@ -141,8 +144,11 @@ impl Loop {
                 }
             }
             let mut full = std::mem::take(&mut self.owed_repaint);
-            let writer = self.attached.as_mut().map(|a| &mut a.writer);
-            let end = run_turns(&mut self.session, writer, &mut self.host, &mut full)?;
+            let link = self
+                .attached
+                .as_mut()
+                .map(|a| (&mut a.writer, &mut a.copier));
+            let end = run_turns(&mut self.session, link, &mut self.host, &mut full)?;
             if self.host.quit {
                 break;
             }
@@ -156,7 +162,9 @@ impl Loop {
                     self.lose(&error);
                 }
             }
-            if end == Step::Idle {
+            // A copy still going out is one chunk per turn: no sleeping through it.
+            let copying = self.attached.as_ref().is_some_and(|a| a.copier.busy());
+            if end == Step::Idle && !copying {
                 self.idle()?;
             }
         }
@@ -212,7 +220,10 @@ impl Loop {
         let (input, log, agreed) = transport.into_parts();
         let writer = Writer::over(log.clone(), stream.try_clone()?)?;
         let (gate, ack) = (Gate::new(), AckSlot::new());
-        self.clipboard.reopen()?;
+        let chunks = agreed
+            .capabilities
+            .contains(&strop_bridge::Capability::ClipboardChunks);
+        self.clipboard.reopen(chunks)?;
         // The editor sees a `Focus`, and the client's own `Resize` after it (`DETACH` rule 2).
         self.requests
             .send(Request::Focus(true))
@@ -240,6 +251,7 @@ impl Loop {
             // A new connection has no acknowledged grid: its first frame is full.
             frames: Frames::default(),
             agreed,
+            copier: Copier::new(chunks),
             gate,
             stream,
         });
@@ -335,8 +347,9 @@ impl Loop {
         if let Some(seq) = a.ack.take() {
             a.frames.acknowledge(seq)?;
         }
-        if let Some(id) = self.clipboard.take_request()? {
-            a.writer.queue(&Server::ClipboardRead { id })?;
+        if self.clipboard.service(&mut a.writer, &mut a.copier)? {
+            self.session
+                .apply_event(Request::Notice(Notice::ClipboardUnavailable))?;
         }
         Ok(true)
     }
@@ -360,6 +373,7 @@ impl Loop {
         if let Some(frame) = a.frames.next_frame()? {
             publish_frame(&mut a.writer, frame)?;
         }
+        a.copier.pump(&mut a.writer)?;
         a.writer.flush().map(drop)
     }
 

@@ -1,10 +1,18 @@
 //! What the window does with the clipboard, as pure functions: which chords paste, how a
 //! read becomes a bridge message, how a failure reads. No window, no Windows API.
 use std::{
-    sync::mpsc::{Receiver, RecvTimeoutError},
+    sync::{
+        Condvar, Mutex,
+        mpsc::{Receiver, RecvTimeoutError},
+    },
     time::Duration,
 };
-use strop_bridge::{Client, ClipboardError, codec, input::Input};
+use strop_bridge::{
+    Client, ClipboardError,
+    clipboard::{Assembly, MAX_TOTAL, Refusal, is_chunked},
+    codec,
+    input::Input,
+};
 
 /// The keys GPUI reports for a chord, without GPUI's types.
 #[derive(Clone, Copy, Default)]
@@ -58,21 +66,40 @@ pub fn normalize(text: String) -> String {
         text
     }
 }
-/// A read of the clipboard (or of `req`'s own message) as the message for the wire.
+/// What goes to the editor for a request.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reply {
+    /// One message.
+    Message(Client),
+    /// A reply to the read `id` too long for one message, to go in chunks (`clipboard_chunks`).
+    Chunked { id: u64, text: String },
+}
+/// A read of the clipboard (or of `req`'s own message) as what goes to the wire. `chunks`:
+/// `clipboard_chunks` was agreed, so a text of a read over one chunk goes in pieces, up to
+/// `MAX_TOTAL`.
 /// `Err` only for a paste, which has no request to answer: the caller shows it. A read for
 /// the editor always gets its reply, with the error inside. The refusal covers the whole
-/// message, escaping included, and costs only this read, never the connection.
+/// message, escaping included, and costs only this read, never the connection. A paste is
+/// one message whatever was agreed (`Input::Paste` has no chunks).
 pub fn resolve(
     req: Request,
+    chunks: bool,
     read: impl FnOnce() -> Result<String, ClipboardError>,
-) -> Result<Client, ClipboardError> {
+) -> Result<Reply, ClipboardError> {
     let id = match req {
-        Request::Forward(msg) => return Ok(msg),
+        Request::Forward(msg) => return Ok(Reply::Message(msg)),
         Request::Read(id) => Some(id),
         Request::Paste => None,
     };
     let result = read().and_then(|text| {
         let text = normalize(text);
+        if let (Some(id), true) = (id, chunks && is_chunked(text.len())) {
+            return if text.len() > MAX_TOTAL {
+                Err(ClipboardError::TooLarge)
+            } else {
+                Ok(Reply::Chunked { id, text })
+            };
+        }
         let msg = match id {
             Some(id) => Client::ClipboardReply {
                 id,
@@ -81,19 +108,176 @@ pub fn resolve(
             None => Client::Input(Input::Paste(text)),
         };
         match codec::encode(&msg) {
-            Ok(_) => Ok(msg),
+            Ok(_) => Ok(Reply::Message(msg)),
             Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => Err(ClipboardError::TooLarge),
             Err(e) => Err(ClipboardError::Failed(e.to_string())),
         }
     });
     match (result, id) {
-        (Ok(msg), _) => Ok(msg),
-        (Err(result), Some(id)) => Ok(Client::ClipboardReply {
+        (Ok(reply), _) => Ok(reply),
+        (Err(result), Some(id)) => Ok(Reply::Message(Client::ClipboardReply {
             id,
             result: Err(result),
-        }),
+        })),
         (Err(e), None) => Err(e),
     }
+}
+/// The messages of a chunked reply, one at a time: the `Begin`, then a chunk per call.
+pub struct ReplyChunks {
+    id: u64,
+    text: String,
+    at: usize,
+    begun: bool,
+}
+impl ReplyChunks {
+    pub fn new(id: u64, text: String) -> Self {
+        Self {
+            id,
+            text,
+            at: 0,
+            begun: false,
+        }
+    }
+}
+impl Iterator for ReplyChunks {
+    type Item = Client;
+    fn next(&mut self) -> Option<Client> {
+        let id = self.id;
+        if !self.begun {
+            self.begun = true;
+            let total = u64::try_from(self.text.len()).ok()?;
+            return Some(Client::ClipboardReplyBegin { id, total });
+        }
+        if self.at >= self.text.len() {
+            return None;
+        }
+        let (piece, next) = strop_bridge::clipboard::next_chunk(&self.text, self.at);
+        // A chunk that does not advance would send the same text for ever.
+        if next <= self.at {
+            return None;
+        }
+        self.at = next;
+        Some(Client::ClipboardReplyChunk {
+            id,
+            text: piece.to_owned(),
+        })
+    }
+}
+
+/// A copy from the editor arriving in chunks (`SetClipboardBegin`, `SetClipboardChunk`):
+/// at most one, and it publishes only when complete.
+#[derive(Default)]
+pub struct Incoming(Option<(u64, Assembly)>);
+#[derive(Debug, PartialEq, Eq)]
+pub enum Copied {
+    /// More to come, or a message of a transfer that is not the current one.
+    Nothing,
+    /// The whole text: the Windows clipboard is written now.
+    Publish(String),
+    /// Refused: tell the editor with `SetClipboardCancel { transfer }` and the user with
+    /// `copy_notice`; what had arrived is dropped.
+    Refuse(u64, Refusal),
+}
+impl Incoming {
+    /// A `Begin`. It supersedes a transfer that was unfinished: that one is dropped.
+    pub fn begin(&mut self, transfer: u64, total: u64) -> Copied {
+        self.0 = None;
+        match Assembly::begin(total) {
+            Ok(assembly) => {
+                self.0 = Some((transfer, assembly));
+                Copied::Nothing
+            }
+            Err(refusal) => Copied::Refuse(transfer, refusal),
+        }
+    }
+    pub fn chunk(&mut self, transfer: u64, text: &str) -> Copied {
+        let Some((current, assembly)) = self.0.as_mut().filter(|(t, _)| *t == transfer) else {
+            return Copied::Nothing;
+        };
+        let current = *current;
+        match assembly.push(text) {
+            Ok(None) => Copied::Nothing,
+            Ok(Some(whole)) => {
+                self.0 = None;
+                Copied::Publish(whole)
+            }
+            Err(refusal) => {
+                self.0 = None;
+                Copied::Refuse(current, refusal)
+            }
+        }
+    }
+    /// `SetClipboardCancel` from the editor, or a whole `SetClipboard` that supersedes.
+    pub fn cancel(&mut self, transfer: Option<u64>) {
+        if transfer.is_none_or(|t| self.0.as_ref().is_some_and(|(current, _)| *current == t)) {
+            self.0 = None;
+        }
+    }
+}
+/// What the window shows when it refuses a copy from the editor.
+pub fn copy_notice(refusal: Refusal) -> String {
+    match refusal {
+        Refusal::Total => "copy: the text is over 64 MiB".into(),
+        Refusal::Chunk | Refusal::Overrun => "copy: the editor sent a malformed text".into(),
+    }
+}
+
+/// How many chunks of a reply may be queued for the writer at once.
+const IN_FLIGHT: usize = 1;
+/// Paces a chunked reply: its chunks are queued one at a time, each after the writer took the
+/// one before, so a frame acknowledgement or a key sent meanwhile waits for at most one
+/// chunk, not for the whole text.
+pub struct Pace {
+    queued: Mutex<(usize, bool)>,
+    taken: Condvar,
+}
+impl Pace {
+    pub fn new() -> Self {
+        Self {
+            queued: Mutex::new((0, false)),
+            taken: Condvar::new(),
+        }
+    }
+    /// Wait until a chunk may be queued, then count it. `false`: the writer is gone, or
+    /// `stop` says the reply was cancelled.
+    pub fn enter(&self, stop: impl Fn() -> bool) -> bool {
+        let mut state = self.queued.lock().unwrap_or_else(|p| p.into_inner());
+        loop {
+            if state.1 || stop() {
+                return false;
+            }
+            if state.0 < IN_FLIGHT {
+                state.0 += 1;
+                return true;
+            }
+            // Timed, so that a cancel is seen while the writer is slow.
+            state = self
+                .taken
+                .wait_timeout(state, Duration::from_millis(50))
+                .unwrap_or_else(|p| p.into_inner())
+                .0;
+        }
+    }
+    /// The writer took a chunk.
+    pub fn taken(&self) {
+        let mut state = self.queued.lock().unwrap_or_else(|p| p.into_inner());
+        state.0 = state.0.saturating_sub(1);
+        self.taken.notify_all();
+    }
+    /// The writer is gone: nothing more is queued.
+    pub fn close(&self) {
+        self.queued.lock().unwrap_or_else(|p| p.into_inner()).1 = true;
+        self.taken.notify_all();
+    }
+}
+impl Default for Pace {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+/// A message of a chunked reply is paced; nothing else is.
+pub fn is_reply_chunk(msg: &Client) -> bool {
+    matches!(msg, Client::ClipboardReplyChunk { .. })
 }
 /// What the window shows when a paste shortcut finds nothing to paste.
 pub fn paste_notice(e: &ClipboardError) -> String {
@@ -147,32 +331,32 @@ mod tests {
     #[test]
     fn a_read_answers_its_own_id_with_lf_text() {
         assert_eq!(
-            resolve(Request::Read(17), ok("a\r\nb\r\n")).unwrap(),
-            Client::ClipboardReply {
+            resolve(Request::Read(17), false, ok("a\r\nb\r\n")).unwrap(),
+            Reply::Message(Client::ClipboardReply {
                 id: 17,
                 result: Ok("a\nb\n".into())
-            }
+            })
         );
     }
     #[test]
     fn a_paste_shortcut_sends_the_text_as_a_paste() {
         assert_eq!(
-            resolve(Request::Paste, ok("x\r\ny")).unwrap(),
-            Client::Input(Input::Paste("x\ny".into()))
+            resolve(Request::Paste, true, ok("x\r\ny")).unwrap(),
+            Reply::Message(Client::Input(Input::Paste("x\ny".into())))
         );
     }
     #[test]
     fn a_non_text_clipboard_is_a_typed_reply_for_a_read_and_an_error_for_a_paste() {
         let none = || Err(ClipboardError::Unavailable);
         assert_eq!(
-            resolve(Request::Read(5), none).unwrap(),
-            Client::ClipboardReply {
+            resolve(Request::Read(5), true, none).unwrap(),
+            Reply::Message(Client::ClipboardReply {
                 id: 5,
                 result: Err(ClipboardError::Unavailable)
-            }
+            })
         );
         assert_eq!(
-            resolve(Request::Paste, none).unwrap_err(),
+            resolve(Request::Paste, true, none).unwrap_err(),
             ClipboardError::Unavailable
         );
     }
@@ -181,23 +365,174 @@ mod tests {
         // Each backslash escapes to two bytes: the cap counts the encoded message.
         let big = || Ok("\\".repeat(codec::MAX_PAYLOAD / 2));
         assert_eq!(
-            resolve(Request::Read(1), big).unwrap(),
-            Client::ClipboardReply {
+            resolve(Request::Read(1), false, big).unwrap(),
+            Reply::Message(Client::ClipboardReply {
                 id: 1,
                 result: Err(ClipboardError::TooLarge)
-            }
+            })
         );
         assert_eq!(
-            resolve(Request::Paste, big).unwrap_err(),
+            resolve(Request::Paste, false, big).unwrap_err(),
             ClipboardError::TooLarge
         );
+        // A paste shortcut has no chunks: it is refused whatever was agreed.
+        assert_eq!(
+            resolve(Request::Paste, true, big).unwrap_err(),
+            ClipboardError::TooLarge
+        );
+    }
+    #[test]
+    fn a_long_read_goes_in_chunks_only_when_agreed_and_up_to_the_limit() {
+        let long = |n: usize| move || Ok("x".repeat(n));
+        let one = strop_bridge::clipboard::CHUNK;
+        assert!(matches!(
+            resolve(Request::Read(2), true, long(one)).unwrap(),
+            Reply::Message(Client::ClipboardReply { result: Ok(_), .. })
+        ));
+        assert!(matches!(
+            resolve(Request::Read(2), true, long(one + 1)).unwrap(),
+            Reply::Chunked { id: 2, .. }
+        ));
+        assert!(matches!(
+            resolve(Request::Read(2), true, long(MAX_TOTAL)).unwrap(),
+            Reply::Chunked { .. }
+        ));
+        for (chunks, n) in [(true, MAX_TOTAL + 1), (false, 9 << 20)] {
+            assert_eq!(
+                resolve(Request::Read(2), chunks, long(n)).unwrap(),
+                Reply::Message(Client::ClipboardReply {
+                    id: 2,
+                    result: Err(ClipboardError::TooLarge)
+                }),
+                "chunks={chunks} n={n}"
+            );
+        }
+        // the length that counts is the normalised one, as it is what goes on the wire
+        let crlf = || Ok("\r\n".repeat(one / 2 + 1));
+        assert!(matches!(
+            resolve(Request::Read(3), true, crlf).unwrap(),
+            Reply::Message(Client::ClipboardReply { result: Ok(_), .. })
+        ));
+    }
+    #[test]
+    fn a_chunked_reply_is_a_begin_then_chunks_that_join_to_the_text() {
+        let text = "é€😀 line\n".repeat(400_000);
+        let mut messages = ReplyChunks::new(9, text.clone());
+        let Some(Client::ClipboardReplyBegin { id: 9, total }) = messages.next() else {
+            panic!("no Begin first");
+        };
+        assert_eq!(total as usize, text.len());
+        let mut joined = String::new();
+        for message in messages {
+            let Client::ClipboardReplyChunk { id: 9, text } = message else {
+                panic!("not a chunk");
+            };
+            assert!(
+                codec::encode(&Client::ClipboardReplyChunk {
+                    id: 9,
+                    text: text.clone()
+                })
+                .is_ok()
+            );
+            joined += &text;
+        }
+        assert!(joined == text);
+    }
+    #[test]
+    fn a_copy_from_the_editor_publishes_only_when_whole() {
+        let mut incoming = Incoming::default();
+        assert_eq!(incoming.begin(4, 6), Copied::Nothing);
+        assert_eq!(
+            incoming.chunk(5, "zzz"),
+            Copied::Nothing,
+            "another transfer: ignored"
+        );
+        assert_eq!(incoming.chunk(4, "abc"), Copied::Nothing);
+        assert_eq!(incoming.chunk(4, "def"), Copied::Publish("abcdef".into()));
+        assert_eq!(
+            incoming.chunk(4, "late"),
+            Copied::Nothing,
+            "finished: ignored"
+        );
+    }
+    #[test]
+    fn a_cancelled_or_superseded_copy_publishes_nothing() {
+        let mut incoming = Incoming::default();
+        incoming.begin(1, 6);
+        incoming.chunk(1, "abc");
+        incoming.cancel(Some(2)); // not the current one
+        assert_eq!(incoming.chunk(1, "def"), Copied::Publish("abcdef".into()));
+        incoming.begin(3, 6);
+        incoming.chunk(3, "abc");
+        incoming.cancel(Some(3));
+        assert_eq!(incoming.chunk(3, "def"), Copied::Nothing);
+        incoming.begin(4, 6);
+        incoming.chunk(4, "abc");
+        incoming.begin(5, 3); // supersedes: the partial of 4 is gone
+        assert_eq!(incoming.chunk(4, "def"), Copied::Nothing);
+        assert_eq!(incoming.chunk(5, "xyz"), Copied::Publish("xyz".into()));
+        incoming.begin(6, 6);
+        incoming.chunk(6, "abc");
+        incoming.cancel(None); // a whole `SetClipboard` supersedes
+        assert_eq!(incoming.chunk(6, "def"), Copied::Nothing);
+    }
+    #[test]
+    fn a_copy_over_the_limit_or_malformed_is_refused_and_dropped() {
+        let mut incoming = Incoming::default();
+        assert_eq!(
+            incoming.begin(1, MAX_TOTAL as u64 + 1),
+            Copied::Refuse(1, Refusal::Total)
+        );
+        assert_eq!(incoming.chunk(1, "abc"), Copied::Nothing);
+        incoming.begin(2, 3);
+        assert_eq!(
+            incoming.chunk(2, "abcd"),
+            Copied::Refuse(2, Refusal::Overrun)
+        );
+        assert_eq!(
+            incoming.chunk(2, "abc"),
+            Copied::Nothing,
+            "dropped with the refusal"
+        );
+        incoming.begin(3, 3);
+        assert_eq!(incoming.chunk(3, ""), Copied::Refuse(3, Refusal::Chunk));
+        assert!(copy_notice(Refusal::Total).contains("64 MiB"));
+    }
+    #[test]
+    fn a_paced_reply_queues_one_chunk_until_the_writer_takes_it() {
+        let pace = std::sync::Arc::new(Pace::new());
+        assert!(pace.enter(|| false));
+        let waiter = {
+            let pace = pace.clone();
+            std::thread::spawn(move || pace.enter(|| false))
+        };
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!waiter.is_finished(), "a second chunk waited for the first");
+        pace.taken();
+        assert!(waiter.join().unwrap());
+        // a cancelled reply and a writer that is gone both stop the wait
+        assert!(!pace.enter(|| true));
+        pace.close();
+        assert!(!pace.enter(|| false));
+    }
+    #[test]
+    fn only_a_reply_chunk_is_paced() {
+        assert!(is_reply_chunk(&Client::ClipboardReplyChunk {
+            id: 1,
+            text: "a".into()
+        }));
+        assert!(!is_reply_chunk(&Client::FrameAck { seq: 1 }));
+        assert!(!is_reply_chunk(&Client::ClipboardReplyBegin {
+            id: 1,
+            total: 1
+        }));
     }
     #[test]
     fn a_forwarded_message_passes_unread() {
         let never = || -> Result<String, ClipboardError> { panic!("read the clipboard") };
         assert_eq!(
-            resolve(Request::Forward(Client::Focus(true)), never).unwrap(),
-            Client::Focus(true)
+            resolve(Request::Forward(Client::Focus(true)), true, never).unwrap(),
+            Reply::Message(Client::Focus(true))
         );
     }
     #[test]

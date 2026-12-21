@@ -1,5 +1,6 @@
 //! Protocol 2 (docs/specs/bridge.md): one local editor and one client. No native dependencies.
 #![deny(unreachable_pub)]
+pub mod clipboard;
 pub mod codec;
 pub mod frames;
 pub mod input;
@@ -60,8 +61,7 @@ impl Hello {
     }
 }
 
-/// The closed list of capability names (spec, "Capabilities"). Reserved for its issue and
-/// not here: `clipboard_chunks` (#408).
+/// The closed list of capability names (spec, "Capabilities").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Capability {
     Title,
@@ -73,6 +73,8 @@ pub enum Capability {
     /// A client names it when it can send `Client::Open`; the server names it when it
     /// handles one (bridge.md, "Opening a file").
     Open,
+    /// Clipboard texts over `clipboard::CHUNK` bytes cross in chunks (#408).
+    ClipboardChunks,
 }
 impl Capability {
     pub fn name(self) -> &'static str {
@@ -82,6 +84,7 @@ impl Capability {
             Self::MouseCapture => "mouse_capture",
             Self::Detach => "detach",
             Self::Open => "open",
+            Self::ClipboardChunks => "clipboard_chunks",
         }
     }
     pub fn from_name(name: &str) -> Option<Self> {
@@ -91,6 +94,7 @@ impl Capability {
             Self::MouseCapture,
             Self::Detach,
             Self::Open,
+            Self::ClipboardChunks,
         ]
         .into_iter()
         .find(|capability| capability.name() == name)
@@ -187,6 +191,20 @@ pub enum Client {
         id: u64,
         result: Result<String, ClipboardError>,
     },
+    /// A paste in chunks: begins the reply to read `id` (`clipboard_chunks`; spec, "Chunked
+    /// clipboard").
+    ClipboardReplyBegin {
+        id: u64,
+        total: u64,
+    },
+    ClipboardReplyChunk {
+        id: u64,
+        text: String,
+    },
+    /// The window refuses the copy `transfer`.
+    SetClipboardCancel {
+        transfer: u64,
+    },
     Close,
     /// Close the window and keep the session. Sent only when `detach` was agreed (BRIDGE-4);
     /// the server answers `Bye(Detached)`.
@@ -203,8 +221,29 @@ pub enum Client {
 pub enum Server {
     Hello(Hello),
     Frame(Frame),
-    SetClipboard { text: String },
-    ClipboardRead { id: u64 },
+    SetClipboard {
+        text: String,
+    },
+    ClipboardRead {
+        id: u64,
+    },
+    /// A copy in chunks (`clipboard_chunks`; spec, "Chunked clipboard").
+    SetClipboardBegin {
+        transfer: u64,
+        total: u64,
+    },
+    SetClipboardChunk {
+        transfer: u64,
+        text: String,
+    },
+    /// The editor abandons the copy `transfer`.
+    SetClipboardCancel {
+        transfer: u64,
+    },
+    /// The editor stops waiting for the reply to read `id`.
+    ClipboardReadCancel {
+        id: u64,
+    },
     Bye(Bye),
 }
 

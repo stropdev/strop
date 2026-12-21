@@ -11,6 +11,7 @@ pub fn capabilities(session: bool) -> Vec<Capability> {
         Capability::Theme,
         Capability::MouseCapture,
         Capability::Open,
+        Capability::ClipboardChunks,
     ];
     if session {
         list.push(Capability::Detach);
@@ -70,7 +71,8 @@ mod tests {
     fn only_a_session_names_detach() {
         assert!(capabilities(true).contains(&Capability::Detach));
         assert!(!capabilities(false).contains(&Capability::Detach));
-        assert_eq!(capabilities(false).len(), 4);
+        assert_eq!(capabilities(false).len(), 5);
+        assert!(capabilities(false).contains(&Capability::ClipboardChunks));
     }
     #[test]
     fn closing_detaches_in_a_session_and_quits_otherwise() {

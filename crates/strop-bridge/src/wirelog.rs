@@ -109,6 +109,18 @@ impl Describe for Server {
             ),
             Server::SetClipboard { text } => with("SetClipboard", json!({ "bytes": text.len() })),
             Server::ClipboardRead { id } => with("ClipboardRead", json!({ "id": id })),
+            Server::SetClipboardBegin { transfer, total } => with(
+                "SetClipboardBegin",
+                json!({ "transfer": transfer, "total": total }),
+            ),
+            Server::SetClipboardChunk { transfer, text } => with(
+                "SetClipboardChunk",
+                json!({ "transfer": transfer, "bytes": text.len() }),
+            ),
+            Server::SetClipboardCancel { transfer } => {
+                with("SetClipboardCancel", json!({ "transfer": transfer }))
+            }
+            Server::ClipboardReadCancel { id } => with("ClipboardReadCancel", json!({ "id": id })),
             Server::Bye(bye) => bye_fields(bye),
         }
     }
@@ -126,6 +138,16 @@ impl Describe for Client {
             Client::FrameAck { seq } => with("FrameAck", json!({ "seq": seq })),
             Client::ClipboardReply { id, result } => {
                 with("ClipboardReply", json!({ "id": id, "ok": result.is_ok() }))
+            }
+            Client::ClipboardReplyBegin { id, total } => {
+                with("ClipboardReplyBegin", json!({ "id": id, "total": total }))
+            }
+            Client::ClipboardReplyChunk { id, text } => with(
+                "ClipboardReplyChunk",
+                json!({ "id": id, "bytes": text.len() }),
+            ),
+            Client::SetClipboardCancel { transfer } => {
+                with("SetClipboardCancel", json!({ "transfer": transfer }))
             }
             Client::Close => kind("Close"),
             Client::Detach => kind("Detach"),

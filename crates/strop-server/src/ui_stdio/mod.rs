@@ -1,6 +1,7 @@
 //! A single attached painted-grid client. All editor changes, including a
 //! failed host-effect notice, cross the same tape boundary as the TUI.
 mod clipboard;
+mod copy;
 mod handoff;
 mod input;
 mod seam;
@@ -13,6 +14,8 @@ use crate::{
     },
     frame_capture, Session, Step, Turn,
 };
+use clipboard::Clipboard;
+use copy::{Copier, Copy};
 use ratatui::{backend::TestBackend, Terminal};
 pub use session_server::{
     attach, list, probe, serve_session, stop, AlreadyRunning, Bound, Listed, Probe, SessionDir,
@@ -21,7 +24,7 @@ pub use session_server::{
 use std::{io, thread, time::Instant};
 use strop_bridge::{
     frames::{Frames, Grid},
-    CursorShape, CursorStyle, Focus, Server,
+    Capability, CursorShape, CursorStyle, Focus, Server,
 };
 pub use transport::{negotiate, Transport};
 use transport::{Reader, Writer};
@@ -29,11 +32,14 @@ use transport::{Reader, Writer};
 /// Serve one attached painted-grid client over `transport` until the editor
 /// quits or the pipe fails; then shut the session down either way.
 pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
-    let clipboard = clipboard::Clipboard::new();
+    let clipboard = Clipboard::new();
     editor.set_clipboard_source(Box::new(clipboard.clone()));
     let (mut session, requests) = Session::live(editor);
     let mut terminal = Terminal::new(TestBackend::new(80, 24))?;
     let agreed = transport.agreed().clone();
+    let chunks = agreed.capabilities.contains(&Capability::ClipboardChunks);
+    clipboard.reopen(chunks)?;
+    let mut copier = Copier::new(chunks);
     let mut writer = Writer::start(transport.log())?;
     let reader = Reader::start(transport, requests, clipboard.clone())?;
     let mut frames = Frames::default();
@@ -49,11 +55,12 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
             if let Some(seq) = reader.take_ack() {
                 frames.acknowledge(seq)?;
             }
-            if let Some(id) = clipboard.take_request()? {
-                writer.queue(&Server::ClipboardRead { id })?;
+            if clipboard.service(&mut writer, &mut copier)? {
+                session.apply_event(Request::Notice(Notice::ClipboardUnavailable))?;
             }
             let mut full = std::mem::take(&mut owed_repaint);
-            let end = run_turns(&mut session, Some(&mut writer), &mut host, &mut full)?;
+            let link = Some((&mut writer, &mut copier));
+            let end = run_turns(&mut session, link, &mut host, &mut full)?;
             if host.quit || end == Step::InputClosed {
                 break;
             }
@@ -68,8 +75,10 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
             if let Some(frame) = frames.next_frame()? {
                 publish_frame(&mut writer, frame)?;
             }
+            copier.pump(&mut writer)?;
             writer.flush()?;
-            if end == Step::Idle {
+            // A copy still going out is one chunk per turn: no sleeping through it.
+            if end == Step::Idle && !copier.busy() {
                 let idle = session.idle(Instant::now())?;
                 if let Some(woken) = idle.woken {
                     debug_assert!(woken.set_clipboard.is_none(), "a wake copies nothing");
@@ -103,15 +112,15 @@ fn final_bye(result: &io::Result<()>) -> strop_bridge::Bye {
 /// `full` collects the engine's requests for a repaint, `host` is the last step's outputs.
 fn run_turns(
     session: &mut Session,
-    mut writer: Option<&mut Writer>,
+    mut link: Option<(&mut Writer, &mut Copier)>,
     host: &mut frontend::HostOutputs,
     full: &mut bool,
 ) -> io::Result<Step> {
     loop {
         let Turn { step, host: last } = session.turn(Instant::now())?;
         *full |= last.repaint;
-        if let (Some(text), Some(writer)) = (last.set_clipboard.clone(), writer.as_deref_mut()) {
-            publish_copy(session, writer, text)?;
+        if let (Some(text), Some((writer, copier))) = (last.set_clipboard.clone(), link.as_mut()) {
+            publish_copy(session, writer, copier, text)?;
         }
         *host = last;
         if step != Step::Applied {
@@ -137,12 +146,17 @@ fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<
     writer.queue(&message)
 }
 
-fn publish_copy(session: &mut Session, writer: &mut Writer, text: String) -> io::Result<()> {
-    match writer.queue(&Server::SetClipboard { text }) {
-        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => session
+fn publish_copy(
+    session: &mut Session,
+    writer: &mut Writer,
+    copier: &mut Copier,
+    text: String,
+) -> io::Result<()> {
+    match copier.publish(writer, text)? {
+        Copy::Sent => Ok(()),
+        Copy::TooLarge => session
             .apply_event(Request::Notice(Notice::ClipboardCopyTooLarge))
             .map(drop),
-        result => result,
     }
 }
 

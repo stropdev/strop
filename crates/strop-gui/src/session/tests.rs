@@ -56,7 +56,8 @@ fn mismatch_names_versions_and_sends_bye() {
             Capability::Title,
             Capability::Theme,
             Capability::MouseCapture,
-            Capability::Open
+            Capability::Open,
+            Capability::ClipboardChunks
         ])))
     );
     assert!(matches!(
@@ -89,7 +90,8 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
                 Capability::Title,
                 Capability::Theme,
                 Capability::MouseCapture,
-                Capability::Open
+                Capability::Open,
+                Capability::ClipboardChunks
             ])))
         );
         codec::send(
@@ -162,9 +164,11 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
     else {
         panic!("expected a clipboard read")
     };
-    use crate::clipboard::rules::{Request, resolve};
-    tx.send(resolve(Request::Read(id), || Ok(native)).unwrap())
-        .unwrap();
+    use crate::clipboard::rules::{Reply, Request, resolve};
+    let Reply::Message(reply) = resolve(Request::Read(id), false, || Ok(native)).unwrap() else {
+        panic!("a short text goes whole")
+    };
+    tx.send(reply).unwrap();
     let mut grid = Grid::default();
     for seq in 1..=3 {
         let Update::Frame(frame) = next(&updates, || peer.is_finished() || driver.is_finished())
@@ -556,4 +560,76 @@ fn an_open_the_editor_did_not_agree_to_is_never_sent() {
     assert!(refused.contains("strop update"), "{refused}");
     assert_eq!(permitted(open(), &agreed(&[Capability::Open])), Ok(open()));
     assert_eq!(permitted(Client::Close, &agreed(&[])), Ok(Client::Close));
+}
+/// The updates `drive` makes of a peer that agreed `clipboard_chunks` and sends `script`.
+fn updates_of(script: &[Server]) -> Vec<Update> {
+    let hello = Server::Hello(Hello {
+        strop_version: "test".into(),
+        ..Hello::local(&[Capability::ClipboardChunks])
+    });
+    let bytes: Vec<u8> = std::iter::once(&hello)
+        .chain(script)
+        .flat_map(|m| codec::encode(m).unwrap())
+        .chain(codec::encode(&Server::Bye(Bye::new(ByeKind::Quit, "done"))).unwrap())
+        .collect();
+    let (events, updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    drive(bytes.as_slice(), io::sink(), inputs, &events, false).unwrap();
+    drop(events);
+    std::iter::from_fn(|| updates.try_recv().ok()).collect()
+}
+fn chunk(transfer: u64, text: &str) -> Server {
+    Server::SetClipboardChunk {
+        transfer,
+        text: text.into(),
+    }
+}
+#[test]
+fn a_copy_in_chunks_is_set_once_and_only_when_whole() {
+    let updates = updates_of(&[
+        Server::SetClipboardBegin {
+            transfer: 1,
+            total: 6,
+        },
+        chunk(1, "abc"),
+        Server::SetClipboardBegin {
+            transfer: 2,
+            total: 6,
+        },
+        chunk(1, "zzz"), // the superseded one: ignored
+        chunk(2, "abc"),
+        chunk(2, "def"),
+        Server::SetClipboardBegin {
+            transfer: 3,
+            total: 4,
+        },
+        chunk(3, "ab"),
+        Server::SetClipboardCancel { transfer: 3 },
+        chunk(3, "cd"), // after the cancel: ignored, nothing is set
+        Server::ClipboardReadCancel { id: 9 },
+    ]);
+    let kinds: Vec<_> = updates
+        .iter()
+        .map(|u| match u {
+            Update::ChunksAgreed => "agreed".to_owned(),
+            Update::SetClipboard(text) => format!("set {text}"),
+            Update::CancelRead(id) => format!("cancel {id}"),
+            _ => "other".to_owned(),
+        })
+        .collect();
+    assert_eq!(kinds, ["agreed", "set abcdef", "cancel 9"]);
+}
+#[test]
+fn a_copy_over_the_limit_is_refused_with_a_cancel_and_a_notice() {
+    let total = strop_bridge::clipboard::MAX_TOTAL as u64 + 1;
+    let updates = updates_of(&[
+        Server::SetClipboardBegin { transfer: 4, total },
+        chunk(4, "late"),
+    ]);
+    assert!(matches!(updates[0], Update::ChunksAgreed));
+    let Update::RefuseCopy(4, why) = &updates[1] else {
+        panic!("not refused")
+    };
+    assert!(why.contains("64 MiB"), "{why}");
+    assert_eq!(updates.len(), 2, "the late chunk set nothing");
 }

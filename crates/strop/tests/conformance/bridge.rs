@@ -108,6 +108,13 @@ impl Peer {
                 return Err(format!("the bridge ended the session: {reason}"));
             }
             Server::Hello { .. } => return Err("a second hello".into()),
+            // This peer agrees no capability, so none of these may come (BRIDGE-4).
+            other @ (Server::SetClipboardBegin { .. }
+            | Server::SetClipboardChunk { .. }
+            | Server::SetClipboardCancel { .. }
+            | Server::ClipboardReadCancel { .. }) => {
+                return Err(format!("a chunk message that was not agreed: {other:?}"));
+            }
         }
         Ok(())
     }
