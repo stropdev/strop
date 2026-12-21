@@ -120,8 +120,9 @@ impl Peer {
             }
         }
     }
+    /// `:qa!`, since `Close` is refused while a buffer is modified (#1014).
     fn quit(&mut self) {
-        self.send(Client::Close);
+        self.chars("\u{1b}:qa!\n");
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             assert!(Instant::now() < deadline);

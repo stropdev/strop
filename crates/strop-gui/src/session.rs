@@ -310,7 +310,8 @@ fn drive(
                     );
                     return;
                 }
-                if matches!(msg, Client::Close | Client::Detach) {
+                // `Close` may be refused by the editor, so input goes on after it.
+                if matches!(msg, Client::Detach) {
                     return;
                 }
             }

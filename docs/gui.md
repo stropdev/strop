@@ -80,8 +80,11 @@ home directory (change that in `gui.toml`, below). A file operand is turned into
 The window sends keys to strop as you type them, with these exceptions that
 Windows keeps (the list lives in one table in `crates/strop-gui/src/keys.rs`):
 
-- Alt+F4 closes the window the same way the close button does: strop is asked
-  to quit, so an unsaved buffer prompts as usual.
+- Alt+F4 closes the window the same way the close button does. Without a
+  `session` strop is asked to quit, as `:qa` would: with an unsaved buffer (or
+  a running terminal, or unconfirmed file changes) strop refuses, shows its
+  usual message on the screen and the window stays open. With a `session` the
+  window detaches instead (see below).
 - Alt+Space opens the window menu.
 
 Every other Alt chord, such as Alt+letter, goes to strop.
@@ -95,8 +98,10 @@ off in the editor, and the window then sends nothing.
 clipboard, and `"+p`, `"*p` read from it. Ctrl+Shift+V and Shift+Insert paste
 the Windows clipboard as text into the focused field or buffer; no other chord
 is taken from the editor. Line endings are converted (CRLF to LF) on the way
-in. A clipboard that holds no text, or text larger than one message, is
-refused with a notice. If the program holding the clipboard does not answer,
+in. A clipboard that holds no text is refused with a notice, and so is a text
+over 64 MiB. A text over 1 MiB crosses in pieces, both when you paste with `"+p`
+and when you copy; only the paste shortcut is limited to one message (8 MiB),
+and a larger text is refused with a notice there: use `"+p` for it. If the program holding the clipboard does not answer,
 that one paste is dropped after a second or two; nothing else stops.
 
 **Dropping a file** from Explorer on the window opens it in the editor you are already in, as `:e FILE` would: no new window and no new session. A buffer with unsaved changes refuses the drop with `:e`'s own message and nothing changes; save and drop again. A directory opens as a listing. The drop is never typed, so it does not reach a terminal pane, whichever pane has focus. Of several files the first opens and the strip says how many were left. If the path cannot be converted (`wslpath` failed, WSL is not running) the strip says why, and an older strop in WSL that does not know the request says to run `strop update`. The rule is in [the bridge spec](specs/bridge.md#opening-a-file).
@@ -129,13 +134,15 @@ is drawn smaller to fit its cells rather than shifting the grid.
 With `session = "work"` in `gui.toml`, closing the window no longer stops strop. The window starts
 `strop session attach work` in WSL (instead of `strop --ui-stdio`), which starts the session when none
 runs and attaches to it when one does. Its buffers, undo history, registers, language servers, terminals and
-open pickers are all still there when the next window attaches. The close button and Alt+F4 only detach;
+open pickers are all still there when the next window attaches. The close button and Alt+F4 only detach, so they
+never ask about unsaved buffers;
 `:qa` (or `strop session stop`) is what ends the session, and the window then closes as usual.
 
 One window is attached at a time. Opening a second window with the same session takes it over, and the
 first one stays open, empty, with "This session was opened in another window" in its strip. Close it, or
 reopen strop there to take the session back. Without `session` nothing changes: each window starts its own
-editor and the close button asks it to quit.
+editor, and the close button asks it to quit as `:qa` would: with an unsaved buffer strop refuses, shows its
+message on the screen, and the window stays open until you save or quit with `:qa!`.
 
 `session` is a name of up to 64 letters, digits, `.`, `_` and `-`, not starting with a dot. The window
 checks WSL as usual before it starts; if the strop in WSL is too old to have `session` it says so and
@@ -195,14 +202,17 @@ Nothing is lost when this happens: the editor in WSL has not opened your files
 yet. The rules are in [bridge.md](specs/bridge.md) ("Compatibility") and
 decisions F10, D-033 and D-034.
 
-## Detach and reattach: coming
+## Detach and reattach
 
-Today closing the window ends the editor session, so quit with strop's own
-commands as usual. Keeping strop running in WSL when the window closes, and
-reattaching the next window to it, is planned
-([#998](https://github.com/stropdev/strop/issues/998) and
-[#405](https://github.com/stropdev/strop/issues/405)); it is not in this
-release.
+With a `session` in `gui.toml` (see "Sessions that outlive the window") closing the window detaches and
+strop keeps running in WSL; the next window reattaches. Without one, closing the window follows the
+`:qa` rules described under "Keys, mouse and clipboard". The protocol is in
+[the bridge spec](specs/bridge.md#detach-and-reattach).
+
+## Accessibility
+
+There is no screen-reader support: the window paints a grid and does not expose it to assistive
+technology ([#402](https://github.com/stropdev/strop/issues/402), dropped by the maintainer on 2026-12-09).
 
 ## Settings: `%APPDATA%\strop\gui.toml`
 

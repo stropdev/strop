@@ -326,7 +326,11 @@ fn run(scenario: &Scenario) -> Result<(), String> {
         }
     }
     if !scenario.exits {
-        peer.send(Client::Close);
+        // `Close` is `:qa`, refused while a scenario leaves a buffer modified (#1014).
+        peer.send(Client::Bye(strop_bridge::Bye::new(
+            strop_bridge::ByeKind::Quit,
+            "scenario over",
+        )));
     }
     // The session ends with a Bye, then the process exits 0.
     let deadline = Instant::now() + Duration::from_secs(60);

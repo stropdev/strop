@@ -143,8 +143,11 @@ impl Peer {
             }
         }
     }
+    /// End the session with `:qa!`: `Close` is refused while a buffer is modified (#1014).
     fn close(&mut self) {
-        self.send(Client::Close);
+        self.key(KeyCode::Escape);
+        self.chars(":qa!");
+        self.key(KeyCode::Enter);
         while !matches!(self.recv(), Server::Bye(_)) {}
         assert!(self.child.wait().unwrap().success());
     }
@@ -670,4 +673,47 @@ fn a_drop_while_a_terminal_owns_input_never_reaches_the_terminal() {
         b"",
         "the terminal received input"
     );
+}
+
+/// #1014: `Close` is `:qa` as a request, as in the session server. With a modified buffer it is
+/// refused with the editor's message on the grid, the buffer survives and the session goes on.
+#[test]
+fn close_with_an_unsaved_buffer_is_refused_and_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = open_peer(dir.path());
+    peer.chars("iEDITED ");
+    peer.until(|rows| contains(rows, "EDITED note body"));
+    peer.send(Client::Close);
+    peer.until(|rows| contains(rows, "unsaved"));
+    assert!(contains(&peer.rows, "EDITED note body"));
+    // still serving: a key reaches the editor, and the session is not over
+    peer.key(KeyCode::Escape);
+    peer.chars(":qa!");
+    peer.key(KeyCode::Enter);
+    while !matches!(peer.recv(), Server::Bye(_)) {}
+    assert!(peer.child.wait().unwrap().success());
+    assert_eq!(
+        fs::read_to_string(dir.path().join("note.txt")).unwrap(),
+        "note body\n",
+        "nothing was written"
+    );
+}
+
+/// #1014: with nothing modified `Close` quits, with one `Bye(Quit)`.
+#[test]
+fn close_when_clean_quits() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = open_peer(dir.path());
+    peer.send(Client::Close);
+    loop {
+        match peer.recv() {
+            Server::Bye(bye) => {
+                assert_eq!(bye.kind, ByeKind::Quit);
+                break;
+            }
+            Server::Frame(_) => {}
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert!(peer.child.wait().unwrap().success());
 }

@@ -280,8 +280,11 @@ impl EditorWindow {
                 if v.tx.is_none() || v.closing {
                     return true;
                 }
-                v.closing = true;
-                v.send(detach::close_message(v.settings.session.is_some()), cx);
+                // Only `Detach` is final. `Close` may be refused (a modified buffer): the window
+                // stays open and usable, and the editor's message arrives on the grid.
+                let message = detach::close_message(v.settings.session.is_some());
+                v.closing = message == Client::Detach;
+                v.send(message, cx);
                 false
             })
             .unwrap_or(true)
