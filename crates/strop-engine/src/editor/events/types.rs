@@ -186,7 +186,7 @@ impl EngineEvent {
         matches!(self, Self::Io(_))
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn is_terminal(&self) -> bool {
         matches!(self, Self::Terminal(_) | Self::TerminalJob(_))
     }

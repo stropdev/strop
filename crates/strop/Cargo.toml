@@ -10,7 +10,7 @@ publish = false
 # The embedded terminal, on in every released binary. Off, the build needs no
 # Zig and the terminal commands answer "built without terminal support".
 default = ["terminal"]
-terminal = ["dep:strop-terminal-io"]
+terminal = ["strop-server/terminal"]
 # Test-only: a bridge whose frame machine has one transition broken, for the
 # trace validator's "it must bite" test (models/validate_trace.py, #515).
 mutant-early-flight = ["strop-bridge/mutant-early-flight"]
@@ -20,14 +20,13 @@ mutant-frame-seq-stuck = ["strop-bridge/mutant-frame-seq-stuck"]
 strop-bridge = { path = "../strop-bridge" }
 strop-engine = { path = "../strop-engine", default-features = false }
 strop-view = { path = "../strop-view" }
-strop-server = { path = "../strop-server" }
+strop-server = { path = "../strop-server", default-features = false }
 strop-paint = { path = "../strop-paint" }
 strop-trace = { path = "../strop-trace" }
 strop-trace-io = { path = "../strop-trace-io" }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
 strop-terminal = { path = "../strop-terminal" }
-strop-terminal-io = { path = "../strop-terminal-io", optional = true }
 strop-grammar = { path = "../strop-grammar" }
 strop-picker = { path = "../strop-picker" }
 strop-picker-io = { path = "../strop-picker-io" }

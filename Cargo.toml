@@ -43,7 +43,7 @@ order = [
     "strop-fs", "strop-fs-io", "strop-git", "strop-git-io", "strop-lsp", "strop-lsp-io", "strop-terminal", "strop-terminal-io", "strop-picker", "strop-picker-io",
     "strop-server", "strop-editor", "strop-gui",
 ]
-clean = ["strop-kernel", "strop-rope-edit", "strop-bridge", "strop-grammar", "strop-workspace", "strop-syntax", "strop-paint", "strop-view", "strop-core", "strop-trace", "strop-trace-io", "strop-core-io", "strop-server"]
+clean = ["strop-kernel", "strop-rope-edit", "strop-bridge", "strop-grammar", "strop-workspace", "strop-syntax", "strop-paint", "strop-view", "strop-core", "strop-trace", "strop-trace-io", "strop-core-io", "strop-terminal", "strop-server"]
 presentation = ["strop-gui"]
 edge_deps = ["strop-server", "strop-bridge"]
 # Dependency tiers (#502): a crate may depend only on crates of a lower

@@ -224,7 +224,7 @@ mod frame_serde {
                     }
                     *repeat as usize
                 }
-                _ => 1,
+                RowEntry::Plain(_) => 1,
             };
             total = total
                 .checked_add(count)

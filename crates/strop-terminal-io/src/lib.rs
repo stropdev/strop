@@ -19,6 +19,9 @@ pub mod service;
 mod transport;
 mod vt;
 
+#[cfg(test)]
+mod host_tests;
+
 /// Starts sessions on this machine's PTYs.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LocalHost;

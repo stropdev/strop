@@ -21,7 +21,8 @@ impl Editor {
     }
     /// TERMINAL mode: every key goes to the child — Esc and Ctrl-W
     /// included — except the one escape chord `Ctrl-\ Ctrl-N` (0090 §4).
-    pub(crate) fn feed_terminal(&mut self, input: Input) {
+    #[doc(hidden)]
+    pub fn feed_terminal(&mut self, input: Input) {
         let Some(session) = self
             .terminal_document(self.current())
             .map(|document| document.session)

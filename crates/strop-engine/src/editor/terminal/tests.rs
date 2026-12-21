@@ -8,13 +8,6 @@ use strop_terminal::model::{Color, Style, Update};
 mod context_controls;
 mod launch_identity;
 
-/// An editor whose terminals run on real PTYs.
-pub(super) fn real_editor(directory: &std::path::Path) -> Editor {
-    let mut editor = Editor::new_in(Buffer::from_text("origin"), directory.to_owned());
-    editor.set_terminal_host(Arc::new(strop_terminal_io::LocalHost));
-    editor
-}
-
 fn retained_terminal(editor: &mut Editor) -> DocumentId {
     editor.terminal_fixture(
         &[("safe", Style::default())],
@@ -23,42 +16,6 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
             signal: None,
         },
     )
-}
-
-/// Drive the real service loop until `condition` holds. It waits for the
-/// session channel itself, so there is no polling interval and no deadline
-/// to miss on a loaded machine; what it cannot wait out is a condition no
-/// live session can still make true, which fails with the editor state
-/// attached (a hung child is the test runner's to stop).
-pub(super) fn drain_until(editor: &mut Editor, condition: impl Fn(&Editor) -> bool, what: &str) {
-    loop {
-        while let Some(delivery) = editor.recv_terminal(std::time::Duration::ZERO) {
-            editor.handle_delivery(delivery);
-        }
-        if condition(editor) {
-            return;
-        }
-        assert!(
-            editor
-                .terminals
-                .entries
-                .values()
-                .any(|entry| entry.phase.live()),
-            "terminal never reached {what}, and no session is left to get there: {}",
-            editor.message
-        );
-        let delivery = editor
-            .recv_terminal(crate::editor::test_support::PATIENCE)
-            .expect("the session channel stays open while the editor lives");
-        editor.handle_delivery(delivery);
-    }
-}
-
-fn live_text(editor: &Editor, document: DocumentId) -> String {
-    editor
-        .terminal_frame(document)
-        .map(|frame| frame.projection.to_string())
-        .unwrap_or_default()
 }
 
 fn ctrl(code: KeyCode) -> Input {
@@ -102,124 +59,6 @@ fn publish(editor: &mut Editor, id: DocumentId, rows: &[&str], revision: u64, or
 
 fn line(editor: &Editor) -> usize {
     editor.buf().line_of(editor.head())
-}
-
-/// 0058 WK12: the modal terminal's lifecycle rides the namespace's
-/// worker end to end — spawn with geometry, fed input, bounded output,
-/// an ordered resize the child's own `stty` attests, and a truthful
-/// exit — with emulation and presentation still engine-owned.
-#[test]
-fn terminal_journey_runs_through_the_namespace_worker() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.feed_text(":terminal\r");
-    let document = editor.current();
-    assert!(matches!(
-        editor.doc(document).source,
-        DocumentSource::Terminal(_)
-    ));
-    drain_until(
-        &mut editor,
-        |editor| matches!(editor.terminal_phase(document), Some(Phase::Running)),
-        "the worker-admitted shell",
-    );
-    editor.feed_terminal(Input::Text("printf 'HI:%s\\n' x\n".into()));
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("HI:x"),
-        "the fed command's output",
-    );
-    // The ordered resize boundary: after it, the child itself reports
-    // the new winsize, and the projection keeps parsing truthfully.
-    editor.prepare_terminal_geometry(document, 100, 30);
-    drain_until(
-        &mut editor,
-        |editor| {
-            editor
-                .terminal_frame(document)
-                .is_some_and(|frame| frame.geometry.columns == 100 && frame.geometry.rows == 30)
-        },
-        "the applied resize",
-    );
-    editor.feed_terminal(Input::Text("stty size\n".into()));
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("30 100"),
-        "the child's attestation of the new geometry",
-    );
-    editor.feed_terminal(Input::Text("exit 3\n".into()));
-    drain_until(
-        &mut editor,
-        |editor| {
-            matches!(
-                editor.terminal_phase(document),
-                Some(Phase::Exited {
-                    code: Some(3),
-                    signal: None
-                })
-            )
-        },
-        "the truthful exit status",
-    );
-}
-
-/// 0058 WK12 regression: a tiny-write flood (`yes` writes 2 bytes per
-/// syscall) coalesces at the worker's pump instead of drowning the
-/// bounded stream in per-write chunks — the tail always lands.
-#[test]
-fn terminal_flood_coalesces_without_losing_the_tail() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.feed_text(":terminal yes | head -c 16384; printf 'FLOOD-DONE\\n'; exit 0\r");
-    let document = editor.current();
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("FLOOD-DONE"),
-        "the flood completing",
-    );
-    drain_until(
-        &mut editor,
-        |editor| {
-            matches!(
-                editor.terminal_phase(document),
-                Some(Phase::Exited { code: Some(0), .. })
-            )
-        },
-        "exit",
-    );
-}
-
-/// A one-shot command retains its final frame in the terminal document
-/// with its exit status; `i` has no child to enter.
-#[test]
-fn terminal_command_exit_retains_the_final_frame() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.feed_text(":terminal printf 'DONE\\n'; exit 5\r");
-    let document = editor.current();
-    drain_until(
-        &mut editor,
-        |editor| {
-            matches!(
-                editor.terminal_phase(document),
-                Some(Phase::Exited {
-                    code: Some(5),
-                    signal: None
-                })
-            )
-        },
-        "the command's exit",
-    );
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("DONE"),
-        "the final published frame",
-    );
-    assert!(!editor.terminal_input_active());
-    assert!(editor.buf().text().to_string().contains("DONE"));
-    editor.feed(Key::Char('i'));
-    assert!(!editor.terminal_input_active());
-    assert!(editor.message.contains("exited"), "{}", editor.message);
 }
 
 #[test]
@@ -704,47 +543,6 @@ fn wide_cells_keep_byte_mapping_and_motion_boundaries() {
 }
 
 #[test]
-fn a_started_session_leaves_nothing_in_the_ticket_table() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.launch_terminal("printf READY", false);
-    let session = editor.terminal_document(editor.current()).unwrap().session;
-    assert!(
-        editor
-            .terminals
-            .entries
-            .get(&session)
-            .is_some_and(|entry| entry.service.is_none()),
-        "the session arrives with its start ticket, not before"
-    );
-    drain_until(
-        &mut editor,
-        |editor| {
-            editor
-                .terminals
-                .entries
-                .get(&session)
-                .is_some_and(|entry| entry.service.is_some())
-        },
-        "its service",
-    );
-    assert!(editor.scheduler.handles.is_empty());
-    editor.stop_terminal_session(session);
-    drain_until(
-        &mut editor,
-        |editor| {
-            editor
-                .terminals
-                .entries
-                .get(&session)
-                .is_some_and(|entry| !entry.phase.live())
-        },
-        "an ended session",
-    );
-    assert!(editor.scheduler.handles.is_empty());
-}
-
-#[test]
 fn a_start_that_fails_is_reported_when_its_ticket_ends() {
     let directory = tempfile::tempdir().unwrap();
     // The default host refuses every session.
@@ -772,56 +570,4 @@ fn a_start_that_fails_is_reported_when_its_ticket_ends() {
         "{}",
         editor.message
     );
-}
-
-#[test]
-fn keys_typed_while_the_session_starts_reach_the_child_in_order() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.launch_terminal("stty -echo; read a; read b; printf \"GOT:$a-$b\"", false);
-    let document = editor.current();
-    let session = editor.terminal_document(document).unwrap().session;
-    assert!(
-        editor
-            .terminals
-            .entries
-            .get(&session)
-            .is_some_and(|entry| entry.service.is_none()),
-        "the session has not attached yet"
-    );
-    editor.feed_text("one\rtwo\r");
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("GOT:one-two"),
-        "both lines, in order",
-    );
-}
-
-#[test]
-fn finishing_stops_a_session_and_settles() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut editor = real_editor(directory.path());
-    editor.launch_terminal("env PS1='STROP-PTY> ' /bin/sh -i", false);
-    let document = editor.current();
-    let session = editor.terminal_document(document).unwrap().session;
-    drain_until(
-        &mut editor,
-        |editor| live_text(editor, document).contains("STROP-PTY>"),
-        "the prompt",
-    );
-    editor.finish_background_work();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while editor.async_pending() {
-        let Some(delivery) =
-            editor.recv_terminal(deadline.saturating_duration_since(std::time::Instant::now()))
-        else {
-            let entry = editor.terminals.entries.get(&session).unwrap();
-            panic!(
-                "terminal never settled: phase {:?}, service {}",
-                entry.phase,
-                entry.service.is_some()
-            );
-        };
-        editor.handle_delivery(delivery);
-    }
 }

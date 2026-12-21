@@ -11,7 +11,7 @@ Counted on `main` at `51adeb18`, production code of `strop-engine`: 35 `tape.req
 | Layer | Target | Today |
 |---|---|---|
 | core | `strop-core::worker`: the envelope a job runs in (`Outcome`, `CancelToken`, `PreparedWork`) | the same, plus `Ticket<K>`, `Completion<K, T>`, `Load<K>` (`worker.rs:115-150`) |
-| service models | one port trait per service, beside its request and reply types (#532) | the engine calls the service crates directly |
+| service models | one port trait per service, beside its request and reply types (#532); the terminal's is `strop_terminal::port::{Host, Session}` | terminal: done (D-050); git, lsp, picker and fs: the engine calls the service crates directly |
 | engine | `strop-engine::effect`: `Effect`, `Job`, `Ticket`, `Completion`, the ticket table; `Engine::apply` | launch sites spread over the feature modules; `Editor::handle_app_event` (`editor/events.rs:161`) |
 | server | `strop-server::scheduler`: `Scheduler`, the ports, the cancel handles, the tape gate; the turn loop | `Driver`, `Turn` (`strop-engine/src/editor/frontend.rs:52-205`); `Editor.worker_handles`, the channel pairs on `Editor` |
 
@@ -79,6 +79,14 @@ pub trait Port: Send {
 ```
 
 `Outcome`, `CancelReason` and `Failure` are today's (`strop-core/src/worker.rs:64-105`). A `PreparedWork` is the launch token: only the scheduler makes one, bound to one ticket, and a port can't report a result without it. The scheduler takes the ticket's `CancelHandle` from it (`PreparedWork::cancel_handle`, `worker.rs:283`) before handing it to the port.
+
+## Service crates: naming and the port (#532, D-050)
+
+Each effectful service is two crates. The **model crate** is `strop-<service>` (tier `core`, layer `services`, or `search`/`io` where it already is): the values the engine holds, the pure decoding and projection, the request and reply types, and the port traits. The **I/O crate** is `strop-<service>-io` (tier `edge`, layer `server`): the process, socket, pty, thread or file authority, and the one type that implements the port (`LocalHost` for the terminal). The model crate never depends on its I/O crate, and neither does `strop-engine`, not even as a dev-dependency.
+
+The engine holds the port as `Arc<dyn Host>` (or the service's equivalent) and starts with a default that refuses every request (`strop_terminal::port::Unavailable`). `strop-server` has one function per service that installs the real implementation (`strop_server::terminal::install`, behind the feature of the same name, which forwards to the I/O crate); the presentation calls it where it builds the editor. A service's results come back as the existing `Completion`/`AppEvent` values, unchanged by the split.
+
+Engine tests use a double of the port, or, when the test needs the real child, live in `crates/strop-server/tests/` (`terminal_pty.rs`) and reach the editor through its public API plus the `seam_*` and `wait_*` helpers. Tests of the service's own behaviour (acknowledgements, palette publication) are in the I/O crate (`strop-terminal-io/src/host_tests.rs`). A model crate goes on the clean list when no blocking baseline entry is left in it.
 
 ## Rules
 

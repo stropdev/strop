@@ -22,10 +22,8 @@ impl Editor {
 
     /// Let each existing service update its native defaults to `theme` and
     /// publish through the ordinary replay-owned mailbox.
-    pub(crate) fn set_terminal_themes(
-        &mut self,
-        theme: strop_core::theme::ThemeId,
-    ) -> Result<(), String> {
+    #[doc(hidden)]
+    pub fn set_terminal_themes(&mut self, theme: strop_core::theme::ThemeId) -> Result<(), String> {
         let tape = self.tape.clone();
         let calls: &dyn crate::effect::Calls = &*tape;
         for entry in self.terminals.entries.values_mut() {
@@ -52,7 +50,8 @@ impl Editor {
     }
 
     /// `:terminal [cmd]` / `Space T`: a new session in the current pane.
-    pub(crate) fn launch_terminal(&mut self, command: &str, local: bool) {
+    #[doc(hidden)]
+    pub fn launch_terminal(&mut self, command: &str, local: bool) {
         let location = if local {
             strop_workspace::ResourceLocation::local(self.cwd.clone())
         } else {
@@ -559,12 +558,8 @@ impl Editor {
         }
     }
 
-    pub(crate) fn prepare_terminal_geometry(
-        &mut self,
-        document: DocumentId,
-        columns: u16,
-        rows: u16,
-    ) {
+    #[doc(hidden)]
+    pub fn prepare_terminal_geometry(&mut self, document: DocumentId, columns: u16, rows: u16) {
         if self.current() != document || !self.terminal_input_active() || columns == 0 || rows == 0
         {
             return;
@@ -615,7 +610,8 @@ impl Editor {
         }
     }
 
-    pub(crate) fn stop_terminal_session(&mut self, session: SessionId) {
+    #[doc(hidden)]
+    pub fn stop_terminal_session(&mut self, session: SessionId) {
         let Some(entry) = self.terminals.entries.get_mut(&session) else {
             return;
         };
