@@ -164,9 +164,11 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
     else {
         panic!("expected a clipboard read")
     };
-    use crate::clipboard::rules::{Request, resolve};
-    tx.send(resolve(Request::Read(id), || Ok(native)).unwrap())
-        .unwrap();
+    use crate::clipboard::rules::{Reply, Request, resolve};
+    let Reply::Message(reply) = resolve(Request::Read(id), false, || Ok(native)).unwrap() else {
+        panic!("a short text goes whole")
+    };
+    tx.send(reply).unwrap();
     let mut grid = Grid::default();
     for seq in 1..=3 {
         let Update::Frame(frame) = next(&updates, || peer.is_finished() || driver.is_finished())
