@@ -839,9 +839,12 @@ fn a_session_that_survives_the_kill_is_abandoned_not_waited_for() {
 }
 /// A reader that panics on its first read.
 struct Panics;
+fn explode() -> ! {
+    panic!("reader exploded")
+}
 impl Read for Panics {
     fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-        panic!("reader exploded")
+        explode()
     }
 }
 #[test]
