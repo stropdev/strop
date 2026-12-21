@@ -474,3 +474,31 @@ fn release(fifo: &Path) {
         }
     }
 }
+
+/// #409 over a session: an `Open` through `strop session attach` opens the file in the one
+/// session, a refused one (a modified buffer) leaves it as it was, and the next window finds
+/// the dropped file open.
+#[test]
+fn a_drop_over_attach_opens_in_the_session_and_a_modified_buffer_refuses_it() {
+    let env = Env::new();
+    fs::write(env.path().join("dropped.txt"), "dropped body\n").unwrap();
+    let _serve = Serve::start(&env, "drops", &[]);
+    let caps = [Capability::Open, Capability::Detach];
+    let open = |name: &str| Client::Open {
+        path: env.path().join(name).to_str().unwrap().into(),
+    };
+    let mut window = Window::attach(&env, "drops", &caps);
+    window.chars("iunsaved ");
+    window.shows("unsaved");
+    window.send(open("dropped.txt"));
+    window.shows("unsaved changes");
+    window.key(KeyCode::Escape);
+    window.chars("u");
+    window.until("the edit undone", |rows| !contains(rows, "unsaved "));
+    window.send(open("dropped.txt"));
+    window.shows("dropped body");
+    window.send(Client::Detach);
+    assert_eq!(window.next_bye().kind, ByeKind::Detached);
+    let mut next = Window::attach(&env, "drops", &caps);
+    next.shows("dropped body");
+}

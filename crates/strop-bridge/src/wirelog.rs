@@ -129,6 +129,8 @@ impl Describe for Client {
             }
             Client::Close => kind("Close"),
             Client::Detach => kind("Detach"),
+            // The path is a detail: never logged.
+            Client::Open { .. } => kind("Open"),
         }
     }
 }

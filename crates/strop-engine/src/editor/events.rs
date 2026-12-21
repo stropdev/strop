@@ -107,6 +107,10 @@ impl Editor {
                 self.quit_all(false);
                 self.after_event(false);
             }
+            Request::Open { path } => {
+                self.open_dropped(&path);
+                self.after_event(false);
+            }
         }
     }
 

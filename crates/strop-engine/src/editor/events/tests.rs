@@ -436,3 +436,63 @@ fn close_quits_as_qa_does_and_quit_does_not_ask() {
     clean.handle_app_event(Request::Close);
     assert!(clean.should_quit());
 }
+
+/// `Request::Open` is `:e FILE` as a request (#409): a clean buffer switches to the file, a
+/// modified one refuses with the unsaved-work message and keeps its edits, and a path that is
+/// not absolute is refused without opening anything. Nothing is typed into the editor.
+#[test]
+fn open_switches_a_clean_buffer_and_refuses_a_modified_one() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("dropped file.txt");
+    std::fs::write(&file, "dropped\n").unwrap();
+    let path = file.to_str().unwrap().to_owned();
+    let mut e = Editor::new_in(
+        strop_core::Buffer::from_text("origin\n"),
+        root.path().to_path_buf(),
+    );
+    e.session_policy = crate::session::SessionPolicy::Disabled;
+
+    e.handle_app_event(key('i'));
+    e.handle_app_event(key('x'));
+    e.handle_app_event(Request::Open { path: path.clone() });
+    e.wait_io().unwrap();
+    assert!(e.message.contains("unsaved changes"), "{}", e.message);
+    assert_eq!(
+        e.buf().text(),
+        "xorigin\n",
+        "the edit stays, nothing opened"
+    );
+    assert!(e.buf().path.is_none());
+
+    e.handle_app_event(Request::Open {
+        path: "relative.txt".into(),
+    });
+    assert!(e.message.contains("absolute"), "{}", e.message);
+
+    // Back to a clean buffer: the same request opens the file, and the typed text was never
+    // anyone's command.
+    let mut clean = Editor::new_in(
+        strop_core::Buffer::from_text("origin\n"),
+        root.path().to_path_buf(),
+    );
+    clean.session_policy = crate::session::SessionPolicy::Disabled;
+    clean.handle_app_event(Request::Open { path });
+    clean.wait_io().unwrap();
+    assert_eq!(clean.buf().text(), "dropped\n");
+    assert_eq!(clean.buf().path.as_deref(), Some(file.as_path()));
+    assert_eq!(clean.panes.len(), 1, "no second window");
+
+    let mut missing = Editor::new_in(
+        strop_core::Buffer::from_text("origin\n"),
+        root.path().to_path_buf(),
+    );
+    missing.handle_app_event(Request::Open {
+        path: "/proc/strop-409/none/missing.txt".into(),
+    });
+    missing.wait_io().unwrap();
+    // A name that cannot be read is `:e`'s own outcome; the old buffer is not lost.
+    assert!(missing
+        .docs
+        .iter()
+        .any(|(_, d)| d.buf().text() == "origin\n"));
+}

@@ -115,6 +115,8 @@ def events(lines):
             sid = t.size_id(line["size"])
             t.add("recv", "Resize", str(sid), f'[k |-> "Resize", size |-> {sid}]')
             t.count["Resize"] += 1
+        elif kind == "Open":
+            t.add("recv", "Open", "0", '[k |-> "Open"]')    # a request: unagreed, it ends the connection
         elif kind in ("Input", "Focus"):
             t.add("recv", "Input", "0", '[k |-> "Input"]')     # a focus change is input to the model
             t.count["Input"] += 1

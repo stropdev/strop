@@ -17,7 +17,7 @@ use std::{
     },
     thread,
 };
-use strop_bridge::{Client, Frame, Hello, Server, codec};
+use strop_bridge::{Agreed, Capability, Client, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
@@ -134,7 +134,7 @@ fn drive(
     events: &async_channel::Sender<Update>,
     session: bool,
 ) -> Result<(), String> {
-    negotiate(&mut reader, &mut writer, session)?;
+    let agreed = negotiate(&mut reader, &mut writer, session)?;
     {
         // Set before `Detach` is written, so the answer is never read as a take-over.
         let detaching = Arc::new(AtomicBool::new(false));
@@ -145,6 +145,13 @@ fn drive(
                 if matches!(msg, Client::Detach) {
                     asked.store(true, Ordering::SeqCst);
                 }
+                let msg = match permitted(msg, &agreed) {
+                    Ok(msg) => msg,
+                    Err(notice) => {
+                        crate::shutdown::delivered(errors.send_blocking(Update::Notice(notice)));
+                        continue;
+                    }
+                };
                 if let Err(e) = codec::send(&mut writer, &msg) {
                     crate::shutdown::delivered(
                         errors.send_blocking(Update::Error(format!("WSL input: {e}"))),
@@ -190,14 +197,24 @@ fn drive(
 }
 #[cfg(test)]
 mod tests;
-fn negotiate(r: &mut impl Read, w: &mut impl Write, session: bool) -> Result<(), String> {
-    // `detach` only with a session (see `detach`). The window sets its title from the title fact, paints from the theme fact and sends
-    // mouse input while the mouse_capture fact is true.
+/// The one place a client message leaves the window (BRIDGE-4): an `Open` the editor did not
+/// agree to is never sent, and the strip says why.
+fn permitted(msg: Client, agreed: &Agreed) -> Result<Client, String> {
+    match msg {
+        Client::Open { .. } if !agreed.capabilities.contains(&Capability::Open) => {
+            Err("this strop cannot open dropped files; update it with `strop update`".into())
+        }
+        other => Ok(other),
+    }
+}
+fn negotiate(r: &mut impl Read, w: &mut impl Write, session: bool) -> Result<Agreed, String> {
+    // `detach` only with a session (see `detach`). The window sets its title from the title fact,
+    // paints from the theme fact and sends mouse input while the mouse_capture fact is true.
     let local = Hello::local(&detach::capabilities(session));
     codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
         Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
-            Ok(_) => Ok(()),
+            Ok(agreed) => Ok(agreed),
             Err(bye) => {
                 // One Bye, then stop: the peer's own is not waited for.
                 codec::send(w, &Client::Bye(bye.clone())).map_err(|e| e.to_string())?;

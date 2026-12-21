@@ -12,9 +12,10 @@
 (*                                                                         *)
 (* Abstractions: a message is one pipe slot; a grid is a size (its row     *)
 (* count) and one value per row; a diff carries the rows that differ.      *)
-(* Keys, text and the editor are an opaque `Input` event. Detach and       *)
-(* reattach (Detach.tla, #405) and the engine behind the session are out of *)
-(* scope.                                                                  *)
+(* Keys, text and the editor are an opaque `Input` event; an `Open` (#409) *)
+(* is one too, sent only when `open` was agreed, and a reader that gets    *)
+(* one unagreed ends the connection. Detach and reattach (Detach.tla,      *)
+(* #405) and the engine behind the session are out of scope.               *)
 (*                                                                         *)
 (* Mutants: a configuration under models/mutants sets `Mut` to switch one  *)
 (* transition to a plausible bug; TLC must reject it (models/check.sh).    *)
@@ -49,6 +50,7 @@ CONSTANTS
 NoGrid == [size |-> 0, cells |-> [r \in {} |-> 0], fv |-> 0]
 NoNeg == [st |-> "none", p |-> 0, caps |-> {}]
 Refused == [st |-> "refused", p |-> 0, caps |-> {}]
+\* The capabilities that carry a fact in a frame. `open` is a message, not a fact.
 Caps == {"title", "theme", "mouse_capture"}
 
 VARIABLES
@@ -114,7 +116,7 @@ GridsOf(sz, fvs) ==
                 ELSE [1..sz -> CellVals],
      fv : fvs]
 Negotiated == sagr.st = "ok"
-FVals == IF Negotiated /\ sagr.caps # {} THEN {0, 1} ELSE {0}
+FVals == IF Negotiated /\ sagr.caps \cap Caps # {} THEN {0, 1} ELSE {0}
 
 \* The server's output and the client's input are counted so that BRIDGE-10 is a state predicate.
 SendS(m) == /\ sbyes' = sbyes + (IF m.k = "Bye" THEN 1 ELSE 0)
@@ -229,6 +231,14 @@ SrvRead ==
                 /\ \/ Tracing /\ UNCHANGED inq     \* an input has no effect the log shows
                    \/ ~Tracing /\ Len(inq) < InCap /\ inq' = Append(inq, [e |-> "Input", size |-> 0])
                 /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
+             \/ /\ m.k = "Open"          \* a request for the editor, only when `open` was agreed;
+                /\ last' = Ev("recv", "Open", 0)      \* otherwise the reader ends the connection
+                /\ IF "open" \in sagr.caps
+                      THEN /\ \/ Tracing /\ UNCHANGED inq
+                              \/ ~Tracing /\ Len(inq) < InCap
+                                          /\ inq' = Append(inq, [e |-> "Input", size |-> 0])
+                           /\ UNCHANGED <<rst, rerr, ackSlot, clip, deliv>>
+                      ELSE RdFail /\ UNCHANGED <<ackSlot, inq, clip, deliv>>
              \/ /\ m.k = "ClipboardReply"
                 /\ last' = Ev("recv", "ClipboardReply", m.id)
                 /\ \/ /\ clip.out # 0 /\ (m.id = clip.out \/ Mut = "StaleClipId")
@@ -373,7 +383,7 @@ SrvSendFrame ==
     /\ pending.size # 0 /\ flight.size = 0
     /\ LET base == IF Mut = "DiffAgainstUnacked" THEN lastPainted ELSE acked
            caps == IF sagr.st # "ok" THEN {}
-                   ELSE IF Mut = "FactUnagreed" THEN sh.caps ELSE sagr.caps
+                   ELSE IF Mut = "FactUnagreed" THEN sh.caps \cap Caps ELSE sagr.caps \cap Caps
            f == FrameFrom(pending, base, caps)
        IN /\ outbox' = Append(outbox, f) /\ SendS(f)
           /\ last' = Ev("send", "Frame",
@@ -549,9 +559,14 @@ CliAnswer ==        \* the client answers a clipboard read, whenever it likes
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, closeSent, inputs, resizes, bogus, bad, serverV,
                    pipeV>>
 
+\* A window sends `Open` only when `open` was agreed (BRIDGE-4); the mutant names it unagreed.
+OpenMsgs == IF "open" \in (IF Mut = "OpenUnagreed" THEN ch.caps ELSE cagr.caps)
+                THEN {[k |-> "Open"]} ELSE {}
+
 CliInput ==
     /\ cbyes = 0 /\ cph = "run" /\ ~cliGone /\ ~closeSent /\ inputs < MaxInputs
-    /\ cout' = Append(cout, [k |-> "Input"]) /\ inputs' = inputs + 1
+    /\ \E m \in {[k |-> "Input"]} \cup OpenMsgs : cout' = Append(cout, m)
+    /\ inputs' = inputs + 1
     /\ SendC([k |-> "Input"])
     /\ last' = NoEv
     /\ UNCHANGED <<ch, cph, cagr, cgrid, cseq, cpend, closeSent, resizes, bogus, bad, serverV,
@@ -636,7 +651,8 @@ OutQ == s2c \o outbox
 InQ == c2s \o cout
 FromServer == Range(s2c) \cup Range(outbox)
 FromClient == Range(c2s) \cup Range(cout)
-Agreed == IF sh.hi >= ch.lo /\ ch.hi >= sh.lo THEN sh.caps \cap ch.caps ELSE {}
+AgreedAll == IF sh.hi >= ch.lo /\ ch.hi >= sh.lo THEN sh.caps \cap ch.caps ELSE {}
+Agreed == AgreedAll \cap Caps
 
 \* BRIDGE-2: no message but Hello or Bye before both Hellos.
 NoMessageBeforeHello ==
@@ -652,6 +668,9 @@ NegotiationAgrees ==
 \* BRIDGE-4: a field is present exactly when its capability was agreed; nothing else is sent.
 CapabilityRule ==
     \A m \in FromServer : m.k = "Frame" => (~m.ff \/ DOMAIN m.facts = Agreed)
+
+\* BRIDGE-4, for the message: an `Open` is sent only when `open` was agreed (#409).
+OpenRule == \A m \in FromClient : m.k = "Open" => "open" \in AgreedAll
 
 \* BRIDGE-5: at most one frame is unacknowledged.
 AtMostOneInFlight == sseq - aseq <= 1 /\ (flight.size # 0 => sseq = aseq + 1)

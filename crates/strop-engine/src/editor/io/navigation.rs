@@ -27,6 +27,32 @@ impl Editor {
             Err(error) => self.message = error,
         }
     }
+    /// A file dropped on a window (#409): `:e FILE` for a local absolute path. A modified
+    /// buffer refuses it, as `:e` does; every refusal is a message and nothing else changes.
+    pub(crate) fn open_dropped(&mut self, path: &str) {
+        let path = match dropped_path(path) {
+            Ok(path) => path,
+            Err(refusal) => {
+                self.message = refusal;
+                return;
+            }
+        };
+        if self.buf().is_dirty() {
+            self.message = format!(
+                "unsaved changes — save, or :e! {} to discard",
+                path.display()
+            );
+            return;
+        }
+        let location = strop_workspace::ResourceLocation::local(path);
+        match crate::files::FileTarget::from_location(&location) {
+            Ok(target) => {
+                self.push_jump();
+                self.request_target(target, OpenIntent::Switch { readonly: false });
+            }
+            Err(error) => self.message = error.to_string(),
+        }
+    }
     pub(crate) fn refresh_current_resource(&mut self) -> bool {
         if self.refresh_directory() {
             return true;
@@ -77,5 +103,41 @@ impl Editor {
             }
             Err(error) => self.message = format!("{label} refresh failed: {error}"),
         }
+    }
+}
+
+/// The longest path a drop may carry (`PATH_MAX`).
+const MAX_DROPPED_PATH: usize = 4096;
+
+/// What a dropped path must be before the editor looks at it: absolute, not empty, no NUL and
+/// short. The window converted it; `file://` and `ssh://` are not paths, so a drop is always a
+/// local file.
+fn dropped_path(path: &str) -> Result<std::path::PathBuf, String> {
+    if path.is_empty() || path.len() > MAX_DROPPED_PATH || path.contains('\0') {
+        return Err("cannot open the dropped file: not a usable path".into());
+    }
+    if !path.starts_with('/') {
+        return Err(format!(
+            "cannot open the dropped file: {path} is not an absolute path"
+        ));
+    }
+    Ok(std::path::PathBuf::from(path))
+}
+
+#[cfg(test)]
+mod dropped_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_short_absolute_path_is_taken() {
+        assert_eq!(
+            dropped_path("/mnt/c/a b/日本.rs").unwrap(),
+            std::path::PathBuf::from("/mnt/c/a b/日本.rs")
+        );
+        for bad in ["", "a.rs", "C:\\a.rs", "ssh://h/a", "file:///a", "/a\0b"] {
+            assert!(dropped_path(bad).is_err(), "{bad:?}");
+        }
+        assert!(dropped_path(&format!("/{}", "a".repeat(MAX_DROPPED_PATH))).is_err());
+        assert!(dropped_path(&format!("/{}", "a".repeat(MAX_DROPPED_PATH - 1))).is_ok());
     }
 }
