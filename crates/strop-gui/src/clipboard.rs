@@ -256,13 +256,16 @@ mod native {
         time::Duration,
     };
     use strop_bridge::{ClipboardError, clipboard::MAX_TOTAL, codec::MAX_PAYLOAD};
-    use windows_sys::Win32::System::{
-        DataExchange::{
-            CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
-            OpenClipboard, SetClipboardData,
+    use windows_sys::Win32::{
+        Foundation::GlobalFree,
+        System::{
+            DataExchange::{
+                CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
+                OpenClipboard, SetClipboardData,
+            },
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
+            Ole::CF_UNICODETEXT,
         },
-        Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalFree, GlobalLock, GlobalSize, GlobalUnlock},
-        Ole::CF_UNICODETEXT,
     };
     // Another program holding the clipboard for a moment is ordinary: try a few times
     // (`READ_PAUSES`, `WRITE_PAUSES`). Our own reads and writes take turns here, so they
