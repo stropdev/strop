@@ -60,8 +60,8 @@ impl Hello {
     }
 }
 
-/// The closed list of capability names (spec, "Capabilities"). Reserved for their issues and
-/// not here: `clipboard_chunks` (#408), `open` (#409).
+/// The closed list of capability names (spec, "Capabilities"). Reserved for its issue and
+/// not here: `clipboard_chunks` (#408).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Capability {
     Title,
@@ -70,6 +70,9 @@ pub enum Capability {
     /// A session server names it; a client names it when it can send `Client::Detach` and
     /// show `Bye(Detached)` (bridge.md, "Detach and reattach").
     Detach,
+    /// A client names it when it can send `Client::Open`; the server names it when it
+    /// handles one (bridge.md, "Opening a file").
+    Open,
 }
 impl Capability {
     pub fn name(self) -> &'static str {
@@ -78,12 +81,19 @@ impl Capability {
             Self::Theme => "theme",
             Self::MouseCapture => "mouse_capture",
             Self::Detach => "detach",
+            Self::Open => "open",
         }
     }
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Title, Self::Theme, Self::MouseCapture, Self::Detach]
-            .into_iter()
-            .find(|capability| capability.name() == name)
+        [
+            Self::Title,
+            Self::Theme,
+            Self::MouseCapture,
+            Self::Detach,
+            Self::Open,
+        ]
+        .into_iter()
+        .find(|capability| capability.name() == name)
     }
 }
 
@@ -181,6 +191,12 @@ pub enum Client {
     /// Close the window and keep the session. Sent only when `detach` was agreed (BRIDGE-4);
     /// the server answers `Bye(Detached)`.
     Detach,
+    /// Open this file in the session as `:e` would (bridge.md, "Opening a file"). Sent only
+    /// when `open` was agreed (BRIDGE-4). `path` is an absolute path in the editor's file
+    /// system; the client converts it. Never typed into anything.
+    Open {
+        path: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

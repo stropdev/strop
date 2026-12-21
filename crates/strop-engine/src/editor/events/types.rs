@@ -28,6 +28,11 @@ pub enum Request {
     /// A request to quit as `:qa` would: refused, with a message, while a buffer is
     /// modified or a terminal runs. A session server's `Close` and `session stop` (#405).
     Close,
+    /// A file the user dropped on the window, to open as `:e FILE` does (#409): refused while
+    /// the current buffer is modified. Never typed anywhere. The path must be absolute.
+    Open {
+        path: String,
+    },
 }
 
 /// What a presentation can tell the user through the editor.
@@ -59,7 +64,7 @@ impl Request {
     pub(super) fn needs_live_view(&self) -> bool {
         matches!(
             self,
-            Self::Input(_) | Self::Focus(_) | Self::Resize { .. } | Self::Close
+            Self::Input(_) | Self::Focus(_) | Self::Resize { .. } | Self::Close | Self::Open { .. }
         )
     }
 }

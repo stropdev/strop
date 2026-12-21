@@ -40,6 +40,7 @@ pub fn negotiate(log: WireLog) -> io::Result<Transport> {
             Capability::Title,
             Capability::Theme,
             Capability::MouseCapture,
+            Capability::Open,
         ],
         log,
     )
@@ -108,13 +109,15 @@ impl Reader {
         clip: Clipboard,
     ) -> io::Result<Self> {
         let log = transport.log();
-        Self::spawn(transport.0, log, input, clip)
+        let open = transport.agreed().capabilities.contains(&Capability::Open);
+        Self::spawn(transport.0, log, input, clip, open)
     }
     fn spawn(
         stream: impl Read + Send + 'static,
         log: WireLog,
         input: RequestSender,
         clip: Clipboard,
+        open: bool,
     ) -> io::Result<Self> {
         let (errors, error) = mpsc::channel();
         let ack = AckSlot::new();
@@ -122,7 +125,9 @@ impl Reader {
         seam::Builder::new()
             .name("strop-bridge-input".into())
             .spawn(move || {
-                let result = read_loop(stream, &log, &input, &clip, |seq| published.publish(seq));
+                let result = read_loop(stream, &log, &input, &clip, open, |seq| {
+                    published.publish(seq)
+                });
                 if let Err(e) = result.and(clip.close()) {
                     drop(errors.send(e));
                 }
@@ -155,7 +160,14 @@ pub(super) enum Inbound {
 
 /// Validate one client message and say what it asks. A resize outside the bound, a zero
 /// acknowledgement and a second `Hello` end the connection.
-pub(super) fn inbound(msg: Client, clip: &Clipboard, ack: &impl Fn(u64)) -> io::Result<Inbound> {
+///
+/// `open` is whether `open` was agreed: an `Open` without it ends the connection (`BRIDGE-4`).
+pub(super) fn inbound(
+    msg: Client,
+    clip: &Clipboard,
+    ack: &impl Fn(u64),
+    open: bool,
+) -> io::Result<Inbound> {
     Ok(match msg {
         Client::Input(input) => Inbound::Request(Request::Input(input.mirror())),
         Client::Resize { cols, rows } => {
@@ -182,6 +194,8 @@ pub(super) fn inbound(msg: Client, clip: &Clipboard, ack: &impl Fn(u64)) -> io::
         Client::Close => Inbound::Close,
         Client::Bye(_) => Inbound::Bye,
         Client::Detach => Inbound::Detach,
+        Client::Open { path } if open => Inbound::Request(Request::Open { path }),
+        Client::Open { .. } => return Err(invalid("Open was not agreed")),
         Client::Hello(_) => return Err(invalid("unexpected second Hello during session")),
     })
 }
@@ -191,10 +205,11 @@ fn read_loop(
     log: &WireLog,
     input: &RequestSender,
     clip: &Clipboard,
+    open: bool,
     ack: impl Fn(u64),
 ) -> io::Result<()> {
     while let Some(msg) = codec::receive_logged(&mut stream, log)? {
-        match inbound(msg, clip, &ack)? {
+        match inbound(msg, clip, &ack, open)? {
             Inbound::Request(request) => {
                 if input.send_blocking(request).is_err() {
                     break;
@@ -397,6 +412,7 @@ mod loom_tests {
                 WireLog::off(),
                 input_tx.into_requests(),
                 Clipboard::new(),
+                false,
             )
             .unwrap();
             let (mut last, mut resized) = (0, false);
@@ -484,6 +500,7 @@ mod read_loop_tests {
             &WireLog::off(),
             &tx.into_requests(),
             &Clipboard::new(),
+            false,
             |seq| acks.borrow_mut().push(seq),
         );
         let mut events = 0;

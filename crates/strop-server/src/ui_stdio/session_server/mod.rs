@@ -229,6 +229,9 @@ impl Loop {
             detach_agreed: agreed
                 .capabilities
                 .contains(&strop_bridge::Capability::Detach),
+            open_agreed: agreed
+                .capabilities
+                .contains(&strop_bridge::Capability::Open),
         })?;
         self.attached = Some(Attached {
             number,

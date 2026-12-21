@@ -53,6 +53,9 @@ fn every_v1_message_is_framed_and_roundtrips() {
         },
         Client::Close,
         Client::Detach,
+        Client::Open {
+            path: "/mnt/c/Users/a b/日本.rs".into(),
+        },
     ] {
         roundtrip(msg);
     }
@@ -302,6 +305,9 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
         },
         Client::Close,
         Client::Detach,
+        Client::Open {
+            path: secret.into(),
+        },
     ] {
         wire.extend(encode(&message).unwrap());
     }
@@ -354,6 +360,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
             "ClipboardReply",
             "Close",
             "Detach",
+            "Open",
             "Eof"
         ]
     );
@@ -361,7 +368,7 @@ fn the_wire_log_holds_kinds_sequence_numbers_and_ids_and_no_content() {
     assert_eq!(lines[2]["id"], 7);
     assert_eq!(lines[6]["bytes"], secret.len());
     assert_eq!(
-        lines[12].get("dir"),
+        lines[13].get("dir"),
         None,
         "the end of input has no direction"
     );
@@ -666,4 +673,25 @@ fn a_frame_without_facts_decodes_and_a_title_is_bounded() {
     let long = "é\u{7}".repeat(400);
     let title = Title::new(&long, true);
     assert!(title.name.len() <= Title::MAX_NAME && !title.name.contains('\u{7}'));
+}
+
+/// BRIDGE-4: `Open` is for a pair that both named `open`. One side naming it is not enough, and
+/// the name is stable on the wire.
+#[test]
+fn open_is_agreed_only_when_both_sides_name_it() {
+    assert_eq!(Capability::Open.name(), "open");
+    assert_eq!(Capability::from_name("open"), Some(Capability::Open));
+    let both = negotiate(
+        &Hello::local(&[Capability::Open]),
+        &Hello::local(&[Capability::Open, Capability::Title]),
+    )
+    .unwrap();
+    assert_eq!(both.capabilities, [Capability::Open].into());
+    for (server, client) in [
+        (&[Capability::Open][..], &[][..]),
+        (&[][..], &[Capability::Open][..]),
+    ] {
+        let agreed = negotiate(&Hello::local(server), &Hello::local(client)).unwrap();
+        assert!(!agreed.capabilities.contains(&Capability::Open));
+    }
 }

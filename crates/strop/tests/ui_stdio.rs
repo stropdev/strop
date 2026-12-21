@@ -527,3 +527,147 @@ fn events_that_change_nothing_visible_send_no_frame() {
     peer.until(|rows| contains(rows, "QZWtext"));
     peer.close();
 }
+
+/// A peer that agreed `open`, on a directory with `note.txt` open and `dropped.txt` beside it.
+fn open_peer(dir: &Path) -> Peer {
+    fs::write(dir.join("note.txt"), "note body\n").unwrap();
+    fs::write(dir.join("dropped.txt"), "dropped body\n").unwrap();
+    let mut peer = Peer::new(dir, &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[
+        strop_bridge::Capability::Open,
+    ])));
+    peer.until(|rows| contains(rows, "note body"));
+    peer
+}
+fn open_path(dir: &Path, name: &str) -> Client {
+    Client::Open {
+        path: dir.join(name).to_str().unwrap().into(),
+    }
+}
+
+/// #409: `Open` opens the file in this session, in the one window, as `:e` would.
+#[test]
+fn a_drop_opens_the_file_in_the_current_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = open_peer(dir.path());
+    peer.send(open_path(dir.path(), "dropped.txt"));
+    peer.until(|rows| contains(rows, "dropped body"));
+    assert!(
+        !contains(&peer.rows, "note body"),
+        "no second window: the one window shows the dropped file"
+    );
+    peer.close();
+}
+
+/// #409: a modified buffer refuses the drop with `:e`'s rule and keeps its edit.
+#[test]
+fn a_drop_with_unsaved_edits_is_refused_and_keeps_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = open_peer(dir.path());
+    peer.chars("iEDITED ");
+    peer.until(|rows| contains(rows, "EDITED note body"));
+    peer.send(open_path(dir.path(), "dropped.txt"));
+    peer.until(|rows| contains(rows, "unsaved changes"));
+    assert!(contains(&peer.rows, "EDITED note body"));
+    assert!(!contains(&peer.rows, "dropped body"));
+    peer.key(KeyCode::Escape);
+    peer.chars(":qa!");
+    peer.key(KeyCode::Enter);
+    while !matches!(peer.recv(), Server::Bye(_)) {}
+    assert!(peer.child.wait().unwrap().success());
+    assert_eq!(
+        fs::read_to_string(dir.path().join("note.txt")).unwrap(),
+        "note body\n",
+        "nothing was written"
+    );
+}
+
+/// #409: a path the server refuses leaves the session as it was, with a message.
+#[test]
+fn a_refused_or_failed_drop_leaves_the_session_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut peer = open_peer(dir.path());
+    for (path, message) in [
+        ("dropped.txt", "not an absolute path"),
+        ("", "not a usable path"),
+        ("ssh://host/dropped.txt", "not an absolute path"),
+        ("file:///dropped.txt", "not an absolute path"),
+    ] {
+        peer.send(Client::Open { path: path.into() });
+        peer.until(|rows| contains(rows, message));
+        assert!(
+            contains(&peer.rows, "note body"),
+            "{path:?} changed the buffer"
+        );
+    }
+    // Under a regular file there is nothing to open: `:e`'s own refusal, the buffer stays.
+    let under = dir.path().join("note.txt/inside");
+    peer.send(Client::Open {
+        path: under.to_str().unwrap().into(),
+    });
+    peer.chars("ix");
+    peer.until(|rows| contains(rows, "xnote body"));
+    peer.close();
+}
+
+/// BRIDGE-4: a peer that did not agree `open` has no `Open`; one that sends it anyway ends its
+/// connection, and nothing is opened.
+#[test]
+fn an_open_without_the_capability_ends_the_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.txt"), "note body\n").unwrap();
+    fs::write(dir.path().join("dropped.txt"), "dropped body\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &["note.txt"]);
+    peer.send(Client::Hello(Hello::local(&[])));
+    peer.send(open_path(dir.path(), "dropped.txt"));
+    loop {
+        match peer.recv() {
+            Server::Bye(bye) => {
+                assert_eq!(bye.kind, ByeKind::Failed);
+                break;
+            }
+            Server::Frame(frame) => {
+                peer.apply(frame);
+                assert!(!contains(&peer.rows, "dropped body"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+}
+
+/// #409: a drop while the embedded terminal owns input opens the file and types nothing into
+/// the terminal's child: all it receives, kept in a file, is the key typed before it.
+#[cfg(feature = "terminal")]
+#[test]
+fn a_drop_while_a_terminal_owns_input_never_reaches_the_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("dropped.txt"), "dropped body\n").unwrap();
+    let mut peer = Peer::new(dir.path(), &[]);
+    peer.send(Client::Hello(Hello::local(&[
+        strop_bridge::Capability::Open,
+    ])));
+    peer.chars(":terminal /bin/sh -c 'stty raw -echo; /bin/cat > typed.txt'");
+    peer.key(KeyCode::Enter);
+    peer.until(|rows| contains(rows, "terminal"));
+    // The child is up once it has made the file.
+    let typed = dir.path().join("typed.txt");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !typed.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the terminal child never started"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    peer.send(open_path(dir.path(), "dropped.txt"));
+    peer.until(|rows| contains(rows, "dropped body"));
+    peer.chars(":qa!");
+    peer.key(KeyCode::Enter);
+    while !matches!(peer.recv(), Server::Bye(_)) {}
+    assert!(peer.child.wait().unwrap().success());
+    assert_eq!(
+        fs::read(&typed).unwrap(),
+        b"",
+        "the terminal received input"
+    );
+}

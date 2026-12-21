@@ -126,6 +126,8 @@ pub(super) struct ReaderParts {
     pub(super) notify: Notifier,
     /// `detach` was agreed: the client may send `Detach` (`DETACH-4`).
     pub(super) detach_agreed: bool,
+    /// `open` was agreed: the client may send `Open` (`BRIDGE-4`).
+    pub(super) open_agreed: bool,
 }
 
 /// Start the reader thread of an attached connection. It ends with one `Event::Left`.
@@ -144,7 +146,7 @@ pub(super) fn spawn_reader(parts: ReaderParts) -> io::Result<()> {
 fn read_connection(mut parts: ReaderParts) -> io::Result<Leave> {
     let ack = |seq| parts.ack.publish(seq);
     while let Some(message) = codec::receive_logged::<Client>(&mut parts.input, &parts.log)? {
-        let request = match inbound(message, &parts.clipboard, &ack)? {
+        let request = match inbound(message, &parts.clipboard, &ack, parts.open_agreed)? {
             Inbound::Request(request) => request,
             Inbound::Handled => continue,
             // Refused while a buffer is modified: the client stays attached and may go on.

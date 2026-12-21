@@ -129,6 +129,7 @@ fn classify(event: &Event) -> (Class, &'static str, usize) {
             Request::Notice(_) => semantic("notice"),
             Request::Quit => semantic("quit"),
             Request::Close => semantic("close"),
+            Request::Open { .. } => semantic("open"),
         },
         Event::Completion(completion) => match completion {
             Completion::TerminalUpdate(_) => (Class::Hint, "terminal wake", 0),
