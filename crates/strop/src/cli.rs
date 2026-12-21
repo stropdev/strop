@@ -652,6 +652,50 @@ mod tests {
     }
 
     #[test]
+    fn session_options_are_recognised_and_unknown_ones_refused() {
+        for flag in ["--readonly", "-R"] {
+            assert!(
+                matches!(
+                    session(&["serve", "w", flag]),
+                    Ok(SessionCommand::Serve { readonly: true, .. })
+                ),
+                "{flag}"
+            );
+        }
+        let refused = session(&["serve", "w", "--bogus"]).unwrap_err();
+        assert!(
+            refused.contains("unknown session option: --bogus"),
+            "{refused}"
+        );
+        // A lone `-` is a word (a file operand), not an option.
+        let dash = session(&["attach", "w", "-"]);
+        assert!(
+            matches!(&dash, Ok(SessionCommand::Attach { path: Some(_), .. })),
+            "{dash:?}"
+        );
+    }
+
+    #[test]
+    fn session_is_a_command_only_where_a_command_may_start() {
+        // After a headless script, `session` is the file operand.
+        let options = parse(&["headless", "s.txt", "session"]).unwrap();
+        assert!(matches!(
+            options.command,
+            Command::Headless { path: Some(_), .. }
+        ));
+        // After another command or an operand it is an operand too, which
+        // those refuse; it never turns into a session command.
+        for args in [
+            &["export", "t.jsonl", "session"][..],
+            &["file.txt", "session"],
+            &["file.txt", "session", "list"],
+        ] {
+            let refused = parse(args).unwrap_err();
+            assert!(!refused.contains("session"), "{args:?}: {refused}");
+        }
+    }
+
+    #[test]
     fn a_file_named_session_is_still_a_file_after_a_separator() {
         let options = parse(&["--", "session"]).unwrap();
         assert!(matches!(
