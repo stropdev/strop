@@ -182,7 +182,7 @@ and `.github/scripts/release-local.sh`.
    with the Linux tarball, checksum and `catalog.json` built locally from the
    tagged source. The Windows window's `strop-gui-<x.y.z>-x86_64-pc-windows-msvc.zip`
    and its `.sha256` are attached to the same release (`release-local.sh gui`): built
-   from the tag by a `gui-release` workflow run on a Windows runner (D-049), checksum
+   from the tag by a `gui-release` workflow run on a Windows runner (D-051), checksum
    verified before upload, never in `catalog.json` or `install.sh`. Its gates: the
    `windows-gui` CI lane is green for the tagged commit, `gui-release` ran on that
    tag, and a clean Windows 11 machine started the window against the release's own

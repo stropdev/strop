@@ -47,7 +47,7 @@ The one exception is the Windows window (#382, amendment 2026-12-20): a separate
 optional `strop-gui-<x.y.z>-x86_64-pc-windows-msvc.zip` with a `.sha256`, unsigned,
 attached to the same GitHub release. It is built from the tag by the dispatch-only
 `gui-release` workflow on a Windows runner (the maintainer's machine cannot build
-Windows binaries, D-049), not locally. It is outside `catalog.json`, `install.sh`,
+Windows binaries, D-051), not locally. It is outside `catalog.json`, `install.sh`,
 `strop update` and the bundle id.
 
 ## Local qualification
