@@ -152,6 +152,10 @@ impl Iterator for ReplyChunks {
             return None;
         }
         let (piece, next) = strop_bridge::clipboard::next_chunk(&self.text, self.at);
+        // A chunk that does not advance would send the same text for ever.
+        if next <= self.at {
+            return None;
+        }
         self.at = next;
         Some(Client::ClipboardReplyChunk {
             id,

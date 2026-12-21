@@ -98,6 +98,7 @@ mod tests {
         let mut at = 0;
         while at < text.len() {
             let (piece, next) = next_chunk(text, at);
+            assert!(next > at, "a chunk makes progress");
             out.push(piece);
             at = next;
         }
@@ -127,6 +128,17 @@ mod tests {
     fn four_byte_and_combining_text_survives() {
         let text = "a\u{301}😀".repeat(CHUNK / 3 + 11);
         assert_eq!(assemble(&text).as_deref(), Some(text.as_str()));
+    }
+    #[test]
+    fn every_refusal_says_why() {
+        assert!(Refusal::Total.message().contains("64 MiB"));
+        assert!(Refusal::Chunk.message().contains("malformed"));
+        assert!(Refusal::Overrun.message().contains("malformed"));
+    }
+    #[test]
+    fn the_chunk_is_one_mebibyte_of_text_and_the_limit_sixty_four() {
+        assert_eq!(CHUNK, 1_048_576);
+        assert_eq!(MAX_TOTAL, 67_108_864);
     }
     #[test]
     fn exactly_one_chunk_and_one_byte_over() {

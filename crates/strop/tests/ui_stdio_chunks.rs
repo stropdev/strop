@@ -206,6 +206,7 @@ fn send_reply(peer: &mut Peer, id: u64, text: &str) {
             id,
             text: piece.into(),
         });
+        assert!(next > at, "a chunk makes progress");
         at = next;
     }
 }

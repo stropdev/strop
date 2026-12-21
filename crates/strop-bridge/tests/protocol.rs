@@ -713,6 +713,7 @@ fn through_the_wire(text: &str) -> Option<String> {
             text: piece.into(),
         };
         wire.extend(encode(&message).expect("a chunk fits one message"));
+        assert!(next > at, "a chunk makes progress");
         at = next;
     }
     let mut input = wire.as_slice();
