@@ -18,13 +18,6 @@ fn retained_terminal(editor: &mut Editor) -> DocumentId {
     )
 }
 
-fn live_text(editor: &Editor, document: DocumentId) -> String {
-    editor
-        .terminal_frame(document)
-        .map(|frame| frame.projection.to_string())
-        .unwrap_or_default()
-}
-
 fn ctrl(code: KeyCode) -> Input {
     Input::Key(KeyEvent {
         code,
