@@ -28,11 +28,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Rust 1.98.0
+      - name: Rust 1.100.1 (gpui needs 1.100; the workspace gate's 1.98.0 cannot build it)
         shell: bash
         run: |
-          rustup toolchain install 1.98.0 --profile minimal
-          rustup default 1.98.0
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: crates/strop-gui
