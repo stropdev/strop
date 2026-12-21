@@ -99,7 +99,7 @@ in. A clipboard that holds no text, or text larger than one message, is
 refused with a notice. If the program holding the clipboard does not answer,
 that one paste is dropped after a second or two; nothing else stops.
 
-**Dropping a file** on the window only says it is not supported yet.
+**Dropping a file** from Explorer on the window opens it in the editor you are already in, as `:e FILE` would: no new window and no new session. A buffer with unsaved changes refuses the drop with `:e`'s own message and nothing changes; save and drop again. A directory opens as a listing. The drop is never typed, so it does not reach a terminal pane, whichever pane has focus. Of several files the first opens and the strip says how many were left. If the path cannot be converted (`wslpath` failed, WSL is not running) the strip says why, and an older strop in WSL that does not know the request says to run `strop update`. The rule is in [the bridge spec](specs/bridge.md#opening-a-file).
 
 ## Input methods
 

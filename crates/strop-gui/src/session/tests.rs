@@ -55,7 +55,8 @@ fn mismatch_names_versions_and_sends_bye() {
         Some(Client::Hello(Hello::local(&[
             Capability::Title,
             Capability::Theme,
-            Capability::MouseCapture
+            Capability::MouseCapture,
+            Capability::Open
         ])))
     );
     assert!(matches!(
@@ -87,7 +88,8 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
             Some(Client::Hello(Hello::local(&[
                 Capability::Title,
                 Capability::Theme,
-                Capability::MouseCapture
+                Capability::MouseCapture,
+                Capability::Open
             ])))
         );
         codec::send(
@@ -539,4 +541,19 @@ fn a_session_without_the_server_naming_detach_is_still_a_session_client() {
         panic!("expected a Hello")
     };
     assert!(!hello.capabilities.iter().any(|c| c == "detach"));
+}
+
+/// BRIDGE-4: the window never sends an `Open` the editor did not agree to, and says why.
+#[test]
+fn an_open_the_editor_did_not_agree_to_is_never_sent() {
+    let agreed = |caps: &[Capability]| {
+        strop_bridge::negotiate(&Hello::local(&[Capability::Open]), &Hello::local(caps)).unwrap()
+    };
+    let open = || Client::Open {
+        path: "/mnt/c/a.rs".into(),
+    };
+    let refused = permitted(open(), &agreed(&[])).unwrap_err();
+    assert!(refused.contains("strop update"), "{refused}");
+    assert_eq!(permitted(open(), &agreed(&[Capability::Open])), Ok(open()));
+    assert_eq!(permitted(Client::Close, &agreed(&[])), Ok(Client::Close));
 }

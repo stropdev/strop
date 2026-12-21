@@ -97,7 +97,7 @@
         "item:crates/strop-engine/src/editor/events/types.rs::Completion": "ec301b4296c354fa",
         "item:crates/strop-engine/src/editor/events/types.rs::Event": "4bf400ff41907f60",
         "item:crates/strop-engine/src/editor/events/types.rs::Notice": "1e0a1e5c61868e80",
-        "item:crates/strop-engine/src/editor/events/types.rs::Request": "f1f1967da1498654",
+        "item:crates/strop-engine/src/editor/events/types.rs::Request": "dcb4db3fda71eb46",
         "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "f935ae1d2a8c9f0b",
         "item:crates/strop-engine/src/editor/trace/drive.rs::StartupOpen": "249a15d58ea5e7f7",
         "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "257d343940951d2a",
@@ -172,6 +172,17 @@
           "reason": "Request::Close is a new variant (a session server's Close and `session stop`, #405); old tapes read unchanged and no recorded step changes meaning, so SEMANTIC_VERSION stays",
           "evidence": [
             "crates/strop/tests/session.rs"
+          ]
+        },
+        {
+          "disposition": "identical",
+          "to": "2fd6a6e689d960c5",
+          "moved": [
+            "item:crates/strop-engine/src/editor/events/types.rs::Request"
+          ],
+          "reason": "Request::Open is a new variant (a file dropped on the window, #409); old tapes read unchanged and no recorded step changes meaning, so SEMANTIC_VERSION stays",
+          "evidence": [
+            "crates/strop/tests/ui_stdio.rs"
           ]
         }
       ]

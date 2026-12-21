@@ -1,6 +1,6 @@
 //! Native resources and process creation. Do not launch through cmd.exe or a WSL shell.
 use crate::{
-    operand,
+    dropped, operand,
     settings::Settings,
     startup::{self, Probe},
 };
@@ -8,7 +8,7 @@ use gpui::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
     env,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io,
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
@@ -80,10 +80,22 @@ fn path_operand(settings: &Settings, operand: OsString) -> Result<OsString, Stri
         operand::Decision::Refuse(message) => return Err(message),
         operand::Decision::Convert(absolute) => OsString::from(absolute),
     };
+    wslpath(settings, &operand)
+}
+/// A dropped file's path (#409) as the editor reads it. A process spawn: the caller keeps it
+/// off the window's thread.
+pub fn dropped_path(settings: &Settings, path: &Path) -> Result<String, String> {
+    let operand = dropped::operand(path)?;
+    let converted = wslpath(settings, OsStr::new(&operand))?;
+    converted
+        .into_string()
+        .map_err(|name| format!("wslpath returned a name that is not Unicode: {name:?}"))
+}
+fn wslpath(settings: &Settings, operand: &OsStr) -> Result<OsString, String> {
     let out = wsl(settings)
         .arg("wslpath")
         .arg("-u")
-        .arg(&operand)
+        .arg(operand)
         .output()
         .map_err(launch_error)?;
     if !out.status.success() {

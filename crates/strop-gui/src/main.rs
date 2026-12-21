@@ -2,6 +2,7 @@
 mod clipboard;
 mod crash;
 mod detach;
+mod dropped;
 mod fallback;
 mod grid;
 mod ime;
@@ -45,7 +46,6 @@ struct EditorWindow {
     clipboard: clipboard::Clipboard,
     sent_size: Option<(u16, u16)>,
     notice: Option<String>,
-    drop_until: Option<Instant>,
     /// The message the user dismissed; the strip stays hidden while it is unchanged.
     dismissed: Option<String>,
     started: Instant,
@@ -56,12 +56,7 @@ struct EditorWindow {
 }
 impl EditorWindow {
     fn message(&self) -> Option<String> {
-        self.fatal
-            .clone()
-            .or(self
-                .drop_until
-                .map(|_| "Dropping files is not supported yet".into()))
-            .or(self.notice.clone())
+        self.fatal.clone().or(self.notice.clone())
     }
     fn send(&mut self, msg: Client, cx: &mut Context<Self>) {
         let Some(tx) = &self.tx else { return };
@@ -73,6 +68,38 @@ impl EditorWindow {
             self.tx = None;
             cx.notify();
         }
+    }
+    /// Files dropped on the window open in this session (#409): the first one, converted on
+    /// a background thread because `wslpath` is a process, then sent as `Client::Open`. The
+    /// editor decides what an open means (`:e`'s unsaved-work rule); nothing is typed.
+    fn dropped(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+        let Some(plan) = dropped::plan(paths) else {
+            return;
+        };
+        self.dismissed = None;
+        let settings = (*self.settings).clone();
+        cx.spawn(async move |view, cx| {
+            let first = plan.first.clone();
+            let converted = cx
+                .background_executor()
+                .spawn(async move { platform::dropped_path(&settings, &first) })
+                .await;
+            // The window may be gone by now: nothing to tell.
+            shutdown::delivered(view.update(cx, |v, cx| match converted {
+                Ok(path) => {
+                    v.send(Client::Open { path }, cx);
+                    if let Some(note) = dropped::note(&plan.first, plan.others) {
+                        v.notice = Some(note);
+                    }
+                    cx.notify();
+                }
+                Err(message) => {
+                    v.notice = Some(message);
+                    cx.notify();
+                }
+            }));
+        })
+        .detach();
     }
     fn ask(&mut self, req: Request, cx: &mut Context<Self>) {
         if self.clipboard.send(req).is_err() {
@@ -199,10 +226,6 @@ impl EditorWindow {
                     .await;
                 if view
                     .update(cx, |v, cx| {
-                        if v.drop_until.is_some_and(|until| Instant::now() >= until) {
-                            v.drop_until = None;
-                            cx.notify();
-                        }
                         // The placeholder changes wording after 3 s; nothing else ticks before the first frame.
                         if v.fatal.is_none() && v.grid.borrow().size.0 == 0 {
                             cx.notify();
@@ -300,11 +323,7 @@ impl Render for EditorWindow {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::down))
             .on_key_up(cx.listener(Self::up))
-            .on_drop(cx.listener(|v, _: &ExternalPaths, _, cx| {
-                v.drop_until = Some(Instant::now() + Duration::from_secs(3));
-                v.dismissed = None;
-                cx.notify();
-            }));
+            .on_drop(cx.listener(|v, paths: &ExternalPaths, _, cx| v.dropped(paths.paths(), cx)));
         if self.fatal.is_none() {
             match paint::geometry(&self.settings, w) {
                 Ok(g) => {
@@ -449,7 +468,6 @@ fn main() {
                         blink: true,
                         sent_size: None,
                         notice,
-                        drop_until: None,
                         dismissed: None,
                         started: Instant::now(),
                         fatal: invalid.then(|| "expected zero or one file operand (not -)".into()),
