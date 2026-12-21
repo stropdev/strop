@@ -50,11 +50,12 @@ pub enum Lane {
     /// In order with the paste shortcuts, so a key typed after one arrives after the paste.
     Ordered,
 }
-/// A frame acknowledgement, a `Close` and a `Bye` never wait for a clipboard: a stalled
-/// clipboard owner must not stop the editor painting or the window closing.
+/// A frame acknowledgement and the messages that end the connection (`Close`, `Detach`, the
+/// close of a session window, and `Bye`) never wait for a clipboard: a stalled clipboard
+/// owner must not stop the editor painting or the window closing.
 pub fn lane(msg: &Client) -> Lane {
     match msg {
-        Client::FrameAck { .. } | Client::Close | Client::Bye(_) => Lane::Direct,
+        Client::FrameAck { .. } | Client::Close | Client::Detach | Client::Bye(_) => Lane::Direct,
         _ => Lane::Ordered,
     }
 }
@@ -539,6 +540,14 @@ mod tests {
     fn acks_and_closes_skip_the_paste_queue_and_keys_do_not() {
         assert_eq!(lane(&Client::FrameAck { seq: 1 }), Lane::Direct);
         assert_eq!(lane(&Client::Close), Lane::Direct);
+        assert_eq!(lane(&Client::Detach), Lane::Direct);
+        assert_eq!(
+            lane(&Client::Bye(strop_bridge::Bye::new(
+                strop_bridge::ByeKind::Quit,
+                ""
+            ))),
+            Lane::Direct
+        );
         assert_eq!(lane(&Client::Focus(true)), Lane::Ordered);
         assert_eq!(lane(&Client::Resize { cols: 1, rows: 1 }), Lane::Ordered);
     }

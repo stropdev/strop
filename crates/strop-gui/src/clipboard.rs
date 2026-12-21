@@ -160,7 +160,8 @@ struct Lane {
 }
 fn worker(mut lane: Lane) -> mpsc::Sender<Request> {
     let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
+    let events = lane.updates.clone();
+    crate::session::watched("clipboard worker", &events, move || {
         for req in rx {
             let chunks = lane.chunks.load(Ordering::Acquire);
             match resolve(req, chunks, &mut lane.read) {
