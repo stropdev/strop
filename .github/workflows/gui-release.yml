@@ -7,8 +7,6 @@ name: gui-release
 # to the release (decision D-049: the maintainer's machine cannot build
 # Windows binaries, so the tagged source is built here instead).
 on:
-  push:
-    branches: [release/382-gui-artifact]  # TEMPORARY, to test before the file is on main
   workflow_dispatch:
     inputs:
       ref:
@@ -28,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
         with:
