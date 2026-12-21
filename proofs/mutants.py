@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 PROOFS = ROOT / "proofs"
@@ -1000,8 +1001,14 @@ def calibrate(mutant: Mutant, scratch: Path) -> str:
     return f"calibration: {mutant.name} rejected by {', '.join(sorted(failures))}"
 
 
-def verdict(mutant: Mutant) -> tuple[bool, str]:
-    """(calibrated, text to print) for one mutant, in its own scratch directory."""
+def verdict(mutant: Mutant, deadline: float | None = None) -> tuple[bool, str]:
+    """(calibrated, text to print) for one mutant, in its own scratch directory.
+
+    A mutant that has not started by `deadline` (a time.monotonic() value) is
+    not calibrated: the run fails and names it, rather than letting the CI job
+    time out silently."""
+    if deadline is not None and time.monotonic() > deadline:
+        return False, f"calibration: {mutant.name} NOT RUN: the PROOF_MUTANT_DEADLINE budget ended before it started"
     with tempfile.TemporaryDirectory(prefix=f"mutant-{mutant.name}-") as directory:
         try:
             return True, calibrate(mutant, Path(directory))
@@ -1058,19 +1065,48 @@ def coverage(mutants: list[Mutant], partial: bool = False) -> list[str]:
     return missing
 
 
+def shard_of(mutants: list[Mutant], spec: str) -> list[Mutant]:
+    """The `i/N` shard (1-based) of the full list: every Nth mutant from i.
+
+    Round-robin, so the N shards partition the list exactly and the
+    expensive neighbours (declared together) are spread across them."""
+    match = re.fullmatch(r"(\d+)/(\d+)", spec)
+    if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+        raise SystemExit(f"FAIL: --shard wants i/N with 1 <= i <= N, got {spec!r}")
+    index, count = int(match.group(1)), int(match.group(2))
+    part = mutants[index - 1::count]
+    if not part:
+        raise SystemExit(f"FAIL: shard {spec} is empty: {len(mutants)} mutants cannot fill {count} shards")
+    return part
+
+
 def main() -> None:
-    selected = set(sys.argv[1:])
+    args = sys.argv[1:]
+    shard = None
+    if args[:1] == ["--shard"]:
+        if len(args) != 2:
+            raise SystemExit("usage: mutants.py [--shard i/N | name...]")
+        shard = args[1]
+        args = []
+    selected = set(args)
     mutants = [m for m in MUTANTS + PAIRED if not selected or m.name in selected]
     if selected and len(mutants) != len(selected):
         raise SystemExit(f"unknown mutant(s): {sorted(selected - {m.name for m in mutants})}")
     # Every claim must be breakable before any mutant runs: a gap is a
-    # property nothing calibrates, whatever the mutants then report.
+    # property nothing calibrates, whatever the mutants then report. A shard
+    # checks the whole list, not its slice, so every shard enforces the
+    # coverage of the union.
     missing = coverage(mutants, partial=bool(selected))
+    if shard:
+        mutants = shard_of(mutants, shard)
+        print(f"shard {shard}: {len(mutants)} mutants", flush=True)
+    configured = os.environ.get("PROOF_MUTANT_DEADLINE")
+    deadline = time.monotonic() + int(configured) if configured else None
     # Every mutant runs even after a failure, so one gate run reports them all;
     # verdicts are printed in declaration order whatever order they finish in.
     failed: list[str] = []
     with ThreadPoolExecutor(max_workers=jobs(len(mutants))) as pool:
-        for mutant, (calibrated, text) in zip(mutants, pool.map(verdict, mutants)):
+        for mutant, (calibrated, text) in zip(mutants, pool.map(lambda m: verdict(m, deadline), mutants)):
             print(text, flush=True)
             if not calibrated:
                 failed.append(mutant.name)
