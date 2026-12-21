@@ -165,7 +165,15 @@ package)
     # recorded beside the tarball and, when an earlier release on this host
     # left its record, each p95 is also held to 1.5x the earlier one. The
     # record is not part of the bundle id and nothing publishes it.
-    previous=$(ls -d "$ROOT"/dist/v*/*/bench-results.json 2>/dev/null | grep -v "^$CANDIDATE/" | sort -V | tail -n 1 || true)
+    # The newest earlier release whose tagged commit has a qualified bundle
+    # here (dist/v<x.y.z>/<commit>/<bundle id>/bench-results.json).
+    previous=""
+    for earlier in $(ls -d "$ROOT"/dist/v* 2>/dev/null | sed 's|.*/||' | grep -vx "$TAG" | sort -rV); do
+        tagged=$(git rev-parse -q --verify "$earlier^{commit}" || true)
+        [ -n "$tagged" ] || continue
+        found=$(ls -d "$ROOT/dist/$earlier/$tagged"/*/bench-results.json 2>/dev/null | head -n 1 || true)
+        if [ -n "$found" ]; then previous=$found; break; fi
+    done
     over=""
     bench() {
         if ! STROP_BENCH_BINARY="$BINARY" STROP_BENCH_RECORD="$DIST/bench-results.json" \
