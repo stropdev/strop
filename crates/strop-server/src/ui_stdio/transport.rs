@@ -151,7 +151,7 @@ pub(super) enum Inbound {
     Request(Request),
     /// Taken here: an acknowledgement, a clipboard reply.
     Handled,
-    /// `Close`: a request to quit as `:qa` would.
+    /// `Close`: `Request::Close`, a request to quit as `:qa` would; the editor may refuse it.
     Close,
     /// The client's last message.
     Bye,
@@ -229,8 +229,15 @@ fn read_loop(
                 }
             }
             Inbound::Handled => {}
+            // `:qa` as a request, the session server's path: the editor may refuse it while a
+            // buffer is modified, and then the client goes on.
+            Inbound::Close => {
+                if input.send_blocking(Request::Close).is_err() {
+                    break;
+                }
+            }
             // The client's last message: as for the end of its output.
-            Inbound::Close | Inbound::Bye => break,
+            Inbound::Bye => break,
             // `--ui-stdio` never names `detach`, so a client may not send it (BRIDGE-4).
             Inbound::Detach => return Err(invalid("Detach was not agreed")),
         }
@@ -415,7 +422,7 @@ mod loom_tests {
                 Client::FrameAck { seq: 1 },
                 Client::Resize { cols: 80, rows: 24 },
                 Client::FrameAck { seq: 2 },
-                Client::Close,
+                Client::Bye(strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "")),
             ] {
                 wire.extend(codec::encode(&message).unwrap());
             }
@@ -549,7 +556,7 @@ mod read_loop_tests {
         let (result, acks, events) = run(&[
             Client::FrameAck { seq: 1 },
             Client::FrameAck { seq: 9 },
-            Client::Close,
+            Client::Bye(strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "")),
         ]);
         assert!(result.is_ok());
         assert_eq!(acks, vec![1, 9]);
@@ -560,14 +567,21 @@ mod read_loop_tests {
     }
 
     #[test]
-    fn the_loop_ends_at_close_and_refuses_a_handshake_mid_session() {
+    fn close_is_a_request_and_bye_ends_the_loop_and_a_handshake_is_refused_mid_session() {
         let (result, _, events) = run(&[
             Client::Resize { cols: 80, rows: 24 },
             Client::Close,
-            Client::Resize { cols: 90, rows: 30 },
+            Client::Bye(strop_bridge::Bye::new(strop_bridge::ByeKind::Quit, "")),
+            Client::Resize {
+                cols: 100,
+                rows: 40,
+            },
         ]);
         assert!(result.is_ok());
-        assert_eq!(events, 1);
+        assert_eq!(
+            events, 2,
+            "the resize and the close, not the resize after the Bye"
+        );
         let (result, _, _) = run(&[Client::Hello(Hello::local(&[]))]);
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
     }

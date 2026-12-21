@@ -147,6 +147,11 @@ jobs:
         working-directory: crates/strop-gui
     steps:
       - uses: actions/checkout@v7
+      - name: Rust 1.98.0 with Clippy and rustfmt
+        shell: bash
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal --component clippy --component rustfmt
+          rustup default 1.98.0
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates/strop-gui
