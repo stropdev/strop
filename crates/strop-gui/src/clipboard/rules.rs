@@ -733,7 +733,7 @@ mod tests {
         assert_eq!(got, Err(7));
         assert!(slept <= Duration::from_millis(400), "{slept:?}");
         let mut reads = 0;
-        let _ = retry(
+        let last = retry(
             &READ_PAUSES,
             |_| {},
             || -> Result<(), ()> {
@@ -741,6 +741,7 @@ mod tests {
                 Err(())
             },
         );
+        assert_eq!(last, Err(()));
         assert_eq!(reads, 5, "reading keeps its five attempts");
     }
     #[test]
