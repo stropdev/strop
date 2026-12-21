@@ -61,8 +61,7 @@ impl Hello {
     }
 }
 
-/// The closed list of capability names (spec, "Capabilities"). Reserved for its issue and
-/// not here.
+/// The closed list of capability names (spec, "Capabilities").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Capability {
     Title,

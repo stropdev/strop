@@ -1,23 +1,45 @@
 //! One editor clipboard ticket is outstanding. Replies bypass the editor
 //! queue: the existing worker turns the reply into the ordinary clipboard event.
-use super::seam::{self, Arc, Condvar, Mutex, MutexGuard, Thread};
+//! With `clipboard_chunks` a reply may arrive in pieces, which the reader thread appends
+//! to the ticket (`strop_bridge::clipboard::Assembly`); nothing is answered before the
+//! last one, and a transfer that stops for 2 s fails the read.
+use super::{
+    copy::Copier,
+    seam::{self, Arc, Condvar, Mutex, MutexGuard, Thread},
+    transport::Writer,
+};
 use crate::editor::ClipboardSource;
 use std::{
     io,
     time::{Duration, Instant},
 };
-use strop_bridge::ClipboardError;
+use strop_bridge::{
+    clipboard::{Assembly, Refusal},
+    ClipboardError, Server,
+};
 use strop_core::worker::{FailureKind, Outcome};
 
 type Reply = Result<String, ClipboardError>;
+/// How long a read waits for its reply, and then for each next chunk of it.
+const PATIENCE: Duration = Duration::from_secs(2);
 struct Read {
     id: u64,
     announce: bool,
+    /// The chunks of its reply so far, once it began.
+    incoming: Option<Assembly>,
+    /// The last sign of life: the ask, then the reply's `Begin` and each chunk.
+    touched: Instant,
 }
 #[derive(Default)]
 struct State {
     last: u64,
     read: Option<Read>,
+    /// `clipboard_chunks` was agreed with the attached client.
+    chunks: bool,
+    /// A read the editor gave up on, for `ClipboardReadCancel`.
+    cancel: Option<u64>,
+    /// A copy the client refused (`SetClipboardCancel`), for the copier.
+    refused: Option<u64>,
     /// The reply to the ticket just answered, for its waiting worker.
     answer: Option<(u64, Reply)>,
     closed: bool,
@@ -48,6 +70,96 @@ impl Clipboard {
             .as_mut()
             .and_then(|r| std::mem::take(&mut r.announce).then_some(r.id)))
     }
+    /// What the clipboard owes the client before the editor takes more turns: the read it
+    /// asks, the read it gave up on, and a copy the client refused (`true` when it was the
+    /// copier's current one, which the user is to be told).
+    pub(crate) fn service(&self, writer: &mut Writer, copier: &mut Copier) -> io::Result<bool> {
+        let ask = self.take_request()?;
+        let (cancel, refused) = {
+            let mut state = self.state()?;
+            (state.cancel.take(), state.refused.take())
+        };
+        if let Some(id) = ask {
+            writer.queue(&Server::ClipboardRead { id })?;
+        }
+        if let Some(id) = cancel {
+            writer.queue(&Server::ClipboardReadCancel { id })?;
+        }
+        Ok(refused.is_some_and(|transfer| copier.refused(transfer)))
+    }
+    fn wake(&self) {
+        self.owner.unpark();
+    }
+    /// A reply that arrives in pieces begins (`ClipboardReplyBegin`). One for another read
+    /// is stale and ignored; one with a total the editor refuses fails this read.
+    pub(crate) fn reply_begin(&self, id: u64, total: u64) -> io::Result<()> {
+        let mut state = self.state()?;
+        agreed(&state)?;
+        let Some(read) = state.read.as_mut().filter(|r| r.id == id) else {
+            return Ok(());
+        };
+        let refused = match Assembly::begin(total) {
+            Ok(assembly) => {
+                // A second Begin supersedes: what the first had is dropped.
+                read.incoming = Some(assembly);
+                read.touched = Instant::now();
+                return Ok(());
+            }
+            Err(refusal) => refusal,
+        };
+        self.give_up(state, id, refused);
+        Ok(())
+    }
+    /// The next chunk of the reply to read `id`; the last one answers the read.
+    pub(crate) fn reply_chunk(&self, id: u64, text: &str) -> io::Result<()> {
+        let mut state = self.state()?;
+        agreed(&state)?;
+        let Some(read) = state.read.as_mut().filter(|r| r.id == id) else {
+            return Ok(());
+        };
+        let Some(assembly) = read.incoming.as_mut() else {
+            return Ok(()); // a chunk of nothing that began
+        };
+        match assembly.push(text) {
+            Ok(None) => read.touched = Instant::now(),
+            Ok(Some(whole)) => {
+                state.read = None;
+                state.answer = Some((id, Ok(whole)));
+                self.answered.notify_all();
+            }
+            Err(refusal) => self.give_up(state, id, refusal),
+        }
+        Ok(())
+    }
+    /// The reply to read `id` is refused: that read fails with a message, and the client is
+    /// told to stop sending. The partial text goes with the ticket.
+    fn give_up(&self, mut state: MutexGuard<'_, State>, id: u64, refusal: Refusal) {
+        state.read = None;
+        state.cancel = Some(id);
+        state.answer = Some((
+            id,
+            Err(match refusal {
+                Refusal::Total => ClipboardError::TooLarge,
+                Refusal::Chunk | Refusal::Overrun => {
+                    ClipboardError::Failed(refusal.message().into())
+                }
+            }),
+        ));
+        self.answered.notify_all();
+        drop(state);
+        // The owner learns of the cancel at its next turn, which this wake brings on. Never
+        // with the lock held (see `request`).
+        self.wake();
+    }
+    /// The client refuses the copy `transfer` (`SetClipboardCancel`).
+    pub(crate) fn refuse_copy(&self, transfer: u64) -> io::Result<()> {
+        let mut state = self.state()?;
+        agreed(&state)?;
+        state.refused = Some(transfer);
+        drop(state);
+        self.wake();
+        Ok(())
+    }
     pub(crate) fn reply(&self, id: u64, result: Reply) -> io::Result<()> {
         let mut state = self.state()?;
         if state.read.as_ref().is_some_and(|r| r.id == id) {
@@ -61,13 +173,18 @@ impl Clipboard {
         let mut state = self.state()?;
         state.closed = true;
         state.read = None;
+        state.cancel = None;
+        state.refused = None;
         self.answered.notify_all();
         Ok(())
     }
     /// A new client is attached: reads are asked of it again. The ids go on from where they
     /// were, so an answer of an earlier client never fits a new ticket.
-    pub(crate) fn reopen(&self) -> io::Result<()> {
-        self.state()?.closed = false;
+    /// `chunks`: `clipboard_chunks` was agreed with it.
+    pub(crate) fn reopen(&self, chunks: bool) -> io::Result<()> {
+        let mut state = self.state()?;
+        state.closed = false;
+        state.chunks = chunks;
         Ok(())
     }
     fn request(&self) -> io::Result<Reply> {
@@ -88,14 +205,18 @@ impl Clipboard {
                 .ok_or_else(|| io::Error::other("clipboard IDs exhausted"))?;
             state.last = id;
             state.answer = None;
-            state.read = Some(Read { id, announce: true });
+            state.read = Some(Read {
+                id,
+                announce: true,
+                incoming: None,
+                touched: Instant::now(),
+            });
             id
         };
         // Never while holding the lock: a wake-up must not reach a thread that
         // is blocked on it (loom's unpark would run it without the lock).
         self.owner.unpark();
         let mut state = self.state()?;
-        let deadline = Instant::now() + Duration::from_secs(2);
         let outcome = loop {
             match state.answer.take() {
                 Some((answered, reply)) if answered == id => break Ok(reply),
@@ -107,6 +228,12 @@ impl Clipboard {
                     "clipboard client disconnected",
                 ));
             }
+            // From the last sign of life, so a transfer that goes on is not cut at 2 s.
+            let deadline = state
+                .read
+                .as_ref()
+                .filter(|r| r.id == id)
+                .map_or_else(Instant::now, |r| r.touched + PATIENCE);
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break Err(io::Error::new(
@@ -120,10 +247,29 @@ impl Clipboard {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .0;
         };
+        let mut stopped = false;
         if state.read.as_ref().is_some_and(|r| r.id == id) {
             state.read = None;
+            // Still unanswered: a client that is sending the reply is told to stop.
+            if state.chunks && !state.closed && outcome.is_err() {
+                state.cancel = Some(id);
+                stopped = true;
+            }
+        }
+        drop(state);
+        if stopped {
+            self.wake();
         }
         outcome
+    }
+}
+/// A chunk message from a client that did not agree `clipboard_chunks` ends the connection,
+/// as `Detach` does (BRIDGE-4).
+fn agreed(state: &State) -> io::Result<()> {
+    if state.chunks {
+        Ok(())
+    } else {
+        Err(super::transport::invalid("clipboard_chunks was not agreed"))
     }
 }
 impl ClipboardSource for Clipboard {
@@ -136,7 +282,7 @@ impl ClipboardSource for Clipboard {
             }
             Ok(Err(ClipboardError::TooLarge)) => Outcome::failed(
                 FailureKind::InvalidInput,
-                "clipboard reply exceeds bridge limit",
+                "clipboard reply is too large for the bridge",
             ),
             Err(e) => Outcome::failed(
                 match e.kind() {
@@ -330,5 +476,108 @@ mod tests {
         // a late reply is dropped, and the next read is not blocked by the old ticket
         clip.reply(1, Ok("late".into())).unwrap();
         assert!(clip.state().unwrap().answer.is_none());
+    }
+
+    fn chunked() -> Clipboard {
+        let clip = Clipboard::new();
+        clip.reopen(true).unwrap();
+        clip
+    }
+    fn whole(handle: thread::JoinHandle<Outcome<String>>) -> String {
+        match handle.join().unwrap() {
+            Outcome::Success(text) => text,
+            other => panic!("expected the text, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_chunked_reply_answers_the_read_with_the_whole_text() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id + 1, 4).unwrap(); // another read: ignored
+        clip.reply_chunk(id + 1, "zz").unwrap();
+        clip.reply_begin(id, 6).unwrap();
+        clip.reply_chunk(id, "abc").unwrap();
+        assert!(
+            clip.state().unwrap().answer.is_none(),
+            "not before the last chunk"
+        );
+        clip.reply_chunk(id, "dé").unwrap();
+        assert_eq!(whole(handle), "abcdé");
+    }
+
+    #[test]
+    fn a_reply_over_the_limit_fails_the_read_and_cancels_it() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id, strop_bridge::clipboard::MAX_TOTAL as u64 + 1)
+            .unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::InvalidInput);
+        assert_eq!(clip.state().unwrap().cancel, Some(id));
+        // the client's chunks, already on the pipe, find no ticket
+        clip.reply_chunk(id, "late").unwrap();
+        assert!(clip.state().unwrap().answer.is_none());
+    }
+
+    #[test]
+    fn a_chunk_past_the_total_fails_the_read_and_nothing_is_published() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id, 3).unwrap();
+        clip.reply_chunk(id, "ab").unwrap();
+        clip.reply_chunk(id, "cd").unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Io);
+        assert_eq!(clip.state().unwrap().cancel, Some(id));
+    }
+
+    #[test]
+    fn a_reply_that_stops_midway_times_out_and_is_cancelled() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id, 9).unwrap();
+        clip.reply_chunk(id, "abc").unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Wait);
+        assert_eq!(
+            clip.state().unwrap().cancel,
+            Some(id),
+            "the client is told to stop"
+        );
+        clip.reply_chunk(id, "def").unwrap(); // a late chunk is dropped
+        assert!(clip.state().unwrap().answer.is_none());
+        // the next read is not answered by the old partial
+        let (handle, next) = pending(&clip);
+        clip.reply(next, Ok("fresh".into())).unwrap();
+        assert_eq!(whole(handle), "fresh");
+    }
+
+    #[test]
+    fn a_second_begin_drops_the_first_partial() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id, 4).unwrap();
+        clip.reply_chunk(id, "xx").unwrap();
+        clip.reply_begin(id, 4).unwrap();
+        clip.reply_chunk(id, "ab").unwrap();
+        clip.reply_chunk(id, "cd").unwrap();
+        assert_eq!(whole(handle), "abcd");
+    }
+
+    #[test]
+    fn closing_drops_a_partial_reply() {
+        let clip = chunked();
+        let (handle, id) = pending(&clip);
+        clip.reply_begin(id, 4).unwrap();
+        clip.reply_chunk(id, "ab").unwrap();
+        clip.close().unwrap();
+        assert_eq!(kind_of(handle.join().unwrap()), FailureKind::Disconnected);
+        assert_eq!(clip.state().unwrap().cancel, None, "nobody to tell");
+    }
+
+    #[test]
+    fn a_chunk_message_without_the_capability_ends_the_connection() {
+        let clip = Clipboard::new();
+        assert!(clip.reply_begin(1, 4).is_err());
+        assert!(clip.reply_chunk(1, "a").is_err());
+        assert!(clip.refuse_copy(1).is_err());
     }
 }
