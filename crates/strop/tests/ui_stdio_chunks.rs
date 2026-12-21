@@ -231,9 +231,11 @@ fn a_32_mib_paste_arrives_whole() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("f"), "first\n").unwrap();
     let mut peer = Peer::new(dir.path(), "f", CHUNKS);
+    // Made before the read is asked: the editor's 2 s run from the ask to the reply's Begin,
+    // and a real window has its clipboard text ready, so a slow runner must not spend them here.
+    let text = lines(32 << 20);
     peer.chars("\"+p");
     let id = read_id(&mut peer);
-    let text = lines(32 << 20);
     send_reply(&mut peer, id, &text);
     // The paste is applied when the completion arrives, not when the reply is sent.
     peer.until_shows(&"0".repeat(63), |_, other| panic!("unexpected {other:?}"));
