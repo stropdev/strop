@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod clipboard;
 mod crash;
+mod detach;
 mod fallback;
 mod grid;
 mod ime;
@@ -147,6 +148,13 @@ impl EditorWindow {
                     }
                 }
             }
+            // Not a failure: the strip says the session is in another window. The reader has
+            // ended, so there is no one to send to.
+            Update::Displaced(message) => {
+                self.tx = None;
+                self.fatal.get_or_insert(message);
+                cx.notify();
+            }
             Update::Quit => {
                 self.tx = None;
                 if self.fatal.is_none() {
@@ -154,7 +162,10 @@ impl EditorWindow {
                 }
             }
             // Any other failure just closes.
-            Update::Error(e) => self.fail(e, Client::Close, cx),
+            Update::Error(e) => {
+                let last = detach::failure_message(self.settings.session.is_some(), &e);
+                self.fail(e, last, cx)
+            }
         }
     }
     fn fail(&mut self, error: String, last: Client, cx: &mut Context<Self>) {
@@ -232,7 +243,7 @@ impl EditorWindow {
                     return true;
                 }
                 v.closing = true;
-                v.send(Client::Close, cx);
+                v.send(detach::close_message(v.settings.session.is_some()), cx);
                 false
             })
             .unwrap_or(true)

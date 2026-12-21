@@ -1,6 +1,6 @@
 use super::*;
 use crate::grid::Grid;
-use strop_bridge::{Bye, CursorShape, CursorStyle, Focus, Run, input::*};
+use strop_bridge::{Bye, ByeKind, Capability, CursorShape, CursorStyle, Focus, Run, input::*};
 fn frame(seq: u64, cols: u16, rows: Vec<(u16, Vec<Run>)>) -> Server {
     Server::Frame(Frame {
         seq,
@@ -47,7 +47,7 @@ fn mismatch_names_versions_and_sends_bye() {
     (later.protocol, later.lowest, later.strop_version) = (99, 98, "new".into());
     let input = codec::encode(&Server::Hello(later)).unwrap();
     let mut output = Vec::new();
-    let e = negotiate(&mut input.as_slice(), &mut output).unwrap_err();
+    let e = negotiate(&mut input.as_slice(), &mut output, false).unwrap_err();
     assert!(e.contains("98-99") && e.contains("strop update"), "{e}");
     let mut bytes = output.as_slice();
     assert_eq!(
@@ -72,7 +72,7 @@ fn fake_peer_receives_key_and_acks_for_full_diff_and_resize() {
     let (from_server, mut to_client) = io::pipe().unwrap();
     let (events, updates) = async_channel::bounded(2);
     let (tx, inputs) = mpsc::channel();
-    let driver = thread::spawn(move || drive(from_server, to_server, inputs, &events));
+    let driver = thread::spawn(move || drive(from_server, to_server, inputs, &events, false));
     let peer = thread::spawn(move || {
         codec::send(
             &mut to_client,
@@ -258,7 +258,7 @@ fn supervised(
             stderr: Box::new(io::Cursor::new(stderr)),
         })
     };
-    let result = super::run("strop", launch, inputs, &events);
+    let result = super::run("strop", false, launch, inputs, &events);
     // The input writer holds the editor's stdin until its queue closes; without
     // this a peer still waiting for a Hello that never came would wait forever.
     drop(tx);
@@ -362,7 +362,7 @@ fn driven(script: &[Server]) -> Result<(), String> {
         .collect();
     let (events, _updates) = async_channel::unbounded();
     let (_tx, inputs) = mpsc::channel();
-    drive(bytes.as_slice(), io::sink(), inputs, &events)
+    drive(bytes.as_slice(), io::sink(), inputs, &events, false)
 }
 fn peer_hello() -> Server {
     Server::Hello(Hello {
@@ -402,16 +402,16 @@ fn a_bye_instead_of_a_hello_is_the_peers_reason_and_anything_else_is_not_strop()
     let bye = Server::Bye(Bye::new(ByeKind::Failed, "no strop here"));
     let input = codec::encode(&bye).unwrap();
     assert_eq!(
-        negotiate(&mut input.as_slice(), &mut out),
+        negotiate(&mut input.as_slice(), &mut out, false),
         Err("no strop here".into())
     );
     let input = codec::encode(&Server::ClipboardRead { id: 1 }).unwrap();
     assert_eq!(
-        negotiate(&mut input.as_slice(), &mut out),
+        negotiate(&mut input.as_slice(), &mut out, false),
         Err("expected strop Hello".into())
     );
     assert_eq!(
-        negotiate(&mut [].as_slice(), &mut out),
+        negotiate(&mut [].as_slice(), &mut out, false),
         Err("expected strop Hello".into())
     );
 }
@@ -443,4 +443,100 @@ fn a_real_child_is_waited_on_polled_and_killed() {
         thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(!process.wait().unwrap().success());
+}
+/// A session client against a fake session server: `server` plays the bridge's end and is
+/// given the client's messages up to the end of the connection.
+fn attached(
+    server: impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static,
+    send: Option<Client>,
+) -> (Result<(), String>, Vec<Update>) {
+    let (mut from_client, to_server) = io::pipe().unwrap();
+    let (from_server, mut to_client) = io::pipe().unwrap();
+    let (events, updates) = async_channel::unbounded();
+    let (tx, inputs) = mpsc::channel();
+    if let Some(message) = send {
+        tx.send(message).unwrap();
+    }
+    let peer = thread::spawn(move || {
+        codec::send(
+            &mut to_client,
+            &Server::Hello(Hello::local(&[Capability::Detach])),
+        )
+        .unwrap();
+        server(&mut from_client, &mut to_client)
+    });
+    let result = drive(from_server, to_server, inputs, &events, true);
+    drop(tx);
+    peer.join().unwrap();
+    (
+        result,
+        std::iter::from_fn(|| updates.try_recv().ok()).collect(),
+    )
+}
+#[test]
+fn a_session_names_detach_and_closing_sends_it_and_just_closes() {
+    let (result, updates) = attached(
+        |from_client, to_client| {
+            let Some(Client::Hello(hello)) = codec::receive(from_client).unwrap() else {
+                panic!("expected the window's Hello")
+            };
+            assert!(hello.capabilities.iter().any(|c| c == "detach"));
+            assert_eq!(codec::receive(from_client).unwrap(), Some(Client::Detach));
+            codec::send(
+                to_client,
+                &Server::Bye(Bye::new(ByeKind::Detached, "detached")),
+            )
+            .unwrap();
+        },
+        Some(crate::detach::close_message(true)),
+    );
+    assert_eq!(result, Ok(()));
+    assert!(updates.is_empty(), "no message for our own detach");
+}
+#[test]
+fn a_relay_that_leaves_after_our_detach_is_not_a_failure() {
+    let (result, updates) = attached(
+        |from_client, _| {
+            assert!(matches!(
+                codec::receive(from_client).unwrap(),
+                Some(Client::Hello(_))
+            ));
+            assert_eq!(codec::receive(from_client).unwrap(), Some(Client::Detach));
+        },
+        Some(Client::Detach),
+    );
+    assert_eq!(result, Ok(()));
+    assert!(updates.is_empty());
+}
+#[test]
+fn a_take_over_is_shown_not_failed() {
+    let (result, updates) = attached(
+        |_, to_client| {
+            codec::send(
+                to_client,
+                &Server::Bye(Bye::new(ByeKind::Detached, "attached elsewhere")),
+            )
+            .unwrap();
+        },
+        None,
+    );
+    assert_eq!(result, Ok(()));
+    let [Update::Displaced(message)] = updates.as_slice() else {
+        panic!("expected one take-over message")
+    };
+    assert!(
+        message.starts_with("This session was opened in another window."),
+        "{message}"
+    );
+}
+#[test]
+fn a_session_without_the_server_naming_detach_is_still_a_session_client() {
+    // Without `session` the Hello must not carry the capability.
+    let mut out = Vec::new();
+    let input = codec::encode(&Server::Hello(Hello::local(&[]))).unwrap();
+    negotiate(&mut input.as_slice(), &mut out, false).unwrap();
+    let Some(Client::Hello(hello)) = codec::receive(&mut out.as_slice()).unwrap() else {
+        panic!("expected a Hello")
+    };
+    assert!(!hello.capabilities.iter().any(|c| c == "detach"));
 }

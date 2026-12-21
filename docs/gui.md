@@ -49,9 +49,23 @@ Alt+letter, still goes to strop. The list lives in one table in
 
 ## Sessions that outlive the window
 
-The editor side of detach and reattach is in the `strop` that runs in WSL; the window's side
-(a `session` setting, the close button, the "attached elsewhere" message) comes after it (#405).
-In a WSL shell:
+With `session = "work"` in `gui.toml`, closing the window no longer stops strop. The window starts
+`strop session attach work` in WSL (instead of `strop --ui-stdio`), which starts the session when none
+runs and attaches to it when one does. Its buffers, undo history, registers, language servers, terminals and
+open pickers are all still there when the next window attaches. The close button and Alt+F4 only detach;
+`:qa` (or `strop session stop`) is what ends the session, and the window then closes as usual.
+
+One window is attached at a time. Opening a second window with the same session takes it over, and the
+first one stays open, empty, with "This session was opened in another window" in its strip. Close it, or
+reopen strop there to take the session back. Without `session` nothing changes: each window starts its own
+editor and the close button asks it to quit.
+
+`session` is a name of up to 64 letters, digits, `.`, `_` and `-`, not starting with a dot. The window
+checks WSL as usual before it starts; if the strop in WSL is too old to have `session` it says so and
+suggests `strop update`. A file named on the command line is opened when the session is first started; an
+existing session keeps what it has.
+
+In a WSL shell the same commands are available:
 
 ```text
 strop session serve work notes.md    # an editor with no window; it keeps running
@@ -60,9 +74,6 @@ strop session list                   # names, process ids, start times, attached
 strop session stop work              # quit as :qa would; --force quits anyway
 ```
 
-`attach` starts the session when none runs. One client is attached at a time; a second `attach` takes
-over and the first is told "attached elsewhere". Closing a client leaves the session running with
-its buffers, undo history, registers, language servers and terminals. `:qa` and `session stop` end it.
 Sockets live in `$XDG_RUNTIME_DIR/strop/sessions` (or `/tmp/strop-$UID/sessions`), in a directory only
 you can enter. If WSL shuts down the session is gone; the usual draft recovery offers what was
 unsaved.
@@ -83,7 +94,7 @@ Before it launches the editor the window runs one short probe in WSL, and
 turns each failure into a sentence with the raw WSL text after it under
 "Details": strop not found (it names what it tried and the `install.sh`
 command), a `cwd` that does not exist in the distribution, a `user` WSL does
-not know, and a strop older than 0.81 (which has no `--ui-stdio`; run
+not know, and a strop older than 0.81 (which has no `--ui-stdio`, or, with `session` set, no `session`; run
 `strop update` or `install.sh` inside WSL). Until the first frame arrives the
 window says "Starting strop in WSL…", and "Still waiting for WSL…" after 3
 seconds. The message strip at the bottom has **Copy** and **Dismiss**.
@@ -99,6 +110,7 @@ empty value or a `font_size` outside 6 to 96 is an error the window shows.
 | `user` | the distribution's default user | the user to run as (`wsl.exe -u`) |
 | `cwd` | `~` | the directory strop starts in inside WSL |
 | `strop` | `strop` | the command that starts the editor in WSL. `wsl.exe --exec` reads no profile, so `~/.local/bin` is not on its `PATH`: while this is the default `strop`, the window also tries `~/.local/bin/strop` (where `install.sh` puts it). Set a full path for any other place |
+| `session` | none | the name of a session to attach to (see *Sessions that outlive the window*); unset starts a fresh editor per window |
 | `font` | `Consolas` | the font, which should be monospaced |
 | `font_size` | `15` | the size in points |
 

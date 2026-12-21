@@ -1,14 +1,23 @@
 //! One reader owns the child's output. The UI applies frames before acking;
 //! only the independent writer may wait for the child to consume an input.
-use crate::{platform, settings::Settings, startup};
+use crate::{
+    detach::{self, Ending},
+    platform,
+    settings::Settings,
+    startup,
+};
 use std::{
     ffi::OsString,
     io::{self, BufReader, Read, Write},
     process::{Child, ExitStatus},
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
 };
-use strop_bridge::{ByeKind, Capability, Client, Frame, Hello, Server, codec};
+use strop_bridge::{Client, Frame, Hello, Server, codec};
 
 pub enum Update {
     Frame(Frame),
@@ -16,6 +25,8 @@ pub enum Update {
     SetClipboard(String),
     /// A message for the window's strip, from a worker that has no window.
     Notice(String),
+    /// Another window took the session (`Bye(Detached)` we did not ask for): stay open and say so.
+    Displaced(String),
     Quit,
     Error(String),
 }
@@ -59,7 +70,13 @@ pub fn start(
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let launch = || platform::launch(&settings, operand).and_then(launched);
-        let result = run(&settings.strop, launch, inputs, &events);
+        let result = run(
+            &settings.strop,
+            settings.session.is_some(),
+            launch,
+            inputs,
+            &events,
+        );
         crate::shutdown::delivered(events.send_blocking(match result {
             Ok(()) => Update::Quit,
             Err(e) => Update::Error(e),
@@ -68,6 +85,7 @@ pub fn start(
 }
 fn run(
     strop: &str,
+    session: bool,
     launch: impl FnOnce() -> Result<Launched, String>,
     inputs: mpsc::Receiver<Client>,
     events: &async_channel::Sender<Update>,
@@ -88,7 +106,7 @@ fn run(
         }
         Ok(String::from_utf8_lossy(&tail).trim().into())
     });
-    let result = drive(BufReader::new(stdout), stdin, inputs, events);
+    let result = drive(BufReader::new(stdout), stdin, inputs, events, session);
     // A malformed peer can keep its stdin open after the reader has failed.
     // Don't wait forever for its writer to drain; this is not the normal Close path.
     if result.is_err() && process.try_wait().map_err(|e| e.to_string())?.is_none() {
@@ -114,19 +132,26 @@ fn drive(
     mut writer: impl Write + Send + 'static,
     inputs: mpsc::Receiver<Client>,
     events: &async_channel::Sender<Update>,
+    session: bool,
 ) -> Result<(), String> {
-    negotiate(&mut reader, &mut writer)?;
+    negotiate(&mut reader, &mut writer, session)?;
     {
+        // Set before `Detach` is written, so the answer is never read as a take-over.
+        let detaching = Arc::new(AtomicBool::new(false));
+        let asked = detaching.clone();
         let errors = events.clone();
         thread::spawn(move || {
             for msg in inputs {
+                if matches!(msg, Client::Detach) {
+                    asked.store(true, Ordering::SeqCst);
+                }
                 if let Err(e) = codec::send(&mut writer, &msg) {
                     crate::shutdown::delivered(
                         errors.send_blocking(Update::Error(format!("WSL input: {e}"))),
                     );
                     return;
                 }
-                if matches!(msg, Client::Close) {
+                if matches!(msg, Client::Close | Client::Detach) {
                     return;
                 }
             }
@@ -144,12 +169,20 @@ fn drive(
                 }
                 // The kind decides, never the detail (BRIDGE-11).
                 Some(Server::Bye(bye)) => {
-                    return match bye.kind {
-                        ByeKind::Quit | ByeKind::Detached => Ok(()),
-                        ByeKind::Mismatch | ByeKind::Failed => Err(bye.detail),
+                    return match detach::ending(&bye, detaching.load(Ordering::SeqCst)) {
+                        Ending::Close => Ok(()),
+                        Ending::Displaced(message) => {
+                            crate::shutdown::delivered(
+                                events.send_blocking(Update::Displaced(message)),
+                            );
+                            Ok(())
+                        }
+                        Ending::Failed(detail) => Err(detail),
                     };
                 }
                 Some(Server::Hello(_)) => return Err("unexpected second Hello".into()),
+                // We closed the pipe ourselves after `Detach`; the relay may leave first.
+                None if detaching.load(Ordering::SeqCst) => return Ok(()),
                 None => return Err("WSL exited without Bye".into()),
             }
         }
@@ -157,14 +190,10 @@ fn drive(
 }
 #[cfg(test)]
 mod tests;
-fn negotiate(r: &mut impl Read, w: &mut impl Write) -> Result<(), String> {
-    // The window sets its title from the title fact, paints from the theme fact and sends
+fn negotiate(r: &mut impl Read, w: &mut impl Write, session: bool) -> Result<(), String> {
+    // `detach` only with a session (see `detach`). The window sets its title from the title fact, paints from the theme fact and sends
     // mouse input while the mouse_capture fact is true.
-    let local = Hello::local(&[
-        Capability::Title,
-        Capability::Theme,
-        Capability::MouseCapture,
-    ]);
+    let local = Hello::local(&detach::capabilities(session));
     codec::send(w, &Client::Hello(local.clone())).map_err(|e| e.to_string())?;
     match codec::receive(r).map_err(|e| e.to_string())? {
         Some(Server::Hello(peer)) => match strop_bridge::negotiate(&local, &peer) {
