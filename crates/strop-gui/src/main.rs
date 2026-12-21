@@ -335,6 +335,62 @@ impl EditorWindow {
         .size_full()
     }
 }
+impl EditorWindow {
+    /// The notice strip over the bottom rows, if a notice is showing.
+    fn strip(&mut self, fill: u32, cx: &mut Context<Self>) -> Option<Div> {
+        let shown = self
+            .message()
+            .filter(|m| self.dismissed.as_ref() != Some(m));
+        let Some(message) = shown else {
+            self.pointer.strip.area().set(None);
+            return None;
+        };
+        let area = self.pointer.strip.area();
+        Some(
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .p_2()
+                .gap_2()
+                .flex()
+                .bg(rgb(fill))
+                // Records where the strip is: the window's mouse listeners keep its
+                // clicks from the editor (`mouse::strip`; GPUI would run both).
+                .child(
+                    canvas(
+                        move |b, _, _| area.set(Some(mouse::strip_rect(b))),
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+                .child(div().flex_1().child(message))
+                .child(
+                    div()
+                        .id("copy-message")
+                        .cursor_pointer()
+                        .child("Copy")
+                        .on_click(cx.listener(|v, _, _, cx| {
+                            if let Some(m) = v.message() {
+                                v.write_clipboard(m, cx);
+                            }
+                        })),
+                )
+                .child(
+                    div()
+                        .id("dismiss-message")
+                        .cursor_pointer()
+                        .child("Dismiss")
+                        .on_click(cx.listener(|v, _, _, cx| {
+                            v.dismissed = v.message();
+                            cx.notify();
+                        })),
+                ),
+        )
+    }
+}
 impl Render for EditorWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Err(e) = self.icons.borrow_mut().install(w) {
@@ -390,57 +446,8 @@ impl Render for EditorWindow {
                     .child(text),
             );
         }
-        let shown = self
-            .message()
-            .filter(|m| self.dismissed.as_ref() != Some(m));
-        if shown.is_none() {
-            self.pointer.strip.area().set(None);
-        }
-        if let Some(message) = shown {
-            let area = self.pointer.strip.area();
-            root = root.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .p_2()
-                    .gap_2()
-                    .flex()
-                    .bg(rgb(palette.strip()))
-                    // Records where the strip is: the window's mouse listeners keep its
-                    // clicks from the editor (`mouse::strip`; GPUI would run both).
-                    .child(
-                        canvas(
-                            move |b, _, _| area.set(Some(mouse::strip_rect(b))),
-                            |_, (), _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                    .child(div().flex_1().child(message))
-                    .child(
-                        div()
-                            .id("copy-message")
-                            .cursor_pointer()
-                            .child("Copy")
-                            .on_click(cx.listener(|v, _, _, cx| {
-                                if let Some(m) = v.message() {
-                                    v.write_clipboard(m, cx);
-                                }
-                            })),
-                    )
-                    .child(
-                        div()
-                            .id("dismiss-message")
-                            .cursor_pointer()
-                            .child("Dismiss")
-                            .on_click(cx.listener(|v, _, _, cx| {
-                                v.dismissed = v.message();
-                                cx.notify();
-                            })),
-                    ),
-            )
+        if let Some(strip) = self.strip(palette.strip(), cx) {
+            root = root.child(strip);
         }
         root
     }
