@@ -694,6 +694,8 @@ fn open_is_agreed_only_when_both_sides_name_it() {
         let agreed = negotiate(&Hello::local(server), &Hello::local(client)).unwrap();
         assert!(!agreed.capabilities.contains(&Capability::Open));
     }
+}
+
 /// A text sent as the chunk messages of one direction and put back by `Assembly`: every
 /// message goes through the codec, so each one is under the limit.
 fn through_the_wire(text: &str) -> Option<String> {
