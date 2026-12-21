@@ -22,7 +22,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = {"n", "dir", "kind", "seq", "size", "rows", "facts", "id", "ok", "bytes",
-        "protocol", "lowest", "capabilities", "bye"}
+        "protocol", "lowest", "capabilities", "bye", "transfer", "total"}
 BYES = {"Quit", "Detached", "Mismatch", "Failed"}
 
 
@@ -131,6 +131,11 @@ def events(lines):
                   f'[k |-> "ClipboardReply", id |-> {line["id"]}]')
         elif kind == "SetClipboard":
             continue            # a copy has no answer and no state the model keeps
+        elif kind in ("SetClipboardBegin", "SetClipboardChunk", "SetClipboardCancel",
+                      "ClipboardReadCancel", "ClipboardReplyBegin", "ClipboardReplyChunk"):
+            # Chunked clipboard (#408) has its own model, Clipboard.tla. A chunked reply is
+            # never logged as a ClipboardReply, so a log that has one is not checked here.
+            continue
         else:
             raise BadLog(f"line {line['n']}: unknown kind {kind}")
     return t
