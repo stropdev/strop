@@ -219,6 +219,8 @@ struct Fake {
     status: ExitStatus,
     running: bool,
     killed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// What a kill does to the editor's pipes: the peer that holds them lets go.
+    on_kill: Option<mpsc::Sender<()>>,
 }
 impl Process for Fake {
     fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
@@ -227,6 +229,9 @@ impl Process for Fake {
     fn kill(&mut self) -> io::Result<()> {
         self.killed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.running = false;
+        if let Some(release) = &self.on_kill {
+            crate::shutdown::delivered(release.send(()));
+        }
         Ok(())
     }
     fn wait(&mut self) -> io::Result<ExitStatus> {
@@ -252,6 +257,7 @@ fn supervised(
         status,
         running,
         killed: killed.clone(),
+        on_kill: None,
     };
     let (events, _updates) = async_channel::unbounded();
     let (tx, inputs) = mpsc::channel();
@@ -264,7 +270,7 @@ fn supervised(
             stderr: Box::new(io::Cursor::new(stderr)),
         })
     };
-    let result = super::run("strop", false, launch, inputs, &events);
+    let result = super::run("strop", false, launch, &Slot::default(), inputs, &events);
     // The input writer holds the editor's stdin until its queue closes; without
     // this a peer still waiting for a Hello that never came would wait forever.
     drop(tx);
@@ -456,6 +462,14 @@ fn attached(
     server: impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static,
     send: Option<Client>,
 ) -> (Result<(), String>, Vec<Update>) {
+    attached_naming(&[Capability::Detach], server, send)
+}
+/// `attached`, with the capabilities the server names in its Hello.
+fn attached_naming(
+    names: &'static [Capability],
+    server: impl FnOnce(&mut io::PipeReader, &mut io::PipeWriter) + Send + 'static,
+    send: Option<Client>,
+) -> (Result<(), String>, Vec<Update>) {
     let (mut from_client, to_server) = io::pipe().unwrap();
     let (from_server, mut to_client) = io::pipe().unwrap();
     let (events, updates) = async_channel::unbounded();
@@ -464,11 +478,7 @@ fn attached(
         tx.send(message).unwrap();
     }
     let peer = thread::spawn(move || {
-        codec::send(
-            &mut to_client,
-            &Server::Hello(Hello::local(&[Capability::Detach])),
-        )
-        .unwrap();
+        codec::send(&mut to_client, &Server::Hello(Hello::local(names))).unwrap();
         server(&mut from_client, &mut to_client)
     });
     let result = drive(from_server, to_server, inputs, &events, true);
@@ -536,8 +546,29 @@ fn a_take_over_is_shown_not_failed() {
     );
 }
 #[test]
-fn a_session_without_the_server_naming_detach_is_still_a_session_client() {
-    // Without `session` the Hello must not carry the capability.
+fn a_session_client_never_writes_a_detach_the_server_did_not_name() {
+    let (result, updates) = attached_naming(
+        &[],
+        |from_client, _| {
+            let Some(Client::Hello(hello)) = codec::receive(from_client).unwrap() else {
+                panic!("expected the window's Hello")
+            };
+            // A session window names `detach`; the server does not, so none is agreed.
+            assert!(hello.capabilities.iter().any(|c| c == "detach"));
+            // The window leaves by closing the pipe: end of input, no `Detach`.
+            assert_eq!(codec::receive(from_client).unwrap(), None::<Client>);
+        },
+        Some(Client::Detach),
+    );
+    assert_eq!(result, Ok(()));
+    assert!(
+        updates.is_empty(),
+        "closing is not a failure: {}",
+        updates.len()
+    );
+}
+#[test]
+fn a_client_without_a_session_does_not_name_detach() {
     let mut out = Vec::new();
     let input = codec::encode(&Server::Hello(Hello::local(&[]))).unwrap();
     negotiate(&mut input.as_slice(), &mut out, false).unwrap();
@@ -556,7 +587,9 @@ fn an_open_the_editor_did_not_agree_to_is_never_sent() {
     let open = || Client::Open {
         path: "/mnt/c/a.rs".into(),
     };
-    let refused = permitted(open(), &agreed(&[])).unwrap_err();
+    let Err(Refused::Notice(refused)) = permitted(open(), &agreed(&[])) else {
+        panic!("an unagreed Open is refused with a notice")
+    };
     assert!(refused.contains("strop update"), "{refused}");
     assert_eq!(permitted(open(), &agreed(&[Capability::Open])), Ok(open()));
     assert_eq!(permitted(Client::Close, &agreed(&[])), Ok(Client::Close));
@@ -632,4 +665,225 @@ fn a_copy_over_the_limit_is_refused_with_a_cancel_and_a_notice() {
     };
     assert!(why.contains("64 MiB"), "{why}");
     assert_eq!(updates.len(), 2, "the late chunk set nothing");
+}
+/// BRIDGE-4: `permitted` is the one gate, for every message that needs a capability.
+#[test]
+fn every_client_message_is_gated_by_the_capability_it_needs() {
+    use strop_bridge::{ClipboardError, Hello as H};
+    let all = [
+        Capability::Detach,
+        Capability::Open,
+        Capability::ClipboardChunks,
+    ];
+    let every: Vec<(Client, Option<Capability>)> = vec![
+        (Client::Hello(H::local(&[])), None),
+        (Client::Bye(Bye::new(ByeKind::Failed, "x")), None),
+        (Client::Input(Input::Paste("p".into())), None),
+        (Client::Resize { cols: 1, rows: 1 }, None),
+        (Client::Focus(true), None),
+        (Client::FrameAck { seq: 1 }, None),
+        (
+            Client::ClipboardReply {
+                id: 1,
+                result: Err(ClipboardError::Unavailable),
+            },
+            None,
+        ),
+        (
+            Client::ClipboardReplyBegin { id: 1, total: 2 },
+            Some(Capability::ClipboardChunks),
+        ),
+        (
+            Client::ClipboardReplyChunk {
+                id: 1,
+                text: "t".into(),
+            },
+            Some(Capability::ClipboardChunks),
+        ),
+        (
+            Client::SetClipboardCancel { transfer: 1 },
+            Some(Capability::ClipboardChunks),
+        ),
+        (Client::Close, None),
+        (Client::Detach, Some(Capability::Detach)),
+        (Client::Open { path: "/a".into() }, Some(Capability::Open)),
+    ];
+    let agreeing = |names: &[Capability]| {
+        strop_bridge::negotiate(&Hello::local(&all), &Hello::local(names)).unwrap()
+    };
+    for (msg, needed) in &every {
+        let copy = |m: &Client| bridge_copy(m);
+        for named in all {
+            // The server names exactly one capability.
+            let agreed = agreeing(&[named]);
+            let result = permitted(copy(msg), &agreed);
+            if needed.is_none_or(|n| n == named) {
+                assert_eq!(result, Ok(copy(msg)), "{msg:?} with {named:?}");
+            } else {
+                assert!(result.is_err(), "{msg:?} with only {named:?}");
+            }
+        }
+        let none = permitted(copy(msg), &agreeing(&[]));
+        assert_eq!(
+            none.is_err(),
+            needed.is_some(),
+            "{msg:?} with nothing agreed"
+        );
+        assert_eq!(permitted(copy(msg), &agreeing(&all)), Ok(copy(msg)));
+    }
+    // The refusal of `Detach` is the one that is not a notice.
+    assert_eq!(
+        permitted(Client::Detach, &agreeing(&[])),
+        Err(Refused::Detach)
+    );
+}
+/// `Client` is not `Clone`; round-trip it through the codec.
+fn bridge_copy(msg: &Client) -> Client {
+    let bytes = codec::encode(msg).unwrap();
+    codec::receive(&mut bytes.as_slice()).unwrap().unwrap()
+}
+/// The editor hangs after its Hello: it holds its pipes until `release` is told, with a
+/// deadline on that wait. Returns the process, its pipes and the sender that releases it.
+fn hung(
+    on_kill: bool,
+    leaves: bool,
+) -> (
+    Launched,
+    std::sync::Arc<std::sync::atomic::AtomicBool>,
+    mpsc::Sender<()>,
+) {
+    let (mut from_client, to_server) = io::pipe().unwrap();
+    let (from_server, mut to_client) = io::pipe().unwrap();
+    let (release, released) = mpsc::channel();
+    let killed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let process = Fake {
+        status: exit(if leaves { 0 } else { 1 }),
+        running: true,
+        killed: killed.clone(),
+        on_kill: on_kill.then(|| release.clone()),
+    };
+    thread::spawn(move || {
+        codec::send(
+            &mut to_client,
+            &Server::Hello(Hello {
+                strop_version: "test".into(),
+                ..Hello::local(&[])
+            }),
+        )
+        .unwrap();
+        assert!(matches!(
+            codec::receive(&mut from_client).unwrap(),
+            Some(Client::Hello(_))
+        ));
+        // Hung: no answer to anything until released (or the test is long over).
+        released
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .ok();
+        if leaves {
+            crate::shutdown::delivered(codec::send(
+                &mut to_client,
+                &Server::Bye(Bye::new(ByeKind::Quit, "bye")),
+            ));
+        }
+    });
+    let launched = Launched {
+        process: Box::new(process),
+        stdout: Box::new(from_server),
+        stdin: Box::new(to_server),
+        stderr: Box::new(io::empty()),
+    };
+    (launched, killed, release)
+}
+const TEST_BOUND: std::time::Duration = std::time::Duration::from_secs(20);
+#[test]
+fn a_hung_editor_is_killed_after_the_grace_and_the_session_ends() {
+    let (launched, killed, _release) = hung(true, false);
+    let (events, updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    let supervisor = supervise("strop".into(), false, move || Ok(launched), inputs, events);
+    let started = std::time::Instant::now();
+    let how = supervisor.shut_down(std::time::Duration::from_millis(20), TEST_BOUND);
+    assert_eq!(how, Shutdown::Killed);
+    assert!(killed.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(started.elapsed() < TEST_BOUND);
+    // The session reports how it ended; nobody is listening in a real window by now.
+    assert!(matches!(next(&updates, || false), Update::Error(_)));
+}
+#[test]
+fn an_editor_that_ends_within_the_grace_is_not_killed() {
+    let (launched, killed, release) = hung(false, true);
+    let (events, _updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    let supervisor = supervise("strop".into(), false, move || Ok(launched), inputs, events);
+    // A leaving editor says Bye and the session ends by itself.
+    release.send(()).unwrap();
+    assert_eq!(
+        supervisor.shut_down(TEST_BOUND, TEST_BOUND),
+        Shutdown::Ended
+    );
+    assert!(!killed.load(std::sync::atomic::Ordering::SeqCst));
+}
+#[test]
+fn a_session_that_survives_the_kill_is_abandoned_not_waited_for() {
+    let (launched, killed, release) = hung(false, false);
+    let (events, _updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    let supervisor = supervise("strop".into(), false, move || Ok(launched), inputs, events);
+    let how = supervisor.shut_down(
+        std::time::Duration::from_millis(20),
+        std::time::Duration::from_millis(20),
+    );
+    assert_eq!(how, Shutdown::Abandoned);
+    assert!(killed.load(std::sync::atomic::Ordering::SeqCst));
+    release.send(()).unwrap();
+}
+/// A reader that panics on its first read.
+struct Panics;
+impl Read for Panics {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        panic!("reader exploded")
+    }
+}
+#[test]
+fn a_panicking_reader_reaches_the_strip_and_ends_the_editor() {
+    let (_peer_out, to_server) = io::pipe().unwrap();
+    let killed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let launched = Launched {
+        process: Box::new(Fake {
+            status: exit(1),
+            running: true,
+            killed: killed.clone(),
+            on_kill: None,
+        }),
+        stdout: Box::new(Panics),
+        stdin: Box::new(to_server),
+        stderr: Box::new(io::empty()),
+    };
+    let (events, updates) = async_channel::unbounded();
+    let (_tx, inputs) = mpsc::channel();
+    let supervisor = supervise("strop".into(), false, move || Ok(launched), inputs, events);
+    let Update::Error(e) = next(&updates, || false) else {
+        panic!("the panic is a fatal error")
+    };
+    assert!(
+        e.contains("session reader") && e.contains("reader exploded"),
+        "{e}"
+    );
+    assert_eq!(
+        supervisor.shut_down(TEST_BOUND, TEST_BOUND),
+        Shutdown::Ended
+    );
+    assert!(killed.load(std::sync::atomic::Ordering::SeqCst));
+}
+#[test]
+fn a_panicking_worker_reaches_the_strip_by_name() {
+    let (events, updates) = async_channel::unbounded();
+    watched("input writer", &events, || panic!("writer exploded"));
+    let Update::Error(e) = next(&updates, || false) else {
+        panic!("the panic is a fatal error")
+    };
+    assert!(
+        e.contains("input writer") && e.contains("writer exploded"),
+        "{e}"
+    );
 }

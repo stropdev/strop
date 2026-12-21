@@ -66,6 +66,11 @@ impl EditorWindow {
         };
         if failed {
             self.tx = None;
+            // The writer or the pacer is gone and said nothing (a closing window expects it).
+            if !self.closing {
+                self.fatal
+                    .get_or_insert("the connection to the editor stopped".into());
+            }
             cx.notify();
         }
     }
@@ -305,8 +310,11 @@ impl EditorWindow {
                     let view = view.clone();
                     cx.defer(move |cx| {
                         view.update(cx, |v, cx| {
-                            v.fatal = Some(e);
-                            cx.notify()
+                            // Painting goes on under a failure's strip: say it once.
+                            if v.fatal.is_none() {
+                                v.fatal = Some(e);
+                                cx.notify()
+                            }
                         })
                     });
                 } else if let (Some(t), Some(f)) = (&timings, grid.focus) {
@@ -334,18 +342,25 @@ impl Render for EditorWindow {
             .on_key_down(cx.listener(Self::down))
             .on_key_up(cx.listener(Self::up))
             .on_drop(cx.listener(|v, paths: &ExternalPaths, _, cx| v.dropped(paths.paths(), cx)));
-        if self.fatal.is_none() {
+        // After a failure or a take-over the last frame stays under the strip (#1016); only
+        // a window that never had one shows nothing.
+        let shown = self.fatal.is_none() || self.grid.borrow().size.0 != 0;
+        if shown {
             match paint::geometry(&self.settings, w) {
                 Ok(g) => {
-                    let b = w.viewport_size();
-                    let dims = g.cells(b.width.into(), b.height.into());
-                    if let Some((cols, rows)) = metrics::resize_to_send(self.sent_size, dims) {
-                        self.sent_size = Some(dims);
-                        self.send(Client::Resize { cols, rows }, cx);
+                    if self.fatal.is_none() {
+                        let b = w.viewport_size();
+                        let dims = g.cells(b.width.into(), b.height.into());
+                        if let Some((cols, rows)) = metrics::resize_to_send(self.sent_size, dims) {
+                            self.sent_size = Some(dims);
+                            self.send(Client::Resize { cols, rows }, cx);
+                        }
                     }
                     root = root.child(self.surface(g, cx));
                 }
-                Err(e) => self.fatal = Some(e),
+                Err(e) => {
+                    self.fatal.get_or_insert(e);
+                }
             }
         }
         if self.fatal.is_none() && self.grid.borrow().size.0 == 0 {
@@ -498,9 +513,9 @@ fn main() {
         .detach();
         cx.activate(true);
     });
-    if let Some(t) = supervisor
-        && t.join().is_err()
-    {
-        eprintln!("WSL session worker stopped unexpectedly")
+    // The window is closed: the session gets a short time to end, then the editor is killed.
+    // A hung editor must not leave a windowless process behind (#1016).
+    if let Some(s) = supervisor {
+        s.shut_down(session::GRACE, session::AFTER_KILL);
     }
 }
