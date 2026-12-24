@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">mock-welcome</title>
+<desc id="d">mock-welcome</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="196.80" y="130.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">strop</text>
+<text x="247.20" y="130.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">0.83.0</text>
+<text x="196.80" y="147.80" textLength="277.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">Vim's keys. Nothing to configure.</text>
+<text x="196.80" y="200.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space f</text>
+<text x="297.60" y="200.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">find a file</text>
+<text x="196.80" y="217.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space /</text>
+<text x="297.60" y="217.80" textLength="151.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">search the project</text>
+<text x="196.80" y="235.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space e</text>
+<text x="297.60" y="235.30" textLength="151.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">browse this folder</text>
+<text x="196.80" y="252.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">space g g</text>
+<text x="297.60" y="252.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">git status</text>
+<text x="482.40" y="252.80" textLength="134.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">2 changed, 1 new</text>
+<text x="196.80" y="270.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space ?</text>
+<text x="297.60" y="270.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">every key</text>
+<text x="196.80" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">:w</text>
+<text x="297.60" y="305.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">save</text>
+<text x="196.80" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">:q</text>
+<text x="297.60" y="322.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">quit</text>
+<text x="196.80" y="375.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">Last here</text>
+<text x="196.80" y="392.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="297.60" y="392.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">src/</text>
+<text x="331.20" y="392.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">ledger.rs</text>
+<text x="406.80" y="392.80" textLength="201.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">:18   and 3 more buffers</text>
+<rect x="12.00" y="519.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">NORMAL</text>
+<text x="104.40" y="532.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">[no file]</text>
+<text x="742.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">main*</text>
+<text x="818.40" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">1:1</text>
+</g></svg>

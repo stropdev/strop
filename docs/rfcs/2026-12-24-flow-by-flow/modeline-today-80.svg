@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696.0 76.5" width="696.0" height="76.5" role="img" aria-labelledby="t d">
+<title id="t">capture-modeline-80</title>
+<desc id="d">capture-modeline-80</desc>
+<rect width="696.0" height="76.5" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="96.00" y="12.00" width="529.20" height="17.5" fill="#2a2826"/>
+<rect x="625.20" y="12.00" width="58.80" height="17.5" fill="#e8985f"/>
+<text x="28.80" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">NORMAL</text>
+<text x="112.80" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="146.40" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#eeb480">*</text>
+<text x="171.60" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">src/</text>
+<text x="205.20" y="25.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">ledger.rs</text>
+<text x="297.60" y="25.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">impl Ledger</text>
+<text x="398.40" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">›</text>
+<text x="415.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">push</text>
+<text x="532.80" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-weight="bold">LSP?</text>
+<text x="591.60" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">42%</text>
+<text x="633.60" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">18:1</text>
+<rect x="12.00" y="47.00" width="84.00" height="17.5" fill="#eeb480"/>
+<rect x="96.00" y="47.00" width="529.20" height="17.5" fill="#2a2826"/>
+<rect x="625.20" y="47.00" width="58.80" height="17.5" fill="#e8985f"/>
+<text x="20.40" y="60.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">PENDING</text>
+<text x="112.80" y="60.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="146.40" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#eeb480">*</text>
+<text x="171.60" y="60.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">ledger.rs</text>
+<text x="474.00" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f">space</text>
+<text x="532.80" y="60.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-weight="bold">LSP?</text>
+<text x="600.00" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">2%</text>
+<text x="642.00" y="60.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">1:1</text>
+</g></svg>
