@@ -19,12 +19,13 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Fixed
 
+- **Caps Lock types capitals** ([#433](https://github.com/stropdev/strop/issues/433)). A terminal with the kitty keyboard protocol sends `a` plus a Caps Lock state, and strop dropped the state. It now applies in text, the command line, pickers and Normal mode (`j` is `J`, as in Vim); with Shift it types a lowercase letter, and Ctrl and Alt chords are unchanged. Programs in a terminal pane that don't use the protocol, such as a shell, get the capital too.
 - A search pattern with a `[[:` opener and no `:]` after it (`/[[:]`) no longer panics: `[` is an ordinary member, as in Neovim, so `[[:]` matches `[` or `:`; `[[:a` and `[[:alpha:` are refused as unclosed classes ([#973](https://github.com/stropdev/strop/issues/973)). The same change brings in more Vim pattern behaviour from the corpora: collection escapes and character codes, `\%o`, a leading `*` as a literal, refusals for `\+ \= \? \{` and `\&` where Vim has none, refusal of option classes (`\i \k \f \p`), `\ze` before `\zs`, and a quantifier after `\c` as a literal.
 
 ### Bridge and build
 
 - **Three new bridge capabilities, no protocol bump.** `detach` (a window can leave a session running and reattach), `open` (the window asks the editor to open a file, `Request::Open`) and `clipboard_chunks` (a clipboard text over one message crosses in 1 MiB chunks, 1 to 64 MiB, either side can cancel; [#408](https://github.com/stropdev/strop/issues/408)). A side that lacks one simply does not use it; protocol 2 is unchanged. The editor sends no frame when the paint equals what the window already acknowledged: typing 100 characters went from 203 frames to 101 ([#442](https://github.com/stropdev/strop/issues/442)).
-- **Recordings:** tape semantics stay at version 42. `Request` gained two variants, `Close` and `Open`; tapes recorded with 0.82.0 replay unchanged.
+- **Recordings:** tape semantics move to version 43, because a recorded letter with Caps Lock on now types its other case ([#433](https://github.com/stropdev/strop/issues/433)). Tapes recorded with 0.82.0 are refused; record them again. `Request` gained two variants, `Close` and `Open`.
 - **Service crates** ([#532](https://github.com/stropdev/strop/issues/532)). The terminal is reached only through its port: `strop-terminal` holds the model and the port, `strop-terminal-io` the PTY, and `strop-server` installs it, so the engine names no I/O crate. `strop-core`, `strop-trace` and their I/O crates join `strop-terminal` on the clean list ([#972](https://github.com/stropdev/strop/issues/972)).
 - **Release build:** the window is built from the tag by a dispatch-only `gui-release` workflow on a Windows runner and attached with `release-local.sh gui`; it is not in `catalog.json`, `install.sh` or the bundle id.
 

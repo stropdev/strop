@@ -54,6 +54,8 @@ fn editor_keys(mut key: KeyEvent, chord: Option<char>) -> [Option<Key>; 2] {
     }
     let alt = key.modifiers.alt;
     key.modifiers.alt = false;
+    // Caps Lock changes what is typed, never which chord is pressed.
+    key.state.caps_lock &= !alt;
     let base = editor_key(key);
     if alt {
         [Some(Key::Esc), base]
@@ -126,17 +128,8 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
         KeyCode::Char(ch) if control && !key.modifiers.alt && ch.is_ascii_lowercase() => {
             return None
         }
-        // Enhanced keyboards may report lowercase + SHIFT without an
-        // alternate shifted scalar; legacy frontends already report `G`.
-        KeyCode::Char(ch) => Key::Char(if key.modifiers.shift && !control {
-            let mut uppercase = ch.to_uppercase();
-            match (uppercase.next(), uppercase.next()) {
-                (Some(shifted), None) => shifted,
-                _ => ch,
-            }
-        } else {
-            ch
-        }),
+        // Shift and Caps Lock are resolved in one place for every owner.
+        KeyCode::Char(_) => Key::Char(key.typed()?),
         _ => return None,
     })
 }
@@ -145,6 +138,7 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
 mod tests {
     use super::*;
     use crate::editor::{events::Request, Mode};
+    use strop_core::frontend_input::Modifiers;
     fn send(editor: &mut Editor, code: KeyCode, alt: bool, control: bool) {
         let mut event = KeyEvent::press(code);
         event.modifiers.alt = alt;
@@ -235,6 +229,58 @@ mod tests {
         send(&mut editor, KeyCode::Function(7), true, false);
         assert_eq!(editor.mode, Mode::Normal);
         assert_eq!(editor.buf().text().to_string(), "abc");
+    }
+    /// #433: Caps Lock reaches text, prompts and Normal commands (`j` is `J`, as in
+    /// Vim), and no chord.
+    #[test]
+    fn caps_lock_types_capitals_everywhere_the_editor_reads_a_character() {
+        fn send_locked(editor: &mut Editor, text: &str, modifiers: Modifiers) {
+            for ch in text.chars() {
+                let mut event = KeyEvent::press(KeyCode::Char(ch));
+                event.modifiers = modifiers;
+                event.state.caps_lock = true;
+                editor.handle_app_event(Request::Input(Input::Key(event)));
+            }
+        }
+        let none = Modifiers::default();
+        let control = Modifiers {
+            control: true,
+            ..none
+        };
+        let mut editor = Editor::new(strop_core::Buffer::from_text("one\ntwo\n"));
+        send_locked(&mut editor, "j", none);
+        assert_eq!(editor.buf().text().to_string(), "one two\n");
+        editor.feed_text("O");
+        send_locked(&mut editor, "a1\u{e4}", none);
+        assert_eq!(editor.buf().text().to_string(), "A1\u{c4}\none two\n");
+        // Ctrl-W is still Ctrl-W
+        send_locked(&mut editor, "w", control);
+        assert_eq!(editor.buf().text().to_string(), "\none two\n");
+
+        let mut prompt = Editor::new(strop_core::Buffer::from_text("Needle\n"));
+        prompt.feed_text("/");
+        send_locked(&mut prompt, "n", none);
+        prompt.feed_text("eedle\r");
+        assert_eq!(
+            prompt.last_search().map(|search| search.query.source()),
+            Some("Needle")
+        );
+        // a coalesced Escape, then the key: the chord is not typed text
+        let alt = Modifiers { alt: true, ..none };
+        assert_eq!(
+            editor_keys(
+                KeyEvent {
+                    modifiers: alt,
+                    state: strop_core::frontend_input::KeyState {
+                        caps_lock: true,
+                        ..Default::default()
+                    },
+                    ..KeyEvent::press(KeyCode::Char('h'))
+                },
+                None
+            ),
+            [Some(Key::Esc), Some(Key::Char('h'))]
+        );
     }
     #[test]
     fn shifted_letters_reach_prompts_pickers_and_normal_motions() {

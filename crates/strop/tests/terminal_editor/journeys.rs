@@ -18,6 +18,28 @@ fn kitty_shifted_punctuation_opens_ex_commands() {
     tui.expect_clean_exit("the editor did not exit cleanly");
 }
 
+/// #433, the bytes a kitty-protocol terminal sends with Caps Lock on: `a`, then
+/// Shift+`b`, then `1`. On disk: a capital, a lowercase letter, a digit.
+#[test]
+fn caps_lock_types_capitals_into_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let trace = directory.path().join("terminal.jsonl");
+    let mut tui = Tui::start(directory.path(), &trace);
+    tui.until(|screen| screen.contains("NORMAL"));
+    tui.send(b":e caps.txt\ri");
+    tui.until(|screen| screen.contains("INSERT"));
+    tui.send(b"\x1b[97;65u\x1b[98:66;66u\x1b[49;65u");
+    tui.until(|screen| numbered_line(screen, "Ab1"));
+    tui.send(b"\x1b[27;65u");
+    tui.until(|screen| screen.contains("NORMAL"));
+    tui.send(b":wq\r");
+    tui.expect_clean_exit("the editor did not exit cleanly");
+    assert_eq!(
+        std::fs::read_to_string(directory.path().join("caps.txt")).unwrap(),
+        "Ab1"
+    );
+}
+
 #[test]
 fn two_escapes_in_one_write_close_a_picker() {
     // B4: a fast double Escape arrives as `\x1b\x1b` in one read; vim reads

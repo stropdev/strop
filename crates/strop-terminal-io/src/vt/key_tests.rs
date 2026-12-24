@@ -67,6 +67,43 @@ fn modifiers_change_the_encoding() {
     assert_eq!(ok(with(KeyCode::Char('x'), alt)), b"\x1bx");
 }
 
+/// A shell without the kitty protocol sees only text, so Caps Lock must be in it (#433).
+#[test]
+fn caps_lock_reaches_a_legacy_program_as_the_character_it_types() {
+    let locked = |code, modifiers| {
+        let mut event = with(code, modifiers);
+        event.state.caps_lock = true;
+        event
+    };
+    let none = Modifiers::default();
+    let shift = Modifiers {
+        shift: true,
+        ..none
+    };
+    let ctrl = Modifiers {
+        control: true,
+        ..none
+    };
+    assert_eq!(ok(locked(KeyCode::Char('a'), none)), b"A");
+    assert_eq!(ok(locked(KeyCode::Char('A'), none)), b"a");
+    assert_eq!(ok(locked(KeyCode::Char('a'), shift)), b"a");
+    assert_eq!(ok(locked(KeyCode::Char('1'), none)), b"1");
+    assert_eq!(ok(locked(KeyCode::Char('c'), ctrl)), b"\x03");
+}
+
+/// A program that negotiated the protocol still gets the key and the lock bit.
+#[test]
+fn caps_lock_reaches_a_kitty_program_as_the_unshifted_key_and_its_state() {
+    let mut vt = terminal();
+    vt.keyboard_capabilities(strop_terminal::model::SUPPORTED_KEYBOARD_FLAGS)
+        .unwrap();
+    vt.feed(b"\x1b[>8u").unwrap();
+    let mut event = KeyEvent::press(KeyCode::Char('a'));
+    event.state.caps_lock = true;
+    let reply = vt.input(&Input::Key(event)).unwrap().reply;
+    assert_eq!(String::from_utf8_lossy(&reply), "\x1b[97;65u");
+}
+
 #[test]
 fn nul_is_control_space() {
     assert_eq!(ok(KeyEvent::press(KeyCode::Null)), b"\0");
