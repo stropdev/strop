@@ -26,7 +26,12 @@ fn caps_lock_types_capitals_into_the_file() {
     let trace = directory.path().join("terminal.jsonl");
     let mut tui = Tui::start(directory.path(), &trace);
     tui.until(|screen| screen.contains("NORMAL"));
-    tui.send(b":e caps.txt\ri");
+    // `:e` opens in the background: type only once the file is on screen
+    tui.send(b":e caps.txt\r");
+    tui.until(|screen| {
+        screen.contains("NORMAL") && screen.contains("caps.txt") && !screen.contains("[scratch]")
+    });
+    tui.send(b"i");
     tui.until(|screen| screen.contains("INSERT"));
     tui.send(b"\x1b[97;65u\x1b[98:66;66u\x1b[49;65u");
     tui.until(|screen| numbered_line(screen, "Ab1"));
