@@ -47,6 +47,37 @@ fn window_matches_the_shared_kitty_key_table_once_per_key() {
     }
 }
 #[test]
+fn caps_lock_uses_the_case_windows_committed_even_with_shift() {
+    for (key, shift, committed) in [
+        ("a", false, 'A'),
+        ("a", true, 'a'),
+        ("ä", false, 'Ä'),
+        ("1", false, '1'),
+    ] {
+        let mut keys = Keys::default();
+        let mods = gpui::Modifiers {
+            shift,
+            ..Default::default()
+        };
+        let event = down(key, mods, false, false);
+        assert_eq!(keys.down(&event), None);
+        // Windows already applied Caps Lock and Shift. Neither should be applied again.
+        let expected = |kind| {
+            Some(Input::Key(KeyEvent {
+                code: Code::Char(committed),
+                kind,
+                modifiers: Default::default(),
+                state: Default::default(),
+            }))
+        };
+        assert_eq!(
+            keys.commit(&committed.to_string()),
+            expected(KeyKind::Press)
+        );
+        assert_eq!(keys.up(&event.keystroke), expected(KeyKind::Release));
+    }
+}
+#[test]
 fn press_repeat_release_and_modifier_only() {
     let mut keys = Keys::default();
     let shift = down(
