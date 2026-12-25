@@ -249,7 +249,7 @@ fn control_request(mut stream: UnixStream, notify: &Notifier) -> io::Result<()> 
 fn write_reply(out: &mut impl Write, text: &str, done: mpsc::Sender<()>) -> io::Result<()> {
     let result = writeln!(out, "{text}").and_then(|()| out.flush());
     // Only a successful stop still has a listener, and even that wait is bounded.
-    let _ = done.send(());
+    let _still_waiting = done.send(()).is_ok();
     result
 }
 

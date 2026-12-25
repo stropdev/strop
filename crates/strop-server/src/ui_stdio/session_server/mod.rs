@@ -180,7 +180,9 @@ impl Loop {
                 Event::Control { command, reply } => {
                     let text = self.control(command)?;
                     // A missing or stalled writer must not veto shutdown.
-                    let _ = reply.send(text, self.host.quit);
+                    if reply.send(text, self.host.quit).is_err() {
+                        debug_assert!(self.host.quit, "only shutdown waits for the writer");
+                    }
                     if self.host.quit {
                         break;
                     }
