@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">Ctrl-O says where you are</title>
+<desc id="d">Ctrl-O says where you are</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="28.80" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">12</text>
+<text x="129.60" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="163.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">kind</text>
+<text x="205.20" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="222.00" y="25.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">listing</text>
+<text x="280.80" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="289.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">kind</text>
+<text x="322.80" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">();</text>
+<rect x="843.60" y="29.50" width="8.40" height="17.5" fill="#76726b"/>
+<text x="28.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">13</text>
+<text x="129.60" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">if</text>
+<text x="154.80" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">listing</text>
+<text x="222.00" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">==</text>
+<text x="247.20" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Listing</text>
+<text x="306.00" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="322.80" y="42.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Search</text>
+<text x="381.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<rect x="843.60" y="47.00" width="8.40" height="17.5" fill="#76726b"/>
+<text x="28.80" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">14</text>
+<text x="163.20" y="60.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="196.80" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="205.20" y="60.30" textLength="92.40" lengthAdjust="spacingAndGlyphs">open_search</text>
+<text x="297.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="306.00" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#eeb480">false</text>
+<text x="348.00" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">);</text>
+<rect x="843.60" y="64.50" width="8.40" height="17.5" fill="#76726b"/>
+<text x="28.80" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">15</text>
+<text x="163.20" y="77.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">return</text>
+<text x="213.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">;</text>
+<rect x="843.60" y="82.00" width="8.40" height="17.5" fill="#76726b"/>
+<text x="28.80" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">16</text>
+<text x="129.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="28.80" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">17</text>
+<text x="129.60" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="163.20" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">items</text>
+<text x="213.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="230.40" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">match</text>
+<text x="280.80" y="112.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">listing</text>
+<text x="348.00" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">18</text>
+<text x="163.20" y="130.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Listing</text>
+<text x="222.00" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="238.80" y="130.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Buffers</text>
+<text x="306.00" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=&gt;</text>
+<text x="331.20" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="147.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">19</text>
+<text x="196.80" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="230.40" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">cwd</text>
+<text x="264.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="280.80" y="147.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="314.40" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="322.80" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">cwd</text>
+<text x="348.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="356.40" y="147.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">clone</text>
+<text x="398.40" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">();</text>
+<text x="28.80" y="165.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">20</text>
+<text x="196.80" y="165.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="230.40" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="238.80" y="165.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">mru</text>
+<text x="28.80" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">21</text>
+<text x="230.40" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="238.80" y="182.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">iter</text>
+<text x="272.40" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">()</text>
+<text x="28.80" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">22</text>
+<text x="230.40" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="238.80" y="200.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">map</text>
+<text x="264.00" y="200.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(|&amp;</text>
+<text x="289.20" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">i</text>
+<text x="297.60" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">|</text>
+<text x="314.40" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">23</text>
+<text x="264.00" y="217.80" textLength="428.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">// Terminals are real switchable buffers: they list</text>
+<text x="28.80" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">24</text>
+<text x="264.00" y="235.30" textLength="428.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">// with vim's `!` job flag and their live phase, so</text>
+<text x="28.80" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">25</text>
+<text x="264.00" y="252.80" textLength="361.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">// "what is open?" has one truthful answer.</text>
+<text x="28.80" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">26</text>
+<text x="264.00" y="270.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="297.60" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="306.00" y="270.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">badge</text>
+<text x="348.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="364.80" y="270.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">name</text>
+<text x="398.40" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="415.20" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="432.00" y="270.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">match</text>
+<text x="482.40" y="270.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="516.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="524.40" y="270.30" textLength="142.80" lengthAdjust="spacingAndGlyphs">terminal_document</text>
+<text x="667.20" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="675.60" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">i</text>
+<text x="684.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="700.80" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">27</text>
+<text x="297.60" y="287.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Some</text>
+<text x="331.20" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="339.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">_</text>
+<text x="348.00" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="364.80" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=&gt;</text>
+<text x="390.00" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">28</text>
+<text x="331.20" y="305.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="364.80" y="305.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">phase</text>
+<text x="415.20" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="432.00" y="305.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="28.80" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">29</text>
+<text x="364.80" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="373.20" y="322.80" textLength="117.60" lengthAdjust="spacingAndGlyphs">terminal_phase</text>
+<text x="490.80" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="499.20" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs">i</text>
+<text x="507.60" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="28.80" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">30</text>
+<text x="364.80" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="373.20" y="340.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">map</text>
+<text x="398.40" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="406.80" y="340.30" textLength="168.00" lengthAdjust="spacingAndGlyphs">terminal_phase_label</text>
+<text x="574.80" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="28.80" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">31</text>
+<text x="364.80" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="373.20" y="357.80" textLength="117.60" lengthAdjust="spacingAndGlyphs">unwrap_or_else</text>
+<text x="490.80" y="357.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(||</text>
+<text x="524.40" y="357.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480">"unknown"</text>
+<text x="600.00" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="608.40" y="357.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">into</text>
+<text x="642.00" y="357.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">());</text>
+<text x="28.80" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">32</text>
+<text x="331.20" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="339.60" y="375.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Some</text>
+<text x="373.20" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="381.60" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#eeb480">"!"</text>
+<text x="406.80" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">),</text>
+<text x="432.00" y="375.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">format</text>
+<text x="482.40" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">!(</text>
+<text x="499.20" y="375.30" textLength="117.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480">"{} · {phase}"</text>
+<text x="616.80" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="633.60" y="375.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="667.20" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="675.60" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">doc</text>
+<text x="700.80" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="709.20" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">i</text>
+<text x="717.60" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">).</text>
+<text x="734.40" y="375.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">label</text>
+<text x="776.40" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="793.20" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">cwd</text>
+<text x="818.40" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)))</text>
+<text x="28.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">33</text>
+<text x="297.60" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="28.80" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">34</text>
+<text x="297.60" y="410.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">None</text>
+<text x="339.60" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=&gt;</text>
+<text x="364.80" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="373.20" y="410.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">None</text>
+<text x="406.80" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="423.60" y="410.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="457.20" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="465.60" y="410.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">doc</text>
+<text x="490.80" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="499.20" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs">i</text>
+<text x="507.60" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">).</text>
+<text x="524.40" y="410.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">label</text>
+<text x="566.40" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="583.20" y="410.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">cwd</text>
+<text x="608.40" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">).</text>
+<text x="625.20" y="410.30" textLength="84.00" lengthAdjust="spacingAndGlyphs">into_owned</text>
+<text x="709.20" y="410.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">()),</text>
+<text x="28.80" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">35</text>
+<text x="264.00" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<text x="28.80" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">36</text>
+<text x="264.00" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="297.60" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">badge</text>
+<text x="348.00" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="364.80" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">badge</text>
+<text x="406.80" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="415.20" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">map</text>
+<text x="440.40" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="448.80" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">std</text>
+<text x="474.00" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="490.80" y="445.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">borrow</text>
+<text x="541.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="558.00" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Cow</text>
+<text x="583.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="600.00" y="445.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Borrowed</text>
+<text x="667.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">);</text>
+<text x="28.80" y="462.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">37</text>
+<text x="247.20" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">╭</text>
+<text x="264.00" y="462.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Item</text>
+<text x="306.00" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="28.80" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">38</text>
+<text x="297.60" y="480.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">badge</text>
+<text x="339.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="28.80" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">39</text>
+<text x="297.60" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">text</text>
+<text x="331.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="348.00" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">name</text>
+<text x="381.60" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">‹</text>
+<text x="37.20" y="515.30" textLength="243.60" lengthAdjust="spacingAndGlyphs">2 back · open.rs:40 · 8 older</text>
+<text x="591.60" y="515.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">ctrl-i</text>
+<text x="650.40" y="515.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">forward</text>
+<text x="734.40" y="515.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space j</text>
+<text x="801.60" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">list</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="96.00" y="519.50" width="688.80" height="17.5" fill="#2a2826"/>
+<rect x="784.80" y="519.50" width="67.20" height="17.5" fill="#e8985f"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">NORMAL</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="163.20" y="532.80" textLength="126.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">…editor/picker/</text>
+<text x="289.20" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">open.rs</text>
+<text x="364.80" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">impl Editor</text>
+<text x="465.60" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">›</text>
+<text x="482.40" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">open_picker</text>
+<text x="684.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-weight="bold">LSP?3</text>
+<text x="751.20" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">19%</text>
+<text x="801.60" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">40:1</text>
+<rect x="65.93" y="12.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="12.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="29.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="29.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="47.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="47.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="47.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="64.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="64.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="64.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="82.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="82.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="99.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="99.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="117.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="117.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="117.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="134.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="134.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="134.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="134.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="152.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="152.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="152.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="152.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="169.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="169.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="169.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="169.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="169.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="187.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="187.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="187.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="187.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="187.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="204.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="222.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="239.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="257.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="274.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="301.13" y="292.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="301.13" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="334.73" y="309.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="301.13" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="334.73" y="327.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="301.13" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="334.73" y="344.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="301.13" y="362.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="379.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="267.53" y="397.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="414.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="432.00" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="449.50" width="1.34" height="17.5" fill="#403d39"/><rect x="65.93" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="467.00" width="1.34" height="17.5" fill="#403d39"/><rect x="250.73" y="467.00" width="1.34" height="17.5" fill="#e8985f"/><rect x="65.93" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="99.53" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="133.13" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="166.73" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="200.33" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="233.93" y="484.50" width="1.34" height="17.5" fill="#403d39"/><rect x="250.73" y="484.50" width="1.34" height="17.5" fill="#e8985f"/></g></svg>

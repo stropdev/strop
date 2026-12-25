@@ -84,6 +84,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | in-progress | click, drag, wheel, `Ctrl-E`/`Ctrl-Y`, arrows after an operator | [#341](https://github.com/stropdev/strop/issues/341) |
 | — | [Rebuild strop as engine, server and presentation on tauten's tiers, gated layer by layer](2026-12-09-foundation-engine-server-presentation.md) | accepted | in-progress | — | [#458](https://github.com/stropdev/strop/issues/458) |
 | — | [Refine strop flow by flow, with copper only for where you are](2026-12-24-flow-by-flow.md) | accepted | not-started | — | [#1034](https://github.com/stropdev/strop/issues/1034) |
+| — | [Refine strop flow by flow, round two: open buffers, jumps and the remaining flows](2026-12-25-flow-by-flow-round-two.md) | accepted | not-started | — | [#1051](https://github.com/stropdev/strop/issues/1051) |
 
 ## Historical delivery
 

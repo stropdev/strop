@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">conf2-stage-conflict</title>
+<desc id="d">conf2-stage-conflict</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="28.80" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">Head:</text>
+<text x="79.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">main</text>
+<text x="12.00" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">─</text>
+<text x="28.80" y="60.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">Staged</text>
+<text x="87.60" y="60.30" textLength="739.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="835.20" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">1</text>
+<rect x="12.00" y="64.50" width="831.60" height="17.5" fill="#43332a"/>
+<text x="12.00" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▌</text>
+<text x="28.80" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#bacdd4">M</text>
+<text x="45.60" y="77.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">src/</text>
+<text x="79.20" y="77.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="801.60" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b6d9c6">+4</text>
+<text x="826.80" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#efb2a1">-0</text>
+<text x="12.00" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<text x="28.80" y="112.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">Untracked</text>
+<text x="112.80" y="112.80" textLength="714.00" lengthAdjust="spacingAndGlyphs" fill="#625d57">─────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="835.20" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">1</text>
+<text x="28.80" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">?</text>
+<text x="45.60" y="130.30" textLength="67.20" lengthAdjust="spacingAndGlyphs">notes.md</text>
+<text x="801.60" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd">+4</text>
+<text x="826.80" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#f0a08c">-0</text>
+<text x="12.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">›</text>
+<text x="37.20" y="515.30" textLength="168.00" lengthAdjust="spacingAndGlyphs">staged src/ledger.rs</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">NORMAL</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="163.20" y="532.80" textLength="84.00" lengthAdjust="spacingAndGlyphs">git status</text>
+<text x="255.60" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480">[RO]</text>
+<text x="709.20" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-weight="bold">LSP?</text>
+<text x="768.00" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">57%</text>
+<text x="810.00" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">4:1</text>
+</g></svg>

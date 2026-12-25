@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">Typing a new host</title>
+<desc id="d">Typing a new host</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="25.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">remote host</text>
+<text x="826.80" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">2</text>
+<rect x="12.00" y="29.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">❯</text>
+<text x="37.20" y="42.80" textLength="109.20" lengthAdjust="spacingAndGlyphs">build.example</text>
+<text x="146.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▏</text>
+<rect x="12.00" y="47.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="60.30" textLength="840.00" lengthAdjust="spacingAndGlyphs" fill="#38352f">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<rect x="12.00" y="64.50" width="840.00" height="17.5" fill="#35322f"/>
+<text x="28.80" y="77.80" textLength="84.00" lengthAdjust="spacingAndGlyphs">Connect to</text>
+<text x="121.20" y="77.80" textLength="159.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ssh://build.example</text>
+<rect x="12.00" y="82.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="95.30" textLength="92.40" lengthAdjust="spacingAndGlyphs">Add a host…</text>
+<rect x="12.00" y="99.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="117.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="130.30" textLength="840.00" lengthAdjust="spacingAndGlyphs" fill="#38352f">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<rect x="12.00" y="134.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="147.80" textLength="613.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">Uses your SSH config and keys. A new host asks before its key is trusted.</text>
+<rect x="12.00" y="152.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="169.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="187.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="204.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="222.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="239.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="257.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="274.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="292.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="309.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="327.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="344.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="362.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="379.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="397.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="414.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="432.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="449.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="467.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="484.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#b5decc"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">REMOTE</text>
+<text x="112.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">connect</text>
+<text x="247.20" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="280.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">keys</text>
+<rect x="12.00" y="64.50" width="4.20" height="17.5" fill="#e8985f"/></g></svg>

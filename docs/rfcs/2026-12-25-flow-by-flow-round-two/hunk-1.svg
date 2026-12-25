@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">Space g p</title>
+<desc id="d">Space g p</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="37.20" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">14</text>
+<text x="70.80" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">15</text>
+<text x="37.20" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">16</text>
+<text x="70.80" y="60.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">impl</text>
+<text x="112.80" y="60.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Ledger</text>
+<text x="171.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">17</text>
+<text x="104.40" y="77.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="163.20" y="77.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">push</text>
+<text x="196.80" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="213.60" y="77.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">mut</text>
+<text x="247.20" y="77.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="280.80" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="297.60" y="77.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">entry</text>
+<text x="339.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="356.40" y="77.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Entry</text>
+<text x="398.40" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="415.20" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<rect x="62.40" y="82.00" width="781.20" height="17.5" fill="#262422"/>
+<text x="37.20" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18</text>
+<text x="138.00" y="95.30" textLength="100.80" lengthAdjust="spacingAndGlyphs">debug_assert</text>
+<text x="238.80" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">!(</text>
+<text x="255.60" y="95.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">entry</text>
+<text x="297.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="306.00" y="95.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">cents</text>
+<text x="356.40" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">!=</text>
+<text x="381.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">0</text>
+<text x="390.00" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">);</text>
+<rect x="62.40" y="99.50" width="781.20" height="17.5" fill="#2a2826"/>
+<text x="62.40" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#38352f">──</text>
+<text x="87.60" y="112.80" textLength="184.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">unstaged · hunk 1 of 3</text>
+<text x="280.80" y="112.80" textLength="512.40" lengthAdjust="spacingAndGlyphs" fill="#38352f">─────────────────────────────────────────────────────────────</text>
+<text x="801.60" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd">+1</text>
+<text x="826.80" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#38352f">──</text>
+<rect x="62.40" y="117.00" width="781.20" height="17.5" fill="#2a2826"/>
+<text x="104.40" y="130.30" textLength="319.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">pub fn push(&amp;mut self, entry: Entry) {</text>
+<rect x="62.40" y="134.50" width="781.20" height="17.5" fill="#243530"/>
+<text x="62.40" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd" font-weight="bold">+</text>
+<text x="138.00" y="147.80" textLength="268.80" lengthAdjust="spacingAndGlyphs">debug_assert!(entry.cents != 0);</text>
+<rect x="62.40" y="152.00" width="781.20" height="17.5" fill="#2a2826"/>
+<text x="138.00" y="165.30" textLength="210.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">self.entries.push(entry);</text>
+<rect x="62.40" y="169.50" width="781.20" height="17.5" fill="#2a2826"/>
+<text x="79.20" y="182.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">space g s</text>
+<text x="163.20" y="182.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">stage</text>
+<text x="230.40" y="182.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">space g X</text>
+<text x="314.40" y="182.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">discard</text>
+<text x="398.40" y="182.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="432.00" y="182.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">close</text>
+<text x="37.20" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">19</text>
+<text x="138.00" y="200.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="171.60" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="180.00" y="200.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">entries</text>
+<text x="238.80" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="247.20" y="200.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">push</text>
+<text x="280.80" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="289.20" y="200.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">entry</text>
+<text x="331.20" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">);</text>
+<text x="37.20" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">20</text>
+<text x="104.40" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">21</text>
+<text x="37.20" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">22</text>
+<text x="104.40" y="252.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="163.20" y="252.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">entries</text>
+<text x="222.00" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="238.80" y="252.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="272.40" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="289.20" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="314.40" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;[</text>
+<text x="331.20" y="252.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Entry</text>
+<text x="373.20" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">]</text>
+<text x="390.00" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">23</text>
+<text x="138.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;</text>
+<text x="146.40" y="270.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="180.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="188.40" y="270.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">entries</text>
+<text x="37.20" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">24</text>
+<text x="104.40" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">25</text>
+<text x="37.20" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">26</text>
+<text x="104.40" y="322.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="163.20" y="322.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">is_empty</text>
+<text x="230.40" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="247.20" y="322.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="280.80" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="297.60" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="322.80" y="322.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">bool</text>
+<text x="364.80" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">27</text>
+<text x="138.00" y="340.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="171.60" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="180.00" y="340.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">entries</text>
+<text x="238.80" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="247.20" y="340.30" textLength="67.20" lengthAdjust="spacingAndGlyphs">is_empty</text>
+<text x="314.40" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">()</text>
+<text x="37.20" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">28</text>
+<text x="104.40" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">29</text>
+<text x="37.20" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">30</text>
+<text x="104.40" y="392.80" textLength="310.80" lengthAdjust="spacingAndGlyphs" fill="#968f85" font-style="italic">/// The sum of every entry, in cents.</text>
+<text x="37.20" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">31</text>
+<text x="104.40" y="410.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="163.20" y="410.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">total_cents</text>
+<text x="255.60" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="272.40" y="410.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="306.00" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="322.80" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="348.00" y="410.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">i64</text>
+<text x="381.60" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">32</text>
+<text x="138.00" y="427.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="171.60" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="180.00" y="427.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">entries</text>
+<text x="238.80" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="247.20" y="427.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">iter</text>
+<text x="280.80" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">().</text>
+<text x="306.00" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">map</text>
+<text x="331.20" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(|</text>
+<text x="348.00" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">entry</text>
+<text x="390.00" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">|</text>
+<text x="406.80" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">entry</text>
+<text x="448.80" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="457.20" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">cents</text>
+<text x="499.20" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">).</text>
+<text x="516.00" y="427.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">fold</text>
+<text x="549.60" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="558.00" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">0</text>
+<text x="566.40" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="583.20" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">i64</text>
+<text x="608.40" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="625.20" y="427.80" textLength="117.60" lengthAdjust="spacingAndGlyphs">saturating_add</text>
+<text x="742.80" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="37.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">33</text>
+<text x="104.40" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<text x="37.20" y="462.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">34</text>
+<text x="37.20" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">35</text>
+<text x="104.40" y="480.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">pub</text>
+<text x="138.00" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="163.20" y="480.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">by_account</text>
+<text x="247.20" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(&amp;</text>
+<text x="264.00" y="480.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="297.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="314.40" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="339.60" y="480.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">BTreeMap</text>
+<text x="406.80" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&lt;&amp;</text>
+<text x="423.60" y="480.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">str</text>
+<text x="448.80" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="465.60" y="480.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">i64</text>
+<text x="490.80" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&gt;</text>
+<text x="507.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<text x="37.20" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">36</text>
+<text x="138.00" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="171.60" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">mut</text>
+<text x="205.20" y="497.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">totals</text>
+<text x="264.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="280.80" y="497.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">BTreeMap</text>
+<text x="348.00" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="364.80" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">new</text>
+<text x="390.00" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">();</text>
+<rect x="12.00" y="519.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">NORMAL</text>
+<text x="104.40" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">src/</text>
+<text x="138.00" y="532.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="230.40" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">impl Ledger</text>
+<text x="331.20" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">›</text>
+<text x="348.00" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">push</text>
+<text x="742.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">main*</text>
+<text x="810.00" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:1</text>
+<rect x="12.00" y="82.00" width="2.10" height="17.5" fill="#a4d3bd"/></g></svg>
