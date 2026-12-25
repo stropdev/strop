@@ -363,7 +363,6 @@
  {"crate": "strop-git-io", "file": "crates/strop-git-io/src/status.rs", "function": "Repo::line_stats", "mutation": "replace && with || in Repo::line_stats", "count": 1, "kind": "debt"},
  {"crate": "strop-git-io", "file": "crates/strop-git-io/src/status.rs", "function": "Repo::stage_path", "mutation": "replace match guard meta.is_dir() with true in Repo::stage_path", "count": 1, "kind": "debt"},
  {"crate": "strop-git-io", "file": "crates/strop-git-io/src/status.rs", "function": "Repo::write_commit_template", "mutation": "replace > with >= in Repo::write_commit_template", "count": 1, "kind": "debt"},
- {"crate": "strop-git-io", "file": "crates/strop-git-io/src/status.rs", "function": "exact_paths", "mutation": "replace exact_paths -> git2::DiffOptions with Default::default()", "count": 1, "kind": "debt"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/parse.rs", "function": "count_at", "mutation": "replace += with *= in count_at", "count": 1, "kind": "timeout"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/cursor.rs", "function": "<impl Cursor for RopeCursor<'_>>::advance", "mutation": "replace <impl Cursor for RopeCursor<'_>>::advance -> bool with true", "count": 1, "kind": "timeout"},
  {"crate": "strop-grammar", "file": "crates/strop-grammar/src/query/cursor.rs", "function": "<impl Cursor for RopeCursor<'_>>::total_bytes", "mutation": "replace <impl Cursor for RopeCursor<'_>>::total_bytes -> Option<usize> with None", "count": 1, "kind": "debt"},
