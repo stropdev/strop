@@ -7,8 +7,8 @@ mod status;
 
 use std::path::Path;
 
-use crate::editor::test_support::git::{git_out, settle_work, work_fixture};
-use crate::editor::Editor;
+use strop_engine::editor::test_support::git::{git_out, settle_work, work_fixture};
+use strop_engine::editor::Editor;
 
 /// `git <args>` in the fixture repository, for setting scenes.
 fn git(root: &Path, args: &[&str]) {

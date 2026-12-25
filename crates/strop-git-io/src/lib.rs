@@ -12,10 +12,12 @@ pub mod status;
 mod gutter;
 #[cfg(all(test, unix))]
 mod hostile_tests;
+mod local;
+#[cfg(test)]
+mod local_tests;
 mod repo;
 
-pub use exec::{GitExec, GitExecError, GitRun};
-pub use gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};
+pub use local::LocalGit;
 pub use repo::Repo;
 
 #[cfg(test)]

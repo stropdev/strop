@@ -121,6 +121,7 @@ impl Editor {
             _ => String::new(),
         };
         let client = self.remote_client();
+        let git = self.git_service();
         self.launch_git_job(
             "git-dive",
             "git.dive",
@@ -146,7 +147,7 @@ impl Editor {
                         // numstat is one bounded run on either backend
                         let host = super::git_memory::repo_host(&client, &repo, &cancel);
                         let exec = match host.and_then(|host| {
-                            strop_git_io::GitExec::for_target(&repo, host.as_ref())
+                            strop_git::GitExec::for_target(&repo, host.as_ref())
                                 .map_err(|error| error.to_string())
                         }) {
                             Ok(exec) => exec,
@@ -157,37 +158,41 @@ impl Editor {
                                 );
                             }
                         };
-                        match strop_git_io::memory::show_commit(&exec, &cancel, sha) {
+                        match git.show_commit(&exec, &cancel, sha) {
                             Ok(detail) => Outcome::Success(DiveData::Files(PreparedFiles::new(
                                 detail.summary,
                                 detail.files,
                             ))),
-                            Err(message) => {
-                                Outcome::failed(strop_core::worker::FailureKind::Exit, message)
-                            }
+                            Err(error) => Outcome::failed(
+                                strop_core::worker::FailureKind::Exit,
+                                error.to_string(),
+                            ),
                         }
                     }
                     DiveTarget::FileDelta { sha, path } => match &repo {
                         strop_git::RepoTarget::Local { .. } => {
-                            let native =
-                                match super::git_memory::repo_or_unavailable(repo.workdir()) {
-                                    Ok(native) => native,
-                                    Err(failure) => {
-                                        return Outcome::Failed {
-                                            failure,
-                                            partial: None,
-                                        }
+                            let native = match super::git_memory::repo_or_unavailable(
+                                git.as_ref(),
+                                repo.workdir(),
+                            ) {
+                                Ok(native) => native,
+                                Err(failure) => {
+                                    return Outcome::Failed {
+                                        failure,
+                                        partial: None,
                                     }
-                                };
+                                }
+                            };
                             match native.commit_file_diff(sha, path) {
                                 Ok(diff) => Outcome::Success(DiveData::Delta(PreparedDiff::new(
                                     strop_core::layout::printable_text(path.to_string_lossy())
                                         .into_owned(),
                                     diff.hunks,
                                 ))),
-                                Err(message) => {
-                                    Outcome::failed(strop_core::worker::FailureKind::Exit, message)
-                                }
+                                Err(error) => Outcome::failed(
+                                    strop_core::worker::FailureKind::Exit,
+                                    error.to_string(),
+                                ),
                             }
                         }
                         strop_git::RepoTarget::Remote { endpoint, workdir } => {
@@ -200,7 +205,7 @@ impl Editor {
                                     )
                                 }
                             };
-                            match strop_git_io::remote::commit_file_diff(
+                            match git.remote_commit_file_diff(
                                 endpoint, workdir, sha, path, &host, &cancel,
                             ) {
                                 Ok(diff) => Outcome::Success(DiveData::Delta(PreparedDiff::new(

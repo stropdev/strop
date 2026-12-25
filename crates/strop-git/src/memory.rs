@@ -6,6 +6,8 @@
 
 use std::path::PathBuf;
 
+use crate::error::ParseError;
+
 /// A blame card for one line (0001 pillar 3.3).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BlameCard {
@@ -129,15 +131,13 @@ pub struct CommitDetail {
 
 /// `%H %an %at %s %b`, NUL-separated; the body is last, so nothing in
 /// it can shift a field.
-pub fn parse_summary(bytes: &[u8]) -> Result<CommitSummary, String> {
+pub fn parse_summary(bytes: &[u8]) -> Result<CommitSummary, ParseError> {
     let text = String::from_utf8_lossy(bytes);
     let mut fields = text.splitn(5, '\0');
-    let mut next = || fields.next().ok_or("git show: malformed commit header");
+    let mut next = || fields.next().ok_or(ParseError::Malformed("commit header"));
     let sha = next()?.to_string();
     let author = next()?.to_string();
-    let time = next()?
-        .parse()
-        .map_err(|_source| "git show: malformed author date".to_string())?;
+    let time = next()?.parse().map_err(|_source| ParseError::BadDate)?;
     let subject = next()?.to_string();
     let body = next()?.trim_end().to_string();
     Ok(CommitSummary {
@@ -149,18 +149,15 @@ pub fn parse_summary(bytes: &[u8]) -> Result<CommitSummary, String> {
     })
 }
 
-/// Relative age, human short form ("3h", "2d", "5mo").
-pub fn rel_age(ts: i64) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-    let age = (now - ts).max(0);
+/// Relative age of `ts` at `now` (both unix seconds), human short form ("3h", "2d",
+/// "5mo"). The clock is the caller's: this crate reads none.
+pub fn age_at(now: i64, ts: i64) -> String {
+    let age = now.saturating_sub(ts).max(0);
     match age {
-        a if a < 3600 => format!("{}m", a / 60),
-        a if a < 86400 => format!("{}h", a / 3600),
-        a if a < 86400 * 30 => format!("{}d", a / 86400),
-        a if a < 86400 * 365 => format!("{}mo", a / (86400 * 30)),
-        a => format!("{}y", a / (86400 * 365)),
+        a if a < 3600 => format!("{}m", a.checked_div(60).unwrap_or(0)),
+        a if a < 86400 => format!("{}h", a.checked_div(3600).unwrap_or(0)),
+        a if a < 86400 * 30 => format!("{}d", a.checked_div(86400).unwrap_or(0)),
+        a if a < 86400 * 365 => format!("{}mo", a.checked_div(86400 * 30).unwrap_or(0)),
+        a => format!("{}y", a.checked_div(86400 * 365).unwrap_or(0)),
     }
 }

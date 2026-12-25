@@ -245,6 +245,7 @@ impl Drive {
         // Fixture editors are built with their own cwd, not through the
         // CLI constructor. Install the same file picker without test-support.
         editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
+        strop_server::git::install(&mut editor);
         editor.set_session_policy(crate::session::SessionPolicy::Disabled);
         let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
         let mut drive = Self {

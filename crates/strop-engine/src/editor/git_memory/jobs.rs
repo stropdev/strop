@@ -51,8 +51,11 @@ pub(crate) fn git_failure(op: &str, error: GitError) -> Failure {
 
 /// Rediscover the repository inside a worker, or fail typed — never an
 /// anonymous empty result.
-pub(crate) fn repo_or_unavailable(workdir: &Path) -> Result<strop_git_io::Repo, Failure> {
-    strop_git_io::Repo::discover(workdir).ok_or_else(|| {
+pub(crate) fn repo_or_unavailable(
+    git: &dyn strop_git::port::Git,
+    workdir: &Path,
+) -> Result<Box<dyn strop_git::port::Repository>, Failure> {
+    git.discover(workdir).ok_or_else(|| {
         Failure::new(
             FailureKind::Unavailable,
             format!("git repository unavailable at {}", workdir.display()),
@@ -185,7 +188,10 @@ impl Editor {
             self.git_work.gutter = None; // its thread is gone: the next job starts a new one
         }
         if self.git_work.gutter.is_none() {
-            match self.start_worker("git.gutter.start", super::gutter::GutterWorker::start) {
+            let git = self.git_service();
+            match self.start_worker("git.gutter.start", move || {
+                super::gutter::GutterWorker::start(git)
+            }) {
                 Ok(Started::Up(worker)) => {
                     self.git_work.gutter = Some(super::gutter::Gutter::Running(worker));
                 }
@@ -420,6 +426,7 @@ impl Editor {
             let rel = ticket.key.rel.clone();
             let kind = ticket.key.kind;
             let op = mutation.op;
+            let git = self.git_service();
             self.launch_git_job(
                 "git-mutate",
                 "git.mutation",
@@ -430,7 +437,7 @@ impl Editor {
                     if cancel.is_cancelled() {
                         return Outcome::Cancelled(CancelReason::Superseded);
                     }
-                    let repo = match repo_or_unavailable(&workdir) {
+                    let repo = match repo_or_unavailable(git.as_ref(), &workdir) {
                         Ok(repo) => repo,
                         Err(failure) => {
                             return Outcome::Failed {
@@ -439,7 +446,7 @@ impl Editor {
                             }
                         }
                     };
-                    match op.apply(&repo, &rel) {
+                    match op.apply(repo.as_ref(), &rel) {
                         Ok(()) => Outcome::Success(()),
                         Err(message) => Outcome::Failed {
                             failure: Failure::new(

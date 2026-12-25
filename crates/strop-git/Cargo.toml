@@ -10,14 +10,16 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 strop-core = { path = "../strop-core" }
 strop-kernel = { path = "../strop-kernel" }
+strop-remote = { path = "../strop-remote" }
 strop-workspace = { path = "../strop-workspace" }
 
 [dev-dependencies]
 serde_json = "1"
+strop-remote = { path = "../strop-remote", features = ["test-support"] }
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
 tier = "core"
-layer = "foundation"
+layer = "services"
 mutants = "ratchet"
 mutant-test-gib = 4

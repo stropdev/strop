@@ -25,7 +25,6 @@ pub(crate) use line_maps::{HeadLines, HeldLines};
 pub use strop_paint::git::diff::{diff_surface_text, hunk_stats, PreparedDiff};
 pub use strop_paint::git::files::{file_row_text, FilesRow, PreparedFiles};
 mod types;
-pub use types::GitJob;
 #[cfg(test)]
 pub(crate) use types::MutationKind;
 pub(crate) use types::{
@@ -33,6 +32,7 @@ pub(crate) use types::{
     GitMutation, HunkData, HunkKey, LogRequest, MutationKey, MutationOp, Porcelain, PorcelainDone,
     PorcelainKey, StatusCounts, StatusData, StatusKey,
 };
+pub use types::{GitJob, LogDone, LogKey};
 
 use std::path::{Path, PathBuf};
 

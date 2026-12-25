@@ -5,10 +5,9 @@
 
 use std::process::Command;
 
-use crate::editor::git_memory::HeadLines;
-use crate::editor::test_support::git::{fixture, pump, pump_hunks, settle};
-use crate::editor::Editor;
 use strop_core::frontend_input::Key;
+use strop_engine::editor::test_support::git::{fixture, pump, pump_hunks, settle};
+use strop_engine::editor::Editor;
 
 /// `fixture()` (HEAD's `f.rs` is two lines) with three lines inserted
 /// above them in the buffer, unsaved: rows 4 and 5 are HEAD lines 1 and 2.
@@ -27,8 +26,9 @@ fn three_inserted() -> (tempfile::TempDir, Editor) {
 
 #[test]
 fn line_history_maps_rows_through_uncommitted_edits() {
+    crate::real_git();
     let (_d, mut e) = three_inserted();
-    e.open_line_history(5, 5);
+    e.seam_open_line_history(5, 5);
     pump_hunks(&mut e);
     pump(&mut e);
     assert_eq!(e.buf().name.as_deref(), Some("git log · f.rs:2-2"));
@@ -39,11 +39,12 @@ fn line_history_maps_rows_through_uncommitted_edits() {
 
 #[test]
 fn line_history_refuses_uncommitted_lines() {
+    crate::real_git();
     let (_d, mut e) = three_inserted();
     pump_hunks(&mut e);
-    e.open_line_history(1, 2);
+    e.seam_open_line_history(1, 2);
     assert_eq!(
-        e.message,
+        e.message(),
         "lines 1–2 are not in HEAD (uncommitted changes in the selection)"
     );
     assert!(e.surface().is_none(), "no history surface opens");
@@ -51,11 +52,12 @@ fn line_history_refuses_uncommitted_lines() {
 
 #[test]
 fn rows_map_to_head_lines_across_a_range_or_refuse() {
+    crate::real_git();
     let (_d, mut e) = three_inserted();
     pump_hunks(&mut e);
-    assert!(matches!(e.head_lines((3, 4)), HeadLines::Ready((1, 2))));
+    assert!(matches!(e.seam_head_lines((3, 4)), Ok((1, 2))));
     // a selection across the insertion is refused, not mapped by its ends
-    let HeadLines::Refused(reason) = e.head_lines((2, 4)) else {
+    let Err(reason) = e.seam_head_lines((2, 4)) else {
         panic!("a range holding inserted lines maps nowhere");
     };
     assert_eq!(
@@ -66,6 +68,7 @@ fn rows_map_to_head_lines_across_a_range_or_refuse() {
 
 #[test]
 fn rows_map_through_staged_and_unstaged_edits() {
+    crate::real_git();
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let git = |args: &[&str]| {
@@ -98,18 +101,19 @@ fn rows_map_through_staged_and_unstaged_edits() {
     std::fs::write(root.join("f.rs"), "s\na\nb\n").unwrap();
     git(&["add", "f.rs"]);
     let mut e = Editor::new(
-        crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
+        strop_engine::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap())
+            .unwrap(),
     );
-    e.cwd = root.to_path_buf();
-    e.discover_git();
-    settle(&mut e, |e| e.git.is_some());
+    e.seam_set_cwd(root.to_path_buf());
+    e.seam_discover_git();
+    settle(&mut e, |e| e.git().is_some());
     e.feed_text("ggOu");
     e.feed(Key::Esc);
     assert_eq!(e.buf().text().to_string(), "u\ns\na\nb\n");
     pump_hunks(&mut e);
     // "b" is buffer row 4 and HEAD line 2; the staged "s" is not in HEAD
-    assert!(matches!(e.head_lines((3, 3)), HeadLines::Ready((2, 2))));
-    let HeadLines::Refused(reason) = e.head_lines((1, 1)) else {
+    assert!(matches!(e.seam_head_lines((3, 3)), Ok((2, 2))));
+    let Err(reason) = e.seam_head_lines((1, 1)) else {
         panic!("the staged line is in the index, not in HEAD");
     };
     assert_eq!(reason, "line 2 is not in HEAD (uncommitted change)");
@@ -117,9 +121,10 @@ fn rows_map_through_staged_and_unstaged_edits() {
 
 #[test]
 fn line_history_waits_for_the_hunk_snapshot() {
+    crate::real_git();
     let (_d, mut e) = three_inserted();
     e.feed_text("GV gh");
-    assert_eq!(e.message, "waiting for the diff…");
+    assert_eq!(e.message(), "waiting for the diff…");
     assert!(e.surface().is_none(), "nothing opens before the diff lands");
     pump_hunks(&mut e);
     pump(&mut e);
@@ -128,12 +133,13 @@ fn line_history_waits_for_the_hunk_snapshot() {
 
 #[test]
 fn an_edit_while_the_diff_is_in_flight_drops_the_line_history() {
+    crate::real_git();
     let (_d, mut e) = three_inserted();
     e.feed_text("GV gh");
-    assert_eq!(e.message, "waiting for the diff…");
+    assert_eq!(e.message(), "waiting for the diff…");
     e.feed_text("ix");
     e.feed(Key::Esc);
     pump_hunks(&mut e);
-    assert_eq!(e.message, "buffer changed — line history dropped");
+    assert_eq!(e.message(), "buffer changed — line history dropped");
     assert!(e.surface().is_none());
 }

@@ -1,32 +1,10 @@
-/// Settle async work like the event loop would: drain until `done`
-/// or the deadline (real threads need real pumping).
-fn settle(e: &mut Editor, done: impl Fn(&Editor) -> bool) {
-    let deadline = std::time::Instant::now() + crate::editor::test_support::PATIENCE;
-    while !done(e) {
-        if e.io_pending() {
-            e.wait_io().unwrap();
-        }
-        e.drain_git_jobs();
-        if done(e) {
-            break;
-        }
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        let delivery = e
-            .scheduler
-            .recv_matching(remaining, |delivery| {
-                matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_git())
-            })
-            .expect("git job completes");
-        e.handle_delivery(delivery);
-    }
-}
-
 use std::process::Command;
 
-use super::*;
-use crate::editor::test_support::git::pump_hunks;
-use crate::editor::Surface;
 use strop_core::frontend_input::Key;
+use strop_engine::editor::test_support::git::{pump_hunks, settle};
+use strop_engine::editor::Editor;
+use strop_engine::editor::Surface;
+use strop_paint::hunks::Sign;
 
 /// A git repo with one committed file, edited in-memory.
 fn fixture() -> (tempfile::TempDir, Editor) {
@@ -55,14 +33,16 @@ fn fixture() -> (tempfile::TempDir, Editor) {
         .output()
         .unwrap();
     let mut e = Editor::new(
-        crate::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap()).unwrap(),
+        strop_engine::editor::test_support::open_buffer(root.join("f.rs").to_str().unwrap())
+            .unwrap(),
     );
-    e.discover_git();
+    e.seam_discover_git();
     (dir, e)
 }
 
 #[test]
 fn gutter_tracks_live_edits() {
+    crate::real_git();
     let (_d, mut e) = fixture();
     pump_hunks(&mut e);
     assert_eq!(e.sign_at(1), None, "clean buffer has no signs");
@@ -76,20 +56,22 @@ fn gutter_tracks_live_edits() {
 
 #[test]
 fn hunk_nav_and_undo() {
+    crate::real_git();
     let (_d, mut e) = fixture();
     e.feed_text("Go");
     e.feed_text("fn c() {}");
     e.feed_text("<esc>");
     e.feed_text("gg");
     pump_hunks(&mut e);
-    e.jump_hunk(true);
+    e.seam_jump_hunk(true);
     assert_eq!(e.buf().line_of(e.head()) + 1, 3, "]c lands on the hunk");
-    e.discard_hunk();
+    e.seam_discard_hunk();
     assert_eq!(e.buf().text().to_string(), "fn a() {}\nfn b() {}\n");
 }
 
 #[test]
 fn space_g_namespace_dispatches() {
+    crate::real_git();
     let (_d, mut e) = fixture();
     e.feed_text("G");
     e.feed_text("o");
@@ -99,7 +81,7 @@ fn space_g_namespace_dispatches() {
     e.feed(Key::Esc);
     pump_hunks(&mut e);
     e.feed_text(" gp"); // Space, g, p
-    settle(&mut e, |e| e.dive_requests.is_empty());
+    settle(&mut e, |e| e.seam_dives_idle());
     assert!(
         matches!(e.surface(), Some(Surface::Diff { .. })),
         "Space g p opens the hunk surface (buffer: {})",
@@ -111,6 +93,7 @@ fn space_g_namespace_dispatches() {
 /// ` g u` from it restores the origin buffer (0010 §2).
 #[test]
 fn hunk_surface_moves_and_undoes() {
+    crate::real_git();
     let (_d, mut e) = fixture();
     e.feed_text("Go");
     e.feed_text("fn c() {}");
@@ -118,7 +101,7 @@ fn hunk_surface_moves_and_undoes() {
     pump_hunks(&mut e);
     e.feed_text("]c"); // like the tape: jump onto the hunk first
     e.feed_text(" gp");
-    settle(&mut e, |e| e.dive_requests.is_empty());
+    settle(&mut e, |e| e.seam_dives_idle());
     assert!(e.buf().readonly);
     assert!(e.buf().text().to_string().contains("fn c() {}"));
     // motions work on the hunk surface
@@ -137,6 +120,7 @@ fn hunk_surface_moves_and_undoes() {
 /// edits — a dirty buffer refuses with a pointer to :w.
 #[test]
 fn stage_refuses_a_dirty_buffer() {
+    crate::real_git();
     let (d, mut e) = fixture();
     e.feed_text("Go");
     e.feed_text("fn c() {}");
@@ -145,9 +129,9 @@ fn stage_refuses_a_dirty_buffer() {
     e.feed_text("]c");
     e.feed_text(" gs");
     assert!(
-        e.message.contains(":w first"),
+        e.message().contains(":w first"),
         "dirty stage refuses: {}",
-        e.message
+        e.message()
     );
     let staged = Command::new("git")
         .args(["diff", "--cached", "--stat"])
@@ -164,39 +148,33 @@ fn stage_refuses_a_dirty_buffer() {
     e.feed_text(":w\r");
     settle(&mut e, |e| !e.doc(e.first_doc()).buf().is_dirty());
     e.feed_text(" gs");
-    settle(&mut e, |e| e.git_work.mutation.is_none());
-    assert!(e.message.contains("staged"), "{}", e.message);
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert!(e.message().contains("staged"), "{}", e.message());
 }
 
 /// A stale preview refuses honestly: edits after opening it change
 /// the revision, and applying the stored region would cut wrong.
 #[test]
 fn stale_hunk_surface_refuses() {
+    crate::real_git();
     let (_d, mut e) = fixture();
     e.feed_text("Go");
     e.feed_text("fn c() {}");
     e.feed_text("<esc>");
     pump_hunks(&mut e);
     e.feed_text("gg]c gp");
-    settle(&mut e, |e| e.dive_requests.is_empty());
+    settle(&mut e, |e| e.seam_dives_idle());
     // edit the origin document: the revision moves, the preview goes stale
     // (the active pane's document IS the current one — the surface —
     // so point a second pane at the file for the cursor-keep branch)
-    e.panes.push(crate::editor::Pane::fresh(
-        e.first_doc(),
-        Default::default(),
-    ));
+    e.seam_split_on_first_doc();
     pump_hunks(&mut e);
-    e.doc_mut(e.first_doc())
-        .test_buf_mut()
-        .edit()
-        .insert(0, "// touched\n")
-        .unwrap();
+    e.seam_touch_first_doc("// touched\n");
     e.feed_text(" gX");
     assert!(
-        e.message.contains("buffer changed"),
+        e.message().contains("buffer changed"),
         "stale preview must refuse: {}",
-        e.message
+        e.message()
     );
 }
 
@@ -204,6 +182,7 @@ fn stale_hunk_surface_refuses() {
 /// unstage; the index is the witness.
 #[test]
 fn stage_and_unstage_name_their_edges() {
+    crate::real_git();
     let (d, mut e) = fixture();
     e.feed_text("Gofn c() {}");
     e.feed_text("<esc>");
@@ -211,8 +190,8 @@ fn stage_and_unstage_name_their_edges() {
     settle(&mut e, |e| !e.doc(e.first_doc()).buf().is_dirty());
     pump_hunks(&mut e);
     e.feed_text("]c gs");
-    settle(&mut e, |e| e.git_work.mutation.is_none());
-    assert!(e.message.contains("staged"), "{}", e.message);
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert!(e.message().contains("staged"), "{}", e.message());
     let staged = Command::new("git")
         .args(["diff", "--cached", "--stat"])
         .current_dir(d.path())
@@ -221,11 +200,11 @@ fn stage_and_unstage_name_their_edges() {
     assert!(!staged.stdout.is_empty(), "hunk in the index");
     // staged set drives the gutter's committed-adjacent tint
     pump_hunks(&mut e);
-    assert!(e.sign_at_staged(3), "staged line marked");
+    assert!(e.seam_sign_at_staged(3), "staged line marked");
     assert!(e.sign_at(3).is_none(), "not also unstaged");
     e.feed_text(" gu");
-    settle(&mut e, |e| e.git_work.mutation.is_none());
-    assert!(e.message.contains("unstaged"), "{}", e.message);
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert!(e.message().contains("unstaged"), "{}", e.message());
     let staged = Command::new("git")
         .args(["diff", "--cached", "--stat"])
         .current_dir(d.path())
@@ -239,6 +218,7 @@ fn stage_and_unstage_name_their_edges() {
 
 #[test]
 fn directory_alias_and_physical_path_stage_the_same_native_hunk() {
+    crate::real_git();
     use std::ffi::OsStr;
     use std::os::unix::{ffi::OsStrExt, fs::symlink};
     use std::path::Path;
@@ -283,19 +263,19 @@ fn directory_alias_and_physical_path_stage_the_same_native_hunk() {
 
     for cwd in [&project, &alias] {
         let path = cwd.join(rel);
-        let mut e = Editor::new(crate::editor::test_support::open_buffer(&path).unwrap());
-        e.cwd = cwd.clone();
-        e.discover_git();
+        let mut e = Editor::new(strop_engine::editor::test_support::open_buffer(&path).unwrap());
+        e.seam_set_cwd(cwd.clone());
+        e.seam_discover_git();
         pump_hunks(&mut e);
         assert_eq!(
             e.sign_lines().map(|(line, _)| line).collect::<Vec<_>>(),
             [1],
             "{path:?}: {}",
-            e.message
+            e.message()
         );
         e.feed_text(" gs");
-        settle(&mut e, |e| e.git_work.mutation.is_none());
-        assert_eq!(e.message, "hunk staged");
+        settle(&mut e, |e| e.seam_git_mutation_idle());
+        assert_eq!(e.message(), "hunk staged");
         assert_eq!(
             git(&["diff", "--cached", "--name-only", "-z"]),
             b"text-\xff\\name\0"
@@ -303,10 +283,10 @@ fn directory_alias_and_physical_path_stage_the_same_native_hunk() {
         assert_eq!(repo.index_bytes(rel).unwrap(), edit);
         pump_hunks(&mut e);
         assert_eq!(e.sign_at(1), None);
-        assert!(e.sign_at_staged(1));
+        assert!(e.seam_sign_at_staged(1));
         e.feed_text(" gu");
-        settle(&mut e, |e| e.git_work.mutation.is_none());
-        assert_eq!(e.message, "hunk unstaged");
+        settle(&mut e, |e| e.seam_git_mutation_idle());
+        assert_eq!(e.message(), "hunk unstaged");
         assert_eq!(repo.index_bytes(rel).unwrap(), old);
         assert!(git(&["diff", "--cached", "--name-only", "-z"]).is_empty());
     }
@@ -348,9 +328,10 @@ fn note_fixture(base: &str, worktree: &str) -> (tempfile::TempDir, Editor, strop
     ]);
     std::fs::write(root.join("note"), worktree).unwrap();
     let mut e = Editor::new(
-        crate::editor::test_support::open_buffer(root.join("note").to_str().unwrap()).unwrap(),
+        strop_engine::editor::test_support::open_buffer(root.join("note").to_str().unwrap())
+            .unwrap(),
     );
-    e.discover_git();
+    e.seam_discover_git();
     pump_hunks(&mut e);
     let repo = strop_git_io::Repo::discover(root).unwrap();
     (dir, e, repo)
@@ -367,12 +348,13 @@ fn caret_row(e: &Editor) -> usize {
 /// Feed `keys`, settle the Git mutation, and take its message.
 fn mutate(e: &mut Editor, keys: &str) -> String {
     e.feed_text(keys);
-    settle(e, |e| e.git_work.mutation.is_none());
-    std::mem::take(&mut e.message)
+    settle(e, |e| e.seam_git_mutation_idle());
+    e.message().to_owned()
 }
 
 #[test]
 fn emptied_file_is_marked_and_stageable_from_its_only_row() {
+    crate::real_git();
     let (d, mut e, repo) = note_fixture(NOTE, "");
     assert_eq!(e.sign_lines().collect::<Vec<_>>(), [(1, Sign::DeleteAfter)]);
     assert_eq!(mutate(&mut e, " gs"), "hunk staged");
@@ -390,12 +372,13 @@ fn emptied_file_is_marked_and_stageable_from_its_only_row() {
 
 #[test]
 fn emptied_file_discards_and_bounds_hunk_jumps() {
+    crate::real_git();
     let (_d, mut e, _repo) = note_fixture(NOTE, "");
     for keys in ["]c", "[c"] {
         e.feed_text(keys);
-        assert_eq!(e.message, "no more hunks", "{keys}");
+        assert_eq!(e.message(), "no more hunks", "{keys}");
         assert_eq!(caret_row(&e), 1, "{keys}");
-        e.message.clear();
+        e.seam_clear_message();
     }
     e.feed_text(" gX");
     assert_eq!(e.buf().text().to_string(), NOTE);
@@ -404,6 +387,7 @@ fn emptied_file_discards_and_bounds_hunk_jumps() {
 
 #[test]
 fn eof_deletion_marks_the_last_content_row() {
+    crate::real_git();
     let (_d, mut e, repo) = note_fixture(NOTE, "one\ntwo\n");
     assert_eq!(e.sign_lines().collect::<Vec<_>>(), [(2, Sign::DeleteAfter)]);
     e.feed_text("]c");
@@ -422,6 +406,7 @@ fn eof_deletion_marks_the_last_content_row() {
 
 #[test]
 fn replacement_shows_change_and_stages() {
+    crate::real_git();
     let (_d, mut e, repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
     assert_eq!(e.sign_lines().collect::<Vec<_>>(), [(2, Sign::Change)]);
     e.feed_text("]c");
@@ -436,6 +421,7 @@ fn replacement_shows_change_and_stages() {
 /// line, wherever the deletion sits.
 #[test]
 fn discard_of_a_deletion_lands_on_the_restored_lines() {
+    crate::real_git();
     const FIVE: &str = "one\ntwo\nthree\nfour\nfive\n";
     for (name, worktree, keys, restored) in [
         ("top", "three\nfour\nfive\n", "gg", 1),
@@ -455,18 +441,22 @@ fn discard_of_a_deletion_lands_on_the_restored_lines() {
 /// row, and the row it used to have unstages nothing.
 #[test]
 fn unstage_finds_the_staged_hunk_below_unstaged_inserts() {
+    crate::real_git();
     const TEN: &str = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n";
     let (_d, mut e, repo) = note_fixture(TEN, "1\n2\n3\n4\n5\n6\n7\nEIGHT\n9\n10\n");
     e.feed_text("8G");
     assert_eq!(mutate(&mut e, " gs"), "hunk staged");
     pump_hunks(&mut e);
-    assert!(e.sign_at_staged(8));
+    assert!(e.seam_sign_at_staged(8));
     e.feed_text("ggOa<esc>Ob<esc>Oc<esc>");
     e.feed_text(":w\r");
     settle(&mut e, |e| !e.buf().is_dirty());
     pump_hunks(&mut e);
-    assert!(e.sign_at_staged(11), "the mark follows the staged line");
-    assert!(!e.sign_at_staged(8), "the row it had shows line 5");
+    assert!(
+        e.seam_sign_at_staged(11),
+        "the mark follows the staged line"
+    );
+    assert!(!e.seam_sign_at_staged(8), "the row it had shows line 5");
     e.feed_text("8G");
     assert_eq!(mutate(&mut e, " gu"), "no staged hunk here");
     e.feed_text("11G");

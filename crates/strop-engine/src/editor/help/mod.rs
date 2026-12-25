@@ -135,7 +135,7 @@ pub(crate) fn section_titles() -> impl Iterator<Item = &'static str> + Clone {
 
 /// The help text with every wrapped description joined back onto its
 /// row, for tests that read a phrase.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) fn unwrapped(text: &str) -> String {
     text.replace(&format!("\n{}", " ".repeat(page::DESC_COLUMN)), " ")
 }

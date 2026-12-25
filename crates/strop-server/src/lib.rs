@@ -6,6 +6,7 @@
 
 mod frame_capture;
 mod frames;
+pub mod git;
 mod headless;
 mod lane;
 mod replay;

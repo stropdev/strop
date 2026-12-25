@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome};
+use strop_git::GitExec;
 use strop_git::{Branch, RepoTarget};
-use strop_git_io::exec::GitExec;
 use strop_picker::{BranchChoice, Item, Kind, Payload, Picker};
 
 use crate::editor::document::DocumentSource;
@@ -117,6 +117,7 @@ impl Editor {
         self.git_work.draft = Some(ticket.clone());
         let args = ticket.clone();
         let workdir = repo.workdir().to_path_buf();
+        let git = self.git_service();
         self.launch_git_job(
             "git-commit-draft",
             "git.commit_draft",
@@ -127,8 +128,8 @@ impl Editor {
                 if cancel.is_cancelled() {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
-                let written = repo_or_unavailable(&workdir).and_then(|repo| {
-                    super::working_tree(&repo)
+                let written = repo_or_unavailable(git.as_ref(), &workdir).and_then(|repo| {
+                    super::working_tree(repo.as_ref())
                         .and_then(|tree| repo.write_commit_template(&tree, amend))
                         .map_err(|error| git_failure("commit", error))
                 });
@@ -255,6 +256,7 @@ impl Editor {
             || serde_json::json!({"service":"git","request":"porcelain","command":command}),
         );
         let args = ticket.clone();
+        let git = self.git_service();
         self.launch_git_job(
             "git-porcelain",
             "git.porcelain",
@@ -268,7 +270,7 @@ impl Editor {
                         return Outcome::failed(FailureKind::Unavailable, error.to_string())
                     }
                 };
-                let run = match exec.run_porcelain(&argv, PORCELAIN_DEADLINE, &cancel) {
+                let run = match git.run_porcelain(&exec, &argv, PORCELAIN_DEADLINE, &cancel) {
                     Ok(run) => run,
                     Err(error) => {
                         return Outcome::failed(FailureKind::Unavailable, error.to_string())
@@ -282,8 +284,7 @@ impl Editor {
                 }
                 Outcome::Success(PorcelainDone {
                     line: summary(&run.stdout, &run.stderr, false),
-                    context: strop_git_io::Repo::discover(repo.workdir())
-                        .map(|repo| repo.context()),
+                    context: git.discover(repo.workdir()).map(|repo| repo.context()),
                 })
             },
         );
@@ -365,6 +366,7 @@ impl Editor {
         self.git_work.branches = Some(ticket.clone());
         let args = ticket.clone();
         let workdir = repo.workdir().to_path_buf();
+        let git = self.git_service();
         self.launch_git_job(
             "git-branches",
             "git.branches",
@@ -375,7 +377,7 @@ impl Editor {
                 if cancel.is_cancelled() {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
-                let listed = repo_or_unavailable(&workdir).and_then(|repo| {
+                let listed = repo_or_unavailable(git.as_ref(), &workdir).and_then(|repo| {
                     repo.branches()
                         .map_err(|error| git_failure("branches", error))
                 });

@@ -5,10 +5,22 @@ use std::path::Path;
 
 use strop_core::worker::CancelToken;
 use strop_git::memory::{
-    is_uncommitted_sha, parse_summary, rel_age, BlameCard, BlameLine, CommitDetail,
+    age_at, is_uncommitted_sha, parse_summary, BlameCard, BlameLine, CommitDetail,
 };
 
-use crate::exec::GitExec;
+use strop_git::{GitExec, ReadError};
+
+use crate::exec::Run;
+
+/// Relative age of `ts` now, from the system clock.
+fn rel_age(ts: i64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        });
+    age_at(now, ts)
+}
 
 /// Blame one line of a file (1-based). Porcelain format.
 pub fn blame_line(
@@ -16,7 +28,7 @@ pub fn blame_line(
     cancel: &CancelToken,
     rel: &Path,
     line: usize,
-) -> Result<BlameCard, String> {
+) -> Result<BlameCard, ReadError> {
     let argv: Vec<OsString> = vec![
         "blame".into(),
         "--line-porcelain".into(),
@@ -46,7 +58,7 @@ pub fn blame_line(
         }
     }
     if sha.is_empty() {
-        return Err("no blame for line".into());
+        return Err(ReadError::NoBlame("line"));
     }
     Ok(BlameCard {
         short_sha: sha.chars().take(8).collect(),
@@ -64,7 +76,7 @@ pub fn blame_file(
     exec: &GitExec,
     cancel: &CancelToken,
     rel: &Path,
-) -> Result<Vec<BlameLine>, String> {
+) -> Result<Vec<BlameLine>, ReadError> {
     let argv: Vec<OsString> = vec![
         "blame".into(),
         "--line-porcelain".into(),
@@ -113,7 +125,7 @@ pub fn blame_file(
         }
     }
     if lines.is_empty() {
-        return Err("no blame for file".into());
+        return Err(ReadError::NoBlame("file"));
     }
     Ok(lines)
 }
@@ -127,7 +139,7 @@ pub fn show_commit(
     exec: &GitExec,
     cancel: &CancelToken,
     sha: &str,
-) -> Result<CommitDetail, String> {
+) -> Result<CommitDetail, ReadError> {
     let argv: Vec<OsString> = vec![
         "show".into(),
         "-s".into(),
@@ -193,6 +205,7 @@ mod tests {
         assert_eq!(clean[1].author, "t");
         assert_ne!(clean[0].sha, clean[1].sha, "two commits, two shas");
         assert!(!clean[0].is_uncommitted());
+        assert_eq!(clean[0].age, "0m", "a commit made just now is minutes old");
 
         // dirty worktree: the new line belongs to nobody
         std::fs::write(root.join("f.rs"), "one\ntwo\nthree\n").unwrap();

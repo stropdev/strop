@@ -462,6 +462,25 @@ fn listed_stats(repo: &Repo, tree: &WorkingTree) -> Vec<Option<LineStat>> {
         .collect()
 }
 
+/// The status snapshot, not another scan, decides which paths get counts.
+#[test]
+fn line_stats_exclude_changes_arriving_after_status_on_both_edges() {
+    let (dir, repo) = fixture();
+    let change = |file: &str| {
+        std::fs::write(dir.path().join(file), "staged\n").unwrap();
+        git(dir.path(), &["add", file]);
+        std::fs::write(dir.path().join(file), "worktree\n").unwrap();
+    };
+    change("a.rs");
+    let tree = repo.status().unwrap();
+    change("b.rs");
+    let stats = repo.line_stats(&tree).unwrap();
+    for edge in [stats.staged, stats.worktree] {
+        assert!(edge.contains_key(std::path::Path::new("a.rs")));
+        assert!(!edge.contains_key(std::path::Path::new("b.rs")));
+    }
+}
+
 /// #314: counting only the listed paths gives every row the count two
 /// whole-tree diffs gave — across both edges, a deletion, a staged
 /// rename, a binary file, a path changed twice, an untracked directory

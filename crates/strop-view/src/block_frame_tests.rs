@@ -6,7 +6,7 @@ use ratatui::backend::{Backend, TestBackend};
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
 
-use strop_engine::editor::test_support::git::{
+use crate::git_fixtures::{
     log_rows_fixture, pump, pump_hunks, settle_dives, settle_work, work_fixture,
 };
 

@@ -1,12 +1,13 @@
 //! A repository's own config must not run programs when strop reads it
 //! (plan 0108 H9): fsmonitor, textconv, external diff and signature
 //! checks are overridden on every git command strop starts.
-use crate::exec::{with_token, GitExec};
-use crate::log::{read_history, HistoryRead};
+use crate::exec::{with_token, Run};
+use crate::log::read_history;
 use crate::memory::{blame_file, blame_line, show_commit};
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use strop_git::{GitExec, HistoryRead};
 
 /// Hermetic git for building the fixture: no real HOME or global config.
 fn git(root: &Path, args: &[&str]) -> String {

@@ -12,9 +12,7 @@ use strop_paint::hunks::Sign;
 
 use crate::files::FileTarget;
 
-use super::git_memory::{
-    self, GitMutation, GutterBases, HunkData, HunkKey, MutationKey, MutationOp,
-};
+use super::git_memory::{self, GitMutation, HunkData, HunkKey, MutationKey, MutationOp};
 use super::Editor;
 
 /// What a hunk verb (`Space g X`/`g s`) targets from the current view.
@@ -129,6 +127,7 @@ impl Editor {
             let head_sha = context.head_sha.clone();
             let rel = context.repo.rel_of(remote.path());
             let client = self.remote_client();
+            let git = self.git_service();
             self.launch_gutter_job(
                 ticket,
                 &args,
@@ -152,9 +151,11 @@ impl Editor {
                             )
                         }
                     };
-                    match strop_git_io::remote::gutter(
-                        &endpoint,
-                        &workdir,
+                    match git.remote_gutter(
+                        strop_git::port::RemoteRepo {
+                            endpoint: &endpoint,
+                            workdir: &workdir,
+                        },
                         head_sha.as_deref(),
                         &rel,
                         &text,
@@ -197,7 +198,7 @@ impl Editor {
                     bases.gutter(&workdir, &path, &text)
                 }))
                 .unwrap_or_else(|panic| {
-                    *bases = GutterBases::default();
+                    bases.reset();
                     std::panic::resume_unwind(panic)
                 });
                 match gutter {
@@ -650,9 +651,6 @@ impl Editor {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
 
 /// The git sign as the paint model spells it.
 pub(crate) fn paint_sign(sign: strop_git::Sign) -> Sign {

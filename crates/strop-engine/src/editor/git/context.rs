@@ -3,7 +3,6 @@ use crate::editor::git_memory::{ContextKey, GitJob};
 use crate::editor::Editor;
 use crate::files::FileTarget;
 use strop_core::worker::{CancelReason, Load, Outcome};
-use strop_git_io::Repo;
 
 impl Editor {
     /// Discover the repository for the current buffer. Native work
@@ -78,6 +77,7 @@ impl Editor {
             })
         });
         let args = ticket.clone();
+        let git = self.git_service();
         self.launch_git_job(
             "git-discover",
             "git.discover",
@@ -88,7 +88,7 @@ impl Editor {
                 if cancel.is_cancelled() {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
-                Outcome::Success(Repo::discover(&from).map(|repo| repo.context()))
+                Outcome::Success(git.discover(&from).map(|repo| repo.context()))
             },
         );
     }
@@ -131,6 +131,7 @@ impl Editor {
         // Discovery runs `git` on the host over the endpoint's
         // connection; a host without git refuses Git truthfully.
         let client = self.remote_client();
+        let git = self.git_service();
         self.launch_git_job(
             "git-discover-remote",
             "git.discover",
@@ -150,10 +151,10 @@ impl Editor {
                         )
                     }
                 };
-                match strop_git_io::remote::discover(&endpoint, &from_dir, &host, &cancel) {
+                match git.remote_discover(&endpoint, &from_dir, &host, &cancel) {
                     Ok(None) => Outcome::Success(None),
                     Ok(Some(workdir)) => {
-                        match strop_git_io::remote::context(&endpoint, &workdir, &host, &cancel) {
+                        match git.remote_context(&endpoint, &workdir, &host, &cancel) {
                             Ok(context) => Outcome::Success(Some(context)),
                             Err(error) => Outcome::Failed {
                                 failure: strop_core::worker::Failure::new(

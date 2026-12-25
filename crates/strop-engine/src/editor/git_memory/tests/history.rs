@@ -4,7 +4,7 @@
 
 use super::{commit_row, log_done};
 use crate::editor::git_memory::LogRequest;
-use crate::editor::test_support::git::{fixture, pump};
+use crate::editor::test_support::git::fake_fixture;
 use crate::editor::{Editor, GitJob, Surface};
 use strop_core::id::DocumentId;
 use strop_core::worker::{Completion, Outcome, Ticket};
@@ -52,7 +52,7 @@ fn rows(e: &Editor, doc: DocumentId) -> usize {
 
 #[test]
 fn pages_append_and_nothing_above_the_cursor_moves() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     assert_eq!(e.buf().text().to_string(), "loading log…");
     page(
@@ -95,7 +95,7 @@ fn pages_append_and_nothing_above_the_cursor_moves() {
 /// stay in one column; the rows keep their lines and the cursor its row.
 #[test]
 fn a_wider_page_keeps_the_columns_aligned() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     page(
         &mut e,
@@ -127,7 +127,7 @@ fn a_wider_page_keeps_the_columns_aligned() {
 /// An empty log is a completed empty list — the loading text goes.
 #[test]
 fn an_empty_history_replaces_the_loading_text() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (_, ticket) = surface(&mut e);
     e.handle_git_job(GitJob::Log(Completion {
         ticket,
@@ -139,7 +139,7 @@ fn an_empty_history_replaces_the_loading_text() {
 /// The blame dive's focus is found in whichever page carries it.
 #[test]
 fn the_focus_row_is_found_in_a_later_page() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     if let Some(Surface::CommitLog { focus, .. }) = e
         .docs
@@ -162,7 +162,7 @@ fn the_focus_row_is_found_in_a_later_page() {
 /// lands nowhere; the live path still delivers.
 #[test]
 fn stale_pages_are_dropped() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     page(&mut e, &ticket, vec![commit_row("aaaa", "one")]);
     e.feed_text("q");
@@ -216,7 +216,7 @@ fn stale_pages_are_dropped() {
 /// that the text no longer shows.
 #[test]
 fn a_failure_after_pages_takes_their_rows_with_it() {
-    let (_d, mut e) = fixture();
+    let (_d, mut e) = fake_fixture();
     let (doc, ticket) = surface(&mut e);
     page(&mut e, &ticket, vec![commit_row("aaaa", "one")]);
     e.handle_git_job(GitJob::Log(Completion {
@@ -225,35 +225,4 @@ fn a_failure_after_pages_takes_their_rows_with_it() {
     }));
     assert_eq!(e.buf().text().to_string(), "git log failed: boom\n");
     assert_eq!(rows(&e, doc), 0);
-}
-
-/// The real job: every page lands, and the log reads as git printed it.
-#[test]
-fn the_real_log_fills_the_surface() {
-    let (_d, mut e) = fixture();
-    e.open_log(false);
-    pump(&mut e);
-    let text = e.buf().text().to_string();
-    assert!(text.contains("add b") && text.contains("first"), "{text}");
-    assert_eq!(rows(&e, e.current()), text.lines().count());
-}
-
-/// #989: the session stays pending until the log's rows are in, not only
-/// until the first page is. A history longer than one page is read to
-/// its last row before `async_pending` may go quiet.
-#[test]
-fn the_session_is_pending_until_every_row_of_a_multi_page_log_is_in() {
-    let (dir, mut e) = fixture();
-    let extra = 120;
-    for n in 0..extra {
-        let status = std::process::Command::new("git")
-            .current_dir(dir.path())
-            .args(["commit", "-q", "--allow-empty", "-m", &format!("more {n}")])
-            .status()
-            .unwrap();
-        assert!(status.success());
-    }
-    e.open_log(false);
-    crate::editor::test_support::git::settle(&mut e, |e| !e.async_pending());
-    assert_eq!(rows(&e, e.current()), extra + 2, "pending went quiet early");
 }

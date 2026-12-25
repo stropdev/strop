@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-git2 = { version = "0.21", default-features = false }
+git2 = { version = "0.22", default-features = false }
 serde = { version = "1", features = ["derive"] }
 strop-core = { path = "../strop-core" }
 strop-core-io = { path = "../strop-core-io" }
@@ -20,10 +20,11 @@ strop-workspace = { path = "../strop-workspace" }
 [dev-dependencies]
 tempfile = "3"
 serde_json = "1"
+strop-remote = { path = "../strop-remote", features = ["test-support"] }
 
 # Tier and layer checked by `cargo tauten check` (the `tauten` CI job, #472).
 [package.metadata.tauten]
-tier = "core"
-layer = "services"
+tier = "edge"
+layer = "server"
 mutants = "ratchet"
 mutant-test-gib = 4

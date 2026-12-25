@@ -23,6 +23,7 @@ unicode-segmentation = "1"
 
 [dev-dependencies]
 strop-engine = { path = "../strop-engine", default-features = false, features = ["test-support"] }
+strop-git-io = { path = "../strop-git-io" }
 strop-trace = { path = "../strop-trace", features = ["test-support"] }
 crossterm = "0.28"
 tempfile = "3"

@@ -1,31 +1,18 @@
 //! Reading the log through [`GitExec`].
 
 use std::ffi::OsString;
-use std::path::Path;
 
-use strop_core::worker::CancelToken;
 use strop_git::log::*;
 
-use crate::exec::GitExec;
-
-/// Where a history read runs and how it reports.
-pub struct HistoryRead<'a> {
-    pub exec: &'a GitExec<'a>,
-    pub cancel: &'a CancelToken,
-    /// The most commits to list.
-    pub max: usize,
-    /// A file's history instead of the whole log.
-    pub file: Option<&'a Path>,
-    /// A line range of that file (`git log -L`).
-    pub range: Option<(usize, usize)>,
-}
+use crate::exec::Run;
+use strop_git::{HistoryRead, ReadError};
 
 /// The whole log, a file's history or a line range's, streamed: `sink`
 /// gets the rows in git's order as they are parsed.
 pub fn read_history(
     read: &HistoryRead<'_>,
     mut sink: impl FnMut(Vec<LogRow>),
-) -> Result<(), String> {
+) -> Result<(), ReadError> {
     let ranged = read.range.is_some();
     // file operands pass as OsStr: a non-UTF8 tracked filename must
     // reach git byte-for-byte, not via a lossy display() rendering
@@ -49,7 +36,7 @@ pub fn read_history(
             argv.push(f.as_os_str().into());
         }
         (None, None) => argv.push("--graph".into()),
-        (None, Some(_)) => return Err("-L needs a file".into()),
+        (None, Some(_)) => return Err(ReadError::RangeNeedsFile),
     }
     let mut records = LogRecords::new(ranged);
     read.exec
@@ -66,7 +53,7 @@ pub fn read_history(
 }
 
 /// [`read_history`] collected into one list.
-pub fn history(read: &HistoryRead<'_>) -> Result<Vec<LogRow>, String> {
+pub fn history(read: &HistoryRead<'_>) -> Result<Vec<LogRow>, ReadError> {
     let mut rows = Vec::new();
     read_history(read, |page| rows.extend(page))?;
     Ok(rows)

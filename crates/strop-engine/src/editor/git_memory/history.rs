@@ -11,8 +11,7 @@ use std::time::Duration;
 use strop_core::id::DocumentId;
 use strop_core::worker::{CancelReason, Completion, FailureKind, Outcome, Ticket};
 use strop_git::log::LogRow;
-use strop_git_io::exec::GitExec;
-use strop_git_io::log::{self, HistoryRead};
+use strop_git::{GitExec, HistoryRead};
 
 use super::log_text::{self, LogColumns};
 use super::types::{GitJob, LogDone, LogKey, LogRequest};
@@ -128,6 +127,7 @@ pub(super) fn open(
     let client = editor.remote_client();
     let tx = editor.git_tx.clone();
     let clock = editor.git_work.clock.clone();
+    let git = editor.git_service();
     let pager_ticket = ticket.clone();
     editor.launch_git_job(
         "git-log",
@@ -161,9 +161,9 @@ pub(super) fn open(
                 file: file.as_deref(),
                 range,
             };
-            match log::read_history(&read, |rows| pager.take(rows)) {
+            match git.read_history(&read, &mut |rows| pager.take(rows)) {
                 Ok(()) => Outcome::Success(LogDone { rows: pager.rows }),
-                Err(message) => Outcome::failed(FailureKind::Exit, message),
+                Err(error) => Outcome::failed(FailureKind::Exit, error.to_string()),
             }
         },
     );

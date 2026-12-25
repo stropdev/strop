@@ -72,7 +72,7 @@ impl LogRecords {
         let Some(last) = self.pending.iter().rposition(|byte| *byte == b'\n') else {
             return Vec::new();
         };
-        let rest = self.pending.split_off(last + 1);
+        let rest = self.pending.split_off(last.saturating_add(1));
         let complete = std::mem::replace(&mut self.pending, rest);
         complete
             .split(|byte| *byte == b'\n')

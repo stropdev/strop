@@ -4,83 +4,11 @@
 //! changed. What may be served from a kept copy is the caller's to
 //! decide (the engine asks the proved cache); this module only reads.
 
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use crate::repo::{gutter_from_contents, Repo};
-use strop_git::GitError;
-use strop_git::Hunk;
-
-/// Both gutter edges of one buffer: HEAD↔index (staged) and
-/// index↔live text (unstaged), keyed by the native index path.
-pub struct Gutter {
-    pub rel: PathBuf,
-    pub unstaged: Vec<Hunk>,
-    pub staged: Vec<Hunk>,
-    pub untracked: bool,
-}
-
-impl Gutter {
-    /// The gutter of `text` against the two bases' contents; `None` is
-    /// a base that does not hold the path.
-    pub fn from_bases(
-        rel: PathBuf,
-        head: Option<&str>,
-        index: Option<&str>,
-        text: &str,
-    ) -> Result<Self, GitError> {
-        let (unstaged, staged, untracked) = gutter_from_contents(head, index, text, &rel)?;
-        Ok(Self {
-            rel,
-            unstaged,
-            staged,
-            untracked,
-        })
-    }
-}
-
-/// A blob's object id: its content, for as long as the id names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BlobId(git2::Oid);
-
-/// The index file's stat signature. git and libgit2 both write the index
-/// to a lock file and rename it over the old one, so every write gives a
-/// new inode, and its time stamps carry nanoseconds: an unchanged stamp
-/// is an unchanged file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IndexStamp {
-    dev: u64,
-    ino: u64,
-    size: u64,
-    mtime: (i64, i64),
-    ctime: (i64, i64),
-}
-
-/// One whole read of the index: each stage-0 path and its blob, owned
-/// (libgit2's index handle may not cross threads), sorted by path bytes.
-pub struct IndexSnapshot {
-    /// Every path, back to back.
-    paths: Vec<u8>,
-    /// `(start, end)` of the path in `paths`, and its blob.
-    entries: Vec<(usize, usize, git2::Oid)>,
-}
-
-impl IndexSnapshot {
-    fn path(&self, entry: &(usize, usize, git2::Oid)) -> &[u8] {
-        &self.paths[entry.0..entry.1]
-    }
-
-    /// The blob staged for `rel` (stage 0: a conflicted path has none).
-    pub fn blob(&self, rel: &Path) -> Option<BlobId> {
-        let wanted = rel.as_os_str().as_bytes();
-        let at = self
-            .entries
-            .binary_search_by(|entry| self.path(entry).cmp(wanted))
-            .ok()?;
-        Some(BlobId(self.entries[at].2))
-    }
-}
+use crate::repo::Repo;
+use strop_git::{BlobId, GitError, IndexSnapshot, IndexStamp};
 
 /// Where an index entry's flags keep its merge stage (`GIT_INDEX_ENTRY_STAGESHIFT`).
 const STAGE_SHIFT: u16 = 12;
@@ -114,28 +42,16 @@ impl Repo {
     pub fn read_index(&self) -> Result<IndexSnapshot, GitError> {
         let mut index = self.inner.index().map_err(|e| native("open index", e))?;
         index.read(true).map_err(|e| native("reload index", e))?;
-        let mut snapshot = IndexSnapshot {
-            paths: Vec::new(),
-            entries: Vec::with_capacity(index.len()),
-        };
+        let mut entries = Vec::with_capacity(index.len());
         for entry in index.iter() {
             if (entry.flags >> STAGE_SHIFT) & STAGE_MASK != 0 {
                 continue; // a conflict's sides: no staged blob
             }
-            let start = snapshot.paths.len();
-            snapshot.paths.extend_from_slice(&entry.path);
-            snapshot
-                .entries
-                .push((start, snapshot.paths.len(), entry.id));
+            entries.push((entry.path, blob_id(entry.id)?));
         }
-        // libgit2 sorts case-folded under core.ignorecase; the lookup is
-        // by exact bytes
-        let paths = &snapshot.paths;
-        let key = |entry: &(usize, usize, git2::Oid)| &paths[entry.0..entry.1];
-        if !snapshot.entries.is_sorted_by(|a, b| key(a) <= key(b)) {
-            snapshot.entries.sort_unstable_by(|a, b| key(a).cmp(key(b)));
-        }
-        Ok(snapshot)
+        Ok(IndexSnapshot::new(
+            entries.iter().map(|(path, id)| (path.as_slice(), *id)),
+        ))
     }
 
     /// The blob HEAD's tree holds for `rel`; `None` when HEAD is unborn or
@@ -148,16 +64,27 @@ impl Repo {
             Err(error) if error.code() == git2::ErrorCode::UnbornBranch => return Ok(None),
             Err(error) => return Err(native("read HEAD", error)),
         };
-        Ok(head.get_path(rel).ok().map(|entry| BlobId(entry.id())))
+        head.get_path(rel)
+            .ok()
+            .map(|entry| blob_id(entry.id()))
+            .transpose()
     }
 
     /// A blob's content as UTF-8; `edge` names it in the error.
     pub fn blob_text(&self, id: BlobId, edge: &str) -> Result<String, GitError> {
+        let oid =
+            git2::Oid::from_bytes(id.as_bytes()).map_err(|e| native(&format!("{edge} blob"), e))?;
         let blob = self
             .inner
-            .find_blob(id.0)
+            .find_blob(oid)
             .map_err(|e| native(&format!("{edge} blob"), e))?;
         String::from_utf8(blob.content().to_vec())
             .map_err(|error| GitError::Native(format!("{edge} blob is not UTF-8: {error}")))
     }
+}
+
+/// The model's name for a libgit2 object id.
+fn blob_id(oid: git2::Oid) -> Result<BlobId, GitError> {
+    BlobId::from_bytes(oid.as_bytes())
+        .ok_or_else(|| GitError::Native(format!("object id {oid} is not a SHA-1")))
 }

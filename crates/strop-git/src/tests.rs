@@ -8,7 +8,7 @@ use strop_workspace::RemoteEndpoint;
 
 use crate::log::{LogRecords, LogRow, FIELD, RECORD};
 use crate::memory::{
-    is_uncommitted_sha, parse_summary, rel_age, BlameCard, BlameLine, CommitSummary, FileStatus,
+    age_at, is_uncommitted_sha, parse_summary, BlameCard, BlameLine, CommitSummary, FileStatus,
 };
 use crate::*;
 
@@ -453,21 +453,10 @@ fn a_commit_header_splits_into_its_fields() {
     assert!(parse_summary(b"abc\0Ada").is_err());
 }
 
-/// The clock moves while a test runs: ask again until the second did not tick.
+const NOW: i64 = 1_800_000_000;
+
 fn age_of(seconds_ago: i64) -> String {
-    let now = || {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs() as i64
-    };
-    loop {
-        let before = now();
-        let answer = rel_age(before - seconds_ago);
-        if now() == before {
-            return answer;
-        }
-    }
+    age_at(NOW, NOW - seconds_ago)
 }
 
 #[test]

@@ -332,6 +332,8 @@ pub fn editor_in_process_cwd(buffer: Buffer) -> editor::Editor {
         home: std::env::var_os("HOME").map(std::path::PathBuf::from),
         path: std::env::var_os("PATH"),
     });
+    // Git's libgit2 and `git` process live in the I/O crate; the engine only knows the port.
+    strop_server::git::install(&mut editor);
     // The terminal's PTYs and emulator live in the I/O crate, wired in by the
     // server; the engine only knows the port (#532).
     #[cfg(feature = "terminal")]

@@ -16,6 +16,10 @@ rustix = { version = "1", features = ["process"] }
 parking_lot = "0.12"
 tokio = { version = "1", features = ["rt", "process", "io-util", "time"] }
 
+[features]
+# A host that names an endpoint without a live master, for tests of code that only routes by it.
+test-support = []
+
 [dev-dependencies]
 tempfile = "3"
 

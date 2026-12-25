@@ -124,12 +124,13 @@ fn find_project_layer(
 /// it; git's own no-repository result falls back to the trigger
 /// directory, while transport loss stays a typed discovery failure.
 fn workspace_root(
+    git: &dyn strop_git::port::Git,
     endpoint: &RemoteEndpoint,
     parent: &Path,
     host: &ExecHost,
     token: &CancelToken,
 ) -> Result<PathBuf, String> {
-    strop_git_io::remote::discover(endpoint, parent, host, token)
+    git.remote_discover(endpoint, parent, host, token)
         .map(|found| found.unwrap_or_else(|| parent.to_path_buf()))
         .map_err(|error| error.to_string())
 }
@@ -218,7 +219,7 @@ pub(super) fn discover(
         None => match client
             .host(&endpoint, token)
             .map_err(|error| error.to_string())
-            .and_then(|host| workspace_root(&endpoint, &parent, &host, token))
+            .and_then(|host| workspace_root(input.git.as_ref(), &endpoint, &parent, &host, token))
         {
             Ok(root) => root,
             Err(_) if token.is_cancelled() => return None,

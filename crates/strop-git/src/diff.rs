@@ -125,7 +125,7 @@ impl Sign {
             Sign::Change
         };
         let deletion = (region.new_len == 0).then_some((region.new, Sign::DeleteAfter));
-        (region.new..region.new + region.new_len)
+        (region.new..region.new.saturating_add(region.new_len))
             .map(move |line| (line, sign))
             .chain(deletion)
     }
