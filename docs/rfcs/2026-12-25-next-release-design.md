@@ -1,7 +1,7 @@
 ---
 rfc: 2026-12-25-next-release-design
 title: 'Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching'
-status: proposed
+status: draft
 implementation: not-started
 authors: [tknawara]
 created: 2026-12-25
@@ -10,12 +10,12 @@ issue: https://github.com/stropdev/strop/issues/1034
 milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
 superseded_by: []
-blocked_on: ['maintainer review of the decisions in section F']
+blocked_on: ['three questions for the maintainer in section F (F1, F2, F5); none stops the first five pull requests']
 ---
 
 # RFC: Design for the next release
 
-**Status: proposed. The maintainer has not reviewed this.** The registry's word for an unreviewed record is `draft`; this one is marked `proposed` as asked, and means the same. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
+**Status: draft.** The maintainer asked for this document and has not reviewed it. The flows and mocks it builds are accepted. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
 
 ## What this is
 
@@ -76,7 +76,7 @@ Details: [architecture.md](2026-12-25-next-release-design/architecture.md).
 | #532 | Git (written, #1024); LSP; picker; files | Git first; the others after their family's visible work | Git low; the others endanger the release if run beside visible work |
 | #499 | resolution queue; watcher start | yes, second lane | medium, contained |
 | #500 | six pull requests | 1 and 2 yes; 3 to 6 after the visible work | 3 and 6 endanger the release |
-| #501 | group 3 slice a; the rest of group 3; groups 4 to 15; group 1 | slice a yes, early; the rest after each family's visible work | the rest endangers the release (decision F1) |
+| #501 | group 3 slice a; the rest of group 3; groups 4 to 15; group 1 | yes, all of it: slice a early, the rest after each family's visible work | the rest is what can delay the release (F1) |
 | #481 | three small crates; the engine | small crates yes; the engine last | engine: conflicts with everything |
 | #1029 | — | no: blocked on tauten | attach points are listed |
 
@@ -205,13 +205,13 @@ Items 13 to 24 depend only on the first five (and the lane 2 items named in the 
 10. After the visible work of each family has merged: #532 LSP, picker, files; #501 group 3 slices b to d and groups 4 to 14; #500 pull requests 3 to 5.
 11. Last: #501 group 15, #500 pull request 6, #501 group 1, #481 for the engine.
 
-Steps 10 and 11 are the ones section B marks as endangering the release. Decision F1 says where the cut is.
+Steps 10 and 11 are the ones section B marks as endangering the release. They are in the release, because the maintainer put them there. F1 asks whether that stays so.
 
 ### The first five pull requests
 
 A builder can start these today without asking anything.
 
-1. **Finish #1028** (#433). Read the red `gate` and `test (unit-differential)` logs, rebase, make it green, record the manual terminal check. [Card](2026-12-25-next-release-design/cards-round-one.md#433-caps-lock-pull-request-1028).
+1. **Finish #1028** (#433). Its one failing test is the #1050 race (`stop_refuses_with_unsaved_buffers_and_force_works`); `gate` is red only because that job is. Land #1050 first or beside it, rebase, record the manual terminal check. [Card](2026-12-25-next-release-design/cards-round-one.md#433-caps-lock-pull-request-1028).
 2. **#1050.** The reply is written before the exit, with a 250 ms bound. [Card](2026-12-25-next-release-design/cards-round-one.md#1050-session-stop---force-reply-races-the-exit).
 3. **Rebase and merge #1024** (#532 Git). No new design. [Slice](2026-12-25-next-release-design/architecture.md#532-service-model-and-io-crates).
 4. **The mock comparison tool.** Move the two prototypes to `.github/scripts/mock-compare.py`, add the fixture `tally`, the manifest, and scripts for the frames of #1035 to #1038. [Spec](2026-12-25-next-release-design/mocks.md#the-tool-to-build).
@@ -230,25 +230,34 @@ Details: [mocks.md](2026-12-25-next-release-design/mocks.md).
 
 ## F. Decisions for the maintainer and risks
 
-### Decisions
+### Open: the maintainer decides
 
-| | Question | Recommendation |
-|---|---|---|
-| F1 | Does 0.83.0 wait for all of #501, #500 and #532? Groups 4 to 15 of #501 alone are fifteen pull requests over about 34 thousand lines. | No. Ship when the visible work and the small architecture issues are done (#1030, #1032, #1033 slice 1, #532 Git, #499, #500 pull requests 1 and 2, #501 group 3 slice a, #481 for three crates). The rest continues in the same order on the release train. Nothing is dropped. If you want it all inside 0.83.0, only the cut moves. |
-| F2 | The name of the green theme. The issue's working name is Alder; D-044 says Copper uses "Alder Linux's palette", which could confuse. | Keep `alder` unless you prefer another name; decide before #1035, because the name is in configs, docs and goldens. |
-| F3 | How chords are spelled in key rows: `^x` (round one's mocks) or `ctrl-x` (round two's, and the code). | `ctrl-x` in full; `^x` only as the short form when the row is narrow. |
-| F4 | The scrollbar: a near-guide ink fails the 3:1 rule of the theme tests (#446). | Keep 3:1. Use the half-cell shape with the quietest ink that passes. Lower the rule only on purpose, with a decision-log line. |
-| F5 | The hunk card: cover the rows under the line (as the hover does and the issue says) or push them down (as `hunk-1` draws). | Cover them. Pushing needs virtual rows in the view-row map, the mouse and scrolling. |
-| F6 | The remembered place: is it saved in the session for every buffer, not only the active one? | Yes. The fields exist; the format does not change. |
-| F7 | What a filtered or Boolean project search writes to the search register (#1040). | Its one positive term when there is exactly one; otherwise nothing, with a message. The same function decides #967. |
-| F8 | The words for a rebase, where Git's "ours" and "theirs" are swapped from what people expect. | Keep Git's words and always name the branch or commit beside them, taken from the marker lines. Do not invent new words. |
-| F9 | The session file's format number when revisions gain a time. | Keep it if an older strop ignores an unknown field (to be checked in the reader); otherwise raise it. |
-| F10 | #1031: draw with the bridge's `accent`, or remove it. | Remove it if that costs no protocol version; otherwise keep and document it. Send the theme's real cursor colour. |
-| F11 | "Last here" on the welcome screen comes from a comment on #451, not from its scope. It reads the last session at start. | Build it, shown only when a last place exists. Confirm it is in scope. |
-| F12 | A config naming a removed theme: D-044 said explicit names keep their meaning. | Fall back to the default of the removed theme's lightness and say so once. This replaces that sentence of D-044. |
-| F13 | #1037 in the redraw queue. The milestone text lists it as able to run beside. | In the queue, second. Its bold changes every golden with a definition. |
-| F14 | Should a matched mock frame block CI? | Yes, as a list that only grows: a frame blocks once its pull request made it match. |
-| F15 | `completion-4` (parameters) and `open-alt`. | Not built. Confirm. |
+Work starts without these answers. The second column says what the builder does until there is one.
+
+| | Question | Until then | Recommendation |
+|---|---|---|---|
+| F1 | Must 0.83.0 wait for **all** of #501, #500 and #532? The maintainer put them in the release. Groups 4 to 15 of #501 alone are fifteen pull requests over about 34 thousand lines. | They are in the release. Follow the order in section D. | Allow the tag when the visible work and the small architecture issues are done (#1030, #1032, #1033, #532 Git, #499, #500 pull requests 1 and 2, #501 group 3 slice a, #481 for three crates), and finish the rest before the GPUI window starts. The order is the same either way. |
+| F2 | The name of the green theme. The working name is Alder. | `alder` | Keep it. Decide before #1035 merges, because the name goes into configs, docs and goldens. |
+| F5 | The hunk card: push the lines below it down, as `hunk-1` draws, or cover them, as the hover does. | Do not start the placement of #1057; it is twelfth in its lane. | Cover them. Pushing needs rows that are not in the file, in scrolling and in the mouse. |
+
+### Settled
+
+Either the accepted text or the code answers these. The builder follows them; the maintainer can still change any of them.
+
+| | Question | Answer | Why |
+|---|---|---|---|
+| F3 | How chords are spelled in key rows | `ctrl-x`; `^x` only as the short form in a narrow row | round two, accepted later, and the code both write `ctrl-x` |
+| F4 | The scrollbar against the 3:1 rule | keep 3:1; the half-cell shape in the quietest ink that passes | #1036 asks for the check, and the rule need not change |
+| F6 | Is the remembered place saved for every buffer? | yes | the fields are already in the session file |
+| F7 | What a filtered or Boolean search writes to the search register (#1040) | its one positive term when there is exactly one; otherwise nothing, with a message | the same function fixes #967 |
+| F8 | Words during a rebase, where Git swaps "ours" and "theirs" | keep Git's words and name the branch or commit beside them, from the marker lines | people look the words up in Git's documentation |
+| F9 | The session format number when revisions gain a time | stays 1 | the file is JSON read by serde without `deny_unknown_fields`, so an older strop ignores the field; `#[serde(default)]` covers older files |
+| F10 | #1031: the bridge's `accent` | remove it if that costs no protocol version, else document it; send the theme's real cursor colour | nothing draws with it |
+| F11 | "Last here" on the welcome screen | build it, shown only when a last place exists | it is in the accepted mock `welcome-new` |
+| F12 | A config that names a removed theme | the default of the same lightness, said once; replaces that sentence of D-044 | accepted in round one and in #1035 |
+| F13 | #1037 beside or inside the redraw queue | inside, second | bold changes every golden with a definition |
+| F14 | Does a matched mock frame block CI? | yes, as a list that only grows | the maintainer asked for built frames to match the mocks |
+| F15 | `completion-4` and `open-alt` | not built | the first is marked "later", the second is the refused alternative |
 
 ### Risks
 
@@ -258,8 +267,8 @@ Details: [mocks.md](2026-12-25-next-release-design/mocks.md).
 | About thirty tape bumps | every parallel pair conflicts on 21 tape files | re-record after rebase, never merge a tape by hand; merge one at a time |
 | A serial queue of 24 redraws | throughput: one slow review holds the rest | only the first four are strictly serial to build; the rest are built two at a time |
 | #501, #500, #532 are large | they touch every module the look touches | the "never beside, in one family" rule; decision F1 |
-| Pull request #1028 is red | everything that bumps the tape stands on it | it is the first task |
-| #1058 is not explained | it blocks the hunk card (#1057) | start it early in lane 2; the single line-to-hunk function is the fix whatever the cause |
+| Pull request #1028 is red | everything that bumps the tape stands on it | its only failure is the #1050 race; both are the first tasks |
+| #1058 blocks the hunk card (#1057) | the card would open empty on the first press after a save | the cause is found (see the card); start it early in lane 2 |
 | #1042 was reviewed with a stand-in server | a design around wrong behaviour | the card's first step is a check with rust-analyzer |
 | Typed status, slice a, ties hints to a text by equality | a later plain write drops the hints (safe) but two notices with the same text share hints | it is the pattern `message_failed()` uses; it ends when group 3 finishes |
 | Layout frames are a weaker check than exact frames | a wrong ink inside sample content can pass | role checks still run on every cell; the contact sheets get one human look per theme |
@@ -271,16 +280,13 @@ Details: [mocks.md](2026-12-25-next-release-design/mocks.md).
 No cargo build or test was run for this document. Code facts come from reading the source on this branch.
 
 - The cause of #1037 (the tie-break) was read, not reproduced.
-- The cause of #1058 is unknown; the card's two guesses are guesses.
-- Whether a reload from disk passes through the edit mapping (A4), and whether session restore reads the place of every buffer.
+- The cause of #1058 fits three runs and the code, but was not traced in a debugger. Why the hunk key is still out of date seconds after a save is not known.
+- Whether a reload from disk passes through the edit mapping (A4).
 - Whether `strop_picker::Item.facts` can carry the place row (A3).
 - How far completion documentation is rendered as Markdown today (A5).
-- Whether `HistoryState` stores `Revision` itself; whether older readers ignore unknown session fields (A9, F9).
 - Which pull requests of #501's table are already merged.
-- Where the SSH config reader and the filter language's suggestion function live.
 - Whether the bridge's theme fact is recorded in frames, and what removing a field costs (#1031).
 - The rule for strop-owned query patterns beside vendored queries (A7).
-- The claim in #1056 that `]c` and `[c` already walk to conflicts: no such code was found.
 - The key sequences in the mock table were read from captions and frames, not run.
 - The mock comparison was run on one pair of frames (welcome) and one sensitivity check (line-number ink). The layout-frame comparison (segment starts) is specified, not prototyped.
 - The capture's underline field and its codes were not checked against the bridge.

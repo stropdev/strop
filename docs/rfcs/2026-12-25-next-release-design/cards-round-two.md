@@ -61,7 +61,7 @@ Tracks round two. Nothing to build. Its RFC arrives with pull request #1068, whi
 - **Tests:** unit tests for two-way and diff3, several conflicts, a rebase; a conformance scenario for each action followed by `u`; goldens of `conflict-1` and `conflict-2`.
 - **Docs:** `docs/git.md`. **Tape:** bump.
 - **Mock:** `conflict-1`, `conflict-2`. **Needs:** #1053, #1038 (the `ACTIONS` key row), #1039 (docked list). **Family:** Git, LSP actions.
-- **Issue vs code:** the issue says "`]c` and `[c` already walk to conflicts". No conflict-aware navigation was found in the code. Treat it as work to do: one ordered walk over hunks and conflicts.
+- **`]c` and `[c`** walk hunks only today; #1056 has been corrected. One ordered walk over hunks and conflicts is part of this issue.
 
 ## #1057 Hunk preview under its line
 
@@ -73,10 +73,11 @@ Tracks round two. Nothing to build. Its RFC arrives with pull request #1068, whi
 
 ## #1058 "no hunk here" on a line with a change mark
 
-- **Build:** find the cause first; it is not explained. The witness is in the issue: a file of the numbers 1 to 100, lines 18 and 32 changed on disk, then `32G`, `ox`, Escape, `:w`, `Space g p`.
-- **Where to look:** the message is produced at `crates/strop-engine/src/editor/git.rs:477`, `510` and `604`. The gutter signs and the hunk lookup are two readers of the hunk set (`crates/strop-engine/src/editor/git_memory/`, `hunk_set`). The likely fault is that they disagree: the gutter marks the row of an added line, the lookup asks which hunk *contains* the cursor line with a different convention for a pure insertion (a hunk with zero old lines sits "after line N"), or it reads a hunk set from before the save. Both are guesses (**unverified**).
-- **Target invariant.** `HUNK-1`: for every line that shows a change mark, the lookup returns a hunk. Make the gutter and the lookup call **one** function that maps a line to its hunk, so they cannot disagree. This is the same single-source idea as #305.
-- **Tests:** the witness as a flow test with a real repository; a property test: for random edits against a base, every line with a sign has a hunk and every hunk has at least one signed line or a deletion mark.
+- **Build:** the first press after a save must answer. The witness is in the issue: a file of the numbers 1 to 100, lines 18 and 32 changed on disk, then `32G`, `ox`, Escape, `:w`, `Space g p`.
+- **Cause.** Run three times on a 0.83.0 build, with 0.2, 1 and 4 seconds between `:w` and the keys: the **first** `Space g p` says `no hunk here`, the **second** shows the right hunk. `hunk_under_cursor` (`crates/strop-engine/src/editor/git.rs:350`) calls `refresh_hunks`, then reads `hunk_snapshot`. When the key is out of date (here after the save), `refresh_hunks` starts a job and sets `hunk_snapshot = None` (line 114), so the lookup finds nothing. The runs fit this reading of the code; it was not traced in a debugger. The gutter and the lookup do **not** disagree about lines: both read `HunkSet`'s one `signs` map.
+- **Design.** Two parts. (1) A hunk command (preview, stage, discard, unstage) that finds a job running for the current key waits for it as a pending request and answers when it lands; any other key drops the request. "No hunk here" is said only from a settled snapshot. (2) Find why the key is still out of date seconds after the save, and refresh then, so the marks on screen are current too.
+- **Invariant.** `HUNK-1`: a hunk command never answers from an absent snapshot. On a line that shows a change mark, the first press finds the hunk.
+- **Tests:** the witness as a flow test with a real repository, for all four commands, on the first press; a test that a key pressed while the job runs drops the request; a line without a change still says `no hunk here`.
 - **Docs:** none. **Tape:** bump only if recorded sessions change (a refusal becomes a preview). **Needs:** #532 Git. **Blocks:** #1057. **Family:** Git. Related: #305, #240.
 
 ## #1059 `Space t`, `Space S` and `Space m x` from a read-only buffer
@@ -90,7 +91,7 @@ Tracks round two. Nothing to build. Its RFC arrives with pull request #1068, whi
 ## #1060 Remote hosts: connect to what was typed
 
 - **Build:** what the user typed is the first row: `Connect to ssh://build.example`. Pattern entries from the SSH config (`Host *`, `Host *.host`, negations) are not destinations. A rejected entry never becomes the title.
-- **Where:** `crates/strop-engine/src/editor/remote/chooser.rs`, `crates/strop-workspace/src/addr/error.rs:54` (the text that became the title), the SSH config reader (in `strop-remote` or `strop-workspace`: **unverified** which), `strop_picker::Kind::{RemoteHosts, RemoteAddress}`, `Payload::RemoteConnect`.
+- **Where:** `crates/strop-engine/src/editor/remote/chooser.rs`, `crates/strop-workspace/src/addr/error.rs:54` (the text that became the title), the SSH config reader (`crates/strop-remote/src/hosts/mod.rs`: `HostSources`, `enumerate_hosts`, `HostCandidate::admissible`), `strop_picker::Kind::{RemoteHosts, RemoteAddress}`, `Payload::RemoteConnect`.
 - **Design:** the reader returns `Vec<Result<Host, Rejected>>`. The list is built from the `Ok` values only. Rejected entries are counted and reachable through `:explain`, never shown as a title. A typed query that parses as a host or an `ssh://` address yields a synthetic first row with `Payload::RemoteConnect`. Enter takes the first row.
 - **Edge cases:** a system include such as `/etc/ssh/ssh_config.d/20-systemd-ssh-proxy.conf` (the issue's machine); `Match` blocks; a typed name equal to a configured host shows one row, not two; an empty query shows only configured hosts; user and port in the typed text.
 - **Tests:** unit tests with a config that holds patterns, a system include and a rejected host; a golden of `remote-1`; a conformance scenario: type a new host, Enter connects to it (with the stand-in host the remote tests use).

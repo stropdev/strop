@@ -85,7 +85,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Rebuild strop as engine, server and presentation on tauten's tiers, gated layer by layer](2026-12-09-foundation-engine-server-presentation.md) | accepted | in-progress | — | [#458](https://github.com/stropdev/strop/issues/458) |
 | — | [Refine strop flow by flow, with copper only for where you are](2026-12-24-flow-by-flow.md) | accepted | not-started | — | [#1034](https://github.com/stropdev/strop/issues/1034) |
 | — | [Refine strop flow by flow, round two: open buffers, jumps and the remaining flows](2026-12-25-flow-by-flow-round-two.md) | accepted | not-started | — | [#1051](https://github.com/stropdev/strop/issues/1051) |
-| — | [Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching](2026-12-25-next-release-design.md) | proposed | not-started | — | [#1034](https://github.com/stropdev/strop/issues/1034), [#1051](https://github.com/stropdev/strop/issues/1051) |
+| — | [Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching](2026-12-25-next-release-design.md) | draft | not-started | — | [#1034](https://github.com/stropdev/strop/issues/1034), [#1051](https://github.com/stropdev/strop/issues/1051) |
 
 ## Historical delivery
 

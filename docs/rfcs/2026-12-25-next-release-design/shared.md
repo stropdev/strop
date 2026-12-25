@@ -94,10 +94,10 @@ pub fn list_layout(spec: ListSpec, area: Rect) -> ListLayout;
 
 1. `area` is the frame without the bottom row. A list has no side borders and no loose rules (#1036).
 2. A list **with** a preview owns the frame. Head on top, one rule, then list and preview.
-3. Below 130 columns the preview is below the list. `avail = area.height - head_rows - 2` (the two rules). `cap = avail * 45 / 100`. `list.height = min(rows + 1, cap)`. The preview gets the rest. If the preview would have fewer than 4 rows, there is no preview and the list takes `min(rows + 1, avail + 1)`.
+3. Below 130 columns the preview is below the list. `avail = area.height - head_rows - 2` (the two rules). `cap = avail * 45 / 100`, or `avail / 2` when the head has three lines (Find and With). `list.height = min(rows + 1, cap)`. The preview gets the rest. If the preview would have fewer than 4 rows, there is no preview and the list takes `min(rows + 1, avail + 1)`.
 4. At 130 columns and wider the preview is at the right, as today (list 55%).
 5. A list **without** a preview (branches, themes, actions, tab size, diagnostics without room) is docked: a titled rule, then `min(rows, area.height / 2)` rows, directly above the bottom row. It reserves nothing else.
-6. Checked against the mocks: at 100×30, `find-1` gives 11 list rows and 14 preview rows; `open-1` gives 8 and 17; at 80×24, `open-7` gives 8 and 11. `jumps-1` (11 rows) gives 11 and 14. These four are unit tests of `list_layout`. The mocks were drawn by hand and do not all follow one formula: `replace-2` has a three-line head and shows 12 list rows where this rule gives 10. The rule is the contract; see [difference 11](mocks.md#differences-between-mocks-and-accepted-text).
+6. Checked against the mocks: at 100×30, `find-1` gives 11 list rows and 14 preview rows; `open-1` gives 8 and 17; at 80×24, `open-7` gives 8 and 11. `jumps-1` (11 rows) gives 11 and 14. These four are unit tests of `list_layout`. `replace-1` and `replace-2` (a three-line head) give 12 and 12, and are two more unit tests.
 
 **Invariants.**
 
@@ -174,7 +174,7 @@ last_view: Option<JumpRecord>,   // where the last pane that showed it left it
 3. *Clamping.* A record's offsets are clamped to the document's length and to a character boundary; `view_top` is moved to the start of its line. This is needed after a reload from disk, which may not pass through the edit mapping (**unverified**).
 4. *Edits.* `map_navigation_records` also visits `pane.seen` and `last_view`. Add them where it visits jump entries and return points (`jumps.rs:62`).
 5. *Closing a buffer.* Its records are removed from every pane.
-6. *Session.* `strop_engine::session::capture` writes `line`, `col` and `view_top` of `BufferState` for **every** buffer from `last_view`, not only the active one. The fields exist, so `FORMAT` stays 1. Restore must read them for every buffer; whether it does today was not checked (**unverified**).
+6. *Session.* `strop_engine::session::capture` writes `line`, `col` and `view_top` of `BufferState` for **every** buffer from `last_view`, not only the active one. The fields exist, so `FORMAT` stays 1. `Session::restore` uses them only for the active buffer today: it opens every buffer, then places one pane. It must also fill each document's `last_view` from its `BufferState`, clamped like the active one.
 7. *`:ls`* prints the line from the same record instead of `line 0` (`crates/strop-engine/src/editor/ex/listing.rs:81`). Vim prints `line 0` for a buffer no window has shown; keep that only for a buffer with no record.
 
 **Invariants.**
@@ -342,7 +342,7 @@ pub struct RevisionRow { /* existing */ pub at: Option<i64> }
 
 **Rules.** Order always comes from the tree. `at` is display only: a time earlier than its parent's is shown as it is and changes nothing. `strop-core` reads no clock.
 
-**Session file.** `HistoryState` holds revisions (**unverified** whether it stores `Revision` itself or its own shape; `BufferState.undo` and `undo_hash` exist). The field is optional with a default, so an old file loads and shows no time. Whether `FORMAT` must rise depends on whether an older strop reading a newer file ignores unknown fields; check the reader before choosing (decision F9). `undo_hash` must not include `at`, or every old file's history would be thrown away.
+**Session file.** `BufferState.undo` is an `Option<History>`, and `History` serialises `Revision` itself, as JSON without `deny_unknown_fields`. So the new optional field is enough: an old file loads and shows no time, an older strop ignores the field, and `FORMAT` stays 1 (F9). `undo_hash` is the hash of the text, so it does not change.
 
 **Tape.** The seed can hold histories; a replay computes the same `at` from the recorded ticks. Bump the semantic version, because observations and frames that show times change.
 

@@ -33,7 +33,7 @@ Three rules, then the slices.
 2. **Never beside, in one family.** A pull request that moves a feature module (a #501 sub-state, a #532 port, a #500 move) does not run while a visible pull request for the same module family is open. One merges, then the other starts from it. The family of each issue is in its card.
 3. **Architecture pull requests change no behaviour and redraw no golden.** If a golden or a recorded tape changes in one, it is a bug in that pull request, except where the slice below says the tape's version rises.
 
-A slice marked **endangers the release** has a recommendation. Nothing is dropped: a slice that slips keeps its issue open and its place in the order.
+**All of this is in 0.83.0**, because the maintainer put it there. A slice marked **endangers the release** is one that can delay it. "Slips" and "release train" below describe the recommendation in decision F1. **No slice leaves the release unless the maintainer answers F1 that way.**
 
 ## #1030 Super, Hyper and Meta chords
 

@@ -18,7 +18,7 @@ Tracks round one. Nothing to build. Close it when every round-one card below is 
 ## #433 Caps Lock (pull request #1028)
 
 - **Build:** nothing new. The fix is written: `KeyEvent::typed` in `crates/strop-core/src/frontend_input.rs`, lowering in `crates/strop-engine/src/editor/input/frontend.rs`, the decoder in `crates/strop-terminal-io/src/vt/input.rs`, all 21 golden tapes recorded again, `docs/your-terminal.md`. Semantic version 43.
-- **To do:** on 2026-12-25 the pull request's `gate` and `test (unit-differential)` checks were red. Read the failing log first. One known flake is #1050 (the session stop race), but that is a different test; do not assume. Rebase, make it green, merge it **first**: #1030 and every tape-changing pull request stand on it.
+- **To do:** its one failing test is `stop_refuses_with_unsaved_buffers_and_force_works`, which is the #1050 race; `gate` is red only because that job is (logs read on 2026-12-25). Land #1050, rebase, and merge this **first**: #1030 and every tape-changing pull request stand on it.
 - **Edge cases the issue lists:** Caps Lock with `a`, with Shift, with `1`, with `ä`, with Ctrl; the embedded terminal receives the original event.
 - **Still owed by the issue:** a manual check in Windows Terminal and one kitty-protocol terminal, with the result in the pull request; and the Windows window (it takes committed text, so it probably works: pin it with a test).
 - **Issue vs code:** the issue cites `crates/strop/src/terminal/decode.rs:291`; the decoder the pull request changes is in `strop-terminal-io`. Both files exist.
@@ -198,7 +198,7 @@ Six separate small pull requests, or one with six commits. Each has its own test
 |---|---|---|
 | Messages take italics and bold from the code under them | `crates/strop-view/src/echo.rs`: reset the row's cells before drawing. Done by A10's drawing rule; if A10 slice a lands first, only the test is left | a golden with an italic comment under the message row |
 | `:%s` says nothing when it finishes | `crates/strop-engine/src/editor/ex/substitute/mod.rs`: `13 changes on 12 lines` | conformance scenario; compare the wording with Neovim's in `docs/vim-compat.md` |
-| `:thme` gives no suggestion | `crates/strop-engine/src/editor/ex/mod.rs:265` (`not an editor command`): suggest the nearest command name, reusing the filter language's suggestion function (its location was not read: **unverified**) | unit test: `:thme` suggests `:theme`; a far word suggests nothing |
+| `:thme` gives no suggestion | `crates/strop-engine/src/editor/ex/mod.rs:265` (`not an editor command`): suggest the nearest command name, as the filter language does (`crates/strop-picker/src/query/suggest.rs`, and the unknown-language error in `query/parser`) | unit test: `:thme` suggests `:theme`; a far word suggests nothing |
 | Every line of the commit buffer has a green "added" bar | the gutter signs for the commit message buffer: it has no base to diff against, so it gets no signs | golden of the commit buffer |
 | The Git log shows `HEAD ->` | `crates/strop-view/src/diff/log.rs:109-123`: mark the current branch by weight, not by the text `HEAD ->` | golden of the log |
 | After `gd`, flash the target | `crates/strop-engine/src/editor/lsp/navigation.rs`, the existing yank flash | conformance: the flash range is set after `gd` |

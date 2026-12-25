@@ -92,8 +92,8 @@ Every frame captioned as new in the two flow RFCs, and `function-names-343`, whi
 | `find-3` | #1039 | strop | `Space f`, `status`, `Ctrl-N` | layout; differences 3, 4 |
 | `find-4` | #1039 | strop | as `find-3`, `Alt-V` | layout; two panes; the old pane titles |
 | `replace-1` | #1041 | tally | `Space R`, `total_cents`, Tab | exact; differences 3, 4 |
-| `replace-2` | #1041 | tally | as above, `sum_cents`, move to the third hit, `Ctrl-X` | exact; differences 3, 4, 11 |
-| `replace-3` | #1041 | tally | as `replace-1`, `sum_cents`, Enter | exact; differences 5, 11 |
+| `replace-2` | #1041 | tally | as above, `sum_cents`, move to the third hit, `Ctrl-X` | exact; differences 3, 4 |
+| `replace-3` | #1041 | tally | as `replace-1`, `sum_cents`, Enter | exact; differences 5 |
 | `replace-4` | #1041 | tally | as `replace-3`, Enter | exact; difference 5 |
 | `completion-1` | #1042 | tally + stand-in server | `19G`, `o`, `self.entries.` | exact; difference 4 |
 | `completion-2` | #1042 | tally + stand-in server | as above, `pu` | exact; difference 4 |
@@ -147,8 +147,8 @@ Where a mock and the accepted text of an issue or RFC differ, **the text wins**.
 | 7 | `open-2`, `open-3` | `1,139 + 2 open` then `394 of 1,141` | sample numbers | sample content; may differ |
 | 8 | `open-1` to `open-5` | a 100-column key row with splits and `ctrl-x close` fits because the filters hint was left out | `find-1` shows the filters hint; with both, the row needs about 113 cells | the fitting rule of A1: short labels, then drop by rank. Filters is the first to go |
 | 9 | `completion-3` | the bottom row is cut: `^e back to pu` | a key row is never cut mid-hint (`KEYROW-2`) | A1 |
-| 10 | `hunk-1` | the card pushes the lines below it down | #1057: "a card under its line, like the new hover"; the hover covers the rows below | the text: the card covers rows ([A5](shared.md#a5-a-card-under-a-line)); decision F5 asks the maintainer to confirm |
-| 11 | `replace-2`, `replace-3` | 12 list rows over a 12-row preview | no text; the other list mocks follow the 45% rule of [A2](shared.md#a2-list-layout-a-pure-function-of-content-and-size), which gives 10 | the rule; the split may differ from these two mocks by two rows |
+| 10 | `hunk-1` | the card pushes the lines below it down | #1057: "a card under its line, like the new hover"; the hover covers the rows below | **open**: the maintainer decides (F5) |
+| 11 | none | — | withdrawn: the rule of [A2](shared.md#a2-list-layout-a-pure-function-of-content-and-size) now gives the 12 list rows and 12 preview rows that `replace-1` and `replace-2` draw | the mocks |
 | 12 | `welcome-new` | one size, 100×30 | #451 asks for goldens at 100×30 and 60×20 | both sizes are built; 60×20 has no mock and follows the same layout rules |
 | 13 | `find-4` | pane titles and modeline of the old look | #1061 (the bar) and #1038 | the issues |
 | 14 | `completion-4`, `open-alt` | a later idea; a refused alternative | not accepted for this release | not built |
