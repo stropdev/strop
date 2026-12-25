@@ -181,6 +181,52 @@ impl KeyEvent {
             },
         }
     }
+
+    /// The character this key types, or `None` for a key that types none.
+    ///
+    /// The one rule for Shift and Caps Lock (#433). An enhanced keyboard
+    /// reports `a` with Caps Lock as the unshifted `a` plus a state bit, and
+    /// Shift either as a bit or as an already shifted scalar; a legacy
+    /// terminal and the Windows window report the finished character with
+    /// neither. Caps Lock flips the case Shift left, so both together type a
+    /// lowercase letter. It leaves digits, punctuation, letters without a
+    /// one-to-one case pair (`ß`), and every Ctrl, Alt or Super chord alone.
+    pub fn typed(&self) -> Option<char> {
+        let KeyCode::Char(ch) = self.code else {
+            return None;
+        };
+        let held = self.modifiers;
+        if held.control {
+            return Some(ch);
+        }
+        let shifted = if held.shift { upper(ch) } else { ch };
+        let chord = held.alt || held.super_key || held.hyper || held.meta;
+        Some(if self.state.caps_lock && !chord {
+            flip_case(shifted)
+        } else {
+            shifted
+        })
+    }
+}
+
+/// The only character of a case mapping; a longer mapping has no single key.
+fn only(mut mapped: impl Iterator<Item = char>) -> Option<char> {
+    let first = mapped.next()?;
+    mapped.next().is_none().then_some(first)
+}
+
+fn upper(ch: char) -> char {
+    only(ch.to_uppercase()).unwrap_or(ch)
+}
+
+/// The other case of a letter whose two cases map to each other.
+fn flip_case(ch: char) -> char {
+    let (up, low) = (only(ch.to_uppercase()), only(ch.to_lowercase()));
+    match (up, low) {
+        (Some(up), _) if up != ch && only(up.to_lowercase()) == Some(ch) => up,
+        (_, Some(low)) if low != ch && only(low.to_uppercase()) == Some(ch) => low,
+        _ => ch,
+    }
 }
 
 impl Key {
@@ -287,3 +333,6 @@ pub enum Input {
     Paste(String),
     Mouse(MouseEvent),
 }
+
+#[cfg(test)]
+mod typed_tests;

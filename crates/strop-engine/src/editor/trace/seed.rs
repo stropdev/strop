@@ -81,7 +81,8 @@ use crate::editor::{Document, Editor, Pane};
 // the frame checks of recordings that open it (#945).
 // Version 42: the current block and position, Git hunk gutter and paired
 // replacement previews change recorded frame cells (#958).
-const SEMANTIC_VERSION: u32 = 42;
+// Version 43: a recorded letter key with Caps Lock on types its other case (#433).
+const SEMANTIC_VERSION: u32 = 43;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

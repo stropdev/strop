@@ -28,7 +28,8 @@ feature is simply absent.
   codes, key release and repeat events, alternate keys and every key as an
   escape code. With it strop tells apart keys that older terminals send as the
   same byte (Tab and Ctrl-I, Enter and Ctrl-M, Esc and Ctrl-[) and receives
-  Ctrl and Shift chords on punctuation correctly. Without it you get the
+  Ctrl and Shift chords on punctuation correctly. Caps Lock is reported
+  as a state beside the letter, and strop types the capital itself. Without it you get the
   traditional terminal encoding, and those pairs are the same key. Everything
   in the Vim grammar still works.
 - **Mouse reports** (SGR, modes 1002 and 1006): clicks, drags and the wheel.

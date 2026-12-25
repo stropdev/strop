@@ -149,7 +149,9 @@ impl Vt {
         };
         let mut text = [0u8; 4];
         let text = match key.code {
-            KeyCode::Char(ch) => ch.encode_utf8(&mut text).as_bytes(),
+            // The scalar above names the key; the text is what it types, which
+            // is all a program without the kitty protocol receives (#433).
+            KeyCode::Char(ch) => key.typed().unwrap_or(ch).encode_utf8(&mut text).as_bytes(),
             _ => &[],
         };
         let mut output = [0u8; 128];
