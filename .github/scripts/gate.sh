@@ -44,6 +44,7 @@ for lane in "$@"; do
             test_env cargo test --locked --workspace -- --skip differential_vs_nvim || status=1
             wait "$differential" || status=1
             [ "$status" -eq 0 ] || exit 1
+            STROP_BIN="${CARGO_TARGET_DIR:-target}/debug/strop" python3 .github/scripts/mock-compare.py gate
             ;;
         loom)
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/loom" RUSTFLAGS="--cfg strop_loom"

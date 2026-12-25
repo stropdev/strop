@@ -6,7 +6,7 @@ The mocks are the pictures the maintainer accepted. They are SVG files of a cell
 
 ## What was tried
 
-A prototype reader and comparison are in [tools/](tools/): `svggrid.py` reads a mock into a grid of cells, `capgrid.py` reads a real frame and compares the two. Both use only the Python standard library.
+The prototype SVG reader and frame comparison moved to [mock-compare.py](../../../.github/scripts/mock-compare.py). It uses the Python 3.11+ standard library. See [the capture fixtures](../../../crates/strop/tests/mocks/README.md) for commands and current coverage.
 
 - **Reading.** All 72 SVG files in the two folders read back with no problem reported: every text run sits on whole cells, its `textLength` equals its cell count, no cell is written twice, and every drawn part-block (`▐ ▌ ▎ █ │`) is recognised. Sizes came back as 100×30, 80×24 (`open-7`, `jumps-4`) and the modeline strips (100×17, 100×9, 80×3, 48×3). Each cell has a character, foreground, background, bold, italic and underline.
 - **A real frame.** `strop headless SCRIPT --log=FILE --log-content` writes every painted frame to the log as a `check` record with `cells`: per row, a list of runs `[count, symbol, fg, bg, underline, mods, skip]` in the bridge's codes (`1 << 24 | rgb` for a colour, `mods & 1` for bold, `mods & 4` for italic). This was run with the prebuilt 0.83.0 binary. No terminal or tmux is needed, and colours are exact.
@@ -37,7 +37,7 @@ One small developer tool, built as the first pull request of the visible work. I
 
 1. A blank cell has no foreground: compare only its background.
 2. `█` is a blank cell whose background is its foreground.
-3. The cursor. A mock draws the caret as a glyph (`▏`) or as a filled cell. A capture has the cursor as a position (`cursor` in the record). The cell at the capture's cursor is left out of the cell comparison; instead the tool checks that the mock has a caret or a filled cell there.
+3. The cursor. A mock draws the caret as a glyph (`▏`) or as a filled cell. A capture has the cursor as a position (`cursor` in the record). The cell at the capture's cursor is left out of the cell comparison; instead the tool checks that the mock has a caret or a filled cell there. For unmarked code frames the maintainer chose an exact zero-based `cursor = [column, row]` derived from the printed position and gutter. Check the position **and** the underlying cell; do not mask it.
 4. Wide characters: the continuation cell is skipped on both sides.
 
 **Comparing**, in three steps. Each step is reported separately.

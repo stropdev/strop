@@ -31,7 +31,7 @@ It is written for a builder who has none of the conversation that led here. It d
 | D | [below](#d-order-of-pull-requests) | The order of pull requests and what can run in parallel |
 | E | [mocks.md](2026-12-25-next-release-design/mocks.md) | How a built frame is compared with its mock |
 | F | [below](#f-decisions-for-the-maintainer-and-risks) | The maintainer's decisions, what is settled, and the risks |
-| — | [tools/](2026-12-25-next-release-design/tools/) | The prototype SVG reader and comparison |
+| — | [mock-compare.py](../../.github/scripts/mock-compare.py) | The SVG reader and comparison |
 
 **Unverified** marks a claim that was read or inferred but not run or proved. They are collected [at the end](#what-was-not-verified).
 
@@ -222,7 +222,7 @@ A builder can start these today without asking anything.
 Details: [mocks.md](2026-12-25-next-release-design/mocks.md).
 
 - **It works.** A prototype reads all 72 mock SVGs back into cell grids with no reading problem. A real frame comes from `strop headless --log --log-content`, with exact colours and no terminal. A mock of today's welcome screen and a real capture differ in 15 text cells (a missing branch name) and in **no** colour or weight.
-- **Every new frame is in a table** with its issue, fixture, size and keys: 46 frames to match, and two that are not built (`completion-4`, `open-alt`).
+- **Every new frame is in a table** with its issue, fixture, size and keys: 45 frames to match, and two that are not built (`completion-4`, `open-alt`).
 - **Two kinds of frame.** Frames drawn from the small `tally` project are compared cell for cell. Frames drawn with the strop repository as sample content are compared by layout: chrome rows exactly, and for content rows where each column starts, and each cell's role and weight.
 - **Colour is compared by role**, so the same check runs on the light and green themes, where it also measures 4.5:1 on the real frame.
 - **Fourteen differences** between a mock and the accepted text are listed, each with which side wins.

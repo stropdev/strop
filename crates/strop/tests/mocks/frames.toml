@@ -1,0 +1,597 @@
+[code]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/code.svg"
+issue = 1035
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/report.rs"
+script = "code.strop"
+cursor = [14, 11]
+
+[search]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/search.svg"
+issue = 1036
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/ledger.rs"
+script = "search.strop"
+cursor = [19, 17]
+
+[palette-343]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/palette-343.svg"
+issue = 1035
+fixture = "tally"
+size = [100, 30]
+theme = "copper-light"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [2]
+matched = false
+file = "src/report.rs"
+script = "code.strop"
+cursor = [14, 11]
+
+[palette-268]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/palette-268.svg"
+issue = 1035
+fixture = "tally"
+size = [100, 30]
+theme = "alder"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/report.rs"
+script = "code.strop"
+cursor = [14, 11]
+
+[function-names-343]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/function-names-343.svg"
+issue = 1037
+fixture = "tally"
+size = [100, 30]
+theme = "copper-light"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/report.rs"
+script = "code.strop"
+cursor = [14, 11]
+
+[modeline-new-100]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/modeline-new-100.svg"
+issue = 1038
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/ledger.rs"
+strips = ["modeline-normal.strop", "modeline-search.strop", "modeline-pending.strop", "modeline-insert.strop", "modeline-visual.strop", "modeline-status.strop", "modeline-record.strop", "modeline-terminal.strop", "modeline-files.strop"]
+
+[modeline-new-80]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/modeline-new-80.svg"
+issue = 1038
+fixture = "tally"
+size = [80, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/ledger.rs"
+strips = ["modeline-normal.strop", "modeline-pending.strop"]
+
+[modeline-new-48]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/modeline-new-48.svg"
+issue = 1038
+fixture = "tally"
+size = [48, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+file = "src/ledger.rs"
+strips = ["modeline-normal.strop", "modeline-pending.strop"]
+
+[find-1]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/find-1.svg"
+issue = 1039
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [3, 4]
+matched = false
+# `Space f`
+
+[find-2]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/find-2.svg"
+issue = 1039
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [3, 4]
+matched = false
+# `Space f`, `status`
+
+[find-3]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/find-3.svg"
+issue = 1039
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [3, 4]
+matched = false
+# `Space f`, `status`, `Ctrl-N`
+
+[find-4]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/find-4.svg"
+issue = 1039
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 29]
+mask = []
+differences = [13]
+matched = false
+# as `find-3`, `Alt-V`
+
+[replace-1]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-1.svg"
+issue = 1041
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [3, 4]
+matched = false
+# `Space R`, `total_cents`, Tab
+
+[replace-2]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-2.svg"
+issue = 1041
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [3, 4]
+matched = false
+# as above, `sum_cents`, move to the third hit, `Ctrl-X`
+
+[replace-3]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-3.svg"
+issue = 1041
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [5]
+matched = false
+# as `replace-1`, `sum_cents`, Enter
+
+[replace-4]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/replace-4.svg"
+issue = 1041
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [5]
+matched = false
+# as `replace-3`, Enter
+
+[completion-1]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-1.svg"
+issue = 1042
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [4]
+matched = false
+# `19G`, `o`, `self.entries.`
+
+[completion-2]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-2.svg"
+issue = 1042
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [4]
+matched = false
+# as above, `pu`
+
+[completion-3]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/completion-3.svg"
+issue = 1042
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [4, 9]
+matched = false
+# as above, Tab
+
+[hover-new]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/hover-new.svg"
+issue = 1043
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [6]
+matched = false
+# `18G`, cursor on `push`, `K`
+
+[keys-space-new]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/keys-space-new.svg"
+issue = 1044
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `Space`
+
+[keys-g-new]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/keys-g-new.svg"
+issue = 1044
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `g`
+
+[welcome-new]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/welcome-new.svg"
+issue = 451
+fixture = "none"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [12]
+matched = false
+# start with no file
+
+[quit-new]
+mock = "docs/rfcs/2026-12-24-flow-by-flow/quit-new.svg"
+issue = 1045
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `x`, `:q` Enter
+
+[open-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-1.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [8]
+matched = false
+# open seven buffers, `Space b`
+
+[open-2]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-2.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [7, 8]
+matched = false
+# `Space f`
+
+[open-3]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-3.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = [7, 8]
+matched = false
+# `Space f`, `sh`
+
+[open-4]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-4.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 28, 29]
+mask = []
+differences = [8]
+matched = false
+# `Space b`, move to `README.md`, `Ctrl-X`
+
+[open-5]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-5.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 28, 29]
+mask = []
+differences = [8]
+matched = false
+# `Space b`, move to `search.md`, `Ctrl-X`
+
+[open-6]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-6.svg"
+issue = 1054
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 3, 29]
+mask = []
+differences = []
+matched = false
+# `Space b`, `edito`
+
+[open-7]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-7.svg"
+issue = 1054
+fixture = "strop"
+size = [80, 24]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 23]
+mask = []
+differences = []
+matched = false
+# `resize 80 24`, `Space b`
+
+[jumps-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-1.svg"
+issue = 1055
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = []
+matched = false
+# make eleven jumps, `Space j`
+
+[jumps-2]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-2.svg"
+issue = 1055
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 29]
+mask = []
+differences = []
+matched = false
+# as above, `Ctrl-N` several times
+
+[jumps-3]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-3.svg"
+issue = 1055
+fixture = "strop"
+size = [100, 30]
+theme = "copper"
+kind = "layout"
+exact_rows = [28, 29]
+mask = []
+differences = [1]
+matched = false
+# `Ctrl-O` twice
+
+[jumps-4]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/jumps-4.svg"
+issue = 1055
+fixture = "strop"
+size = [80, 24]
+theme = "copper"
+kind = "layout"
+exact_rows = [0, 1, 2, 23]
+mask = []
+differences = []
+matched = false
+# `resize 80 24`, part way back, `Space j`
+
+[conflict-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/conflict-1.svg"
+issue = 1053
+fixture = "tally-merge"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `Space g g`, on the `U` row, `s`
+
+[conflict-2]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/conflict-2.svg"
+issue = 1056
+fixture = "tally-merge"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# open `src/ledger.rs`, `31G`, `Space a`
+
+[hunk-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/hunk-1.svg"
+issue = 1057
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [6, 10]
+matched = false
+# `18G`, `Space g p`
+
+[undo-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/undo-1.svg"
+issue = 1049
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# four changes with one side branch, `Space u`, `j`
+
+[remote-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/remote-1.svg"
+issue = 1060
+fixture = "none"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `Space o`, `build.example`
+
+[split-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/split-1.svg"
+issue = 1061
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [1]
+matched = false
+# three files in two splits
+
+[terminal-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/terminal-1.svg"
+issue = 1062
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `Space t`, a command
+
+[disk-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/disk-1.svg"
+issue = 1063
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = [1]
+matched = false
+# edit, change the file on disk, `settle`
+
+[folder-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/folder-1.svg"
+issue = 1064
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# open `src/`, `o` `money.rs`, rename one
+
+[substitute-1]
+mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/substitute-1.svg"
+issue = 1065
+fixture = "tally"
+size = [100, 30]
+theme = "copper"
+kind = "exact"
+exact_rows = []
+mask = []
+differences = []
+matched = false
+# `:%s/entries/rows/gc` Enter, `y`, `y`
