@@ -7,7 +7,7 @@ authors: [tknawara]
 created: 2026-12-25
 updated: 2026-12-25
 issue: https://github.com/stropdev/strop/issues/1051
-milestone: 'After the look (0.84.0): one list, merge conflicts and the remaining flows'
+milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -40,8 +40,8 @@ The rules of round one hold: neutral everywhere, copper only for where you are, 
 | Folder view | Folder, keys and waiting changes on screen | [#1064](https://github.com/stropdev/strop/issues/1064) |
 | `:s` with confirm | Five named keys and a count | [#1065](https://github.com/stropdev/strop/issues/1065) |
 | `]q` | Works after references and diagnostics | [#1066](https://github.com/stropdev/strop/issues/1066) |
-| Undo times | Stored with each change, later | [#1067](https://github.com/stropdev/strop/issues/1067) |
-| Undo tree | Distance, what changed and the line; no times yet | [#1049](https://github.com/stropdev/strop/issues/1049) |
+| Undo times | Stored with each change, and shown beside the distance | [#1067](https://github.com/stropdev/strop/issues/1067) |
+| Undo tree | Distance, what changed and the line | [#1049](https://github.com/stropdev/strop/issues/1049) |
 
 Two smaller bugs: [#1058](https://github.com/stropdev/strop/issues/1058) and [#1059](https://github.com/stropdev/strop/issues/1059).
 
@@ -214,10 +214,10 @@ Nothing here changes the kernel or its theorems. Each issue names its own checks
 - **Commands:** `:jumps` is new.
 - **Changed answers:** `s` and `cc` in Git status refuse where they used to go ahead.
 
-The two serious bugs ([#1052](https://github.com/stropdev/strop/issues/1052), [#1053](https://github.com/stropdev/strop/issues/1053)) ship with 0.83.0. The rest follows in 0.84.0, after round one has settled the lists and the modeline.
+All of it ships in 0.83.0 with round one. The two serious bugs come first; the rest follows once round one has settled the lists and the modeline.
 
 Not looked at: a real language server or SSH host, the Windows window, light themes, the mouse, switching branches, and a file deleted while open.
 
 ## Decision log and as-built notes
 
-- 2026-12-25: the maintainer accepted every mock and recommendation, and asked for a separate issue to store times in the undo history.
+- 2026-12-25: the maintainer accepted every mock and recommendation, and asked for a separate issue to store times in the undo history. The same day they put all of it in the next release, at top priority.
