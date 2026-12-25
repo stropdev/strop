@@ -40,7 +40,7 @@ pub(super) enum Event {
     },
     Control {
         command: Control,
-        reply: mpsc::Sender<String>,
+        reply: super::accept::Reply,
     },
 }
 

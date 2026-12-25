@@ -178,8 +178,14 @@ impl Loop {
                 Event::Negotiated(next) => self.take_over(next),
                 Event::Left { conn, how } => self.left(conn, how),
                 Event::Control { command, reply } => {
-                    // The asker may have gone: its answer has nowhere to go.
-                    drop(reply.send(self.control(command)?));
+                    let text = self.control(command)?;
+                    // A missing or stalled writer must not veto shutdown.
+                    if reply.send(text, self.host.quit).is_err() {
+                        debug_assert!(self.host.quit, "only shutdown waits for the writer");
+                    }
+                    if self.host.quit {
+                        break;
+                    }
                 }
             }
         }
