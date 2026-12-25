@@ -198,7 +198,7 @@ The design, slices, proofs and risks are in [architecture.md](architecture.md). 
 
 ### #501 Split `Editor`
 
-[Design](architecture.md#501-split-editor). Group 3 slice a early; everything else after the visible work of its family. The cut line is decision F1.
+[Design](architecture.md#501-split-editor). Group 3 slice a early; everything else after 0.83.0 (F1).
 
 ### #532 Service crates
 
