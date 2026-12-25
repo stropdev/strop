@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">mock-find-3</title>
+<desc id="d">mock-find-3</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">files</text>
+<text x="734.40" y="25.30" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">113 of 2,178</text>
+<rect x="12.00" y="29.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">❯</text>
+<text x="37.20" y="42.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">status</text>
+<text x="87.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▏</text>
+<rect x="12.00" y="47.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="60.30" textLength="840.00" lengthAdjust="spacingAndGlyphs" fill="#38352f">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<rect x="12.00" y="64.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="77.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="77.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="77.80" textLength="176.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-git/src/</text>
+<rect x="12.00" y="82.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="95.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="95.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="95.30" textLength="201.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-git-io/src/</text>
+<rect x="12.00" y="99.50" width="840.00" height="17.5" fill="#35322f"/>
+<text x="28.80" y="112.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="112.80" textLength="226.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">crates/strop-view/src/diff/</text>
+<rect x="12.00" y="117.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="130.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="130.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="130.30" textLength="235.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-paint/src/rows/</text>
+<rect x="12.00" y="134.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="147.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="147.80" textLength="294.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-engine/src/editor/lsp/</text>
+<rect x="12.00" y="152.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="165.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="165.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="165.30" textLength="310.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop/src/bin/strop-dev/bench/</text>
+<rect x="12.00" y="169.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="182.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="182.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="182.80" textLength="319.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-engine/src/editor/picker/</text>
+<rect x="12.00" y="187.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="200.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="200.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="200.30" textLength="352.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-engine/src/editor/paint_view/</text>
+<rect x="12.00" y="204.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="217.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="217.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.rs</text>
+<text x="280.80" y="217.80" textLength="386.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-engine/src/editor/git_work/tests/</text>
+<rect x="12.00" y="222.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="235.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="79.20" y="235.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">line.rs</text>
+<text x="280.80" y="235.30" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-view/src/</text>
+<text x="801.60" y="235.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">open</text>
+<rect x="12.00" y="239.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="252.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">git-</text>
+<text x="62.40" y="252.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">status</text>
+<text x="112.80" y="252.80" textLength="151.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-hone-80x24.golden</text>
+<text x="280.80" y="252.80" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-view/src/golden/</text>
+<rect x="12.00" y="257.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#38352f">─</text>
+<text x="28.80" y="270.30" textLength="226.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">crates/strop-view/src/diff/</text>
+<text x="255.60" y="270.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">status.rs</text>
+<text x="339.60" y="270.30" textLength="512.40" lengthAdjust="spacingAndGlyphs" fill="#38352f">─────────────────────────────────────────────────────────────</text>
+<rect x="12.00" y="274.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="45.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">9</text>
+<text x="70.80" y="287.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="287.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">ratatui</text>
+<text x="163.20" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="180.00" y="287.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">style</text>
+<text x="222.00" y="287.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::{</text>
+<text x="247.20" y="287.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Modifier</text>
+<text x="314.40" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="331.20" y="287.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Style</text>
+<text x="373.20" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="12.00" y="292.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">10</text>
+<text x="70.80" y="305.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="305.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">ratatui</text>
+<text x="163.20" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="180.00" y="305.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">text</text>
+<text x="213.60" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="230.40" y="305.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Span</text>
+<text x="264.00" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">;</text>
+<rect x="12.00" y="309.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">11</text>
+<rect x="12.00" y="327.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">12</text>
+<text x="70.80" y="340.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="340.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">crate</text>
+<text x="146.40" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="163.20" y="340.30" textLength="42.00" lengthAdjust="spacingAndGlyphs">block</text>
+<text x="205.20" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="222.00" y="340.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">gutter</text>
+<text x="272.40" y="340.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::{</text>
+<text x="297.60" y="340.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="331.20" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="348.00" y="340.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Sign</text>
+<text x="381.60" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="12.00" y="344.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">13</text>
+<text x="70.80" y="357.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="357.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">crate</text>
+<text x="146.40" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="163.20" y="357.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">block</text>
+<text x="205.20" y="357.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::{</text>
+<text x="230.40" y="357.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="264.00" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="280.80" y="357.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">diff_line</text>
+<text x="356.40" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="373.20" y="357.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">heading</text>
+<text x="432.00" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="448.80" y="357.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Painted</text>
+<text x="507.60" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="12.00" y="362.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">14</text>
+<text x="70.80" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="375.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">strop_git</text>
+<text x="180.00" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::{</text>
+<text x="205.20" y="375.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Change</text>
+<text x="255.60" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="272.40" y="375.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5decc">DiffLine</text>
+<text x="339.60" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="12.00" y="379.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">15</text>
+<text x="70.80" y="392.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="392.80" textLength="92.40" lengthAdjust="spacingAndGlyphs">strop_paint</text>
+<text x="196.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="213.60" y="392.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">rows</text>
+<text x="247.20" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="264.00" y="392.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">status</text>
+<text x="314.40" y="392.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::{</text>
+<text x="339.60" y="392.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">StatusRail</text>
+<text x="423.60" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="440.40" y="392.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">StatusRow</text>
+<text x="516.00" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="532.80" y="392.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">StatusView</text>
+<text x="616.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="12.00" y="397.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">16</text>
+<rect x="12.00" y="414.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">17</text>
+<text x="70.80" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">use</text>
+<text x="104.40" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">super</text>
+<text x="146.40" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="163.20" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">super</text>
+<text x="205.20" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="222.00" y="427.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">style</text>
+<text x="264.00" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="280.80" y="427.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Tokens</text>
+<text x="331.20" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">;</text>
+<rect x="12.00" y="432.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">18</text>
+<rect x="12.00" y="449.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="462.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">19</text>
+<text x="70.80" y="462.80" textLength="621.60" lengthAdjust="spacingAndGlyphs" fill="#968f85" font-style="italic">/// The section the cursor is in, by the nearest section heading above it.</text>
+<rect x="12.00" y="467.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">20</text>
+<text x="70.80" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">fn</text>
+<text x="96.00" y="480.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">section_of</text>
+<text x="180.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="188.40" y="480.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">view</text>
+<text x="222.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="238.80" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&amp;</text>
+<text x="247.20" y="480.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">StatusView</text>
+<text x="331.20" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<text x="348.00" y="480.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">line</text>
+<text x="381.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:</text>
+<text x="398.40" y="480.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">usize</text>
+<text x="440.40" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)</text>
+<text x="457.20" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">-&gt;</text>
+<text x="482.40" y="480.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Option</text>
+<text x="532.80" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&lt;</text>
+<text x="541.20" y="480.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">strop_git</text>
+<text x="616.80" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="633.60" y="480.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Section</text>
+<text x="692.40" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">&gt;</text>
+<text x="709.20" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<rect x="12.00" y="484.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">21</text>
+<text x="104.40" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">view</text>
+<text x="138.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="146.40" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">rows</text>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="37.20" y="515.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">22</text>
+<text x="138.00" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="146.40" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">get</text>
+<text x="171.60" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(..=</text>
+<text x="205.20" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">line</text>
+<text x="238.80" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="247.20" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">min</text>
+<text x="272.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="280.80" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">view</text>
+<text x="314.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="322.80" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs">rows</text>
+<text x="356.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="364.80" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs">len</text>
+<text x="390.00" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">().</text>
+<text x="415.20" y="515.30" textLength="117.60" lengthAdjust="spacingAndGlyphs">saturating_sub</text>
+<text x="532.80" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="541.20" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b9cf9b">1</text>
+<text x="549.60" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">)))?</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#b5decc"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">FILES</text>
+<text x="112.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">open</text>
+<text x="222.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">alt-v</text>
+<text x="272.40" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">split right</text>
+<text x="390.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">alt-s</text>
+<text x="440.40" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">split below</text>
+<text x="558.00" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">^space</text>
+<text x="616.80" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">filters</text>
+<text x="700.80" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="734.40" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">close</text>
+<rect x="12.00" y="99.50" width="4.20" height="17.5" fill="#e8985f"/></g></svg>

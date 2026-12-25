@@ -83,6 +83,7 @@ Old citations such as `plan 0104 §4` or `plans/0104` in code, fixtures and past
 | — | [Make every command act on every selection, and add the selection commands worth borrowing from Helix](2026-11-29-many-selections.md) | accepted | partial | — | [#340](https://github.com/stropdev/strop/issues/340) |
 | — | [Mouse: place the cursor, select, scroll the pane under the pointer](2026-11-29-mouse.md) | accepted | in-progress | click, drag, wheel, `Ctrl-E`/`Ctrl-Y`, arrows after an operator | [#341](https://github.com/stropdev/strop/issues/341) |
 | — | [Rebuild strop as engine, server and presentation on tauten's tiers, gated layer by layer](2026-12-09-foundation-engine-server-presentation.md) | accepted | in-progress | — | [#458](https://github.com/stropdev/strop/issues/458) |
+| — | [Refine strop flow by flow, with copper only for where you are](2026-12-24-flow-by-flow.md) | accepted | not-started | — | [#1034](https://github.com/stropdev/strop/issues/1034) |
 
 ## Historical delivery
 

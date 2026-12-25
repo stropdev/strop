@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">welcome-a263</title>
+<desc id="d">welcome-a263</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="8.40" height="17.5" fill="#262422"/>
+<rect x="20.40" y="12.00" width="33.60" height="17.5" fill="#e8985f"/>
+<rect x="54.00" y="12.00" width="789.60" height="17.5" fill="#262422"/>
+<text x="37.20" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">1</text>
+<text x="12.00" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="171.60" y="134.50" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="171.60" y="147.80" textLength="512.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─────────────────────────────────────────────────────────────</text>
+<rect x="171.60" y="152.00" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="171.60" y="169.50" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="188.40" y="182.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">strop</text>
+<rect x="171.60" y="187.00" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="188.40" y="200.30" textLength="277.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">Vim's keys. Nothing to configure.</text>
+<rect x="171.60" y="204.50" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="171.60" y="222.00" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="188.40" y="222.00" width="58.80" height="17.5" fill="#35322f"/>
+<rect x="247.20" y="222.00" width="117.60" height="17.5" fill="#2a2826"/>
+<rect x="364.80" y="222.00" width="75.60" height="17.5" fill="#35322f"/>
+<rect x="440.40" y="222.00" width="126.00" height="17.5" fill="#2a2826"/>
+<rect x="566.40" y="222.00" width="33.60" height="17.5" fill="#35322f"/>
+<rect x="600.00" y="222.00" width="84.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="196.80" y="235.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">space</text>
+<text x="255.60" y="235.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">everything</text>
+<text x="373.20" y="235.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">space ?</text>
+<text x="448.80" y="235.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">keybindings</text>
+<text x="574.80" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">:w</text>
+<text x="608.40" y="235.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">save</text>
+<rect x="171.60" y="239.50" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="171.60" y="257.00" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="188.40" y="270.30" textLength="428.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">space f finds a file · space / searches the project</text>
+<rect x="171.60" y="274.50" width="512.40" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="171.60" y="287.80" textLength="512.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─────────────────────────────────────────────────────────────</text>
+<text x="12.00" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<text x="12.00" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">~</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="96.00" y="519.50" width="705.60" height="17.5" fill="#2a2826"/>
+<rect x="801.60" y="519.50" width="50.40" height="17.5" fill="#e8985f"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">NORMAL</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="163.20" y="532.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">[scratch]</text>
+<text x="759.60" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">100%</text>
+<text x="810.00" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">1:1</text>
+</g></svg>

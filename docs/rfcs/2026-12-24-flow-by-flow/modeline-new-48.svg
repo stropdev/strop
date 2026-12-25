@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 427.2 76.5" width="427.2" height="76.5" role="img" aria-labelledby="t d">
+<title id="t">mock-modeline-48</title>
+<desc id="d">mock-modeline-48</desc>
+<rect width="427.2" height="76.5" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="403.20" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-weight="bold">NORMAL</text>
+<text x="104.40" y="25.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="196.80" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">…</text>
+<text x="213.60" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">›</text>
+<text x="230.40" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">push</text>
+<text x="364.80" y="25.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:14</text>
+<rect x="12.00" y="47.00" width="84.00" height="17.5" fill="#eeb480"/>
+<rect x="96.00" y="47.00" width="319.20" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="60.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">PENDING</text>
+<text x="104.40" y="60.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="322.80" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">2d</text>
+<text x="364.80" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">18:14</text>
+</g></svg>
