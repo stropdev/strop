@@ -352,6 +352,22 @@ fn close_is_refused_while_modified_and_qa_ends_the_session() {
     assert!(!env.sockets().join("qa.sock").exists());
 }
 
+#[test]
+fn stop_does_not_need_the_client_to_read() {
+    use std::io::Write;
+    let env = Env::new();
+    let serve = Serve::start(&env, "unread", &[]);
+    let mut client = UnixStream::connect(env.sockets().join("unread.ctl")).unwrap();
+    let (exit, status) = mpsc::channel();
+    let waiter = thread::spawn(move || exit.send(serve.wait()));
+    writeln!(client, "stop --force").unwrap();
+    assert!(status
+        .recv_timeout(Duration::from_millis(250))
+        .unwrap()
+        .success());
+    waiter.join().unwrap().unwrap();
+}
+
 /// `session stop` is `:qa`: refused with an unsaved buffer, and `--force` quits anyway.
 #[test]
 fn stop_refuses_with_unsaved_buffers_and_force_works() {

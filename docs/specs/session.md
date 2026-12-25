@@ -107,6 +107,8 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 
 While detached, the loop keeps running turns, so completions, language servers and terminals carry on; `frame` is not called. A client that attaches gets a full frame at its size, and the editor sees a `Resize` and a `Focus(true)`. One client at a time: a new one replaces the old, which is told `Bye(Detached)` (the protocol is [bridge.md](bridge.md), *Detach and reattach*). The session server is `strop_server::serve_session` (`ui_stdio/session_server`): it holds a `RequestSender` itself, so `turn` never reports `InputClosed`, and a client's end is an event of its connection, not of the session. `Session::idle_detached` is the idle step without a frame deadline. The engine's `Request::Close` is `:qa` as a request (refused with a message while a buffer is modified); `Request::Quit` is the unconditional one.
 
+**Control socket (D-049, D-052).** When `stop` or `stop --force` ends the session, the server waits for the reply to be written and flushed before exit, up to 250 ms. A failed write also releases the wait.
+
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 
 **Dependencies.** A presentation crate depends on `strop-server` and `strop-bridge` and on no other workspace crate. `strop-gui` depends on `strop-bridge` only.

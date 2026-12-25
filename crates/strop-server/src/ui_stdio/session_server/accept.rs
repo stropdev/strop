@@ -236,10 +236,78 @@ fn control_request(mut stream: UnixStream, notify: &Notifier) -> io::Result<()> 
         }
     };
     let (reply, answer) = mpsc::channel();
+    let (done, written) = mpsc::channel();
+    let reply = Reply { reply, written };
     let sent = notify.send(Event::Control { command, reply });
     let text = match sent.then(|| answer.recv()) {
         Some(Ok(text)) => text,
         _ => "error: the session is ending".to_owned(),
     };
-    writeln!(stream, "{text}")
+    write_reply(&mut stream, &text, done)
+}
+
+fn write_reply(out: &mut impl Write, text: &str, done: mpsc::Sender<()>) -> io::Result<()> {
+    let result = writeln!(out, "{text}").and_then(|()| out.flush());
+    // Only a successful stop still has a listener, and even that wait is bounded.
+    let _ = done.send(());
+    result
+}
+
+pub(super) struct Reply {
+    reply: mpsc::Sender<String>,
+    written: mpsc::Receiver<()>,
+}
+
+impl Reply {
+    /// A detached writer can disappear at process exit. Never wait during an ordinary turn.
+    pub(super) fn send(self, text: String, quitting: bool) -> Result<(), mpsc::RecvTimeoutError> {
+        if self.reply.send(text).is_ok() && quitting {
+            self.written.recv_timeout(Duration::from_millis(250))?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mpsc, write_reply, Reply};
+    use std::io::{self, Write};
+
+    #[test]
+    fn writer_signals_after_flush_even_on_failure() {
+        struct Writer {
+            written: mpsc::Receiver<()>,
+            line: Vec<u8>,
+        }
+        impl Write for Writer {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.line.write(bytes)
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                assert_eq!(self.line, b"ok\n");
+                assert_eq!(self.written.try_recv(), Err(mpsc::TryRecvError::Empty));
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+        }
+        let (done, written) = mpsc::channel();
+        let mut writer = Writer {
+            written,
+            line: Vec::new(),
+        };
+        let error = write_reply(&mut writer, "ok", done).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        assert_eq!(writer.written.try_recv(), Ok(()));
+    }
+
+    #[test]
+    fn delayed_stop_writer_holds_exit_only_until_the_deadline() {
+        // Keep the writer on this thread so it cannot run until send returns.
+        let (reply, answer) = mpsc::channel();
+        let (done, written) = mpsc::channel();
+        let result = Reply { reply, written }.send("ok".into(), true);
+        assert_eq!(result, Err(mpsc::RecvTimeoutError::Timeout));
+        let mut line = Vec::new();
+        write_reply(&mut line, &answer.recv().unwrap(), done).unwrap();
+        assert_eq!(line, b"ok\n");
+    }
 }
