@@ -1,7 +1,7 @@
 ---
 rfc: 2026-12-25-next-release-design
 title: 'Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching'
-status: draft
+status: accepted
 implementation: not-started
 authors: [tknawara]
 created: 2026-12-25
@@ -10,12 +10,12 @@ issue: https://github.com/stropdev/strop/issues/1034
 milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
 superseded_by: []
-blocked_on: ['three questions for the maintainer in section F (F1, F2, F5); none stops the first five pull requests']
+blocked_on: []
 ---
 
 # RFC: Design for the next release
 
-**Status: draft.** The maintainer asked for this document and has not reviewed it. The flows and mocks it builds are accepted. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
+**Status: accepted.** The maintainer answered the open questions on 2026-12-25 and handed the work to a builder. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
 
 ## What this is
 
@@ -30,7 +30,7 @@ It is written for a builder who has none of the conversation that led here. It d
 | C | [cards-round-one.md](2026-12-25-next-release-design/cards-round-one.md), [cards-round-two.md](2026-12-25-next-release-design/cards-round-two.md) | One card per issue: what to build, where, edge cases, tests, docs, tape |
 | D | [below](#d-order-of-pull-requests) | The order of pull requests and what can run in parallel |
 | E | [mocks.md](2026-12-25-next-release-design/mocks.md) | How a built frame is compared with its mock |
-| F | [below](#f-decisions-for-the-maintainer-and-risks) | Decisions the maintainer must make, and the risks |
+| F | [below](#f-decisions-for-the-maintainer-and-risks) | The maintainer's decisions, what is settled, and the risks |
 | — | [tools/](2026-12-25-next-release-design/tools/) | The prototype SVG reader and comparison |
 
 **Unverified** marks a claim that was read or inferred but not run or proved. They are collected [at the end](#what-was-not-verified).
@@ -72,12 +72,12 @@ Details: [architecture.md](2026-12-25-next-release-design/architecture.md).
 |---|---|---|---|
 | #1030 | one | yes, right after #433 | low |
 | #1032 | bridge types; window uses them | yes | low |
-| #1033 | host-output loop; `strop-editor` under `presentation` | slice 1 yes; slice 2 after #500 pull request 1 | low; medium |
-| #532 | Git (written, #1024); LSP; picker; files | Git first; the others after their family's visible work | Git low; the others endanger the release if run beside visible work |
+| #1033 | host-output loop; `strop-editor` under `presentation` | yes; slice 2 after #500 pull request 1 | low; medium |
+| #532 | Git (written, #1024); LSP; picker; files | Git yes, first; the others after 0.83.0 | Git low; the others endanger the release if run beside visible work |
 | #499 | resolution queue; watcher start | yes, second lane | medium, contained |
-| #500 | six pull requests | 1 and 2 yes; 3 to 6 after the visible work | 3 and 6 endanger the release |
-| #501 | group 3 slice a; the rest of group 3; groups 4 to 15; group 1 | yes, all of it: slice a early, the rest after each family's visible work | the rest is what can delay the release (F1) |
-| #481 | three small crates; the engine | small crates yes; the engine last | engine: conflicts with everything |
+| #500 | six pull requests | 1 and 2 yes; 3 to 6 after 0.83.0 | 3 and 6 endanger the release |
+| #501 | group 3 slice a; the rest of group 3; groups 4 to 15; group 1 | slice a yes, early; the rest after 0.83.0, before the GPUI window (F1) | the rest is large; it no longer holds the release |
+| #481 | three small crates; the engine | small crates yes; the engine after 0.83.0, last | engine: conflicts with everything |
 | #1029 | — | no: blocked on tauten | attach points are listed |
 
 Three rules keep this from blocking the look: visible work waits only for small architecture pieces; a module-moving pull request never runs beside a visible one in the same family; architecture pull requests change no behaviour and redraw nothing.
@@ -205,7 +205,7 @@ Items 13 to 24 depend only on the first five (and the lane 2 items named in the 
 10. After the visible work of each family has merged: #532 LSP, picker, files; #501 group 3 slices b to d and groups 4 to 14; #500 pull requests 3 to 5.
 11. Last: #501 group 15, #500 pull request 6, #501 group 1, #481 for the engine.
 
-Steps 10 and 11 are the ones section B marks as endangering the release. They are in the release, because the maintainer put them there. F1 asks whether that stays so.
+**0.83.0 does not wait for steps 10 and 11** (F1). They may start before the tag, one family at a time, once that family's visible work has merged. Otherwise they are the first work after it, and they finish before the GPUI window (GUI 3) starts.
 
 ### The first five pull requests
 
@@ -230,15 +230,13 @@ Details: [mocks.md](2026-12-25-next-release-design/mocks.md).
 
 ## F. Decisions for the maintainer and risks
 
-### Open: the maintainer decides
+### Answered by the maintainer, 2026-12-25
 
-Work starts without these answers. The second column says what the builder does until there is one.
-
-| | Question | Until then | Recommendation |
-|---|---|---|---|
-| F1 | Must 0.83.0 wait for **all** of #501, #500 and #532? The maintainer put them in the release. Groups 4 to 15 of #501 alone are fifteen pull requests over about 34 thousand lines. | They are in the release. Follow the order in section D. | Allow the tag when the visible work and the small architecture issues are done (#1030, #1032, #1033, #532 Git, #499, #500 pull requests 1 and 2, #501 group 3 slice a, #481 for three crates), and finish the rest before the GPUI window starts. The order is the same either way. |
-| F2 | The name of the green theme. The working name is Alder. | `alder` | Keep it. Decide before #1035 merges, because the name goes into configs, docs and goldens. |
-| F5 | The hunk card: push the lines below it down, as `hunk-1` draws, or cover them, as the hover does. | Do not start the placement of #1057; it is twelfth in its lane. | Cover them. Pushing needs rows that are not in the file, in scrolling and in the mouse. |
+| | Question | Answer |
+|---|---|---|
+| F1 | Must 0.83.0 wait for all of #501, #500 and #532? | No. The tag waits for the visible work and the small architecture pieces: #1030, #1032, #1033, #499, the Git part of #532 (pull request #1024), #500 pull requests 1 and 2, #501 group 3 slice a, and #481 for `strop-core-io`, `strop-picker-io` and the `strop` binary crate. The rest is finished after 0.83.0 and before the GPUI window starts, in the same order (milestone "Foundation 4: one path"). |
+| F2 | The name of the green theme | Alder; `alder` in configs. |
+| F5 | The hunk card: push the lines below it down, as `hunk-1` draws, or cover them? | Cover them, as the hover does. `hunk-1` stays the mock for everything else about the card. |
 
 ### Settled
 
@@ -266,7 +264,7 @@ Either the accepted text or the code answers these. The builder follows them; th
 | The theme pull request moves about 397 goldens | a wrong cell can hide in a mass re-record | two commits (rename and re-record only, then nothing else); the role comparison across themes; sampling each surface by eye |
 | About thirty tape bumps | every parallel pair conflicts on 21 tape files | re-record after rebase, never merge a tape by hand; merge one at a time |
 | A serial queue of 24 redraws | throughput: one slow review holds the rest | only the first four are strictly serial to build; the rest are built two at a time |
-| #501, #500, #532 are large | they touch every module the look touches | the "never beside, in one family" rule; decision F1 |
+| #501, #500, #532 are large | they touch every module the look touches | the "never beside, in one family" rule; the release does not wait for them (F1) |
 | Pull request #1028 is red | everything that bumps the tape stands on it | its only failure is the #1050 race; both are the first tasks |
 | #1058 blocks the hunk card (#1057) | the card would open empty on the first press after a save | the cause is found (see the card); start it early in lane 2 |
 | #1042 was reviewed with a stand-in server | a design around wrong behaviour | the card's first step is a check with rust-analyzer |

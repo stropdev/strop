@@ -218,7 +218,7 @@ pub fn under_line(line_row: u16, column: u16, wanted: Size, pane: Rect) -> Rect;
 
 **Placement.** `under_line` puts the card on the rows below `line_row`, from `column` to the pane's right edge, at most `pane.height / 2` rows. If fewer than 4 rows are free below, it goes above the line. It never covers the line it explains. No border; a ground one step above the page (`surface`); a rule between `head` and `body`.
 
-**Overlay, not inserted rows.** The card covers the rows under the line. It does not push them down. The mock `hunk-1` shows the rows pushed down; see [difference 10](mocks.md#differences-between-mocks-and-accepted-text) and decision F5. Inserting rows needs virtual rows in the view-row map, the mouse hit test and scrolling, which is a larger change than this release needs.
+**Overlay, not inserted rows.** The card covers the rows under the line. It does not push them down. The mock `hunk-1` shows the rows pushed down; see [difference 10](mocks.md#differences-between-mocks-and-accepted-text) and decision F5, where the maintainer chose the overlay. Inserting rows needs virtual rows in the view-row map, the mouse hit test and scrolling, which is a larger change than this release needs.
 
 **Content.** The engine renders hover Markdown to `CardLine`s. Completion documentation is already rendered somewhere on the way to `CompletionView` (`crates/strop-engine/src/editor/completion/presentation.rs:251`, `CompletionDocumentation`); reuse that renderer for hover. How far it renders Markdown today was not read (**unverified**). Code blocks are highlighted with `strop-syntax` by language tag; an unknown tag is plain.
 

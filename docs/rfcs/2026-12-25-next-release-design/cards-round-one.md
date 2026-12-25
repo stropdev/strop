@@ -37,7 +37,7 @@ Tracks round one. Nothing to build. Close it when every round-one card below is 
 ## #1035 Four themes from Wada plates
 
 - **Build:** Copper = plate 263, Copper Light = plate 343, the green theme = plate 268, Carbide unchanged. Remove Hone, Kiln, Slate, Vellum, Paper and Paper Dark. Starting values: [palettes.md](../2026-12-24-flow-by-flow/palettes.md).
-- **Where:** `crates/strop-core/src/theme.rs` (`ThemeId`, `ALL: [ThemeId; 9]` becomes 4, `from_name` at line 260), `crates/strop-core/src/theme/{copper,carbide}.rs`, *new* `theme/alder.rs` (or the name the maintainer picks: decision F2); delete `hone.rs`, `kiln.rs`, `slate.rs`, `vellum.rs`, `paper.rs`. `crates/strop-view/src/style.rs` (`Tokens::readable`). `crates/strop-gui/src/palette.rs` (`THEMES: [(&str, u32, u32); 9]`).
+- **Where:** `crates/strop-core/src/theme.rs` (`ThemeId`, `ALL: [ThemeId; 9]` becomes 4, `from_name` at line 260), `crates/strop-core/src/theme/{copper,carbide}.rs`, *new* `theme/alder.rs` (the name is final: F2); delete `hone.rs`, `kiln.rs`, `slate.rs`, `vellum.rs`, `paper.rs`. `crates/strop-view/src/style.rs` (`Tokens::readable`). `crates/strop-gui/src/palette.rs` (`THEMES: [(&str, u32, u32); 9]`).
 - **Ink rules:** strings, numbers, constants and inline code are leaf green in all three new palettes; amber only for warnings and pending keys. Copper's comments and line numbers are `#968f85`.
 - **Edge cases:**
   - `#968f85` is 3.2:1 on a selection and on a bracket pair, 3.8:1 on the preview plane. Lift the ink on those planes through `Tokens::readable(ink, bg)`, not everywhere.

@@ -33,7 +33,7 @@ Three rules, then the slices.
 2. **Never beside, in one family.** A pull request that moves a feature module (a #501 sub-state, a #532 port, a #500 move) does not run while a visible pull request for the same module family is open. One merges, then the other starts from it. The family of each issue is in its card.
 3. **Architecture pull requests change no behaviour and redraw no golden.** If a golden or a recorded tape changes in one, it is a bug in that pull request, except where the slice below says the tape's version rises.
 
-**All of this is in 0.83.0**, because the maintainer put it there. A slice marked **endangers the release** is one that can delay it. "Slips" and "release train" below describe the recommendation in decision F1. **No slice leaves the release unless the maintainer answers F1 that way.**
+**What 0.83.0 waits for** (F1, answered by the maintainer on 2026-12-25): #1030, #1032, #1033, #499, the Git part of #532 (pull request #1024), #500 pull requests 1 and 2, #501 group 3 slice a, and #481 for `strop-core-io`, `strop-picker-io` and the `strop` binary crate. Every other slice comes after 0.83.0 and is finished before the GPUI window (GUI 3) starts. "The cut" below is the 0.83.0 tag, and "the release train" is that work after it.
 
 ## #1030 Super, Hyper and Meta chords
 
@@ -163,7 +163,7 @@ The groups and their order are in [state.md](../../specs/state.md). The checkpoi
 
 **Proof per slice.** `STATE-6`: engine tests, the Neovim comparison, goldens and tape replay unchanged; the three ratchets in `.github/scripts/engine-ratchets.py` do not rise, and each sub-state pull request lowers `EDITOR_IMPL_BLOCKS`.
 
-**The honest size.** Groups 4 to 15 move about 34 thousand lines in fifteen pull requests. With two or three build agents and a serial queue of redraws, they do not all fit in front of the cut without holding the visible work. **Recommendation (decision F1):** the release ships when the visible work, the small architecture issues (#1030, #1032, #1033 slice 1, #532 Git, #499, #500 pull requests 1 and 2, #501 group 3 slice a, #481 for the three small crates) are done; every remaining slice continues in the same order on the release train, and none is dropped. If the maintainer wants all of #501 inside 0.83.0, the order does not change; only the cut moves.
+**The honest size.** Groups 4 to 15 move about 34 thousand lines in fifteen pull requests. With two or three build agents and a serial queue of redraws, they do not all fit in front of the cut without holding the visible work. **Decision F1:** the release ships when the visible work, the small architecture issues (#1030, #1032, #1033, #532 Git, #499, #500 pull requests 1 and 2, #501 group 3 slice a, #481 for the three small crates) are done; every remaining slice continues in the same order on the release train, and none is dropped.
 
 ## #481 Narrow `pub`
 
