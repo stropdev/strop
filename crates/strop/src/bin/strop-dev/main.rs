@@ -1,6 +1,7 @@
 //! `strop-dev`: development tooling that does not ship in the `strop`
-//! binary. Today that is the speed scenarios: `strop-dev bench [SCENARIO]`.
+//! binary: speed scenarios and the palette used for mock comparisons.
 mod bench;
+mod theme_roles;
 
 use std::process::ExitCode;
 use strop_editor::terminal;
@@ -11,7 +12,7 @@ use strop_engine::{editor, session};
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-const USAGE: &str = "usage: strop-dev bench [SCENARIO|all]";
+const USAGE: &str = "usage: strop-dev bench [SCENARIO|all] | theme-roles NAME";
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1);
@@ -23,6 +24,7 @@ fn main() -> ExitCode {
         (Some("bench"), scenario, None) => {
             bench::run(scenario.as_deref().unwrap_or("all")).map_err(|error| error.to_string())
         }
+        (Some("theme-roles"), Some(name), None) => theme_roles::print(&name),
         _ => Err(USAGE.to_string()),
     };
     match result {
