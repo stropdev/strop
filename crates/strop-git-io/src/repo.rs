@@ -7,6 +7,11 @@ use std::path::{Path, PathBuf};
 use strop_git::{DiffLine, FileDiff, Hunk, HunkKind, LineOrigin};
 use strop_git::{GitContext, GitError, RepoTarget};
 
+/// A libgit2 error as the typed Git error.
+fn native(error: git2::Error) -> GitError {
+    GitError::Native(error.to_string())
+}
+
 pub struct Repo {
     pub(crate) inner: git2::Repository,
     pub(crate) workdir: PathBuf,
@@ -184,7 +189,7 @@ impl Repo {
 
     /// Unstage one hunk, STRUCTURED (0018): the staged hunk's new side
     /// is what's in the index; swap that region for the old side.
-    pub fn unstage_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), String> {
+    pub fn unstage_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), GitError> {
         let old_side: Vec<&DiffLine> = hunk
             .lines
             .iter()
@@ -207,14 +212,14 @@ impl Repo {
     /// One file's diff at `sha` vs its first parent, as structured
     /// hunks. The delta view's data (0010 §1) — libgit2, no shell-out,
     /// no re-parsing our own text.
-    pub fn commit_file_diff(&self, sha: &str, path: &Path) -> Result<FileDiff, String> {
+    pub fn commit_file_diff(&self, sha: &str, path: &Path) -> Result<FileDiff, GitError> {
         let commit = self
             .inner
-            .find_commit(git2::Oid::from_str(sha).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-        let new_tree = commit.tree().map_err(|e| e.to_string())?;
+            .find_commit(git2::Oid::from_str(sha).map_err(native)?)
+            .map_err(native)?;
+        let new_tree = commit.tree().map_err(native)?;
         let old_tree = match commit.parent(0) {
-            Ok(parent) => Some(parent.tree().map_err(|e| e.to_string())?),
+            Ok(parent) => Some(parent.tree().map_err(native)?),
             // root commit: diff against no tree at all
             Err(_) => None,
         };
@@ -226,10 +231,10 @@ impl Repo {
         let diff = self
             .inner
             .diff_tree_to_tree(old_tree.as_ref(), Some(&new_tree), Some(&mut opts))
-            .map_err(|e| e.to_string())?;
+            .map_err(native)?;
         let mut file = None;
         for (d, _delta) in diff.deltas().enumerate() {
-            let Some(patch) = git2::Patch::from_diff(&diff, d).map_err(|e| e.to_string())? else {
+            let Some(patch) = git2::Patch::from_diff(&diff, d).map_err(native)? else {
                 continue; // binary or unrenderable: nothing to show
             };
             file = Some(FileDiff::from_hunks(
@@ -237,7 +242,7 @@ impl Repo {
                 hunks_from_patch(&patch),
             ));
         }
-        file.ok_or_else(|| "no diff for path".to_string())
+        file.ok_or_else(|| GitError::Native("no diff for path".into()))
     }
 
     /// Stage one hunk, STRUCTURED (0018): read the index blob, swap the
@@ -245,7 +250,7 @@ impl Repo {
     /// back into the index. No patch serialization — path quoting,
     /// CRLF, and missing-final-newline can't go wrong because nothing
     /// is serialized. `rel` is repo-relative.
-    pub fn stage_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), String> {
+    pub fn stage_hunk(&self, rel: &Path, hunk: &Hunk) -> Result<(), GitError> {
         let new_side: Vec<&DiffLine> = hunk
             .lines
             .iter()
@@ -263,16 +268,16 @@ impl Repo {
         start: usize,
         count: usize,
         new_lines: &[&DiffLine],
-    ) -> Result<(), String> {
-        let mut index = self.inner.index().map_err(|e| e.to_string())?;
-        index.read(true).map_err(|e| e.to_string())?; // never a stale in-memory index
+    ) -> Result<(), GitError> {
+        let mut index = self.inner.index().map_err(native)?;
+        index.read(true).map_err(native)?; // never a stale in-memory index
         let entry = index.get_path(rel, 0);
         let (old_bytes, mode, path) = match entry {
             Some(e) => {
                 let blob = self
                     .inner
                     .find_blob(e.id)
-                    .map_err(|e| format!("index blob: {e}"))?;
+                    .map_err(|e| GitError::Native(format!("index blob: {e}")))?;
                 (blob.content().to_vec(), e.mode, e.path)
             }
             // A new entry has no index spelling to reuse. On Unix the
@@ -298,7 +303,7 @@ impl Repo {
                 out.push(b'\n');
             }
         }
-        let oid = self.inner.blob(&out).map_err(|e| e.to_string())?;
+        let oid = self.inner.blob(&out).map_err(native)?;
         index
             .add(&git2::IndexEntry {
                 ctime: git2::IndexTime::new(0, 0),
@@ -314,8 +319,8 @@ impl Repo {
                 flags_extended: 0,
                 path,
             })
-            .map_err(|e| e.to_string())?;
-        index.write().map_err(|e| e.to_string())?;
+            .map_err(native)?;
+        index.write().map_err(native)?;
         Ok(())
     }
 }

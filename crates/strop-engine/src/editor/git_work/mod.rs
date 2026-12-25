@@ -11,9 +11,6 @@ pub mod rows {
     pub use strop_paint::rows::status::{StatusRow, StatusView};
 }
 
-#[cfg(test)]
-mod tests;
-
 use std::collections::{HashMap, VecDeque};
 
 use strop_core::frontend_input::Key;
@@ -33,10 +30,26 @@ use super::git_memory::{
 use super::io::OpenIntent;
 use super::{trace, Editor};
 
+/// The Git service the editor reaches repositories through (#532): the refusing
+/// default until the presentation installs the I/O crate's (`set_git_service`).
+pub(crate) struct Service(pub(crate) std::sync::Arc<dyn strop_git::port::Git>);
+
+impl Default for Service {
+    fn default() -> Self {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(service) = super::test_support::git::provided() {
+            return Self(service);
+        }
+        Self(std::sync::Arc::new(strop_git::port::Unavailable))
+    }
+}
+
 /// The working tree as the user means it: git's status without the
 /// editor's own lock and stage files, which sit beside open files and
 /// are never part of anyone's change.
-fn working_tree(repo: &strop_git_io::Repo) -> Result<strop_git::WorkingTree, strop_git::GitError> {
+fn working_tree(
+    repo: &dyn strop_git::port::Repository,
+) -> Result<strop_git::WorkingTree, strop_git::GitError> {
     let mut tree = repo.status()?;
     tree.entries
         .retain(|entry| !strop_fs::is_protocol_path(&entry.rel));
@@ -61,6 +74,8 @@ struct Pending {
 /// branch flows.
 #[derive(Default)]
 pub(crate) struct GitWork {
+    /// How repositories are reached (`Editor::set_git_service`).
+    pub(crate) service: Service,
     /// What the log pager paces itself by (`Editor::set_clock`).
     pub(crate) clock: strop_core::clock::Handle,
     /// Mutations waiting their turn — index and working-tree writes are
@@ -70,7 +85,7 @@ pub(crate) struct GitWork {
     pub(crate) mutation: Option<(Ticket<MutationKey>, MutationOp)>,
     status: HashMap<DocumentId, StatusRequest>,
     pending: Option<Pending>,
-    draft: Option<Ticket<DraftKey>>,
+    pub(crate) draft: Option<Ticket<DraftKey>>,
     commit: Option<porcelain::CommitSession>,
     porcelain: Option<Ticket<PorcelainKey>>,
     branches: Option<Ticket<BranchKey>>,
@@ -107,6 +122,18 @@ impl GitWork {
 }
 
 impl Editor {
+    /// The Git service repositories are reached through (a replacement editor carries it
+    /// over).
+    pub fn git_service(&self) -> std::sync::Arc<dyn strop_git::port::Git> {
+        self.git_work.service.0.clone()
+    }
+
+    /// Install the Git service: the presentation passes the I/O crate's. Without one, no
+    /// repository is found and every Git read is refused.
+    pub fn set_git_service(&mut self, service: std::sync::Arc<dyn strop_git::port::Git>) {
+        self.git_work.service = Service(service);
+    }
+
     /// The current buffer's status payload, when it is a status buffer.
     pub fn status_view(&self) -> Option<&StatusView> {
         match self.surface()? {
@@ -235,6 +262,7 @@ impl Editor {
         });
         let args = (ticket.clone(), expanded.clone());
         let workdir = repo.workdir().to_path_buf();
+        let git = self.git_service();
         let tx = self.git_tx.clone();
         let snapshot_ticket = ticket.clone();
         self.launch_git_job(
@@ -251,11 +279,11 @@ impl Editor {
                     failure,
                     partial: None,
                 };
-                let repo = match repo_or_unavailable(&workdir) {
+                let repo = match repo_or_unavailable(git.as_ref(), &workdir) {
                     Ok(repo) => repo,
                     Err(failure) => return failed(failure),
                 };
-                let tree = match working_tree(&repo) {
+                let tree = match working_tree(repo.as_ref()) {
                     Ok(tree) => tree,
                     Err(error) => return failed(git_failure("status", error)),
                 };

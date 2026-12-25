@@ -10,10 +10,10 @@ use strop_core::worker::CancelToken;
 use strop_remote::exec::ExecHost;
 use strop_workspace::RemoteEndpoint;
 
-use crate::exec::{GitExec, GitExecError, GitRun};
+use crate::exec::Run;
 use crate::repo::{gutter_from_contents, hunks_from_buffers};
-use strop_git::FileDiff;
 use strop_git::RepoTarget;
+use strop_git::{FileDiff, GitExec, GitRun, RemoteGitError};
 use strop_git::{GitContext, Hunk};
 
 /// The endpoint's host is the only SSH Git execution route. The
@@ -40,57 +40,6 @@ mod parsers;
 use parsers::{
     parse_commit_parents, parse_index_entry, parse_sha, parse_toplevel, parse_tree_entry,
 };
-
-/// Why a remote Git query failed — typed at this
-/// boundary, never a bare string and never an empty list standing in
-/// for "failed".
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteGitError {
-    /// `git` or `ssh` could not run, or the run was cut short.
-    Exec(String),
-    /// The connection belongs to another endpoint: never a local-path
-    /// fallback.
-    Capability(String),
-    /// `git` itself exited nonzero: the operation name, exit code and
-    /// git's stderr.
-    Exit {
-        op: &'static str,
-        code: i32,
-        stderr: String,
-    },
-    /// A record git produced did not have the shape this parser
-    /// admits — corrupt or surprising output is refused, never guessed.
-    Parse(&'static str),
-    /// Blob content that must be UTF-8 for the surface was not.
-    Utf8(&'static str),
-    /// The output bound truncated a stream this query needs complete.
-    Truncated { op: &'static str, dropped: u64 },
-}
-
-impl std::fmt::Display for RemoteGitError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Exec(message) => write!(f, "{message}"),
-            Self::Capability(message) => write!(f, "{message}"),
-            Self::Exit { op, code, stderr } => {
-                write!(f, "{op}: git exited {code}: {}", stderr.trim())
-            }
-            Self::Parse(what) => write!(f, "{what}: unparseable git output"),
-            Self::Utf8(what) => write!(f, "{what} is not UTF-8"),
-            Self::Truncated { op, dropped } => {
-                write!(f, "{op}: output truncated ({dropped} bytes dropped)")
-            }
-        }
-    }
-}
-
-impl std::error::Error for RemoteGitError {}
-
-impl From<GitExecError> for RemoteGitError {
-    fn from(error: GitExecError) -> Self {
-        Self::Exec(error.to_string())
-    }
-}
 
 /// The typed result of one bounded run that must exit zero with
 /// complete stdout: bytes, or the honest failure.

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use strop_core::worker::{CancelHandle, CancelToken, FailureKind, Outcome, PreparedWork};
+use strop_git::port::Git;
 
 use super::{GutterBases, HunkData};
 
@@ -74,15 +75,15 @@ impl GutterQueue {
 }
 
 /// The worker's loop: jobs run in order against the kept bases until the queue closes.
-fn serve(jobs: &mpsc::Receiver<Job>) {
-    let mut bases = GutterBases::default();
+fn serve(git: Arc<dyn Git>, jobs: &mpsc::Receiver<Job>) {
+    let mut bases = GutterBases::new(git);
     while let Ok((prepared, work)) = jobs.recv() {
         prepared.run(|cancel| work(&mut bases, cancel));
     }
 }
 
 impl GutterWorker {
-    pub(crate) fn start() -> Result<Self, strop_core::worker::Failure> {
+    pub(crate) fn start(git: Arc<dyn Git>) -> Result<Self, strop_core::worker::Failure> {
         let (sender, messages) = mpsc::channel::<Job>();
         let (finished, done) = mpsc::channel::<()>();
         let failed = Arc::new(parking_lot::Mutex::new(None::<strop_core::worker::Failure>));
@@ -99,7 +100,7 @@ impl GutterWorker {
                 // a panic is recorded as a trace `Panic` event, as the join used to
                 let ran = strop_core_io::shutdown::catch_reporting(
                     "git-gutter",
-                    std::panic::AssertUnwindSafe(|| serve(&messages)),
+                    std::panic::AssertUnwindSafe(|| serve(git, &messages)),
                 );
                 match ran {
                     Ok(()) => Outcome::Success(()),
@@ -130,7 +131,7 @@ impl GutterWorker {
     }
 
     /// What the kept bases have read, after every job queued before.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn reads(&self) -> super::bases::Reads {
         let (reply, answer) = mpsc::channel();
         // A probe is a job like any other: it runs after every job queued before it.

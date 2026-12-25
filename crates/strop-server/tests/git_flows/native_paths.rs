@@ -4,10 +4,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::editor::{Editor, Surface};
 use strop_core::frontend_input::Key;
+use strop_engine::editor::{Editor, Surface};
 
-use super::{pump, settle};
+use strop_engine::editor::test_support::git::{pump, settle};
 
 fn git(root: &Path, args: &[&str]) {
     let output = Command::new("git")
@@ -38,6 +38,7 @@ fn current_file(editor: &Editor) -> Option<&Path> {
 
 #[test]
 fn commit_file_keeps_native_identity_when_display_labels_collide() {
+    crate::real_git();
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let first = PathBuf::from(OsStr::from_bytes(b"\xfe.rs"));
@@ -56,15 +57,15 @@ fn commit_file_keeps_native_identity_when_display_labels_collide() {
     git(root, &["commit", "-qam", "both native files"]);
 
     let mut editor = Editor::new_in(
-        crate::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
+        strop_engine::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
         root.to_owned(),
     );
-    editor.discover_git();
-    settle(&mut editor, |editor| editor.git.is_some());
-    editor.open_log(false);
+    editor.seam_discover_git();
+    settle(&mut editor, |editor| editor.git().is_some());
+    editor.seam_open_log(false);
     pump(&mut editor);
     editor.feed(Key::Enter);
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
+    settle(&mut editor, |editor| editor.seam_dives_idle());
     let Some(Surface::ChangedFiles { files, .. }) = editor.surface() else {
         unreachable!()
     };
@@ -73,7 +74,7 @@ fn commit_file_keeps_native_identity_when_display_labels_collide() {
     assert!(files.iter().any(|file| file.path == second));
     editor.feed_text("j");
     editor.feed(Key::Enter);
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
+    settle(&mut editor, |editor| editor.seam_dives_idle());
     let initial = current_file(&editor).unwrap().to_owned();
     let initial_text = editor.buf().text().to_string();
     let expected = if initial == first {
@@ -86,6 +87,7 @@ fn commit_file_keeps_native_identity_when_display_labels_collide() {
 
 #[test]
 fn control_characters_in_filenames_keep_one_row_and_a_native_dive_target() {
+    crate::real_git();
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let path = Path::new("odd\nname\t\u{1b}.txt");
@@ -100,15 +102,15 @@ fn control_characters_in_filenames_keep_one_row_and_a_native_dive_target() {
     git(root, &["commit", "-qam", "control filename"]);
 
     let mut editor = Editor::new_in(
-        crate::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
+        strop_engine::editor::test_support::open_buffer(root.join("notes.txt")).unwrap(),
         root.to_owned(),
     );
-    editor.discover_git();
-    settle(&mut editor, |editor| editor.git.is_some());
-    editor.open_log(false);
+    editor.seam_discover_git();
+    settle(&mut editor, |editor| editor.git().is_some());
+    editor.seam_open_log(false);
     pump(&mut editor);
     editor.feed(Key::Enter);
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
+    settle(&mut editor, |editor| editor.seam_dives_idle());
     // the commit's heading, subject, a blank row, `Files`, then the file
     assert_eq!(
         editor.buf().last_content_line(),
@@ -123,8 +125,8 @@ fn control_characters_in_filenames_keep_one_row_and_a_native_dive_target() {
     );
     // the view opens on that file
     editor.feed(Key::Enter);
-    settle(&mut editor, |editor| editor.dive_requests.is_empty());
-    assert_eq!(current_file(&editor), Some(path), "{}", editor.message);
+    settle(&mut editor, |editor| editor.seam_dives_idle());
+    assert_eq!(current_file(&editor), Some(path), "{}", editor.message());
     assert!(editor
         .buf()
         .text()

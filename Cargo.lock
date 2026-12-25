@@ -1566,7 +1566,6 @@ dependencies = [
  "strop-fs",
  "strop-fs-io",
  "strop-git",
- "strop-git-io",
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",
@@ -1623,6 +1622,7 @@ dependencies = [
  "serde_json",
  "strop-core",
  "strop-kernel",
+ "strop-remote",
  "strop-workspace",
 ]
 
@@ -1799,12 +1799,15 @@ dependencies = [
  "strop-core",
  "strop-engine",
  "strop-git",
+ "strop-git-io",
  "strop-paint",
+ "strop-picker",
  "strop-terminal",
  "strop-terminal-io",
  "strop-trace",
  "strop-trace-io",
  "strop-view",
+ "strop-workspace",
  "tempfile",
 ]
 
@@ -1906,6 +1909,7 @@ dependencies = [
  "strop-core",
  "strop-engine",
  "strop-git",
+ "strop-git-io",
  "strop-grammar",
  "strop-kernel",
  "strop-lsp",

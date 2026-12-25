@@ -1,0 +1,16 @@
+//! The Git service's wiring (#532): the engine reaches Git only through the
+//! `strop_git::port::Git` port its model crate defines, and this is where the I/O
+//! crate's implementation (libgit2, the bounded `git` process, the SSH channel) is
+//! installed. An editor that never calls it finds no repository and refuses every
+//! Git read.
+use strop_engine::editor::Editor;
+
+/// The service that reaches repositories on this machine and over SSH.
+pub fn service() -> std::sync::Arc<dyn strop_git::port::Git> {
+    std::sync::Arc::new(strop_git_io::LocalGit)
+}
+
+/// Install it: every Git read the editor makes goes to libgit2 and `git`.
+pub fn install(editor: &mut Editor) {
+    editor.set_git_service(service());
+}

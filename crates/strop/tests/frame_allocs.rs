@@ -12,7 +12,7 @@ use std::path::Path;
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 use strop_engine::editor::test_support::git::{
-    editor_in, pump, pump_ready, settle_dives, settle_work,
+    provide, pump, pump_ready, settle_dives, settle_work,
 };
 use strop_engine::editor::Editor;
 use strop_view::Painter;
@@ -113,7 +113,8 @@ fn history() -> (tempfile::TempDir, Editor) {
     std::fs::write(&long, "// projection updates\n").unwrap();
     git(root, &["add", "."], 6);
     git(root, &["commit", "-qm", LONG_SUBJECT], 6);
-    let editor = editor_in(root, "src/lib.rs");
+    provide(strop_server::git::service());
+    let editor = strop_engine::editor::test_support::git::editor_in(root, "src/lib.rs");
     (dir, editor)
 }
 

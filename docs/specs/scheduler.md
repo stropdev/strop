@@ -88,6 +88,8 @@ The engine holds the port as `Arc<dyn Host>` (or the service's equivalent) and s
 
 Engine tests use a double of the port, or, when the test needs the real child, live in `crates/strop-server/tests/` (`terminal_pty.rs`) and reach the editor through its public API plus the `seam_*` and `wait_*` helpers. Tests of the service's own behaviour (acknowledgements, palette publication) are in the I/O crate (`strop-terminal-io/src/host_tests.rs`). A model crate goes on the clean list when no blocking baseline entry is left in it.
 
+Git (D-053) is the second: `strop_git::port::{Git, Repository}`, `strop_server::git::install`, real-repository tests in `crates/strop-server/tests/git_flows`, a `FakeGit` double (`test_support::git`) for the engine's own bookkeeping tests. A downstream crate whose tests render a real repository (the view's frame tests) names the I/O crate as a dev-dependency and calls `test_support::git::provide`; the engine never does.
+
 ## Rules
 
 **The life of a ticket.** The reducer issues a ticket and returns `Launch`. The ticket is in the table from that step until its end is applied, and it ends exactly once:

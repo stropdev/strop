@@ -3,6 +3,7 @@ use strop_core::frontend_input::Key;
 
 #[test]
 fn status_lists_sections_and_lands_on_the_first_file() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     assert_eq!(e.buf().name.as_deref(), Some("git status"));
     assert_eq!(
@@ -33,6 +34,7 @@ fn status_lists_sections_and_lands_on_the_first_file() {
 
 #[test]
 fn a_clean_tree_says_so() {
+    crate::real_git();
     let (_dir, mut e) = work_fixture();
     key(&mut e, " gg");
     assert_eq!(
@@ -40,14 +42,15 @@ fn a_clean_tree_says_so() {
         "Head: main\n\nNothing to commit, working tree clean\n"
     );
     e.feed_text("s");
-    assert_eq!(e.message, "no file or hunk here");
+    assert_eq!(e.message(), "no file or hunk here");
 }
 
 #[test]
 fn s_stages_u_unstages_and_dash_toggles_the_file_under_the_cursor() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     key(&mut e, "s");
-    assert_eq!(e.message, "staged notes.md");
+    assert_eq!(e.message(), "staged notes.md");
     assert_eq!(
         porcelain(dir.path()),
         "M  notes.md\n M src/lib.rs\n?? scratch.txt\n"
@@ -58,9 +61,9 @@ fn s_stages_u_unstages_and_dash_toggles_the_file_under_the_cursor() {
 
     goto(&mut e, "M notes.md");
     key(&mut e, "s");
-    assert_eq!(e.message, "already staged");
+    assert_eq!(e.message(), "already staged");
     key(&mut e, "u");
-    assert_eq!(e.message, "unstaged notes.md");
+    assert_eq!(e.message(), "unstaged notes.md");
     assert!(porcelain(dir.path()).starts_with(" M notes.md\n"));
 
     goto(&mut e, "? scratch.txt");
@@ -73,31 +76,33 @@ fn s_stages_u_unstages_and_dash_toggles_the_file_under_the_cursor() {
 
 #[test]
 fn a_stage_says_so_when_the_view_moved_while_it_ran() {
+    crate::real_git();
     // the index write refreshes the status buffer (a watcher hint, the
     // previous mutation landing) before this completion arrives: the
     // stage landed and the echo row still reports it
     let (dir, mut e) = status_fixture();
     e.feed_text("s");
-    e.invalidate_git_view();
-    e.refresh_status_buffers();
+    e.seam_invalidate_git_view();
+    e.seam_refresh_status_buffers();
     settle_work(&mut e);
-    assert_eq!(e.message, "staged notes.md");
+    assert_eq!(e.message(), "staged notes.md");
     assert!(porcelain(dir.path()).starts_with("M  notes.md\n"));
 }
 
 #[test]
 fn a_section_heading_acts_on_every_file_in_it() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "Unstaged");
     key(&mut e, "s");
-    assert_eq!(e.message, "staged 2 files");
+    assert_eq!(e.message(), "staged 2 files");
     assert_eq!(
         porcelain(dir.path()),
         "M  notes.md\nM  src/lib.rs\n?? scratch.txt\n"
     );
     goto(&mut e, "Staged");
     key(&mut e, "u");
-    assert_eq!(e.message, "unstaged 2 files");
+    assert_eq!(e.message(), "unstaged 2 files");
     assert_eq!(
         porcelain(dir.path()),
         " M notes.md\n M src/lib.rs\n?? scratch.txt\n"
@@ -106,6 +111,7 @@ fn a_section_heading_acts_on_every_file_in_it() {
 
 #[test]
 fn equals_shows_the_diff_inline_and_s_stages_one_hunk() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "M src/lib.rs");
     key(&mut e, "=");
@@ -127,12 +133,12 @@ fn equals_shows_the_diff_inline_and_s_stages_one_hunk() {
     key(&mut e, "]c");
     assert!(cursor_line(&e).starts_with("@@ -16,5 +16,5 @@"));
     key(&mut e, "]c");
-    assert_eq!(e.message, "no more hunks");
+    assert_eq!(e.message(), "no more hunks");
     key(&mut e, "[c");
     assert_eq!(cursor_line(&e), "@@ -1,5 +1,5 @@");
     key(&mut e, "j"); // a line inside the hunk works like its header
     key(&mut e, "s");
-    assert_eq!(e.message, "hunk staged");
+    assert_eq!(e.message(), "hunk staged");
     assert!(porcelain(dir.path()).contains("MM src/lib.rs\n"));
     let staged = git_out(dir.path(), &["diff", "--cached", "--", "src/lib.rs"]);
     assert!(staged.contains("+line two") && !staged.contains("nineteen"));
@@ -147,6 +153,7 @@ fn equals_shows_the_diff_inline_and_s_stages_one_hunk() {
 
 #[test]
 fn u_on_a_staged_hunk_unstages_only_that_hunk() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     git(dir.path(), &["add", "src/lib.rs"]);
     key(&mut e, " gg");
@@ -154,13 +161,14 @@ fn u_on_a_staged_hunk_unstages_only_that_hunk() {
     key(&mut e, "=");
     key(&mut e, "]c");
     key(&mut e, "u");
-    assert_eq!(e.message, "hunk unstaged");
+    assert_eq!(e.message(), "hunk unstaged");
     let staged = git_out(dir.path(), &["diff", "--cached", "--", "src/lib.rs"]);
     assert!(!staged.contains("+line two") && staged.contains("+line nineteen"));
 }
 
 #[test]
 fn status_native_name_hunk_keys_target_the_original_path() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     let root = dir.path();
     for name in ["a\nb", r"a\nb"] {
@@ -193,14 +201,15 @@ fn status_native_name_hunk_keys_target_the_original_path() {
 
 #[test]
 fn x_discards_only_after_y_confirms() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     key(&mut e, "X");
     assert_eq!(
-        e.message,
+        e.message(),
         "discard changes to notes.md? y confirms, any other key cancels"
     );
     key(&mut e, "j");
-    assert_eq!(e.message, "discard cancelled");
+    assert_eq!(e.message(), "discard cancelled");
     assert_eq!(
         cursor_line(&e),
         "M notes.md",
@@ -210,7 +219,7 @@ fn x_discards_only_after_y_confirms() {
 
     key(&mut e, "X");
     key(&mut e, "y");
-    assert_eq!(e.message, "discarded notes.md");
+    assert_eq!(e.message(), "discarded notes.md");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("notes.md")).unwrap(),
         "# notes\n"
@@ -218,7 +227,7 @@ fn x_discards_only_after_y_confirms() {
 
     goto(&mut e, "? scratch.txt");
     key(&mut e, "X");
-    assert!(e.message.starts_with("delete untracked scratch.txt?"));
+    assert!(e.message().starts_with("delete untracked scratch.txt?"));
     key(&mut e, "y");
     assert!(!dir.path().join("scratch.txt").exists());
     assert_eq!(porcelain(dir.path()), " M src/lib.rs\n");
@@ -226,12 +235,13 @@ fn x_discards_only_after_y_confirms() {
 
 #[test]
 fn x_on_a_hunk_reverts_that_hunk_and_staged_rows_refuse() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "M src/lib.rs");
     key(&mut e, "=");
     key(&mut e, "]c");
     key(&mut e, "X");
-    assert!(e.message.starts_with("discard this hunk of src/lib.rs?"));
+    assert!(e.message().starts_with("discard this hunk of src/lib.rs?"));
     key(&mut e, "y");
     let file = std::fs::read_to_string(dir.path().join("src/lib.rs")).unwrap();
     assert!(file.contains("line 2\n") && file.contains("line nineteen\n"));
@@ -241,7 +251,7 @@ fn x_on_a_hunk_reverts_that_hunk_and_staged_rows_refuse() {
     goto(&mut e, "M notes.md");
     key(&mut e, "X");
     assert_eq!(
-        e.message,
+        e.message(),
         "discard works on unstaged changes — u unstages first"
     );
     key(&mut e, "y");
@@ -251,6 +261,7 @@ fn x_on_a_hunk_reverts_that_hunk_and_staged_rows_refuse() {
 /// A buffer open on a discarded file shows the restored text.
 #[test]
 fn discarding_reloads_the_open_buffer() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     let file = e.current();
     dirty(dir.path());
@@ -266,6 +277,7 @@ fn discarding_reloads_the_open_buffer() {
 
 #[test]
 fn enter_opens_the_file_and_a_diff_row_opens_at_its_line() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "M src/lib.rs");
     key(&mut e, "=");
@@ -281,11 +293,12 @@ fn enter_opens_the_file_and_a_diff_row_opens_at_its_line() {
     key(&mut e, " gg");
     goto(&mut e, "Unstaged");
     e.feed(Key::Enter);
-    assert_eq!(e.message, "no file here");
+    assert_eq!(e.message(), "no file here");
 }
 
 #[test]
 fn status_native_names_open_from_their_display_rows() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     // The literal backslash spelling and the newline must remain distinct.
     let files = [
@@ -313,12 +326,13 @@ fn status_native_names_open_from_their_display_rows() {
 
 #[test]
 fn the_buffer_follows_the_tree_and_keeps_the_cursor() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "M src/lib.rs");
     // git ran somewhere else; the watcher (or focus) asks for a refresh
     git(dir.path(), &["add", "notes.md"]);
     std::fs::write(dir.path().join("another.txt"), "x\n").unwrap();
-    e.refresh_status_buffers();
+    e.seam_refresh_status_buffers();
     settle_work(&mut e);
     assert_eq!(cursor_line(&e), "M src/lib.rs");
     assert!(text(&e).contains("Staged\nM notes.md\n"));
@@ -327,6 +341,7 @@ fn the_buffer_follows_the_tree_and_keeps_the_cursor() {
 
 #[test]
 fn motions_search_and_yank_work_like_any_buffer() {
+    crate::real_git();
     let (_dir, mut e) = status_fixture();
     key(&mut e, "gg/scratch\r");
     assert_eq!(cursor_line(&e), "? scratch.txt");
@@ -340,6 +355,7 @@ fn motions_search_and_yank_work_like_any_buffer() {
 /// and a yanked hunk is still a patch `git apply` takes.
 #[test]
 fn a_yank_is_words_and_a_hunk_is_a_patch() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "Unstaged");
     key(&mut e, "yy");
@@ -371,8 +387,9 @@ fn a_yank_is_words_and_a_hunk_is_a_patch() {
 
 #[test]
 fn a_remote_repository_refuses_in_one_sentence() {
+    crate::real_git();
     let (_dir, mut e) = work_fixture();
-    e.git = Some(strop_git::GitContext {
+    e.seam_set_git_context(strop_git::GitContext {
         repo: strop_git::RepoTarget::Remote {
             endpoint: strop_workspace::RemoteEndpoint::parse("ssh://fixture").unwrap(),
             workdir: "/repo".into(),
@@ -383,9 +400,9 @@ fn a_remote_repository_refuses_in_one_sentence() {
     let before = e.current();
     for (keys, what) in [(" gg", "status"), (" gc", "commit"), (" gb", "branches")] {
         e.feed_text(keys);
-        assert_eq!(e.message, format!("git {what} needs a local repository"));
+        assert_eq!(e.message(), format!("git {what} needs a local repository"));
         assert_eq!(e.current(), before);
-        assert!(e.picker.is_none());
+        assert!(e.picker().is_none());
     }
 }
 
@@ -394,6 +411,7 @@ fn a_remote_repository_refuses_in_one_sentence() {
 /// in the commit summary.
 #[test]
 fn the_editor_s_own_lock_files_are_not_changes() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     dirty(dir.path());
     let lock = format!(".strop-lock-{}", "a".repeat(64));
@@ -404,7 +422,7 @@ fn the_editor_s_own_lock_files_are_not_changes() {
     assert!(text(&e).contains("Untracked\n? scratch.txt\n"));
     goto(&mut e, "Untracked");
     key(&mut e, "s");
-    assert_eq!(e.message, "staged scratch.txt");
+    assert_eq!(e.message(), "staged scratch.txt");
     key(&mut e, "cc");
     assert!(text(&e).contains("# Not in this commit: 2 unstaged, 0 untracked.\n"));
 }
@@ -412,9 +430,10 @@ fn the_editor_s_own_lock_files_are_not_changes() {
 /// 0003 §5.7: every key this release adds renders in `?`.
 #[test]
 fn every_new_key_renders_in_help() {
+    crate::real_git();
     let (_dir, mut e) = work_fixture();
     e.feed_text(" ?");
-    let help = crate::editor::help::unwrapped(&text(&e));
+    let help = Editor::seam_unwrapped_help(&text(&e));
     for row in [
         "status: changed files",
         "commit (:wq commits, :q! aborts)",
@@ -438,6 +457,7 @@ fn every_new_key_renders_in_help() {
 /// buffer shows it without being asked.
 #[test]
 fn saving_a_file_updates_the_status_buffer() {
+    crate::real_git();
     let (_dir, mut e) = work_fixture();
     let file = e.current();
     key(&mut e, " gg");
@@ -463,12 +483,13 @@ fn saving_a_file_updates_the_status_buffer() {
 /// `s` on the diff of an untracked file adds the file itself.
 #[test]
 fn staging_an_untracked_file_from_its_diff_adds_the_file() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     goto(&mut e, "? scratch.txt");
     key(&mut e, "=");
     goto(&mut e, "+todo");
     key(&mut e, "s");
-    assert_eq!(e.message, "staged scratch.txt");
+    assert_eq!(e.message(), "staged scratch.txt");
     assert!(porcelain(dir.path()).contains("A  scratch.txt\n"));
 }
 
@@ -476,6 +497,7 @@ fn staging_an_untracked_file_from_its_diff_adds_the_file() {
 /// lines its expanded diff shows; a binary file says so instead.
 #[test]
 fn the_snapshot_counts_each_files_lines() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     dirty(dir.path());
     std::fs::write(dir.path().join("logo.bin"), b"\0\x01\x02").unwrap();

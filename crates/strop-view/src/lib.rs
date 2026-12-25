@@ -41,6 +41,8 @@ pub(crate) mod file_name;
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]
+mod git_fixtures;
+#[cfg(test)]
 mod golden;
 #[cfg(test)]
 mod golden_block_tests;

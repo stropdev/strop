@@ -75,15 +75,6 @@ fn symbols_in_a_buffer_without_a_language_says_so() {
 }
 
 #[test]
-fn git_log_on_a_dirty_buffer_opens_the_log() {
-    let (_dir, mut e) = crate::editor::test_support::git::fixture();
-    e.feed_text("x");
-    assert!(e.buf().is_dirty());
-    e.feed_text(" gl");
-    assert!(matches!(e.surface(), Some(Surface::CommitLog { .. })));
-}
-
-#[test]
 fn git_log_outside_a_repository_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let mut e = Editor::new_in(Buffer::from_text("plain\n"), dir.path().to_path_buf());

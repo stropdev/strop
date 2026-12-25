@@ -1,14 +1,10 @@
 //! Finite Git execution in the owning namespace: local runs spawn `git`
 //! here (libgit2 keeps the in-process hot paths), and SSH workspaces run
 //! byte-exact `git` on the host as a channel on the endpoint's master
-//! (plan 0090 §5). Both are the same bounded, cancellable capture.
-//!
-//! Exit codes are data on both sides (`diff --quiet` exits 1): [`GitRun`]
-//! reports success and the raw code; callers that need "did git itself
-//! refuse" match on the code, not on stderr text. Output bounds are
-//! surfaced as `dropped` counts — a parser that needs a complete record
-//! stream must refuse truncated output, never parse a prefix as if it
-//! were the whole answer.
+//! (plan 0090 §5). Both are the same bounded, cancellable capture. The
+//! selection ([`GitExec`]) and what a run reports ([`GitRun`]) are the
+//! model crate's; exit codes are data, and output bounds surface as
+//! `dropped` counts there.
 
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
@@ -21,52 +17,7 @@ use strop_core_io::process::{
 };
 use strop_remote::exec::ExecHost;
 
-use strop_git::RepoTarget;
-
-/// One bounded `git` run's native bytes.
-#[derive(Debug, Clone)]
-pub struct GitRun {
-    /// `true` when the process exited zero.
-    pub success: bool,
-    /// The raw exit code where one exists (signals carry `None`).
-    pub code: Option<i32>,
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
-    /// Bytes dropped past the output bound. A nonzero count means
-    /// `stdout`/`stderr` are heads, not the complete stream.
-    pub stdout_dropped: u64,
-    pub stderr_dropped: u64,
-}
-
-/// Why a bounded `git` run could not produce its bytes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GitExecError {
-    /// `git` (or `ssh`) could not be started.
-    Spawn(String),
-    /// The run was cancelled by its owner.
-    Cancelled,
-    /// The run outlived its deadline and was killed.
-    TimedOut(Duration),
-    /// Supervision itself failed (waiting, reading a pipe).
-    Failed(String),
-    /// The repository is on another endpoint than the host offered.
-    WrongHost { repo: String, host: String },
-}
-
-impl std::fmt::Display for GitExecError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Spawn(message) | Self::Failed(message) => write!(f, "{message}"),
-            Self::Cancelled => write!(f, "git was cancelled"),
-            Self::TimedOut(after) => write!(f, "git timed out after {} s", after.as_secs()),
-            Self::WrongHost { repo, host } => {
-                write!(f, "the repository on {repo} cannot run on {host}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for GitExecError {}
+use strop_git::{GitExec, GitExecError, GitRun, ReadError};
 
 /// Retained output for one Git run. A parser requiring complete records
 /// refuses a truncated head.
@@ -74,106 +25,90 @@ const OUTPUT_LIMIT: u64 = 16 * 1024 * 1024;
 const STDERR_LIMIT: u64 = 64 * 1024;
 pub(crate) const DEADLINE: Duration = Duration::from_secs(60);
 
-/// Where one Git query executes. Constructed from a [`RepoTarget`] so a
-/// non-local workdir can only ever reach its own endpoint's host.
-#[derive(Clone)]
-pub enum GitExec<'a> {
-    Local {
-        workdir: &'a Path,
-    },
-    /// `git` on the endpoint's host; the workdir is a path there.
-    Remote {
-        host: ExecHost,
-        workdir: &'a Path,
-    },
+/// How a [`GitExec`] runs `git`: local here, remote as a channel on the host.
+pub(crate) trait Run {
+    fn run(&self, argv: &[OsString], cancel: &CancelToken) -> Result<GitRun, GitExecError>;
+    fn run_porcelain(
+        &self,
+        argv: &[OsString],
+        deadline: Duration,
+        cancel: &CancelToken,
+    ) -> Result<GitRun, GitExecError>;
+    fn run_records(
+        &self,
+        op: &'static str,
+        argv: &[OsString],
+        cancel: &CancelToken,
+    ) -> Result<Vec<u8>, ReadError>;
+    fn stream_records(
+        &self,
+        op: &'static str,
+        argv: &[OsString],
+        cancel: &CancelToken,
+        consume: impl FnMut(&[u8]),
+    ) -> Result<(), ReadError>;
 }
 
-impl<'a> GitExec<'a> {
-    /// The selected repository's execution: a local worktree runs here,
-    /// a remote one on `host`, which must be the repository's endpoint.
-    pub fn for_target(
-        target: &'a RepoTarget,
-        host: Option<&ExecHost>,
-    ) -> Result<Self, GitExecError> {
-        match target {
-            RepoTarget::Local { workdir } => Ok(Self::Local { workdir }),
-            RepoTarget::Remote { endpoint, workdir } => match host {
-                Some(host) if host.endpoint() == endpoint => Ok(Self::Remote {
-                    host: host.clone(),
-                    workdir,
-                }),
-                Some(host) => Err(GitExecError::WrongHost {
-                    repo: endpoint.to_string(),
-                    host: host.endpoint().to_string(),
-                }),
-                None => Err(GitExecError::Spawn(format!("{endpoint} is not connected"))),
-            },
+fn run_guarded(
+    exec: &GitExec<'_>,
+    argv: &[OsString],
+    deadline: Duration,
+    cancel: &CancelToken,
+) -> Result<GitRun, GitExecError> {
+    match exec {
+        GitExec::Local { workdir } => capture(&mut local_git(workdir, argv), deadline, cancel),
+        GitExec::Remote { host, workdir } => {
+            run_program(host, "git", workdir, argv, deadline, cancel)
         }
     }
+}
 
+impl Run for GitExec<'_> {
     /// Run the read `git <argv>` in the selected repository, guarded
     /// against the repository's own config ([`guarded`]). No argument is
     /// executable shell text, even with control bytes: the remote line
     /// quotes every word.
-    pub(crate) fn run(
-        &self,
-        argv: &[OsString],
-        cancel: &CancelToken,
-    ) -> Result<GitRun, GitExecError> {
-        self.run_guarded(&guarded(argv, Hooks::Off), DEADLINE, cancel)
+    fn run(&self, argv: &[OsString], cancel: &CancelToken) -> Result<GitRun, GitExecError> {
+        run_guarded(self, &guarded(argv, Hooks::Off), DEADLINE, cancel)
     }
 
     /// A commit or branch switch the user asked for, with the caller's
     /// deadline. It keeps the repository's hooks — a commit's pre-commit
     /// and commit-msg hooks are the user's own checks and may lint or
     /// test for minutes — and is otherwise guarded like a read.
-    pub fn run_porcelain(
+    fn run_porcelain(
         &self,
         argv: &[OsString],
         deadline: Duration,
         cancel: &CancelToken,
     ) -> Result<GitRun, GitExecError> {
-        self.run_guarded(&guarded(argv, Hooks::Run), deadline, cancel)
-    }
-
-    fn run_guarded(
-        &self,
-        argv: &[OsString],
-        deadline: Duration,
-        cancel: &CancelToken,
-    ) -> Result<GitRun, GitExecError> {
-        match self {
-            Self::Local { workdir } => capture(&mut local_git(workdir, argv), deadline, cancel),
-            Self::Remote { host, workdir } => {
-                run_program(host, "git", workdir, argv, deadline, cancel)
-            }
-        }
+        run_guarded(self, &guarded(argv, Hooks::Run), deadline, cancel)
     }
 
     /// Run one bounded `git` invocation that must exit zero with a
     /// complete stdout record stream, returning those bytes. Nonzero
     /// exits and truncated output are typed errors carrying git's own
     /// stderr — the shared shape every memory query wants.
-    pub(crate) fn run_records(
+    fn run_records(
         &self,
-        op: &str,
+        op: &'static str,
         argv: &[OsString],
         cancel: &CancelToken,
-    ) -> Result<Vec<u8>, String> {
+    ) -> Result<Vec<u8>, ReadError> {
         let run = self
             .run(argv, cancel)
-            .map_err(|error| format!("{op}: {error}"))?;
+            .map_err(|error| ReadError::Exec { op, error })?;
         if !run.success {
-            return Err(format!(
-                "{op}: {}",
-                String::from_utf8_lossy(&run.stderr).trim()
-            ));
+            return Err(ReadError::Refused {
+                op,
+                stderr: String::from_utf8_lossy(&run.stderr).into_owned(),
+            });
         }
         if run.stdout_dropped > 0 {
-            return Err(format!(
-                "{op}: stdout truncated ({} bytes dropped)",
-                run.stdout_dropped
-            ));
+            return Err(ReadError::Truncated {
+                op,
+                dropped: run.stdout_dropped,
+            });
         }
         Ok(run.stdout)
     }
@@ -181,14 +116,14 @@ impl<'a> GitExec<'a> {
     /// A `git` run whose stdout reaches `consume` as it is printed — a
     /// long history walk shows its first rows while git is still walking
     /// (0101 §2.2). A remote run is captured and handed over whole. Nonzero exits are typed errors with git's
-    /// stderr, as in [`Self::run_records`].
-    pub(crate) fn stream_records(
+    /// stderr, as in [`Run::run_records`].
+    fn stream_records(
         &self,
-        op: &str,
+        op: &'static str,
         argv: &[OsString],
         cancel: &CancelToken,
         mut consume: impl FnMut(&[u8]),
-    ) -> Result<(), String> {
+    ) -> Result<(), ReadError> {
         let Self::Local { workdir } = self else {
             let stdout = self.run_records(op, argv, cancel)?;
             consume(&stdout);
@@ -213,13 +148,13 @@ impl<'a> GitExec<'a> {
                 StreamError::Failure(failure) => GitExecError::Failed(failure.message),
                 StreamError::Consumer(never) => match never {},
             };
-            format!("{op}: {error}")
+            ReadError::Exec { op, error }
         })?;
         if !output.status.success() {
-            return Err(format!(
-                "{op}: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
+            return Err(ReadError::Refused {
+                op,
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            });
         }
         Ok(())
     }

@@ -11,18 +11,28 @@
 
 mod context;
 mod diff;
+mod error;
+pub mod exec;
+mod gutter;
 pub mod log;
 pub mod memory;
 pub mod numstat;
+pub mod port;
 pub mod status;
 pub mod target;
 
 pub use context::{GitContext, GitError};
 pub use diff::{DiffLine, FileDiff, Hunk, HunkKind, LineOrigin, Sign};
+pub use error::{ParseError, ReadError, RemoteGitError};
+pub use exec::{GitExec, GitExecError, GitRun};
+pub use gutter::{BlobId, Gutter, IndexSnapshot, IndexStamp};
+pub use port::HistoryRead;
 pub use status::{
     Branch, Change, FileDelta, LineStat, LineStats, Section, StatusEntry, Tracking, WorkingTree,
 };
 pub use target::RepoTarget;
 
+#[cfg(test)]
+mod port_tests;
 #[cfg(test)]
 mod tests;

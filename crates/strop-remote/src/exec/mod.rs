@@ -55,6 +55,18 @@ pub struct ExecHost {
 }
 
 impl ExecHost {
+    /// A host for `endpoint` with no master behind it: it names the endpoint (so routing
+    /// decisions can be tested) and runs nothing.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn detached(endpoint: &RemoteEndpoint, control_dir: &Path) -> Self {
+        let name = socket_name(endpoint);
+        Self {
+            endpoint: endpoint.clone(),
+            log: control_dir.join(format!("{name}.log")),
+            socket: control_dir.join(name),
+        }
+    }
+
     /// Reuse the endpoint's live master or authenticate a new one. The
     /// call returns once authentication finished (ssh forks only after
     /// it), so every failure — unknown host key, refused key, network —

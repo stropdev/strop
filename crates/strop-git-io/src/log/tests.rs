@@ -1,6 +1,8 @@
 use super::*;
 use crate::exec::with_token;
+use std::path::Path;
 use std::process::Command;
+use strop_git::GitExec;
 
 /// Hermetic git: no reads of the real HOME or system/global config.
 pub(crate) fn git_here(root: &Path, args: &[&str]) -> String {

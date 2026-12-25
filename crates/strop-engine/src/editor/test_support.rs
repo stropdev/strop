@@ -1,5 +1,5 @@
 //! Local-channel delivery for tests; live drivers use the shared Event channel.
-use super::{terminal, trace, Editor};
+use super::{git_memory, help, terminal, trace, Editor, GitJob, Pane, Surface};
 use strop_core::worker::Load;
 
 /// How long a test waits for something that WILL happen (a worker's answer, a delivery, a
@@ -15,6 +15,233 @@ pub fn open_buffer(path: impl AsRef<std::path::Path>) -> Result<strop_core::Buff
 }
 
 impl Editor {
+    // The Git flows' test seam: what the tests that drive the real service from outside the
+    // engine (`strop-server/tests/git_flows`, #532) need from private state. The engine names
+    // no I/O crate, so the flows that need real repositories live where the server's service
+    // is wired in.
+
+    pub fn seam_set_cwd(&mut self, cwd: std::path::PathBuf) {
+        self.cwd = cwd;
+    }
+
+    pub fn seam_clear_message(&mut self) {
+        self.message.clear();
+    }
+
+    pub fn seam_open_log(&mut self, file_scoped: bool) {
+        self.open_log(file_scoped);
+    }
+
+    pub fn seam_open_line_history(&mut self, start: usize, end: usize) {
+        self.open_line_history(start, end);
+    }
+
+    pub fn seam_refresh_hunks(&mut self) {
+        self.refresh_hunks();
+    }
+
+    pub fn seam_refresh_status_buffers(&mut self) {
+        self.refresh_status_buffers();
+    }
+
+    pub fn seam_invalidate_git_view(&mut self) {
+        self.invalidate_git_view();
+    }
+
+    pub fn seam_discover_git(&mut self) {
+        self.discover_git();
+    }
+
+    pub fn seam_handle_git_job(&mut self, job: GitJob) {
+        self.handle_git_job(job);
+    }
+
+    pub fn seam_discard_hunk(&mut self) {
+        self.discard_hunk();
+    }
+
+    pub fn seam_cancel_hunk_owner(&mut self) {
+        self.cancel_hunk_owner();
+    }
+
+    pub fn seam_blame_line(&mut self) {
+        self.blame_line();
+    }
+
+    /// The 1-based HEAD lines of 0-based buffer lines `rows`, or why there are none.
+    pub fn seam_head_lines(&self, rows: (usize, usize)) -> Result<(usize, usize), String> {
+        match self.head_lines(rows) {
+            git_memory::HeadLines::Ready(lines) => Ok(lines),
+            git_memory::HeadLines::Refused(reason) => Err(reason),
+            git_memory::HeadLines::Pending => Err("pending".into()),
+        }
+    }
+
+    pub fn seam_sign_at_staged(&self, line_1based: usize) -> bool {
+        self.sign_at_staged(line_1based)
+    }
+
+    pub fn seam_jump_hunk(&mut self, forward: bool) {
+        self.jump_hunk(forward);
+    }
+
+    /// Insert `text` at the start of the first document through the edit path.
+    pub fn seam_touch_first_doc(&mut self, text: &str) {
+        let first = self.first_doc();
+        let base = self.doc(first).buf().revision();
+        let edits = vec![strop_core::Replacement::new(
+            strop_core::Range::charwise(0, 0),
+            text.to_owned(),
+        )];
+        self.apply(first, base, edits, false)
+            .expect("the edit lands");
+    }
+
+    pub fn seam_git_mutation_idle(&self) -> bool {
+        self.git_work.mutation.is_none()
+    }
+
+    pub fn seam_git_draft_idle(&self) -> bool {
+        self.git_work.draft.is_none()
+    }
+
+    /// Whether a gutter load is still in flight.
+    pub fn seam_hunk_loading(&self) -> bool {
+        matches!(self.hunk_load, strop_core::worker::Load::Running(_))
+    }
+
+    /// The revision the settled hunk load is for; `None` while it is not settled.
+    pub fn seam_hunk_revision(&self) -> Option<strop_core::id::BufferRevision> {
+        match &self.hunk_load {
+            strop_core::worker::Load::Ready(key) => Some(key.revision),
+            _ => None,
+        }
+    }
+
+    /// Whether the hunk snapshot is of an untracked file named `name`.
+    pub fn seam_snapshot_untracked(&self, name: &str) -> bool {
+        self.hunk_snapshot
+            .as_ref()
+            .is_some_and(|data| data.untracked && data.rel.ends_with(name))
+    }
+
+    pub fn seam_dives_idle(&self) -> bool {
+        self.dive_requests.is_empty()
+    }
+
+    /// The blame card's line, once one is shown.
+    pub fn seam_blame_card(&self) -> Option<&strop_git::memory::BlameCard> {
+        self.blame_card.as_ref()
+    }
+
+    pub fn seam_clear_blame_card(&mut self) {
+        self.blame_card = None;
+    }
+
+    pub fn seam_card_idle(&self) -> bool {
+        self.card_request.is_none()
+    }
+
+    pub fn seam_blame_gutter_count(&self) -> usize {
+        self.blame_gutters.len()
+    }
+
+    /// The request the blame gutter of `document` is waiting on.
+    pub fn seam_blame_gutter_request(
+        &self,
+        document: strop_core::id::DocumentId,
+    ) -> Option<strop_core::worker::Ticket<git_memory::BlameKey>> {
+        self.blame_gutters.get(&document)?.request.clone()
+    }
+
+    /// The request the history surface `document` is waiting on.
+    pub fn seam_log_ticket(
+        &self,
+        document: strop_core::id::DocumentId,
+    ) -> Option<strop_core::worker::Ticket<git_memory::LogKey>> {
+        self.log_requests
+            .get(&document)
+            .map(|request| request.ticket.clone())
+    }
+
+    pub fn seam_doc_count(&self) -> usize {
+        self.docs.len()
+    }
+
+    pub fn seam_pane_count(&self) -> usize {
+        self.panes.len()
+    }
+
+    pub fn seam_document_texts(&self) -> Vec<String> {
+        self.docs
+            .iter()
+            .map(|(_, document)| document.buf().text().to_string())
+            .collect()
+    }
+
+    /// A second pane on the first document.
+    pub fn seam_split_on_first_doc(&mut self) {
+        let first = self.first_doc();
+        self.panes.push(Pane::fresh(first, Default::default()));
+    }
+
+    /// Point the active pane back at the most recent surface whose name contains `part`.
+    pub fn seam_focus_surface_named(&mut self, part: &str) -> bool {
+        let found = self.mru.iter().copied().find(|&id| {
+            self.doc(id)
+                .buf()
+                .name
+                .as_deref()
+                .is_some_and(|name| name.contains(part))
+        });
+        match found {
+            Some(id) => {
+                self.view_mut().doc = id;
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn seam_set_git_context(&mut self, context: strop_git::GitContext) {
+        self.git = Some(context);
+    }
+
+    pub fn seam_replace_system(&mut self, document: strop_core::id::DocumentId, text: &str) {
+        self.replace_system(document, text)
+            .expect("the system edit lands");
+    }
+
+    /// The names of the outline scope at the cursor.
+    pub fn seam_scope_path(&self) -> Option<Vec<String>> {
+        self.scope_path()
+            .map(|path| path.names().map(str::to_owned).collect())
+    }
+
+    /// The row count of the open log surface.
+    pub fn seam_log_rows(&self) -> Option<usize> {
+        match self.surface()? {
+            Surface::CommitLog { rows, .. } => Some(rows.len()),
+            _ => None,
+        }
+    }
+
+    /// How many index reads and blob reads the gutter worker's kept bases have made.
+    pub fn seam_gutter_reads(&self) -> (usize, usize) {
+        match &self.git_work.gutter {
+            Some(git_memory::gutter::Gutter::Running(worker)) => {
+                let reads = worker.reads();
+                (reads.index, reads.blobs)
+            }
+            _ => (0, 0),
+        }
+    }
+
+    /// The help text with its soft line breaks undone.
+    pub fn seam_unwrapped_help(text: &str) -> String {
+        help::unwrapped(text)
+    }
+
     /// Apply what the watcher thread queued (headless path; the TUI
     /// does the same on its `Completion::Notify` wake).
     pub fn drain_notify(&mut self) {
@@ -403,8 +630,257 @@ impl Editor {
 /// on-disk repositories, real discovery, real job pumping.
 pub mod git {
     use super::super::{Editor, Surface};
+    use super::open_buffer;
+    use std::sync::{Arc, OnceLock};
     use strop_core::worker::{CancelToken, Outcome};
     use strop_core_io::process::{run_bounded, ProcessRequest};
+
+    static PROVIDED: OnceLock<Arc<dyn strop_git::port::Git>> = OnceLock::new();
+
+    /// Name the Git service every editor built from now on in this test binary uses (the
+    /// first call wins). The engine names no I/O crate, so a test that needs real
+    /// repositories hands in the server's service (`strop_server::git::service`).
+    pub fn provide(service: Arc<dyn strop_git::port::Git>) {
+        let _ = PROVIDED.set(service);
+    }
+
+    /// The service [`provide`] named, if any.
+    pub(crate) fn provided() -> Option<Arc<dyn strop_git::port::Git>> {
+        PROVIDED.get().cloned()
+    }
+
+    /// A Git port double: it finds a repository wherever the editor asks, names it `main` at a
+    /// fixed commit, and answers every read with nothing. For the engine's tests of its own
+    /// bookkeeping (tickets, stale results, paging) that need a discovered repository but not
+    /// its content; the tests that need real blobs, indexes and `git` runs are in
+    /// `strop-server/tests/git_flows`.
+    pub struct FakeGit;
+
+    struct FakeRepo(std::path::PathBuf);
+
+    const FAKE_SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    fn nothing() -> strop_git::GitError {
+        strop_git::GitError::Native("the fake repository holds nothing".into())
+    }
+
+    impl strop_git::port::Repository for FakeRepo {
+        fn context(&self) -> strop_git::GitContext {
+            strop_git::GitContext {
+                repo: strop_git::RepoTarget::Local {
+                    workdir: self.0.clone(),
+                },
+                head_sha: Some(FAKE_SHA.into()),
+                head_branch: Some("main".into()),
+            }
+        }
+        fn rel_path(
+            &self,
+            path: &std::path::Path,
+        ) -> Result<std::path::PathBuf, strop_git::GitError> {
+            path.strip_prefix(&self.0)
+                .map(std::path::Path::to_path_buf)
+                .map_err(|_source| strop_git::GitError::OutsideWorkdir)
+        }
+        fn status(&self) -> Result<strop_git::WorkingTree, strop_git::GitError> {
+            Err(nothing())
+        }
+        fn line_stats(
+            &self,
+            _tree: &strop_git::WorkingTree,
+        ) -> Result<strop_git::LineStats, strop_git::GitError> {
+            Err(nothing())
+        }
+        fn file_delta(
+            &self,
+            _entry: &strop_git::StatusEntry,
+        ) -> Result<strop_git::FileDelta, strop_git::GitError> {
+            Err(nothing())
+        }
+        fn branches(&self) -> Result<Vec<strop_git::Branch>, strop_git::GitError> {
+            Ok(Vec::new())
+        }
+        fn write_commit_template(
+            &self,
+            _tree: &strop_git::WorkingTree,
+            _amend: bool,
+        ) -> Result<std::path::PathBuf, strop_git::GitError> {
+            Err(nothing())
+        }
+        fn commit_file_diff(
+            &self,
+            _sha: &str,
+            _path: &std::path::Path,
+        ) -> Result<strop_git::FileDiff, strop_git::GitError> {
+            Err(nothing())
+        }
+        fn stage_hunk(
+            &self,
+            _: &std::path::Path,
+            _: &strop_git::Hunk,
+        ) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn unstage_hunk(
+            &self,
+            _: &std::path::Path,
+            _: &strop_git::Hunk,
+        ) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn discard_hunk(
+            &self,
+            _: &std::path::Path,
+            _: &strop_git::Hunk,
+        ) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn stage_path(&self, _: &std::path::Path) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn unstage_path(&self, _: &std::path::Path) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn discard_path(&self, _: &strop_git::StatusEntry) -> Result<(), strop_git::GitError> {
+            Err(nothing())
+        }
+        fn index_stamp(&self) -> Result<Option<strop_git::IndexStamp>, strop_git::GitError> {
+            Ok(None)
+        }
+        fn read_index(&self) -> Result<strop_git::IndexSnapshot, strop_git::GitError> {
+            Ok(strop_git::IndexSnapshot::new([]))
+        }
+        fn head_blob(
+            &self,
+            _: &std::path::Path,
+        ) -> Result<Option<strop_git::BlobId>, strop_git::GitError> {
+            Ok(None)
+        }
+        fn blob_text(&self, _: strop_git::BlobId, _: &str) -> Result<String, strop_git::GitError> {
+            Err(nothing())
+        }
+    }
+
+    impl strop_git::port::Git for FakeGit {
+        fn discover(&self, from: &std::path::Path) -> Option<Box<dyn strop_git::port::Repository>> {
+            Some(Box::new(FakeRepo(from.to_path_buf())))
+        }
+        fn gutter(
+            &self,
+            rel: std::path::PathBuf,
+            _head: Option<&str>,
+            _index: Option<&str>,
+            _text: &str,
+        ) -> Result<strop_git::Gutter, strop_git::GitError> {
+            Ok(strop_git::Gutter {
+                rel,
+                unstaged: Vec::new(),
+                staged: Vec::new(),
+                untracked: false,
+            })
+        }
+        fn blame_line(
+            &self,
+            _: &strop_git::GitExec<'_>,
+            _: &CancelToken,
+            _: &std::path::Path,
+            _: usize,
+        ) -> Result<strop_git::memory::BlameCard, strop_git::ReadError> {
+            Err(strop_git::ReadError::NoBlame("line"))
+        }
+        fn blame_file(
+            &self,
+            _: &strop_git::GitExec<'_>,
+            _: &CancelToken,
+            _: &std::path::Path,
+        ) -> Result<Vec<strop_git::memory::BlameLine>, strop_git::ReadError> {
+            Err(strop_git::ReadError::NoBlame("file"))
+        }
+        fn show_commit(
+            &self,
+            _: &strop_git::GitExec<'_>,
+            _: &CancelToken,
+            _: &str,
+        ) -> Result<strop_git::memory::CommitDetail, strop_git::ReadError> {
+            Ok(strop_git::memory::CommitDetail::default())
+        }
+        fn read_history(
+            &self,
+            _: &strop_git::HistoryRead<'_>,
+            _: &mut dyn FnMut(Vec<strop_git::log::LogRow>),
+        ) -> Result<(), strop_git::ReadError> {
+            Ok(())
+        }
+        fn run_porcelain(
+            &self,
+            _: &strop_git::GitExec<'_>,
+            _: &[std::ffi::OsString],
+            _: std::time::Duration,
+            _: &CancelToken,
+        ) -> Result<strop_git::GitRun, strop_git::GitExecError> {
+            Err(strop_git::GitExecError::Unavailable)
+        }
+        fn remote_discover(
+            &self,
+            _: &strop_workspace::RemoteEndpoint,
+            _: &std::path::Path,
+            _: &strop_remote::exec::ExecHost,
+            _: &CancelToken,
+        ) -> Result<Option<std::path::PathBuf>, strop_git::RemoteGitError> {
+            Ok(None)
+        }
+        fn remote_context(
+            &self,
+            _: &strop_workspace::RemoteEndpoint,
+            _: &std::path::Path,
+            _: &strop_remote::exec::ExecHost,
+            _: &CancelToken,
+        ) -> Result<strop_git::GitContext, strop_git::RemoteGitError> {
+            Err(strop_git::RemoteGitError::Capability(
+                "a fake service".into(),
+            ))
+        }
+        fn remote_gutter(
+            &self,
+            _: strop_git::port::RemoteRepo<'_>,
+            _: Option<&str>,
+            _: &std::path::Path,
+            _: &str,
+            _: &strop_remote::exec::ExecHost,
+            _: &CancelToken,
+        ) -> Result<strop_git::port::RemoteGutter, strop_git::RemoteGitError> {
+            Err(strop_git::RemoteGitError::Capability(
+                "a fake service".into(),
+            ))
+        }
+        fn remote_commit_file_diff(
+            &self,
+            _: &strop_workspace::RemoteEndpoint,
+            _: &std::path::Path,
+            _: &str,
+            _: &std::path::Path,
+            _: &strop_remote::exec::ExecHost,
+            _: &CancelToken,
+        ) -> Result<strop_git::FileDiff, strop_git::RemoteGitError> {
+            Err(strop_git::RemoteGitError::Capability(
+                "a fake service".into(),
+            ))
+        }
+    }
+
+    /// An editor on `f.rs` of a plain directory (no repository on disk) whose Git service is
+    /// the [`FakeGit`] double, with discovery settled.
+    pub fn fake_fixture() -> (tempfile::TempDir, Editor) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("f.rs"), "fn a() {}\nfn b() {}\n").unwrap();
+        let mut e = Editor::new(open_buffer(root.join("f.rs").to_str().unwrap()).unwrap());
+        e.set_git_service(Arc::new(FakeGit));
+        e.cwd = root.to_path_buf();
+        e.discover_git();
+        settle(&mut e, |editor| editor.git.is_some());
+        (dir, e)
+    }
 
     /// Run `git` in `root` through the engine's one process runner and return its stdout. A
     /// non-zero exit is not an error here: fixtures read what git printed, as `output()` did.

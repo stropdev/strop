@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use super::RemoteGitError;
+use strop_git::RemoteGitError;
 
 // ---- pure wire parsers ---------------------------------------------------
 //

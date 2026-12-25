@@ -370,8 +370,10 @@ pub(super) fn replace_buffer(editor: Editor, text: &str) -> io::Result<Editor> {
     let terminal_keyboard = editor.terminal_keyboard_flags();
     let terminal_host = editor.terminal_host();
     let picker_io = editor.picker_io();
+    let git_service = editor.git_service();
     let mut editor = Editor::new_in(strop_core::Buffer::from_text(text), cwd);
     editor.set_terminal_host(terminal_host);
+    editor.set_git_service(git_service);
     if let Some(io) = picker_io {
         editor.set_picker_io(io);
     }

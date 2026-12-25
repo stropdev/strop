@@ -17,6 +17,7 @@ fn write_message(e: &mut Editor, message: &str) {
 
 #[test]
 fn cc_opens_the_message_file_with_the_staged_summary() {
+    crate::real_git();
     let (dir, e) = commit_fixture();
     assert_eq!(
         e.buf().path.as_deref(),
@@ -33,15 +34,16 @@ fn cc_opens_the_message_file_with_the_staged_summary() {
 
 #[test]
 fn cc_opens_the_message_when_the_status_refreshed_meanwhile() {
+    crate::real_git();
     // writing the template wakes the watcher, and the status buffer
     // refreshes while the message file is still opening: the open lands
     let (dir, mut e) = status_fixture();
     key(&mut e, "s");
     let status = e.current();
     e.feed_text("cc");
-    crate::editor::test_support::git::settle(&mut e, |e| e.git_work.draft.is_none());
+    strop_engine::editor::test_support::git::settle(&mut e, |e| e.seam_git_draft_idle());
     let snapshot = text(&e);
-    e.replace_system(status, &snapshot).unwrap();
+    e.seam_replace_system(status, &snapshot);
     settle_work(&mut e);
     assert_eq!(
         e.buf().path.as_deref(),
@@ -51,14 +53,15 @@ fn cc_opens_the_message_when_the_status_refreshed_meanwhile() {
 
 #[test]
 fn wq_commits_what_was_staged_and_nothing_else() {
+    crate::real_git();
     let (dir, mut e) = commit_fixture();
     write_message(&mut e, "notes: say more");
     key(&mut e, ":wq\r");
     assert_eq!(subject(dir.path()), "notes: say more");
     assert!(
-        e.message.starts_with("[main ") && e.message.ends_with("notes: say more"),
+        e.message().starts_with("[main ") && e.message().ends_with("notes: say more"),
         "git's own summary line: {}",
-        e.message
+        e.message()
     );
     assert_eq!(
         git_out(dir.path(), &["log", "-1", "--format=", "--name-only"]),
@@ -77,6 +80,7 @@ fn wq_commits_what_was_staged_and_nothing_else() {
 
 #[test]
 fn w_then_q_commits_too() {
+    crate::real_git();
     let (dir, mut e) = commit_fixture();
     write_message(&mut e, "two steps");
     key(&mut e, ":w\r");
@@ -87,10 +91,11 @@ fn w_then_q_commits_too() {
 
 #[test]
 fn q_bang_aborts() {
+    crate::real_git();
     let (dir, mut e) = commit_fixture();
     write_message(&mut e, "never mind");
     key(&mut e, ":q!\r");
-    assert_eq!(e.message, "commit aborted");
+    assert_eq!(e.message(), "commit aborted");
     assert_eq!(subject(dir.path()), "base");
     assert!(
         porcelain(dir.path()).contains("M  notes.md"),
@@ -100,27 +105,30 @@ fn q_bang_aborts() {
 
 #[test]
 fn an_empty_message_is_git_s_refusal() {
+    crate::real_git();
     let (dir, mut e) = commit_fixture();
     key(&mut e, ":wq\r");
     assert!(
-        e.message.contains("empty commit message"),
+        e.message().contains("empty commit message"),
         "git's words: {}",
-        e.message
+        e.message()
     );
     assert_eq!(subject(dir.path()), "base");
 }
 
 #[test]
 fn nothing_staged_refuses_before_a_buffer_opens() {
+    crate::real_git();
     let (_dir, mut e) = status_fixture();
     let status = e.current();
     key(&mut e, "cc");
-    assert_eq!(e.message, "nothing staged — s stages a file in Space g g");
+    assert_eq!(e.message(), "nothing staged — s stages a file in Space g g");
     assert_eq!(e.current(), status);
 }
 
 #[test]
 fn space_g_c_commits_from_a_file_buffer() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     dirty(dir.path());
     git(dir.path(), &["add", "scratch.txt"]);
@@ -135,6 +143,7 @@ fn space_g_c_commits_from_a_file_buffer() {
 
 #[test]
 fn ca_amends_starting_from_the_last_message() {
+    crate::real_git();
     let (dir, mut e) = status_fixture();
     key(&mut e, "s");
     key(&mut e, "ca");
@@ -157,6 +166,7 @@ fn ca_amends_starting_from_the_last_message() {
 /// output is what the echo row shows.
 #[test]
 fn a_failing_hook_stops_the_commit_with_its_own_words() {
+    crate::real_git();
     use std::os::unix::fs::PermissionsExt;
     let (dir, mut e) = commit_fixture();
     let hook = dir.path().join(".git/hooks/pre-commit");
@@ -169,7 +179,7 @@ fn a_failing_hook_stops_the_commit_with_its_own_words() {
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     write_message(&mut e, "blocked");
     key(&mut e, ":wq\r");
-    assert_eq!(e.message, "lint: trailing space");
+    assert_eq!(e.message(), "lint: trailing space");
     assert_eq!(subject(dir.path()), "base");
     assert!(porcelain(dir.path()).contains("M  notes.md"));
 }
@@ -178,6 +188,7 @@ fn a_failing_hook_stops_the_commit_with_its_own_words() {
 /// not closing the last pane.
 #[test]
 fn wq_commits_from_a_split() {
+    crate::real_git();
     let (dir, mut e) = commit_fixture();
     e.feed_text(":vs\r");
     write_message(&mut e, "from a split");
@@ -186,7 +197,7 @@ fn wq_commits_from_a_split() {
 }
 
 fn branch_rows(e: &Editor) -> Vec<String> {
-    let glue = e.picker.as_ref().expect("the branch picker is open");
+    let glue = e.picker().expect("the branch picker is open");
     assert_eq!(glue.picker.kind, strop_picker::Kind::Branches);
     glue.picker
         .items
@@ -208,6 +219,7 @@ fn accept(e: &mut Editor) {
 
 #[test]
 fn space_g_b_lists_branches_and_enter_switches() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     git(dir.path(), &["branch", "topic"]);
     key(&mut e, " gb");
@@ -218,9 +230,9 @@ fn space_g_b_lists_branches_and_enter_switches() {
     e.paste_bracketed("top");
     accept(&mut e);
     assert_eq!(branch(dir.path()), "topic");
-    assert_eq!(e.message, "Switched to branch 'topic'");
+    assert_eq!(e.message(), "Switched to branch 'topic'");
     assert_eq!(
-        e.git.as_ref().unwrap().head_branch.as_deref(),
+        e.git().unwrap().head_branch.as_deref(),
         Some("topic"),
         "the modeline's branch follows"
     );
@@ -228,6 +240,7 @@ fn space_g_b_lists_branches_and_enter_switches() {
 
 #[test]
 fn a_switch_that_would_lose_work_is_refused_in_git_s_words() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     git(dir.path(), &["checkout", "-qb", "topic"]);
     std::fs::write(dir.path().join("notes.md"), "# topic notes\n").unwrap();
@@ -239,9 +252,10 @@ fn a_switch_that_would_lose_work_is_refused_in_git_s_words() {
     accept(&mut e);
     assert_eq!(branch(dir.path()), "main");
     assert!(
-        e.message.contains("would be overwritten by checkout") && e.message.contains("notes.md"),
+        e.message().contains("would be overwritten by checkout")
+            && e.message().contains("notes.md"),
         "{}",
-        e.message
+        e.message()
     );
     assert_eq!(
         std::fs::read_to_string(dir.path().join("notes.md")).unwrap(),
@@ -251,21 +265,22 @@ fn a_switch_that_would_lose_work_is_refused_in_git_s_words() {
 
 #[test]
 fn the_typed_name_creates_a_branch() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     key(&mut e, " gb");
     e.paste_bracketed("feature/status");
     accept(&mut e);
     assert_eq!(branch(dir.path()), "feature/status");
-    assert_eq!(e.message, "Switched to a new branch 'feature/status'");
+    assert_eq!(e.message(), "Switched to a new branch 'feature/status'");
 
     // git validates the name; an empty one never reaches it
     key(&mut e, " gb");
     e.paste_bracketed("bad..name");
     accept(&mut e);
     assert!(
-        e.message.contains("not a valid branch name"),
+        e.message().contains("not a valid branch name"),
         "{}",
-        e.message
+        e.message()
     );
     assert_eq!(branch(dir.path()), "feature/status");
 }
@@ -274,6 +289,7 @@ fn the_typed_name_creates_a_branch() {
 /// shows the new branch's text.
 #[test]
 fn switching_reloads_clean_buffers() {
+    crate::real_git();
     let (dir, mut e) = work_fixture();
     git(dir.path(), &["checkout", "-qb", "topic"]);
     std::fs::write(dir.path().join("src/lib.rs"), "topic text\n").unwrap();

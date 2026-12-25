@@ -5,9 +5,7 @@
 //! every run; ages come from injected log rows.
 use std::path::Path;
 
-use strop_engine::editor::test_support::git::{
-    editor_in, log_rows_fixture, pump, pump_hunks, settle_dives,
-};
+use crate::git_fixtures::{editor_in, log_rows_fixture, pump, pump_hunks, settle_dives};
 
 use super::golden::assert_golden;
 use super::golden_tests::{frame, settle_analysis, Settle, THEMES};

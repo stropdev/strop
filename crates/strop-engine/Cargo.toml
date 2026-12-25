@@ -24,7 +24,6 @@ strop-picker = { path = "../strop-picker" }
 # Fixtures walk the real file system (test-support); frontends install theirs.
 strop-picker-io = { path = "../strop-picker-io", optional = true }
 strop-git = { path = "../strop-git" }
-strop-git-io = { path = "../strop-git-io" }
 strop-syntax = { path = "../strop-syntax" }
 strop-lsp = { path = "../strop-lsp" }
 strop-lsp-io = { path = "../strop-lsp-io" }

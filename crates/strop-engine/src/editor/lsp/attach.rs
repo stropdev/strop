@@ -235,6 +235,8 @@ pub(crate) struct DiscoverInput {
     /// `PATH`, from the editor's host environment.
     pub path: Option<std::ffi::OsString>,
     pub transport: Arc<Mutex<HashMap<ServerId, LiveTransport>>>,
+    /// Finds the repository a remote attach roots in.
+    pub git: Arc<dyn strop_git::port::Git>,
 }
 
 /// Native discovery, dispatched by target: local layers → spec →
@@ -459,6 +461,7 @@ mod tests {
             xdg: None,
             path: None,
             transport: Arc::new(Mutex::new(HashMap::new())),
+            git: Arc::new(strop_git::port::Unavailable),
         }
     }
 

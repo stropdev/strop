@@ -169,7 +169,7 @@ impl MutationOp {
     /// order; the first failure stops the batch and is reported.
     pub(crate) fn apply(
         &self,
-        repo: &strop_git_io::Repo,
+        repo: &dyn strop_git::port::Repository,
         rel: &std::path::Path,
     ) -> Result<(), String> {
         let each =
@@ -181,8 +181,12 @@ impl MutationOp {
                     .map_err(|error| error.to_string())
             };
         match self {
-            Self::Stage { hunk } => repo.stage_hunk(rel, hunk),
-            Self::Unstage { hunk } => repo.unstage_hunk(rel, hunk),
+            Self::Stage { hunk } => repo
+                .stage_hunk(rel, hunk)
+                .map_err(|error| error.to_string()),
+            Self::Unstage { hunk } => repo
+                .unstage_hunk(rel, hunk)
+                .map_err(|error| error.to_string()),
             Self::DiscardHunk { hunk } => repo
                 .discard_hunk(rel, hunk)
                 .map_err(|error| error.to_string()),

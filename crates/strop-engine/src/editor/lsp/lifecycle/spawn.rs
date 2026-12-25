@@ -59,6 +59,7 @@ impl Editor {
             xdg: strop_lsp::languages::xdg_path(),
             path: self.host_path(),
             transport: self.lsp_state.attach.transport.clone(),
+            git: self.git_service(),
         };
         let cancelled = attach::AttachRecord {
             ticket,

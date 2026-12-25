@@ -1,5 +1,5 @@
 use super::*;
-use crate::exec::GitRun;
+use strop_git::GitRun;
 
 const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 

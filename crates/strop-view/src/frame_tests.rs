@@ -157,7 +157,7 @@ fn key_soup_never_panics() {
 
 #[test]
 fn blame_gutter_refuses_unsaved_shifted_lines() {
-    use strop_engine::editor::test_support::git::{editor_in, git_out, pump_ready};
+    use crate::git_fixtures::{editor_in, git_out, pump_ready};
 
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -203,7 +203,7 @@ fn blame_gutter_refuses_unsaved_shifted_lines() {
 /// Golden shape: the blame column renders per line.
 #[test]
 fn blame_gutter_renders() {
-    use strop_engine::editor::test_support::git::{fixture, git_out, pump_ready, settle};
+    use crate::git_fixtures::{fixture, git_out, pump_ready, settle};
 
     let (dir, mut e) = fixture();
     let root = dir.path().to_path_buf();

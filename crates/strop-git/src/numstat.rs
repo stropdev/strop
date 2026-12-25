@@ -21,12 +21,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::error::ParseError;
 use crate::memory::{ChangedFile, FileStatus};
 
 /// Parse a whole `--raw --numstat -z` stream. Malformed output is an
 /// error: a dropped row here would silently hide a file from the dive
 /// view, and a misaligned parse could promote garbage to a path identity.
-pub fn parse_show(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
+pub fn parse_show(buf: &[u8]) -> Result<Vec<ChangedFile>, ParseError> {
     let (statuses, numstat) = parse_raw(buf)?;
     let mut rows = parse_numstat(numstat)?;
     for row in &mut rows {
@@ -39,7 +40,7 @@ pub fn parse_show(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
 
 /// The raw records at the head of the stream, by destination path; and
 /// the rest of the stream.
-fn parse_raw(mut rest: &[u8]) -> Result<(HashMap<&Path, FileStatus>, &[u8]), String> {
+fn parse_raw(mut rest: &[u8]) -> Result<(HashMap<&Path, FileStatus>, &[u8]), ParseError> {
     let mut statuses = HashMap::new();
     while rest.first() == Some(&b':') {
         let (header, tail) = split(rest, 0, "raw record")?;
@@ -48,8 +49,8 @@ fn parse_raw(mut rest: &[u8]) -> Result<(HashMap<&Path, FileStatus>, &[u8]), Str
         let letters = header
             .rsplit(|byte| *byte == b' ')
             .next()
-            .ok_or("git raw: malformed record")?;
-        let status = FileStatus::from_letter(*letters.first().ok_or("git raw: no status")?);
+            .ok_or(ParseError::Malformed("raw"))?;
+        let status = FileStatus::from_letter(*letters.first().ok_or(ParseError::NoStatus)?);
         let (path, tail) = if matches!(status, FileStatus::Renamed | FileStatus::Copied) {
             let (_old, tail) = path_field(tail)?;
             path_field(tail)?
@@ -63,7 +64,7 @@ fn parse_raw(mut rest: &[u8]) -> Result<(HashMap<&Path, FileStatus>, &[u8]), Str
 }
 
 /// Parse a whole `--numstat -z` stream.
-pub fn parse_numstat(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
+pub fn parse_numstat(buf: &[u8]) -> Result<Vec<ChangedFile>, ParseError> {
     let mut rows = Vec::new();
     let mut rest = buf;
     while !rest.is_empty() {
@@ -71,7 +72,7 @@ pub fn parse_numstat(buf: &[u8]) -> Result<Vec<ChangedFile>, String> {
         // A NUL where a path would start is the rename marker; a path
         // can never begin with one (it is the field terminator).
         let (old_path, path, tail) = if tail.first() == Some(&0) {
-            let (old, tail) = path_field(&tail[1..])?;
+            let (old, tail) = path_field(tail.get(1..).unwrap_or_default())?;
             let (path, tail) = path_field(tail)?;
             (Some(old.to_owned()), path, tail)
         } else {
@@ -102,7 +103,7 @@ type Counts = Option<(usize, usize)>;
 /// `<added>\t<deleted>\t` header of one record: the two counts, or None
 /// for a binary file (`-\t-`), where line counts do not apply. A binary
 /// row keeps 0/0 counts so it stays visible in the file list.
-fn counts(buf: &[u8]) -> Result<(Counts, &[u8]), String> {
+fn counts(buf: &[u8]) -> Result<(Counts, &[u8]), ParseError> {
     let (added, buf) = split(buf, b'\t', "added count")?;
     let (deleted, buf) = split(buf, b'\t', "deleted count")?;
     if added == b"-" && deleted == b"-" {
@@ -115,28 +116,34 @@ fn counts(buf: &[u8]) -> Result<(Counts, &[u8]), String> {
 }
 
 /// One numstat count: a decimal line total.
-fn count(field: &[u8], what: &str) -> Result<usize, String> {
+fn count(field: &[u8], what: &'static str) -> Result<usize, ParseError> {
     std::str::from_utf8(field)
         .ok()
         .and_then(|s| s.parse().ok())
-        .ok_or_else(|| format!("git numstat: malformed {what} count"))
+        .ok_or(ParseError::BadCount(what))
 }
 
 /// Split at the first `sep` byte; the tail excludes it.
-fn split<'a>(buf: &'a [u8], sep: u8, what: &str) -> Result<(&'a [u8], &'a [u8]), String> {
-    buf.iter()
+fn split<'a>(
+    buf: &'a [u8],
+    sep: u8,
+    what: &'static str,
+) -> Result<(&'a [u8], &'a [u8]), ParseError> {
+    let at = buf
+        .iter()
         .position(|&b| b == sep)
-        .map(|i| (&buf[..i], &buf[i + 1..]))
-        .ok_or_else(|| format!("git numstat: unterminated {what}"))
+        .ok_or(ParseError::Unterminated(what))?;
+    let (field, rest) = buf.split_at(at);
+    Ok((field, rest.get(1..).unwrap_or_default()))
 }
 
 /// One borrowed native path field. Rename sources can be validated without
 /// allocating a pathname that will be discarded.
-fn path_field(buf: &[u8]) -> Result<(&Path, &[u8]), String> {
+fn path_field(buf: &[u8]) -> Result<(&Path, &[u8]), ParseError> {
     use std::os::unix::ffi::OsStrExt;
     let (field, tail) = split(buf, 0, "path")?;
     if field.is_empty() {
-        return Err("git numstat: empty path".into());
+        return Err(ParseError::EmptyPath);
     }
     Ok((Path::new(std::ffi::OsStr::from_bytes(field)), tail))
 }

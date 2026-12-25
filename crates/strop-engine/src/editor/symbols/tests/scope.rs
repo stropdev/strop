@@ -266,27 +266,6 @@ fn a_stuck_build_holds_nothing_up_and_the_path_is_carried() {
 }
 
 #[test]
-fn a_commits_diff_has_no_path() {
-    use crate::editor::test_support::git::{fixture, pump, settle};
-    use crate::editor::Surface;
-    let (_directory, mut e) = fixture();
-    e.open_log(false);
-    pump(&mut e);
-    e.feed(Key::Enter);
-    settle(&mut e, |e| {
-        matches!(e.surface(), Some(Surface::ChangedFiles { .. }))
-    });
-    e.feed(Key::Enter);
-    settle(&mut e, |e| {
-        matches!(e.surface(), Some(Surface::Diff { .. }))
-    });
-    turn(&mut e, Key::Esc);
-    e.wait_symbols();
-    assert!(e.buf().text().to_string().contains("fn b() {}"));
-    assert_eq!(path(&e), None, "a diff of a Rust file");
-}
-
-#[test]
 fn without_a_server_the_outline_names_the_impl_and_its_method() {
     let mut e = editor("lib.rs", NESTED);
     turn(&mut e, Key::Esc);

@@ -27,8 +27,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use strop_core::worker::Failure;
+use strop_git::port::{Git, Repository};
 use strop_git::GitError;
-use strop_git_io::{BlobId, Gutter, IndexStamp, Repo};
+use strop_git::{BlobId, Gutter, IndexSnapshot, IndexStamp};
 
 use super::{git_failure, repo_or_unavailable};
 use crate::editor::cache::{Cache, Key};
@@ -48,7 +49,7 @@ const INTERNED: usize = 4096;
 const REPOS: usize = 8;
 
 struct Held {
-    repo: Repo,
+    repo: Box<dyn Repository>,
     serial: u64,
     stamp: Option<IndexStamp>,
     generation: u64,
@@ -65,7 +66,7 @@ struct Texts {
 
 impl Texts {
     /// The text of blob `id`: kept, or read and kept.
-    fn get(&mut self, repo: &Repo, id: BlobId, edge: &str) -> Result<Arc<str>, GitError> {
+    fn get(&mut self, repo: &dyn Repository, id: BlobId, edge: &str) -> Result<Arc<str>, GitError> {
         if !self.ids.contains_key(&id) && self.ids.len() >= INTERNED {
             self.ids.clear();
             self.cache.retire_producer(BLOB);
@@ -92,14 +93,20 @@ impl Texts {
 
 /// The kept index reads and blob texts.
 struct Tables {
-    indexes: Cache<strop_git_io::IndexSnapshot>,
+    indexes: Cache<IndexSnapshot>,
     /// Index files read, not served from the cache.
     index_reads: usize,
     texts: Texts,
 }
 
 impl Tables {
-    fn gutter(&mut self, held: &mut Held, path: &Path, text: &str) -> Result<Gutter, GitError> {
+    fn gutter(
+        &mut self,
+        git: &dyn Git,
+        held: &mut Held,
+        path: &Path,
+        text: &str,
+    ) -> Result<Gutter, GitError> {
         let rel = held.repo.rel_path(path)?;
         let stamp = held.repo.index_stamp()?;
         if held.generation == 0 || stamp != held.stamp {
@@ -122,34 +129,37 @@ impl Tables {
             }
         };
         let head = match held.repo.head_blob(&rel)? {
-            Some(id) => Some(self.texts.get(&held.repo, id, "HEAD")?),
+            Some(id) => Some(self.texts.get(held.repo.as_ref(), id, "HEAD")?),
             None => None,
         };
         let index = match staged {
-            Some(id) => Some(self.texts.get(&held.repo, id, "index")?),
+            Some(id) => Some(self.texts.get(held.repo.as_ref(), id, "index")?),
             None => None,
         };
-        Gutter::from_bases(rel, head.as_deref(), index.as_deref(), text)
+        git.gutter(rel, head.as_deref(), index.as_deref(), text)
     }
 }
 
 pub(crate) struct GutterBases {
+    git: Arc<dyn Git>,
     repos: HashMap<PathBuf, Held>,
     next_repo: u64,
     tables: Tables,
 }
 
 /// What the cache did not answer: whole index reads and blob reads.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Reads {
     pub index: usize,
     pub blobs: usize,
 }
 
-impl Default for GutterBases {
-    fn default() -> Self {
+impl GutterBases {
+    /// Empty bases reading through `git`.
+    pub(crate) fn new(git: Arc<dyn Git>) -> Self {
         Self {
+            git,
             repos: HashMap::new(),
             next_repo: 0,
             tables: Tables {
@@ -164,10 +174,13 @@ impl Default for GutterBases {
             },
         }
     }
-}
 
-impl GutterBases {
-    #[cfg(test)]
+    /// Start over empty: what a panic mid-update leaves is not served from.
+    pub(crate) fn reset(&mut self) {
+        *self = Self::new(self.git.clone());
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn reads(&self) -> Reads {
         Reads {
             index: self.tables.index_reads,
@@ -189,7 +202,7 @@ impl GutterBases {
         let held = match self.repos.entry(workdir.to_path_buf()) {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => {
-                let repo = repo_or_unavailable(workdir)?;
+                let repo = repo_or_unavailable(self.git.as_ref(), workdir)?;
                 self.next_repo += 1;
                 entry.insert(Held {
                     repo,
@@ -200,7 +213,7 @@ impl GutterBases {
             }
         };
         self.tables
-            .gutter(held, path, text)
+            .gutter(self.git.as_ref(), held, path, text)
             .map_err(|error| git_failure("read gutter", error))
     }
 }

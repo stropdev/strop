@@ -1,0 +1,35 @@
+//! Git fixtures for the view's tests: the engine's, with the real Git service named first.
+//! The engine names no I/O crate (#532), so a test that renders a real repository's status,
+//! log or blame hands it the service itself.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use strop_engine::editor::test_support::git as engine;
+use strop_engine::editor::Editor;
+
+pub(crate) use engine::{
+    git_out, log_rows_fixture, pump, pump_hunks, pump_ready, settle, settle_dives, settle_work,
+};
+
+fn real() {
+    engine::provide(Arc::new(strop_git_io::LocalGit));
+}
+
+/// See `test_support::git::fixture`.
+pub(crate) fn fixture() -> (tempfile::TempDir, Editor) {
+    real();
+    engine::fixture()
+}
+
+/// See `test_support::git::work_fixture`.
+pub(crate) fn work_fixture() -> (tempfile::TempDir, Editor) {
+    real();
+    engine::work_fixture()
+}
+
+/// See `test_support::git::editor_in`.
+pub(crate) fn editor_in(root: &Path, file: &str) -> Editor {
+    real();
+    engine::editor_in(root, file)
+}

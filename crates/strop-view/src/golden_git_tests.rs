@@ -4,7 +4,7 @@
 //! driven through the keys a user presses.
 use std::path::Path;
 
-use strop_engine::editor::test_support::git::{settle_work, work_fixture};
+use crate::git_fixtures::{settle_work, work_fixture};
 
 use super::golden::assert_golden;
 use super::golden_tests::{frame, settle_analysis, Settle, SIZES, THEMES};
