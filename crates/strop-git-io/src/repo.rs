@@ -37,7 +37,6 @@ impl Repo {
         remotes
             .iter()
             .flatten()
-            .flatten()
             .filter_map(|name| {
                 self.inner
                     .find_remote(name)
@@ -226,6 +225,7 @@ impl Repo {
         let mut opts = git2::DiffOptions::new();
         opts.context_lines(3)
             .pathspec(path)
+            .map_err(native)?
             .disable_pathspec_match(true)
             .include_unmodified(false);
         let diff = self

@@ -45,13 +45,15 @@ fn stats_of(diff: &git2::Diff) -> Result<HashMap<PathBuf, LineStat>, GitError> {
 
 /// Diff options limited to exactly `paths`: no glob matching, so libgit2
 /// walks only the directories that hold them.
-fn exact_paths(paths: &[&Path]) -> git2::DiffOptions {
+fn exact_paths(paths: &[&Path]) -> Result<git2::DiffOptions, GitError> {
     let mut options = git2::DiffOptions::new();
     options.disable_pathspec_match(true);
     for path in paths {
-        options.pathspec(path.as_os_str());
+        options
+            .pathspec(path.as_os_str())
+            .map_err(|error| native("diff path", error))?;
     }
-    options
+    Ok(options)
 }
 
 fn native(op: &str, error: git2::Error) -> GitError {
@@ -154,7 +156,7 @@ impl Repo {
                 .head()
                 .ok()
                 .and_then(|head| head.peel_to_tree().ok());
-            let mut options = exact_paths(&staged_paths);
+            let mut options = exact_paths(&staged_paths)?;
             let staged = self
                 .inner
                 .diff_tree_to_index(head.as_ref(), Some(&index), Some(&mut options))
@@ -162,7 +164,7 @@ impl Repo {
             stats.staged = stats_of(&staged)?;
         }
         if !worktree_paths.is_empty() {
-            let mut options = exact_paths(&worktree_paths);
+            let mut options = exact_paths(&worktree_paths)?;
             options
                 .include_untracked(true)
                 .recurse_untracked_dirs(false)
@@ -202,7 +204,7 @@ impl Repo {
         }
         let local = git2::Branch::wrap(head);
         let upstream = local.upstream().ok()?;
-        let name = upstream.name().ok()??.to_string();
+        let name = upstream.name().ok()?.to_string();
         let (ahead, behind) = self
             .inner
             .graph_ahead_behind(local.get().target()?, upstream.get().target()?)
@@ -299,7 +301,8 @@ impl Repo {
                 checkout
                     .force()
                     .disable_pathspec_match(true)
-                    .path(&entry.rel);
+                    .path(&entry.rel)
+                    .map_err(|error| native("discard path", error))?;
                 self.inner
                     .checkout_index(None, Some(&mut checkout))
                     .map_err(|error| native("discard", error))
@@ -372,7 +375,7 @@ impl Repo {
             .map_err(|error| native("branches", error))?;
         for item in listed {
             let (branch, kind) = item.map_err(|error| native("branches", error))?;
-            let Ok(Some(name)) = branch.name() else {
+            let Ok(name) = branch.name() else {
                 continue; // a non-UTF-8 ref name cannot be typed back to git
             };
             let remote = kind == git2::BranchType::Remote;
