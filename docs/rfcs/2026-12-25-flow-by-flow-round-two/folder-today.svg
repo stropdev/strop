@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">t6-folder-today</title>
+<desc id="d">t6-folder-today</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="831.60" height="17.5" fill="#262422"/>
+<text x="12.00" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f" font-weight="bold">▌</text>
+<text x="37.20" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">1</text>
+<text x="62.40" y="25.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">ledger.rs</text>
+<text x="297.60" y="25.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">976   2w</text>
+<text x="37.20" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">2</text>
+<text x="62.40" y="42.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">lib.rs</text>
+<text x="306.00" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">47   2w</text>
+<text x="37.20" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">3</text>
+<text x="62.40" y="60.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">main.rs</text>
+<text x="297.60" y="60.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">649   2w</text>
+<text x="37.20" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">4</text>
+<text x="62.40" y="77.80" textLength="67.20" lengthAdjust="spacingAndGlyphs">parse.rs</text>
+<text x="289.20" y="77.80" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">1.4K   2w</text>
+<text x="37.20" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">5</text>
+<text x="62.40" y="95.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">report.rs</text>
+<text x="297.60" y="95.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">878   2w</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">NORMAL</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">main</text>
+<text x="163.20" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">src/</text>
+<text x="633.60" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-weight="bold">LSP?</text>
+<text x="684.00" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">5 items</text>
+<text x="768.00" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">20%</text>
+<text x="810.00" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">1:1</text>
+</g></svg>

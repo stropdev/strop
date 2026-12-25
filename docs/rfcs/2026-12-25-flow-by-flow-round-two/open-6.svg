@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">Nothing open matches</title>
+<desc id="d">Nothing open matches</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<rect x="12.00" y="12.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="25.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">buffers</text>
+<text x="784.80" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">0 of 7</text>
+<rect x="12.00" y="29.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">❯</text>
+<text x="37.20" y="42.80" textLength="42.00" lengthAdjust="spacingAndGlyphs">edito</text>
+<text x="79.20" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▏</text>
+<rect x="12.00" y="47.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="12.00" y="60.30" textLength="840.00" lengthAdjust="spacingAndGlyphs" fill="#38352f">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<rect x="12.00" y="64.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="77.80" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">no open buffer matches</text>
+<rect x="12.00" y="82.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="99.50" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="87.60" y="112.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">look for</text>
+<text x="163.20" y="112.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">edito</text>
+<text x="213.60" y="112.80" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">in all files</text>
+<rect x="12.00" y="117.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="134.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="152.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="169.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="187.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="204.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="222.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="239.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="257.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="274.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="292.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="309.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="327.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="344.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="362.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="379.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="397.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="414.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="432.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="449.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="467.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="484.50" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#b5decc"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">BUFFERS</text>
+<text x="112.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="532.80" textLength="134.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">search all files</text>
+<text x="322.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">ctrl-u</text>
+<text x="381.60" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">clear</text>
+<text x="448.80" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="482.40" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">keys</text>
+</g></svg>

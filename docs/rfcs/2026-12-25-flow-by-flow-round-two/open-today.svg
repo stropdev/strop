@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">t1-open-today</title>
+<desc id="d">t1-open-today</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="28.80" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">12</text>
+<text x="62.40" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#5d676c">let</text>
+<text x="163.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">kind</text>
+<text x="205.20" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">=</text>
+<text x="222.00" y="25.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">listing</text>
+<text x="280.80" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">.</text>
+<text x="289.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">kind</text>
+<text x="322.80" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">();</text>
+<rect x="843.60" y="29.50" width="8.40" height="17.5" fill="#46433f"/>
+<text x="28.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">13</text>
+<text x="62.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#5d676c">if</text>
+<text x="154.80" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">listing</text>
+<text x="222.00" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">==</text>
+<text x="247.20" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#62736a">Listing</text>
+<text x="306.00" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">::</text>
+<text x="322.80" y="42.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#62736a">Search</text>
+<text x="381.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">{</text>
+<rect x="843.60" y="47.00" width="8.40" height="17.5" fill="#46433f"/>
+<text x="28.80" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">14</text>
+<text x="62.40" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="60.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">self</text>
+<text x="196.80" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">.</text>
+<text x="205.20" y="60.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#7c7975">open_search</text>
+<text x="297.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="306.00" y="60.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c6148">false</text>
+<text x="348.00" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">);</text>
+<rect x="843.60" y="64.50" width="8.40" height="17.5" fill="#46433f"/>
+<text x="28.80" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">15</text>
+<text x="62.40" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="77.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#5d676c">return</text>
+<text x="213.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">;</text>
+<rect x="79.20" y="82.00" width="705.60" height="17.5" fill="#2a2826"/>
+<rect x="843.60" y="82.00" width="8.40" height="17.5" fill="#46433f"/>
+<text x="28.80" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">16</text>
+<text x="62.40" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="79.20" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<text x="96.00" y="95.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">buffers</text>
+<text x="163.20" y="95.30" textLength="588.00" lengthAdjust="spacingAndGlyphs" fill="#625d57">──────────────────────────────────────────────────────────────────────</text>
+<text x="759.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">7</text>
+<text x="776.40" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<rect x="79.20" y="99.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">17</text>
+<text x="62.40" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#e8985f">❯ ▏</text>
+<rect x="79.20" y="117.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">18</text>
+<text x="62.40" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="130.30" textLength="638.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">language:rust path:src/ glob:"**/*.rs" case:sensitive · ctrl-space lists all</text>
+<rect x="79.20" y="134.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="147.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">19</text>
+<text x="62.40" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="147.80" textLength="319.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">crates/strop-engine/src/editor/picker/</text>
+<text x="432.00" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs">op…</text>
+<text x="465.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="482.40" y="147.80" textLength="176.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">…ates/strop-view/src/</text>
+<text x="658.80" y="147.80" textLength="109.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">statusline.rs</text>
+<rect x="79.20" y="152.00" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="96.00" y="152.00" width="361.20" height="17.5" fill="#35322f"/>
+<rect x="457.20" y="152.00" width="327.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="165.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">20</text>
+<text x="62.40" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▌</text>
+<text x="112.80" y="165.30" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">crates/strop-view/src/</text>
+<text x="297.60" y="165.30" textLength="109.20" lengthAdjust="spacingAndGlyphs">statusline.rs</text>
+<text x="465.60" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">1</text>
+<text x="524.40" y="165.30" textLength="235.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! The modeline (0032, 0088</text>
+<rect x="79.20" y="169.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">21</text>
+<text x="62.40" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="182.80" textLength="176.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">crates/strop-git/src/</text>
+<text x="289.20" y="182.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">status.rs</text>
+<text x="465.60" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">2</text>
+<text x="524.40" y="182.80" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! plane at the terminal's b</text>
+<rect x="79.20" y="187.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">22</text>
+<text x="62.40" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="200.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">docs/</text>
+<text x="154.80" y="200.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">search.md</text>
+<text x="465.60" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">3</text>
+<text x="524.40" y="200.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//!</text>
+<rect x="79.20" y="204.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">23</text>
+<text x="62.40" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="217.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">[scratch]</text>
+<text x="465.60" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">4</text>
+<text x="524.40" y="217.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//!</text>
+<text x="558.00" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-style="italic">`</text>
+<text x="583.20" y="217.80" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-style="italic">NORMAL    main*  crate</text>
+<rect x="79.20" y="222.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">24</text>
+<text x="62.40" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="235.30" textLength="344.40" lengthAdjust="spacingAndGlyphs">term:///tmp/claude-1000/s/536317228200/s…</text>
+<text x="465.60" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">5</text>
+<text x="524.40" y="235.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//!</text>
+<rect x="79.20" y="239.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">25</text>
+<text x="62.40" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="252.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">README.md</text>
+<text x="465.60" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">6</text>
+<text x="524.40" y="252.80" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! The left half says what t</text>
+<rect x="79.20" y="257.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">26</text>
+<text x="62.40" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">7</text>
+<text x="524.40" y="270.30" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! path never jumps; recordi</text>
+<rect x="79.20" y="274.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">27</text>
+<text x="62.40" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">8</text>
+<text x="524.40" y="287.80" textLength="235.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! symbols that contain the</text>
+<rect x="79.20" y="292.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">28</text>
+<text x="62.40" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="499.20" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">9</text>
+<text x="524.40" y="305.30" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! the file's widest (0107).</text>
+<rect x="79.20" y="309.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">29</text>
+<text x="62.40" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">10</text>
+<text x="524.40" y="322.80" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! is happening: the pending</text>
+<rect x="79.20" y="327.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">30</text>
+<text x="62.40" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">11</text>
+<text x="524.40" y="340.30" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! footer, in the accent — 0</text>
+<rect x="79.20" y="344.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">31</text>
+<text x="62.40" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">12</text>
+<text x="524.40" y="357.80" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! non-zero, a 4-cell</text>
+<text x="717.60" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-style="italic">`</text>
+<text x="726.00" y="357.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-style="italic">LSP!</text>
+<text x="759.60" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-style="italic">`</text>
+<rect x="79.20" y="362.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">32</text>
+<text x="62.40" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">13</text>
+<text x="524.40" y="375.30" textLength="235.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! when it differs from the</text>
+<text x="784.80" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">&amp;</text>
+<text x="793.20" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#7c7975">cwd</text>
+<text x="818.40" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">)))</text>
+<rect x="79.20" y="379.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">33</text>
+<text x="62.40" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">14</text>
+<text x="524.40" y="392.80" textLength="243.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! is, in fixed-width fields</text>
+<rect x="79.20" y="397.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">34</text>
+<text x="62.40" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">15</text>
+<text x="524.40" y="410.30" textLength="151.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//! own echo row (</text>
+<text x="675.60" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf" font-style="italic">`</text>
+<text x="684.00" y="410.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#eeb480" font-style="italic">render/ech</text>
+<rect x="79.20" y="414.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">35</text>
+<text x="62.40" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">16</text>
+<text x="524.40" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">//!</text>
+<rect x="79.20" y="432.00" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="96.00" y="432.00" width="58.80" height="17.5" fill="#35322f"/>
+<rect x="154.80" y="432.00" width="58.80" height="17.5" fill="#2a2826"/>
+<rect x="213.60" y="432.00" width="33.60" height="17.5" fill="#35322f"/>
+<rect x="247.20" y="432.00" width="58.80" height="17.5" fill="#2a2826"/>
+<rect x="306.00" y="432.00" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="390.00" y="432.00" width="109.20" height="17.5" fill="#2a2826"/>
+<rect x="499.20" y="432.00" width="42.00" height="17.5" fill="#35322f"/>
+<rect x="541.20" y="432.00" width="243.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">36</text>
+<text x="62.40" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="79.20" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<text x="104.40" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="445.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">open</text>
+<text x="222.00" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">↑↓</text>
+<text x="255.60" y="445.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">move</text>
+<text x="314.40" y="445.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">ctrl-r "</text>
+<text x="398.40" y="445.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">paste yank</text>
+<text x="507.60" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="549.60" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">close</text>
+<text x="600.00" y="445.30" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#625d57">──────────────────────</text>
+<text x="28.80" y="462.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">37</text>
+<text x="62.40" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="196.80" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="230.40" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="264.00" y="462.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#62736a">Item</text>
+<text x="306.00" y="462.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">{</text>
+<text x="28.80" y="480.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">38</text>
+<text x="62.40" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="196.80" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="230.40" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="264.00" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="297.60" y="480.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">badge</text>
+<text x="339.60" y="480.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">,</text>
+<text x="28.80" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">39</text>
+<text x="62.40" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="196.80" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="230.40" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="264.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="297.60" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">text</text>
+<text x="331.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">:</text>
+<text x="348.00" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">name</text>
+<text x="381.60" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">,</text>
+<rect x="12.00" y="502.00" width="831.60" height="17.5" fill="#22201e"/>
+<text x="28.80" y="515.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#795439">40</text>
+<text x="62.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="196.80" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="230.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="264.00" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="297.60" y="515.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">payload</text>
+<text x="356.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">:</text>
+<text x="373.20" y="515.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#62736a">Payload</text>
+<text x="432.00" y="515.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">::</text>
+<text x="448.80" y="515.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#62736a">Buffer</text>
+<text x="499.20" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="507.60" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#7c7975">i</text>
+<text x="516.00" y="515.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">),</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#62736a"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#232220"/>
+<text x="20.40" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#1e1813" font-weight="bold">BUFFERS</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#625e59">main</text>
+<text x="163.20" y="532.80" textLength="126.00" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">…editor/picker/</text>
+<text x="289.20" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">open.rs</text>
+<text x="364.80" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#625e59">impl Editor</text>
+<text x="465.60" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#3d3936">›</text>
+<text x="482.40" y="532.80" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">open_picker</text>
+<text x="684.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c6148" font-weight="bold">LSP?3</text>
+<text x="751.20" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">19%</text>
+<text x="801.60" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">40:1</text>
+</g></svg>

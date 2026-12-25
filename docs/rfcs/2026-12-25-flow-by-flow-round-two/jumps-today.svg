@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">t2-jumps-today</title>
+<desc id="d">t2-jumps-today</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="28.80" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">93</text>
+<text x="62.40" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="25.30" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#62736a">strop_picker</text>
+<text x="230.40" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">::</text>
+<text x="247.20" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">rank</text>
+<text x="280.80" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">::</text>
+<text x="297.60" y="25.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#62736a">Priors</text>
+<text x="348.00" y="25.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">::</text>
+<text x="364.80" y="25.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#7c7975">new</text>
+<text x="390.00" y="25.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="28.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">94</text>
+<text x="62.40" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="163.20" y="42.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#7c7975">others</text>
+<text x="213.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">.</text>
+<text x="222.00" y="42.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">filter_map</text>
+<text x="306.00" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="314.40" y="42.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">open</text>
+<text x="348.00" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">).</text>
+<text x="364.80" y="42.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">chain</text>
+<text x="406.80" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="415.20" y="42.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">open</text>
+<text x="448.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(&amp;</text>
+<text x="465.60" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">current</text>
+<text x="524.40" y="42.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">)).</text>
+<text x="549.60" y="42.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">chain</text>
+<text x="591.60" y="42.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="600.00" y="42.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">frecent</text>
+<text x="658.80" y="42.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">),</text>
+<text x="28.80" y="60.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">95</text>
+<text x="62.40" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">)</text>
+<text x="28.80" y="77.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">96</text>
+<text x="62.40" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">}</text>
+<rect x="79.20" y="82.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">97</text>
+<text x="62.40" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="79.20" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<text x="96.00" y="95.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">jumps</text>
+<text x="146.40" y="95.30" textLength="596.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">───────────────────────────────────────────────────────────────────────</text>
+<text x="751.20" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">11</text>
+<text x="776.40" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<rect x="79.20" y="99.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="112.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">98</text>
+<text x="62.40" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#e8985f">❯ ▏</text>
+<rect x="79.20" y="117.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="130.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#625e59">99</text>
+<text x="62.40" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="130.30" textLength="638.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">language:rust path:src/ glob:"**/*.rs" case:sensitive · ctrl-space lists all</text>
+<rect x="79.20" y="134.50" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="96.00" y="134.50" width="361.20" height="17.5" fill="#35322f"/>
+<rect x="457.20" y="134.50" width="327.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">100</text>
+<text x="62.40" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▌</text>
+<text x="129.60" y="147.80" textLength="327.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-engine/src/editor/picker/…</text>
+<text x="465.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="482.40" y="147.80" textLength="201.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">…gine/src/editor/picker/</text>
+<text x="684.00" y="147.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">open.rs</text>
+<text x="742.80" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">:59</text>
+<rect x="79.20" y="152.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="165.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">101</text>
+<text x="62.40" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="165.30" textLength="327.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-engine/src/editor/picker/…</text>
+<text x="465.60" y="165.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="165.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">54</text>
+<text x="591.60" y="165.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">};</text>
+<rect x="79.20" y="169.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="182.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">102</text>
+<text x="62.40" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="182.80" textLength="327.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-engine/src/editor/picker/…</text>
+<text x="465.60" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="182.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">55</text>
+<text x="591.60" y="182.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">let</text>
+<text x="625.20" y="182.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">mut</text>
+<text x="658.80" y="182.80" textLength="50.40" lengthAdjust="spacingAndGlyphs">picker</text>
+<text x="717.60" y="182.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=</text>
+<text x="734.40" y="182.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Pick</text>
+<rect x="79.20" y="187.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="200.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">103</text>
+<text x="62.40" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="200.30" textLength="142.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">docs/search.md:26</text>
+<text x="289.20" y="200.30" textLength="168.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">- **`Space b`** lis…</text>
+<text x="465.60" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="200.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">56</text>
+<text x="591.60" y="200.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">match</text>
+<text x="642.00" y="200.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">listing</text>
+<text x="709.20" y="200.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">{</text>
+<rect x="79.20" y="204.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="217.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">104</text>
+<text x="62.40" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="217.80" textLength="134.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">docs/search.md:1</text>
+<text x="280.80" y="217.80" textLength="168.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf"># Search and filters</text>
+<text x="465.60" y="217.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="217.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">57</text>
+<text x="625.20" y="217.80" textLength="142.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">// The current bu</text>
+<rect x="79.20" y="222.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="235.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">105</text>
+<text x="62.40" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="235.30" textLength="285.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-git/src/status.rs:150</text>
+<text x="432.00" y="235.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">pu…</text>
+<text x="465.60" y="235.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="235.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">58</text>
+<text x="625.20" y="235.30" textLength="134.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">// before it, so</text>
+<rect x="79.20" y="239.50" width="394.80" height="17.5" fill="#2a2826"/>
+<rect x="474.00" y="239.50" width="294.00" height="17.5" fill="#35322f"/>
+<rect x="768.00" y="239.50" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="843.60" y="239.50" width="8.40" height="17.5" fill="#46433f"/>
+<text x="20.40" y="252.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">106</text>
+<text x="62.40" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="252.80" textLength="277.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-git/src/status.rs:60</text>
+<text x="423.60" y="252.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">Cha…</text>
+<text x="465.60" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="474.00" y="252.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">▌</text>
+<text x="490.80" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">59</text>
+<text x="625.20" y="252.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Listing</text>
+<text x="684.00" y="252.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="700.80" y="252.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Buffers</text>
+<rect x="79.20" y="257.00" width="705.60" height="17.5" fill="#2a2826"/>
+<rect x="843.60" y="257.00" width="8.40" height="17.5" fill="#46433f"/>
+<text x="20.40" y="270.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">107</text>
+<text x="62.40" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="270.30" textLength="268.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-git/src/status.rs:1</text>
+<text x="415.20" y="270.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">//! …</text>
+<text x="465.60" y="270.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">60</text>
+<text x="625.20" y="270.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Listing</text>
+<text x="684.00" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="700.80" y="270.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Files</text>
+<text x="751.20" y="270.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">=&gt;</text>
+<rect x="79.20" y="274.50" width="705.60" height="17.5" fill="#2a2826"/>
+<rect x="843.60" y="274.50" width="8.40" height="17.5" fill="#46433f"/>
+<text x="20.40" y="287.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">108</text>
+<text x="62.40" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="287.80" textLength="319.20" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-view/src/statusline.rs:95</text>
+<text x="448.80" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">…</text>
+<text x="465.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">61</text>
+<text x="625.20" y="287.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Listing</text>
+<text x="684.00" y="287.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">::</text>
+<text x="700.80" y="287.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Search</text>
+<text x="759.60" y="287.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">|</text>
+<rect x="79.20" y="292.00" width="705.60" height="17.5" fill="#2a2826"/>
+<rect x="843.60" y="292.00" width="8.40" height="17.5" fill="#46433f"/>
+<text x="20.40" y="305.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">109</text>
+<text x="62.40" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="129.60" y="305.30" textLength="310.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">crates/strop-view/src/statusline.rs:1</text>
+<text x="448.80" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">…</text>
+<text x="465.60" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="305.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">62</text>
+<text x="591.60" y="305.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<rect x="79.20" y="309.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="322.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">110</text>
+<text x="62.40" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="112.80" y="322.80" textLength="344.40" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">&gt; crates/strop-engine/src/editor/picker/…</text>
+<text x="465.60" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="322.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">63</text>
+<text x="591.60" y="322.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="625.20" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="633.60" y="322.80" textLength="84.00" lengthAdjust="spacingAndGlyphs">set_picker</text>
+<text x="717.60" y="322.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">(</text>
+<text x="726.00" y="322.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5decc">Picke</text>
+<rect x="79.20" y="327.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="340.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">111</text>
+<text x="62.40" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">64</text>
+<text x="591.60" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#a9c3cf">if</text>
+<text x="616.80" y="340.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">matches</text>
+<text x="675.60" y="340.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">!(</text>
+<text x="692.40" y="340.30" textLength="58.80" lengthAdjust="spacingAndGlyphs">listing</text>
+<text x="751.20" y="340.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">,</text>
+<rect x="79.20" y="344.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="357.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">112</text>
+<text x="62.40" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="357.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">65</text>
+<text x="625.20" y="357.80" textLength="33.60" lengthAdjust="spacingAndGlyphs">self</text>
+<text x="658.80" y="357.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">.</text>
+<text x="667.20" y="357.80" textLength="100.80" lengthAdjust="spacingAndGlyphs">picker_input</text>
+<rect x="79.20" y="362.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="375.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">113</text>
+<text x="62.40" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="375.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">66</text>
+<text x="591.60" y="375.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<rect x="79.20" y="379.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="392.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">114</text>
+<text x="62.40" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="392.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">67</text>
+<text x="558.00" y="392.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#d0cabf">}</text>
+<rect x="79.20" y="397.00" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="410.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">115</text>
+<text x="62.40" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="465.60" y="410.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="410.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">68</text>
+<rect x="79.20" y="414.50" width="705.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="427.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">116</text>
+<text x="62.40" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">}</text>
+<text x="465.60" y="427.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">│</text>
+<text x="490.80" y="427.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">69</text>
+<text x="558.00" y="427.80" textLength="210.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5" font-style="italic">/// What the finder leads</text>
+<rect x="79.20" y="432.00" width="16.80" height="17.5" fill="#2a2826"/>
+<rect x="96.00" y="432.00" width="58.80" height="17.5" fill="#35322f"/>
+<rect x="154.80" y="432.00" width="58.80" height="17.5" fill="#2a2826"/>
+<rect x="213.60" y="432.00" width="33.60" height="17.5" fill="#35322f"/>
+<rect x="247.20" y="432.00" width="58.80" height="17.5" fill="#2a2826"/>
+<rect x="306.00" y="432.00" width="84.00" height="17.5" fill="#35322f"/>
+<rect x="390.00" y="432.00" width="109.20" height="17.5" fill="#2a2826"/>
+<rect x="499.20" y="432.00" width="42.00" height="17.5" fill="#35322f"/>
+<rect x="541.20" y="432.00" width="243.60" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">117</text>
+<text x="79.20" y="445.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#625d57">─</text>
+<text x="104.40" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="445.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">open</text>
+<text x="222.00" y="445.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">↑↓</text>
+<text x="255.60" y="445.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">move</text>
+<text x="314.40" y="445.30" textLength="67.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">ctrl-r "</text>
+<text x="398.40" y="445.30" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">paste yank</text>
+<text x="507.60" y="445.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">esc</text>
+<text x="549.60" y="445.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#b5afa5">close</text>
+<text x="600.00" y="445.30" textLength="184.80" lengthAdjust="spacingAndGlyphs" fill="#625d57">──────────────────────</text>
+<text x="20.40" y="462.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">118</text>
+<text x="62.40" y="462.80" textLength="646.80" lengthAdjust="spacingAndGlyphs" fill="#625e59" font-style="italic">/// Older entries appear newest-first, followed by the selected stored entry,</text>
+<text x="20.40" y="480.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">119</text>
+<text x="62.40" y="480.30" textLength="495.60" lengthAdjust="spacingAndGlyphs" fill="#625e59" font-style="italic">/// the synthetic live row and newer entries nearest-first.</text>
+<text x="20.40" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">120</text>
+<text x="62.40" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#5d676c">fn</text>
+<text x="87.60" y="497.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">jump_items</text>
+<text x="171.60" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">(</text>
+<text x="180.00" y="497.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#7c7975">editor</text>
+<text x="230.40" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">:</text>
+<text x="247.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">&amp;</text>
+<text x="255.60" y="497.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#62736a">Editor</text>
+<text x="306.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">)</text>
+<text x="322.80" y="497.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">-&gt;</text>
+<text x="348.00" y="497.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#62736a">Vec</text>
+<text x="373.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">&lt;</text>
+<text x="381.60" y="497.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#62736a">Item</text>
+<text x="415.20" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">&gt;</text>
+<text x="432.00" y="497.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">{</text>
+<rect x="12.00" y="502.00" width="831.60" height="17.5" fill="#22201e"/>
+<text x="20.40" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#795439">121</text>
+<text x="62.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#2d2b28">│</text>
+<text x="96.00" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#5d676c">let</text>
+<text x="129.60" y="515.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">jumps</text>
+<text x="180.00" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">=</text>
+<text x="196.80" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">&amp;</text>
+<text x="205.20" y="515.30" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#7c7975">editor</text>
+<text x="255.60" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">.</text>
+<text x="264.00" y="515.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#7c7975">view</text>
+<text x="297.60" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">().</text>
+<text x="322.80" y="515.30" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c7975">jumps</text>
+<text x="364.80" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">;</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#62736a"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#232220"/>
+<text x="28.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#1e1813" font-weight="bold">JUMPS</text>
+<text x="112.80" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#625e59">main</text>
+<text x="163.20" y="532.80" textLength="126.00" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">…editor/picker/</text>
+<text x="289.20" y="532.80" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#7c7975">open.rs</text>
+<text x="364.80" y="532.80" textLength="84.00" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">jump_items</text>
+<text x="684.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#7c6148" font-weight="bold">LSP?3</text>
+<text x="751.20" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#625e59">59%</text>
+<text x="793.20" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#6e6a64">121:1</text>
+</g></svg>

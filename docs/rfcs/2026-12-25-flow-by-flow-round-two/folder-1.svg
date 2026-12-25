@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864.0 549.0" width="864.0" height="549.0" role="img" aria-labelledby="t d">
+<title id="t">Editing names</title>
+<desc id="d">Editing names</desc>
+<rect width="864.0" height="549.0" rx="6" fill="#201e1c"/>
+<g font-family="ui-monospace, &quot;DejaVu Sans Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="14.0" fill="#efebe3" xml:space="preserve">
+<text x="28.80" y="25.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" font-weight="bold">src/</text>
+<text x="79.20" y="25.30" textLength="58.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">6 items</text>
+<text x="45.60" y="60.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">1</text>
+<text x="70.80" y="60.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">ledger.rs</text>
+<text x="322.80" y="60.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">976</text>
+<text x="45.60" y="77.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#e8985f">2</text>
+<text x="70.80" y="77.80" textLength="67.20" lengthAdjust="spacingAndGlyphs">money.rs</text>
+<text x="381.60" y="77.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd">new</text>
+<text x="45.60" y="95.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">3</text>
+<text x="70.80" y="95.30" textLength="50.40" lengthAdjust="spacingAndGlyphs">lib.rs</text>
+<text x="331.20" y="95.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">47</text>
+<text x="45.60" y="112.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">4</text>
+<text x="70.80" y="112.80" textLength="58.80" lengthAdjust="spacingAndGlyphs">main.rs</text>
+<text x="322.80" y="112.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">649</text>
+<text x="45.60" y="130.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">5</text>
+<text x="70.80" y="130.30" textLength="75.60" lengthAdjust="spacingAndGlyphs">totals.rs</text>
+<text x="314.40" y="130.30" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">1.4K</text>
+<text x="381.60" y="130.30" textLength="100.80" lengthAdjust="spacingAndGlyphs" fill="#a4d3bd">was parse.rs</text>
+<text x="45.60" y="147.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">6</text>
+<text x="70.80" y="147.80" textLength="75.60" lengthAdjust="spacingAndGlyphs">report.rs</text>
+<text x="322.80" y="147.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">878</text>
+<rect x="12.00" y="502.00" width="840.00" height="17.5" fill="#2a2826"/>
+<text x="20.40" y="515.30" textLength="8.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">›</text>
+<text x="37.20" y="515.30" textLength="285.60" lengthAdjust="spacingAndGlyphs">2 changes waiting: 1 new, 1 rename</text>
+<text x="583.20" y="515.30" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">:w</text>
+<text x="608.40" y="515.30" textLength="92.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">review them</text>
+<text x="726.00" y="515.30" textLength="25.20" lengthAdjust="spacingAndGlyphs" font-weight="bold">:e!</text>
+<text x="759.60" y="515.30" textLength="75.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">drop them</text>
+<rect x="12.00" y="519.50" width="84.00" height="17.5" fill="#a9c3cf"/>
+<rect x="96.00" y="519.50" width="756.00" height="17.5" fill="#2a2826"/>
+<text x="28.80" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#1f130b" font-weight="bold">FOLDER</text>
+<text x="112.80" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" font-weight="bold">enter</text>
+<text x="163.20" y="532.80" textLength="33.60" lengthAdjust="spacingAndGlyphs" fill="#968f85">open</text>
+<text x="222.00" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">-</text>
+<text x="238.80" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" fill="#968f85">up</text>
+<text x="280.80" y="532.80" textLength="8.40" lengthAdjust="spacingAndGlyphs" font-weight="bold">o</text>
+<text x="297.60" y="532.80" textLength="25.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">new</text>
+<text x="348.00" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">cw</text>
+<text x="373.20" y="532.80" textLength="50.40" lengthAdjust="spacingAndGlyphs" fill="#968f85">rename</text>
+<text x="448.80" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">dd</text>
+<text x="474.00" y="532.80" textLength="42.00" lengthAdjust="spacingAndGlyphs" fill="#968f85">trash</text>
+<text x="541.20" y="532.80" textLength="16.80" lengthAdjust="spacingAndGlyphs" font-weight="bold">g.</text>
+<text x="566.40" y="532.80" textLength="67.20" lengthAdjust="spacingAndGlyphs" fill="#968f85">dotfiles</text>
+<rect x="12.00" y="64.50" width="4.20" height="17.5" fill="#e8985f"/></g></svg>
