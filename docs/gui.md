@@ -1,15 +1,15 @@
 # The Windows window
 
 `strop-gui` is a native Windows program that runs strop inside WSL, next to
-your files, and paints its screen in a window of its own. It is a separate,
-optional download: the Linux editor, `install.sh` and `strop update` do not
-include it, and it never installs or replaces anything in WSL. Your files stay
-in WSL; the window is only a way to see and drive the editor.
+your files, and paints its screen in a window of its own. **0.83.0 ships the
+terminal editor only.** Run `strop` inside WSL or build the preview from
+source on Windows with `cargo build --release --locked` in `crates/strop-gui`.
+The window never installs or replaces anything in WSL.
 
 You need Windows 11 (or 10) on x86_64 with WSL 2 and a distribution, such as
 Ubuntu. strop has to be installed inside it.
 
-## Download, verify, install
+## Download, verify, install (future packaged releases)
 
 1. Install strop inside WSL, from a WSL shell:
 
@@ -17,7 +17,7 @@ Ubuntu. strop has to be installed inside it.
    curl -fsSL https://strop.dev/install.sh | sh
    ```
 
-2. From the [latest release](https://github.com/stropdev/strop/releases/latest)
+2. When a [release](https://github.com/stropdev/strop/releases) includes the window,
    download `strop-gui-<version>-x86_64-pc-windows-msvc.zip` and its
    `.sha256` file.
 3. Check the download. In PowerShell, in the folder you saved both files in:

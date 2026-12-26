@@ -94,3 +94,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-063** (2026-12-26) A watcher read that races a [store receipt](fs.md#rules) never publishes before it. Reobserve after settlement so an own rename cannot invent an edit or hide an external change. (#1085)
 - **D-064** (2026-12-26) The [accent](accent.md) marks only where you are: `AccentRole::ALL` lists the roles. Keep the 3:1 scrollbar floor with a half-cell thumb. (#1036)
 - **D-065** (2026-12-26) The maintainer set the [0.83.0 cut](../rfcs/2026-12-25-next-release-design.md) after #1088 and #1091; unfinished features and architecture carry to [0.84.0](https://github.com/stropdev/strop/milestone/101) without changing the release gates.
+- **D-066** (2026-12-26) The maintainer chose a terminal-only 0.83.0 for Linux and WSL. Defer the optional Windows download (#382) and its clean Windows 11 check together; do not ship an unverified zip.
