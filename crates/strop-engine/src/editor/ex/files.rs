@@ -117,7 +117,7 @@ pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
         if let Some((number, path)) = destination {
             let line = number
                 .parse::<usize>()
-                .map_err(|_| "line number too large")?;
+                .map_err(|error| format!("invalid line number: {error}"))?;
             editor.request_user_open(
                 path.trim_start(),
                 OpenIntent::AtLine {

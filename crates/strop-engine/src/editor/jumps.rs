@@ -213,8 +213,11 @@ impl Editor {
             self.switch_to_target(record.document);
             self.discover_git();
         }
-        if let Some(doc) = self.docs.get(record.document) {
-            self.panes[self.active_pane].restore_record(doc.buf(), &record);
+        if let (Some(pane), Some(doc)) = (
+            self.panes.get_mut(self.active_pane),
+            self.docs.get(record.document),
+        ) {
+            pane.restore_record(doc.buf(), &record);
         }
         self.clamp_cursor();
         // The recorded view comes back; a view that no longer shows

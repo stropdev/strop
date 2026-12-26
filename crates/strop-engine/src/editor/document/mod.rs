@@ -499,7 +499,11 @@ impl Editor {
         if switching {
             self.remember_place(true);
             let doc = self.docs.get(id).filter(|_| restore);
-            self.panes[self.active_pane].bind(id, doc);
+            // current() above requires a live active pane; cancellation cannot remove it.
+            debug_assert!(self.active_pane < self.panes.len());
+            if let Some(pane) = self.panes.get_mut(self.active_pane) {
+                pane.bind(id, doc);
+            }
             self.clamp_cursor();
             self.restore_terminal_view(id);
             self.note_file_visit(id);
