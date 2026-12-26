@@ -282,6 +282,10 @@ def fixture(tmp, name, env):
         git("commit", "-qm", "Tally")
         shutil.copytree(DATA / "tally/changes", cwd, dirs_exist_ok=True)
         if name == "tally-merge":
+            # Keep the clean addition for the staged section of conflict-1.
+            notes = cwd / "notes.md"
+            addition = notes.read_bytes()
+            notes.unlink()
             git("add", ".")
             git("commit", "-qm", "Add reports")
             ledger = cwd / "src/ledger.rs"
@@ -297,6 +301,8 @@ def fixture(tmp, name, env):
             result = git("merge", "voided", check=False)
             if result.returncode != 1 or not ledger.read_text().splitlines()[30].startswith("<<<<<<<"):
                 raise ValueError("expected conflict at src/ledger.rs:31")
+            notes.write_bytes(addition)
+            git("add", "notes.md")
     else:
         raise ValueError(f"unknown fixture {name}")
     return cwd

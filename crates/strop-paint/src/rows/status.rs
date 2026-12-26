@@ -127,6 +127,16 @@ impl StatusView {
         self.stats.get(index).copied().flatten()
     }
 
+    /// Replaces the line counts on a marked file, not part of the path
+    /// in the underlying buffer (search, yank and open still see the name).
+    pub fn conflict_fact(&self, index: usize) -> Option<String> {
+        match self.entry(index)?.conflict_count {
+            0 => None,
+            1 => Some("1 conflict".into()),
+            count => Some(format!("{count} conflicts")),
+        }
+    }
+
     pub fn delta(&self, entry: &StatusEntry) -> Option<&FileDelta> {
         self.deltas
             .iter()
@@ -164,7 +174,13 @@ impl StatusView {
     /// Install a snapshot: returns the buffer text for it. Expansions
     /// whose entry left the tree are dropped.
     pub fn install(&mut self, tree: WorkingTree, deltas: Vec<(StatusEntry, FileDelta)>) -> String {
-        self.expanded.retain(|entry| tree.entries.contains(entry));
+        self.expanded.retain_mut(|entry| {
+            let Some(current) = tree.entries.iter().find(|row| row.same_row(entry)) else {
+                return false;
+            };
+            entry.clone_from(current);
+            true
+        });
         if self.tree != tree {
             // counts belong to the snapshot they were taken of
             self.stats.clear();
@@ -291,6 +307,8 @@ mod tests {
             section,
             change,
             rel: rel.into(),
+            marker_line: None,
+            conflict_count: 0,
         }
     }
 

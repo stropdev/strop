@@ -3,6 +3,7 @@
 //! afterwards.
 
 mod commit;
+mod conflicts;
 mod status;
 
 use std::path::Path;

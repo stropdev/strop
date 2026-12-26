@@ -275,6 +275,7 @@ scenarios! {
     bracketed_paste_in_normal,
     clipboard_put,
     clipboard_yank,
+    conflict_refusal,
     copper_light,
     cursor_style,
     edit_and_undo,

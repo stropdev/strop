@@ -49,7 +49,8 @@ fn gather(view: &EchoView, t: &Tokens) -> Echo {
             }
         }),
         EchoKind::Failed | EchoKind::Message | EchoKind::Io => None,
-    };
+    }
+    .filter(|_| view.second.is_none());
     Echo {
         glyph,
         color,
@@ -67,26 +68,32 @@ const MAX_ROWS: usize = 3;
 struct Layout {
     echo: Echo,
     rows: Vec<String>,
+    second_start: Option<usize>,
     hint: Vec<Span<'static>>,
     hint_w: usize,
 }
 
 fn layout(view: Option<&EchoView>, t: &Tokens, cells: usize) -> Option<Layout> {
-    let echo = gather(view?, t);
+    let view = view?;
+    let echo = gather(view, t);
     let text = strop_core::layout::printable_text(echo.text.replace('\n', " · "));
     let hint = echo
         .hint
         .map(|hint| hint_spans(&[hint], cells.checked_div(2).unwrap_or(0), t))
         .unwrap_or_default();
     let hint_w: usize = hint.iter().map(|span| width(&span.content)).sum();
-    let rows = wrap(
-        &text,
-        cells.saturating_sub(hint_w.saturating_add(3)),
-        MAX_ROWS,
-    );
+    let body = cells.saturating_sub(hint_w.saturating_add(3));
+    let reserved = usize::from(view.second.is_some());
+    let mut rows = wrap(&text, body, MAX_ROWS.saturating_sub(reserved));
+    let second_start = view.second.as_ref().map(|second| {
+        let start = rows.len();
+        rows.extend(wrap(second, body, MAX_ROWS.saturating_sub(start)));
+        start
+    });
     Some(Layout {
         echo,
         rows,
+        second_start,
         hint,
         hint_w,
     })
@@ -130,7 +137,8 @@ pub(super) fn render(
         }
     }
     let top = bottom.saturating_add(1).saturating_sub(count);
-    let style = Style::default().fg(layout.echo.color);
+    let notice = layout.second_start.is_some();
+    let style = Style::default().fg(if notice { t.text } else { layout.echo.color });
     for index in 0..count {
         let body = layout
             .rows
@@ -139,20 +147,26 @@ pub(super) fn render(
             .unwrap_or_default();
         let last = index.saturating_add(1) == count;
         let lead = if index == 0 {
-            format!(" {} ", layout.echo.glyph)
+            let glyph = style.fg(layout.echo.color);
+            Span::styled(
+                format!(" {} ", layout.echo.glyph),
+                if notice {
+                    glyph
+                } else {
+                    glyph.add_modifier(Modifier::BOLD)
+                },
+            )
+        } else if layout.second_start == Some(usize::from(index)) {
+            Span::styled(" › ", style.fg(t.muted))
         } else {
-            "   ".into()
+            Span::styled("   ", style.add_modifier(Modifier::BOLD))
         };
         let pad = cells.saturating_sub(width(&body).saturating_add(3).saturating_add(if last {
             layout.hint_w
         } else {
             0
         }));
-        let mut spans = vec![
-            Span::styled(lead, style.add_modifier(Modifier::BOLD)),
-            Span::styled(body, style),
-            Span::raw(" ".repeat(pad)),
-        ];
+        let mut spans = vec![lead, Span::styled(body, style), Span::raw(" ".repeat(pad))];
         if last {
             spans.extend(layout.hint.iter().cloned());
         }

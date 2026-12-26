@@ -146,6 +146,8 @@ pub(crate) enum MutationOp {
     },
     StageFiles {
         entries: Vec<StatusEntry>,
+        /// A mixed batch must not replace its refusal with a success echo.
+        skipped: Option<String>,
     },
     UnstageFiles {
         entries: Vec<StatusEntry>,
@@ -190,7 +192,7 @@ impl MutationOp {
             Self::DiscardHunk { hunk } => repo
                 .discard_hunk(rel, hunk)
                 .map_err(|error| error.to_string()),
-            Self::StageFiles { entries } => each(entries, &|entry| repo.stage_path(&entry.rel)),
+            Self::StageFiles { entries, .. } => each(entries, &|entry| repo.stage_path(&entry.rel)),
             Self::UnstageFiles { entries } => each(entries, &|entry| repo.unstage_path(&entry.rel)),
             Self::DiscardFiles { entries } => each(entries, &|entry| repo.discard_path(entry)),
         }
@@ -208,10 +210,17 @@ impl MutationOp {
             Self::Stage { .. } | Self::Unstage { .. } | Self::DiscardHunk { .. } => {
                 format!("hunk {verb}")
             }
-            Self::StageFiles { entries }
+            Self::StageFiles {
+                skipped: Some(message),
+                ..
+            } => message.clone(),
+            Self::StageFiles { entries, .. }
             | Self::UnstageFiles { entries }
             | Self::DiscardFiles { entries } => match entries.as_slice() {
-                [entry] => format!("{verb} {}", entry.rel.to_string_lossy()),
+                [entry] => format!(
+                    "{verb} {}",
+                    strop_workspace::directory::display_path(&entry.rel)
+                ),
                 entries => format!("{verb} {} files", entries.len()),
             },
         }

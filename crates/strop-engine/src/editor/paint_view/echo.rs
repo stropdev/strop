@@ -14,13 +14,17 @@ pub fn echo_view(editor: &Editor) -> Option<EchoView> {
         return None;
     }
     if !editor.message().is_empty() {
+        let second = editor.stage_override_hint().map(str::to_owned);
         return Some(EchoView {
-            kind: if editor.message_failed() {
+            kind: if second.is_some() {
+                EchoKind::Warning
+            } else if editor.message_failed() {
                 EchoKind::Failed
             } else {
                 EchoKind::Message
             },
             text: editor.message().to_owned(),
+            second,
             actions: false,
         });
     }
@@ -32,12 +36,14 @@ pub fn echo_view(editor: &Editor) -> Option<EchoView> {
                 FeedbackSeverity::Info => EchoKind::Info,
             },
             text: record.summary().to_owned(),
+            second: None,
             actions: editor.presented_feedback_has_actions(),
         });
     }
     editor.io_status().map(|status| EchoView {
         kind: EchoKind::Io,
         text: status.to_owned(),
+        second: None,
         actions: false,
     })
 }

@@ -9,6 +9,7 @@
 //! reaching a local Git call.
 #![deny(unreachable_pub)]
 
+pub mod conflict;
 mod context;
 mod diff;
 mod error;

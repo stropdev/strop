@@ -477,7 +477,8 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
-# `Space g g`, on the `U` row, `s`
+file = "src/ledger.rs"
+script = "conflict-1.strop"
 
 [conflict-2]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/conflict-2.svg"

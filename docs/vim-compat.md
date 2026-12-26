@@ -212,6 +212,7 @@ Deliberate differences or Search patterns; any other difference is a bug.
 - `✓ space g X` — hunk: discard
 - `✓ space g p` — hunk: preview
 - `✓ s u -` — status: stage / unstage / toggle the file, hunk or section
+- `✓ S` — status: stage all (Visual s stages selected files)
 - `✓ =` — status: show / hide the file's diff
 - `✓ X` — status: discard (y confirms)
 - `✓ cc ca` — status: commit / amend

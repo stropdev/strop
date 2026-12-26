@@ -443,6 +443,7 @@ fn every_new_key_renders_in_help() {
         "hunk: unstage",
         "hunk: discard",
         "status: stage / unstage / toggle the file, hunk or section",
+        "status: stage all (Visual s stages selected files)",
         "status: show / hide the file's diff",
         "status: discard (y confirms)",
         "status: commit / amend",

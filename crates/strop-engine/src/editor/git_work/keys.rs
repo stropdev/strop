@@ -1,10 +1,11 @@
-//! The status buffer's own keys (0096 §2.1), fugitive's: `s` `u` `-`
+//! The status buffer's own keys (0096 §2.1), fugitive's: `s` `S` `u` `-`
 //! `=` `X` `cc` `ca` `enter` `]c` `[c`. Each acts on the row under the
 //! cursor — a file, a hunk, or a whole section from its heading.
 //!
 //! Pure: a key, the view and the cursor line decide an [`Action`] as
 //! data; the editor carries it out. No decision here touches git.
 
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,10 +15,15 @@ use strop_git::{Change, Hunk, Section, StatusEntry};
 use super::{StatusRow, StatusView};
 use crate::editor::git_memory::MutationOp;
 
+#[cfg(test)]
+mod tests;
+
 /// A two-key sequence waiting for its second key.
 pub(super) enum Step {
     /// `c` pressed: `c` commits, `a` amends.
     Commit,
+    /// Only the next `s` on this file row can stage its markers.
+    StageMarked { rel: PathBuf, prompt: String },
     /// `X` pressed: `y` runs the discard.
     Discard { rel: PathBuf, op: MutationOp },
 }
@@ -39,7 +45,7 @@ pub(super) enum Action {
         prompt: String,
         step: Step,
     },
-    /// `c`: wait for `c` or `a`.
+    /// `c` or a guarded `s`: wait for the second key.
     Await(Step),
     Commit {
         amend: bool,
@@ -100,9 +106,25 @@ fn target(view: &StatusView, line: usize) -> Option<Target> {
     }
 }
 
-/// One key at `line`, after `pending` (the first key of `cc`/`ca`, or
-/// an armed discard).
-pub(super) fn decide(view: &StatusView, line: usize, key: Key, pending: Option<Step>) -> Action {
+pub(super) enum Rows {
+    Cursor(usize),
+    Selection(RangeInclusive<usize>),
+}
+
+/// One key in the status buffer. A selection never spends or grants a
+/// single-file override, even when it happens to contain only one row.
+pub(super) fn decide(view: &StatusView, rows: Rows, key: Key, pending: Option<Step>) -> Action {
+    let line = match rows {
+        Rows::Cursor(line) => line,
+        Rows::Selection(lines) => {
+            return if key == Key::Char('s') {
+                stage_rows(view, lines)
+            } else {
+                Action::Pass
+            };
+        }
+    };
+    let mut confirmed = None;
     match pending {
         Some(Step::Discard { rel, op }) => {
             return if key == Key::Char('y') {
@@ -112,16 +134,23 @@ pub(super) fn decide(view: &StatusView, line: usize, key: Key, pending: Option<S
             };
         }
         Some(Step::Commit) => match key {
-            Key::Char('c') => return Action::Commit { amend: false },
+            Key::Char('c') => {
+                return match view.tree.require_resolved() {
+                    Ok(()) => Action::Commit { amend: false },
+                    Err(error) => Action::Say(error.to_string()),
+                }
+            }
             Key::Char('a') => return Action::Commit { amend: true },
             _ => {}
         },
+        Some(Step::StageMarked { rel, .. }) => confirmed = Some(rel),
         None => {}
     }
     match key {
-        Key::Char('s') => stage(view, line, Move::Stage),
-        Key::Char('u') => stage(view, line, Move::Unstage),
-        Key::Char('-') => stage(view, line, Move::Toggle),
+        Key::Char('s') => stage(view, line, Move::Stage, confirmed),
+        Key::Char('S') => stage_rows(view, 0..=view.rows.len().saturating_sub(1)),
+        Key::Char('u') => stage(view, line, Move::Unstage, None),
+        Key::Char('-') => stage(view, line, Move::Toggle, None),
         Key::Char('X') => discard(view, line),
         Key::Char('c') => Action::Await(Step::Commit),
         Key::Char('=') => match view
@@ -140,8 +169,70 @@ pub(super) fn decide(view: &StatusView, line: usize, key: Key, pending: Option<S
     }
 }
 
+/// Work from file rows in display order, not Git's path order. Crossing a
+/// heading doesn't select its entire section or duplicate expanded files.
+fn stage_rows(view: &StatusView, lines: RangeInclusive<usize>) -> Action {
+    let entries = lines
+        .filter_map(|line| {
+            let StatusRow::File(index) = view.row(line)? else {
+                return None;
+            };
+            view.entry(index).cloned()
+        })
+        .collect();
+    stage_files(entries, StageKey::Batch)
+}
+
+enum StageKey {
+    /// Lowercase `s` on a file row, with any immediately preceding refusal.
+    File(Option<PathBuf>),
+    /// Section, Visual, stage all and toggle: never override.
+    Batch,
+}
+
+fn stage_files(mut entries: Vec<StatusEntry>, key: StageKey) -> Action {
+    if entries.is_empty() {
+        return say(NOTHING_HERE);
+    }
+    debug_assert!(matches!(key, StageKey::Batch) || entries.len() == 1);
+    let mut refused = None;
+    entries.retain(|entry| {
+        if entry.section == Section::Staged {
+            return false;
+        }
+        let Some(line) = entry.marker_line else {
+            return true;
+        };
+        if matches!(&key, StageKey::File(Some(rel)) if *rel == entry.rel) {
+            return true;
+        }
+        refused.get_or_insert_with(|| {
+            let prompt = format!(
+                "{} still has a conflict at line {line}, so it is not staged",
+                name(entry)
+            );
+            (entry.rel.clone(), prompt)
+        });
+        false
+    });
+    let skipped = match refused {
+        Some((rel, prompt)) if matches!(key, StageKey::File(_)) => {
+            return Action::Await(Step::StageMarked { rel, prompt });
+        }
+        Some((_, prompt)) => Some(prompt),
+        None => None,
+    };
+    match entries.first() {
+        Some(first) => Action::Mutate {
+            rel: first.rel.clone(),
+            op: MutationOp::StageFiles { entries, skipped },
+        },
+        None => skipped.map_or_else(|| say("already staged"), Action::Say),
+    }
+}
+
 /// `s` / `u` / `-`.
-fn stage(view: &StatusView, line: usize, wanted: Move) -> Action {
+fn stage(view: &StatusView, line: usize, wanted: Move, confirmed: Option<PathBuf>) -> Action {
     let Some(target) = target(view, line) else {
         return say(NOTHING_HERE);
     };
@@ -160,21 +251,25 @@ fn stage(view: &StatusView, line: usize, wanted: Move) -> Action {
     match target {
         Target::Files(entries) => {
             let staged = entries.iter().all(|entry| entry.section == Section::Staged);
-            let stage = to_index(staged);
-            let entries: Vec<StatusEntry> = entries
-                .into_iter()
-                .filter(|entry| (entry.section != Section::Staged) == stage)
-                .collect();
+            if to_index(staged) {
+                let key = if wanted == Move::Stage
+                    && matches!(view.row(line), Some(StatusRow::File(_)))
+                {
+                    StageKey::File(confirmed)
+                } else {
+                    StageKey::Batch
+                };
+                return stage_files(entries, key);
+            }
+            if !staged {
+                return refusal(false);
+            }
             let Some(first) = entries.first() else {
-                return refusal(stage);
+                return say(NOTHING_HERE);
             };
             Action::Mutate {
                 rel: first.rel.clone(),
-                op: if stage {
-                    MutationOp::StageFiles { entries }
-                } else {
-                    MutationOp::UnstageFiles { entries }
-                },
+                op: MutationOp::UnstageFiles { entries },
             }
         }
         Target::Hunk { entry, hunk } => {
@@ -187,12 +282,7 @@ fn stage(view: &StatusView, line: usize, wanted: Move) -> Action {
             } else if entry.section == Section::Untracked {
                 // an untracked file is one all-new hunk: staging it is
                 // adding the file, which keeps its mode
-                Action::Mutate {
-                    rel: entry.rel.clone(),
-                    op: MutationOp::StageFiles {
-                        entries: vec![entry],
-                    },
-                }
+                stage_files(vec![entry], StageKey::Batch)
             } else {
                 Action::Mutate {
                     rel: entry.rel,

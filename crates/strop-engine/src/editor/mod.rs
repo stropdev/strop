@@ -474,6 +474,7 @@ impl Editor {
 
     fn feed_inner(&mut self, key: Key) {
         let key = self.completion_normalize_key(key);
+        self.check_stage_override(key);
         self.lsp_state.hover = None;
         if let Some(build) = self.collection_build.as_mut() {
             build.focus_on_ready = false;

@@ -33,10 +33,10 @@
     space g p                  hunk: preview                                                                                                
     s u -                      status: stage / unstage / toggle the file, hunk                                                              
                                or section                                                                                                   
+    S                          status: stage all (Visual s stages selected                                                                  
+                               files)                                                                                                       
     =                          status: show / hide the file's diff                                                                          
     X                          status: discard (y confirms)                                                                                 
-    cc ca                      status: commit / amend                                                                                       
-    enter                      status: open the file at the cursor                                                                          
   NORMAL    help [RO]  Windows                                                                                                  31%  217:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 7:#9a4a1e/#f7f4ed+b 128:#a39f96/#f7f4ed 1:reset/reset
@@ -74,8 +74,8 @@
  32: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 31:#1d2320/#f7f4ed 95:reset/#f7f4ed 1:reset/reset
  33: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 69:#1d2320/#f7f4ed 61:reset/#f7f4ed 1:reset/reset
  34: 2:reset/#f7f4ed 39:#1d2320/#f7f4ed 98:reset/#f7f4ed 1:reset/reset
- 35: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 61:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
- 36: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 54:#1d2320/#f7f4ed 80:reset/#f7f4ed 1:reset/reset
- 37: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 44:#1d2320/#f7f4ed 86:reset/#f7f4ed 1:reset/reset
- 38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 57:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
+ 35: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 69:#1d2320/#f7f4ed 65:reset/#f7f4ed 1:reset/reset
+ 36: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 102:reset/#f7f4ed 1:reset/reset
+ 37: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 61:#1d2320/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
+ 38: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 54:#1d2320/#f7f4ed 80:reset/#f7f4ed 1:reset/reset
  39: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 97:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1
