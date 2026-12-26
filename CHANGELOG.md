@@ -21,6 +21,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Fixed
 
+- **Saving and quitting** ([#1085](https://github.com/stropdev/strop/issues/1085)): `:wq` on an unchanged file no longer mistakes its own save for a newer edit and leaves the editor open.
 - **Git status** ([#1053](https://github.com/stropdev/strop/issues/1053)) warns before staging an unmerged file that still contains conflict markers. Press `s` again on that file to stage them deliberately. Staging a section, Visual selection or all files (`S`) skips those files. `cc` waits until every conflict is staged.
 - **Function and type definitions** ([#1037](https://github.com/stropdev/strop/issues/1037)) are bold. Calls stay plain, and a generic identifier match no longer hides a more specific function name.
 - **Read-only buffers** ([#1059](https://github.com/stropdev/strop/issues/1059)) allow non-editing actions such as `Space t`, `Space S` and `Space m x`. Edits still check their target.

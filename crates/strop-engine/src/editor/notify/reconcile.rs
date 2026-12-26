@@ -333,7 +333,17 @@ impl Editor {
             format!("{label}: changed on disk; the buffer keeps your edits (:w! forces)");
     }
 
-    /// Spawn the guarded reload job for one clean local document.
+    /// An observation can beat the receipt for the rename it observed. Once
+    /// that store has settled, read afresh against the resulting baseline.
+    pub(in crate::editor) fn notify_save_settled(&mut self, document: DocumentId) {
+        if !self.notify.reloading.contains_key(&document)
+            && self.notify.reload_again.remove(&document)
+        {
+            self.request_notify_reload(document);
+        }
+    }
+
+    /// Spawn the guarded reload job for one local document.
     /// Re-hints during flight record one owed re-observation.
     fn request_notify_reload(&mut self, document: DocumentId) {
         if self.finishing {
@@ -414,6 +424,12 @@ impl Editor {
         self.notify.reloads.remove(&request);
         let key = completion.ticket.key;
         self.notify.reloading.remove(&key.document);
+        if self.io.save_pending_for(key.document) {
+            // The file may already be ours, but the buffer still has the old
+            // stamp. Publishing now would advance its revision under :wq.
+            self.notify.reload_again.insert(key.document);
+            return;
+        }
         let reobserve = self.notify.reload_again.remove(&key.document);
         let Some(document) = self.docs.get(key.document) else {
             return;
