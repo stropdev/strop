@@ -132,7 +132,7 @@ def read(path: Path) -> Grid:
                 continue
             fg = (element.get("fill") or default_fg).lower()
             style = {
-                "bold": element.get("font-weight") == "bold",
+                "bold": element.get("font-weight") in ("bold", "700"),
                 "italic": element.get("font-style") == "italic",
                 "underline": element.get("text-decoration") == "underline",
             }

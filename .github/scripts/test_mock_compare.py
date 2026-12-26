@@ -34,6 +34,14 @@ class MockCompare(unittest.TestCase):
         self.assertIn("out.push_str", code.text()[11])
         self.assertEqual(code.cells[0][99].char, "▐")
 
+    def test_numeric_bold_definitions_and_plain_call(self):
+        grid = M["checked"](M["ROOT"] / M["FRAMES"]["function-names-343"]["mock"])
+        for row, name, bold in [(3, "render", True), (11, "money", False),
+                                (17, "money", True), (24, "share", True)]:
+            column = grid.text()[row].index(name)
+            cells = grid.cells[row][column:column + len(name)]
+            self.assertEqual([cell.bold for cell in cells], [bold] * len(name), name)
+
     def test_bridge_cell_codes(self):
         # Also pinned by strop-bridge's cell tests, through the production encoder.
         fixture = M["ROOT"] / "crates/strop-bridge/tests/cell-codes.json"
