@@ -2,10 +2,10 @@
 rfc: 2026-12-24-flow-by-flow
 title: Refine strop flow by flow, with copper only for where you are
 status: accepted
-implementation: not-started
+implementation: partial
 authors: [tknawara]
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-26
 issue: https://github.com/stropdev/strop/issues/1034
 milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
@@ -199,3 +199,4 @@ Not looked at yet: the Windows window running, a real language server, SSH, merg
 ## Decision log and as-built notes
 
 - 2026-12-24: the maintainer accepted the plates, the four themes, bold definitions, the flows, green strings, plain position text and `:e` keeping changes, and put this first in the next release.
+- 2026-12-26: the [revised cut](2026-12-25-next-release-design.md) includes the themes, definitions, accent and Caps Lock changes. The remaining flows are scheduled for [0.84.0](https://github.com/stropdev/strop/milestone/101).

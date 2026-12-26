@@ -2,10 +2,10 @@
 rfc: 2026-12-25-flow-by-flow-round-two
 title: Refine strop flow by flow, round two: open buffers, jumps and the remaining flows
 status: accepted
-implementation: not-started
+implementation: partial
 authors: [tknawara]
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 issue: https://github.com/stropdev/strop/issues/1051
 milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
@@ -214,10 +214,11 @@ Nothing here changes the kernel or its theorems. Each issue names its own checks
 - **Commands:** `:jumps` is new.
 - **Changed answers:** `s` and `cc` in Git status refuse where they used to go ahead.
 
-All of it ships in 0.83.0 with round one. The two serious bugs come first; the rest follows once round one has settled the lists and the modeline.
+The original schedule put all of it in 0.83.0 with round one. The two serious bugs come first; the rest follows once round one has settled the lists and the modeline.
 
 Not looked at: a real language server or SSH host, the Windows window, light themes, the mouse, switching branches, and a file deleted while open.
 
 ## Decision log and as-built notes
 
 - 2026-12-25: the maintainer accepted every mock and recommendation, and asked for a separate issue to store times in the undo history. The same day they put all of it in the next release, at top priority.
+- 2026-12-26: the [revised cut](2026-12-25-next-release-design.md) includes remembered places, the staging guard and read-only dispatch. The remaining flows are scheduled for [0.84.0](https://github.com/stropdev/strop/milestone/101).

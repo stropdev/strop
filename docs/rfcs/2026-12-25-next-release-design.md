@@ -2,10 +2,10 @@
 rfc: 2026-12-25-next-release-design
 title: 'Design for the next release: shared structure, architecture slices, issue cards, merge order and mock matching'
 status: accepted
-implementation: not-started
+implementation: partial
 authors: [tknawara]
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 issue: https://github.com/stropdev/strop/issues/1034
 milestone: 'Next release (0.83.0): the look, the flows and Caps Lock'
 supersedes: []
@@ -16,6 +16,8 @@ blocked_on: []
 # RFC: Design for the next release
 
 **Status: accepted.** The maintainer answered the open questions on 2026-12-25 and handed the work to a builder. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
+
+**Scope amendment, 2026-12-26.** The maintainer chose to cut 0.83.0 after [#1088](https://github.com/stropdev/strop/pull/1088) and [#1091](https://github.com/stropdev/strop/pull/1091). This supersedes the cutoff in D and F1, not the design or release gates. Unfinished work continues in [0.84.0](https://github.com/stropdev/strop/milestone/101); [the 0.83 milestone](https://github.com/stropdev/strop/milestone/99) records the cut.
 
 ## What this is
 
@@ -291,4 +293,4 @@ No cargo build or test was run for this document. Code facts come from reading t
 
 ## As built
 
-Not started.
+The 0.83.0 cut includes the four themes, syntax precedence, accent roles, remembered places and conflict staging. It also includes the modifier fixes, bridge cell types, shared host-output dispatcher, Git service and the three small-crate visibility checks. The bottom row and list redesigns are not in this cut.
