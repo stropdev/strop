@@ -8,7 +8,7 @@ mod location;
 pub(crate) use location::FileLocation;
 
 #[derive(Debug)]
-pub enum Command {
+pub(super) enum Command {
     Edit {
         ui_stdio: bool,
         path: Option<FileLocation>,
@@ -47,10 +47,10 @@ pub enum Command {
     },
 }
 /// The name `session attach` uses without one.
-pub const DEFAULT_SESSION: &str = "default";
+const DEFAULT_SESSION: &str = "default";
 
 #[derive(Debug)]
-pub enum SessionCommand {
+pub(super) enum SessionCommand {
     /// Run a session in this process until the editor quits.
     Serve {
         name: String,
@@ -70,19 +70,19 @@ pub enum SessionCommand {
 }
 
 #[derive(Debug)]
-pub struct Options {
-    pub command: Command,
-    pub trace_path: Option<PathBuf>,
-    pub content: ContentPolicy,
-    pub terminal_capture: bool,
+pub(super) struct Options {
+    pub(super) command: Command,
+    pub(super) trace_path: Option<PathBuf>,
+    pub(super) content: ContentPolicy,
+    pub(super) terminal_capture: bool,
     /// `--bridge-log=FILE`: the wire log of `--ui-stdio` (docs/specs/bridge.md).
-    pub bridge_log: Option<PathBuf>,
+    pub(super) bridge_log: Option<PathBuf>,
     /// `--theme NAME`: session-start palette override over the
     /// config file's `theme` knob.
-    pub theme: Option<strop_core::theme::ThemeId>,
+    pub(super) theme: Option<strop_core::theme::ThemeId>,
 }
 
-pub fn parse(args: Vec<OsString>) -> Result<Options, String> {
+pub(super) fn parse(args: Vec<OsString>) -> Result<Options, String> {
     parse_with_log(args, std::env::var_os("STROP_LOG"))
 }
 

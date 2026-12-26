@@ -620,7 +620,7 @@ fn bench_drop_stale() -> io::Result<()> {
     Ok(())
 }
 
-pub fn run(which: &str) -> io::Result<()> {
+pub(super) fn run(which: &str) -> io::Result<()> {
     let ran = run_scenarios(which);
     let compared = record_and_compare();
     match (ran, compared) {
