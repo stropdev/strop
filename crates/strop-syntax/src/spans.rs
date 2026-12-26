@@ -33,6 +33,8 @@ pub(crate) struct CaptureStyle {
 pub(crate) struct LayeredSpan {
     pub span: Span,
     pub injected: bool,
+    /// Source order in the query, not the order QueryCursor yielded matches.
+    pub pattern: u32,
 }
 
 pub(crate) fn flatten(captures: Vec<LayeredSpan>, first: usize, last: usize) -> Vec<Span> {
@@ -67,7 +69,12 @@ pub(crate) fn flatten(captures: Vec<LayeredSpan>, first: usize, last: usize) -> 
                 let capture = captures.get(index)?;
                 let length = capture.span.end.saturating_sub(capture.span.start);
                 Some((
-                    (capture.injected, usize::MAX.saturating_sub(length), index),
+                    (
+                        capture.injected,
+                        usize::MAX.saturating_sub(length),
+                        capture.pattern,
+                        index,
+                    ),
                     index,
                 ))
             })
@@ -118,6 +125,7 @@ mod tests {
                     },
                 },
                 injected: false,
+                pattern: 0,
             },
             LayeredSpan {
                 span: Span {
@@ -130,6 +138,7 @@ mod tests {
                     },
                 },
                 injected: false,
+                pattern: 0,
             },
             LayeredSpan {
                 span: Span {
@@ -139,6 +148,7 @@ mod tests {
                     emphasis: Emphasis::default(),
                 },
                 injected: true,
+                pattern: 0,
             },
         ];
         let result = flatten(captures, 0, 10);
@@ -166,6 +176,7 @@ mod tests {
                 emphasis,
             },
             injected,
+            pattern: 0,
         }
     }
 
@@ -227,6 +238,32 @@ mod tests {
         assert_eq!(
             plain(&flatten(captures, 0, 8)),
             [(0, 8, Class::Variable, emphasis("bius"))]
+        );
+    }
+
+    #[test]
+    fn query_priority_is_independent_of_match_order() {
+        let none = Emphasis::default();
+        let generic = || LayeredSpan {
+            pattern: 2,
+            ..layered(0, 4, Class::Variable, none, false)
+        };
+        let named = || LayeredSpan {
+            pattern: 7,
+            ..layered(0, 4, Class::Function, none, false)
+        };
+        for captures in [vec![generic(), named()], vec![named(), generic()]] {
+            assert_eq!(
+                plain(&flatten(captures, 0, 4)),
+                [(0, 4, Class::Function, none)]
+            );
+        }
+        let short = layered(1, 3, Class::Keyword, none, false);
+        let injected = layered(0, 4, Class::String, none, true);
+        assert_eq!(flatten(vec![short, named()], 0, 4)[1].class, Class::Keyword);
+        assert_eq!(
+            plain(&flatten(vec![injected, named()], 0, 4)),
+            [(0, 4, Class::String, none)]
         );
     }
 

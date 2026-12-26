@@ -139,7 +139,7 @@ Where a mock and the accepted text of an issue or RFC differ, **the text wins**.
 | # | Frames | The mock shows | The accepted text says | Wins |
 |---|---|---|---|---|
 | 1 | `jumps-3`, `split-1`, `disk-1` | the old modeline: branch before the path, `LSP?3`, a percentage | the round-two RFC says these three still draw the old one; #1038 defines the new one | #1038 |
-| 2 | `palette-343` | olive strings | strings are leaf green in all three palettes (#1035; the caption says "before its strings turn green") | #1035 |
+| 2 | `palette-343`, `function-names-343` | olive strings | strings are leaf green in all three palettes (#1035; the caption says "before its strings turn green") | #1035 |
 | 3 | `find-1` to `find-3`, `replace-1`, `replace-2` | `esc close` while the prompt has focus | the row says `esc keys` first and `esc close` second (#1039); round two's frames say `esc keys` | #1039 |
 | 4 | round one's key rows | `^x`, `^d`, `^y`, `^e`, `^space` | round two writes `ctrl-x`; the code spells `ctrl-y` | one spelling: `ctrl-x` in full, `^x` only as the short form when the row is narrow (decision F3) |
 | 5 | `replace-3`, `replace-4` | `7 in 5 files` | `replace-2` left one hit out, so a run that continues from it has 6. The two frames continue from `replace-1` | script them from `replace-1`; no conflict |

@@ -65,7 +65,21 @@ impl Default for Queries {
 
 fn compile(id: LanguageId) -> Option<Compiled> {
     let spec = id.spec()?;
-    let highlights = Query::new(&spec.language, spec.highlights).ok()?;
+    // The Lean grammar supplies a constant rather than a vendored file,
+    // so only this query needs to be joined at cache fill instead of by concat!.
+    let lean;
+    let source = if id == LanguageId::Lean {
+        lean = [
+            spec.highlights,
+            "\n",
+            include_str!("../queries/lean/definitions.scm"),
+        ]
+        .concat();
+        lean.as_str()
+    } else {
+        spec.highlights
+    };
+    let highlights = Query::new(&spec.language, source).ok()?;
     let classes = highlights
         .capture_names()
         .iter()

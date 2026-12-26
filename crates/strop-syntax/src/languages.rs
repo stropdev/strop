@@ -122,7 +122,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["rust", "rs"],
-        highlights: include_str!("../queries/rust/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/rust/highlights.scm"),
+            "\n",
+            include_str!("../queries/rust/definitions.scm"),
+        ),
         injections: include_str!("../queries/rust/injections.scm"),
     },
     Entry {
@@ -133,7 +137,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &["python", "python3"],
         aliases: &["python", "py", "python3"],
-        highlights: include_str!("../queries/python/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/python/highlights.scm"),
+            "\n",
+            include_str!("../queries/python/definitions.scm"),
+        ),
         injections: include_str!("../queries/python/injections.scm"),
     },
     Entry {
@@ -144,7 +152,12 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &["node", "nodejs"],
         aliases: &["javascript", "js", "node"],
-        highlights: include_str!("../queries/javascript/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/javascript/highlights.scm"),
+            "\n",
+            include_str!("../queries/javascript/definitions.scm"),
+            include_str!("../queries/javascript/types.scm"),
+        ),
         injections: include_str!("../queries/javascript/injections.scm"),
     },
     Entry {
@@ -155,7 +168,12 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["typescript", "ts"],
-        highlights: include_str!("../queries/typescript/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/typescript/highlights.scm"),
+            "\n",
+            include_str!("../queries/javascript/definitions.scm"),
+            include_str!("../queries/typescript/definitions.scm"),
+        ),
         injections: include_str!("../queries/javascript/injections.scm"),
     },
     Entry {
@@ -166,7 +184,12 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["tsx"],
-        highlights: include_str!("../queries/tsx/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/tsx/highlights.scm"),
+            "\n",
+            include_str!("../queries/javascript/definitions.scm"),
+            include_str!("../queries/typescript/definitions.scm"),
+        ),
         injections: include_str!("../queries/javascript/injections.scm"),
     },
     Entry {
@@ -177,7 +200,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["go", "golang"],
-        highlights: include_str!("../queries/go/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/go/highlights.scm"),
+            "\n",
+            include_str!("../queries/go/definitions.scm"),
+        ),
         injections: include_str!("../queries/go/injections.scm"),
     },
     Entry {
@@ -188,7 +215,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["c"],
-        highlights: include_str!("../queries/c/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/c/highlights.scm"),
+            "\n",
+            include_str!("../queries/c/definitions.scm"),
+        ),
         injections: include_str!("../queries/javascript/injections.scm"),
     },
     Entry {
@@ -199,7 +230,12 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["cpp", "c++", "cxx"],
-        highlights: include_str!("../queries/cpp/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/cpp/highlights.scm"),
+            "\n",
+            include_str!("../queries/c/definitions.scm"),
+            include_str!("../queries/cpp/definitions.scm"),
+        ),
         injections: include_str!("../queries/javascript/injections.scm"),
     },
     Entry {
@@ -232,7 +268,11 @@ static LANGUAGES: &[Entry] = &[
         ],
         interpreters: &["bash", "sh", "dash", "zsh", "ksh"],
         aliases: &["bash", "sh", "shell", "zsh", "shell-script"],
-        highlights: include_str!("../queries/bash/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/bash/highlights.scm"),
+            "\n",
+            include_str!("../queries/bash/definitions.scm"),
+        ),
         injections: "",
     },
     Entry {
@@ -243,7 +283,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &["fish"],
         aliases: &["fish"],
-        highlights: include_str!("../queries/fish/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/fish/highlights.scm"),
+            "\n",
+            include_str!("../queries/fish/definitions.scm"),
+        ),
         injections: "",
     },
     Entry {
@@ -254,7 +298,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &["lua"],
         aliases: &["lua"],
-        highlights: include_str!("../queries/lua/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/lua/highlights.scm"),
+            "\n",
+            include_str!("../queries/lua/definitions.scm"),
+        ),
         injections: "",
     },
     Entry {
@@ -265,7 +313,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &["CMakeLists.txt"],
         interpreters: &["cmake"],
         aliases: &["cmake"],
-        highlights: include_str!("../queries/cmake/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/cmake/highlights.scm"),
+            "\n",
+            include_str!("../queries/cmake/definitions.scm"),
+        ),
         injections: "",
     },
     Entry {
@@ -313,7 +365,11 @@ static LANGUAGES: &[Entry] = &[
         filenames: &[],
         interpreters: &[],
         aliases: &["java"],
-        highlights: include_str!("../queries/java/highlights.scm"),
+        highlights: concat!(
+            include_str!("../queries/java/highlights.scm"),
+            "\n",
+            include_str!("../queries/java/definitions.scm"),
+        ),
         injections: include_str!("../queries/java/injections.scm"),
     },
     Entry {
