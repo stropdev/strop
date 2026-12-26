@@ -214,7 +214,7 @@ The tests that hold these in code are `crates/strop/tests/session.rs` (the real 
 | `BRIDGE-18` | A total over `MAX_TOTAL` is refused with a message on both sides, and a peer without `clipboard_chunks` sees today's refusal and no chunk message | `tla`: `Clipboard.tla` `LimitHeld`, mutants `Clipboard-over-total`, `Clipboard-chunk-after-refusal`; `test`: `ui_stdio.rs::a_copy_over_the_limit_is_refused_with_a_notice`, `::a_peer_without_chunks_sees_the_old_refusal_and_no_chunk` |
 | `BRIDGE-19` | Painting and input go on during a transfer | `test`: `ui_stdio.rs::frames_and_input_go_on_while_a_reply_is_stalled`, `::a_chunked_copy_interleaves_with_frames` |
 | `BRIDGE-16` | Input keeps every field across the wire | `test`: `crates/strop/src/ui_stdio/input.rs::input_preserves_variant_and_every_field` |
-| `BRIDGE-20` | Colour and style codes round-trip without coupling to painter flags | `test`: `strop-bridge/src/cell.rs::tests`, `strop-server/src/frame_capture.rs::tests`, `.github/scripts/test_mock_compare.py` |
+| `BRIDGE-20` | Colour and style codes round-trip without coupling to painter flags; the window decodes through `strop_bridge::cell` | `test`: `strop-bridge/src/cell.rs::tests`, `strop-server/src/frame_capture.rs::tests`, `strop-gui/src/paint.rs::tests`, `.github/scripts/test_mock_compare.py`; `gate`: `.github/scripts/gui-lints.py` rejects raw modifier masks |
 
 ## Errors
 

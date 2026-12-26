@@ -3,10 +3,12 @@
 are enforced by the lints in its Cargo.toml (the windows-gui job runs Clippy with them).
 This keeps that list equal to tauten's: every `-D` flag of `cargo tauten profile edge`
 is `deny` in `[lints]`, nothing else is, and clippy.toml is the profile's.
+The window also delegates cell modifier decoding to strop-bridge (BRIDGE-20).
 
 usage: gui-lints.py CARGO_TAUTEN
 """
 import pathlib
+import re
 import subprocess
 import sys
 import tomllib
@@ -37,6 +39,13 @@ expected = [line for line in clippy_toml.splitlines() if "=" in line]
 actual = [line for line in (gui / "clippy.toml").read_text().splitlines() if "=" in line]
 if expected != actual:
     errors.append("crates/strop-gui/clippy.toml differs from `cargo tauten profile edge`")
+# Include named flags and multi-line expressions, but not boolean `&&`.
+mask = re.compile(r"\bmods\b\s*&(?!=|&)")
+for path in sorted((gui / "src").rglob("*.rs")):
+    source = path.read_text()
+    for match in mask.finditer(source):
+        line = 1 + source.count("\n", 0, match.start())
+        errors.append(f"{path.relative_to(gui)}:{line}: decode mods with strop_bridge::cell::Style")
 for error in errors:
     print(f"gui-lints: {error}", file=sys.stderr)
 sys.exit(1 if errors else 0)
