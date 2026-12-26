@@ -1,6 +1,7 @@
 //! strop: native terminal editing and the same editor in the scripted driver.
 //! The `strop` binary only calls [`run`]; the development binary `strop-dev`
 //! (speed scenarios) drives the same headless and render paths.
+#![deny(unreachable_pub)]
 mod cli;
 mod session_command;
 mod system_clipboard;

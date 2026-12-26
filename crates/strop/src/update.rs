@@ -22,7 +22,7 @@ const MAX_ARCHIVE_BYTES: u64 = 128 * 1024 * 1024;
 /// and refreshed by every successful self-update. Channel identity comes
 /// from this receipt alone; a missing or malformed receipt is an honest
 /// unknown, never a guess (pre-receipt installs land there).
-pub const RECEIPT_NAME: &str = ".strop-install.json";
+const RECEIPT_NAME: &str = ".strop-install.json";
 
 /// The catalog is generated from build outputs by the local release entrypoint
 /// and attached to every GitHub release, so this URL always serves the catalog
@@ -39,7 +39,7 @@ const CATALOG_SCHEMA: u64 = 1;
 
 /// How this binary was installed — decides the upgrade path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Channel {
+enum Channel {
     /// install.sh / release tarball — self-updates.
     Tarball,
     /// Any other receipt channel (retired brew/cargo installs included):
@@ -65,20 +65,20 @@ impl Channel {
 
 /// Installation identity recorded at install/update time.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Receipt {
-    pub channel: Channel,
-    pub method: String,
-    pub version: String,
-    pub install_root: PathBuf,
+struct Receipt {
+    channel: Channel,
+    method: String,
+    version: String,
+    install_root: PathBuf,
     /// Version this install replaced, when known — recovery/rollback
     /// facts stay truthful instead of inventing provenance.
-    pub previous_version: Option<String>,
+    previous_version: Option<String>,
 }
 
 impl Receipt {
     /// Read the receipt beside `exe`; missing or malformed receipts are
     /// honest unknowns, not guessed provenance.
-    pub fn read(exe: &Path) -> Option<Receipt> {
+    fn read(exe: &Path) -> Option<Receipt> {
         Self::read_from(&exe.parent()?.join(RECEIPT_NAME))
     }
 
@@ -132,19 +132,19 @@ impl Receipt {
 /// current version/artifact/digest facts. Installer, updater and site
 /// all resolve through it instead of scraping APIs on their own.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Catalog {
-    pub version: String,
-    pub tag: String,
-    pub artifacts: Vec<Artifact>,
+struct Catalog {
+    version: String,
+    tag: String,
+    artifacts: Vec<Artifact>,
 }
 
 /// One platform artifact as recorded by the catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Artifact {
-    pub target: String,
-    pub name: String,
-    pub sha256: String,
-    pub url: String,
+struct Artifact {
+    target: String,
+    name: String,
+    sha256: String,
+    url: String,
 }
 
 impl Catalog {
@@ -198,7 +198,7 @@ impl Catalog {
         })
     }
 
-    pub fn artifact(&self, target: &str) -> Option<&Artifact> {
+    fn artifact(&self, target: &str) -> Option<&Artifact> {
         self.artifacts.iter().find(|entry| entry.target == target)
     }
 }
@@ -213,7 +213,7 @@ fn parse_version(tag: &str) -> Option<(u64, u64, u64)> {
     ))
 }
 
-pub fn is_newer(latest: &str) -> bool {
+fn is_newer(latest: &str) -> bool {
     match (
         parse_version(latest),
         parse_version(env!("CARGO_PKG_VERSION")),
@@ -383,7 +383,7 @@ fn stage(label: &str) {
 }
 
 /// `strop update [--check]`.
-pub fn update(check_only: bool) -> Result<(), String> {
+pub(super) fn update(check_only: bool) -> Result<(), String> {
     let current = env!("CARGO_PKG_VERSION");
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let receipt_path = exe

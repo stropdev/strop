@@ -1,5 +1,6 @@
 //! `strop-dev`: development tooling that does not ship in the `strop`
 //! binary: speed scenarios and the palette used for mock comparisons.
+#![deny(unreachable_pub)]
 mod bench;
 mod theme_roles;
 
