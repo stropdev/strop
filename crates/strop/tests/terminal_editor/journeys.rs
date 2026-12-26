@@ -18,6 +18,23 @@ fn kitty_shifted_punctuation_opens_ex_commands() {
     tui.expect_clean_exit("the editor did not exit cleanly");
 }
 
+/// #1030: Super+x, Hyper+x and Meta+x on a kitty-protocol terminal.
+#[test]
+fn system_chords_do_not_delete_text_in_normal_mode() {
+    let directory = tempfile::tempdir().unwrap();
+    let trace = directory.path().join("terminal.jsonl");
+    let file = directory.path().join("note.txt");
+    std::fs::write(&file, "one two\n").unwrap();
+    let mut tui = Tui::start(directory.path(), &trace);
+    tui.until(|screen| screen.contains("NORMAL"));
+    tui.send(b":e note.txt\r");
+    tui.until(|screen| screen.contains("NORMAL") && numbered_line(screen, "one two"));
+    // Saving after the chords is the barrier: an earlier frame cannot satisfy the check.
+    tui.send(b"\x1b[120;9u\x1b[120;17u\x1b[120;33u:wq\r");
+    tui.expect_clean_exit("the editor did not exit cleanly");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "one two\n");
+}
+
 /// #433, the bytes a kitty-protocol terminal sends with Caps Lock on: `a`, then
 /// Shift+`b`, then `1`. On disk: a capital, a lowercase letter, a digit.
 #[test]

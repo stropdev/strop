@@ -1,0 +1,8 @@
+# Super+x must not run x. Insert a sentinel to force a new frame after the chord.
+#! file note.txt "one two\n"
+#! open note.txt
+#! expect "!one two"
+resize 80 16
+keys <super-x>i!<esc>
+settle
+frame

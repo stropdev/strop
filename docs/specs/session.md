@@ -79,6 +79,8 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 
 **A turn.** `turn` takes one event (a request before any completion, [scheduler.md](scheduler.md)), records it on the tape, applies it, launches its effects, and returns the host outputs of that step. The presentation performs the one-shot outputs before it calls `turn` again, so a clipboard write is ordered before the next key. `Finished` means the turn's budget (32 events or 2 ms) is used and a frame should be painted; `Idle` means nothing was queued; `InputClosed` means every `RequestSender` is gone.
 
+**Modified keys (D-057).** The session passes the full event to its owner. In the editor, Super, Hyper or Meta makes the entire key unbound, including repeats, Alt prefixes, picker chords and Ctrl-C interrupts. A terminal pane in input mode receives the original event before this rule; its encoder decides what it can transmit.
+
 **The loop every driver runs.**
 
 1. `turn` until it does not return `Applied`.
@@ -131,6 +133,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `SESS-10` | Painting changes nothing: `strop-view` takes `&View` and has no `&mut Editor`, no thread-local and no tape | `type`: the signature of `paint`, planned #502; `gate`: `strop-view` on the clean list of #521 |
 | `SESS-11` | A notice from a presentation is one of a closed list; it can't put its own text on the message line | `type`: `Notice`, planned #498 |
 | `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: `models/Detach.tla` (`DETACH-10` to `DETACH-13` in [bridge.md](bridge.md)); `test`: `crates/strop/tests/session.rs::detach_then_reattach_keeps_buffer_undo_and_registers`, `::a_running_terminal_keeps_running_while_detached` |
+| `SESS-13` | Super, Hyper and Meta never lower to editor keys or a partial chord; terminal input retains every bit | `test`: `editor/input/frontend.rs::tests`, `editor/terminal/tests.rs`, `terminal_editor/journeys.rs`, conformance `system-chords` |
 
 ## Errors
 

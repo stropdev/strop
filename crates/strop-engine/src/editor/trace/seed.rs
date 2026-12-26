@@ -84,7 +84,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 43: a recorded letter key with Caps Lock on types its other case (#433).
 // Version 44: implicit buffer switches restore each pane's remembered place (#1052).
 // Version 45: four palettes and contrast on the painted background (#1035).
-const SEMANTIC_VERSION: u32 = 45;
+// Version 46: Super, Hyper and Meta no longer fire the bare editor key (#1030).
+const SEMANTIC_VERSION: u32 = 46;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

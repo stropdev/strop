@@ -1,8 +1,7 @@
 //! Editor normalization runs only after the engine has selected the input owner.
 //! The native frontend must preserve modifiers and releases for other owners.
 use crate::editor::Editor;
-use strop_core::frontend_input::Key;
-use strop_core::frontend_input::{Input, KeyCode, KeyEvent, KeyKind};
+use strop_core::frontend_input::{Input, Key, KeyCode, KeyEvent, KeyKind, KeyState, Modifiers};
 
 impl Editor {
     pub(crate) fn handle_frontend_input(&mut self, input: Input) {
@@ -18,7 +17,7 @@ impl Editor {
         match input {
             Input::Key(key) => {
                 let chord = self.picker_alt_chord(&key);
-                for key in editor_keys(key, chord).into_iter().flatten() {
+                for key in editor_key(key, chord).into_iter().flatten() {
                     self.handle_editor_key(key);
                 }
             }
@@ -45,18 +44,29 @@ impl Editor {
 /// Legacy Alt also represents a coalesced Escape prefix. Preserve existing editor
 /// semantics, including Esc before an unmapped base key, but never apply to PTYs.
 /// A chord the focused picker binds is the one exception: it arrives whole.
-fn editor_keys(mut key: KeyEvent, chord: Option<char>) -> [Option<Key>; 2] {
-    if key.kind == KeyKind::Release {
+fn editor_key(key: KeyEvent, chord: Option<char>) -> [Option<Key>; 2] {
+    let Modifiers {
+        shift,
+        control,
+        alt,
+        super_key,
+        hyper,
+        meta,
+    } = key.modifiers;
+    // KeyCode already identifies the key. KeyEvent::typed handles Caps Lock,
+    // including its suppression on chords. Account for every new state here.
+    let KeyState {
+        keypad: _,
+        caps_lock: _,
+        num_lock: _,
+    } = key.state;
+    if key.kind == KeyKind::Release || super_key || hyper || meta {
         return [None, None];
     }
     if let Some(letter) = chord {
         return [Some(Key::Alt(letter)), None];
     }
-    let alt = key.modifiers.alt;
-    key.modifiers.alt = false;
-    // Caps Lock changes what is typed, never which chord is pressed.
-    key.state.caps_lock &= !alt;
-    let base = editor_key(key);
+    let base = base_key(key, shift, control);
     if alt {
         [Some(Key::Esc), base]
     } else {
@@ -64,8 +74,7 @@ fn editor_keys(mut key: KeyEvent, chord: Option<char>) -> [Option<Key>; 2] {
     }
 }
 
-fn editor_key(key: KeyEvent) -> Option<Key> {
-    let control = key.modifiers.control;
+fn base_key(key: KeyEvent, shift: bool, control: bool) -> Option<Key> {
     Some(match key.code {
         KeyCode::Char('c') if control => Key::CtrlC,
         KeyCode::Char('\x03') => Key::CtrlC,
@@ -83,7 +92,7 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
         KeyCode::Char('o') if control => Key::CtrlO,
         KeyCode::Char('\x0f') => Key::CtrlO,
         KeyCode::Backspace => Key::Backspace,
-        KeyCode::Tab if key.modifiers.shift => Key::Backtab,
+        KeyCode::Tab if shift => Key::Backtab,
         KeyCode::Tab => Key::Tab,
         KeyCode::Char('\x12') => Key::CtrlR,
         KeyCode::Char('\x17') => Key::CtrlW,
@@ -124,10 +133,7 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
         KeyCode::Char('\x01') => Key::CtrlA,
         // Any other Ctrl + letter means nothing here. It must not fall
         // through as the bare letter (Ctrl-K typing `k`, Ctrl-G moving).
-        // AltGr arrives as Ctrl+Alt on some terminals: that one is text.
-        KeyCode::Char(ch) if control && !key.modifiers.alt && ch.is_ascii_lowercase() => {
-            return None
-        }
+        KeyCode::Char(ch) if control && ch.is_ascii_lowercase() => return None,
         // Shift and Caps Lock are resolved in one place for every owner.
         KeyCode::Char(_) => Key::Char(key.typed()?),
         _ => return None,
@@ -138,7 +144,6 @@ fn editor_key(key: KeyEvent) -> Option<Key> {
 mod tests {
     use super::*;
     use crate::editor::{events::Request, Mode};
-    use strop_core::frontend_input::Modifiers;
     fn send(editor: &mut Editor, code: KeyCode, alt: bool, control: bool) {
         let mut event = KeyEvent::press(code);
         event.modifiers.alt = alt;
@@ -192,13 +197,75 @@ mod tests {
             CtrlT,
         ];
         for key in keys {
-            assert_eq!(editor_keys(key.event(), None), [Some(key), None], "{key:?}");
+            assert_eq!(editor_key(key.event(), None), [Some(key), None], "{key:?}");
         }
         assert_eq!(
-            editor_keys(Alt('r').event(), Some('r')),
+            editor_key(Alt('r').event(), Some('r')),
             [Some(Alt('r')), None]
         );
     }
+    #[test]
+    fn all_modifier_combinations_drop_system_chords_before_alt_or_control() {
+        for bits in 0u8..64 {
+            let modifiers = Modifiers {
+                shift: bits & 1 != 0,
+                alt: bits & 2 != 0,
+                control: bits & 4 != 0,
+                super_key: bits & 8 != 0,
+                hyper: bits & 16 != 0,
+                meta: bits & 32 != 0,
+            };
+            for (code, plain, shifted, controlled) in [
+                (
+                    KeyCode::Char('x'),
+                    Key::Char('x'),
+                    Key::Char('X'),
+                    Key::CtrlX,
+                ),
+                (
+                    KeyCode::Char('1'),
+                    Key::Char('1'),
+                    Key::Char('1'),
+                    Key::Char('1'),
+                ),
+                (KeyCode::Tab, Key::Tab, Key::Backtab, Key::Tab),
+            ] {
+                let mut event = KeyEvent::press(code);
+                event.modifiers = modifiers;
+                let base = if modifiers.control && code != KeyCode::Tab {
+                    controlled
+                } else if modifiers.shift {
+                    shifted
+                } else {
+                    plain
+                };
+                let expected = if bits >= 8 {
+                    [None, None]
+                } else if modifiers.alt {
+                    [Some(Key::Esc), Some(base)]
+                } else {
+                    [Some(base), None]
+                };
+                for kind in [KeyKind::Press, KeyKind::Repeat] {
+                    event.kind = kind;
+                    assert_eq!(editor_key(event, None), expected, "{event:?}");
+                }
+            }
+            if modifiers.alt && !modifiers.control {
+                let mut event = KeyEvent::press(KeyCode::Char('r'));
+                event.modifiers = modifiers;
+                let bound = (bits < 8).then_some(Key::Alt('r'));
+                assert_eq!(editor_key(event, Some('r')), [bound, None]);
+            }
+            let mut event = KeyEvent::press(KeyCode::Char('c'));
+            event.modifiers = modifiers;
+            assert_eq!(
+                crate::editor::interrupt::is_interrupt(&Input::Key(event)),
+                modifiers.control && bits < 8
+            );
+        }
+    }
+
     #[test]
     fn coalesced_escape_leaves_insert_before_applying_motion() {
         let mut editor = Editor::new(strop_core::Buffer::from_text(""));
@@ -268,7 +335,7 @@ mod tests {
         // a coalesced Escape, then the key: the chord is not typed text
         let alt = Modifiers { alt: true, ..none };
         assert_eq!(
-            editor_keys(
+            editor_key(
                 KeyEvent {
                     modifiers: alt,
                     state: strop_core::frontend_input::KeyState {
