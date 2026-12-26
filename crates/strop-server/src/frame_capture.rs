@@ -10,7 +10,7 @@ use serde_json::json;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::time::Instant;
-use strop_bridge::Run;
+use strop_bridge::{cell, Run};
 use strop_trace_io::{enabled, record, EventKind};
 
 /// Paint one frame onto `terminal` with `draw` and hand back the cells and
@@ -47,10 +47,10 @@ pub(crate) fn frame_observation(
                 runs.push(Run(
                     end - x,
                     cell.symbol().to_owned(),
-                    color_code(cell.fg),
-                    color_code(cell.bg),
-                    color_code(cell.underline_color),
-                    cell.modifier.bits(),
+                    wire_color(cell.fg).encode(),
+                    wire_color(cell.bg).encode(),
+                    wire_color(cell.underline_color).encode(),
+                    wire_style(cell.modifier).encode(),
                     cell.skip,
                 ));
                 x = end;
@@ -121,30 +121,47 @@ pub fn extend_covered_cells(rows: &mut [Vec<Run>]) {
     }
 }
 
-fn color_code(color: ratatui::style::Color) -> u32 {
+fn wire_color(color: ratatui::style::Color) -> cell::Color {
     use ratatui::style::Color;
     match color {
-        Color::Reset => 0,
-        Color::Black => 1,
-        Color::Red => 2,
-        Color::Green => 3,
-        Color::Yellow => 4,
-        Color::Blue => 5,
-        Color::Magenta => 6,
-        Color::Cyan => 7,
-        Color::Gray => 8,
-        Color::DarkGray => 9,
-        Color::LightRed => 10,
-        Color::LightGreen => 11,
-        Color::LightYellow => 12,
-        Color::LightBlue => 13,
-        Color::LightMagenta => 14,
-        Color::LightCyan => 15,
-        Color::White => 16,
-        Color::Indexed(index) => 256 + u32::from(index),
-        Color::Rgb(red, green, blue) => {
-            (1 << 24) | (u32::from(red) << 16) | (u32::from(green) << 8) | u32::from(blue)
-        }
+        Color::Reset => cell::Color::Default,
+        Color::Black => cell::Color::Named(1),
+        Color::Red => cell::Color::Named(2),
+        Color::Green => cell::Color::Named(3),
+        Color::Yellow => cell::Color::Named(4),
+        Color::Blue => cell::Color::Named(5),
+        Color::Magenta => cell::Color::Named(6),
+        Color::Cyan => cell::Color::Named(7),
+        Color::Gray => cell::Color::Named(8),
+        Color::DarkGray => cell::Color::Named(9),
+        Color::LightRed => cell::Color::Named(10),
+        Color::LightGreen => cell::Color::Named(11),
+        Color::LightYellow => cell::Color::Named(12),
+        Color::LightBlue => cell::Color::Named(13),
+        Color::LightMagenta => cell::Color::Named(14),
+        Color::LightCyan => cell::Color::Named(15),
+        Color::White => cell::Color::Named(16),
+        Color::Indexed(index) => cell::Color::Indexed(index),
+        Color::Rgb(r, g, b) => cell::Color::Rgb(r, g, b),
+    }
+}
+
+fn wire_style(modifiers: ratatui::style::Modifier) -> cell::Style {
+    use ratatui::style::Modifier;
+    cell::Style {
+        bold: modifiers.contains(Modifier::BOLD),
+        dim: modifiers.contains(Modifier::DIM),
+        italic: modifiers.contains(Modifier::ITALIC),
+        underline: if modifiers.contains(Modifier::UNDERLINED) {
+            cell::Underline::Single
+        } else {
+            cell::Underline::None
+        },
+        slow_blink: modifiers.contains(Modifier::SLOW_BLINK),
+        rapid_blink: modifiers.contains(Modifier::RAPID_BLINK),
+        reverse: modifiers.contains(Modifier::REVERSED),
+        hidden: modifiers.contains(Modifier::HIDDEN),
+        crossed_out: modifiers.contains(Modifier::CROSSED_OUT),
     }
 }
 
@@ -213,7 +230,7 @@ pub(crate) fn observe_frame_facts(
                     cell.symbol().hash(&mut hash);
                     cell.fg.hash(&mut hash);
                     cell.bg.hash(&mut hash);
-                    cell.modifier.bits().hash(&mut hash);
+                    wire_style(cell.modifier).encode().hash(&mut hash);
                     cell.skip.hash(&mut hash);
                 }
                 format!("{:016x}", hash.finish())
@@ -374,6 +391,48 @@ mod tests {
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;
     use ratatui::style::{Color, Modifier, Style};
+
+    #[test]
+    fn all_host_attributes_and_ansi_names_map_to_their_wire_meaning() {
+        let mut known = Modifier::empty();
+        for (modifier, code) in [
+            (Modifier::BOLD, 1),
+            (Modifier::DIM, 2),
+            (Modifier::ITALIC, 4),
+            (Modifier::UNDERLINED, 8),
+            (Modifier::SLOW_BLINK, 16),
+            (Modifier::RAPID_BLINK, 32),
+            (Modifier::REVERSED, 64),
+            (Modifier::HIDDEN, 128),
+            (Modifier::CROSSED_OUT, 256),
+        ] {
+            assert_eq!(wire_style(modifier).encode(), code);
+            known |= modifier;
+        }
+        assert_eq!(known, Modifier::all(), "map any new modifier explicitly");
+        assert_eq!(wire_style(known).encode(), 511);
+        let names = [
+            Color::Black,
+            Color::Red,
+            Color::Green,
+            Color::Yellow,
+            Color::Blue,
+            Color::Magenta,
+            Color::Cyan,
+            Color::Gray,
+            Color::DarkGray,
+            Color::LightRed,
+            Color::LightGreen,
+            Color::LightYellow,
+            Color::LightBlue,
+            Color::LightMagenta,
+            Color::LightCyan,
+            Color::White,
+        ];
+        for (code, name) in (1..=16).zip(names) {
+            assert_eq!(wire_color(name).encode(), code);
+        }
+    }
 
     /// TAPE-6: the observation of a fixed grid is these bytes. A change here is a change to
     /// every recorded frame check, so it comes with a semantic version bump and new goldens

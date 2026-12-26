@@ -100,6 +100,8 @@ The client paints the grid at the size the frame says, which after a resize can 
 
 **Cells.** A `Run` is the tape's cell observation ([tape.md](tape.md)); colours are its codes. A cell covered by the wide glyph on its left is a **continuation**: its symbol is the empty string and its colours are the glyph's cell's. A client paints the glyph's background and the cursor across the glyph's cells. **today (protocol 1):** a continuation arrives as a space with the glyph's colours and attributes, made on the bridge's path only (`frame_capture::extend_covered_cells`); the symbol becomes empty, and the tape's observation changes, with #523.
 
+**Cell codes (D-056).** `strop_bridge::cell` owns the numeric meanings, independent of the painter. `Color` uses 0 for the default, 1–16 for the ANSI names in order, 256–511 for indexed colours 0–255, and `0x01rrggbb` for RGB. Other numbers decode to `None`. `Style` uses the existing `Run` field (`u16`): bold 1, dim 2, italic 4, single underline 8, slow blink 16, rapid blink 32, reverse 64, hidden 128, crossed out 256. Bits combine independently; readers ignore unknown bits. The separate underline colour is a colour code, not an enable flag. Changing a host library's flag layout cannot change a recorded run.
+
 **Facts.** **today:** the editor fills the three and sends them behind their capabilities (`ui_stdio/mod.rs::facts`); the window advertises all three. It sets its title from the first, paints its margin, default cells, root fill, notice strip and cursor from the second (`strop-gui/src/palette.rs`; the compiled-in palette is only the fallback before the first frame with facts and for an editor that did not agree `theme`), and sends mouse input only while the third is true. The cursor colour is the text colour; a block cursor draws its glyph in `base`. The session fills them at each frame: the title and the theme from the view, mouse capture from the last host outputs. The window sets its title, paints its margin and cursor from the theme, and sends mouse input only while `mouse_capture` is true.
 
 **Resize.** `Resize` with a zero side or more than 131,072 cells ends the session. Only the latest resize counts. The next frame after it is full.
@@ -212,6 +214,7 @@ The tests that hold these in code are `crates/strop/tests/session.rs` (the real 
 | `BRIDGE-18` | A total over `MAX_TOTAL` is refused with a message on both sides, and a peer without `clipboard_chunks` sees today's refusal and no chunk message | `tla`: `Clipboard.tla` `LimitHeld`, mutants `Clipboard-over-total`, `Clipboard-chunk-after-refusal`; `test`: `ui_stdio.rs::a_copy_over_the_limit_is_refused_with_a_notice`, `::a_peer_without_chunks_sees_the_old_refusal_and_no_chunk` |
 | `BRIDGE-19` | Painting and input go on during a transfer | `test`: `ui_stdio.rs::frames_and_input_go_on_while_a_reply_is_stalled`, `::a_chunked_copy_interleaves_with_frames` |
 | `BRIDGE-16` | Input keeps every field across the wire | `test`: `crates/strop/src/ui_stdio/input.rs::input_preserves_variant_and_every_field` |
+| `BRIDGE-20` | Colour and style codes round-trip without coupling to painter flags | `test`: `strop-bridge/src/cell.rs::tests`, `strop-server/src/frame_capture.rs::tests`, `.github/scripts/test_mock_compare.py` |
 
 ## Errors
 
