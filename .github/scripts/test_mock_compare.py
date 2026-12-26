@@ -34,6 +34,21 @@ class MockCompare(unittest.TestCase):
         self.assertIn("out.push_str", code.text()[11])
         self.assertEqual(code.cells[0][99].char, "▐")
 
+    def test_bridge_cell_codes(self):
+        # Also pinned by strop-bridge's cell tests, through the production encoder.
+        fixture = M["ROOT"] / "crates/strop-bridge/tests/cell-codes.json"
+        runs = json.loads(fixture.read_text())
+        frame = {"columns": 3, "rows": 1, "cells": [runs]}
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root) / "trace"
+            log.write_text(json.dumps({"fields": {"kind": "check", "value": frame}}))
+            capture = M["last_frame"](log, "#ffffff", "#000000")
+        self.assertEqual(capture.cells[0], [
+            Cell("b", "#010203", "#000000", bold=True),
+            Cell("i", "#ffffff", "#010203", italic=True),
+            Cell("u", "#ffffff", "#000000", underline=True),
+        ])
+
     def test_last_check_expands_runs_and_compares_roles(self):
         record = {
             "fields": {

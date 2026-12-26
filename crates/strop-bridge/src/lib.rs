@@ -1,5 +1,6 @@
 //! Protocol 2 (docs/specs/bridge.md): one local editor and one client. No native dependencies.
 #![deny(unreachable_pub)]
+pub mod cell;
 pub mod clipboard;
 pub mod codec;
 pub mod frames;
