@@ -1,13 +1,13 @@
 //! One driver for every test: a scripted session, keys as requests, `settle`.
+use std::io;
 use std::time::{Duration, Instant};
 
 use ratatui::{backend::TestBackend, Terminal};
 use strop_core::frontend_input::{notation, Input, KeyEvent};
 use strop_core::Buffer;
 use strop_engine::editor::events::Request;
-use strop_engine::editor::frontend::HostOutputs;
 use strop_engine::editor::{Editor, Observation};
-use strop_server::{paint, Delivery, Session, Step, WaitError};
+use strop_server::{host, paint, Delivery, Session, Step, WaitError};
 
 pub struct Drive {
     session: Session,
@@ -17,6 +17,20 @@ pub struct Drive {
     /// What the host was asked to do, accumulated: the user-visible outputs.
     pub quit: bool,
     pub clipboard: Option<String>,
+}
+
+impl host::Frontend for Drive {
+    fn set_clipboard(&mut self, text: String) -> io::Result<()> {
+        self.clipboard = Some(text);
+        Ok(())
+    }
+    fn repaint_all(&mut self) {}
+    fn cursor_style(&mut self, _: host::CursorStyle) -> io::Result<()> {
+        Ok(())
+    }
+    fn mouse_capture(&mut self, _: bool) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 impl Drive {
@@ -96,11 +110,9 @@ impl Drive {
         }
     }
 
-    fn absorb(&mut self, host: HostOutputs) {
-        self.quit |= host.quit;
-        if host.set_clipboard.is_some() {
-            self.clipboard = host.set_clipboard;
-        }
+    fn absorb(&mut self, outputs: host::HostOutputs) {
+        let quit = host::apply(outputs, self).expect("apply host outputs");
+        self.quit |= quit;
     }
 
     pub fn observe(&self) -> Observation {

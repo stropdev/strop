@@ -10,14 +10,14 @@ mod paths;
 use super::{
     clipboard::Clipboard,
     copy::Copier,
-    final_bye, paint, publish_frame, run_turns,
+    final_bye, paint, publish_frame,
     seam::{self, Arc, AtomicBool},
     transport::{AckSlot, Writer},
+    GridHost,
 };
 use crate::{
     editor::{
         events::{Notice, Refused, Request, RequestSender},
-        frontend::HostOutputs,
         Editor,
     },
     Session, Step,
@@ -64,8 +64,7 @@ struct Loop {
     waiting: Option<Negotiated>,
     /// Gates of displaced clients, until their readers are quiet.
     retiring: Vec<Arc<Gate>>,
-    host: HostOutputs,
-    owed_repaint: bool,
+    host: GridHost,
     started: u64,
 }
 
@@ -82,12 +81,11 @@ pub fn serve_session(
     // No client yet: a clipboard read fails at once instead of waiting for an answer.
     clipboard.close()?;
     editor.set_clipboard_source(Box::new(clipboard.clone()));
-    let (mut session, requests) = Session::live(editor);
+    let (session, requests) = Session::live(editor);
     let (tx, events) = mpsc::channel();
     let stopping = Arc::new(AtomicBool::new(false));
     let notify = Notifier::new(tx);
     bound.serve(notify.clone(), log_base, stopping.clone())?;
-    let host = session.host_outputs();
     let mut server = Loop {
         session,
         requests,
@@ -98,8 +96,7 @@ pub fn serve_session(
         attached: None,
         waiting: None,
         retiring: Vec::new(),
-        host,
-        owed_repaint: false,
+        host: GridHost::default(),
         started: SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs()),
@@ -125,6 +122,7 @@ pub fn serve_session(
 
 impl Loop {
     fn run(&mut self) -> io::Result<()> {
+        self.host.update(self.session.host_outputs())?;
         while !self.host.quit {
             self.events()?;
             self.activate();
@@ -143,21 +141,20 @@ impl Loop {
                     continue;
                 }
             }
-            let mut full = std::mem::take(&mut self.owed_repaint);
             let link = self
                 .attached
                 .as_mut()
                 .map(|a| (&mut a.writer, &mut a.copier));
-            let end = run_turns(&mut self.session, link, &mut self.host, &mut full)?;
+            let end = self.host.run_turns(&mut self.session, link)?;
             if self.host.quit {
                 break;
             }
             if let Some((cols, rows)) = self.session.take_resize() {
                 self.terminal.backend_mut().resize(cols, rows);
-                full = true;
+                self.host.repaint = true;
             }
             if self.attached.is_some() {
-                self.paint(full)?;
+                self.paint()?;
                 if let Err(error) = self.publish() {
                     self.lose(&error);
                 }
@@ -329,9 +326,7 @@ impl Loop {
             ),
             Control::Stop { force } => {
                 let request = if force { Request::Quit } else { Request::Close };
-                let host = self.session.apply_event(request)?;
-                self.owed_repaint |= host.repaint;
-                self.host.quit |= host.quit;
+                self.host.update(self.session.apply_event(request)?)?;
                 if self.host.quit {
                     "ok".to_owned()
                 } else {
@@ -354,19 +349,21 @@ impl Loop {
             a.frames.acknowledge(seq)?;
         }
         if self.clipboard.service(&mut a.writer, &mut a.copier)? {
-            self.session
-                .apply_event(Request::Notice(Notice::ClipboardUnavailable))?;
+            self.host.update(
+                self.session
+                    .apply_event(Request::Notice(Notice::ClipboardUnavailable))?,
+            )?;
         }
         Ok(true)
     }
 
-    fn paint(&mut self, full: bool) -> io::Result<()> {
+    fn paint(&mut self) -> io::Result<()> {
         let Some(a) = self.attached.as_mut() else {
             return Ok(());
         };
         if let Some(due) = self.session.frame_due(Instant::now()) {
             let grid = paint(&mut self.session, &mut self.terminal, &self.host, &a.agreed)?;
-            a.frames.offer(grid, full);
+            a.frames.offer(grid, std::mem::take(&mut self.host.repaint));
             self.session.painted(due, Instant::now());
         }
         Ok(())
@@ -392,9 +389,10 @@ impl Loop {
             self.session.idle_detached()?
         };
         if let Some(woken) = idle.woken {
-            debug_assert!(woken.set_clipboard.is_none(), "a wake copies nothing");
-            self.owed_repaint |= woken.repaint;
-            self.host = woken;
+            self.host.update(woken)?;
+            if self.host.quit {
+                return Ok(());
+            }
         }
         match idle.wait {
             Some(wait) => thread::park_timeout(wait),

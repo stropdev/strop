@@ -52,10 +52,14 @@ pub fn present<W: Write, T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::{events::Request, Editor};
+    use crate::terminal::TerminalEffects;
     use ratatui::layout::Rect;
     use ratatui::text::Line;
     use std::cell::RefCell;
     use std::rc::Rc;
+    use strop_core::{frontend_input::Key, Buffer};
+    use strop_server::{Delivery, Session};
 
     /// Records each write call the terminal would receive.
     #[derive(Clone, Default)]
@@ -168,22 +172,19 @@ mod tests {
 
     #[test]
     fn ctrl_l_clears_then_repaints_unchanged_text() {
-        use crate::editor::{events::Request, Editor};
-        use crate::terminal::{event_output, TerminalEffects};
-        use strop_core::{frontend_input::Key, Buffer};
-        use strop_server::{Delivery, Session};
         let writes = Writes::default();
         let mut terminal = terminal(&writes);
         let mut session =
             Session::scripted(Editor::new(Buffer::from_text("needle")), Delivery::Recorded);
         let mut effects = TerminalEffects::default();
-        let cursor = session.host_outputs().cursor_style;
-        effects.paint(&mut session, &mut terminal, cursor).unwrap();
+        effects
+            .apply(terminal.backend_mut(), session.host_outputs())
+            .unwrap();
+        effects.paint(&mut session, &mut terminal).unwrap();
         writes.0.borrow_mut().clear();
         let host = session.apply_event(Request::key(Key::CtrlL)).unwrap();
-        event_output(terminal.backend_mut(), host, &mut effects).unwrap();
-        let cursor = session.host_outputs().cursor_style;
-        effects.paint(&mut session, &mut terminal, cursor).unwrap();
+        effects.apply(terminal.backend_mut(), host).unwrap();
+        effects.paint(&mut session, &mut terminal).unwrap();
         let bytes = writes.0.borrow().concat();
         // Our fixed viewport clears from each row down; Fullscreen uses Clear(All).
         let clear =
@@ -193,8 +194,7 @@ mod tests {
                 < find(&bytes, b"eedle").expect("unchanged buffer text repainted")
         );
         writes.0.borrow_mut().clear();
-        let cursor = session.host_outputs().cursor_style;
-        effects.paint(&mut session, &mut terminal, cursor).unwrap();
+        effects.paint(&mut session, &mut terminal).unwrap();
         assert_eq!(find(&writes.0.borrow().concat(), clear.as_bytes()), None);
     }
 
@@ -202,18 +202,22 @@ mod tests {
     fn a_changed_cursor_shape_is_sent_inside_the_update() {
         let writes = Writes::default();
         let mut terminal = terminal(&writes);
-        let mut sent = Some(discriminant(&SetCursorStyle::SteadyBlock));
-        present(
-            &mut terminal,
-            SetCursorStyle::SteadyBar,
-            &mut sent,
-            false,
-            |f| rows(f, "insert"),
-        )
-        .unwrap();
+        let mut session =
+            Session::scripted(Editor::new(Buffer::from_text("abc")), Delivery::Recorded);
+        let mut effects = TerminalEffects::default();
+        effects
+            .apply(terminal.backend_mut(), session.host_outputs())
+            .unwrap();
+        effects.paint(&mut session, &mut terminal).unwrap();
+        writes.0.borrow_mut().clear();
+
+        let outputs = session.apply_event(Request::key(Key::Char('i'))).unwrap();
+        effects.apply(terminal.backend_mut(), outputs).unwrap();
+        assert!(writes.0.borrow().is_empty(), "style waits for the frame");
+        effects.paint(&mut session, &mut terminal).unwrap();
         let bytes = writes.0.borrow().concat();
         let bar = find(&bytes, b"\x1b[6 q").unwrap();
         assert!(find(&bytes, b"\x1b[?2026h").unwrap() < bar);
-        assert_eq!(sent, Some(discriminant(&SetCursorStyle::SteadyBar)));
+        assert!(bar < find(&bytes, b"\x1b[?2026l").unwrap());
     }
 }

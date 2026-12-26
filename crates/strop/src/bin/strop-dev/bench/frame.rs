@@ -134,7 +134,7 @@ impl Live {
             &mut self.terminal,
             SetCursorStyle::SteadyBlock,
             &mut self.sent,
-            false,
+            self.drive.host.take_repaint(),
             |frame| session.draw(frame, false),
         )
     }
@@ -243,8 +243,9 @@ pub(super) fn run() -> io::Result<()> {
         for i in 0..frames() {
             let c = (b'a' + (i % 26) as u8) as char;
             insert.try_time(|| {
-                Delivery::ReducerOnly
+                let outputs = Delivery::ReducerOnly
                     .apply(live.drive.editor_mut(), Request::key(Key::Char(c)).into())?;
+                live.drive.host.apply(outputs)?;
                 live.drive.drain()?;
                 live.frame()
             })?;

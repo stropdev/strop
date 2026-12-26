@@ -28,6 +28,7 @@
 
 mod cmdline;
 mod completion;
+mod drive;
 mod felt;
 mod find;
 mod frame;
@@ -43,16 +44,13 @@ use std::io;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use ratatui::backend::TestBackend;
-use ratatui::Terminal;
+use drive::Drive;
 use strop_core::Buffer;
 
-use crate::editor::events::{Event, EventSender, Request};
-use crate::editor::frontend::HostOutputs;
+use crate::editor::events::Request;
 use crate::editor::io::OpenIntent;
 use crate::editor::Editor;
 use strop_core::frontend_input::Key;
-use strop_server::{Delivery, Session, Step, Turn, WaitError};
 
 /// Settle budgets are backstops, not timing: a settle that outlives
 /// them is a hung worker, surfaced as an error — never a sleep.
@@ -223,159 +221,6 @@ impl Drop for Fixture {
         // a leftover scratch directory is a temp-dir leak, not a measurement
         match std::fs::remove_dir_all(&self.dir) {
             Ok(()) | Err(_) => {}
-        }
-    }
-}
-
-/// The headless driver's loop (0006/0018) as a bench harness: one
-/// `Event` channel via `connect_events`, the shared per-event
-/// handlers, fairness-bounded turns, and `async_pending` as the settle
-/// barrier. Stress scenarios measure the production engine/render
-/// path, not a parallel reimplementation.
-struct Drive {
-    session: Session,
-    terminal: Terminal<TestBackend>,
-    sender: EventSender,
-    /// A full repaint the engine asked for and no frame has honoured yet.
-    repaint: bool,
-}
-
-impl Drive {
-    fn new(mut editor: Editor, cols: u16, rows: u16) -> io::Result<Self> {
-        // Fixture editors are built with their own cwd, not through the
-        // CLI constructor. Install the same file picker without test-support.
-        editor.set_picker_io(std::sync::Arc::new(strop_picker_io::LocalPickerIo));
-        strop_server::git::install(&mut editor);
-        editor.set_session_policy(crate::session::SessionPolicy::Disabled);
-        let (session, sender) = Session::scripted_with_sender(editor, Delivery::ReducerOnly);
-        let mut drive = Self {
-            session,
-            terminal: Terminal::new(TestBackend::new(cols, rows))?,
-            sender,
-            repaint: false,
-        };
-        drive.draw()?;
-        Ok(drive)
-    }
-
-    fn editor(&self) -> &Editor {
-        self.session.editor()
-    }
-
-    fn editor_mut(&mut self) -> &mut Editor {
-        self.session.editor_mut()
-    }
-
-    /// One external event through the shared handler, then a
-    /// fairness-bounded turn and a frame — the headless `input` step.
-    fn input(&mut self, event: impl Into<Event>) -> io::Result<()> {
-        let host = self.session.apply_event(event)?;
-        self.note(host);
-        self.drain()?;
-        self.draw()
-    }
-
-    fn key(&mut self, key: Key) -> io::Result<()> {
-        self.input(Request::key(key))
-    }
-
-    /// One fairness-bounded turn of queued events (EVENTS_PER_TURN /
-    /// TURN_BUDGET, as the live loop and the headless drain apply them).
-    fn drain(&mut self) -> io::Result<()> {
-        loop {
-            let Turn { step, host } = self.session.turn(Instant::now())?;
-            self.repaint |= host.repaint;
-            if step != Step::Applied {
-                break;
-            }
-        }
-        if let Some(host) = self.session.completion_wake()? {
-            self.note(host);
-        }
-        Ok(())
-    }
-
-    fn note(&mut self, host: HostOutputs) {
-        self.repaint |= host.repaint;
-    }
-
-    fn draw(&mut self) -> io::Result<()> {
-        let host = self.session.host_outputs();
-        self.repaint |= host.repaint;
-        if !host.quit && self.session.editor().has_documents() {
-            if std::mem::take(&mut self.repaint) {
-                self.terminal.clear()?;
-            }
-            strop_server::paint(&mut self.terminal, |frame| self.session.draw(frame, false))?;
-        }
-        Ok(())
-    }
-
-    /// Pump until the editor reports no outstanding finite work — the
-    /// headless `wait jobs` barrier.
-    fn settle(&mut self, budget: Duration) -> io::Result<()> {
-        self.wait_session(budget, |session| !session.pending())
-    }
-
-    /// [`Drive::wait_session`] on the editor's state alone.
-    fn wait_until(&mut self, budget: Duration, done: impl Fn(&Editor) -> bool) -> io::Result<()> {
-        self.wait_session(budget, |session| done(session.editor()))
-    }
-
-    /// Pump events, drawing between turns, until `done` observes the
-    /// editor state or the budget runs out. Parking uses the channel's
-    /// owner wake, never a poll sleep.
-    fn wait_session(
-        &mut self,
-        budget: Duration,
-        done: impl Fn(&Session) -> bool,
-    ) -> io::Result<()> {
-        let deadline = Instant::now().checked_add(budget).ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "wait duration exceeds the clock range",
-            )
-        })?;
-        loop {
-            self.drain()?;
-            self.draw()?;
-            if done(&self.session) {
-                return Ok(());
-            }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "editor jobs did not settle",
-                ));
-            }
-            let retiring = self.session.editor().completion_retiring();
-            let wait = if retiring {
-                remaining.min(crate::editor::events::QUIESCENCE_POLL)
-            } else {
-                remaining
-            };
-            match self.session.wait(wait) {
-                Ok(host) => self.note(host),
-                Err(WaitError::Timeout) if retiring => {
-                    if let Some(host) = self.session.completion_wake()? {
-                        self.note(host);
-                    }
-                }
-                Err(WaitError::Timeout) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::TimedOut,
-                        "editor jobs did not settle",
-                    ));
-                }
-                Err(WaitError::Failed(error)) => return Err(error),
-                Err(WaitError::Disconnected) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::BrokenPipe,
-                        "editor event channel disconnected",
-                    ));
-                }
-            }
         }
     }
 }

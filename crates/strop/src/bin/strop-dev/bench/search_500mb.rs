@@ -18,6 +18,7 @@ use std::time::Duration;
 use strop_core::frontend_input::Key;
 use strop_core::Buffer;
 
+use super::drive::BenchHost;
 use super::find::within;
 use super::{gen_source, Op};
 use crate::editor::events::Request;
@@ -30,19 +31,18 @@ const PATHOLOGICAL: Duration = Duration::from_millis(50);
 /// match is the last line).
 const LINES: usize = 7_800_000;
 
+fn paste_and_enter(e: &mut Editor, pattern: &str) -> io::Result<()> {
+    let paste = Request::Input(strop_core::frontend_input::Input::Paste(pattern.into()));
+    let outputs = Delivery::ReducerOnly.apply(e, paste.into())?;
+    BenchHost::default().apply(outputs)?;
+    e.feed(Key::Enter);
+    Ok(())
+}
+
 /// `/` + `pattern` from the top; the cursor must land on line `want`.
 fn search(e: &mut Editor, op: &mut Op, pattern: &str, want: usize) -> io::Result<()> {
     e.feed_text("gg/");
-    op.time(|| {
-        Delivery::ReducerOnly
-            .apply(
-                e,
-                Request::Input(strop_core::frontend_input::Input::Paste(pattern.into())).into(),
-            )
-            .map(drop)
-            .unwrap_or_default();
-        e.feed(Key::Enter);
-    });
+    op.try_time(|| paste_and_enter(e, pattern))?;
     if e.buf().line_of(e.head()) != want {
         return Err(io::Error::other(format!(
             "/{pattern} did not reach line {want}: {}",
@@ -87,19 +87,7 @@ pub(super) fn pathological() -> io::Result<()> {
     let mut op = Op::new("/\\(a*\\)*b");
     for _ in 0..5 {
         e.feed_text("gg/");
-        op.time(|| {
-            Delivery::ReducerOnly
-                .apply(
-                    &mut e,
-                    Request::Input(strop_core::frontend_input::Input::Paste(
-                        "\\(a*\\)*b".into(),
-                    ))
-                    .into(),
-                )
-                .map(drop)
-                .unwrap_or_default();
-            e.feed(Key::Enter);
-        });
+        op.try_time(|| paste_and_enter(&mut e, "\\(a*\\)*b"))?;
         // no match is the whole answer: anything else is a refusal
         if e.message() != "pattern not found" {
             return Err(io::Error::other(format!(

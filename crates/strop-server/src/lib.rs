@@ -8,6 +8,7 @@ mod frame_capture;
 mod frames;
 pub mod git;
 mod headless;
+pub mod host;
 mod lane;
 mod replay;
 mod session;

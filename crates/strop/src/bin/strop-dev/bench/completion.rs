@@ -1,6 +1,7 @@
 //! Stage-separated observations over the real bounded event channel, engine
 //! reducer and TUI renderer. No external terminal/stdio transport is included.
 use super::*;
+use crate::editor::events::Event;
 use serde_json::{json, Value};
 
 struct Sample {
@@ -21,8 +22,9 @@ fn key_sample(drive: &mut Drive, key: Key) -> io::Result<Sample> {
         })?;
         let input = matches!(event, Event::Request(Request::Input(_)));
         let consumed = Instant::now();
-        drive.session.apply_event(event)?;
+        let outputs = drive.session.apply_event(event)?;
         let dispatched = Instant::now();
+        drive.host.apply(outputs)?;
         if input {
             drive.drain()?;
             let frame_started = Instant::now();
@@ -100,9 +102,10 @@ fn scenario(label: &str, text: String, automatic: bool, cold: bool) -> io::Resul
         return Err(io::Error::other("dismissal retained completion authority"));
     }
     let stopped = Instant::now();
-    drive
+    let outputs = drive
         .session
         .apply(crate::editor::trace::drive::Action::Finish)?;
+    drive.host.apply(outputs)?;
     drive.settle(SETTLE)?;
     let retired: Value = serde_json::from_str(&strop_engine::editor::state_json(drive.editor()))
         .map_err(io::Error::other)?;

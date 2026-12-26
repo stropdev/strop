@@ -10,9 +10,9 @@ mod transport;
 use crate::{
     editor::{
         events::{Notice, Request},
-        frontend, Editor,
+        Editor,
     },
-    frame_capture, Session, Step, Turn,
+    frame_capture, host, Session, Step, Turn,
 };
 use clipboard::Clipboard;
 use copy::{Copier, Copy};
@@ -43,10 +43,9 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
     let mut writer = Writer::start(transport.log())?;
     let reader = Reader::start(transport, requests, clipboard.clone())?;
     let mut frames = Frames::default();
-    let mut host = session.host_outputs();
-    // a repaint the engine asked for between two turns
-    let mut owed_repaint = false;
+    let mut host = GridHost::default();
     let result = (|| -> io::Result<()> {
+        host.update(session.host_outputs())?;
         while !host.quit {
             if !writer.flush()? {
                 thread::park(); // Writer unparks when the output queue has room.
@@ -56,20 +55,20 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
                 frames.acknowledge(seq)?;
             }
             if clipboard.service(&mut writer, &mut copier)? {
-                session.apply_event(Request::Notice(Notice::ClipboardUnavailable))?;
+                host.update(session.apply_event(Request::Notice(Notice::ClipboardUnavailable))?)?;
             }
-            let mut full = std::mem::take(&mut owed_repaint);
             let link = Some((&mut writer, &mut copier));
-            let end = run_turns(&mut session, link, &mut host, &mut full)?;
+            let end = host.run_turns(&mut session, link)?;
             if host.quit || end == Step::InputClosed {
                 break;
             }
             if let Some((cols, rows)) = session.take_resize() {
                 terminal.backend_mut().resize(cols, rows);
-                full = true;
+                host.repaint = true;
             }
             if let Some(due) = session.frame_due(Instant::now()) {
-                frames.offer(paint(&mut session, &mut terminal, &host, &agreed)?, full);
+                let grid = paint(&mut session, &mut terminal, &host, &agreed)?;
+                frames.offer(grid, std::mem::take(&mut host.repaint));
                 session.painted(due, Instant::now());
             }
             if let Some(frame) = frames.next_frame()? {
@@ -81,9 +80,10 @@ pub fn serve(mut editor: Editor, transport: Transport) -> io::Result<()> {
             if end == Step::Idle && !copier.busy() {
                 let idle = session.idle(Instant::now())?;
                 if let Some(woken) = idle.woken {
-                    debug_assert!(woken.set_clipboard.is_none(), "a wake copies nothing");
-                    owed_repaint |= woken.repaint;
-                    host = woken;
+                    host.update(woken)?;
+                    if host.quit {
+                        break;
+                    }
                 }
                 match idle.wait {
                     Some(wait) => thread::park_timeout(wait),
@@ -108,23 +108,78 @@ fn final_bye(result: &io::Result<()>) -> strop_bridge::Bye {
         Err(error) => strop_bridge::Bye::new(strop_bridge::ByeKind::Failed, error.to_string()),
     }
 }
-/// `turn` until one does not apply an event. A copy goes to the client when there is one;
-/// `full` collects the engine's requests for a repaint, `host` is the last step's outputs.
-fn run_turns(
-    session: &mut Session,
-    mut link: Option<(&mut Writer, &mut Copier)>,
-    host: &mut frontend::HostOutputs,
-    full: &mut bool,
-) -> io::Result<Step> {
-    loop {
-        let Turn { step, host: last } = session.turn(Instant::now())?;
-        *full |= last.repaint;
-        if let (Some(text), Some((writer, copier))) = (last.set_clipboard.clone(), link.as_mut()) {
-            publish_copy(session, writer, copier, text)?;
-        }
-        *host = last;
-        if step != Step::Applied {
-            return Ok(step);
+
+/// The two bridge loops share a frontend. Cursor and mouse state go into
+/// the next grid; a full repaint stays owed until that grid is offered.
+#[derive(Default)]
+struct GridHost {
+    cursor: Option<CursorStyle>,
+    mouse: bool,
+    repaint: bool,
+    quit: bool,
+    /// Moved to the current connection before the next step, never cloned.
+    copy: Option<String>,
+}
+
+impl host::Frontend for GridHost {
+    fn set_clipboard(&mut self, text: String) -> io::Result<()> {
+        self.copy = Some(text);
+        Ok(())
+    }
+
+    fn repaint_all(&mut self) {
+        self.repaint = true;
+    }
+
+    fn cursor_style(&mut self, style: host::CursorStyle) -> io::Result<()> {
+        self.cursor = Some(CursorStyle {
+            shape: match style.shape {
+                host::CursorShape::Bar => CursorShape::Bar,
+                host::CursorShape::Block => CursorShape::Block,
+                host::CursorShape::Underline => CursorShape::Underline,
+            },
+            blinking: style.blinking,
+        });
+        Ok(())
+    }
+
+    fn mouse_capture(&mut self, on: bool) -> io::Result<()> {
+        self.mouse = on;
+        Ok(())
+    }
+}
+
+impl GridHost {
+    fn step(&mut self, outputs: host::HostOutputs) -> io::Result<Option<String>> {
+        self.quit = host::apply(outputs, self)?;
+        Ok(self.copy.take())
+    }
+
+    /// Startup, completion wakes, notices and control requests do not copy.
+    fn update(&mut self, outputs: host::HostOutputs) -> io::Result<()> {
+        let copy = self.step(outputs)?;
+        debug_assert!(copy.is_none(), "only input can copy");
+        Ok(())
+    }
+
+    fn run_turns(
+        &mut self,
+        session: &mut Session,
+        mut link: Option<(&mut Writer, &mut Copier)>,
+    ) -> io::Result<Step> {
+        loop {
+            let Turn { step, host } = session.turn(Instant::now())?;
+            // Detached: consume the copy without saving it for a later client.
+            if let (Some(text), Some((writer, copier))) = (self.step(host)?, link.as_mut()) {
+                if copier.publish(writer, text)? == Copy::TooLarge {
+                    self.update(
+                        session.apply_event(Request::Notice(Notice::ClipboardCopyTooLarge))?,
+                    )?;
+                }
+            }
+            if step != Step::Applied {
+                return Ok(step);
+            }
         }
     }
 }
@@ -146,24 +201,10 @@ fn publish_frame(writer: &mut Writer, frame: strop_bridge::Frame) -> io::Result<
     writer.queue(&message)
 }
 
-fn publish_copy(
-    session: &mut Session,
-    writer: &mut Writer,
-    copier: &mut Copier,
-    text: String,
-) -> io::Result<()> {
-    match copier.publish(writer, text)? {
-        Copy::Sent => Ok(()),
-        Copy::TooLarge => session
-            .apply_event(Request::Notice(Notice::ClipboardCopyTooLarge))
-            .map(drop),
-    }
-}
-
 fn paint(
     session: &mut Session,
     terminal: &mut Terminal<TestBackend>,
-    host: &frontend::HostOutputs,
+    host: &GridHost,
     agreed: &strop_bridge::Agreed,
 ) -> io::Result<Grid> {
     // Only Frames knows which grid the client acknowledged. Paint onto a
@@ -184,15 +225,9 @@ fn paint(
         document: active.document,
         revision: active.revision,
     };
-    let style = host.cursor_style;
-    let cursor_style = CursorStyle {
-        shape: match style.shape {
-            frontend::CursorShape::Bar => CursorShape::Bar,
-            frontend::CursorShape::Block => CursorShape::Block,
-            frontend::CursorShape::Underline => CursorShape::Underline,
-        },
-        blinking: style.blinking,
-    };
+    let cursor_style = host
+        .cursor
+        .ok_or_else(|| io::Error::other("paint before initial host outputs"))?;
     let text_input = frame_facts.text_input;
     let mut rows = frame_capture::frame_observation(grid, grid.area);
     frame_capture::extend_covered_cells(&mut rows);
@@ -209,7 +244,7 @@ fn paint(
 }
 
 /// Every fact the session knows; `Facts::only` keeps what was agreed.
-fn facts(editor: &Editor, host: &frontend::HostOutputs) -> strop_bridge::Facts {
+fn facts(editor: &Editor, host: &GridHost) -> strop_bridge::Facts {
     let (name, dirty) = strop_engine::editor::paint_view::window_title(editor);
     let palette = editor.theme().palette();
     let code =
@@ -223,6 +258,6 @@ fn facts(editor: &Editor, host: &frontend::HostOutputs) -> strop_bridge::Facts {
             // The text colour is the one that always meets contrast on the base.
             cursor: code(palette.fg.text),
         }),
-        mouse_capture: Some(host.mouse_capture),
+        mouse_capture: Some(host.mouse),
     }
 }
