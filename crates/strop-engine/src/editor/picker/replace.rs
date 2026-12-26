@@ -320,6 +320,29 @@ mod tests {
         assert_eq!(text_of(&e, a_doc), "changed alpha bar\nbeta bar\n");
     }
     #[test]
+    fn readonly_origin_allows_replace_in_another_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("other.txt");
+        std::fs::write(&file, "alpha foo\n").unwrap();
+        let mut e = Editor::new_in(Buffer::from_text("source\n"), dir.path().to_path_buf());
+        let source = e.current();
+        e.fixture_readonly(true);
+        e.feed_text(" Rfoo");
+        e.wait_picker();
+        assert_eq!(e.picker.as_ref().unwrap().picker.items.len(), 1);
+        e.feed(strop_core::frontend_input::Key::Tab);
+        e.feed_text("bar");
+        e.prepare_search_review();
+        e.wait_io().unwrap();
+        assert_eq!(e.buf().name.as_deref(), Some("review: replace"));
+        e.review_apply_pub();
+        e.wait_io().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha bar\n");
+        assert_eq!(text_of(&e, source), "source\n");
+        assert!(e.doc(source).buf().readonly);
+    }
+
+    #[test]
     fn readonly_target_is_named_not_bulk_written() {
         let dir = tempfile::tempdir().unwrap();
         let a = dir.path().join("a.txt");

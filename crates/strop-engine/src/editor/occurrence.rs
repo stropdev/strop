@@ -48,10 +48,6 @@ impl Editor {
     /// unselected match in document order, wrapping at most once, and make
     /// it the primary.
     pub(crate) fn occurrence_next_pub(&mut self) {
-        if self.buf().readonly && !self.collections.contains_key(&self.current()) {
-            self.message = "readonly buffer".into();
-            return;
-        }
         let Some(mut state) = self.occurrence_session() else {
             // the first press seeds — it never adds in the same breath
             self.occurrence_seed();
@@ -83,10 +79,6 @@ impl Editor {
     /// seed stays the primary, so the view stays where the user is;
     /// dropped matches stay unselected.
     pub(crate) fn occurrence_all_pub(&mut self) {
-        if self.buf().readonly && !self.collections.contains_key(&self.current()) {
-            self.message = "readonly buffer".into();
-            return;
-        }
         let mut state = match self.occurrence_session() {
             Some(state) => state,
             None => {

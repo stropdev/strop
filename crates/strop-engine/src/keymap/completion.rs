@@ -8,7 +8,7 @@ pub(crate) const REQUEST: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
-    readonly: false,
+    readonly: true,
     id: "completion-request",
     handler: Handler::Contextual,
 };
@@ -18,7 +18,7 @@ pub(crate) const LANGUAGE: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
-    readonly: false,
+    readonly: true,
     id: "completion-language",
     handler: Handler::Contextual,
 };
@@ -28,7 +28,7 @@ pub(crate) const WORDS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
-    readonly: false,
+    readonly: true,
     id: "completion-words",
     handler: Handler::Contextual,
 };
@@ -38,7 +38,7 @@ pub(crate) const ARROWS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
-    readonly: false,
+    readonly: true,
     id: "completion-arrows",
     handler: Handler::Contextual,
 };
@@ -58,7 +58,7 @@ pub(crate) const DISMISS: Binding = Binding {
     labels: &[],
     sections: &["insert"],
     live: true,
-    readonly: false,
+    readonly: true,
     id: "completion-dismiss",
     handler: Handler::Contextual,
 };

@@ -48,6 +48,7 @@ scenarios! {
     selection_over_wide_glyph,
     system_chords,
     terminal_pane,
+    terminal_readonly,
     theme,
     threadline,
     visual_delete,

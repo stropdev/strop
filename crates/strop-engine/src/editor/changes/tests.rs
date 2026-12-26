@@ -373,3 +373,25 @@ fn a_stale_formatter_does_not_save_newer_user_input() {
     assert!(editor.doc(document).buf().is_dirty());
     assert!(editor.message.contains("write not started"));
 }
+
+#[test]
+fn readonly_code_action_is_refused_at_apply() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut e, document) = file_editor(&dir, "action.txt", "one\n");
+    e.fixture_readonly(true);
+    let _context = arm(&mut e, document, 1, RequestKind::CodeAction);
+    let location = ResourceLocation::local(e.buf().path.clone().unwrap());
+    let revision = e.buf().revision();
+    e.fixture_code_actions(&["Change the word"]);
+    assert_eq!(
+        e.picker().map(|glue| glue.picker.kind),
+        Some(strop_picker::Kind::Actions)
+    );
+    e.changes.pending_actions[0].edits = Some(vec![(location, vec![edit(0, 0, 0, 3, "two")])]);
+    e.accept_action(0);
+    assert!(!e.picker_open());
+    assert_eq!(e.buf().text(), "one\n");
+    assert_eq!(e.buf().revision(), revision);
+    assert!(!e.buf().is_dirty());
+    assert!(e.message.contains("1 target(s) refused"), "{}", e.message);
+}

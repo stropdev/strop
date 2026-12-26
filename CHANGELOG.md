@@ -21,6 +21,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Fixed
 
+- **Read-only buffers** ([#1059](https://github.com/stropdev/strop/issues/1059)) allow non-editing actions such as `Space t`, `Space S` and `Space m x`. Edits still check their target.
 - **Super, Hyper and Meta chords** ([#1030](https://github.com/stropdev/strop/issues/1030)) no longer run the bare key in the editor. In Normal mode, Super+x no longer deletes a character.
 - **Caps Lock types capitals** ([#433](https://github.com/stropdev/strop/issues/433)). A terminal with the kitty keyboard protocol sends `a` plus a Caps Lock state, and strop dropped the state. It now applies in text, the command line, pickers and Normal mode (`j` is `J`, as in Vim); with Shift it types a lowercase letter, and Ctrl and Alt chords are unchanged. Programs in a terminal pane that don't use the protocol, such as a shell, get the capital too.
 - A search pattern with a `[[:` opener and no `:]` after it (`/[[:]`) no longer panics: `[` is an ordinary member, as in Neovim, so `[[:]` matches `[` or `:`; `[[:a` and `[[:alpha:` are refused as unclosed classes ([#973](https://github.com/stropdev/strop/issues/973)). The same change brings in more Vim pattern behaviour from the corpora: collection escapes and character codes, `\%o`, a leading `*` as a literal, refusals for `\+ \= \? \{` and `\&` where Vim has none, refusal of option classes (`\i \k \f \p`), `\ze` before `\zs`, and a quantifier after `\c` as a literal.

@@ -87,3 +87,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-056** (2026-12-26) The [bridge](bridge.md) owns the cell codes, including blink and strike, so a ratatui upgrade cannot renumber the window's styles or the tape. Keep all seven fields and their bytes. (#1032)
 - **D-057** (2026-12-26) Drop unbound Super, Hyper and Meta chords at [editor lowering](session.md), before Alt can expand to Escape and a command. Keep the original event for terminal panes. (#1030)
 - **D-058** (2026-12-26) `strop_server::host::apply` exhaustively dispatches each step to a `Frontend` and returns quit, so adding an output requires one dispatch decision instead of a change to every driver loop. [Session](session.md#rules) (#1033 slice 1)
+- **D-059** (2026-12-26) Read-only protects the document, not the editor: `Binding::readonly` admits dispatch, while a resolved edit checks its actual target. [Edit](edit.md#rules) (#1059)
