@@ -48,7 +48,7 @@ fn service_ticket_tracks_each_debt_but_not_startup_or_shutdown() {
     drop(receiver.try_recv().unwrap());
     assert!(!owed());
 
-    service.set_theme(ThemeId::Paper).unwrap();
+    service.set_theme(ThemeId::CopperLight).unwrap();
     assert!(owed(), "unapplied theme");
     service.budget.theme.store(0, Ordering::Release);
     assert!(!owed());
@@ -73,15 +73,15 @@ fn theme_requests_coalesce_and_wake_even_when_child_input_is_full() {
         .collect();
     assert!(matches!(service.focus(true), Err(Error::InputFull)));
     for theme in [
-        ThemeId::PaperDark,
-        ThemeId::Vellum,
-        ThemeId::Paper,
-        ThemeId::Slate,
+        ThemeId::Copper,
+        ThemeId::CopperLight,
+        ThemeId::Carbide,
+        ThemeId::Alder,
     ] {
         service.set_theme(theme).unwrap();
     }
     let selected = service.budget.theme.load(Ordering::Acquire);
-    assert_eq!(ThemeId::ALL[usize::from(selected - 1)], ThemeId::Slate);
+    assert_eq!(ThemeId::ALL[usize::from(selected - 1)], ThemeId::Alder);
     assert_eq!(service.budget.count.load(Ordering::Acquire), MAX_COMMANDS);
     assert_eq!(service.budget.bytes.load(Ordering::Acquire), 0);
     assert!(matches!(
@@ -102,18 +102,18 @@ fn theme_requests_coalesce_and_wake_even_when_child_input_is_full() {
 #[test]
 fn startup_accepts_the_latest_theme_but_closed_services_reject_it() {
     let (mut service, _receiver, _listening) = service();
-    service.set_theme(ThemeId::Vellum).unwrap();
+    service.set_theme(ThemeId::CopperLight).unwrap();
     service.set_theme(ThemeId::Carbide).unwrap();
     let selected = service.budget.theme.load(Ordering::Acquire);
     assert_eq!(ThemeId::ALL[usize::from(selected - 1)], ThemeId::Carbide);
     service.stop();
     assert!(matches!(
-        service.set_theme(ThemeId::Slate),
+        service.set_theme(ThemeId::Alder),
         Err(Error::Closed)
     ));
     service.budget.lifecycle.store(FINISHED, Ordering::Release);
     assert!(matches!(
-        service.set_theme(ThemeId::Hone),
+        service.set_theme(ThemeId::Copper),
         Err(Error::Closed)
     ));
 }

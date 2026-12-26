@@ -1,4 +1,4 @@
-//! Golden frames for every surface in 0088 §5, in `hone` and `vellum`
+//! Golden frames for every surface in 0088 §5, in `copper` and `copper-light`
 //! at 140×40 and 80×24. Scenes drive the engine through its public
 //! surface and paint through the same `paint` the other render tests
 //! use; the goldens live beside this file under `golden/`.
@@ -11,7 +11,7 @@ use super::golden::assert_golden;
 use crate::editor::Editor;
 
 pub(super) const SIZES: [(u16, u16); 2] = [(140, 40), (80, 24)];
-pub(super) const THEMES: [ThemeId; 2] = [ThemeId::Hone, ThemeId::Vellum];
+pub(super) const THEMES: [ThemeId; 2] = [ThemeId::Copper, ThemeId::CopperLight];
 
 const SOURCE: &[&str] = &[
     "//! The modeline: one quiet row at the bottom edge.",

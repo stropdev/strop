@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn a_heading_is_bold_and_a_row_is_not_and_both_keep_the_inks() {
-        let t = Tokens::new(ThemeId::Hone);
+        let t = Tokens::new(ThemeId::Copper);
         let [dir, name] = spans("docs/remote.md", Role::Heading, &t);
         assert_eq!(dir.content, "docs/");
         assert_eq!(dir.style.fg, Some(t.secondary));
@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn a_remote_location_leads_with_its_authority_then_directory_then_name() {
-        let t = Tokens::new(ThemeId::Vellum);
+        let t = Tokens::new(ThemeId::CopperLight);
         let endpoint = strop_workspace::RemoteEndpoint::parse("ssh://dev@box:2299").unwrap();
         let location = strop_workspace::ResourceLocation::remote(
             endpoint,

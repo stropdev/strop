@@ -1,5 +1,5 @@
 //! Golden frames for the modeline and the cards beside it (0098 §5):
-//! six states at four widths, twelve rows each, in `hone`. Every scene
+//! six states at four widths, twelve rows each, in `copper`. Every scene
 //! carries a long branch, a long path and three diagnostics, so each
 //! width shows what gives way. The `modeline-scope-*` family (0107
 //! §10.4) adds the breadcrumb: a small Rust file through the real
@@ -61,7 +61,7 @@ fn editor_with(text: &str, diagnostics: [usize; 3]) -> Editor {
     let mut buffer = Buffer::from_text(text);
     buffer.path = Some("/w/crates/strop/src/render/statusline/layout.rs".into());
     let mut editor = Editor::new_in(buffer, "/w".into());
-    editor.set_theme(strop_core::theme::ThemeId::Hone);
+    editor.set_theme(strop_core::theme::ThemeId::Copper);
     editor.fixture_set_git(Some(GitContext {
         repo: strop_git::RepoTarget::Local {
             workdir: "/w".into(),
@@ -116,7 +116,7 @@ fn each_in(name: &str, make: impl Fn() -> Editor, scene: impl Fn(&mut Editor)) {
             .draw(|frame| crate::paint_editor(&mut editor, frame))
             .unwrap();
         assert_golden(
-            &format!("modeline-{name}-hone-{columns}x{ROWS}"),
+            &format!("modeline-{name}-copper-{columns}x{ROWS}"),
             terminal.backend().buffer(),
         );
     }

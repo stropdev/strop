@@ -153,7 +153,7 @@ mod tests {
         let text = "界e\u{301}\talpha界omega";
         for width in [1, 4, 12, 40] {
             for caret in [0, 3, 6, text.len()] {
-                let t = Tokens::new(strop_core::theme::ThemeId::Hone);
+                let t = Tokens::new(strop_core::theme::ThemeId::Copper);
                 let projection = project(
                     &t,
                     "find",

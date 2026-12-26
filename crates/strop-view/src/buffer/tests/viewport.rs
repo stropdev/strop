@@ -297,8 +297,9 @@ fn clipped_graphemes_keep_overlay_ranges_and_precedence() {
     // a partially clipped CJK cluster is a styled blank that still
     // carries every overlay it intersects (block, search, …)
     assert_eq!(grid[(0, 0)].bg, crate::tokens().selection);
-    assert_eq!(grid[(0, 0)].fg, crate::tokens().accent);
-    assert_eq!(grid[(1, 0)].bg, crate::tokens().preview);
+    let t = crate::tokens();
+    assert_eq!(grid[(0, 0)].fg, t.readable(t.accent, t.selection));
+    assert_eq!(grid[(1, 0)].bg, t.preview);
     // The current ordinary search hit retains its underline now that
     // diagnostics no longer participate in source-cell underlining.
     assert!(grid[(1, 0)]
@@ -365,7 +366,7 @@ fn markdown_semantics_reach_the_real_cell_grid() {
         .unwrap();
     let grid = terminal.backend().buffer();
     assert_eq!(grid[(8, 0)].symbol(), "H");
-    assert_eq!(grid[(8, 0)].fg, crate::tokens().accent);
+    assert_eq!(grid[(8, 0)].fg, crate::tokens().syn.heading);
     assert!(grid[(8, 0)].modifier.contains(Modifier::BOLD));
     assert_eq!(grid[(8, 2)].symbol(), "b");
     assert!(grid[(8, 2)].modifier.contains(Modifier::BOLD));

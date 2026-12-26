@@ -193,7 +193,7 @@ mod tests {
     }
 
     fn tokens() -> Tokens {
-        Tokens::new(strop_core::theme::ThemeId::Hone)
+        Tokens::new(strop_core::theme::ThemeId::Copper)
     }
 
     fn commit(graph: &str, refs: &[&str], subject: &str, author: &str, time: i64) -> LogRow {

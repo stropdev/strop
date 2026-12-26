@@ -1,0 +1,81 @@
+   1  docs: say how staging works, one key per file or hunk, and what a commit buffer.                                                      
+   2                                                                                                                                        
+   3  # Write the message above; lines starting with # are left out.                                                                        
+   4  # :wq commits, :q! aborts.                                                                                                            
+   5  #                                                                                                                                     
+   6  # On branch main                                                                                                                      
+   7  # Changes to be committed:                                                                                                            
+   8  #   A docs/git.md                                                                                                                     
+   9  #                                                                                                                                     
+  10  # Not in this commit: 2 unstaged, 1 untracked.                                                                                        
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+  NORMAL    main  .git/COMMIT_EDITMSG ●                                                                                          10%   1:1  
+
+  0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 72:#efebe3/#262422+b 8:#eeb480/#262422+b 53:#262422/#262422 1:reset/reset
+  1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 133:reset/#201e1c 1:reset/reset
+  2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 62:#968f85/#201e1c+i 71:reset/#201e1c 1:reset/reset
+  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 26:#968f85/#201e1c+i 107:reset/#201e1c 1:reset/reset
+  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#968f85/#201e1c+i 132:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 16:#968f85/#201e1c+i 117:reset/#201e1c 1:reset/reset
+  6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 26:#968f85/#201e1c+i 107:reset/#201e1c 1:reset/reset
+  7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 17:#968f85/#201e1c+i 116:reset/#201e1c 1:reset/reset
+  8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#968f85/#201e1c+i 132:reset/#201e1c 1:reset/reset
+  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 46:#968f85/#201e1c+i 87:reset/#201e1c 1:reset/reset
+ 10: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 11: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 12: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 13: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 14: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 15: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 16: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 17: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 18: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 19: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 20: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 21: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 22: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 23: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 24: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 25: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 26: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 27: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 28: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 29: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 30: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 31: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 32: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 33: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 34: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 35: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 36: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 37: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 38: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
+ 39: 10:#1f130b/#e8985f+b 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 5:#d0cabf/#2a2826 14:#efebe3/#2a2826 2:#eeb480/#2a2826 89:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826 7:#1f130b/#e8985f+b

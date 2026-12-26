@@ -43,7 +43,7 @@ fn frame(editor: &mut Editor, kind: Kind) -> Grid {
 /// showing the other, edited document and a second tab.
 fn scene(busy: bool) -> (tempfile::TempDir, Editor) {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     if busy {
         editor.feed_text(":tab split<cr>:vs README.md<cr>");
     } else {

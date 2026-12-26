@@ -1,5 +1,5 @@
 //! Golden frames for the mouse (mouse RFC, outside the proof (5)): a
-//! selection dragged across wide glyphs, in `hone` and `vellum`. The drag
+//! selection dragged across wide glyphs, in `copper` and `copper-light`. The drag
 //! starts on the second cell of one wide glyph and ends on the second cell
 //! of another: both are selected whole, never half.
 

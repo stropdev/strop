@@ -4,23 +4,15 @@
 //! selection — and frontends build their per-frame style table from
 //! `ThemeId::palette`.
 
+mod alder;
 mod carbide;
 mod copper;
-mod hone;
-mod kiln;
-mod paper;
-mod slate;
 #[cfg(test)]
 mod tests;
-mod vellum;
 
+pub use alder::ALDER;
 pub use carbide::CARBIDE;
 pub use copper::{COPPER, COPPER_LIGHT};
-pub use hone::HONE;
-pub use kiln::KILN;
-pub use paper::{PAPER, PAPER_DARK};
-pub use slate::SLATE;
-pub use vellum::VELLUM;
 
 /// An sRGB triple. Frontend and terminal layers convert to their own
 /// color types; the seed itself stays representation-free.
@@ -141,6 +133,26 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Preserve syntax colour unless the actual plane needs the primary text ink.
+    pub fn readable(&self, ink: Rgb, background: Rgb) -> Rgb {
+        fn channel(value: u8) -> f64 {
+            let value = f64::from(value) / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        let luminance =
+            |c: Rgb| 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+        let (a, b) = (luminance(ink), luminance(background));
+        if a.max(b) + 0.05 >= 4.5 * (a.min(b) + 0.05) {
+            ink
+        } else {
+            self.fg.text
+        }
+    }
+
     /// The full 256-index default palette: the theme's ANSI-16, then
     /// the standard 6×6×6 color cube and grayscale ramp unchanged —
     /// programs addressing those indices expect the conventional ramp.
@@ -187,39 +199,19 @@ pub enum ThemeId {
     #[default]
     Copper,
     CopperLight,
-    Hone,
-    Kiln,
-    Slate,
+    Alder,
     Carbide,
-    Vellum,
-    Paper,
-    PaperDark,
 }
 
 impl ThemeId {
-    pub const ALL: [ThemeId; 9] = [
-        Self::Copper,
-        Self::CopperLight,
-        Self::Hone,
-        Self::Kiln,
-        Self::Slate,
-        Self::Carbide,
-        Self::Vellum,
-        Self::Paper,
-        Self::PaperDark,
-    ];
+    pub const ALL: [ThemeId; 4] = [Self::Copper, Self::CopperLight, Self::Alder, Self::Carbide];
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Copper => "copper",
             Self::CopperLight => "copper-light",
-            Self::Kiln => "kiln",
-            Self::Hone => "hone",
-            Self::Slate => "slate",
+            Self::Alder => "alder",
             Self::Carbide => "carbide",
-            Self::Vellum => "vellum",
-            Self::Paper => "paper",
-            Self::PaperDark => "paper-dark",
         }
     }
 
@@ -227,34 +219,32 @@ impl ThemeId {
         match self {
             Self::Copper => "Copper",
             Self::CopperLight => "Copper Light",
-            Self::Kiln => "Kiln",
-            Self::Hone => "Hone",
-            Self::Slate => "Slate",
+            Self::Alder => "Alder",
             Self::Carbide => "Carbide",
-            Self::Vellum => "Vellum",
-            Self::Paper => "Paper",
-            Self::PaperDark => "Paper Dark",
         }
     }
 
     pub const fn description(self) -> &'static str {
         match self {
-            Self::Kiln => "Warm charcoal with a terracotta accent",
             Self::Copper => "Warm charcoal, ivory and copper; the default",
             Self::CopperLight => "Warm paper, green-black ink and copper",
-            Self::Hone => "Graphite dark with an amber accent",
-            Self::Slate => "Low-chroma dark: syntax by luminance, one brass accent",
+            Self::Alder => "Deep green with pale blue and raw sienna",
             Self::Carbide => "High-contrast dark for projectors and bright rooms",
-            Self::Vellum => "Warm paper with graphite ink and a burnt-umber accent",
-            Self::Paper => "Warm off-white paper with deep green ink and forest accents",
-            Self::PaperDark => "Warm green-black paper with soft ivory and sage accents",
         }
     }
 
     #[cfg(test)]
-    /// True for the palettes drawn on a light base.
     pub(crate) const fn is_light(self) -> bool {
-        matches!(self, Self::CopperLight | Self::Vellum | Self::Paper)
+        matches!(self, Self::CopperLight)
+    }
+
+    /// Only config migration recognises removed names; they are not selectable aliases.
+    pub fn replacement(name: &str) -> Option<Self> {
+        match name {
+            "hone" | "kiln" | "slate" | "paper-dark" => Some(Self::Copper),
+            "vellum" | "paper" => Some(Self::CopperLight),
+            _ => None,
+        }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
@@ -276,13 +266,8 @@ impl ThemeId {
         match self {
             Self::Copper => &COPPER,
             Self::CopperLight => &COPPER_LIGHT,
-            Self::Kiln => &KILN,
-            Self::Hone => &HONE,
-            Self::Slate => &SLATE,
+            Self::Alder => &ALDER,
             Self::Carbide => &CARBIDE,
-            Self::Vellum => &VELLUM,
-            Self::Paper => &PAPER,
-            Self::PaperDark => &PAPER_DARK,
         }
     }
 }

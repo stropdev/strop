@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn a_long_subject_warns_past_column_72_and_keeps_its_bytes() {
-        let t = Tokens::new(strop_core::theme::ThemeId::Hone);
+        let t = Tokens::new(strop_core::theme::ThemeId::Copper);
         let subject = format!("{}{}", "s".repeat(72), "past");
         let painted = spans(&t, 0, &subject).unwrap();
         let joined: String = painted.iter().map(|s| s.content.as_ref()).collect();
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn the_second_line_and_comments() {
-        let t = Tokens::new(strop_core::theme::ThemeId::Vellum);
+        let t = Tokens::new(strop_core::theme::ThemeId::CopperLight);
         assert!(spans(&t, 1, "").is_none());
         assert_eq!(spans(&t, 1, "oops").unwrap()[0].style.fg, Some(t.warning));
         let comment = spans(&t, 5, "# On branch main").unwrap();

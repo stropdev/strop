@@ -1,0 +1,49 @@
+  ━ Commands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 
+                                                                                
+  ─ Command line ────────────────────────────────────────────────────────────── 
+    :                          the command line (from Visual it opens with      
+                               '<,'>)                                           
+    :N :N,M :. :$ :% :'a :'<,'> :/pat/ :?pat? :.+N :N;+M                        
+                               ranges: lines, marks, searches and offsets; :N   
+                               alone goes to the line                           
+    enter ctrl-j ctrl-m        run the line (a failed line says so in error     
+                               ink)                                             
+    esc ctrl-[ ctrl-c          cancel; the view returns to where it was         
+    backspace ctrl-h           delete before the cursor; on an empty line,      
+                               cancel                                           
+    delete                     delete under the cursor (at the end: before it)  
+    ctrl-w                     delete the word before the cursor                
+    ctrl-u                     delete everything before the cursor              
+    left                       one character left                               
+    right                      one character right                              
+    ctrl-b home                start of the line                                
+    ctrl-e end                 end of the line; with a completion selected:     
+                               put back what was typed                          
+    ctrl-r                     insert a register (" a-z 0 : / +); ctrl-r        
+                               ctrl-w / ctrl-a: the word / WORD under the       
+  NORMAL    help [RO]  Commands                                     64%  443:1  
+
+  0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 8:#9a4a1e/#f7f4ed+b 67:#a39f96/#f7f4ed 1:reset/reset
+  1: 79:reset/#f7f4ed 1:reset/reset
+  2: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 12:#1d2320/#f7f4ed+b 63:#a39f96/#f7f4ed 1:reset/reset
+  3: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 69:#1d2320/#f7f4ed 5:reset/#f7f4ed 1:reset/reset
+  4: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 42:reset/#f7f4ed 1:reset/reset
+  5: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 4:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 2:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 3:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#4e5448/#f7f4ed 3:#3d5626/#f7f4ed 1:#4e5448/#f7f4ed 1:#1d2320/#f7f4ed 6:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 4:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 5:#9a4a1e/#f7f4ed+b 23:reset/#f7f4ed 1:reset/reset
+  6: 2:reset/#f7f4ed 75:#1d2320/#f7f4ed 2:reset/#f7f4ed 1:reset/reset
+  7: 2:reset/#f7f4ed 51:#1d2320/#f7f4ed 26:reset/#f7f4ed 1:reset/reset
+  8: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 52:#1d2320/#f7f4ed 4:reset/#f7f4ed 1:reset/reset
+  9: 2:reset/#f7f4ed 33:#1d2320/#f7f4ed 44:reset/#f7f4ed 1:reset/reset
+ 10: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 3:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 50:#1d2320/#f7f4ed 8:reset/#f7f4ed 1:reset/reset
+ 11: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 9:#064f6e/#f7f4ed+b 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 54:#1d2320/#f7f4ed 5:reset/#f7f4ed 1:reset/reset
+ 12: 2:reset/#f7f4ed 35:#1d2320/#f7f4ed 42:reset/#f7f4ed 1:reset/reset
+ 13: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed+b 68:#1d2320/#f7f4ed 1:reset/#f7f4ed 1:reset/reset
+ 14: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 54:#1d2320/#f7f4ed 15:reset/#f7f4ed 1:#f7f4ed/#4e5448
+ 15: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 56:#1d2320/#f7f4ed 13:reset/#f7f4ed 1:reset/reset
+ 16: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 4:#064f6e/#f7f4ed+b 41:#1d2320/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+ 17: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 5:#064f6e/#f7f4ed+b 41:#1d2320/#f7f4ed 29:reset/#f7f4ed 1:reset/reset
+ 18: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 1:#1d2320/#f7f4ed 4:#064f6e/#f7f4ed+b 33:#1d2320/#f7f4ed 31:reset/#f7f4ed 1:reset/reset
+ 19: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 1:#1d2320/#f7f4ed 3:#064f6e/#f7f4ed+b 61:#1d2320/#f7f4ed 4:reset/#f7f4ed 1:reset/reset
+ 20: 2:reset/#f7f4ed 52:#1d2320/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
+ 21: 2:reset/#f7f4ed 2:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed+b 62:#1d2320/#f7f4ed 7:reset/#f7f4ed 1:reset/reset
+ 22: 2:reset/#f7f4ed 71:#1d2320/#f7f4ed 6:reset/#f7f4ed 1:reset/reset
+ 23: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 4:#1d2320/#efebe1 5:#60470c/#efebe1 2:reset/#efebe1 8:#424943/#efebe1 36:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1

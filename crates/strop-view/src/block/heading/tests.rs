@@ -3,7 +3,7 @@ use ratatui::style::Modifier;
 use strop_core::theme::ThemeId;
 
 fn t() -> Tokens {
-    Tokens::new(ThemeId::Hone)
+    Tokens::new(ThemeId::Copper)
 }
 
 fn text(drawn: &Drawn) -> String {

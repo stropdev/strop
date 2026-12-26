@@ -1,0 +1,5 @@
+# Retired dark themes use Copper and report the migration once.
+# file ../config/strop/config.toml "theme = \"hone\"\n"
+buffer "text\n"
+resize 120 6
+state

@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn hints_drop_whole_groups_never_mid_chord() {
-        let t = Tokens::new(ThemeId::Hone);
+        let t = Tokens::new(ThemeId::Copper);
         let hints = [
             Hint {
                 key: "enter",

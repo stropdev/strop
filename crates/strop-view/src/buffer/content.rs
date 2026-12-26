@@ -189,6 +189,12 @@ pub(super) fn paint_content(
             {
                 cell = cell.bg(t.flash);
             }
+            // Resolve contrast only once the last overlay has chosen the plane.
+            // A terminal application owns its colours. The base plane is already
+            // checked in the palette tests; avoid WCAG arithmetic on ordinary text.
+            if terminal.is_none() {
+                cell = t.readable_source(cell);
+            }
         }
         if !visible.complete || is_tab(&grapheme) {
             // the layout owns tab width: glyph and caret can't disagree

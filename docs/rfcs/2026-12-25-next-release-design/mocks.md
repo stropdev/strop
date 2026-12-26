@@ -152,6 +152,7 @@ Where a mock and the accepted text of an issue or RFC differ, **the text wins**.
 | 12 | `welcome-new` | one size, 100×30 | #451 asks for goldens at 100×30 and 60×20 | both sizes are built; 60×20 has no mock and follows the same layout rules |
 | 13 | `find-4` | pane titles and modeline of the old look | #1061 (the bar) and #1038 | the issues |
 | 14 | `completion-4`, `open-alt` | a later idea; a refused alternative | not accepted for this release | not built |
+| 15 | `code`, `palette-343`, `palette-268`, `function-names-343` | muted addition signs in the left gutter | use the brighter `diff.add` ink and bold sign for legibility | the maintainer, 2026-12-26 (#1035) |
 
 A difference found while building is added to this table in the pull request that finds it, with both pictures. If it is not clearly a slip of the mock, it is a question for the maintainer, not a choice for the builder.
 

@@ -1,7 +1,7 @@
 # `:theme NAME` switches the palette: the bridge carries the colours, the terminal the same text.
-#! file file "let theme = vellum\nlet other = hone\n"
+#! file file "let theme = alder\nlet other = copper\n"
 #! open file
-#! expect "vellum"
+#! expect "alder"
 resize 120 30
-keys :theme vellum<CR>
+keys :theme alder<CR>
 frame

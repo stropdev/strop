@@ -117,40 +117,41 @@ and does not mark a save as done. `:messages` lists the last 50 messages.
 
 `:theme` opens a list of the themes; Enter applies the selected one and
 Escape leaves the current theme as it is (once goes to the picker's Normal
-mode; twice closes it). `:theme vellum` switches directly. Each row shows
+mode; twice closes it). `:theme alder` switches directly. Each row shows
 the theme's label, six swatches (background, panel, text, accent, keyword,
 string) and `●` on the theme in use. Below the list you see the selected
 theme's name, as you would type it, and its description. In a small
 terminal the swatches and the description go first; the names and the
 search field stay.
 
-Strop starts in `copper`. For the light version, run `:theme copper-light` or
-set `theme = "copper-light"` in `config.toml`. Both use the
-[Alder Linux](https://alderlinux.dev/) palette, inspired by Sanzo Wada’s
-*A Dictionary of Color Combinations*.
-
-All nine themes meet the same contrast minimums: main text at
-least 10:1, secondary text 7:1, comments and syntax colours 4.5:1.
+Strop starts in `copper`. The first three palettes use plates 263, 343 and
+268 from Sanzo Wada’s *A Dictionary of Color Combinations*. In all three,
+strings, numbers, constants and inline code are leaf green.
 
 | Name | Character |
 | --- | --- |
 | `copper` | Warm charcoal, ivory and copper; the default |
 | `copper-light` | Warm paper, green-black ink and copper |
-| `hone` | Graphite dark with an amber accent |
-| `kiln` | Warm charcoal with a terracotta accent, after the Claude Code terminal look |
-| `slate` | Muted dark: syntax told apart by brightness, one brass accent |
-| `carbide` | High-contrast dark for projectors and bright rooms (every colour at least 7:1) |
-| `vellum` | Warm paper, graphite text, burnt-umber accent |
-| `paper` | Warm off-white paper with deep green text and forest accents |
-| `paper-dark` | Warm green-black with soft ivory text and sage accents |
+| `alder` | Deep green with pale blue and raw sienna |
+| `carbide` | High-contrast dark for projectors and bright rooms |
 
-Choose one at launch with `strop --theme vellum file.rs`, or keep the
+On the page and card, main text has at least 10:1 contrast and secondary
+text 7:1. The minimum for muted text, comments, search hits and syntax
+colours is 4.5:1 on the page, card, cursor line, selection, matching pair
+and preview. If an ink would fall below that floor, the editor uses the
+main text colour on that background only.
+
+Choose one at launch with `strop --theme alder file.rs`, or keep the
 choice in `$XDG_CONFIG_HOME/strop/config.toml` (normally
 `~/.config/strop/config.toml`):
 
 ```toml
-theme = "vellum"
+theme = "copper-light"
 ```
+
+Old configurations still start. Strop reports the replacement once:
+`vellum` and `paper` become `copper-light`; `hone`, `kiln`, `slate` and
+`paper-dark` become `copper`. The file is not changed.
 
 `--theme` wins over the config file, and the config file over the built-in
 default. `:theme` changes the running editor only; it does not rewrite the

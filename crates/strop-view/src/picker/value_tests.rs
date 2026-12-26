@@ -44,7 +44,7 @@ fn paint(preview: Option<PreviewView>) -> String {
         completion: None,
         focus: Focus {
             geometry,
-            theme: strop_core::theme::ThemeId::Hone,
+            theme: strop_core::theme::ThemeId::Copper,
             terminal_input: false,
             text_input: false,
             active: None,
@@ -65,7 +65,7 @@ fn paint(preview: Option<PreviewView>) -> String {
             replacer: None,
             cwd,
             tab_widths: TabWidths::new(|_| 4),
-            applied_theme: strop_core::theme::ThemeId::Hone,
+            applied_theme: strop_core::theme::ThemeId::Copper,
             preview,
         }),
         panes: Vec::new(),

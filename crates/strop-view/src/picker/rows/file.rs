@@ -93,7 +93,7 @@ mod tests {
     use strop_picker::{Item, Kind, Payload, Picker};
 
     fn t() -> Tokens {
-        Tokens::new(strop_core::theme::ThemeId::Hone)
+        Tokens::new(strop_core::theme::ThemeId::Copper)
     }
 
     fn text(line: &Line) -> String {

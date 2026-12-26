@@ -1,6 +1,6 @@
 //! Golden frames for the working-tree surfaces (0096): the status
-//! buffer, the commit message buffer and the branch picker, in `hone`
-//! and `vellum` at 140×40 and 80×24. Each scene is a real repository
+//! buffer, the commit message buffer and the branch picker, in `copper`
+//! and `copper-light` at 140×40 and 80×24. Each scene is a real repository
 //! driven through the keys a user presses.
 use std::path::Path;
 
