@@ -1,5 +1,5 @@
 //! The list-card primitive (plan 0110 §4 step 5): which rows of a long
-//! list are in view, and the count the card's top border shows. Insert
+//! list are in view, and the count the card's title row shows. Insert
 //! completion and the command line's menu draw through it, so a list
 //! scrolls and counts the same way wherever it appears.
 
@@ -11,7 +11,7 @@ pub(crate) fn first_visible(selected: Option<usize>, len: usize, rows: usize) ->
         .min(len.saturating_sub(rows))
 }
 
-/// The count in the top border: `2/9` with a row selected, else `9`.
+/// The count in the title row: `2/9` with a row selected, else `9`.
 pub(crate) fn count(selected: Option<usize>, len: usize) -> String {
     match selected {
         Some(index) => format!("{}/{len}", index.saturating_add(1)),

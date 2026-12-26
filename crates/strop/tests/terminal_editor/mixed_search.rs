@@ -47,21 +47,21 @@ impl Case {
 
     fn title(self) -> &'static str {
         if self == Self::Files {
-            "╭ files "
+            "files "
         } else {
-            "╭ search "
+            "search "
         }
     }
 
-    // Explicit terminal count: a streaming tally ends in `…`, not ` ╮`.
+    // Explicit terminal count: a streaming tally ends in `…`, never the final count.
     // Finder counts all 4,108 eligible files, including the nested .ignore.
     fn terminal(self) -> &'static str {
         match self {
-            Self::Rare => " 1 hit · 1 file ╮",
-            Self::Absent => " 0 hits · 0 files ╮",
-            Self::Shared => " 3 hits · 3 files ╮",
-            Self::Common => " 4,096 hits · 4,096 files ╮",
-            Self::Files => " 1 of 4,108 ╮",
+            Self::Rare => " 1 hit · 1 file",
+            Self::Absent => " 0 hits · 0 files",
+            Self::Shared => " 3 hits · 3 files",
+            Self::Common => " 4,096 hits · 4,096 files",
+            Self::Files => " 1 of 4,108",
         }
     }
 
@@ -89,7 +89,9 @@ impl Case {
 fn column(screen: &str) -> impl Iterator<Item = &str> {
     screen
         .lines()
-        .filter_map(|line| line.split('│').nth(1))
+        .skip(1)
+        .take(screen.lines().count().saturating_sub(3)) // title, footer and modeline
+        .map(|line| line.split_once('│').map_or(line, |(list, _)| list))
         .map(str::trim)
 }
 
@@ -129,7 +131,7 @@ fn has_query(screen: &str, case: Case, query: &str) -> bool {
     let Some(header) = screen.lines().next() else {
         return false;
     };
-    header.contains(case.title())
+    header.trim_start().starts_with(case.title())
         && column(screen).next().is_some_and(|field| {
             field
                 .trim_start_matches(['▮', '❯'])
@@ -207,7 +209,12 @@ fn dismiss(tui: &mut Tui, case: Case) {
     tui.send(b"\x15\x1b");
     tui.until(|s| column(s).next().is_some_and(|field| field.starts_with('▮')));
     tui.send(b"\x1b");
-    tui.until(|s| !s.contains(case.title()) && s.contains("NORMAL"));
+    tui.until(|s| {
+        !s.lines()
+            .next()
+            .is_some_and(|h| h.trim_start().starts_with(case.title()))
+            && s.contains("NORMAL")
+    });
 }
 
 fn accept(tui: &mut Tui, f: &Fixture, case: Case, screen: &str) {
@@ -235,7 +242,9 @@ fn accept(tui: &mut Tui, f: &Fixture, case: Case, screen: &str) {
     let position = format!("{line}:{col}");
     tui.send(b"\r");
     tui.until(|s| {
-        !s.contains(case.title())
+        !s.lines()
+            .next()
+            .is_some_and(|h| h.trim_start().starts_with(case.title()))
             && super::numbered_line(s, text)
             && s.lines().last().is_some_and(|status| {
                 status.contains("NORMAL")
@@ -280,7 +289,12 @@ fn mixed_project_search_samples() {
             if case == Case::Absent {
                 // The retained search was dismissed in field-normal mode.
                 tui.send(b"\x1b");
-                tui.until(|s| !s.contains(case.title()) && s.contains("NORMAL"));
+                tui.until(|s| {
+                    !s.lines()
+                        .next()
+                        .is_some_and(|h| h.trim_start().starts_with(case.title()))
+                        && s.contains("NORMAL")
+                });
             } else {
                 // Exercise every collision target, not just the best one.
                 if case == Case::Shared {
@@ -330,7 +344,7 @@ fn mixed_project_search_cancellation_samples() {
         // before the cap; waiting for that row would miss active searches.
         tui.until(|s| {
             has_query(s, Case::Rare, "ordinary project")
-                && s.lines().next().unwrap().trim_end().ends_with("… ╮")
+                && s.lines().next().unwrap().trim_end().ends_with("…")
         });
         let start = Instant::now();
         tui.send(replacement.as_bytes());

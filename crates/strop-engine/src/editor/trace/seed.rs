@@ -89,7 +89,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 48: query precedence and bold function and type definitions (#1037).
 // Version 49: Git status records conflict markers and guards staging (#1053).
 // Version 50: a watcher read that beats the save receipt is repeated after it (#1085).
-const SEMANTIC_VERSION: u32 = 50;
+// Version 51: accent roles, search fills and borderless cards change painted cells (#1036).
+const SEMANTIC_VERSION: u32 = 51;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

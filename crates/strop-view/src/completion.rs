@@ -1,7 +1,7 @@
 //! The completion card (0088 §2 mockup): a non-modal card inside the
 //! active pane, one row per candidate — kind in secondary, label in text
-//! with the matched prefix in accent, source as a 3-letter tag in muted
-//! — and whole-chord keycap hints in the bottom border (U16). Geometry
+//! with the matched prefix in bold, source as a 3-letter tag in muted
+//! — and whole-chord keycap hints in the footer (U16). Geometry
 //! depends on pane/caret cells, never on a candidate label's byte
 //! length or asynchronous arrival order.
 use super::card::{card_width, row_marker, Card, Hint};
@@ -126,7 +126,7 @@ pub(super) fn render(
         .hints(&hints)
         .render(frame, card, t);
     // the card primitive pads one cell; candidate rows own the full inner
-    // width so the selected band reaches both borders
+    // width so the selected band reaches both sides
     let inner = Rect {
         x: inner.x.saturating_sub(1),
         width: inner.width.saturating_add(2),
@@ -214,7 +214,7 @@ fn render_row(
     let label = strop_paint::clip::clip_end(&row.label, label_width);
     let matched = prefix_end(&label, &menu.prefix);
     let mut spans = Vec::with_capacity(9);
-    spans.push(row_marker(selected, t).style(base.fg(t.accent)));
+    spans.push(row_marker(selected, t));
     spans.push(Span::styled(" ", base));
     if wide {
         spans.push(Span::styled(
@@ -224,7 +224,7 @@ fn render_row(
     }
     spans.push(Span::styled(
         label[..matched].to_owned(),
-        base.fg(t.accent).add_modifier(Modifier::BOLD),
+        base.add_modifier(Modifier::BOLD),
     ));
     spans.push(Span::styled(label[matched..].to_owned(), base));
     let label_cells = strop_paint::clip::width(&label);
@@ -309,7 +309,6 @@ fn render_documentation(
 ) {
     let inner = Card::new("documentation")
         .note(documentation.truncated.then_some("truncated"))
-        .focused(false)
         .render(frame, area, t);
     let mut lines = Vec::new();
     let mut byte = 0usize;

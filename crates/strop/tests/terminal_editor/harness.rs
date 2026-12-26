@@ -382,7 +382,7 @@ pub(crate) fn numbered_line(screen: &str, expected: &str) -> bool {
 #[test]
 fn a_git_sign_does_not_hide_or_replace_the_line_number() {
     assert!(numbered_line("   1  honey", "honey"));
-    assert!(numbered_line("▎  1  honey  ▮", "honey"));
+    assert!(numbered_line("▎  1  honey  ▐", "honey"));
     assert!(!numbered_line("▎  honey", "honey"));
     assert!(!numbered_line("▎  1  honeybee", "honey"));
 }
@@ -396,7 +396,7 @@ impl Drop for Tui {
     }
 }
 /// 0064 §1: every pane reserves its last column for the scrollbar
-/// track (`│`/`▮`/`▎`), so full-row comparisons ignore that cell.
+/// track (`│`/`▐`/`▎`), so full-row comparisons ignore that cell.
 /// A row of a list surface (status, log, files: 0100 §3.5): no line
 /// numbers, only a sign column — the cursor's `▌` or a nested row's `│`.
 /// A list row reading `expected`, its right-aligned diffstat (`+2 -0`)
@@ -431,7 +431,7 @@ pub(crate) fn heading_row(screen: &str, name: &str, fact: &str) -> bool {
 pub(crate) fn strip_track(row: &str) -> &str {
     let trimmed = row.trim();
     trimmed
-        .strip_suffix(['\u{2502}', '\u{25ae}', '\u{258e}'])
+        .strip_suffix(['\u{2502}', '▐', '\u{258e}'])
         .map_or(trimmed, str::trim_end)
 }
 pub(crate) fn line(screen: &str, expected: &str) -> bool {

@@ -26,17 +26,17 @@
 ~                                                                                                                       
 ~                                                                                                                       
 ~                                                                                                                       
-~         ╭ commands ─────────────────────────────────────────────────────── 2/9 ╮                                      
-~         │  copy       co    copy lines below the address                       │                                      
-~         │▌ close      clo   close the window (never the last one)    ctrl-w c  │                                      
-~         │  cd         cd    change the project root (- goes back)              │                                      
-~         │  copen      cope  show the collection, on its current hit…           │                                      
-~         │  cnext      cn    next hit of the collection                     ]q  │                                      
-~         │  cprevious  cp    previous hit of the collection                 [q  │                                      
-~         │  cc         cc    hit N of the collection                            │                                      
-~         │  cdo        cdo   run a command on every hit line of the …           │                                      
-~         │  cfdo       cfd   run a command once in every file of the…           │                                      
-~         ╰  tab  next   s-tab  previous   ctrl-y  accept   ctrl-e  dismiss ─────╯                                      
+~          commands                                                           2/9                                       
+~            copy       co    copy lines below the address                                                              
+~          ▌ close      clo   close the window (never the last one)    ctrl-w c                                         
+~            cd         cd    change the project root (- goes back)                                                     
+~            copen      cope  show the collection, on its current hit…                                                  
+~            cnext      cn    next hit of the collection                     ]q                                         
+~            cprevious  cp    previous hit of the collection                 [q                                         
+~            cc         cc    hit N of the collection                                                                   
+~            cdo        cdo   run a command on every hit line of the …                                                  
+~            cfdo       cfd   run a command once in every file of the…                                                  
+~           tab  next   s-tab  previous   ctrl-y  accept   ctrl-e  dismiss                                              
  COMMAND    :close▏                                                                                                     
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 51:#968f85/#201e1c+i 62:reset/#201e1c 1:reset/reset
@@ -67,15 +67,15 @@
  25: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
  26: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
  27: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
- 28: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 10:#efebe3/#2a2826+b 61:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 29: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 30:#d0cabf/#2a2826 23:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 30: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#35322f 1:#efebe3/#35322f 1:#e8985f/#35322f+b 8:#efebe3/#35322f 6:#968f85/#35322f 39:#d0cabf/#35322f 4:#efebe3/#35322f 8:#968f85/#35322f 2:#efebe3/#35322f 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 31: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 39:#d0cabf/#2a2826 14:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 32: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 33: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 28:#d0cabf/#2a2826 21:#efebe3/#2a2826 2:#968f85/#2a2826 2:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 34: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 32:#d0cabf/#2a2826 17:#efebe3/#2a2826 2:#968f85/#2a2826 2:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 35: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 25:#d0cabf/#2a2826 28:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 36: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 37: 1:#625d57/#201e1c 9:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 38: 1:#625d57/#201e1c 9:reset/#201e1c 2:#968f85/#2a2826 5:#e8985f/#35322f+b 7:#968f85/#2a2826 7:#e8985f/#35322f+b 11:#968f85/#2a2826 8:#e8985f/#35322f+b 9:#968f85/#2a2826 8:#e8985f/#35322f+b 15:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
- 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 1:#e8985f/#2a2826 5:#efebe3/#2a2826 1:#e8985f/#2a2826 101:reset/#2a2826
+ 28: 1:#625d57/#201e1c 9:reset/#201e1c 10:#efebe3/#2a2826+b 57:reset/#2a2826 5:#968f85/#2a2826 37:reset/#201e1c 1:reset/reset
+ 29: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 30:#d0cabf/#2a2826 23:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 30: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 1:#e8985f/#35322f 1:#efebe3/#35322f 1:#efebe3/#35322f+b 8:#efebe3/#35322f 6:#968f85/#35322f 39:#d0cabf/#35322f 4:#efebe3/#35322f 8:#968f85/#35322f 2:#efebe3/#35322f 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 31: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 39:#d0cabf/#2a2826 14:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 32: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 33: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 28:#d0cabf/#2a2826 21:#efebe3/#2a2826 2:#968f85/#2a2826 2:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 34: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 32:#d0cabf/#2a2826 17:#efebe3/#2a2826 2:#968f85/#2a2826 2:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 35: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 25:#d0cabf/#2a2826 28:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 36: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 37: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 8:#efebe3/#2a2826 6:#968f85/#2a2826 42:#d0cabf/#2a2826 11:#efebe3/#2a2826 1:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 38: 1:#625d57/#201e1c 9:reset/#201e1c 1:reset/#2a2826 5:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 7:#efebe3/#35322f+b 9:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 7:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 8:#968f85/#2a2826 8:reset/#2a2826 37:reset/#201e1c 1:reset/reset
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 6:#efebe3/#2a2826 1:#e8985f/#2a2826 101:reset/#2a2826

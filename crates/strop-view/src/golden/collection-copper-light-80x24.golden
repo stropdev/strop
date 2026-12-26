@@ -1,49 +1,49 @@
-      search modeline — 5 hits in 2 files                                       
-                                                                                
-━━━━━ docs/remote.md ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
-   1  # Remote                                                                  
-   2                                                                            
-   3  The modeline dentifies the endpoint.                                      
-   4                                                                            
-   5  The modeline names the fixed root.                                        
-                                                                                
-━━━━━ src/render/statusline.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 hits 
-   1  //! The modeline: one quiet row at the bottom edge.                       
-   2  //!                                                                       
-   3  //! Every width is a display cell, never a character.                     
-   ⋮  2 lines not shown                                                         
-   6                                                                            
-   7  /// Gather the row.                                                       
-   8  pub struct Modeline {                                                     
-   9      chip: String,                                                         
-  10      dirty: bool,                                                          
-   ⋮  1 line not shown                                                          
+      search modeline — 5 hits in 2 files                                      ▐
+                                                                               ▐
+━━━━━ docs/remote.md ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits▐
+   1  # Remote                                                                 ▐
+   2                                                                           ▐
+   3  The modeline dentifies the endpoint.                                     ▐
+   4                                                                           ▐
+   5  The modeline names the fixed root.                                       ▐
+                                                                               ▐
+━━━━━ src/render/statusline.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 hits▐
+   1  //! The modeline: one quiet row at the bottom edge.                      ▐
+   2  //!                                                                      ▐
+   3  //! Every width is a display cell, never a character.                    ▐
+   ⋮  2 lines not shown                                                        ▐
+   6                                                                           ▐
+   7  /// Gather the row.                                                      ▐
+   8  pub struct Modeline {                                                    ▐
+   9      chip: String,                                                        ▐
+  10      dirty: bool,                                                         ▐
+   ⋮  1 line not shown                                                         ▐
   12  }                                                                         
   13                                                                            
   14  impl Modeline {                                                           
   NORMAL    collection: search modeline ●                 Spaces:2   24%   6:14 
 
-  0: 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 20:#424943/#f7f4ed 38:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  1: 79:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  2: 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 5:#424943/#f7f4ed 9:#1d2320/#f7f4ed+b 2:#60470c/#f7f4ed 51:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:#f7f4ed/#4e5448
-  3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed+b 65:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  5: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 4:#1d2320/#f1ede4 8:#9a4a1e/#f1ede4+b 24:#1d2320/#f1ede4 37:#f1ede4/#f1ede4 1:#f7f4ed/#4e5448
-  6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#1d2320/#f7f4ed 8:#9a4a1e/#f7f4ed+b 22:#1d2320/#f7f4ed 39:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  8: 79:reset/#f7f4ed 1:#f7f4ed/#4e5448
-  9: 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 11:#424943/#f7f4ed 13:#424943/#f7f4ed+b 43:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:#f7f4ed/#4e5448
- 10: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#4e5448/#f7f4ed+i 8:#9a4a1e/#f7f4ed+b+i 35:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 11: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 70:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 12: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 20:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 13: 3:reset/#efebe1 1:#a39f96/#efebe1 2:reset/#efebe1 17:#4e5448/#efebe1 56:#efebe1/#efebe1 1:#f7f4ed/#4e5448
- 14: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 15: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+i 54:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 16: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 52:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 17: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 56:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 18: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 9:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 57:reset/#f7f4ed 1:#f7f4ed/#4e5448
- 19: 3:reset/#efebe1 1:#a39f96/#efebe1 2:reset/#efebe1 16:#4e5448/#efebe1 57:#efebe1/#efebe1 1:#f7f4ed/#4e5448
+  0: 6:reset/#f7f4ed 15:#1d2320/#f7f4ed+b 20:#424943/#f7f4ed 38:reset/#f7f4ed 1:#817d74/#f7f4ed
+  1: 79:reset/#f7f4ed 1:#817d74/#f7f4ed
+  2: 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 5:#424943/#f7f4ed 9:#1d2320/#f7f4ed+b 2:#60470c/#f7f4ed 51:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:#817d74/#f7f4ed
+  3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed+b 65:reset/#f7f4ed 1:#817d74/#f7f4ed
+  4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#817d74/#f7f4ed
+  5: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 4:#1d2320/#f1ede4 8:#1d2320/#cfe0dc 24:#1d2320/#f1ede4 37:#f1ede4/#f1ede4 1:#817d74/#f7f4ed
+  6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#817d74/#f7f4ed
+  7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#1d2320/#f7f4ed 8:#1d2320/#cfe0dc 22:#1d2320/#f7f4ed 39:reset/#f7f4ed 1:#817d74/#f7f4ed
+  8: 79:reset/#f7f4ed 1:#817d74/#f7f4ed
+  9: 5:#4e5448/#f7f4ed 1:reset/#f7f4ed 11:#424943/#f7f4ed 13:#424943/#f7f4ed+b 43:#4e5448/#f7f4ed 6:#424943/#f7f4ed 1:#817d74/#f7f4ed
+ 10: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#4e5448/#f7f4ed+i 8:#1d2320/#cfe0dc+i 35:#4e5448/#f7f4ed+i 22:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 11: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#4e5448/#f7f4ed+i 70:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 12: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 53:#4e5448/#f7f4ed+i 20:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 13: 3:reset/#efebe1 1:#a39f96/#efebe1 2:reset/#efebe1 17:#4e5448/#efebe1 56:#efebe1/#efebe1 1:#817d74/#f7f4ed
+ 14: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 15: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#4e5448/#f7f4ed+i 54:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 16: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 3:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 6:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#cfe0dc 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 52:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 17: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 56:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 18: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 9:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 57:reset/#f7f4ed 1:#817d74/#f7f4ed
+ 19: 3:reset/#efebe1 1:#a39f96/#efebe1 2:reset/#efebe1 16:#4e5448/#efebe1 57:#efebe1/#efebe1 1:#817d74/#f7f4ed
  20: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 72:reset/#f7f4ed 1:reset/reset
  21: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
- 22: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 58:reset/#f7f4ed 1:reset/reset
- 23: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 27:#1d2320/#efebe1 2:#60470c/#efebe1 17:reset/#efebe1 8:#4e5448/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#424943/#efebe1
+ 22: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#1d2320/#cfe0dc 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 58:reset/#f7f4ed 1:reset/reset
+ 23: 10:#424943/#efebe1+b 2:reset/#efebe1 27:#1d2320/#efebe1 2:#60470c/#efebe1 17:reset/#efebe1 8:#4e5448/#efebe1 2:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

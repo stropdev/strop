@@ -25,7 +25,7 @@ pub(super) fn row(
 ) -> Option<Painted<'static>> {
     let name = text.to_string();
     let quiet = Style::default().fg(t.muted);
-    let pending = Style::default().fg(t.accent);
+    let pending = Style::default().fg(t.warning);
     let row_bg = focused.then_some(t.cursorline);
     if name.is_empty() {
         let quiet = match row_bg {
@@ -70,7 +70,7 @@ pub(super) fn row(
         (pad >= 2).then(|| (format!("{}{text}", " ".repeat(pad)), style))
     });
     let color = match kind {
-        EntryKind::Directory => t.accent,
+        EntryKind::Directory => t.secondary,
         EntryKind::SymbolicLink => t.syn.function,
         EntryKind::Unknown => t.muted,
         EntryKind::File

@@ -94,7 +94,7 @@ fn rows_are_names_with_size_and_age_in_one_column() {
     let t = crate::tokens();
     // the cursor-row band spans the pane, minus the reserved track column
     assert!((0..79).all(|x| grid[(x, 0)].bg == t.cursorline));
-    assert_eq!(grid[(6, 0)].fg, t.accent, "a folder is the accent");
+    assert_eq!(grid[(6, 0)].fg, t.secondary, "a folder is context");
     assert!(grid[(6, 0)].modifier.contains(Modifier::BOLD));
     assert_eq!(grid[(6, 1)].fg, t.text);
     assert_eq!(grid[(33, 1)].fg, t.muted, "metadata is quiet");
@@ -118,7 +118,7 @@ fn an_edited_row_says_what_write_will_do_with_it() {
         row_text(&grid, 4),
         "   5  zero.txt                      0   2h"
     );
-    assert_eq!(grid[(31, 1)].fg, crate::tokens().accent);
+    assert_eq!(grid[(31, 1)].fg, crate::tokens().warning);
     let mut editor = project();
     editor.feed_text("Gyyp");
     let grid = frame(&mut editor, 80, 8);

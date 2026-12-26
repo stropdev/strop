@@ -1,6 +1,6 @@
 //! 0064 §1 / 0088 §2 rule 4: the per-pane scrollbar column — reserved
 //! before text budgets, painted only when it carries information. No
-//! track: a thumb, one unbroken bar of raised cells whose length is the
+//! track: a thumb, a bar of half cells (`▐`) whose length is the
 //! visible fraction and whose start is the viewport's fraction of the
 //! travel space, with the Git overview of changed spans (`▎`, in the sign
 //! colours, on the base plane) drawn over it so a hunk under the thumb stays
@@ -92,8 +92,7 @@ impl Thumb {
         start..(start + len).min(self.track_h)
     }
 
-    /// Paint the span as cell backgrounds (a space on `color`): glyphs
-    /// are shorter than the cell in some windows and break the bar apart.
+    /// Leave the left half of the reserved column on its own ground.
     fn paint(
         &self,
         output: &mut ratatui::Frame,
@@ -105,9 +104,7 @@ impl Thumb {
     ) {
         for row in span.clone() {
             let cell = &mut output.buffer_mut()[(x, y + row as u16)];
-            cell.set_symbol(" ");
-            cell.set_fg(bg);
-            cell.set_bg(color);
+            cell.set_symbol("▐").set_fg(color).set_bg(bg);
         }
     }
 }

@@ -8,7 +8,7 @@
 //! symbols that contain the cursor, outer to inner, in a slot as wide as
 //! the file's widest (0107). The right half says what
 //! is happening: the pending keys in their slot (the grammar's spec
-//! footer, in the accent — 0001 §4), then diagnostics only when
+//! footer, in bold text — 0001 §4), then diagnostics only when
 //! non-zero, a 4-cell `LSP!` badge only on failure, `Spaces:N` only
 //! when it differs from the configured default, and where the cursor
 //! is, in fixed-width fields. Messages never live here: they have their
@@ -25,7 +25,7 @@
 use std::borrow::Cow;
 
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -80,7 +80,7 @@ pub(super) fn render(status: Option<&StatusLine>, t: &Tokens, frame: &mut Frame,
 struct Modeline<'s> {
     status: &'s StatusLine,
     chip: String, // exactly `chip::WIDTH` cells
-    chip_color: Color,
+    chip_style: Style,
 }
 
 impl std::ops::Deref for Modeline<'_> {
@@ -93,11 +93,11 @@ impl std::ops::Deref for Modeline<'_> {
 
 impl<'s> Modeline<'s> {
     fn gather(status: &'s StatusLine, t: &Tokens) -> Self {
-        let (chip, chip_color) = chip::chip(&status.mode_chip, t);
+        let (chip, chip_style) = chip::chip(&status.mode_chip, t);
         Self {
             status,
             chip,
-            chip_color,
+            chip_style,
         }
     }
 
@@ -107,7 +107,7 @@ impl<'s> Modeline<'s> {
         let muted = Style::default().fg(t.muted);
         let warning = Style::default().fg(t.warning);
         let mut row = Row {
-            spans: vec![self.chip_span(t, self.chip.as_str())],
+            spans: vec![Span::styled(self.chip.as_str(), self.chip_style)],
         };
         if grants.get(Part::Rec).is_some() {
             row.group();
@@ -169,7 +169,10 @@ impl<'s> Modeline<'s> {
         row.pad(grants.spare());
         if let Some(cells) = grants.get(Part::Spec) {
             row.group();
-            row.push(clip_end(&self.spec, cells), Style::default().fg(t.accent));
+            row.push(
+                clip_end(&self.spec, cells),
+                Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+            );
             // typed keys grow to the right inside their slot
             row.pad(grants.get(Part::SlotPad).unwrap_or(0));
         }
@@ -228,13 +231,10 @@ impl<'s> Modeline<'s> {
             row.group();
             row.push(format!("{percent:>3}%"), muted);
         }
-        // Borrow one separator cell for the leading edge of the position
-        // chip. The digits, colon and every other field stay put.
-        let lead = if self.source_position { " " } else { "" };
-        row.pad(layout::SEP.saturating_sub(lead.len()));
+        row.pad(layout::SEP);
         row.push(
             format!(
-                "{lead}{:>line$}:{:<col$}",
+                "{:>line$}:{:<col$}",
                 self.line,
                 self.col,
                 line = self.line_cells(),
@@ -246,21 +246,7 @@ impl<'s> Modeline<'s> {
     }
 
     fn position_style(&self, t: &Tokens) -> Style {
-        if self.source_position {
-            t.source_position()
-        } else {
-            Style::default().fg(t.secondary)
-        }
-    }
-
-    fn chip_span<'a>(&self, t: &Tokens, text: impl Into<Cow<'a, str>>) -> Span<'a> {
-        Span::styled(
-            text,
-            Style::default()
-                .fg(t.on_accent)
-                .bg(self.chip_color)
-                .add_modifier(Modifier::BOLD),
-        )
+        t.here(crate::style::AccentRole::PositionText)
     }
 
     fn bare_spans(
@@ -279,7 +265,7 @@ impl<'s> Modeline<'s> {
                     (*used <= chip_cells).then_some(grapheme)
                 })
                 .collect();
-            spans.push(self.chip_span(t, shown));
+            spans.push(Span::styled(shown, self.chip_style));
         }
         spans.push(Span::styled(
             clip_end(

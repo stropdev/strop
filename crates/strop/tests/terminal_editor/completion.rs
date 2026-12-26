@@ -5,11 +5,11 @@ use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 /// The completion card has no title (0088 §2 mockup): its rows end in a
-/// source tag against the card's right border.
+/// source tag. The card has no enclosing border (#1036).
 fn completion_card(screen: &str) -> bool {
     screen
         .lines()
-        .any(|line| line.contains(" buf \u{2502}") || line.contains(" lsp \u{2502}"))
+        .any(|line| matches!(line.split_whitespace().next_back(), Some("buf" | "lsp")))
 }
 
 impl Tui {

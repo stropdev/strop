@@ -80,23 +80,30 @@ fn inks_clear_their_floors_on_base_and_surface() {
             }
         }
         assert_at_least(id, "on_accent", palette.fg.on_accent, palette.accent, 4.5);
-        // Keycaps are accent bold on the raised plane (0088 §2 rule 6).
-        assert_at_least(id, "keycap", palette.accent, palette.bg.raised, 4.5);
+        assert_at_least(id, "keycap", palette.fg.text, palette.bg.raised, 4.5);
+        assert_at_least(id, "row bar", palette.accent, palette.bg.raised, 3.0);
+        assert_at_least(
+            id,
+            "current hit",
+            palette.fg.on_accent,
+            palette.diag.warning,
+            4.5,
+        );
     }
 }
 
-/// Help inks a plain key, a named key, a chord and a placeholder apart
-/// (0112 §4.1): none of the three syntax inks it borrows may be the
-/// accent. (`syn.link` and `syn.type` may share a colour.)
+/// An alias here would bypass the view's closed role list.
 #[test]
-fn help_key_inks_differ_from_the_accent() {
+fn syntax_and_modes_are_not_the_accent() {
     for id in ThemeId::ALL {
         let palette = id.palette();
-        for (role, ink) in [
-            ("syn.link", palette.syn.link),
-            ("syn.type", palette.syn.r#type),
-            ("syn.string", palette.syn.string),
-        ] {
+        for (role, ink) in syntax_inks(&palette.syn).into_iter().chain([
+            ("insert", palette.mode.insert),
+            ("visual", palette.mode.visual),
+            ("replace", palette.mode.replace),
+            ("pending", palette.mode.pending),
+            ("terminal", palette.mode.terminal),
+        ]) {
             assert_ne!(ink, palette.accent, "{} {role} is the accent", id.name());
         }
     }

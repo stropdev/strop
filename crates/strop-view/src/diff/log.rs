@@ -69,7 +69,7 @@ pub(crate) fn age_words(seconds: i64) -> String {
 
 /// One log row's text spans: the buffer row's own bytes, styled — lane-
 /// coloured graph, the sha grey, refs bold with the branch `HEAD` points
-/// to in the accent, the subject in text — then, for a commit, the
+/// to in text ink, the subject in text — then, for a commit, the
 /// author and age at the right edge of `cells`.
 pub(crate) fn row_spans(
     t: &Tokens,
@@ -107,7 +107,7 @@ fn pad(spans: &mut Vec<Span<'static>>, cells: usize) {
 }
 
 /// `(HEAD -> main, tag: v1) `: bold `fg.secondary`, the checked-out
-/// branch in the accent — the log's one accent (0100 L4).
+/// branch in bold text.
 fn refs_spans(t: &Tokens, commit: &LogCommit) -> Vec<Span<'static>> {
     if commit.refs.is_empty() {
         return Vec::new();
@@ -125,7 +125,7 @@ fn refs_spans(t: &Tokens, commit: &LogCommit) -> Vec<Span<'static>> {
                 spans.push(Span::styled("HEAD -> ", quiet));
                 spans.push(Span::styled(
                     branch.to_owned(),
-                    Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+                    Style::default().fg(t.text).add_modifier(Modifier::BOLD),
                 ));
             }
             None => spans.push(Span::styled(name.clone(), quiet)),
@@ -239,15 +239,15 @@ mod tests {
         assert_eq!(clip::width(&text), 70);
         let ink = |needle: &str| spans.iter().find(|s| s.content == needle).unwrap().style;
         assert_eq!(ink("51b63a8").fg, Some(t.secondary), "the sha is grey");
-        assert_eq!(ink("main").fg, Some(t.accent), "the branch HEAD is on");
+        assert_eq!(ink("main").fg, Some(t.text), "the branch HEAD is on");
         assert_eq!(ink("HEAD -> ").fg, Some(t.secondary));
         assert_eq!(ink("polish").fg, Some(t.text));
         assert_eq!(ink("Ada Example").fg, Some(t.muted));
-        // one accent: the graph lanes never take it
+        // A branch is text; the graph lanes never take the accent.
         assert!(spans
             .iter()
             .filter(|s| "|*/\\".contains(s.content.as_ref()))
-            .all(|s| s.style.fg != Some(t.accent)));
+            .all(|s| s.style.fg != Some(crate::style::color(t.id.palette().accent))));
     }
 
     /// A subject too long for the pane is cut with `…` before the fact.

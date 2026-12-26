@@ -53,13 +53,14 @@ fn configure(f: &Fixture, gate: &Path) {
 fn header<'a>(screen: &'a str, title: &str) -> Option<&'a str> {
     screen
         .lines()
-        .find(|s| s.contains('╭') && s.contains(title))
+        .next()
+        .filter(|s| s.trim_start().starts_with(title.trim_start()))
 }
 
 // Only the left-hand result list counts, not a name in the preview/query/backdrop.
 fn rows(screen: &str) -> impl Iterator<Item = (&str, usize, bool)> {
     screen.lines().filter_map(|line| {
-        let list = line.split_once('│')?.1.split('│').next()?.trim();
+        let list = line.split_once('│')?.0.trim();
         let selected = list.starts_with('▌');
         let mut words = list.trim_start_matches('▌').split_whitespace();
         if words.next()? != "fn" {

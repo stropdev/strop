@@ -365,7 +365,7 @@ fn render_welcome(shown: bool, t: &Tokens, frame: &mut Frame) {
             "strop",
             Style::default().fg(t.text).add_modifier(Modifier::BOLD),
         )),
-        Line::from(Span::styled(tagline, Style::default().fg(t.accent))),
+        Line::from(Span::styled(tagline, Style::default().fg(t.secondary))),
         Line::from(""),
         Line::from(chips),
         Line::from(""),

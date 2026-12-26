@@ -155,7 +155,7 @@ fn edit_row(
         if width < 2 {
             plain("", Style::default())
         } else if active {
-            plain(corner, Style::default().fg(t.accent))
+            plain(corner, t.here(crate::style::AccentRole::SelectedRowBar))
         } else {
             row_marker(false, t)
         },

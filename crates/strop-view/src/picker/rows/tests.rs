@@ -250,7 +250,11 @@ fn excluded_hits_strike_through_in_muted_not_failure_red() {
                 Some(t.diff_add),
                 "no addition green: {span:?}"
             );
-            assert_ne!(span.style.fg, Some(t.accent), "no match evidence: {span:?}");
+            assert_ne!(
+                span.style.fg,
+                Some(crate::style::color(t.id.palette().accent)),
+                "no match evidence: {span:?}"
+            );
             assert_ne!(
                 span.style.fg,
                 Some(t.error),
@@ -348,7 +352,7 @@ fn theme_rows_use_registry_labels_six_swatches_and_the_applied_mark() {
             palette.bg.base,
             palette.bg.surface,
             palette.fg.text,
-            palette.accent,
+            palette.fg.secondary,
             palette.syn.keyword,
             palette.syn.string,
         ];
@@ -391,7 +395,8 @@ fn hidden_theme_matches_never_leak_onto_human_labels() {
         .spans
         .iter()
         .filter(|span| {
-            span.style.fg == Some(t.accent) && span.content.chars().any(char::is_alphanumeric)
+            span.style.add_modifier.contains(Modifier::BOLD)
+                && span.content.chars().any(char::is_alphanumeric)
         })
         .map(|span| span.content.as_ref())
         .collect::<String>();
@@ -405,7 +410,8 @@ fn hidden_theme_matches_never_leak_onto_human_labels() {
         .spans
         .iter()
         .filter(|span| {
-            span.style.fg == Some(t.accent) && span.content.chars().any(char::is_alphanumeric)
+            span.style.add_modifier.contains(Modifier::BOLD)
+                && span.content.chars().any(char::is_alphanumeric)
         })
         .map(|span| span.content.as_ref())
         .collect::<String>();

@@ -25,6 +25,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [git-status.md](git-status.md) | Conflict markers, staging and commit in the status buffer | #1053 |
 | [session.md](session.md) | `Request`, `HostOutputs`, `Session` and the one loop every driver runs; the view | #461 |
 | [tape.md](tape.md) | What is recorded, the version rule, what replay guarantees | #461 |
+| [accent.md](accent.md) | Accent roles, search matches and scrollbar contrast | #1036 |
 | [syntax.md](syntax.md) | Highlight capture precedence and semantic classes | #1037 |
 | [bridge.md](bridge.md) | Protocol 2: handshake, capabilities, frames, facts, the typed end, the wire log | #461 |
 

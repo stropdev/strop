@@ -146,7 +146,7 @@ fn percent_of(value: u16, percent: u32) -> u16 {
     u16::try_from(u32::from(value).saturating_mul(percent).div_euclid(100)).unwrap_or(u16::MAX)
 }
 
-/// The card's content area: 1-cell border + 1-cell padding (0001 §4).
+/// The card's content area: title, footer and two cells of padding at each side.
 pub fn picker_inner(card: CellRect) -> CellRect {
     CellRect {
         x: card.x.saturating_add(2),

@@ -83,7 +83,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         editor.open_picker(strop_picker::Listing::Files);
         editor.wait_picker();
         let grid = draw(&mut editor);
-        assert_eq!(grid[(2, 0)].symbol(), "╭");
+        assert_eq!(grid[(2, 0)].symbol(), " ");
         assert!(
             contains_bg(&grid, t.raised),
             "{} picker selection",
@@ -116,7 +116,7 @@ fn all_themes_reach_source_picker_diff_help_and_statusline() {
         assert!(contains_fg(&grid, t.faint), "{} help rules", id.name());
         // help's keys are inked per token on the base plane (0112 §4)
         assert!(!contains_bg(&grid, t.raised), "{} help slab", id.name());
-        assert!(contains_fg(&grid, t.accent), "{} help keys", id.name());
+        assert!(contains_fg(&grid, t.text), "{} help keys", id.name());
         assert!(
             contains_fg(&grid, t.syn.link),
             "{} help named keys",
@@ -224,7 +224,7 @@ pub(crate) fn contrast(first: ratatui::style::Color, second: ratatui::style::Col
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-/// The right-margin thumb is a cell background, and it must read against
+/// The right-margin thumb is a half cell, and it must read against
 /// the base plane (3:1) on every palette. A sign colour cannot also clear
 /// 3:1 against the thumb (both sit on the same side of the base), so a mark
 /// over the thumb is drawn on the base plane, as a notch in the bar.
@@ -232,12 +232,14 @@ pub(crate) fn contrast(first: ratatui::style::Color, second: ratatui::style::Col
 fn the_scrollbar_thumb_is_visible_on_every_theme() {
     for id in ThemeId::ALL {
         let t = Tokens::new(id);
-        let ratio = contrast(t.scrollbar_thumb(), t.base);
-        assert!(
-            ratio >= 3.0,
-            "{}: thumb {ratio:.2}:1 on the base",
-            id.name()
-        );
+        for plane in [t.base, t.surface, t.raised] {
+            let ratio = contrast(t.scrollbar_thumb(), plane);
+            assert!(
+                ratio >= 3.0,
+                "{}: thumb {ratio:.2}:1 on {plane:?}",
+                id.name()
+            );
+        }
     }
 }
 
@@ -263,5 +265,113 @@ fn selected_search_hits_remain_legible_on_every_theme() {
             .unwrap();
         assert!(hit.modifier.contains(ratatui::style::Modifier::BOLD));
         assert!(contrast(hit.fg, hit.bg) >= 4.5, "{}: {hit:?}", id.name());
+    }
+}
+
+#[test]
+fn accent_roles_are_closed() {
+    use crate::style::AccentRole;
+    use AccentRole::{
+        ActivePaneBar, ActiveTab, BlockBracket, Caret, CurrentLineNumber, PositionText,
+        SelectedRowBar,
+    };
+    assert_eq!(
+        AccentRole::ALL,
+        [
+            CurrentLineNumber,
+            BlockBracket,
+            Caret,
+            SelectedRowBar,
+            ActiveTab,
+            PositionText,
+            ActivePaneBar
+        ]
+    );
+}
+
+#[test]
+fn only_here_is_accented() {
+    for id in ThemeId::ALL {
+        let root = crate::golden_tests::workspace();
+        let mut editor = crate::golden_tests::editor(&root, id);
+        editor.feed_text(":tab split<cr>:vsplit<cr>/line<cr>");
+        editor.wait_analysis();
+        let accent = crate::style::color(id.palette().accent);
+        let source = draw(&mut editor);
+        let check = |grid: &Grid, list: bool| {
+            let mut marks = 0;
+            for y in 0..30 {
+                for x in 0..100 {
+                    let cell = &grid[(x, y)];
+                    let glyph = cell.symbol();
+                    if cell.bg == accent {
+                        assert!(
+                            !list
+                                && y > 0
+                                && y < 29
+                                && (x < 6 || (50..56).contains(&x))
+                                && (glyph == " " || glyph.parse::<u8>().is_ok()),
+                            "{id:?} ground at {x},{y}: {cell:?}"
+                        );
+                    }
+                    if cell.fg != accent {
+                        continue;
+                    }
+                    marks += 1;
+                    let here = if list && y < 29 {
+                        matches!(glyph, "▌" | "▏")
+                    } else if y == 29 {
+                        x > 85 && (glyph == ":" || glyph == " " || glyph.parse::<u8>().is_ok())
+                    } else {
+                        y == 0
+                            || matches!(glyph, "╭" | "╰" | "│")
+                            || ((x < 6 || (50..56).contains(&x))
+                                && (glyph == " " || glyph.parse::<u8>().is_ok()))
+                    };
+                    assert!(here, "{id:?} ink at {x},{y}: {cell:?}");
+                }
+            }
+            assert!(marks > 0, "{id:?}: expected a visible active position");
+        };
+        check(&source, false);
+        editor.open_picker(strop_picker::Listing::Files);
+        editor.paste_bracketed("status");
+        editor.wait_picker();
+        let mut settle: crate::golden_tests::Settle = Box::new(|e| {
+            e.wait_previews();
+            e.wait_analysis();
+        });
+        let picker = crate::golden_tests::frame(&mut editor, &mut settle, (100, 30));
+        check(&picker, true);
+    }
+}
+
+#[test]
+fn search_moves_the_fill_not_an_underline() {
+    use ratatui::style::Modifier;
+    for id in ThemeId::ALL {
+        let t = Tokens::new(id);
+        let mut editor = Editor::new(Buffer::from_text("x foo foo foo\n"));
+        editor.set_theme(id);
+        for (keys, current) in [("/foo<cr>", 0), ("n", 1), ("N", 0)] {
+            editor.feed_text(keys);
+            let grid = crate::golden_tests::frame(
+                &mut editor,
+                &mut crate::golden_tests::settle_analysis(),
+                (80, 12),
+            );
+            let hits: Vec<_> = (0..80)
+                .map(|x| &grid[(x, 0)])
+                .filter(|cell| cell.symbol() == "f")
+                .collect();
+            assert_eq!(hits.len(), 3);
+            for (index, cell) in hits.iter().enumerate() {
+                let active = index == current;
+                assert_eq!(cell.bg, if active { t.warning } else { t.pair });
+                assert_eq!(cell.modifier.contains(Modifier::BOLD), active);
+                assert!(!cell.modifier.contains(Modifier::UNDERLINED));
+                assert!(contrast(cell.fg, cell.bg) >= 4.5, "{id:?}: {cell:?}");
+            }
+        }
     }
 }

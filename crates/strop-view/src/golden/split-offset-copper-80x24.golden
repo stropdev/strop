@@ -1,8 +1,8 @@
 ─ 1 render/statusline.rs  ┬─ 2 render/statusline.rs  ┬─ 3 render/statusline.rs  
-   1  //! The modeline: o │   1  //! The modeline: o │   1  //! The modeline: o 
-   2  //!                 │   2  //!                 │   2  //!                 
-   3  //! Every width is  │   3  //! Every width is  │   3  //! Every width is  
-   4                      │   4                      │   4                      
+   1  //! The modeline: o▐│   1  //! The modeline: o▐│   1  //! The modeline: o▐
+   2  //!                ▐│   2  //!                ▐│   2  //!                ▐
+   3  //! Every width is ▐│   3  //! Every width is ▐│   3  //! Every width is ▐
+   4                     ▐│   4                     ▐│   4                     ▐
    5  use std::path::Path │   5  use std::path::Path │   5  use std::path::Path 
    6                      │   6                      │   6                      
    7  /// Gather the row. │   7  /// Gather the row. │   7  /// Gather the row. 
@@ -10,11 +10,11 @@
    9  │   chip: String,   │   9  │   chip: String,   │   9  │   chip: String,   
   10  │   dirty: bool,    │  10  │   dirty: bool,    │  10  │   dirty: bool,    
 ─ 4 src/render/statusline.rs ──────────┬─ 5 src/render/statusline.rs ───────────
-   1  //! The modeline: one quiet row  │   1  //! The modeline: one quiet row a 
-   2  //!                              │   2  //!                               
-   3  //! Every width is a display cel │   3  //! Every width is a display cell 
-   4                                   │   4                                    
-   5  use std::path::Path;             │   5  use std::path::Path;              
+   1  //! The modeline: one quiet row ▐│   1  //! The modeline: one quiet row a▐
+   2  //!                             ▐│   2  //!                              ▐
+   3  //! Every width is a display cel▐│   3  //! Every width is a display cell▐
+   4                                  ▐│   4                                   ▐
+   5  use std::path::Path;            ▐│   5  use std::path::Path;             ▐
    6                                   │   6                                    
    7  /// Gather the row.              │   7  /// Gather the row.               
    8  pub struct Modeline {            │   8  pub struct Modeline {             
@@ -24,10 +24,10 @@
   NORMAL    src/render/statusline.rs                                  5%   1:1  
 
   0: 2:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c 3:#625d57/#201e1c 9:#968f85/#201e1c 13:#968f85/#201e1c+b 2:reset/#201e1c 1:#625d57/#201e1c 2:#968f85/#201e1c 2:#efebe3/#201e1c 7:#d0cabf/#201e1c 13:#efebe3/#201e1c+b 2:reset/#201e1c
-  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 19:#968f85/#262422+i 1:#201e1c/#968f85
-  2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#201e1c/#968f85
-  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#201e1c/#968f85
-  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#201e1c/#968f85
+  1: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 18:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 19:#968f85/#262422+i 1:#807b75/#201e1c
+  2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 16:reset/#201e1c 1:#807b75/#201e1c
+  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:#807b75/#201e1c
+  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:#807b75/#201e1c
   5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:reset/reset
   6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:reset/#201e1c 1:reset/reset
   7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 1:reset/reset
@@ -35,15 +35,15 @@
   9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 2:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 2:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 2:reset/#201e1c 1:reset/reset
  10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 3:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 3:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 3:reset/#201e1c 1:reset/reset
  11: 2:#625d57/#201e1c 13:#968f85/#201e1c 13:#968f85/#201e1c+b 14:#625d57/#201e1c 13:#968f85/#201e1c 13:#968f85/#201e1c+b 12:#625d57/#201e1c
- 12: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 31:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 32:#968f85/#201e1c+i 1:#201e1c/#968f85
- 13: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 29:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 30:reset/#201e1c 1:#201e1c/#968f85
- 14: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 32:#968f85/#201e1c+i 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:#968f85/#201e1c+i 1:#201e1c/#968f85
- 15: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 32:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:reset/#201e1c 1:#201e1c/#968f85
- 16: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 12:reset/#201e1c 1:#201e1c/#968f85 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 13:reset/#201e1c 1:#201e1c/#968f85
+ 12: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 31:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#968f85/#625d57+i 32:#968f85/#201e1c+i 1:#807b75/#201e1c
+ 13: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 29:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#968f85/#201e1c+i 30:reset/#201e1c 1:#807b75/#201e1c
+ 14: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 32:#968f85/#201e1c+i 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:#968f85/#201e1c+i 1:#807b75/#201e1c
+ 15: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 32:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:reset/#201e1c 1:#807b75/#201e1c
+ 16: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 12:reset/#201e1c 1:#807b75/#201e1c 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 13:reset/#201e1c 1:#807b75/#201e1c
  17: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 32:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 33:reset/#201e1c 1:reset/reset
  18: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 13:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 14:reset/#201e1c 1:reset/reset
  19: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 6:#a9c3cf/#201e1c 1:#efebe3/#201e1c 8:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#d0cabf/#201e1c 11:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 6:#a9c3cf/#201e1c 1:#efebe3/#201e1c 8:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#d0cabf/#201e1c 12:reset/#201e1c 1:reset/reset
  20: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 15:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 16:reset/#201e1c 1:reset/reset
  21: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 16:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 9:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 17:reset/#201e1c 1:reset/reset
  22: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 16:#efebe3/#201e1c 16:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#968f85/#201e1c+b 5:#968f85/#201e1c 16:#efebe3/#201e1c 17:reset/#201e1c 1:reset/reset
- 23: 10:#1f130b/#e8985f+b 2:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826 32:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826 7:#1f130b/#e8985f+b
+ 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826 32:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b

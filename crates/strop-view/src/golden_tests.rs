@@ -743,3 +743,12 @@ fn folder_confirm() {
         settle_analysis()
     });
 }
+
+/// #1036: the current hit has moved past the first match, as in `search`.
+#[test]
+fn search_fill() {
+    each("search-fill", |editor| {
+        editor.feed_text("gg/line<cr>n");
+        settle_analysis()
+    });
+}

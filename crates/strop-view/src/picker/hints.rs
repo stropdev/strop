@@ -1,4 +1,4 @@
-//! The picker's bottom-border hints: whole chords, by priority (0050 §8,
+//! The picker's footer hints: whole chords, by priority (0050 §8,
 //! rule 10). The card primitive drops trailing groups that do not fit,
 //! so this module only decides what the groups are and in which order.
 

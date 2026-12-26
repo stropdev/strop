@@ -25,11 +25,20 @@ fn the_number_and_position_match_and_only_the_inner_block_is_bracketed() {
         let t = Tokens::new(id);
         assert_eq!(row_symbols(&grid, 0, 15, 6).concat(), "  16  ");
         assert_eq!(row_symbols(&grid, 93, 29, 7).concat(), " 16:13 ");
-        for cell in (1..5)
-            .map(|x| &grid[(x, 15)])
-            .chain((93..100).map(|x| &grid[(x, 29)]))
-        {
-            assert_eq!((cell.fg, cell.bg), (t.on_accent, t.accent), "{id:?}");
+        for cell in (94..99).map(|x| &grid[(x, 29)]) {
+            assert_eq!(
+                (cell.fg, cell.bg),
+                (crate::style::color(t.id.palette().accent), t.surface),
+                "{id:?}"
+            );
+            assert!(cell.modifier.contains(Modifier::BOLD));
+        }
+        for cell in (1..5).map(|x| &grid[(x, 15)]) {
+            assert_eq!(
+                (cell.fg, cell.bg),
+                (t.on_accent, crate::style::color(t.id.palette().accent)),
+                "{id:?}"
+            );
             assert!(cell.modifier.contains(Modifier::BOLD));
         }
         assert_eq!(grid[(3, 14)].fg, t.muted);
@@ -40,7 +49,10 @@ fn the_number_and_position_match_and_only_the_inner_block_is_bracketed() {
         );
         for (row, symbol) in [(14, "╭"), (15, "│"), (16, "╰")] {
             assert_eq!(grid[(12, row)].symbol(), symbol);
-            assert_eq!(grid[(12, row)].fg, t.accent);
+            assert_eq!(
+                grid[(12, row)].fg,
+                crate::style::color(t.id.palette().accent)
+            );
             assert_eq!(grid[(10, row)].fg, t.guide);
         }
         assert_eq!(grid[(12, 15)].bg, t.cursorline);
@@ -77,8 +89,11 @@ fn sideways_clipping_keeps_the_remaining_guide_and_the_narrow_position() {
     assert_eq!(row_symbols(&grid, 0, 2, 11).concat(), "   3  │   x");
     assert_eq!(grid[(6, 2)].fg, crate::tokens().guide);
     assert_eq!(row_symbols(&grid, 9, 5, 3).concat(), "3:9");
-    assert_eq!(grid[(10, 5)].bg, crate::tokens().accent);
-    assert_eq!(grid[(10, 5)].fg, crate::tokens().on_accent);
+    assert_eq!(grid[(10, 5)].bg, crate::tokens().surface);
+    assert_eq!(
+        grid[(10, 5)].fg,
+        crate::style::color(crate::tokens().id.palette().accent)
+    );
 }
 
 #[test]
@@ -88,12 +103,12 @@ fn only_the_driven_split_links_to_the_position() {
     e.split(true, None);
     let grid = draw(&mut e, 81, 8);
     let t = crate::tokens();
-    assert_eq!(grid[(3, 3)].fg, t.accent);
+    assert_eq!(grid[(3, 3)].fg, crate::style::color(t.id.palette().accent));
     assert_eq!(grid[(3, 3)].bg, t.base);
     assert_eq!(grid[(8, 3)].fg, t.guide);
-    assert_eq!(grid[(44, 3)].bg, t.accent);
+    assert_eq!(grid[(44, 3)].bg, crate::style::color(t.id.palette().accent));
     assert_eq!(row_symbols(&grid, 47, 3, 5).concat(), "││  x");
-    assert_eq!(grid[(48, 3)].fg, t.accent);
+    assert_eq!(grid[(48, 3)].fg, crate::style::color(t.id.palette().accent));
 }
 
 #[test]
@@ -107,21 +122,27 @@ fn a_clipped_block_does_not_grow_corners_at_the_screen_edges() {
     assert!(e.view_top() > 2);
     for y in 0..4 {
         assert_eq!(grid[(8, y)].symbol(), "│");
-        assert_eq!(grid[(8, y)].fg, crate::tokens().accent);
+        assert_eq!(
+            grid[(8, y)].fg,
+            crate::style::color(crate::tokens().id.palette().accent)
+        );
         assert_eq!(grid[(14, y)].symbol(), "x");
     }
 }
 
 #[test]
-fn numbered_output_keeps_its_ordinary_position() {
+fn numbered_output_has_a_plain_number_and_accent_position() {
     let mut e = Editor::new(Buffer::from_text("x\n"));
     e.feed_text(":explain\r");
     let grid = draw(&mut e, 80, 12);
     let t = crate::tokens();
     assert_eq!(grid[(3, 0)].symbol(), "1");
-    assert_eq!(grid[(3, 0)].fg, t.accent);
+    assert_eq!(grid[(3, 0)].fg, crate::style::color(t.id.palette().accent));
     assert_eq!(grid[(3, 0)].bg, t.cursorline);
     assert_eq!(row_symbols(&grid, 75, 11, 3).concat(), "1:1");
     assert_eq!(grid[(76, 11)].bg, t.surface);
-    assert_eq!(grid[(76, 11)].fg, t.secondary);
+    assert_eq!(
+        grid[(76, 11)].fg,
+        crate::style::color(t.id.palette().accent)
+    );
 }

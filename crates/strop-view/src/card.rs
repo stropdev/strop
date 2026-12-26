@@ -1,12 +1,12 @@
 //! The chrome primitives (0088 §2 rules 3, 5, 6, 9, 10): one card, one
 //! keycap, one selected-row idiom, one hint footer. Every floating
-//! surface draws through here, so a border, a title or a keycap looks
+//! surface draws through here, so a title or a keycap looks
 //! the same wherever it appears.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Clear};
+use ratatui::widgets::{Block, Clear};
 use ratatui::Frame;
 
 use super::style::Tokens;
@@ -20,14 +20,13 @@ pub(crate) struct Hint<'a> {
     pub desc: &'a str,
 }
 
-/// A rounded card on the surface plane: title top-left in `fg.text`
+/// A borderless card on the surface plane: title top-left in `fg.text`
 /// bold, an optional note top-right in `fg.muted`, keycap hints in the
-/// bottom border. Focus is the border going from `fg.faint` to `fg.muted`.
+/// footer. The inset leaves the sides open.
 pub(crate) struct Card<'a> {
     pub title: &'a str,
     pub note: Option<&'a str>,
     pub hints: &'a [Hint<'a>],
-    pub focused: bool,
 }
 
 impl<'a> Card<'a> {
@@ -36,7 +35,6 @@ impl<'a> Card<'a> {
             title,
             note: None,
             hints: &[],
-            focused: true,
         }
     }
 
@@ -50,22 +48,11 @@ impl<'a> Card<'a> {
         self
     }
 
-    pub(crate) fn focused(mut self, focused: bool) -> Self {
-        self.focused = focused;
-        self
-    }
-
-    /// Clear `area`, draw the card and return its content rect: one
-    /// border cell plus one cell of horizontal padding (0001 §4: cards
-    /// breathe). Title and note clip whole graphemes; hints drop whole.
+    /// The title and hints own the first and last rows. The content keeps
+    /// two cells of air on each side with no enclosing lines.
     pub(crate) fn render(&self, frame: &mut Frame, area: Rect, t: &Tokens) -> Rect {
         frame.render_widget(Clear, area);
-        let border = if self.focused { t.muted } else { t.faint };
-        let mut block = Block::default()
-            .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(border))
-            .style(Style::default().bg(t.surface));
+        let mut block = Block::default().style(Style::default().bg(t.surface));
         let room = usize::from(area.width.saturating_sub(4));
         let note_cells = self.note.map_or(0, |note| width(note).saturating_add(2));
         if !self.title.is_empty() {
@@ -93,22 +80,22 @@ impl<'a> Card<'a> {
         if !footer.is_empty() {
             block = block.title_bottom(Line::from(footer));
         }
-        let inner = block.inner(area);
         frame.render_widget(block, area);
         Rect {
-            x: inner.x.saturating_add(1),
-            width: inner.width.saturating_sub(2),
-            ..inner
+            x: area.x.saturating_add(2),
+            y: area.y.saturating_add(1),
+            width: area.width.saturating_sub(4),
+            height: area.height.saturating_sub(2),
         }
     }
 }
 
-/// The only chip: ` key ` on the raised plane, accent bold.
+/// The only chip: ` key ` on the raised plane, bold text.
 pub(crate) fn keycap(key: &str, t: &Tokens) -> Span<'static> {
     Span::styled(
         format!(" {key} "),
         Style::default()
-            .fg(t.accent)
+            .fg(t.text)
             .bg(t.raised)
             .add_modifier(Modifier::BOLD),
     )
@@ -162,7 +149,11 @@ pub(crate) fn card_width(content: usize, columns: u16) -> u16 {
 /// `▌` in accent at column 0; unselected rows get a blank marker cell.
 pub(crate) fn row_marker(selected: bool, t: &Tokens) -> Span<'static> {
     if selected {
-        Span::styled("▌", Style::default().fg(t.accent).bg(t.raised))
+        Span::styled(
+            "▌",
+            t.here(crate::style::AccentRole::SelectedRowBar)
+                .bg(t.raised),
+        )
     } else {
         Span::raw(" ")
     }

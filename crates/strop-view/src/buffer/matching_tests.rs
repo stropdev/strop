@@ -184,7 +184,14 @@ fn collection_pairing_paints_the_same_sources_excerpts_only() {
         cells.contains(&cell_of(&e, area, probe)) && cells.contains(&cell_of(&e, area, mate)),
         "both excerpts of the same source paint: {cells:?}"
     );
-    assert_eq!(cells.len(), 2, "nothing else paints: {cells:?}");
+    // Search hits now use the same plane. Count only the delimiters:
+    // the first two letters of each excerpt are independent query hits.
+    let grid = terminal.backend().buffer();
+    let braces = |grid: &ratatui::buffer::Buffer, x, y| matches!(grid[(x, y)].symbol(), "{" | "}");
+    assert_eq!(
+        cells.iter().filter(|&&(x, y)| braces(grid, x, y)).count(),
+        2
+    );
 
     // b's '{' pairs with a '}' no excerpt shows; the only other visible
     // '}' is a's — painting it would pair across sources
@@ -196,7 +203,7 @@ fn collection_pairing_paints_the_same_sources_excerpts_only() {
     let grid = terminal.backend().buffer();
     let cells: Vec<(u16, u16)> = (0..10)
         .flat_map(|y| (0..50).map(move |x| (x, y)))
-        .filter(|&(x, y)| grid[(x, y)].bg == crate::tokens().pair)
+        .filter(|&(x, y)| grid[(x, y)].bg == crate::tokens().pair && braces(grid, x, y))
         .collect();
     assert_eq!(
         cells,

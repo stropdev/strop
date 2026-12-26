@@ -172,7 +172,7 @@ fn highlight_lines_owned(
                 style = style.patch(t.syntax(span));
             }
             if matched.is_some_and(|range| range.start.get() <= pos && pos < range.end.get()) {
-                style = style.fg(t.accent).add_modifier(Modifier::BOLD);
+                style = style.fg(t.text).add_modifier(Modifier::BOLD);
             }
             if run_style.is_some_and(|current| current != style) {
                 spans_out.push(Span::styled(
@@ -372,7 +372,7 @@ mod tests {
         }
         let (marker_x, marker_y) = marker.unwrap();
         let marker = &grid[(marker_x, marker_y)];
-        assert_eq!(marker.fg, t.accent);
+        assert_eq!(marker.fg, crate::style::color(t.id.palette().accent));
         assert_eq!(marker.bg, t.raised);
     }
 

@@ -246,7 +246,7 @@ fn finish(t: &Tokens, mut spans: Vec<Span<'static>>, width: u16, active: bool) -
     band(Line::from(output), width, active, t)
 }
 
-/// Emphasize the query match inside a field's text: accent+bold chars,
+/// Emphasize the query match inside a field's text: bold text,
 /// never background blocks (0001 §4). `cols` are char indices.
 fn emphasis(t: &Tokens, value: &str, cols: &[u32], base: Style) -> Vec<Span<'static>> {
     let mut spans = Vec::new();
@@ -258,7 +258,7 @@ fn emphasis(t: &Tokens, value: &str, cols: &[u32], base: Style) -> Vec<Span<'sta
             return;
         }
         let style = if matched {
-            base.fg(t.accent).add_modifier(Modifier::BOLD)
+            base.fg(t.text).add_modifier(Modifier::BOLD)
         } else {
             base
         };
@@ -473,7 +473,7 @@ fn buffer_row(
 
 /// Selection and application are separate: the band marks the cursor and
 /// `●` (rule 5) marks the live palette. Six swatches — base, surface,
-/// text, accent, keyword, string — preview the palette's planes and ink.
+/// text, secondary, keyword, string — preview the palette's planes and ink.
 fn theme_row(
     t: &Tokens,
     id: strop_core::theme::ThemeId,
@@ -490,7 +490,7 @@ fn theme_row(
         Style::default().fg(if active { t.text } else { t.secondary }),
     ));
     if applied {
-        spans.push(plain(" ●", Style::default().fg(t.accent)));
+        spans.push(plain(" ●", Style::default().fg(t.text)));
     }
     // A complete strip is right-aligned only after the whole label fits.
     // Narrow rows retain the selection, application mark and name instead.
@@ -506,7 +506,7 @@ fn theme_row(
             palette.bg.base,
             palette.bg.surface,
             palette.fg.text,
-            palette.accent,
+            palette.fg.secondary,
             palette.syn.keyword,
             palette.syn.string,
         ] {

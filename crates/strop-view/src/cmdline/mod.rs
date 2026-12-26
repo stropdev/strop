@@ -6,7 +6,7 @@
 //! (`menu.rs`). Nothing here parses or ranks: it reads the engine.
 
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -44,14 +44,11 @@ pub(super) fn render(
         ..area
     };
     let cells = usize::from(row.width);
-    let (chip, chip_color) = super::statusline::chip::chip(&view.chip, t);
+    let (chip, chip_style) = super::statusline::chip::chip(&view.chip, t);
     let chip_cells = width(&chip).min(cells);
     let mut spans = vec![Span::styled(
         clip_end(&chip, chip_cells).into_owned(),
-        Style::default()
-            .fg(t.on_accent)
-            .bg(chip_color)
-            .add_modifier(Modifier::BOLD),
+        chip_style,
     )];
     let text = view.text.as_str();
     let sigil_len = text.chars().next().map_or(0, char::len_utf8);
@@ -78,7 +75,7 @@ pub(super) fn render(
     if field_width > 0 {
         spans.push(Span::styled(
             text[..sigil_len].to_owned(),
-            Style::default().fg(t.accent),
+            Style::default().fg(t.text),
         ));
         let highlights = if matches!(view.sigil, Some('/' | '?')) {
             strop_picker::query::highlight::buffer_search(body)

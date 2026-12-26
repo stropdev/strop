@@ -65,7 +65,7 @@ pub(super) fn project(
     let (mut spans, prefix) = label_spans(
         label,
         usize::from(width.saturating_sub(1)),
-        Style::default().fg(if active { t.accent } else { t.muted }),
+        Style::default().fg(if active { t.text } else { t.muted }),
     );
     let available = usize::from(width).saturating_sub(prefix);
     let layout = LineLayout::build(value, 4);
@@ -113,7 +113,7 @@ pub(super) fn project(
         used = visible.x.saturating_add(visible.width);
     }
     if active && caret == value.len() && used < available {
-        spans.push(Span::styled("▏", Style::default().fg(t.accent)));
+        spans.push(Span::styled("▏", t.here(crate::style::AccentRole::Caret)));
     }
     FieldLine {
         line: Line::from(spans),
@@ -132,9 +132,9 @@ pub(super) fn project(
 
 fn role_style(t: &Tokens, role: Role, literal: Style) -> Style {
     match role {
-        Role::QualifierKey => Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+        Role::QualifierKey => Style::default().fg(t.text).add_modifier(Modifier::BOLD),
         Role::Punctuation => Style::default().fg(t.muted),
-        Role::Operator => Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+        Role::Operator => Style::default().fg(t.text).add_modifier(Modifier::BOLD),
         Role::Literal => literal,
         Role::Value => Style::default().fg(t.text),
         Role::Regex => Style::default().fg(t.syn.keyword),

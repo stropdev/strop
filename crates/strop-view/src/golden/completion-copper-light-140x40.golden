@@ -19,10 +19,10 @@
   19  │   }                                                                                                                                 
   20  }                                                                                                                                     
   21  i    let ch                                                                                                                           
-~              ╭─────────────────────────────────────╮                                                                                      
-~              │▌ word   chip                    buf │                                                                                      
-~              │  word   character               buf │                                                                                      
-~              ╰  tab s-tab  next   ctrl-y  accept ──╯                                                                                      
+~                                                                                                                                           
+~               ▌ word   chip                    buf                                                                                        
+~                 word   character               buf                                                                                        
+~                tab s-tab  next   ctrl-y  accept                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
 ~                                                                                                                                           
@@ -60,10 +60,10 @@
  18: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#424943/#f7f4ed 128:reset/#f7f4ed 1:reset/reset
  19: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 132:reset/#f7f4ed 1:reset/reset
  20: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 5:#1d2320/#f1ede4 3:#064f6e/#f1ede4 3:#1d2320/#f1ede4 122:#f1ede4/#f1ede4 1:reset/reset
- 21: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 39:#4e5448/#efebe1 85:reset/#f7f4ed 1:reset/reset
- 22: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 1:#4e5448/#efebe1 1:#9a4a1e/#e2ddd1 1:#1d2320/#e2ddd1 7:#424943/#e2ddd1 2:#9a4a1e/#e2ddd1+b 21:#1d2320/#e2ddd1 5:#3d5626/#e2ddd1 1:#4e5448/#efebe1 85:reset/#f7f4ed 1:reset/reset
- 23: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 1:#4e5448/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 7:#424943/#efebe1 2:#9a4a1e/#efebe1+b 21:#1d2320/#efebe1 5:#3d5626/#efebe1 1:#4e5448/#efebe1 85:reset/#f7f4ed 1:reset/reset
- 24: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 2:#4e5448/#efebe1 11:#9a4a1e/#e2ddd1+b 7:#4e5448/#efebe1 8:#9a4a1e/#e2ddd1+b 11:#4e5448/#efebe1 85:reset/#f7f4ed 1:reset/reset
+ 21: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 39:reset/#efebe1 85:reset/#f7f4ed 1:reset/reset
+ 22: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 1:reset/#efebe1 1:#9a4a1e/#e2ddd1 1:#1d2320/#e2ddd1 7:#424943/#e2ddd1 2:#1d2320/#e2ddd1+b 21:#1d2320/#e2ddd1 5:#3d5626/#e2ddd1 1:reset/#efebe1 85:reset/#f7f4ed 1:reset/reset
+ 23: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 1:reset/#efebe1 2:#1d2320/#efebe1 7:#424943/#efebe1 2:#1d2320/#efebe1+b 21:#1d2320/#efebe1 5:#3d5626/#efebe1 1:reset/#efebe1 85:reset/#f7f4ed 1:reset/reset
+ 24: 1:#a39f96/#f7f4ed 14:reset/#f7f4ed 1:reset/#efebe1 11:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#e2ddd1+b 7:#4e5448/#efebe1 5:reset/#efebe1 85:reset/#f7f4ed 1:reset/reset
  25: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  26: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  27: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  37: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
  38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
- 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 2:#60470c/#efebe1 90:reset/#efebe1 4:#4e5448/#efebe1 1:reset/#efebe1 7:#ffffff/#9a4a1e+b
+ 39: 10:#ffffff/#28583f+b 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1 2:#60470c/#efebe1 90:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 6:#9a4a1e/#efebe1+b

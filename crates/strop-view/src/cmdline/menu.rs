@@ -136,7 +136,7 @@ pub(super) fn render(view: &CmdlineView, t: &Tokens, frame: &mut Frame, area: Re
         .note(Some(&note))
         .hints(&hints)
         .render(frame, card, t);
-    // rows own the full inner width so the selected band reaches the border
+    // rows own the full inner width so the selected band reaches the edge
     let inner = Rect {
         x: inner.x.saturating_sub(1),
         width: inner.width.saturating_add(2),
@@ -178,19 +178,16 @@ fn draw_row(
     let background = if selected { t.raised } else { t.surface };
     let base = Style::default().fg(t.text).bg(background);
     frame.buffer_mut().set_style(area, base);
-    let mut spans = vec![
-        row_marker(selected, t).style(base.fg(t.accent)),
-        Span::styled(" ", base),
-    ];
+    let mut spans = vec![row_marker(selected, t), Span::styled(" ", base)];
     if kind == MenuKind::Buffers && columns.abbrev > 0 {
         spans.push(Span::styled(
             format!("{:>width$}  ", row.abbrev.as_str(), width = columns.abbrev),
             base.fg(t.muted),
         ));
     }
-    // the name, its matched letters in accent + bold (0001 §4)
+    // the name, its matched letters in bold text (0001 §4)
     let name = clip_end(row.label.as_str(), columns.name);
-    let matched = base.fg(t.accent).add_modifier(Modifier::BOLD);
+    let matched = base.add_modifier(Modifier::BOLD);
     let mut run = String::new();
     let mut run_matched = false;
     for (index, c) in name.chars().enumerate() {

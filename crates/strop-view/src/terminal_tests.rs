@@ -332,7 +332,7 @@ fn terminal_and_normal_present_distinct_states() {
     assert!(!row.contains("TERMINAL"), "{row}");
     assert!(!row.contains("[RO]"), "{row}");
     let (x, _) = find_cell(&buffer, " NORMAL ").unwrap();
-    assert_eq!(buffer[(x, statusline_y)].bg, crate::tokens().accent);
+    assert_eq!(buffer[(x, statusline_y)].bg, crate::tokens().surface);
 }
 
 /// 0065 S3: indexed, RGB and default cell colors resolve through the

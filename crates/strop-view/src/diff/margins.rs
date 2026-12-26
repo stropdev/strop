@@ -7,10 +7,10 @@ use strop_paint::clip;
 
 /// Blame gutter width: `sha˟7 author˟9 age˟3` + separators — the
 /// engine-owned constant preparation's left inset clamps against.
-/// Younger than this counts as "recent" → accent (0011 §3).
+/// Younger than this counts as "recent" → secondary (0011 §3).
 const RECENT_SECS: i64 = 30 * 86400;
 /// The blame cell for one buffer line, appended to `out`: `sha7
-/// author9 age3`; returns its ink, muted for old commits, accent for
+/// author9 age3`; returns its ink, muted for old commits, secondary for
 /// recent ones and uncommitted lines (`0000000 you now`). Author clipping
 /// and padding are display-cell work, so a wide name cannot change the
 /// column's width.
@@ -23,7 +23,7 @@ pub(crate) fn blame_cell(
     let uncommitted = line.is_uncommitted();
     let recent = line.ts > 0 && now.saturating_sub(line.ts) < RECENT_SECS;
     let fg = if uncommitted || recent {
-        t.accent
+        t.secondary
     } else {
         t.muted
     };
