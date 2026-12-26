@@ -1,0 +1,91 @@
+  text (99,0): ' ' vs '▐'
+  style (99,0): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,1): ' ' vs '▐'
+  style (99,1): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,2): ' ' vs '▐'
+  style (99,2): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  style (13,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (14,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (15,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (16,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (17,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (18,3): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  text (99,3): ' ' vs '▐'
+  style (99,3): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,4): ' ' vs '▐'
+  style (99,4): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,5): ' ' vs '▐'
+  style (99,5): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,6): ' ' vs '▎'
+  style (99,6): (None, '#727769', False, False, False) vs ('#b4cf86', '#1a2019', False, False, False)
+  style (0,7): ('#5f6e49', '#1a2019', True, False, False) vs ('#b4cf86', '#1a2019', True, False, False)
+  text (99,7): ' ' vs '▎'
+  style (99,7): (None, '#727769', False, False, False) vs ('#b4cf86', '#1a2019', False, False, False)
+  style (0,8): ('#5f6e49', '#1a2019', True, False, False) vs ('#b4cf86', '#1a2019', True, False, False)
+  text (99,8): ' ' vs '▎'
+  style (99,8): (None, '#727769', False, False, False) vs ('#b4cf86', '#1a2019', False, False, False)
+  style (0,9): ('#5f6e49', '#1a2019', True, False, False) vs ('#b4cf86', '#1a2019', True, False, False)
+  text (99,9): ' ' vs '▐'
+  style (99,9): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,10): ' ' vs '▐'
+  style (99,10): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,11): ' ' vs '▐'
+  style (99,11): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,12): ' ' vs '▐'
+  style (99,12): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,13): ' ' vs '▐'
+  style (99,13): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,14): ' ' vs '▐'
+  style (99,14): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,15): ' ' vs '▐'
+  style (99,15): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,16): ' ' vs '▐'
+  style (99,16): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  style (13,17): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (14,17): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (15,17): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (16,17): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (17,17): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  text (99,17): ' ' vs '▐'
+  style (99,17): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,18): ' ' vs '▐'
+  style (99,18): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,19): ' ' vs '▐'
+  style (99,19): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,20): ' ' vs '▐'
+  style (99,20): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,21): ' ' vs '▐'
+  style (99,21): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,22): ' ' vs '▐'
+  style (99,22): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,23): ' ' vs '▐'
+  style (99,23): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  style (13,24): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (14,24): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (15,24): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (16,24): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  style (17,24): ('#ece9dc', '#1a2019', False, False, False) vs ('#ece9dc', '#1a2019', True, False, False)
+  text (99,24): ' ' vs '▐'
+  style (99,24): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,25): ' ' vs '▐'
+  style (99,25): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  text (99,26): ' ' vs '▐'
+  style (99,26): (None, '#727769', False, False, False) vs ('#798270', '#1a2019', False, False, False)
+  style (0,29): (None, '#2f382c', False, False, False) vs (None, '#232b21', False, False, False)
+  style (1,29): (None, '#2f382c', False, False, False) vs (None, '#232b21', False, False, False)
+  style (2,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (3,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (4,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (5,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (6,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (7,29): ('#ece9dc', '#2f382c', True, False, False) vs ('#c9cbba', '#232b21', True, False, False)
+  style (8,29): (None, '#2f382c', False, False, False) vs (None, '#232b21', False, False, False)
+  style (9,29): (None, '#2f382c', False, False, False) vs (None, '#232b21', False, False, False)
+  text (16,29): '+' vs '*'
+  style (93,29): (None, '#e29a52', False, False, False) vs (None, '#232b21', False, False, False)
+  style (94,29): ('#1c1206', '#e29a52', True, False, False) vs ('#e29a52', '#232b21', True, False, False)
+  style (95,29): ('#1c1206', '#e29a52', True, False, False) vs ('#e29a52', '#232b21', True, False, False)
+  style (96,29): ('#1c1206', '#e29a52', True, False, False) vs ('#e29a52', '#232b21', True, False, False)
+  style (97,29): ('#1c1206', '#e29a52', True, False, False) vs ('#e29a52', '#232b21', True, False, False)
+  style (98,29): (None, '#e29a52', False, False, False) vs (None, '#232b21', False, False, False)
+  style (99,29): (None, '#e29a52', False, False, False) vs (None, '#232b21', False, False, False)
