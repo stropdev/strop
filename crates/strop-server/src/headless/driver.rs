@@ -2,11 +2,10 @@
 use super::directives::{self, DirectiveKind};
 use crate::editor::{
     events::{Event, Request},
-    frontend::HostOutputs,
     trace::{drive::Action, seed::Seed},
     Editor,
 };
-use crate::{Delivery, Session, Step, WaitError};
+use crate::{host, Delivery, Session, Step, WaitError};
 use ratatui::{backend::TestBackend, Terminal};
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -31,15 +30,28 @@ struct Seen {
     repaint: bool,
 }
 
+// The script has a grid, but no system clipboard, hardware cursor or mouse.
+impl host::Frontend for Seen {
+    fn repaint_all(&mut self) {
+        self.repaint = true;
+    }
+    fn set_clipboard(&mut self, _: String) -> io::Result<()> {
+        Ok(())
+    }
+    fn cursor_style(&mut self, _: host::CursorStyle) -> io::Result<()> {
+        Ok(())
+    }
+    fn mouse_capture(&mut self, _: bool) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 impl Seen {
-    /// Take one step's host outputs. Headless has no host clipboard; only a
-    /// repaint affects its grid. Quit retires the producers before anything
-    /// queued behind it drains, as the terminal loop does; accepted writes
-    /// still settle through events.
-    fn absorb(&mut self, editor: &mut Editor, host: HostOutputs) -> io::Result<()> {
-        self.quit = host.quit;
-        self.repaint |= host.repaint;
-        if host.quit {
+    /// Quit retires the producers before anything queued behind it drains,
+    /// as the terminal loop does; accepted writes still settle through events.
+    fn absorb(&mut self, editor: &mut Editor, outputs: host::HostOutputs) -> io::Result<()> {
+        self.quit = host::apply(outputs, self)?;
+        if self.quit {
             editor.begin_shutdown()?;
         }
         Ok(())

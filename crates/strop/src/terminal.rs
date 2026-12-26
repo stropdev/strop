@@ -1,9 +1,6 @@
 //! Real terminal lifecycle and event loop. No alternate-screen writes escape
 //! this boundary; the trace writer owns a different, private file.
-use crate::editor::{
-    frontend::{CursorShape, CursorStyle, HostOutputs},
-    Editor,
-};
+use crate::editor::Editor;
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
@@ -13,7 +10,10 @@ use crossterm::terminal::{
 };
 use std::io::{self, Write};
 use std::time::Instant;
-use strop_server::{Session, Step, Turn};
+use strop_server::{
+    host::{self, CursorShape, CursorStyle, Frontend, HostOutputs},
+    Session, Step, Turn,
+};
 mod decode;
 mod mouse;
 pub mod present;
@@ -96,8 +96,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
     best_effort(output.write_all(PUSH_TITLE.as_bytes()));
     let mut effects = TerminalEffects::default();
     let (mut session, requests) = Session::live(editor);
-    let host = session.host_outputs();
-    capture_mouse(&mut output, host.mouse_capture, &mut effects.captured)?;
+    effects.apply(&mut output, session.host_outputs())?;
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(output))?;
     if let Some(sink) = session.stdin_sink() {
         reader::spawn_stdin(sink);
@@ -106,7 +105,7 @@ pub fn run(editor: Editor) -> io::Result<()> {
     // A failed step (a tape failure in the frame step included) still ends
     // the session the way a quit does, so accepted writes settle; the first
     // failure is the one reported, after the lease has restored the screen.
-    let ended = drive(&mut session, &mut terminal, &mut effects, host);
+    let ended = drive(&mut session, &mut terminal, &mut effects);
     ended.and(session.shutdown())
 }
 
@@ -115,23 +114,23 @@ fn drive<W: Write>(
     session: &mut Session,
     terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
     effects: &mut TerminalEffects,
-    mut host: HostOutputs,
 ) -> io::Result<()> {
-    while !host.quit {
-        let Turn { step, host: last } =
-            run_turn(session, terminal.backend_mut(), effects, Instant::now)?;
-        host = last;
-        if host.quit || step == Step::InputClosed {
+    while !effects.quit {
+        let step = run_turn(session, terminal.backend_mut(), effects, Instant::now)?;
+        if effects.quit || step == Step::InputClosed {
             break;
         }
         if let Some(frame) = session.frame_due(Instant::now()) {
-            effects.paint(session, terminal, host.cursor_style)?;
+            effects.paint(session, terminal)?;
             session.painted(frame, Instant::now());
         }
         if step == Step::Idle {
             let idle = session.idle(Instant::now())?;
             if let Some(woken) = idle.woken {
-                event_output(terminal.backend_mut(), woken, effects)?;
+                effects.apply(terminal.backend_mut(), woken)?;
+                if effects.quit {
+                    break;
+                }
             }
             match idle.wait {
                 Some(wait) => std::thread::park_timeout(wait),
@@ -144,7 +143,9 @@ fn drive<W: Write>(
 
 #[derive(Default)]
 struct TerminalEffects {
+    quit: bool,
     captured: bool,
+    cursor: Option<CursorStyle>,
     repaint: bool,
     sent_shape: Option<std::mem::Discriminant<crossterm::cursor::SetCursorStyle>>,
     /// The window title last written (OSC 2), so it is sent only when it changes.
@@ -152,12 +153,25 @@ struct TerminalEffects {
 }
 
 impl TerminalEffects {
+    fn apply(&mut self, output: &mut impl Write, outputs: HostOutputs) -> io::Result<()> {
+        self.quit = host::apply(
+            outputs,
+            &mut TerminalFrontend {
+                output,
+                effects: self,
+            },
+        )?;
+        Ok(())
+    }
+
     fn paint<W: Write>(
         &mut self,
         session: &mut Session,
         terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<W>>,
-        cursor: CursorStyle,
     ) -> io::Result<()> {
+        let cursor = self
+            .cursor
+            .ok_or_else(|| io::Error::other("paint before initial host outputs"))?;
         let (name, dirty) = strop_engine::editor::paint_view::window_title(session.editor());
         let title = strop_bridge::Title::new(&name, dirty);
         set_title(terminal.backend_mut(), &title, &mut self.sent_title)?;
@@ -188,12 +202,12 @@ fn run_turn(
     output: &mut impl Write,
     effects: &mut TerminalEffects,
     now: impl Fn() -> Instant,
-) -> io::Result<Turn> {
+) -> io::Result<Step> {
     loop {
-        let turn = session.turn(now())?;
-        event_output(output, turn.host.clone(), effects)?;
-        if turn.step != Step::Applied {
-            return Ok(turn);
+        let Turn { step, host } = session.turn(now())?;
+        effects.apply(output, host)?;
+        if step != Step::Applied {
+            return Ok(step);
         }
     }
 }
@@ -201,20 +215,34 @@ fn run_turn(
 #[cfg(test)]
 mod tests;
 
-/// Do what the engine asked of the terminal for one step, in the order it
-/// asked: mouse reports on or off, the clipboard write, then a full repaint.
-fn event_output(
-    output: &mut impl Write,
-    host: HostOutputs,
-    effects: &mut TerminalEffects,
-) -> io::Result<()> {
-    capture_mouse(output, host.mouse_capture, &mut effects.captured)?;
-    if let Some(text) = host.set_clipboard {
-        write!(output, "\x1b]52;c;{}\x07", base64_encode(text.as_bytes()))?;
-        output.flush()?;
+/// Borrow the writer only for this step: the frame owns it during paint.
+struct TerminalFrontend<'a, W> {
+    output: &'a mut W,
+    effects: &'a mut TerminalEffects,
+}
+
+impl<W: Write> Frontend for TerminalFrontend<'_, W> {
+    fn mouse_capture(&mut self, on: bool) -> io::Result<()> {
+        capture_mouse(self.output, on, &mut self.effects.captured)
     }
-    effects.repaint |= host.repaint;
-    Ok(())
+
+    fn set_clipboard(&mut self, text: String) -> io::Result<()> {
+        write!(
+            self.output,
+            "\x1b]52;c;{}\x07",
+            base64_encode(text.as_bytes())
+        )?;
+        self.output.flush()
+    }
+
+    fn repaint_all(&mut self) {
+        self.effects.repaint = true;
+    }
+
+    fn cursor_style(&mut self, style: CursorStyle) -> io::Result<()> {
+        self.effects.cursor = Some(style);
+        Ok(())
+    }
 }
 
 /// The terminal's window title for the document `title` names (#533, #450): the file

@@ -8,7 +8,7 @@ A **session** is one running editor, and it is the only thing a presentation hol
 
 | Layer | Target | Today |
 |---|---|---|
-| engine | `strop-engine`: `Engine`, `Request`, `Notice`, `HostOutputs`, `View` | `AppEvent` (`editor/events.rs:37-75`); `FrontendEffect` and polled getters (`editor/frontend.rs:8-13`); 69 `Editor` methods read during paint |
+| engine | `strop-engine`: `Engine`, `Request`, `Notice`, `HostOutputs`, `View` | `AppEvent` (`editor/events.rs:37-75`); `HostOutputs` (`editor/frontend.rs`; clipboard reads and the deadline still separate); 69 `Editor` methods read during paint |
 | view | `strop-view`: `paint(&View, &mut Cells) -> Painted` | `crates/strop/src/render/`, called through `frame_capture::draw` (`render/frame_capture.rs:86`) |
 | server | `strop-server`: `Session`, `RequestSender`, `serve`, the drivers for headless, replay and bench | `Session::{live, scripted, turn, idle, frame_due, painted, draw, shutdown}`; the terminal, `serve`, headless and the benchmark all drive it (#479). **today:** `Session` takes a configured `Editor` instead of a `Startup`; `draw` paints into a surface the caller owns and the tape's frame step is still `frame_capture` (#480); `Action`, `recorded_action` and `apply_recorded` are still in the engine |
 | presentation | the terminal program and `strop-gui`: depend on `strop-server` and `strop-bridge` only | the terminal program holds the editor, the renderer and the bridge server |
@@ -59,6 +59,16 @@ impl Session {
     pub fn shutdown(self) -> io::Result<()>;
 }
 pub struct Turn { pub step: Step, pub host: HostOutputs }
+
+// strop-server::host (D-058)
+pub trait Frontend {
+    fn set_clipboard(&mut self, text: String) -> io::Result<()>;
+    fn repaint_all(&mut self);
+    fn cursor_style(&mut self, style: CursorStyle) -> io::Result<()>;
+    fn mouse_capture(&mut self, on: bool) -> io::Result<()>;
+}
+pub fn apply(outputs: HostOutputs, frontend: &mut impl Frontend) -> io::Result<bool>;
+
 pub enum Step { Applied, Idle, Finished, InputClosed }
 pub struct Frame<'a> {
     pub size: (u16, u16),
@@ -92,7 +102,9 @@ pub fn serve(session: Session, transport: Transport) -> io::Result<()>;      // 
 
 **The view.** `Engine::view` returns an immutable value with everything painting needs and nothing else: the panes with stable identifiers and their rows, the tab line and status lines, overlays and cards, the cursor, the theme, the title (the focused document's name and whether it is unsaved), whether the focus takes text (`text_input`), and the focused pane, document and revision. `strop_view::paint(&View, &mut Cells) -> Painted { cursor }` is a pure function. **today:** the bridge server derives `text_input` from `InputOwner` and `Mode` and uses the pane's index in a `Vec` as its identifier (`ui_stdio/mod.rs:119-122,135-139`); the cursor leaves the renderer through a thread-local (`render/frame_capture.rs:10-21`).
 
-**Host outputs.** One value per step. One-shot fields are set for the step that caused them and not repeated; state fields hold the current value on every step. A presentation reads no other state of the editor. `deadline` is the only source of the idle timeout. **today:** the terminal sleeps a fixed 16 ms (`terminal.rs:112`), reads `mouse_capture()` after every event and `cursor_style()` at paint; the bridge server never reads mouse capture.
+**Host outputs (D-058).** One value per step. A presentation reads no other state of the editor. `Session` produces the outputs; `strop_server::host::apply` alone unpacks it for the terminal, both bridge loops, headless and the benchmark. It calls the `Frontend` in order: mouse capture, a clipboard write if present, a full repaint if requested, cursor style. It returns the quit flag after dispatch, or the first I/O error without running later callbacks. Shutdown settles work without a frontend.
+
+One-shots belong to the step that caused them. Copy before the next input; a detached bridge drops the copy. Repaints coalesce until paint. State is delivered every step: the terminal changes mouse reporting only on transitions and sends cursor style inside the frame; the bridge carries both on the grid. Offscreen drivers honour repaint and quit but have no system clipboard, mouse or hardware cursor. `deadline` is the only source of the idle timeout. **today:** the session computes `next_wake` separately and clipboard reads still use the installed port.
 
 **The clipboard.** A copy is `set_clipboard`. A paste from the system clipboard is a `Job::Clipboard` whose port sets `read_clipboard` with a fresh `id`; the presentation answers with `ClipboardReply`, which the session hands to that port and not to the reducer. An answer with another `id`, or none within 2 s, ends the job as failed. One read is outstanding at a time.
 
@@ -134,6 +146,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `SESS-11` | A notice from a presentation is one of a closed list; it can't put its own text on the message line | `type`: `Notice`, planned #498 |
 | `SESS-12` | A detached session applies completions and produces no frame; attaching produces one full frame | `tla`: `models/Detach.tla` (`DETACH-10` to `DETACH-13` in [bridge.md](bridge.md)); `test`: `crates/strop/tests/session.rs::detach_then_reattach_keeps_buffer_undo_and_registers`, `::a_running_terminal_keeps_running_while_detached` |
 | `SESS-13` | Super, Hyper and Meta never lower to editor keys or a partial chord; terminal input retains every bit | `test`: `editor/input/frontend.rs::tests`, `editor/terminal/tests.rs`, `terminal_editor/journeys.rs`, conformance `system-chords` |
+| `SESS-14` | One exhaustive dispatch of `HostOutputs` for every frontend, including a quitting step | `type`: `strop-server/src/host.rs::apply` (no rest pattern); `test`: `host::tests`, `terminal/tests.rs`, `terminal/present.rs` |
 
 ## Errors
 
@@ -152,7 +165,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 | `AppEvent`, one public type for requests and completions, with `Paste` beside `Input(Paste)` and `EditorKey` beside `Input` | `editor/events.rs:37-75` | `Request` and `Completion`; the duplicates go | #498 |
 | `FrontendNotice(String)` | `editor/events.rs:52`; sent at `ui_stdio/mod.rs:104-109` | `Request::Notice` | #498 |
 | A reader thread holds an `EventSender` that accepts any `AppEvent` | `terminal/reader.rs:20,66`; `ui_stdio/transport.rs:50` | `RequestSender` | #498 |
-| `FrontendEffect` plus polled `cursor_style`, `mouse_capture`, `should_quit` | `editor/frontend.rs:8-13`; `terminal.rs:82,93,101,133,177`; `ui_stdio/mod.rs:36,52,64,126` | `HostOutputs` | #526 |
+| `FrontendEffect` plus polled `cursor_style`, `mouse_capture`, `should_quit` | done: `editor/frontend.rs`, `strop-server/src/host.rs` | `HostOutputs` and `host::apply` | #526, #1033 |
 | The renderer reads `Editor` | `crates/strop/src/render/` | `paint(&View, ..)` | #478, #502 |
 | The clipboard read is a trait object the presentation installs; its reply bypasses the event queue | `ui_stdio/mod.rs:25-26`, `ui_stdio/clipboard.rs` | `Job::Clipboard`, `read_clipboard`, `Request::ClipboardReply` | #499 |
 | Input closing makes the editor quit | done: `Step::InputClosed`; the driver decides | the session server detaches (#405) | #479, #405 |

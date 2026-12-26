@@ -19,7 +19,7 @@ fn a_single_turn_flushes_release_yank_and_capture_in_order() {
     let now = Instant::now();
     let mut out = present::output(Vec::new());
     let end = run_turn(&mut session, &mut out, &mut captured, || now).unwrap();
-    assert_eq!(end.step, Step::Finished);
+    assert_eq!(end, Step::Finished);
     assert_eq!(
         out.get_ref(),
         format!("{}\x1b]52;c;YWJjCg==\x07{}", mouse::RELEASE, mouse::CAPTURE).as_bytes()
@@ -48,7 +48,6 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
     let editor = crate::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
     let (mut session, _input) = Session::live(editor);
-    let host = session.host_outputs();
     // a fixed viewport: the test has no terminal to ask for a size
     let sink = Sink::default();
     let mut terminal = ratatui::Terminal::with_options(
@@ -59,7 +58,10 @@ fn a_tape_failure_ends_the_loop_with_that_error() {
     )
     .unwrap();
     let mut effects = TerminalEffects::default();
-    let error = drive(&mut session, &mut terminal, &mut effects, host).unwrap_err();
+    effects
+        .apply(terminal.backend_mut(), session.host_outputs())
+        .unwrap();
+    let error = drive(&mut session, &mut terminal, &mut effects).unwrap_err();
     assert_eq!(error.to_string(), "recording finished");
 }
 
@@ -70,7 +72,6 @@ fn a_tape_failure_in_the_frame_step_is_the_error_of_the_paint() {
     let editor = crate::editor::test_support::remote::io_editor("abc\n");
     editor.tape().finish().unwrap();
     let (mut session, _input) = Session::live(editor);
-    let cursor = session.host_outputs().cursor_style;
     let sink = Sink::default();
     let mut terminal = ratatui::Terminal::with_options(
         ratatui::backend::CrosstermBackend::new(sink.clone()),
@@ -79,9 +80,11 @@ fn a_tape_failure_in_the_frame_step_is_the_error_of_the_paint() {
         },
     )
     .unwrap();
-    let error = TerminalEffects::default()
-        .paint(&mut session, &mut terminal, cursor)
-        .unwrap_err();
+    let mut effects = TerminalEffects::default();
+    effects
+        .apply(terminal.backend_mut(), session.host_outputs())
+        .unwrap();
+    let error = effects.paint(&mut session, &mut terminal).unwrap_err();
     assert_eq!(error.to_string(), "recording finished");
     assert!(
         sink.0.borrow().ends_with(b"\x1b[?2026l"),
