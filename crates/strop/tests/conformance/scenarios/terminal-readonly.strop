@@ -2,7 +2,10 @@
 #! file file "keep me\n"
 #! staged
 #! open file
-#! expect "TERMINAL"
+#! expect "git status [RO]"
+#! expect "term://"
+#! expect-terminal "TERMINAL"
+#! expect-no-terminal "built without terminal support"
 #! text-only
 resize 120 30
 settle
