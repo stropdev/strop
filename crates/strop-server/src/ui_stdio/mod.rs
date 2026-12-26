@@ -249,14 +249,15 @@ fn facts(editor: &Editor, host: &GridHost) -> strop_bridge::Facts {
     let palette = editor.theme().palette();
     let code =
         |c: strop_core::theme::Rgb| u32::from(c.r) << 16 | u32::from(c.g) << 8 | u32::from(c.b);
+    let text = code(palette.fg.text);
     strop_bridge::Facts {
         title: Some(strop_bridge::Title::new(&name, dirty)),
         theme: Some(strop_bridge::Theme {
             base: code(palette.bg.base),
-            text: code(palette.fg.text),
+            text,
             accent: code(palette.accent),
-            // The text colour is the one that always meets contrast on the base.
-            cursor: code(palette.fg.text),
+            // Core has no separate cursor ink. A block reverses text and base.
+            cursor: text,
         }),
         mouse_capture: Some(host.mouse),
     }

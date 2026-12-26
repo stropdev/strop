@@ -303,7 +303,15 @@ fn facts_arrive_with_the_frame_for_each_agreed_capability() {
     let title = first.title.expect("title agreed");
     assert_eq!((title.name.as_str(), title.dirty), ("note.txt", false));
     let theme = first.theme.expect("theme agreed");
-    assert_ne!(theme.base, theme.text);
+    let palette = strop_core::theme::ThemeId::default().palette();
+    for (field, sent, rgb) in [
+        ("base", theme.base, palette.bg.base),
+        ("text", theme.text, palette.fg.text),
+        ("accent", theme.accent, palette.accent),
+    ] {
+        assert_eq!(sent.to_be_bytes(), [0, rgb.r, rgb.g, rgb.b], "{field}");
+    }
+    assert_eq!(theme.cursor, theme.text, "block cursor uses text ink");
     assert_eq!(first.mouse_capture, Some(true));
     peer.chars(":set mouse=");
     peer.key(KeyCode::Enter);
@@ -321,6 +329,7 @@ fn facts_arrive_with_the_frame_for_each_agreed_capability() {
         if let Some(facts) = facts {
             // The facts that changed come with the ones that did not.
             assert_eq!(facts.mouse_capture, Some(false));
+            assert_eq!(facts.theme, Some(theme));
             assert_eq!(facts.title.map(|t| t.name).as_deref(), Some("note.txt"));
             break;
         }
