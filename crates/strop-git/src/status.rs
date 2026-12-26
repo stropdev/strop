@@ -72,9 +72,18 @@ pub struct StatusEntry {
     /// trailing `/`.
     #[serde(with = "strop_core::path_serde")]
     pub rel: PathBuf,
+    /// First complete conflict in an unmerged working file, one-based.
+    pub marker_line: Option<usize>,
+    /// Number of complete blocks, for the file row's right-hand fact.
+    pub conflict_count: usize,
 }
 
 impl StatusEntry {
+    /// Marker observations can change while a row stays open and focused.
+    pub fn same_row(&self, other: &Self) -> bool {
+        self.section == other.section && self.change == other.change && self.rel == other.rel
+    }
+
     pub fn is_directory(&self) -> bool {
         self.rel.as_os_str().as_bytes().ends_with(b"/")
     }
@@ -99,6 +108,16 @@ pub struct WorkingTree {
 }
 
 impl WorkingTree {
+    /// Both `cc` on the displayed snapshot and the commit job on its fresh
+    /// snapshot must see an empty Conflicts section before making a draft.
+    pub fn require_resolved(&self) -> Result<(), crate::GitError> {
+        if self.section(Section::Conflicts).next().is_some() {
+            Err(crate::GitError::Unmerged)
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn section(&self, section: Section) -> impl Iterator<Item = &StatusEntry> {
         self.entries
             .iter()

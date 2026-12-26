@@ -63,6 +63,88 @@ fn settle_observations(editor: &mut Editor) {
     }
 }
 
+/// Hold the real receipt after the rename. Deliver the watcher's observation
+/// first, without depending on inotify or the speed of either worker (#1085).
+fn observe_before_receipt(
+    editor: &mut Editor,
+    subscription: Subscription,
+) -> crate::editor::io::IoEvent {
+    use crate::editor::io::IoEvent;
+    let save = editor.recv_io(TIMEOUT).unwrap();
+    assert!(matches!(save, IoEvent::Save(_)));
+    editor
+        .notify
+        .queue
+        .push_hints(subscription, vec![modified("note.txt")]);
+    editor.drain_notify();
+    let observation = editor.recv_io(TIMEOUT).unwrap();
+    assert!(matches!(observation, IoEvent::NotifyReload(_)));
+    editor.handle_io(observation);
+    save
+}
+
+#[test]
+fn own_rename_before_a_clean_wq_receipt_does_not_invent_an_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.txt");
+    std::fs::write(&path, "one two\n").unwrap();
+    let (mut editor, subscription) = settled_editor(dir.path());
+    editor.open_fixture(&path).unwrap();
+    let revision = editor.buf().revision();
+    editor.feed_text(":wq<cr>");
+    let receipt = observe_before_receipt(&mut editor, subscription);
+    assert_eq!(editor.buf().revision(), revision, "{}", editor.message);
+    editor.handle_io(receipt);
+    assert!(editor.should_quit, "{}", editor.message);
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "one two\n");
+}
+
+#[test]
+fn observation_during_save_is_repeated_so_a_real_change_is_seen() {
+    for edit in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("note.txt");
+        std::fs::write(&path, "one\n").unwrap();
+        let (mut editor, subscription) = settled_editor(dir.path());
+        editor.open_fixture(&path).unwrap();
+        editor.feed_text(":w<cr>");
+        let receipt = observe_before_receipt(&mut editor, subscription);
+        if edit {
+            editor.feed_text("imine <esc>");
+        }
+        // A second rename can coalesce with the first hint.
+        std::fs::write(&path, "outside\n").unwrap();
+        editor.handle_io(receipt);
+        editor.wait_io().unwrap();
+        assert_eq!(
+            editor.buf().text(),
+            if edit { "mine one\n" } else { "outside\n" }
+        );
+        assert_eq!(editor.buf().is_dirty(), edit);
+        assert_eq!(editor.cur().external_change, edit);
+    }
+}
+
+#[test]
+fn a_refused_save_still_rechecks_the_outside_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.txt");
+    std::fs::write(&path, "one\n").unwrap();
+    let (mut editor, subscription) = settled_editor(dir.path());
+    editor.open_fixture(&path).unwrap();
+    editor.feed_text("imine <esc>");
+    std::fs::write(&path, "outside\n").unwrap();
+    editor.feed_text(":wq<cr>");
+    let receipt = observe_before_receipt(&mut editor, subscription);
+    editor.handle_io(receipt);
+    editor.wait_io().unwrap();
+    assert!(!editor.should_quit);
+    assert_eq!(editor.buf().text(), "mine one\n");
+    assert!(editor.buf().is_dirty());
+    assert!(editor.cur().external_change);
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "outside\n");
+}
+
 /// A hint reloads a clean buffer: the on-disk change appears, the
 /// buffer stays clean, and the observed binding advances (a later save
 /// does not trip the external-change refusal).

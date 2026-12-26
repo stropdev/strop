@@ -168,9 +168,16 @@ pub(crate) fn painted<'a>(
             let mut fact = match view.stat(index) {
                 Some(stat) if stat.binary => vec![Span::styled("binary", quiet)],
                 Some(stat) => heading::stats(t, stat.added, stat.deleted),
-                None => Vec::new(),
+                None => view.conflict_fact(index).map_or_else(Vec::new, |fact| {
+                    vec![
+                        Span::styled(fact, Style::default().fg(t.warning)),
+                        Span::raw(" "),
+                    ]
+                }),
             };
-            if selected {
+            // The conflict letter and count share warning ink. Unlike diff
+            // signs, it already clears 4.5:1 on the selected row's ground.
+            if selected && entry.change != Change::Conflicted {
                 for span in spans.iter_mut().chain(&mut fact) {
                     span.style.fg = span.style.fg.map(|ink| {
                         if ink == t.muted {

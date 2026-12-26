@@ -1,4 +1,5 @@
 //! The `strop` binary.
+#![deny(unreachable_pub)]
 
 /// The binary's allocator: musl's own is 2–3× slower per keystroke
 /// (RFC 2026-11-28 D1). Libraries keep the system allocator, and this

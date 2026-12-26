@@ -41,7 +41,13 @@ impl Editor {
             head: LinePos::at(self.buf(), p.head),
             mode: self.mode,
         });
-        if key == Key::Esc {
+        // A status range is a batch of file rows, not Visual's normal
+        // select-by-pattern `s`. Never steal a pending motion's argument.
+        let stage = key == Key::Char('s')
+            && self.walker.is_ground()
+            && self.status_view().is_some()
+            && self.status_key(key);
+        if key == Key::Esc || stage {
             self.mode = Mode::Normal;
             self.walker.clear();
             self.leave_visual_at_heads();

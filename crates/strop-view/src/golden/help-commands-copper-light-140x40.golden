@@ -37,7 +37,7 @@
     ctrl-d                     list the completions                                                                                         
     ctrl-f                     edit this line in the command-line window                                                                    
     ctrl-l                     repaint the screen                                                                                           
-  NORMAL    help [RO]  Commands                                                                                                 64%  443:1  
+  NORMAL    help [RO]  Commands                                                                                                 64%  445:1  
 
   0: 2:reset/#f7f4ed 2:#a39f96/#f7f4ed 8:#9a4a1e/#f7f4ed+b 127:#a39f96/#f7f4ed 1:reset/reset
   1: 139:reset/#f7f4ed 1:reset/reset

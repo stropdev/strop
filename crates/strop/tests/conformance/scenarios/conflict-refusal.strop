@@ -1,0 +1,18 @@
+# A single s is a refusal, never an implicit resolution (#1053).
+#! file c.txt "base\n"
+#! file notes.txt "notes\n"
+#! conflict c.txt
+#! open notes.txt
+#! expect "U c.txt"
+#! expect "1 conflict"
+#! expect "c.txt still has a conflict at line 1, so it is not staged"
+#! expect "s again stages it as it is"
+resize 100 30
+settle
+frame
+keys <space>gg
+settle
+frame
+keys s
+settle
+frame

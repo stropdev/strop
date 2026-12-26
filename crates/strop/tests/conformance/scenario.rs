@@ -8,6 +8,7 @@
 //!
 //! - `#! file PATH JSON_STRING` writes a file into the project directory first.
 //! - `#! staged` puts those files in the index of a new Git repository.
+//! - `#! conflict PATH` merges two edits of that file, leaving a real unmerged index.
 //! - `#! open PATH` is the file the editor starts on.
 //! - `#! expect JSON_STRING` must appear in the text of the last `frame`.
 //! - `#! expect-terminal JSON_STRING` and `#! expect-no-terminal JSON_STRING` do
@@ -64,6 +65,7 @@ pub struct Scenario {
     script: String,
     pub files: Vec<(String, String)>,
     staged: bool,
+    conflict: Option<String>,
     pub open: Option<String>,
     pub expect: Vec<String>,
     pub reply: Option<String>,
@@ -169,6 +171,7 @@ impl Scenario {
             script: String::new(),
             files: Vec::new(),
             staged: false,
+            conflict: None,
             open: None,
             expect: Vec::new(),
             reply: None,
@@ -194,6 +197,7 @@ impl Scenario {
                         me.files.push((path.to_owned(), json_string(json, name)));
                     }
                     "staged" => me.staged = true,
+                    "conflict" => me.conflict = Some(rest.trim().to_owned()),
                     "open" => me.open = Some(rest.trim().to_owned()),
                     "expect" => me.expect.push(json_string(rest, name)),
                     "expect-terminal" | "expect-no-terminal" => {
@@ -337,16 +341,38 @@ impl Scenario {
             fs::write(work.join(path), text).unwrap();
         }
         let dirs = Dirs { base, work, env };
-        if self.staged {
-            for args in [&["init", "-q", "-b", "main"][..], &["add", "."]] {
+        if self.staged || self.conflict.is_some() {
+            let git = |args: &[&str], code| {
                 let mut git = Command::new("git");
                 dirs.apply(&mut git);
                 let output = git
                     .env("GIT_CONFIG_NOSYSTEM", "1")
+                    .args([
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.invalid",
+                    ])
                     .args(args)
                     .output()
                     .unwrap();
-                assert!(output.status.success(), "git {args:?}: {output:?}");
+                assert_eq!(output.status.code(), Some(code), "git {args:?}: {output:?}");
+            };
+            git(&["init", "-q", "-b", "main"], 0);
+            git(&["add", "."], 0);
+            if let Some(path) = &self.conflict {
+                let file = dirs.work.join(path);
+                git(&["commit", "-qm", "base"], 0);
+                git(&["checkout", "-qb", "side"], 0);
+                fs::write(&file, "theirs\n").unwrap();
+                git(&["commit", "-qam", "side"], 0);
+                git(&["checkout", "-q", "main"], 0);
+                fs::write(&file, "ours\n").unwrap();
+                git(&["commit", "-qam", "main"], 0);
+                git(&["merge", "--no-edit", "side"], 1);
+                assert!(fs::read_to_string(file)
+                    .unwrap()
+                    .starts_with("<<<<<<< HEAD\n"));
             }
         }
         dirs

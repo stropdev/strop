@@ -17,6 +17,8 @@ pub enum GitError {
     OutsideWorkdir,
     /// A commit was asked for with an empty index.
     NothingStaged,
+    /// The index still contains unmerged paths, with or without markers.
+    Unmerged,
 }
 
 impl From<strop_workspace::operation::FsFailure> for GitError {
@@ -31,6 +33,7 @@ impl std::fmt::Display for GitError {
             Self::Native(message) => write!(f, "{message}"),
             Self::OutsideWorkdir => write!(f, "path is outside the repository workdir"),
             Self::NothingStaged => write!(f, "nothing staged — s stages a file in Space g g"),
+            Self::Unmerged => write!(f, "resolve and stage all conflicts before committing"),
         }
     }
 }

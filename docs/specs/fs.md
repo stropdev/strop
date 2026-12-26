@@ -95,6 +95,8 @@ A store never follows a link at the final name (`O_NOFOLLOW`, `strop-fs/src/loca
 
 **Exactly one receipt.** `Committed` only when the bytes in the file are the plan's bytes: the receipt's digest equals the digest of the frozen text (`io/save.rs:466-471`). The buffer's baseline becomes `after`, and the buffer is clean if it is still at the saved revision. `Unconfirmed` means the rename may or may not have happened: the editor does not write that file again until `verify` has said `Unchanged` or `Committed`.
 
+**Watcher ordering.** A watcher read that finishes before the document's outstanding store receipt cannot publish over that save. Reobserve once after settlement, including failure: a clean `:wq` must not mistake its own rename for a newer edit, and a real external change must still be detected. Tested in `editor/notify/tests.rs` (#1085).
+
 **A store is a `Write` job.** A cancel is honoured before the rename and never after it; shutdown waits for its receipt ([scheduler.md](scheduler.md)).
 
 **Exceptions.** These read file content without the port. The list is closed; the test of #494 holds it.

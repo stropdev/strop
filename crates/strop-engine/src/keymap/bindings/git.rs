@@ -123,6 +123,16 @@ pub(super) const ROWS: &[Binding] = &[
         handler: Handler::Contextual,
     },
     Binding {
+        keys: "S",
+        desc: "status: stage all (Visual s stages selected files)",
+        labels: &[],
+        sections: &["git"],
+        live: true,
+        readonly: true,
+        id: "status-stage-all",
+        handler: Handler::Contextual,
+    },
+    Binding {
         keys: "=",
         desc: "status: show / hide the file's diff",
         labels: &[],

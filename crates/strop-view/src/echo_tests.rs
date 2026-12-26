@@ -146,6 +146,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
     let view = EchoView {
         kind: EchoKind::Warning,
         text: "disk is nearly full".to_owned(),
+        second: None,
         actions: true,
     };
     let paint = |caret| {
@@ -164,4 +165,30 @@ fn the_row_paints_from_a_value_without_an_editor() {
     let stepped = paint(Some((2, 4)));
     assert!(!row(&stepped, 4).contains("disk"), "{:?}", row(&stepped, 4));
     assert!(row(&stepped, 3).contains("disk"), "{:?}", row(&stepped, 3));
+}
+
+#[test]
+fn a_warning_can_own_its_second_line_without_a_feedback_hint() {
+    use strop_paint::{EchoKind, EchoView};
+    let view = EchoView {
+        kind: EchoKind::Warning,
+        text: "c.txt still has a conflict at line 1, so it is not staged".into(),
+        second: Some("s again stages it as it is".into()),
+        actions: false,
+    };
+    let mut terminal = Terminal::new(TestBackend::new(100, 6)).unwrap();
+    terminal
+        .draw(|frame| {
+            super::echo::render(Some(&view), None, &tokens(), frame, frame.area());
+        })
+        .unwrap();
+    let grid = terminal.backend().buffer();
+    assert_eq!(row(grid, 3).trim(), format!("▲ {}", view.text));
+    assert_eq!(row(grid, 4).trim(), "› s again stages it as it is");
+    assert_eq!(grid[(1, 3)].fg, tokens().warning);
+    assert_eq!(grid[(1, 4)].fg, tokens().muted);
+    for y in [3, 4] {
+        assert_eq!(grid[(3, y)].fg, tokens().text);
+    }
+    assert_eq!(super::echo::rows(Some(&view), &tokens(), 34), 3);
 }
