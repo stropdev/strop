@@ -46,6 +46,7 @@ scenarios! {
     resize,
     search,
     selection_over_wide_glyph,
+    system_chords,
     terminal_pane,
     theme,
     threadline,

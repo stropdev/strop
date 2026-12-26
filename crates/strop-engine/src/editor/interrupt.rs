@@ -38,5 +38,8 @@ pub fn is_interrupt(input: &Input) -> bool {
     matches!(input, Input::Key(key)
         if key.kind == KeyKind::Press
             && key.modifiers.control
+            && !key.modifiers.super_key
+            && !key.modifiers.hyper
+            && !key.modifiers.meta
             && matches!(key.code, KeyCode::Char('c' | 'C')))
 }

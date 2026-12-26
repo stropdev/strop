@@ -109,6 +109,30 @@ fn terminal_buffer_cannot_be_made_writable_saved_or_implicitly_relaunched() {
     ));
 }
 
+#[test]
+fn the_starting_terminal_receives_unlowered_system_chords() {
+    let mut editor = Editor::new(Buffer::from_text("origin"));
+    let id = editor.terminal_fixture(&[("safe", Style::default())], Phase::Starting);
+    let session = editor.terminal_document(id).unwrap().session;
+    editor.terminals.entries.get_mut(&session).unwrap().attached = false;
+    assert!(editor.enter_terminal_input());
+    let mut sent = Vec::new();
+    for flag in [8, 16, 32] {
+        let mut event = KeyEvent::press(KeyCode::Char('x'));
+        event.modifiers = Modifiers {
+            super_key: flag == 8,
+            hyper: flag == 16,
+            meta: flag == 32,
+            alt: true,
+            ..Modifiers::default()
+        };
+        event.state.caps_lock = true;
+        editor.handle_frontend_input(Input::Key(event));
+        sent.push(Input::Key(event));
+    }
+    assert_eq!(editor.terminals.entries[&session].queued, sent);
+}
+
 /// 0090 §4: in TERMINAL mode every key is the child's — Ctrl-W, F2 and
 /// Esc included. `Ctrl-\ Ctrl-N` is the only way out.
 #[test]

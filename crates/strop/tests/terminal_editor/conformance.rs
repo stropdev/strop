@@ -60,6 +60,13 @@ fn bytes(input: &Value) -> Vec<u8> {
             let (name, value) = code.iter().next().unwrap();
             assert_eq!(name, "Char", "no terminal bytes for {key}");
             let c = value.as_str().unwrap().chars().next().unwrap();
+            if held("super_key") || held("hyper") || held("meta") {
+                let bits = ["shift", "alt", "control", "super_key", "hyper", "meta"]
+                    .into_iter()
+                    .enumerate()
+                    .fold(0, |bits, (i, name)| bits | (u32::from(held(name)) << i));
+                return format!("\x1b[{};{}u", u32::from(c), bits + 1).into_bytes();
+            }
             let mut out = Vec::new();
             if held("alt") {
                 out.push(0x1b);
@@ -297,6 +304,7 @@ scenarios! {
     resize,
     search,
     selection_over_wide_glyph,
+    system_chords,
     terminal_pane,
     theme,
     threadline,
