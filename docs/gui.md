@@ -35,7 +35,7 @@ Ubuntu. strop has to be installed inside it.
    licences of GPUI and the libraries inside the program), `LICENSE` and a
    short README that points here.
 
-**SmartScreen.** The program is not code-signed, so the first run shows
+**SmartScreen.** The program is not code-signed, so the first run may show
 "Windows protected your PC". The checksum above is how you know the file is
 the one that was published. If you accept it, choose **More info**, then
 **Run anyway**. Windows also marks a downloaded zip: right-click the zip,
