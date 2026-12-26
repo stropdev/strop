@@ -370,6 +370,7 @@ impl Highlighter {
                                 emphasis: style.emphasis,
                             },
                             injected: false,
+                            pattern: u32::try_from(m.pattern_index).unwrap_or(u32::MAX),
                         });
                     }
                 }

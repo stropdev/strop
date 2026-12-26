@@ -24,6 +24,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [fs.md](fs.md) | The file port: one read, one store, the observation, the exceptions | #461 |
 | [session.md](session.md) | `Request`, `HostOutputs`, `Session` and the one loop every driver runs; the view | #461 |
 | [tape.md](tape.md) | What is recorded, the version rule, what replay guarantees | #461 |
+| [syntax.md](syntax.md) | Highlight capture precedence and semantic classes | #1037 |
 | [bridge.md](bridge.md) | Protocol 2: handshake, capabilities, frames, facts, the typed end, the wire log | #461 |
 
 Language servers, Git and layout get a spec when those services are split (#532).

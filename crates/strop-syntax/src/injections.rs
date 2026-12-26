@@ -143,6 +143,8 @@ impl Highlighter {
                                 ..*span
                             },
                             injected: true,
+                            // The child already resolved its own pattern ties.
+                            pattern: 0,
                         });
                     }
                 }

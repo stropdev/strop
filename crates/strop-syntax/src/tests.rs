@@ -381,6 +381,13 @@ fn capture_at<'a>(spans: &'a [Span], source: &str, token: &str) -> &'a Span {
 }
 
 #[test]
+fn rust_function_name_beats_the_generic_identifier_capture() {
+    let source = "fn push() {}\n";
+    let spans = clean_spans(std::path::Path::new("lib.rs"), &Rope::from_str(source));
+    assert_eq!(capture_at(&spans, source, "push").class, Class::Function);
+}
+
+#[test]
 fn cmake_commands_variables_and_conditions_have_semantic_styles() {
     let source = "cmake_minimum_required(VERSION 3.20)\nset(PROJECT_NAME \"strop\")\nif(PROJECT_NAME)\nmessage(STATUS \"ok\")\nendif()\n";
     let spans = clean_spans(
