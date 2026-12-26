@@ -125,8 +125,7 @@ fn the_tonal_ladder_has_visible_steps() {
 }
 
 /// Visual mode must be visible: selection ≥ 1.45:1 on light palettes,
-/// ≥ 1.55:1 on dark ones. Slate is held to 1.49 — the documented floor
-/// for a low-chroma dark palette.
+/// ≥ 1.55:1 on dark ones.
 #[test]
 fn selection_is_visible_and_overlays_keep_their_order() {
     for id in ThemeId::ALL {
@@ -205,6 +204,25 @@ fn registry_names_round_trip_and_the_default_is_copper() {
 }
 
 #[test]
+fn retired_names_migrate_to_the_same_lightness_without_becoming_aliases() {
+    for (name, replacement) in [
+        ("hone", ThemeId::Copper),
+        ("kiln", ThemeId::Copper),
+        ("slate", ThemeId::Copper),
+        ("paper-dark", ThemeId::Copper),
+        ("vellum", ThemeId::CopperLight),
+        ("paper", ThemeId::CopperLight),
+    ] {
+        assert_eq!(ThemeId::replacement(name), Some(replacement));
+        assert_eq!(ThemeId::from_name(name), None);
+    }
+    for id in ThemeId::ALL {
+        assert_eq!(ThemeId::replacement(id.name()), None);
+    }
+    assert_eq!(ThemeId::replacement("unknown"), None);
+}
+
+#[test]
 fn every_palette_has_its_own_label_and_description() {
     let labels: Vec<_> = ThemeId::ALL.iter().map(|id| id.label()).collect();
     assert_eq!(labels, ["Copper", "Copper Light", "Alder", "Carbide",]);
@@ -248,6 +266,18 @@ fn text_clears_the_floor_on_each_painted_plane() {
             }
         }
     }
+}
+
+#[test]
+fn near_black_planes_use_the_linear_srgb_segment_at_the_contrast_boundary() {
+    // #0a is the last channel value on the linear segment. A one-step
+    // change in the ink crosses the 4.5:1 threshold on this plane.
+    let plane = hex(0x0a0a0a);
+    let below = hex(0x787878);
+    let above = hex(0x797979);
+    assert!(contrast(below, plane) < 4.5 && contrast(above, plane) >= 4.5);
+    assert_eq!(COPPER.readable(below, plane), COPPER.fg.text);
+    assert_eq!(COPPER.readable(above, plane), above);
 }
 
 #[test]
