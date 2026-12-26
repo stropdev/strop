@@ -87,7 +87,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 46: Super, Hyper and Meta no longer fire the bare editor key (#1030).
 // Version 47: non-editing commands run from read-only buffers (#1059).
 // Version 48: query precedence and bold function and type definitions (#1037).
-const SEMANTIC_VERSION: u32 = 48;
+// Version 49: Git status records conflict markers and guards staging (#1053).
+const SEMANTIC_VERSION: u32 = 49;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

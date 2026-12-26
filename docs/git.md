@@ -58,7 +58,8 @@ the file or staging a hunk always uses the original name.
 | key | does |
 |---|---|
 | `enter` | open the file — at the line, from a diff row |
-| `s` | stage |
+| `s` | stage (in Visual mode, stage the selected file rows) |
+| `S` | stage all files |
 | `u` | unstage |
 | `-` | toggle: stage what is unstaged, unstage what is staged |
 | `=` | show or hide the file's diff under its row |
@@ -72,8 +73,17 @@ the file or staging a hunk always uses the original name.
   file or directory, or reverts one unstaged hunk in the working file. It
   refuses on a staged or conflicted row — unstage first — so one key never
   throws away two layers of work. A buffer open on a discarded file reloads.
-- **Conflicts** get their own section at the top. Resolve the file, then `s`
-  on its row marks it resolved.
+- **Conflicts** get their own section at the top. Save your resolution, then
+  press `s` on the file row to stage it. If the file still has a complete
+  conflict block, status shows the count and `s` tells you the first line
+  instead of staging. To stage the markers deliberately, press `s` again
+  immediately on that same file row. Any other key cancels the override.
+- When you stage a section, a Visual selection (`V`, motions, `s`) or all
+  files (`S`), status skips marked files and names the first one. Neither
+  a batch nor `-` can override the warning. Only files Git lists as unmerged
+  are checked; binary files and deletions have no markers to check. `cc`
+  and `Space g c` refuse until you stage every resolution and **Conflicts**
+  is empty.
 - The list keeps itself up to date: it refreshes after every stage,
   unstage, discard and commit, when files change on disk, when the terminal
   window regains focus, and when you press `Space g g` again. The cursor stays on

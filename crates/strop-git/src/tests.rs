@@ -112,7 +112,38 @@ fn entry(section: Section, change: Change, rel: &str) -> StatusEntry {
         section,
         change,
         rel: PathBuf::from(rel),
+        marker_line: None,
+        conflict_count: 0,
     }
+}
+
+#[test]
+fn status_row_identity_ignores_only_marker_observations() {
+    let old = entry(Section::Conflicts, Change::Conflicted, "a");
+    let mut current = old.clone();
+    current.marker_line = Some(5);
+    current.conflict_count = 2;
+    assert!(old.same_row(&current));
+    assert!(!old.same_row(&entry(Section::Conflicts, Change::Conflicted, "b")));
+    let working = entry(Section::Unstaged, Change::Modified, "a");
+    assert!(!working.same_row(&entry(Section::Staged, Change::Modified, "a")));
+    assert!(!working.same_row(&entry(Section::Unstaged, Change::Deleted, "a")));
+}
+
+#[test]
+fn a_conflict_blocks_commit_even_with_staged_work_and_no_markers() {
+    let mut tree = WorkingTree::default();
+    assert_eq!(tree.require_resolved(), Ok(()));
+    tree.entries
+        .push(entry(Section::Staged, Change::Modified, "b"));
+    assert_eq!(tree.require_resolved(), Ok(()));
+    tree.entries
+        .push(entry(Section::Conflicts, Change::Conflicted, "a"));
+    assert_eq!(tree.require_resolved(), Err(GitError::Unmerged));
+    assert_eq!(
+        GitError::Unmerged.to_string(),
+        "resolve and stage all conflicts before committing"
+    );
 }
 
 #[test]

@@ -294,6 +294,9 @@ impl MenuItem {
 pub struct EchoView {
     pub kind: EchoKind,
     pub text: String,
+    /// A notice's own instruction. Starts a row instead of borrowing
+    /// retained feedback's actions or explanation hint.
+    pub second: Option<String>,
     /// For retained feedback: whether it has actions (`space a`) rather
     /// than an explanation (`:explain`).
     pub actions: bool,

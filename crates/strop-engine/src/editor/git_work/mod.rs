@@ -21,7 +21,7 @@ use strop_git::RepoTarget;
 pub use rows::{StatusRow, StatusView};
 
 use self::anchor::Anchor;
-use self::keys::{Action, Step};
+use self::keys::{Action, Rows, Step};
 use super::document::Surface;
 use super::git_memory::{
     git_failure, repo_or_unavailable, BranchKey, DraftKey, GitJob, GitMutation, MutationKey,
@@ -97,8 +97,8 @@ pub(crate) struct GitWork {
 }
 
 impl GitWork {
-    /// Finite work still running (the headless settle and the quit
-    /// path wait on it).
+    /// Finite work still running for the status fixture's barrier.
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn pending(&self) -> bool {
         self.mutation.is_some()
             || !self.mutations.is_empty()
@@ -288,12 +288,13 @@ impl Editor {
                     Err(error) => return failed(git_failure("status", error)),
                 };
                 let mut deltas = Vec::new();
-                for entry in expanded {
-                    if !tree.entries.contains(&entry) {
+                for open in expanded {
+                    let Some(entry) = tree.entries.iter().find(|entry| entry.same_row(&open))
+                    else {
                         continue;
-                    }
-                    match repo.file_delta(&entry) {
-                        Ok(delta) => deltas.push((entry, delta)),
+                    };
+                    match repo.file_delta(entry) {
+                        Ok(delta) => deltas.push((entry.clone(), delta)),
                         Err(error) => return failed(git_failure("diff", error)),
                     }
                 }
@@ -457,6 +458,47 @@ impl Editor {
         self.commit_document_closing(document);
     }
 
+    /// A key consumed before normal status dispatch (Esc, a macro stop,
+    /// an overlay) also breaks the two consecutive presses of `s`.
+    pub(super) fn check_stage_override(&mut self, key: Key) {
+        let Some(Pending {
+            document,
+            step: Step::StageMarked { .. },
+        }) = &self.git_work.pending
+        else {
+            return;
+        };
+        if key != Key::Char('s')
+            || self.current() != *document
+            || self.mode != super::Mode::Normal
+            || !self.walker.is_ground()
+            || self.input_owner() != super::InputOwner::Document
+        {
+            self.git_work.clear_pending_keys();
+        }
+    }
+
+    /// The second line belongs to this refusal, never to a later message
+    /// or to a row a refresh moved out from under the cursor.
+    pub(super) fn stage_override_hint(&self) -> Option<&'static str> {
+        let Pending {
+            document,
+            step: Step::StageMarked { rel, prompt },
+        } = self.git_work.pending.as_ref()?
+        else {
+            return None;
+        };
+        if self.message() != prompt || self.current() != *document {
+            return None;
+        }
+        let view = self.status_view()?;
+        let StatusRow::File(index) = view.row(self.buf().line_of(self.head()))? else {
+            return None;
+        };
+        let entry = view.entry(index)?;
+        (entry.rel == *rel && entry.marker_line.is_some()).then_some("s again stages it as it is")
+    }
+
     /// One key in a status buffer. `false` hands it on to the shared
     /// readonly path. The decision is `keys::decide`'s; this carries
     /// it out.
@@ -468,10 +510,15 @@ impl Editor {
             .take()
             .filter(|pending| pending.document == document)
             .map(|pending| pending.step);
-        let line = self.buf().line_of(self.head());
+        let rows = if self.mode == super::Mode::Normal {
+            Rows::Cursor(self.buf().line_of(self.head()))
+        } else {
+            let (first, last) = super::visual::verbs::selected_lines(self);
+            Rows::Selection(first..=last)
+        };
         let Some(action) = self
             .status_view()
-            .map(|view| keys::decide(view, line, key, pending))
+            .map(|view| keys::decide(view, rows, key, pending))
         else {
             return false;
         };
@@ -484,7 +531,12 @@ impl Editor {
                 self.message = prompt;
                 self.git_work.pending = wait(step);
             }
-            Action::Await(step) => self.git_work.pending = wait(step),
+            Action::Await(step) => {
+                if let Step::StageMarked { prompt, .. } = &step {
+                    self.message.clone_from(prompt);
+                }
+                self.git_work.pending = wait(step);
+            }
             Action::Commit { amend } => self.begin_commit(amend),
             Action::ToggleDiff(entry) => {
                 let Some(view) = self.status_view_mut(document) else {
@@ -530,6 +582,13 @@ impl Editor {
             repo,
             git_view: self.git_view,
         };
+        if let MutationOp::StageFiles {
+            skipped: Some(message),
+            ..
+        } = &op
+        {
+            self.message.clone_from(message);
+        }
         self.git_work.mutations.push_back(GitMutation { key, op });
         self.pump_git_mutations();
     }

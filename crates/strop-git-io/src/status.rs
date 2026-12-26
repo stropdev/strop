@@ -74,6 +74,37 @@ impl Repo {
         self.inner.path()
     }
 
+    /// Only unmerged paths with both sides can have Git's text markers.
+    /// A modify/delete may still have a working file (the surviving side).
+    fn markers(&self, rel: &Path) -> Result<(Option<usize>, usize), GitError> {
+        let index = self.inner.index().map_err(|error| native("index", error))?;
+        if index.get_path(rel, 2).is_none() || index.get_path(rel, 3).is_none() {
+            return Ok((None, 0));
+        }
+        let path = self.workdir.join(rel);
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if !meta.is_file() => return Ok((None, 0)),
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, 0)),
+            Err(error) => return Err(io("stat", &path, error)),
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, 0)),
+            Err(error) => return Err(io("read", &path, error)),
+        };
+        if is_binary(&bytes) {
+            return Ok((None, 0));
+        }
+        // The markers are ASCII. A non-UTF-8 label or side must not hide
+        // them; replacement changes neither line numbers nor path bytes.
+        let blocks = strop_git::conflict::scan(&String::from_utf8_lossy(&bytes));
+        Ok((
+            blocks.first().map(|block| block.start.saturating_add(1)),
+            blocks.len(),
+        ))
+    }
+
     /// Snapshot the working tree. Read-only: the index file is never
     /// refreshed here, so a status can not wake the file watcher.
     pub fn status(&self) -> Result<WorkingTree, GitError> {
@@ -90,17 +121,26 @@ impl Repo {
         for status in statuses.iter() {
             let rel = PathBuf::from(std::ffi::OsStr::from_bytes(status.path_bytes()));
             let flags = status.status();
+            if flags.is_conflicted() {
+                let (marker_line, conflict_count) = self.markers(&rel)?;
+                entries.push(StatusEntry {
+                    section: Section::Conflicts,
+                    change: Change::Conflicted,
+                    rel,
+                    marker_line,
+                    conflict_count,
+                });
+                continue;
+            }
             let mut push = |section, change| {
                 entries.push(StatusEntry {
                     section,
                     change,
                     rel: rel.clone(),
+                    marker_line: None,
+                    conflict_count: 0,
                 })
             };
-            if flags.is_conflicted() {
-                push(Section::Conflicts, Change::Conflicted);
-                continue;
-            }
             if flags.is_index_new() {
                 push(Section::Staged, Change::Added);
             } else if flags.is_index_modified() || flags.is_index_renamed() {
@@ -420,12 +460,16 @@ impl Repo {
     /// Write `<gitdir>/COMMIT_EDITMSG` for `tree` (a status the caller
     /// just took): an empty first line (HEAD's message when amending),
     /// then `#` lines naming the branch and what the commit will hold.
-    /// Refuses when nothing is staged and this is not an amend.
+    /// A normal commit needs no unmerged paths and something staged.
     pub fn write_commit_template(
         &self,
         tree: &WorkingTree,
         amend: bool,
     ) -> Result<PathBuf, GitError> {
+        if !amend {
+            // The displayed status may still be loading or out of date.
+            tree.require_resolved()?;
+        }
         let staged: Vec<&StatusEntry> = tree.section(Section::Staged).collect();
         if staged.is_empty() && !amend {
             return Err(GitError::NothingStaged);

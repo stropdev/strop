@@ -114,13 +114,91 @@ fn conflicts_are_their_own_section_and_staging_resolves() {
     git(root, &["merge", "side"]);
     let tree = repo.status().unwrap();
     assert_eq!(rows(&tree), vec![(Section::Conflicts, 'U', "b.rs".into())]);
+    assert_eq!(tree.entries[0].marker_line, Some(2));
+    assert_eq!(tree.entries[0].conflict_count, 1);
+    assert_eq!(
+        repo.write_commit_template(&tree, false),
+        Err(GitError::Unmerged)
+    );
     assert!(repo.discard_path(&tree.entries[0]).is_err());
     std::fs::write(root.join("b.rs"), "one\nboth\n").unwrap();
+    assert_eq!(repo.status().unwrap().entries[0].marker_line, None);
     repo.stage_path(Path::new("b.rs")).unwrap();
     assert_eq!(
         rows(&repo.status().unwrap()),
         vec![(Section::Staged, 'M', "b.rs".into())]
     );
+}
+
+#[test]
+fn only_two_sided_unmerged_regular_text_is_scanned() {
+    let (dir, repo) = fixture();
+    let root = dir.path();
+    let block = "<<<<<<< ours\nleft\n||||||| base\nancestor\n=======\nright\n>>>>>>> theirs\n";
+    git(root, &["checkout", "-qb", "side"]);
+    git(root, &["rm", "a.rs"]);
+    std::fs::write(root.join("b.rs"), "side\n").unwrap();
+    git(root, &["commit", "-qam", "side"]);
+    git(root, &["checkout", "-q", "main"]);
+    // The survivor of a modify/delete may itself contain a marker example.
+    std::fs::write(root.join("a.rs"), block).unwrap();
+    std::fs::write(root.join("b.rs"), "main\n").unwrap();
+    git(root, &["commit", "-qam", "main"]);
+    git(root, &["merge", "side"]);
+    std::fs::write(root.join("example.md"), block).unwrap();
+    let path = root.join("b.rs");
+    std::fs::write(&path, format!("\0\n{block}")).unwrap();
+    let tree = repo.status().unwrap();
+    assert_eq!(tree.section(Section::Conflicts).count(), 2);
+    assert_eq!(tree.section(Section::Untracked).count(), 1);
+    assert!(tree.entries.iter().all(|entry| entry.marker_line.is_none()));
+    std::fs::write(&path, format!("title\n=======\n{block}{block}")).unwrap();
+    let tree = repo.status().unwrap();
+    let b = tree
+        .entries
+        .iter()
+        .find(|e| e.rel == Path::new("b.rs"))
+        .unwrap();
+    assert_eq!(b.marker_line, Some(3));
+    assert_eq!(b.conflict_count, 2);
+    std::fs::remove_file(&path).unwrap();
+    assert!(repo
+        .status()
+        .unwrap()
+        .entries
+        .iter()
+        .all(|entry| entry.marker_line.is_none()));
+    std::os::unix::fs::symlink("example.md", &path).unwrap();
+    assert!(repo
+        .status()
+        .unwrap()
+        .entries
+        .iter()
+        .all(|entry| entry.marker_line.is_none()));
+}
+
+#[test]
+fn a_non_utf8_path_or_side_cannot_hide_markers() {
+    let (dir, repo) = fixture();
+    let root = dir.path();
+    let rel = Path::new(std::ffi::OsStr::from_bytes(b"odd-\xff"));
+    let file = root.join(rel);
+    std::fs::write(&file, "base\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "base"]);
+    git(root, &["checkout", "-qb", "side"]);
+    std::fs::write(&file, b"\xff\n").unwrap();
+    git(root, &["commit", "-qam", "side"]);
+    git(root, &["checkout", "-q", "main"]);
+    std::fs::write(&file, b"\xfe\n").unwrap();
+    git(root, &["commit", "-qam", "main"]);
+    git(root, &["merge", "side"]);
+    let tree = repo.status().unwrap();
+    let entry = tree.section(Section::Conflicts).next().unwrap();
+    assert_eq!(entry.rel, rel);
+    assert_eq!(entry.marker_line, Some(1));
+    repo.stage_path(&entry.rel).unwrap();
+    assert_eq!(repo.index_bytes(rel).unwrap(), std::fs::read(file).unwrap());
 }
 
 fn with_origin(root: &Path) -> tempfile::TempDir {

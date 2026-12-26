@@ -26,7 +26,7 @@ impl Anchor {
             .and_then(|entry| {
                 view.tree
                     .section(entry.section)
-                    .position(|member| member == entry)
+                    .position(|member| member.same_row(entry))
             })
             .unwrap_or(0);
         let hunk = row.and_then(StatusRow::hunk).and_then(|(entry, hunk)| {
@@ -66,7 +66,12 @@ impl Anchor {
                 self.line.min(view.rows.len() - 1)
             };
         };
-        if let Some(index) = view.tree.entries.iter().position(|member| member == entry) {
+        if let Some(index) = view
+            .tree
+            .entries
+            .iter()
+            .position(|member| member.same_row(entry))
+        {
             if let Some((hunk, header, within)) = &self.hunk {
                 // the same hunk keeps the cursor's place inside it; a
                 // different hunk in that slot (the old one was staged)
