@@ -211,7 +211,8 @@ pub fn draw(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CellColor, color, indexed, underline_ink};
+    use gpui::{Hsla, rgb};
 
     #[test]
     fn color_codes_select_the_same_ansi_cube_and_grayscale_entries() {
