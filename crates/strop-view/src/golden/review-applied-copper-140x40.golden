@@ -1,0 +1,81 @@
+   1  replace: changed and wrote 2 file(s)                                                                                                  
+   2  u reverts the buffers and the files · q closes                                                                                        
+   3  5 matches included, 0 excluded                                                                                                        
+   4                                                                                                                                        
+   5  --- a/docs/remote.md                                                                                                                  
+   6  +++ b/docs/remote.md                                                                                                                  
+   7  @@ -1,5 +1,5 @@                                                                                                                       
+   8   # Remote                                                                                                                             
+   9                                                                                                                                        
+  10  -The modeline identifies the endpoint.                                                                                                
+  11  +The status row identifies the endpoint.                                                                                              
+  12                                                                                                                                        
+  13  -The modeline names the fixed root.                                                                                                   
+  14  +The status row names the fixed root.                                                                                                 
+  15                                                                                                                                        
+  16  --- a/src/render/statusline.rs                                                                                                        
+  17  +++ b/src/render/statusline.rs                                                                                                        
+  18  @@ -1,17 +1,17 @@                                                                                                                     
+  19  -//! The modeline: one quiet row at the bottom edge.                                                                                  
+  20  +//! The status row: one quiet row at the bottom edge.                                                                                
+  21   //!                                                                                                                                  
+  22   //! Every width is a display cell, never a character.                                                                                
+  23                                                                                                                                        
+  24   use std::path::Path;                                                                                                                 
+  25                                                                                                                                        
+  26   /// Gather the row.                                                                                                                  
+  27  -pub struct Modeline {                                                                                                                
+  28  +pub struct status row {                                                                                                              
+  29       chip: String,                                                                                                                    
+  30       dirty: bool,                                                                                                                     
+  31       line: usize,                                                                                                                     
+  32   }                                                                                                                                    
+  33                                                                                                                                        
+  34  -impl Modeline {                                                                                                                      
+  35  +impl status row {                                                                                                                    
+  36       fn gather(path: &Path, line: usize) -> Self {                                                                                    
+  37           let chip = format!(" {} ", "NORMAL");                                                                                        
+  38           // the filename must survive truncation                                                                                      
+ › replace: wrote 2 file(s)                                                                                                                 
+  NORMAL    review: replace [RO]                                                                                                  2%   1:1  
+
+  0: 1:#9c968d/#262422+b 41:#e08a52/#262422 97:#262422/#262422 1:reset/reset
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 46:#efebe3/#201e1c 87:reset/#201e1c 1:reset/reset
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 30:#efebe3/#201e1c 103:reset/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 133:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 20:#e08a52/#201e1c 113:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 20:#e08a52/#201e1c 113:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 15:#9c968d/#2a2826 118:#2a2826/#2a2826 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 9:#efebe3/#201e1c 124:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 132:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 38:#eb958d/#402b28 95:#402b28/#402b28 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 40:#8ccba6/#25372e 93:#25372e/#25372e 1:reset/reset
+ 11: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 132:reset/#201e1c 1:reset/reset
+ 12: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 35:#eb958d/#402b28 98:#402b28/#402b28 1:reset/reset
+ 13: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 37:#8ccba6/#25372e 96:#25372e/#25372e 1:reset/reset
+ 14: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 133:reset/#201e1c 1:reset/reset
+ 15: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 30:#e08a52/#201e1c 103:reset/#201e1c 1:reset/reset
+ 16: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 30:#e08a52/#201e1c 103:reset/#201e1c 1:reset/reset
+ 17: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 17:#9c968d/#2a2826 116:#2a2826/#2a2826 1:reset/reset
+ 18: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 52:#eb958d/#402b28 81:#402b28/#402b28 1:reset/reset
+ 19: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 54:#8ccba6/#25372e 79:#25372e/#25372e 1:reset/reset
+ 20: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 129:reset/#201e1c 1:reset/reset
+ 21: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 54:#efebe3/#201e1c 79:reset/#201e1c 1:reset/reset
+ 22: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 132:reset/#201e1c 1:reset/reset
+ 23: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 21:#efebe3/#201e1c 112:reset/#201e1c 1:reset/reset
+ 24: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 132:reset/#201e1c 1:reset/reset
+ 25: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 20:#efebe3/#201e1c 113:reset/#201e1c 1:reset/reset
+ 26: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 22:#eb958d/#402b28 111:#402b28/#402b28 1:reset/reset
+ 27: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 24:#8ccba6/#25372e 109:#25372e/#25372e 1:reset/reset
+ 28: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 18:#efebe3/#201e1c 115:reset/#201e1c 1:reset/reset
+ 29: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 17:#efebe3/#201e1c 116:reset/#201e1c 1:reset/reset
+ 30: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 17:#efebe3/#201e1c 116:reset/#201e1c 1:reset/reset
+ 31: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 2:#efebe3/#201e1c 131:reset/#201e1c 1:reset/reset
+ 32: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 132:reset/#201e1c 1:reset/reset
+ 33: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 16:#eb958d/#402b28 117:#402b28/#402b28 1:reset/reset
+ 34: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 18:#8ccba6/#25372e 115:#25372e/#25372e 1:reset/reset
+ 35: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 50:#efebe3/#201e1c 83:reset/#201e1c 1:reset/reset
+ 36: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 46:#efebe3/#201e1c 87:reset/#201e1c 1:reset/reset
+ 37: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 48:#efebe3/#201e1c 85:reset/#201e1c 1:reset/reset
+ 38: 3:#efebe3/#2a2826+b 24:#efebe3/#2a2826 113:reset/#2a2826
+ 39: 10:#1f130b/#e08a52+b 2:reset/#2a2826 15:#efebe3/#2a2826 5:#e0b04e/#2a2826 96:reset/#2a2826 4:#9c968d/#2a2826 2:reset/#2a2826 6:#c3bdb3/#2a2826

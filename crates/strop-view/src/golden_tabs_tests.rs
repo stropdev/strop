@@ -1,5 +1,5 @@
-//! Golden frames for the tab line (plans/0113 §5.2, §8.4), in `hone` and
-//! `vellum`: `tabs-split` (a) and `tabs-two` (b) at the usual sizes,
+//! Golden frames for the tab line (plans/0113 §5.2, §8.4), in `copper` and
+//! `copper-light`: `tabs-split` (a) and `tabs-two` (b) at the usual sizes,
 //! `tabs-narrow` (c) at four widths, `tabs-many` (d) with twenty tab pages.
 //! With one tab page nothing changes: every other golden is that check.
 

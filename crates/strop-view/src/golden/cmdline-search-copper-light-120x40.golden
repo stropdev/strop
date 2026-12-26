@@ -1,0 +1,81 @@
+   1  //! The modeline: one quiet row at the bottom edge.                                                               
+   2                                                                                                                    
+   3  /// Gather the row.                                                                                               
+   4  pub struct Modeline {                                                                                             
+   5  │   chip: String,                                                                                                 
+   6  │   dirty: bool,                                                                                                  
+   7  │   line: usize,                                                                                                  
+   8  }                                                                                                                 
+   9                                                                                                                    
+  10  impl Modeline {                                                                                                   
+  11  │   fn gather(path: &Path, line: usize) -> Self {                                                                 
+  12  │   │   let chip = format!(" {} ", "NORMAL");                                                                     
+  13  │   │   Self { chip, dirty: path.exists(), line }                                                                 
+  14  │   }                                                                                                             
+  15                                                                                                                    
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+~                                                                                                                       
+  SEARCH    /chip▏                                                                                            3 matches 
+
+  0: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 51:#636b64/#f7f4ed+i 62:reset/#f7f4ed 1:reset/reset
+  1: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 113:reset/#f7f4ed 1:reset/reset
+  2: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 19:#636b64/#f7f4ed+i 94:reset/#f7f4ed 1:reset/reset
+  3: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 3:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 6:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 92:reset/#f7f4ed 1:reset/reset
+  4: 1:#636b64/#f1ede4+b 5:#9a4a1e/#f1ede4 1:#d9d5ca/#f1ede4 3:#1d2320/#f1ede4 4:#9a4a1e/#f1ede4+b+u 1:#565e57/#f1ede4 1:#1d2320/#f1ede4 6:#2f6f83/#f1ede4 1:#565e57/#f1ede4 96:#f1ede4/#f1ede4 1:reset/reset
+  5: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 97:reset/#f7f4ed 1:reset/reset
+  6: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 5:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 97:reset/#f7f4ed 1:reset/reset
+  7: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#565e57/#f7f4ed 112:reset/#f7f4ed 1:reset/reset
+  8: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 113:reset/#f7f4ed 1:reset/reset
+  9: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 4:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 98:reset/#f7f4ed 1:reset/reset
+ 10: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#57448a/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 4:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 1:#464d47/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 5:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 5:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 2:#464d47/#f7f4ed 1:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 64:reset/#f7f4ed 1:reset/reset
+ 11: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 3:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 4:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#464d47/#f7f4ed 1:#1d2320/#f7f4ed 6:#9a4a1e/#f7f4ed 1:#464d47/#f7f4ed 1:#565e57/#f7f4ed 6:#2f6548/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6548/#f7f4ed 2:#565e57/#f7f4ed 68:reset/#f7f4ed 1:reset/reset
+ 12: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 4:#9a4a1e/#f7f4ed+b 1:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 5:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 3:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 64:reset/#f7f4ed 1:reset/reset
+ 13: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 108:reset/#f7f4ed 1:reset/reset
+ 14: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 113:reset/#f7f4ed 1:reset/reset
+ 15: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 16: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 17: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 18: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 19: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 20: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 21: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 22: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 23: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 24: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 25: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 26: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 27: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 28: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 29: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 30: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 31: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 32: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 33: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 34: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 35: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 36: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 37: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 38: 1:#a39f96/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 39: 10:#ffffff/#2f6548+b 2:reset/#efebe1 1:#9a4a1e/#efebe1 4:#1d2320/#efebe1 1:#9a4a1e/#efebe1 92:reset/#efebe1 9:#636b64/#efebe1 1:reset/#efebe1

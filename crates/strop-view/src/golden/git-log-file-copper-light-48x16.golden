@@ -1,0 +1,33 @@
+▌ *   0d21f9e  (HEAD -> main) notes: rev…    2d 
+  *   fd21dde  notes: revision 4             2d 
+  *   19b4e9a  rename the doc, change th…    3d 
+  *   0d964a0  Merge branch 'feature/sur…    3d 
+  |\                                            
+  | * e8c1034  (feature/surfaces) layout…    4d 
+  | * ff9ea27  surfaces: parse tokens in…    4d 
+  * | c756836  notes: main moved on          3d 
+  |/                                            
+  *   8cc6dd6  base: the first commit of…    5d 
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  NORMAL    git log · src/lib.rs [RO]      1:1  
+
+  0: 1:#9a4a1e/#f1ede4 1:reset/#f1ede4 1:#2f6548/#f1ede4+b 3:#1d2320/#f1ede4 7:#464d47/#f1ede4 2:#1d2320/#f1ede4 9:#464d47/#f1ede4+b 4:#9a4a1e/#f1ede4+b 2:#464d47/#f1ede4+b 13:#1d2320/#f1ede4 4:#636b64/#f1ede4 1:reset/reset
+  1: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  2: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  3: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  4: 2:reset/#f7f4ed 2:#2f6548/#f7f4ed 43:reset/#f7f4ed 1:reset/reset
+  5: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 2:#1d2320/#f7f4ed 19:#464d47/#f7f4ed+b 9:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  6: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed+b 1:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  7: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed+b 1:#1d2320/#f7f4ed 1:#9a4a1e/#f7f4ed 1:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+  8: 2:reset/#f7f4ed 2:#2f6548/#f7f4ed 43:reset/#f7f4ed 1:reset/reset
+  9: 2:reset/#f7f4ed 1:#2f6548/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#464d47/#f7f4ed 30:#1d2320/#f7f4ed 4:#636b64/#f7f4ed 1:reset/reset
+ 10: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 11: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 15: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 20:#1d2320/#efebe1 5:#855c0e/#efebe1 5:reset/#efebe1 6:#464d47/#efebe1

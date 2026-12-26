@@ -1,0 +1,101 @@
+      search token — 20 hits in 3 files                                                                                                                                                                 
+                                                                                                                                                                                                        
+━━━━━ crates/strop-engine/src/editor/collections/tests/a_very_long_module_name_for_projection_updates.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16 hits 
+   1      let token_1 = parse_token(input, 1);                                                                                                                                                          
+   2      let value_2 = compute(2);                                                                                                                                                                     
+   3      let token_3 = parse_token(input, 3);                                                                                                                                                          
+   4      let value_4 = compute(4);                                                                                                                                                                     
+   5      let value_5 = compute(5);                                                                                                                                                                     
+   ⋮  12 lines not shown                                                                                                                                                                                
+  18      let value_18 = compute(18);                                                                                                                                                                   
+  19      let value_19 = compute(19);                                                                                                                                                                   
+  20      let token_20 = parse_token(input, 20);                                                                                                                                                        
+  21      let token_21 = parse_token(input, 21);                                                                                                                                                        
+  22      let token_22 = parse_token(input, 22);                                                                                                                                                        
+  23      let value_23 = compute(23);                                                                                                                                                                   
+  24      let value_24 = compute(24);                                                                                                                                                                   
+   ⋮  13 lines not shown                                                                                                                                                                                
+  38      let value_38 = compute(38);                                                                                                                                                                   
+  39      let value_39 = compute(39);                                                                                                                                                                   
+  40      let token_40 = parse_token(input, 40);                                                                                                                                                        
+  41      let value_41 = compute(41);                                                                                                                                                                   
+  42      let value_42 = compute(42);                                                                                                                                                                   
+   ⋮  13 lines not shown                                                                                                                                                                                
+  56      let value_56 = compute(56);                                                                                                                                                                   
+  57      let value_57 = compute(57);                                                                                                                                                                   
+  58      let token_58 = parse_token(input, 58);                                                                                                                                                        
+  59      let value_59 = compute(59);                                                                                                                                                                   
+  60      let token_60 = parse_token(input, 60);                                                                                                                                                        
+                                                                                                                                                                                                        
+━━━━━ src/b.rs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   4      let value_4 = compute(4);                                                                                                                                                                     
+   5      let value_5 = compute(5);                                                                                                                                                                     
+   6      let token_6 = parse_token(input, 6);                                                                                                                                                          
+   7      let value_7 = compute(7);                                                                                                                                                                     
+   8      let value_8 = compute(8);                                                                                                                                                                     
+                                                                                                                                                                                                        
+━━━━━ src/long.rs [RO] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hits 
+   2      let value_2 = compute(2);                                                                                                                                                                     
+   3      let value_3 = compute(3);                                                                                                                                                                     
+   4      let token_4 = parse_token(input, 4);                                                                                                                                                          
+   5      let value_5 = compute(5);                                                                                                                                                                     
+   6      let value_6 = compute(6);                                                                                                                                                                     
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+~                                                                                                                                                                                                       
+  NORMAL    collection: search token                                                                                                                                                         71%  30:1  
+
+  0: 6:reset/#201e1c 12:#efebe3/#201e1c+b 21:#c3bdb3/#201e1c 160:reset/#201e1c 1:reset/reset
+  1: 199:reset/#201e1c 1:reset/reset
+  2: 5:#9c968d/#201e1c 1:reset/#201e1c 49:#c3bdb3/#201e1c 49:#c3bdb3/#201e1c+b 88:#9c968d/#201e1c 7:#c3bdb3/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 3:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 153:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 3:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 153:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+  8: 3:reset/#2a2826 1:#625d57/#2a2826 2:reset/#2a2826 18:#9c968d/#2a2826 175:#2a2826/#2a2826 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 11: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 12: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 13: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 14: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 15: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 16: 3:reset/#2a2826 1:#625d57/#2a2826 2:reset/#2a2826 18:#9c968d/#2a2826 175:#2a2826/#2a2826 1:reset/reset
+ 17: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 18: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 19: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 20: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 21: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 22: 3:reset/#2a2826 1:#625d57/#2a2826 2:reset/#2a2826 18:#9c968d/#2a2826 175:#2a2826/#2a2826 1:reset/reset
+ 23: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 24: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 25: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 26: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 162:reset/#201e1c 1:reset/reset
+ 27: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 4:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 151:reset/#201e1c 1:reset/reset
+ 28: 199:reset/#201e1c 1:reset/reset
+ 29: 5:#9c968d/#262422 1:reset/#262422 4:#c3bdb3/#262422 4:#efebe3/#262422+b 179:#9c968d/#262422 6:#c3bdb3/#262422 1:reset/reset
+ 30: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 31: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 32: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 3:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 153:reset/#201e1c 1:reset/reset
+ 33: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 34: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 35: 199:reset/#201e1c 1:reset/reset
+ 36: 5:#9c968d/#201e1c 1:reset/#201e1c 4:#c3bdb3/#201e1c 7:#c3bdb3/#201e1c+b 176:#9c968d/#201e1c 6:#c3bdb3/#201e1c 1:reset/reset
+ 37: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 38: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 39: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 5:#e08a52/#201e1c+b 3:#efebe3/#201e1c 1:#cfc9bd/#201e1c 7:#efebe3/#201e1c 5:#e08a52/#201e1c+b 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 153:reset/#201e1c 1:reset/reset
+ 40: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 41: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 164:reset/#201e1c 1:reset/reset
+ 42: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 43: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 44: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 45: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 46: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 47: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 48: 1:#625d57/#201e1c 198:reset/#201e1c 1:reset/reset
+ 49: 10:#1f130b/#e08a52+b 2:reset/#2a2826 24:#efebe3/#2a2826 152:reset/#2a2826 4:#9c968d/#2a2826 2:reset/#2a2826 6:#c3bdb3/#2a2826

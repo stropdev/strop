@@ -1,4 +1,4 @@
-//! The command line's row and menu: golden frames in `hone` and `vellum`
+//! The command line's row and menu: golden frames in `copper` and `copper-light`
 //! at 80×24, 120×40 and 48×12, and the layout rules as assertions.
 
 use ratatui::backend::TestBackend;
@@ -10,7 +10,7 @@ use crate::editor::Editor;
 use crate::golden::assert_golden;
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (48, 12)];
-const THEMES: [ThemeId; 2] = [ThemeId::Hone, ThemeId::Vellum];
+const THEMES: [ThemeId; 2] = [ThemeId::Copper, ThemeId::CopperLight];
 
 const SOURCE: &str = "\
 //! The modeline: one quiet row at the bottom edge.
@@ -178,7 +178,7 @@ fn error() {
 #[test]
 fn the_line_is_the_bottom_row_and_owns_the_caret() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     editor.feed_text(":wri");
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
@@ -214,7 +214,7 @@ fn the_line_is_the_bottom_row_and_owns_the_caret() {
 #[test]
 fn a_backwards_range_names_its_lines() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     editor.feed_text("gg:3,");
     let grid = frame(&mut editor, (80, 24));
     assert!(row_text(&grid, 23).trim_end().ends_with("1–3 · 3 lines"));
@@ -223,7 +223,7 @@ fn a_backwards_range_names_its_lines() {
 #[test]
 fn the_right_side_gives_way_before_the_line_is_cut() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     editor.feed_text(":w averyveryverylongfilename");
     let grid = frame(&mut editor, (48, 12));
     let row = row_text(&grid, 11);
@@ -234,13 +234,13 @@ fn the_right_side_gives_way_before_the_line_is_cut() {
 #[test]
 fn an_invalid_substitute_says_so_in_error_ink() {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     editor.feed_text(":%s/mode\\(line/x/");
     let grid = frame(&mut editor, (120, 40));
     let row = row_text(&grid, 39);
     let at = row.find("invalid").expect("the error shows");
     let x = row[..at].chars().count() as u16;
-    let t = crate::style::Tokens::new(ThemeId::Hone);
+    let t = crate::style::Tokens::new(ThemeId::Copper);
     assert_eq!(grid[(x, 39)].fg, t.error);
 }
 

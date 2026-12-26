@@ -1,0 +1,49 @@
+╭ files ──────────────────────────────────────────────────────────────────── 9 ╮
+│ ❯ ▏                                                                          │
+│ language:rust path:src/ glob:"**/*.rs" case:sensitive · ctrl-space lists all │
+│   statusline.rs       src/render/         │ src/main.rs                      │
+│   Makefile                                │preview: No such file or director │
+│ ▌ main.rs             src/                │                                  │
+│   mod.rs              src/render/         │                                  │
+│   render.rs           …or/changes/review/ │                                  │
+│   remote.md           docs/               │                                  │
+│   0081-product-coherence-and-workspace-e… │                                  │
+│   collection-blocks-vellum-200x50.golden  │                                  │
+│   a-file-name-that-is-longer-than-the-wh… │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+│                                           │                                  │
+╰  enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close ─────────────────╯
+  FILES     src/render/statusline.rs                                  5%   1:1  
+
+  0: 1:#636b64/#efebe1 7:#1d2320/#efebe1+b 72:#636b64/#efebe1
+  1: 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#efebe1 74:reset/#efebe1 1:#636b64/#efebe1
+  2: 1:#636b64/#efebe1 1:reset/#efebe1 76:#636b64/#efebe1 1:reset/#efebe1 1:#636b64/#efebe1
+  3: 1:#636b64/#efebe1 3:reset/#efebe1 13:#1d2320/#efebe1 7:reset/#efebe1 11:#464d47/#efebe1 9:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 4:#464d47/#efebe1 7:#1d2320/#efebe1+b 1:#464d47/#efebe1 21:reset/#efebe1 1:#636b64/#efebe1
+  4: 1:#636b64/#efebe1 3:reset/#efebe1 8:#1d2320/#efebe1 32:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+  5: 1:#636b64/#efebe1 1:reset/#efebe1 1:#9a4a1e/#e2ddd1 1:reset/#e2ddd1 7:#1d2320/#e2ddd1 13:reset/#e2ddd1 4:#464d47/#e2ddd1 15:reset/#e2ddd1 1:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+  6: 1:#636b64/#efebe1 3:reset/#efebe1 6:#1d2320/#efebe1 14:reset/#efebe1 11:#464d47/#efebe1 9:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+  7: 1:#636b64/#efebe1 3:reset/#efebe1 9:#1d2320/#efebe1 11:reset/#efebe1 19:#464d47/#efebe1 1:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+  8: 1:#636b64/#efebe1 3:reset/#efebe1 9:#1d2320/#efebe1 11:reset/#efebe1 5:#464d47/#efebe1 15:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+  9: 1:#636b64/#efebe1 3:reset/#efebe1 38:#1d2320/#efebe1 1:#636b64/#efebe1 1:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 10: 1:#636b64/#efebe1 3:reset/#efebe1 38:#1d2320/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 11: 1:#636b64/#efebe1 3:reset/#efebe1 38:#1d2320/#efebe1 1:#636b64/#efebe1 1:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 12: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 13: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 14: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 15: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 16: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 17: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 18: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 19: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 20: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 21: 1:#636b64/#efebe1 43:reset/#efebe1 1:#a39f96/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1
+ 22: 2:#636b64/#efebe1 7:#9a4a1e/#e2ddd1+b 7:#636b64/#efebe1 4:#9a4a1e/#e2ddd1+b 7:#636b64/#efebe1 10:#9a4a1e/#e2ddd1+b 13:#636b64/#efebe1 5:#9a4a1e/#e2ddd1+b 25:#636b64/#efebe1
+ 23: 10:#f9f8f4/#9cb3a2+b 2:reset/#f2efe7 11:#a6a8a1/#f2efe7 13:#949590/#f2efe7 32:reset/#f2efe7 4:#b3b6af/#f2efe7 2:reset/#f2efe7 6:#a6a8a1/#f2efe7

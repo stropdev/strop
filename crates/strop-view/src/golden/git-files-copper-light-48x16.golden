@@ -1,0 +1,33 @@
+─ commit c1b9c8ba0e    Ada Example · 1 week ago 
+  rename the doc, change the logo, add a token… 
+                                                
+─ Files ──────────────────────── 3 files  +4 -2 
+▌ A …_long_module_name_for_projection.rs  +1 -0 
+  M logo.bin                             binary 
+  M src/lib.rs                            +3 -2 
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+~                                               
+  NORMAL    git files [RO]            71%  5:1  
+
+  0: 1:#a39f96/#f7f4ed 1:reset/#f7f4ed 7:#636b64/#f7f4ed 10:#464d47/#f7f4ed+b 4:#1d2320/#f7f4ed 24:#464d47/#f7f4ed 1:reset/reset
+  1: 2:reset/#f7f4ed 45:#1d2320/#f7f4ed+b 1:reset/reset
+  2: 47:reset/#f7f4ed 1:reset/reset
+  3: 1:#636b64/#f7f4ed 1:reset/#f7f4ed 5:#1d2320/#f7f4ed+b 26:#636b64/#f7f4ed 7:#464d47/#f7f4ed 2:#1d2320/#f7f4ed 2:#2f6548/#f7f4ed 1:#1d2320/#f7f4ed 2:#963329/#f7f4ed 1:reset/reset
+  4: 1:#9a4a1e/#f1ede4 1:reset/#f1ede4 2:#2f6548/#f1ede4 38:#1d2320/#f1ede4 2:#2f6548/#f1ede4 1:#1d2320/#f1ede4 2:#963329/#f1ede4 1:reset/reset
+  5: 2:reset/#f7f4ed 2:#3b6e8f/#f7f4ed 37:#1d2320/#f7f4ed 6:#636b64/#f7f4ed 1:reset/reset
+  6: 2:reset/#f7f4ed 2:#3b6e8f/#f7f4ed 4:#464d47/#f7f4ed 34:#1d2320/#f7f4ed 2:#2f6548/#f7f4ed 1:#1d2320/#f7f4ed 2:#963329/#f7f4ed 1:reset/reset
+  7: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  8: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+  9: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 10: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 11: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
+ 15: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 9:#1d2320/#efebe1 5:#855c0e/#efebe1 11:reset/#efebe1 4:#636b64/#efebe1 2:reset/#efebe1 5:#464d47/#efebe1

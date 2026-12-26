@@ -1,0 +1,49 @@
+   1  line 1                                                                    
+   2  line 2                                                                    
+   3  line 3                                                                    
+   4  line 4                                                                    
+   5  ╭ branches ──────────────────────────────────────────────────── 6 ╮       
+   6  │ ❯ ▏                                                             │       
+   7  │                                                                 │       
+   8  │ ▌ main — current                                                │       
+   9  │   feature/status-buffer                                         │       
+  10  │   fix/blame-gutter                                              │       
+  11  │   origin/fix/blame-gutter                                       │       
+  12  │   origin/main                                                   │       
+  13  │   new branch from the typed name                                │       
+  14  │                                                                 │       
+  15  │                                                                 │       
+  16  │                                                                 │       
+  17  │                                                                 │       
+  18  │                                                                 │       
+  19  │                                                                 │       
+  20  ╰  enter  switch   ↑↓  move   esc  close ─────────────────────────╯       
+~                                                                               
+~                                                                               
+~                                                                               
+ BRANCHES   main  src/lib.rs                                          5%   1:1  
+
+  0: 1:#57534e/#22201e+b 5:#754e33/#22201e 5:#7c7975/#22201e 1:#755f32/#22201e 67:#22201e/#22201e 1:reset/reset
+  1: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 5:#7c7975/#201e1c 1:#755f32/#201e1c 67:reset/#201e1c 1:reset/reset
+  2: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 5:#7c7975/#201e1c 1:#755f32/#201e1c 67:reset/#201e1c 1:reset/reset
+  3: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 5:#7c7975/#201e1c 1:#755f32/#201e1c 67:reset/#201e1c 1:reset/reset
+  4: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 10:#efebe3/#2a2826+b 56:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  5: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#2a2826 61:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  6: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  7: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 1:#e08a52/#35322f 1:reset/#35322f 14:#efebe3/#35322f 18:reset/#35322f 30:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  8: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 21:#c3bdb3/#2a2826 41:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  9: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 16:#c3bdb3/#2a2826 46:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 10: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 23:#c3bdb3/#2a2826 39:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 11: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 11:#c3bdb3/#2a2826 51:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 12: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 30:#c3bdb3/#2a2826 32:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 13: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 14: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 15: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 16: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 17: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 18: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 19: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 2:#9c968d/#2a2826 7:#e08a52/#35322f+b 9:#9c968d/#2a2826 4:#e08a52/#35322f+b 7:#9c968d/#2a2826 5:#e08a52/#35322f+b 33:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 20: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 21: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 22: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 23: 10:#1e1813/#506b59+b 2:reset/#232220 4:#57534e/#232220 2:reset/#232220 4:#68655f/#232220 6:#7c7975/#232220 40:reset/#232220 4:#57534e/#232220 2:reset/#232220 6:#68655f/#232220

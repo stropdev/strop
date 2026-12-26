@@ -1,0 +1,49 @@
+───────── src/lib.rs ──────────────────────────────────────────────────── +3 -2 
+   ⋮   ⋮  @@ -1,5 +1,5 @@                                                       
+   1   1      let value_1 = compute(1);                                         
+▎  2          let value_2 = compute(2);                                         
+▎      2      let second = compute(2);                                          
+   3   3      let value_3 = compute(3);                                         
+   4   4      let value_4 = compute(4);                                         
+   5   5      let value_5 = compute(5);                                         
+   ⋮   ⋮  @@ -56,5 +56,6 @@                                                     
+  56  56      let value_56 = compute(56);                                       
+  57  57      let value_57 = compute(57);                                       
+  58  58      let value_58 = compute(58);                                       
+▎ 59          let value_59 = compute(59);                                       
+▎     59      let token_59 = parse_token(input, 59);                            
+  60  60      let value_60 = compute(60);                                       
+▎     61      let token_61 = parse_token(input, 61);                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+  NORMAL    @c1b9c8ba  src/lib.rs [RO]                                6%   1:1  
+
+  0: 9:#9c968d/#262422 1:reset/#262422 4:#c3bdb3/#262422 6:#efebe3/#262422+b 54:#9c968d/#262422 2:#8ccba6/#262422 1:#efebe3/#262422 2:#eb958d/#262422 1:reset/reset
+  1: 3:reset/#2a2826 1:#625d57/#2a2826 3:reset/#2a2826 1:#625d57/#2a2826 2:reset/#2a2826 3:#9c968d/#2a2826 4:#eb958d/#2a2826 1:#9c968d/#2a2826 4:#8ccba6/#2a2826 3:#9c968d/#2a2826 54:#2a2826/#2a2826 1:reset/reset
+  2: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 40:reset/#201e1c 1:reset/reset
+  3: 1:#eb958d/#201e1c+b 3:#9c968d/#201e1c 6:reset/#201e1c 4:#eb958d/#402b28 3:#b5a5e4/#402b28 1:#eb958d/#402b28 7:#efebe3/#653631+b 1:#eb958d/#402b28 1:#cfc9bd/#402b28 1:#eb958d/#402b28 7:#efebe3/#402b28 1:#c3bdb3/#402b28 1:#e0b04e/#402b28 2:#c3bdb3/#402b28 40:#402b28/#402b28 1:reset/reset
+  4: 1:#8ccba6/#201e1c+b 4:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#8ccba6/#25372e 3:#b5a5e4/#25372e 1:#8ccba6/#25372e 6:#efebe3/#31533f+b 1:#8ccba6/#25372e 1:#cfc9bd/#25372e 1:#8ccba6/#25372e 7:#efebe3/#25372e 1:#c3bdb3/#25372e 1:#e0b04e/#25372e 2:#c3bdb3/#25372e 41:#25372e/#25372e 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 40:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 40:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 40:reset/#201e1c 1:reset/reset
+  8: 3:reset/#2a2826 1:#625d57/#2a2826 3:reset/#2a2826 1:#625d57/#2a2826 2:reset/#2a2826 3:#9c968d/#2a2826 5:#eb958d/#2a2826 1:#9c968d/#2a2826 5:#8ccba6/#2a2826 3:#9c968d/#2a2826 52:#2a2826/#2a2826 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 38:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 38:reset/#201e1c 1:reset/reset
+ 11: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 38:reset/#201e1c 1:reset/reset
+ 12: 1:#eb958d/#201e1c+b 3:#9c968d/#201e1c 6:reset/#201e1c 4:#eb958d/#402b28 3:#b5a5e4/#402b28 1:#eb958d/#402b28 8:#efebe3/#653631+b 1:#eb958d/#653631+b 1:#cfc9bd/#653631+b 1:#eb958d/#653631+b 7:#efebe3/#653631+b 1:#c3bdb3/#653631+b 2:#e0b04e/#402b28 2:#c3bdb3/#402b28 38:#402b28/#402b28 1:reset/reset
+ 13: 1:#8ccba6/#201e1c+b 4:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#8ccba6/#25372e 3:#b5a5e4/#25372e 1:#8ccba6/#25372e 8:#efebe3/#31533f+b 1:#8ccba6/#31533f+b 1:#cfc9bd/#31533f+b 1:#8ccba6/#31533f+b 11:#efebe3/#31533f+b 1:#c3bdb3/#31533f+b 5:#efebe3/#31533f+b 1:#c3bdb3/#31533f+b 1:#8ccba6/#31533f+b 2:#e0b04e/#25372e 2:#c3bdb3/#25372e 27:#25372e/#25372e 1:reset/reset
+ 14: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#efebe3/#201e1c 3:#b5a5e4/#201e1c 10:#efebe3/#201e1c 1:#cfc9bd/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 2:#e0b04e/#201e1c 2:#c3bdb3/#201e1c 38:reset/#201e1c 1:reset/reset
+ 15: 1:#8ccba6/#201e1c+b 4:reset/#201e1c 3:#9c968d/#201e1c 2:reset/#201e1c 4:#8ccba6/#25372e 3:#b5a5e4/#25372e 1:#8ccba6/#25372e 8:#efebe3/#25372e 1:#8ccba6/#25372e 1:#cfc9bd/#25372e 1:#8ccba6/#25372e 11:#efebe3/#25372e 1:#c3bdb3/#25372e 5:#efebe3/#25372e 1:#c3bdb3/#25372e 1:#8ccba6/#25372e 2:#e0b04e/#25372e 2:#c3bdb3/#25372e 27:#25372e/#25372e 1:reset/reset
+ 16: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 17: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 18: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 19: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 20: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 21: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 22: 1:#625d57/#201e1c 78:reset/#201e1c 1:reset/reset
+ 23: 10:#1f130b/#e08a52+b 2:reset/#2a2826 9:#9c968d/#2a2826 2:reset/#2a2826 4:#c3bdb3/#2a2826 6:#efebe3/#2a2826 5:#e0b04e/#2a2826 30:reset/#2a2826 4:#9c968d/#2a2826 2:reset/#2a2826 6:#c3bdb3/#2a2826

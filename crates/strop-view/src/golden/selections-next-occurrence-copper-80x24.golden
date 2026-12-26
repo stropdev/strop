@@ -1,0 +1,49 @@
+  40  let line_40 = 40;                                                         
+  41  let line_41 = 41;                                                         
+  42  let line_42 = 42;                                                         
+  43  let line_43 = 43;                                                         
+  44  let line_44 = 44;                                                         
+  45  let line_45 = 45;                                                         
+  46  let line_46 = 46;                                                         
+  47  let line_47 = 47;                                                         
+  48  let line_48 = 48;                                                         
+  49  let line_49 = 49;                                                         
+  50  let line_50 = 50;                                                         
+  51  let line_51 = 51;                                                         
+  52  let line_52 = 52;                                                         
+  53  let line_53 = 53;                                                         
+  54  let line_54 = 54;                                                         
+  55  let line_55 = 55;                                                         
+  56  let line_56 = 56;                                                         
+  57  let line_57 = 57;                                                         
+  58  let line_58 = 58;                                                         
+  59  let line_59 = 59;                                                         
+  60  let line_60 = 60;                                                         
+ › 2 occurrences of "chip"                                                      
+  62  let other = chip;                                                         
+  VISUAL    src/far.rs 2×                                           100%  62:16 
+
+  0: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 11: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 12: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 13: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 14: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 15: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 16: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 17: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 18: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 19: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 20: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 9:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 2:#e0b04e/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:#201e1c/#9c968d
+ 21: 3:#efebe3/#2a2826+b 23:#efebe3/#2a2826 53:reset/#2a2826 1:#201e1c/#2a2826
+ 22: 1:#9c968d/#262422+b 4:#1f130b/#e08a52+b 1:#e08a52/#262422 3:#b5a5e4/#262422 7:#efebe3/#262422 1:#cfc9bd/#262422 1:#efebe3/#262422 4:#efebe3/#60422e 1:#c3bdb3/#262422 56:#262422/#262422 1:reset/reset
+ 23: 10:#1f130b/#b5a5e4+b 2:reset/#2a2826 4:#c3bdb3/#2a2826 6:#efebe3/#2a2826 1:reset/#2a2826 2:#c3bdb3/#2a2826+b 43:reset/#2a2826 4:#9c968d/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b

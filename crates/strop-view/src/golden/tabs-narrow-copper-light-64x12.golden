@@ -1,0 +1,25 @@
+ 1 +2  2 ●  3 golden_modeline_tests.rs +1  4  5  6              
+─ 1 golden_modeline_tests.rs ──┬─ 2 golden_modeline_tests.rs ───
+   1  x                        │   1  x                         
+~                              │~                               
+~                              │~                               
+~                              │~                               
+~                              │~                               
+~                              │~                               
+~                              │~                               
+~                              │~                               
+~                              │~                               
+  NORMAL    golden_modeline_tests.rs            1/1  100%  1:1  
+
+  0: 8:#636b64/#efebe1 2:#855c0e/#efebe1 1:#636b64/#efebe1 3:#1d2320/#f7f4ed 24:#1d2320/#f7f4ed+b 4:#1d2320/#f7f4ed 9:#636b64/#efebe1 13:reset/#efebe1
+  1: 2:#a39f96/#f7f4ed 2:#636b64/#f7f4ed 24:#636b64/#f7f4ed+b 4:#a39f96/#f7f4ed 2:#636b64/#f7f4ed 2:#1d2320/#f7f4ed 24:#1d2320/#f7f4ed+b 4:#636b64/#f7f4ed
+  2: 1:#636b64/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#1d2320/#a39f96 23:reset/#f7f4ed 1:reset/reset 1:#a39f96/#f7f4ed 1:#636b64/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 1:#1d2320/#e8c272 24:#f1ede4/#f1ede4 1:reset/reset
+  3: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  4: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  5: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  6: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  7: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  8: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+  9: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+ 10: 1:#a39f96/#f7f4ed 29:reset/#f7f4ed 1:reset/reset 2:#a39f96/#f7f4ed 30:reset/#f7f4ed 1:reset/reset
+ 11: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 24:#1d2320/#efebe1 12:reset/#efebe1 3:#636b64/#efebe1 2:reset/#efebe1 4:#636b64/#efebe1 1:reset/#efebe1 6:#ffffff/#9a4a1e+b

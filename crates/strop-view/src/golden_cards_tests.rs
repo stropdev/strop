@@ -1,5 +1,5 @@
 //! Golden frames for the pending-key cards (pending-key cards RFC §2) at
-//! 100×30 in `hone`: one per kind of card. None may need a "more"
+//! 100×30 in `copper`: one per kind of card. None may need a "more"
 //! footer at that size: every prefix card fits.
 
 use super::golden::assert_golden;
@@ -10,7 +10,7 @@ const SIZE: (u16, u16) = (100, 30);
 
 fn card(name: &str, keys: &str) {
     let root = workspace();
-    let mut editor = editor(&root, ThemeId::Hone);
+    let mut editor = editor(&root, ThemeId::Copper);
     // something in two registers, for the register card
     editor.feed_text("\"ayyj\"byyk");
     editor.feed_text(keys);
@@ -18,7 +18,7 @@ fn card(name: &str, keys: &str) {
     let grid = frame(&mut editor, &mut settle, SIZE);
     let text = super::golden::render_text(&grid);
     assert!(!text.contains(" more"), "{name}: the card is cut\n{text}");
-    assert_golden(&format!("card-{name}-hone-{}x{}", SIZE.0, SIZE.1), &grid);
+    assert_golden(&format!("card-{name}-copper-{}x{}", SIZE.0, SIZE.1), &grid);
 }
 
 #[test]

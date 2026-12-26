@@ -1,0 +1,81 @@
+   1  //! The modeline: one quiet row at the bottom edge.                                                                                   
+   2  //!                                                                                                                                   
+   3  //! Every width is a display cell, never a character.                                                                                 
+   4                                                                                                                                        
+   5  use std::path::Path;                                                                                                                  
+   6                                                                                                                                        
+   7  /// Gather the row.                                                                                                                   
+   8  pub struct Modeline {                                                                                                                 
+   9  │   chip: String,                                                                                                                     
+  10  │   dirty: bool,                                                                                                                      
+  11  │   line: usize,                                                                                                                      
+  12  }                                                                                                                                     
+  13                                                                                                                                        
+  14  impl Modeline {                                                                                                                       
+  15  │   fn gather(path: &Path, line: usize) -> Self {                                                                                     
+  16  │   │   let chip = format!(" {} ", "NORMAL");                                                                                         
+  17  │   │   // the filename must survive truncation                                                                                       
+  18  │   │   Self { chip, dirty: path.exists(), line }                                                                                     
+  19  │   }                                                                                                                                 
+  20  }                                                                                                                                     
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                                                                                                                                           
+~                ╭ space ─────────────────────────────────────────────────────────────────────────────────────────────────╮                 
+~                │  |  pipe line/selection through shell (:! runs)    k  hover docs                                       │                 
+~                │  e  this file's folder, cursor on the file         a  actions here (fixes and code; in a folder: sear… │                 
+~                │  f  file finder                                    s  document symbols picker                          │                 
+~                │  o  open remote destination                        S  workspace symbols picker                         │                 
+~                │  t  terminal in a split below (TERMINAL mode)      j  jumplist picker                                  │                 
+~                │  b  buffers (MRU)                                  u  undo-tree browser                                │                 
+~                │  /  Search the project (or return to it)           m  selections…                                      │                 
+~                │  R  Search with replacement                        w  focus pane 1-9                                   │                 
+~                │  ?  help buffer                                    g  git…                                             │                 
+~                │  d  diagnostics picker                                                                                 │                 
+~                ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯                 
+~                                                                                                                                           
+ PENDING    src/render/statusline.rs                                                                                  space       5%   1:1  
+
+  0: 1:#636b64/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 51:#636b64/#f1ede4+i 82:#f1ede4/#f1ede4 1:reset/reset
+  1: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 3:#636b64/#f7f4ed+i 130:reset/#f7f4ed 1:reset/reset
+  2: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 53:#636b64/#f7f4ed+i 80:reset/#f7f4ed 1:reset/reset
+  3: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
+  4: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 3:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 3:#2f6f83/#f7f4ed 2:#565e57/#f7f4ed 4:#1d2320/#f7f4ed 2:#565e57/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 113:reset/#f7f4ed 1:reset/reset
+  5: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
+  6: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 19:#636b64/#f7f4ed+i 114:reset/#f7f4ed 1:reset/reset
+  7: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 3:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 6:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 112:reset/#f7f4ed 1:reset/reset
+  8: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 6:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 116:reset/#f7f4ed 1:reset/reset
+  9: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 117:reset/#f7f4ed 1:reset/reset
+ 10: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 5:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 117:reset/#f7f4ed 1:reset/reset
+ 11: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#565e57/#f7f4ed 132:reset/#f7f4ed 1:reset/reset
+ 12: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 133:reset/#f7f4ed 1:reset/reset
+ 13: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 4:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 118:reset/#f7f4ed 1:reset/reset
+ 14: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#57448a/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 4:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 1:#464d47/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 5:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 5:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 2:#464d47/#f7f4ed 1:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 84:reset/#f7f4ed 1:reset/reset
+ 15: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 3:#57448a/#f7f4ed 6:#1d2320/#f7f4ed 1:#464d47/#f7f4ed 1:#1d2320/#f7f4ed 6:#9a4a1e/#f7f4ed 1:#464d47/#f7f4ed 1:#565e57/#f7f4ed 6:#2f6548/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6548/#f7f4ed 2:#565e57/#f7f4ed 88:reset/#f7f4ed 1:reset/reset
+ 16: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 39:#636b64/#f7f4ed+i 86:reset/#f7f4ed 1:reset/reset
+ 17: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 5:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 5:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 3:#565e57/#f7f4ed 6:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 84:reset/#f7f4ed 1:reset/reset
+ 18: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 128:reset/#f7f4ed 1:reset/reset
+ 19: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#565e57/#f7f4ed 132:reset/#f7f4ed 1:reset/reset
+ 20: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 21: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 22: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 23: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 24: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 25: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 26: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 7:#1d2320/#efebe1+b 98:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 27: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 44:#1d2320/#efebe1 3:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 11:#1d2320/#efebe1 39:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 28: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 39:#1d2320/#efebe1 8:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 49:#1d2320/#efebe1 1:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 29: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 12:#1d2320/#efebe1 35:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 24:#1d2320/#efebe1 26:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 30: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 24:#1d2320/#efebe1 23:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 25:#1d2320/#efebe1 25:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 31: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 42:#1d2320/#efebe1 5:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 16:#1d2320/#efebe1 34:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 32: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 14:#1d2320/#efebe1 33:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 18:#1d2320/#efebe1 32:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 33: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 37:#1d2320/#efebe1 10:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 12:#1d2320/#efebe1 38:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 34: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 24:#1d2320/#efebe1 23:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 15:#1d2320/#efebe1 35:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 35: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 12:#1d2320/#efebe1 35:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 5:#1d2320/#efebe1 45:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 36: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 1:#636b64/#efebe1 1:reset/#efebe1 3:#9a4a1e/#e2ddd1+b 19:#1d2320/#efebe1 81:reset/#efebe1 1:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 37: 1:#a39f96/#f7f4ed 16:reset/#f7f4ed 106:#636b64/#efebe1 16:reset/#f7f4ed 1:reset/reset
+ 38: 1:#a39f96/#f7f4ed 138:reset/#f7f4ed 1:reset/reset
+ 39: 10:#ffffff/#855c0e+b 2:reset/#efebe1 11:#464d47/#efebe1 13:#1d2320/#efebe1 82:reset/#efebe1 5:#9a4a1e/#efebe1 5:reset/#efebe1 4:#636b64/#efebe1 1:reset/#efebe1 7:#ffffff/#9a4a1e+b

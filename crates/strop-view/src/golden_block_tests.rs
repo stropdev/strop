@@ -1,6 +1,6 @@
 //! Golden frames for the surfaces of 0100 — the commit files, the diff
-//! and hunk views, the log and the collection's blocks — in `hone` and
-//! `vellum` at 48×16, 80×24, 120×40 and 200×50. The repository is built
+//! and hunk views, the log and the collection's blocks — in `copper` and
+//! `copper-light` at 48×16, 80×24, 120×40 and 200×50. The repository is built
 //! with fixed names and dates, so every sha in a frame is the same on
 //! every run; ages come from injected log rows.
 use std::path::Path;

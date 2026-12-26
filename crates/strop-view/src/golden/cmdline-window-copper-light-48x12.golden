@@ -1,0 +1,25 @@
+─ 1 src/render/statusline.rs ● ─────────────────
+   1  //! The modeline: one quiet row at the bo 
+   2                                            
+   3  /// Gather the row.                       
+   4  pub struct Modeline {                     
+─ 2 command line ───────────────────────────────
+   3  e src/render/statusline.rs                
+   4  2                                         
+   5  %s/Modeline/Statusline/g                  
+   6  4,6d                                      
+   7                                            
+  NORMAL    command line             100%  7:1  
+
+  0: 2:#a39f96/#f7f4ed 13:#636b64/#f7f4ed 13:#636b64/#f7f4ed+b 2:#855c0e/#f7f4ed 18:#a39f96/#f7f4ed
+  1: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 41:#636b64/#f7f4ed+i 1:#f7f4ed/#636b64
+  2: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 41:reset/#f7f4ed 1:reset/reset
+  3: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 19:#636b64/#f7f4ed+i 22:reset/#f7f4ed 1:reset/reset
+  4: 1:#636b64/#f7f4ed+b 5:#9a4a1e/#f7f4ed 1:#57448a/#a39f96 2:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 6:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 20:reset/#f7f4ed 1:reset/reset
+  5: 2:#636b64/#f7f4ed 2:#1d2320/#f7f4ed 12:#1d2320/#f7f4ed+b 32:#636b64/#f7f4ed
+  6: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 26:#1d2320/#f7f4ed 15:reset/#f7f4ed 1:reset/reset
+  7: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#1d2320/#f7f4ed 40:reset/#f7f4ed 1:#f7f4ed/#636b64
+  8: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 3:#1d2320/#f7f4ed 8:#9a4a1e/#f7f4ed+b 13:#1d2320/#f7f4ed 17:reset/#f7f4ed 1:#f7f4ed/#636b64
+  9: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 4:#1d2320/#f7f4ed 37:reset/#f7f4ed 1:#f7f4ed/#636b64
+ 10: 1:#636b64/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 41:#f1ede4/#f1ede4 1:reset/reset
+ 11: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 12:#1d2320/#efebe1 13:reset/#efebe1 4:#636b64/#efebe1 1:reset/#efebe1 6:#ffffff/#9a4a1e+b

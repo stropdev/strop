@@ -1,0 +1,25 @@
+   1╭ space g ─────────────────────────────╮    
+   2│  g  status: changed files            │    
+   3│  c  commit (:wq commits, :q! aborts) │    
+   4│  b  branches: switch / create        │    
+   5│  l  log                              │    
+   6│  h  file history                     │    
+   7│  B  blame gutter / card              │    
+   8│  s  hunk: stage                      │    
+   9│  +3 more                             │    
+  10╰──────────────────────────────────────╯    
+  11  let value_10 = alpha + beta * 10;         
+ PENDING    layout.rs    space g   ●1 ▲2   1:1  
+
+  0: 1:#9c968d/#262422+b 3:#1f130b/#e08a52+b 1:#9c968d/#2a2826 9:#efebe3/#2a2826+b 30:#9c968d/#2a2826 3:#262422/#262422 1:#201e1c/#9c968d
+  1: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 22:#efebe3/#2a2826 12:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:#201e1c/#9c968d
+  2: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 33:#efebe3/#2a2826 1:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 26:#efebe3/#2a2826 8:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 4:#efebe3/#2a2826 30:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 13:#efebe3/#2a2826 21:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 20:#efebe3/#2a2826 14:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#35322f+b 12:#efebe3/#2a2826 22:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 8:#9c968d/#2a2826 29:reset/#2a2826 1:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 3:#9c968d/#201e1c 40:#9c968d/#2a2826 3:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 33:#efebe3/#201e1c 8:reset/#201e1c 1:reset/reset
+ 11: 10:#1f130b/#e0b04e+b 2:reset/#2a2826 9:#efebe3/#2a2826 4:reset/#2a2826 7:#e08a52/#2a2826 3:reset/#2a2826 2:#e0736a/#2a2826 1:reset/#2a2826 2:#e0b04e/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b

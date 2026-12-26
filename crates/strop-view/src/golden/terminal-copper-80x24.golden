@@ -1,0 +1,49 @@
+─ 1 src/render/statusline.rs ───────────────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  use std::path::Path;                                                      
+   6                                                                            
+   7  /// Gather the row.                                                       
+   8  pub struct Modeline {                                                     
+   9  │   chip: String,                                                         
+  10  │   dirty: bool,                                                          
+─ 2 term:///work//1:sh ─────────────────────────────────────────────────────────
+$ cargo test                                                                    
+   Compiling demo v0.1.0                                                        
+running 3 tests                                                                 
+test render::chip ... ok                                                        
+test render::echo ... ok                                                        
+test result: ok. 3 passed                                                       
+$                                                                               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ TERMINAL   term:///work//1:sh                      ctrl-\ ctrl-n  NORMAL  1:1  
+
+  0: 2:#625d57/#201e1c 13:#9c968d/#201e1c 13:#9c968d/#201e1c+b 52:#625d57/#201e1c
+  1: 1:#9c968d/#201e1c+b 5:#e08a52/#201e1c 1:#9c968d/#625d57+i 50:#9c968d/#201e1c+i 22:reset/#201e1c 1:#201e1c/#9c968d
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#9c968d/#201e1c+i 70:reset/#201e1c 1:#201e1c/#9c968d
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 53:#9c968d/#201e1c+i 20:reset/#201e1c 1:#201e1c/#9c968d
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 73:reset/#201e1c 1:#201e1c/#9c968d
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 3:#7fb4d6/#201e1c 2:#c3bdb3/#201e1c 4:#efebe3/#201e1c 2:#c3bdb3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 53:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 73:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 19:#9c968d/#201e1c+i 54:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 6:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 52:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 6:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 56:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 57:reset/#201e1c 1:reset/reset
+ 11: 2:#9c968d/#201e1c 2:#efebe3/#201e1c 18:#efebe3/#201e1c+b 58:#9c968d/#201e1c
+ 12: 12:#efebe3/#201e1c+b 13:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 13: 25:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 14: 25:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 15: 24:#8ccba6/#201e1c 1:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 16: 24:#8ccba6/#201e1c 1:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 17: 25:#8ccba6/#201e1c 54:reset/#201e1c 1:reset/reset
+ 18: 25:#efebe3/#201e1c 54:reset/#201e1c 1:reset/reset
+ 19: 79:reset/#201e1c 1:reset/reset
+ 20: 79:reset/#201e1c 1:reset/reset
+ 21: 79:reset/#201e1c 1:reset/reset
+ 22: 79:reset/#201e1c 1:reset/reset
+ 23: 10:#1f130b/#7fc1c9+b 2:reset/#2a2826 18:#efebe3/#2a2826 21:reset/#2a2826 15:#e08a52/#35322f+b 7:#9c968d/#2a2826 2:reset/#2a2826 5:#c3bdb3/#2a2826

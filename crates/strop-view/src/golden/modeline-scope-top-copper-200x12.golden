@@ -1,0 +1,25 @@
+   1  //! The modeline's width plan.                                                                                                                                                                    
+   2  pub(super) struct Modeline {                                                                                                                                                                      
+   3      chip: String,                                                                                                                                                                                 
+   4  }                                                                                                                                                                                                 
+   5                                                                                                                                                                                                    
+   6  impl Modeline {                                                                                                                                                                                   
+   7      pub(super) fn fit(&self, cells: usize) -> usize {                                                                                                                                             
+●  8          let sizes = self.sizes();                                                                                                                                                                 
+●  9          cells.min(sizes)                                                                                                                                                                          
+  10      }                                                                                                                                                                                             
+  11                                                                                                                                                                                                    
+  NORMAL    feature/modeline-design  crates/strop/src/render/statusline/layout.rs                                                                                                    ●1 ▲2   17%   5:1  
+
+  0: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 30:#efebe3/#201e1c 163:reset/#201e1c 1:#201e1c/#9c968d
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 28:#efebe3/#201e1c 165:reset/#201e1c 1:#201e1c/#9c968d
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 17:#efebe3/#201e1c 176:reset/#201e1c 1:#201e1c/#9c968d
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 192:reset/#201e1c 1:#201e1c/#9c968d
+  4: 1:#9c968d/#262422+b 4:#1f130b/#e08a52+b 1:#e08a52/#262422 193:#262422/#262422 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 15:#efebe3/#201e1c 178:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 53:#efebe3/#201e1c 140:reset/#201e1c 1:reset/reset
+  7: 1:#e0736a/#201e1c+b 5:#9c968d/#201e1c 33:#efebe3/#201e1c 160:reset/#201e1c 1:reset/reset
+  8: 1:#e0b04e/#201e1c+b 5:#9c968d/#201e1c 24:#efebe3/#201e1c 169:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 5:#efebe3/#201e1c 188:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 193:reset/#201e1c 1:reset/reset
+ 11: 10:#1f130b/#e08a52+b 2:reset/#2a2826 23:#9c968d/#2a2826 2:reset/#2a2826 35:#c3bdb3/#2a2826 9:#efebe3/#2a2826 100:reset/#2a2826 2:#e0736a/#2a2826 1:reset/#2a2826 2:#e0b04e/#2a2826 2:reset/#2a2826 4:#9c968d/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b

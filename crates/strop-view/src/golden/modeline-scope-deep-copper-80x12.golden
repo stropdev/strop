@@ -1,0 +1,25 @@
+  16                                                                            
+  17  pub(super) fn allot(sizes: usize, cells: usize) -> usize {                
+● 18      sizes.min(cells)                                                      
+  19  }                                                                         
+  20                                                                            
+  21  mod tests {                                                               
+  22      struct Fixture;                                                       
+  23                                                                            
+  24      impl Fixture {                                                        
+  25          fn a_long_test_function() {                                       
+  26              let value = 1;                                                
+  NORMAL    feature…  layout.rs  … › a_long_test_function    ●1 ▲2   89%  26:1  
+
+  0: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 73:reset/#201e1c 1:reset/reset
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 58:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
+  2: 1:#e0b04e/#201e1c+b 5:#9c968d/#201e1c 20:#efebe3/#201e1c 53:reset/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#efebe3/#201e1c 72:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 73:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 11:#efebe3/#201e1c 62:reset/#201e1c 1:#201e1c/#9c968d
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 19:#efebe3/#201e1c 54:reset/#201e1c 1:#201e1c/#9c968d
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 73:reset/#201e1c 1:#201e1c/#9c968d
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 18:#efebe3/#201e1c 55:reset/#201e1c 1:#201e1c/#9c968d
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 35:#efebe3/#201e1c 38:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#262422+b 4:#1f130b/#e08a52+b 1:#e08a52/#262422 26:#efebe3/#262422 47:#262422/#262422 1:reset/reset
+ 11: 10:#1f130b/#e08a52+b 2:reset/#2a2826 8:#9c968d/#2a2826 2:reset/#2a2826 9:#efebe3/#2a2826 2:reset/#2a2826 4:#625d57/#2a2826 20:#c3bdb3/#2a2826 4:reset/#2a2826 2:#e0736a/#2a2826 1:reset/#2a2826 2:#e0b04e/#2a2826 2:reset/#2a2826 4:#9c968d/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b

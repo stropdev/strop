@@ -1,0 +1,81 @@
+─ 1 src/render/statusline.rs ────────────────────────────────────────┬─ 2 src/render/statusline.rs ─────────────────────────────────────────
+   1  //! The modeline: one quiet row at the bottom edge.            │   1  //! The modeline: one quiet row at the bottom edge.             
+   2  //!                                                            │   2  //!                                                             
+   3  //! Every width is a display cell, never a character.          │   3  //! Every width is a display cell, never a character.           
+   4                                                                 │   4                                                                  
+   5  use std::path::Path;                                           │   5  use std::path::Path;                                            
+   6                                                                 │   6                                                                  
+   7  /// Gather the row.                                            │   7  /// Gather the row.                                             
+   8  pub struct Modeline {                                          │   8  pub struct Modeline {                                           
+   9  │   chip: String,                                              │   9      chip: String,                                               
+  10  │   dirty: bool,                                               │  10      dirty: bool,                                                
+  11  │   line: usize,                                               │  11      line: usize,                                                
+  12  }                                                              │  12  }                                                               
+  13                                                                 │  13                                                                  
+  14  impl Modeline {                                                │  14  impl Modeline {                                                 
+  15  │   fn gather(path: &Path, line: usize) -> Self {              │  15      fn gather(path: &Path, line: usize) -> Self {               
+  16  │   │   let chip = format!(" {} ", "NORMAL");                  │  16          let chip = format!(" {} ", "NORMAL");                   
+  17  │   │   // the filename must survive truncation                │  17          // the filename must survive truncation                 
+  18  │   │   Self { chip, dirty: path.exists(), line }              │  18          Self { chip, dirty: path.exists(), line }               
+  19  │   }                                                          │  19      }                                                           
+  20  }                                                              │  20  }                                                               
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+~                                                                    │~                                                                     
+  NORMAL    src/render/statusline.rs                                                                                             45%   9:1  
+
+  0: 2:#625d57/#201e1c 13:#9c968d/#201e1c 13:#9c968d/#201e1c+b 42:#625d57/#201e1c 2:#9c968d/#201e1c 2:#efebe3/#201e1c 11:#c3bdb3/#201e1c 13:#efebe3/#201e1c+b 42:#9c968d/#201e1c
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 51:#9c968d/#201e1c+i 11:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 51:#9c968d/#201e1c+i 12:reset/#201e1c 1:reset/reset
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#9c968d/#201e1c+i 59:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#9c968d/#201e1c+i 60:reset/#201e1c 1:reset/reset
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 53:#9c968d/#201e1c+i 9:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 53:#9c968d/#201e1c+i 10:reset/#201e1c 1:reset/reset
+  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 62:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 63:reset/#201e1c 1:reset/reset
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 3:#7fb4d6/#201e1c 2:#c3bdb3/#201e1c 4:#efebe3/#201e1c 2:#c3bdb3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 42:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 3:#7fb4d6/#201e1c 2:#c3bdb3/#201e1c 4:#efebe3/#201e1c 2:#c3bdb3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 43:reset/#201e1c 1:reset/reset
+  6: 1:#9c968d/#201e1c+b 5:#e08a52/#201e1c 1:reset/#625d57 61:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 63:reset/#201e1c 1:reset/reset
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 19:#9c968d/#201e1c+i 43:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 19:#9c968d/#201e1c+i 44:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 6:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 41:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 6:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 42:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 6:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 45:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#262422+b 4:#1f130b/#e08a52+b 1:#e08a52/#262422 8:#efebe3/#262422 1:#c3bdb3/#262422 1:#efebe3/#262422 6:#7fb4d6/#262422 1:#c3bdb3/#262422 46:#262422/#262422 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 46:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 9:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 47:reset/#201e1c 1:reset/reset
+ 11: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 46:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 47:reset/#201e1c 1:reset/reset
+ 12: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#c3bdb3/#201e1c 61:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#c3bdb3/#201e1c 62:reset/#201e1c 1:reset/reset
+ 13: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 62:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 63:reset/#201e1c 1:reset/reset
+ 14: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 47:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 48:reset/#201e1c 1:reset/reset
+ 15: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 2:#b5a5e4/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 4:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#cfc9bd/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#cfc9bd/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 13:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 2:#b5a5e4/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 4:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#cfc9bd/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 2:#cfc9bd/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 14:reset/#201e1c 1:reset/reset
+ 16: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 3:#b5a5e4/#201e1c 6:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 6:#eda06e/#201e1c 1:#cfc9bd/#201e1c 1:#c3bdb3/#201e1c 6:#8ccba6/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 8:#8ccba6/#201e1c 2:#c3bdb3/#201e1c 17:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 8:#efebe3/#201e1c 3:#b5a5e4/#201e1c 6:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:#efebe3/#201e1c 6:#eda06e/#201e1c 1:#cfc9bd/#201e1c 1:#c3bdb3/#201e1c 6:#8ccba6/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 8:#8ccba6/#201e1c 2:#c3bdb3/#201e1c 18:reset/#201e1c 1:reset/reset
+ 17: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 39:#9c968d/#201e1c+i 15:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 8:#efebe3/#201e1c 39:#9c968d/#201e1c+i 16:reset/#201e1c 1:reset/reset
+ 18: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 6:#efebe3/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 6:#efebe3/#201e1c 3:#c3bdb3/#201e1c 6:#efebe3/#201e1c 1:#c3bdb3/#201e1c 13:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 8:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 6:#efebe3/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 6:#efebe3/#201e1c 3:#c3bdb3/#201e1c 6:#efebe3/#201e1c 1:#c3bdb3/#201e1c 14:reset/#201e1c 1:reset/reset
+ 19: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#c3bdb3/#201e1c 57:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#efebe3/#201e1c 1:#c3bdb3/#201e1c 58:reset/#201e1c 1:reset/reset
+ 20: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#c3bdb3/#201e1c 61:reset/#201e1c 1:reset/reset 1:#625d57/#201e1c 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#c3bdb3/#201e1c 62:reset/#201e1c 1:reset/reset
+ 21: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 22: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 23: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 24: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 25: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 26: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 27: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 28: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 29: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 30: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 31: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 32: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 33: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 34: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 35: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 36: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 37: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 38: 1:#625d57/#201e1c 67:reset/#201e1c 1:reset/reset 2:#625d57/#201e1c 68:reset/#201e1c 1:reset/reset
+ 39: 10:#1f130b/#e08a52+b 2:reset/#2a2826 11:#c3bdb3/#2a2826 13:#efebe3/#2a2826 92:reset/#2a2826 4:#9c968d/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b

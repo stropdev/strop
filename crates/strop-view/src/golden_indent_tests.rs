@@ -17,7 +17,7 @@ fn gnu_style_tabs_draw_eight_wide_under_two_space_indentation() {
     let path = root.path().join("main.c");
     std::fs::write(&path, GNU).unwrap();
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
-    editor.set_theme(ThemeId::Hone);
+    editor.set_theme(ThemeId::Copper);
     editor.open_fixture(&path).unwrap();
     editor.wait_analysis();
     let indent = editor.cur().indent;
@@ -26,5 +26,5 @@ fn gnu_style_tabs_draw_eight_wide_under_two_space_indentation() {
     terminal
         .draw(|frame| crate::paint_editor(&mut editor, frame))
         .unwrap();
-    assert_golden("indent-gnu-hone-80x18", terminal.backend().buffer());
+    assert_golden("indent-gnu-copper-80x18", terminal.backend().buffer());
 }

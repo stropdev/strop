@@ -1,0 +1,25 @@
+   1  //! The modeline: one quiet row at the bo 
+   2                                            
+   3  /// Gather the row.                       
+   4  pub struct Modeline {                     
+   5  │   chip: String,                         
+   6  │   dirty: bool,                          
+   7  │   line: usize,                          
+   8  }                                         
+   9                                            
+  10  impl Modeline {                           
+  11  │   fn gather(path: &Path, line: usize) - 
+  SEARCH    /chip▏                    3 matches 
+
+  0: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 41:#9c968d/#201e1c+i 1:#201e1c/#9c968d
+  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 41:reset/#201e1c 1:#201e1c/#9c968d
+  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 19:#9c968d/#201e1c+i 22:reset/#201e1c 1:#201e1c/#9c968d
+  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 3:#b5a5e4/#201e1c 1:#efebe3/#201e1c 6:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 20:reset/#201e1c 1:#201e1c/#9c968d
+  4: 1:#9c968d/#262422+b 5:#e08a52/#262422 1:#403d39/#262422 3:#efebe3/#262422 4:#e08a52/#262422+b+u 1:#c3bdb3/#262422 1:#efebe3/#262422 6:#7fb4d6/#262422 1:#c3bdb3/#262422 24:#262422/#262422 1:#201e1c/#9c968d
+  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 25:reset/#201e1c 1:#201e1c/#9c968d
+  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 25:reset/#201e1c 1:#201e1c/#9c968d
+  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#c3bdb3/#201e1c 40:reset/#201e1c 1:reset/reset
+  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 41:reset/#201e1c 1:reset/reset
+  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 4:#b5a5e4/#201e1c 1:#efebe3/#201e1c 8:#7fb4d6/#201e1c 1:#efebe3/#201e1c 1:#c3bdb3/#201e1c 26:reset/#201e1c 1:reset/reset
+ 10: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 2:#b5a5e4/#201e1c 7:#efebe3/#201e1c 1:#c3bdb3/#201e1c 4:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#cfc9bd/#201e1c 4:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 5:#efebe3/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 5:#7fb4d6/#201e1c 1:#c3bdb3/#201e1c 1:#efebe3/#201e1c 1:#cfc9bd/#201e1c 1:reset/reset
+ 11: 10:#1f130b/#8ccba6+b 2:reset/#2a2826 1:#e08a52/#2a2826 4:#efebe3/#2a2826 1:#e08a52/#2a2826 20:reset/#2a2826 9:#9c968d/#2a2826 1:reset/#2a2826

@@ -1,0 +1,49 @@
+   1  //! The modeline: one quiet row at the bottom edge.                       
+   2  //!                                                                       
+   3  //! Every width is a display cell, never a character.                     
+   4                                                                            
+   5  ╭ actions ───────────────────────────────────────────────────── 3 ╮       
+   6  │ ❯ ▏                                                             │       
+   7  │                                                                 │       
+   8  │ ▌ Remove unused field `chip`                                    │       
+●  9  │   Prefix with an underscore: `_ch…                              │       
+  10  │   Allow `dead_code` on this struct                              │       
+  11  │                                                                 │       
+  12  │                                                                 │       
+  13  │                                                                 │       
+  14  │                                                                 │       
+  15  │                                                                 │       
+  16  │                                                                 │       
+  17  │                                                                 │       
+  18  │                                                                 │       
+  19  │                                                                 │       
+  20  ╰  enter  open   ↑↓  move   ctrl-r "  paste yank   esc  close ────╯       
+~                                                                               
+~                                                                               
+~                                                                               
+  PICKER    src/render/statusline.rs                            ▲1   45%   9:1  
+
+  0: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 51:#57534e/#201e1c+i 22:reset/#201e1c 1:reset/reset
+  1: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 3:#57534e/#201e1c+i 70:reset/#201e1c 1:reset/reset
+  2: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 53:#57534e/#201e1c+i 20:reset/#201e1c 1:reset/reset
+  3: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 73:reset/#201e1c 1:reset/reset
+  4: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 9:#efebe3/#2a2826+b 57:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  5: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 3:#e08a52/#2a2826 61:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  6: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  7: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 1:reset/#2a2826 1:#e08a52/#35322f 1:reset/#35322f 26:#efebe3/#35322f 6:reset/#35322f 30:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+  8: 1:#755f32/#22201e+b 5:#754e33/#22201e 1:#9c968d/#2a2826 3:reset/#2a2826 32:#c3bdb3/#2a2826 30:reset/#2a2826 1:#9c968d/#2a2826 6:#22201e/#22201e 1:reset/reset
+  9: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 3:reset/#2a2826 32:#c3bdb3/#2a2826 30:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 10: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 11: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 12: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 13: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 14: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 15: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 16: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 17: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 18: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 1:#9c968d/#2a2826 65:reset/#2a2826 1:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 19: 1:#57534e/#201e1c+b 5:#57534e/#201e1c 2:#9c968d/#2a2826 7:#e08a52/#35322f+b 7:#9c968d/#2a2826 4:#e08a52/#35322f+b 7:#9c968d/#2a2826 10:#e08a52/#35322f+b 13:#9c968d/#2a2826 5:#e08a52/#35322f+b 12:#9c968d/#2a2826 6:reset/#201e1c 1:reset/reset
+ 20: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 21: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 22: 1:#3d3936/#201e1c 78:reset/#201e1c 1:reset/reset
+ 23: 10:#1e1813/#506b59+b 2:reset/#232220 11:#68655f/#232220 13:#7c7975/#232220 28:reset/#232220 2:#755f32/#232220 2:reset/#232220 4:#57534e/#232220 2:reset/#232220 6:#68655f/#232220
