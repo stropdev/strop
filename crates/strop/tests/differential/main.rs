@@ -144,6 +144,7 @@ fn token(text: &str) -> Option<(&'static [u8], usize)> {
     let end = text.strip_prefix('<')?.find('>')?;
     let bytes: &[u8] = match &text[1..=end] {
         "cr" | "enter" => b"\r",
+        "c-^" => b"\x1e",
         "esc" => b"\x1b",
         // Ctrl-H: a raw DEL byte is not Backspace to feedkeys()
         "bs" => b"\x08",

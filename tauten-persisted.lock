@@ -100,7 +100,7 @@
         "item:crates/strop-engine/src/editor/events/types.rs::Request": "dcb4db3fda71eb46",
         "item:crates/strop-engine/src/editor/trace/drive.rs::Action": "f935ae1d2a8c9f0b",
         "item:crates/strop-engine/src/editor/trace/drive.rs::StartupOpen": "249a15d58ea5e7f7",
-        "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "257d343940951d2a",
+        "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed": "5674765f9a64d574",
         "item:crates/strop-engine/src/editor/trace/seed.rs::Seed": "460fb211f1356d96"
       },
       "history": [
@@ -183,6 +183,17 @@
           "reason": "Request::Open is a new variant (a file dropped on the window, #409); old tapes read unchanged and no recorded step changes meaning, so SEMANTIC_VERSION stays",
           "evidence": [
             "crates/strop/tests/ui_stdio.rs"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "3e46bd3c228dd734",
+          "moved": [
+            "item:crates/strop-engine/src/editor/trace/seed.rs::DocSeed"
+          ],
+          "reason": "DocSeed now records the last view for each document. Tape semantics raised to 44 and all 21 tapes re-recorded (#1052).",
+          "evidence": [
+            "crates/strop/tests/tapes.rs"
           ]
         }
       ]

@@ -12,6 +12,9 @@ const WORDS: &str = "alpha beta alpha\nbeta gamma\nalpha gamma alpha\n";
 
 #[rustfmt::skip]
 pub const CASES: &[Case] = &[
+    // An unnamed second buffer lets the case finish back in the writable fixture.
+    ("remembered place alternate", FIVE, "4G:enew<cr><c-^>"),
+    ("remembered place by number", FIVE, "4G:enew<cr>:b 1<cr>"),
     // ranges
     ("goto line", FIVE, ":4<cr>"),
     ("goto line keeps the column", FIVE, "ll:4<cr>"),

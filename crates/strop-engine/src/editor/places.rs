@@ -4,9 +4,16 @@
 //! owner, so what holds a position of a document is found in one place
 //! (#501, `docs/specs/state.md` `E-edit`).
 
-use super::{cursor, selecting, undo, visual};
+use super::{cursor, selecting, undo, visual, Document, JumpRecord, Pane};
 use std::collections::HashMap;
-use strop_core::id::DocumentId;
+use strop_core::{
+    id::{DisplayColumn, DocumentId},
+    selection::Selection,
+    Buffer,
+};
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Default)]
 pub(crate) struct Places {
@@ -24,4 +31,68 @@ pub(crate) struct Places {
     /// g;/g, walk: (index, history depth it was taken at) — a new
     /// commit invalidates the walk.
     pub(crate) change_idx: Option<(usize, usize)>,
+}
+
+pub(super) const SEEN_CAP: usize = 64;
+
+impl JumpRecord {
+    pub(super) fn valid_for(&self, buf: &Buffer) -> bool {
+        let valid = |offset: usize| offset <= buf.len_bytes() && buf.is_boundary(offset);
+        valid(self.offset)
+            && valid(self.anchor)
+            && valid(self.view_top)
+            && self.extras.iter().all(|s| valid(s.anchor) && valid(s.head))
+    }
+}
+
+impl Pane {
+    pub(super) fn remember(&mut self, record: JumpRecord) {
+        self.forget(record.document);
+        if self.seen.len() == SEEN_CAP {
+            self.seen.remove(0);
+        }
+        self.seen.push(record);
+        debug_assert!(self.seen.len() <= SEEN_CAP);
+    }
+
+    pub(super) fn forget(&mut self, id: DocumentId) {
+        self.seen.retain(|record| record.document != id);
+    }
+
+    pub(super) fn restore_record(&mut self, buf: &Buffer, record: &JumpRecord) {
+        debug_assert_eq!(self.doc, record.document);
+        let clamp = |offset: usize| buf.clamp_boundary(offset.min(buf.len_bytes()));
+        self.sels
+            .stretch_primary(clamp(record.anchor), clamp(record.offset));
+        self.sels
+            .set_extra_selections(record.extras.iter().map(|s| Selection {
+                anchor: clamp(s.anchor),
+                head: clamp(s.head),
+            }));
+        self.view_top = buf.line_of(clamp(record.view_top));
+        self.hscroll = record.hscroll;
+        self.desired_column = None;
+    }
+
+    /// A new explicit destination has no saved selection to inherit.
+    pub(crate) fn bind(&mut self, id: DocumentId, target: Option<&Document>) {
+        self.doc = id;
+        self.terminal_input = false;
+        self.desired_column = None;
+        // The live view replaces this entry when it leaves again.
+        let own = self
+            .seen
+            .iter()
+            .position(|r| r.document == id)
+            .map(|i| self.seen.remove(i));
+        if let Some(doc) = target {
+            if let Some(record) = own.as_ref().or(doc.last_view.as_ref()) {
+                self.restore_record(doc.buf(), record);
+                return;
+            }
+        }
+        self.sels = Default::default();
+        self.view_top = 0;
+        self.hscroll = DisplayColumn::new(0);
+    }
 }

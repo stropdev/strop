@@ -37,14 +37,14 @@ pub enum Action {
 
 // the two versions
 pub const SCHEMA_VERSION: u32 = 3;                // the shape of a log row; strop-trace
-const SEMANTIC_VERSION: u32 = 19;                 // what the recorded steps mean; stored in the seed
+const SEMANTIC_VERSION: u32 = 44;                 // what the recorded steps mean; stored in the seed
 ```
 
 ## Rules
 
 **What is recorded, in order.**
 
-1. One `Seed`, taken after startup has opened its files, loaded the configuration and restored the session, and before any service starts: every document with its identifier, text, revision, undo history and disk baseline; panes, tabs and the current directory; the configuration; the semantic version.
+1. One `Seed`, taken after startup has opened its files, loaded the configuration and restored the session, and before any service starts: every document with its identifier, text, revision, undo history and disk baseline and last view; panes with their remembered buffer views, tabs and the current directory; the configuration; the semantic version.
 2. For each step: the `Action` with its tick, written before the step runs; then every `Request` and `Call` the step makes, in the order it makes them; then one `Check`.
 3. `End`.
 

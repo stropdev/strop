@@ -82,7 +82,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 42: the current block and position, Git hunk gutter and paired
 // replacement previews change recorded frame cells (#958).
 // Version 43: a recorded letter key with Caps Lock on types its other case (#433).
-const SEMANTIC_VERSION: u32 = 43;
+// Version 44: implicit buffer switches restore each pane's remembered place (#1052).
+const SEMANTIC_VERSION: u32 = 44;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.
@@ -90,6 +91,8 @@ const SEMANTIC_VERSION: u32 = 43;
 struct DocSeed {
     buffer: BufferSeed,
     file: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_view: Option<crate::editor::JumpRecord>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -161,6 +164,7 @@ impl Seed {
             documents: editor.docs.seed_with(|document| DocSeed {
                 buffer: document.buf().seed(),
                 file: matches!(document.source, DocumentSource::File),
+                last_view: document.last_view.clone(),
             }),
             panes: editor.panes.clone(),
             mru: editor.mru.clone(),
@@ -215,11 +219,13 @@ impl Seed {
             let document = value
                 .map(|seed| {
                     let buffer = seed.buffer.into_buffer().map_err(io::Error::other)?;
-                    Ok::<_, io::Error>(if seed.file {
+                    let mut doc = if seed.file {
                         Document::new(buffer)
                     } else {
                         Document::scratch(buffer)
-                    })
+                    };
+                    doc.last_view = seed.last_view;
+                    Ok::<_, io::Error>(doc)
                 })
                 .transpose()?;
             slots.push((generation, document));
@@ -242,6 +248,15 @@ impl Seed {
             || self.mru.iter().any(|id| docs.get(*id).is_none())
         {
             return Err(io::Error::other("invalid initial document references"));
+        }
+        for (id, doc) in docs.iter() {
+            if doc
+                .last_view
+                .as_ref()
+                .is_some_and(|r| r.document != id || !r.valid_for(doc.buf()))
+            {
+                return Err(io::Error::other("invalid initial document view"));
+            }
         }
         for pane in self.panes.iter().chain(self.tabs.panes()) {
             let buffer = &docs
@@ -267,19 +282,23 @@ impl Seed {
             {
                 return Err(io::Error::other("invalid initial jump list"));
             }
+            if pane.seen.len() > super::super::places::SEEN_CAP
+                || pane.seen.iter().enumerate().any(|(i, r)| {
+                    docs.get(r.document).is_none_or(|d| !r.valid_for(d.buf()))
+                        || pane
+                            .seen
+                            .iter()
+                            .take(i)
+                            .any(|other| other.document == r.document)
+                })
+            {
+                return Err(io::Error::other("invalid remembered buffer view"));
+            }
             for record in &pane.jumps.entries {
-                let Some(document) = docs.get(record.document) else {
-                    continue; // traversal skips dead documents without removing them
-                };
-                let buffer = &document.buf();
-                let valid = |offset| offset <= buffer.len_bytes() && buffer.is_boundary(offset);
-                if !valid(record.offset)
-                    || !valid(record.anchor)
-                    || !valid(record.view_top)
-                    || record
-                        .extras
-                        .iter()
-                        .any(|selection| !valid(selection.anchor) || !valid(selection.head))
+                // Unlike remembered views, a jump may refer to a closed buffer.
+                if docs
+                    .get(record.document)
+                    .is_some_and(|d| !record.valid_for(d.buf()))
                 {
                     return Err(io::Error::other("invalid initial jump record"));
                 }
@@ -332,6 +351,28 @@ mod tests {
         let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(Vec::new()));
         let replayed = seed.into_editor(tape).unwrap();
         assert_eq!(replayed.view().jumps, expected);
+    }
+
+    #[test]
+    fn first_switch_after_replay_restores_a_hidden_document() {
+        let mut editor = Editor::new_in(
+            Buffer::from_text("one\ntwo\nthree\n"),
+            PathBuf::from("/virtual"),
+        );
+        let first = editor.current();
+        let other = editor
+            .docs
+            .try_insert(Document::new(Buffer::from_text("other")))
+            .unwrap();
+        editor.feed_text("G");
+        let expected = editor.jump_record();
+        editor.switch_to(other);
+        let seed = Seed::capture(&editor).unwrap();
+        let tape = std::rc::Rc::new(strop_trace::replay::Tape::replay(Vec::new()));
+        let mut replayed = seed.into_editor(tape).unwrap();
+        assert_eq!(replayed.doc(first).last_view.as_ref(), Some(&expected));
+        replayed.switch_to(first);
+        assert_eq!(replayed.jump_record(), expected);
     }
 
     #[test]

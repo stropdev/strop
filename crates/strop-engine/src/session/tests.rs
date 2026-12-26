@@ -600,3 +600,41 @@ fn remembered_remotes_are_versioned_and_a_newer_file_is_left_alone() {
     assert!(is_newer(&remotes::remember(base, home).unwrap_err()));
     assert_eq!(std::fs::read(&path).unwrap(), bytes, "left untouched");
 }
+
+#[test]
+fn hidden_buffer_place_survives_a_session_and_clamps_to_changed_disk_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let a = root.join("alpha");
+    let b = root.join("beta");
+    std::fs::write(&a, "first\nsecond\nthird\nfourth\n").unwrap();
+    std::fs::write(&b, "other\n").unwrap();
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&a).unwrap());
+    e.cwd = root.to_owned();
+    e.state_dir = Some(root.join("state"));
+    e.feed_text("4Glll");
+    e.view_mut().view_top = 2;
+    let other = e
+        .docs
+        .try_insert(Document::new(
+            crate::editor::test_support::open_buffer(&b).unwrap(),
+        ))
+        .unwrap();
+    e.switch_to(other);
+    save(&e);
+    for (text, line, col, top) in [(None, 3, 3, 2), (Some("界\n"), 0, 0, 0)] {
+        if let Some(text) = text {
+            std::fs::write(&a, text).unwrap();
+        }
+        let mut restored = Editor::new(Buffer::from_text(""));
+        restored.cwd = root.to_owned();
+        restored.state_dir = e.state_dir.clone();
+        assert!(restore(&mut restored).unwrap());
+        assert_eq!(restored.buf().path.as_ref(), Some(&b));
+        restored.feed_text("<c-^>");
+        assert_eq!(restored.buf().path.as_ref(), Some(&a));
+        assert_eq!(restored.buf().line_of(restored.head()), line);
+        assert_eq!(restored.buf().col_of(restored.head()), col);
+        assert_eq!(restored.view_top(), top);
+    }
+}

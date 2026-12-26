@@ -117,6 +117,26 @@ struct BufferState {
     undo_hash: u64,
 }
 
+impl BufferState {
+    fn place(&self, document: strop_core::id::DocumentId, buf: &strop_core::Buffer) -> JumpRecord {
+        let last = buf.last_content_line();
+        let line = self.line.min(last);
+        let offset = buf.clamp_boundary(
+            buf.line_start(line)
+                .saturating_add(self.col)
+                .min(buf.line_end(line)),
+        );
+        JumpRecord {
+            document,
+            offset,
+            anchor: offset,
+            view_top: buf.line_start(self.view_top.min(last)),
+            hscroll: strop_core::id::DisplayColumn::new(0),
+            extras: Vec::new(),
+        }
+    }
+}
+
 /// Fully owned work item: move this to a blocking persistence worker.
 #[derive(Debug)]
 pub(crate) struct SaveRequest {
@@ -168,15 +188,18 @@ pub(crate) fn capture(editor: &Editor) -> Option<Session> {
             (None, 0)
         };
         captured.push(buf.snapshot());
+        let (head, view_top) = if active {
+            (editor.head(), editor.view_top())
+        } else if let Some(record) = &doc.last_view {
+            (record.offset, buf.line_of(record.view_top))
+        } else {
+            (0, 0)
+        };
         buffers.push(BufferState {
             path: path.clone(),
-            line: if active {
-                buf.line_of(editor.head())
-            } else {
-                0
-            },
-            col: if active { buf.col_of(editor.head()) } else { 0 },
-            view_top: if active { editor.view_top() } else { 0 },
+            line: buf.line_of(head),
+            col: buf.col_of(head),
+            view_top,
             undo,
             undo_hash,
         });
@@ -356,18 +379,6 @@ impl Session {
             }
             documents.push(Document::new(buf));
         }
-        let b = &self.buffers[self.current];
-        let selected = &documents[self.current].buf();
-        let last_line = selected.len_lines().saturating_sub(1);
-        let line = b.line.min(last_line);
-        let start = selected.line_start(line);
-        let end = if line < last_line {
-            selected.line_start(line + 1).saturating_sub(1)
-        } else {
-            selected.len_bytes()
-        };
-        let head = selected.clamp_boundary(start.saturating_add(b.col).min(end));
-        let top = b.view_top.min(last_line);
         // All fallible work is complete. Insert first, then remove old IDs, so
         // arena generations cannot accidentally alias an outstanding old ID.
         // Preflight capacity (0056 AR13): refusal leaves every existing
@@ -382,21 +393,22 @@ impl Session {
             editor.lsp_close_document(id);
         }
         let mut ids = Vec::with_capacity(documents.len());
-        for doc in documents {
+        for (doc, saved) in documents.into_iter().zip(&self.buffers) {
             let Ok(id) = editor.docs.try_insert(doc) else {
                 unreachable!("restore preflighted the arena's capacity");
             };
+            if let Some(doc) = editor.docs.get_mut(id) {
+                doc.last_view = Some(saved.place(id, doc.buf()));
+            }
             ids.push(id);
         }
         let current = ids[self.current];
         let jumps = restore_jumps(&self.jumps, &self.buffers, &ids, &editor.docs);
         for pane in editor.panes.iter_mut().chain(editor.tabs.panes_mut()) {
-            pane.doc = current;
-            pane.view_top = 0;
-            pane.sels = Default::default();
             pane.jumps = Default::default();
+            pane.seen.clear();
+            pane.bind(current, editor.docs.get(current));
         }
-        editor.view_mut().doc = current;
         editor.view_mut().jumps = jumps;
         let history = std::mem::take(&mut self.history);
         editor.cmdline.history.ex =
@@ -408,8 +420,6 @@ impl Session {
         }
         editor.mru = ids;
         editor.touch_mru(current);
-        editor.set_head(head);
-        editor.view_mut().view_top = top;
         editor.clamp_cursor();
         editor.generation += 1;
         editor.focus_epoch += 1;

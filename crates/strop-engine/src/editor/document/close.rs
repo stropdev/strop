@@ -44,6 +44,7 @@ impl Editor {
             self.cancel_cmdline();
         }
         for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+            pane.forget(scratch);
             if pane.doc == scratch {
                 pane.doc = replacement;
             }
@@ -63,6 +64,9 @@ impl Editor {
     /// already moved every pane off it — except `close_buffer`, which
     /// rebinds the panes from the returned record.
     pub(crate) fn release_document(&mut self, closed: DocumentId) -> Released {
+        for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
+            pane.forget(closed);
+        }
         self.forget_terminal_document(closed);
         debug_assert!(
             !self.collections.values().any(|collection| collection
@@ -159,17 +163,12 @@ impl Editor {
             });
             for pane in self.panes.iter_mut().chain(self.tabs.panes_mut()) {
                 if pane.doc == closed {
-                    pane.doc = next;
-                    pane.sels = Default::default();
-                    pane.view_top = 0;
-                    pane.hscroll = strop_core::id::DisplayColumn::new(0);
-                    pane.desired_column = None;
+                    pane.bind(next, self.docs.get(next));
                 }
             }
             self.switch_to(next);
-            self.set_head(0);
-            self.view_mut().view_top = 0;
-            self.view_mut().hscroll = strop_core::id::DisplayColumn::new(0);
+            self.clamp_cursor();
+            self.restore_terminal_view(next);
             // a closing surface hands the cursor and view back to the
             // document it opened from — by id, no index math (0011 §1)
             if let Some(ret) = released

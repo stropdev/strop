@@ -188,6 +188,7 @@ fn show(editor: &mut Editor, page: TabPage) {
 
 fn leave(editor: &mut Editor) {
     editor.cancel_cmdline();
+    editor.remember_place(false);
     editor.cancel_open(strop_core::worker::CancelReason::Superseded);
 }
 
@@ -240,7 +241,7 @@ pub(crate) fn open_document(editor: &mut Editor, document: DocumentId) {
     let pane = if document == view.doc {
         view.clone()
     } else {
-        Pane::fresh(document, view.jumps.clone())
+        editor.pane_for_document(document)
     };
     open(editor, pane);
 }

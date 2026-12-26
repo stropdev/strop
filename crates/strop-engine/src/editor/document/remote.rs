@@ -43,6 +43,7 @@ impl Document {
             source: DocumentSource::Remote(Box::new(source)),
             external_change: false,
             loan: None,
+            last_view: None,
         }
     }
     pub(crate) fn remote_snapshot(snapshot: RemoteSnapshot) -> Self {

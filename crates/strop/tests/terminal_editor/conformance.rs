@@ -65,7 +65,10 @@ fn bytes(input: &Value) -> Vec<u8> {
                 out.push(0x1b);
             }
             if held("control") {
-                out.push(c as u8 & 0x1f);
+                // The notation parser represents Ctrl-^ as Ctrl-Shift-6.
+                // Apply the control mask to the shifted character, not to 6 (Ctrl-V).
+                let ch = if c == '6' && held("shift") { '^' } else { c };
+                out.push(ch as u8 & 0x1f);
             } else {
                 out.extend(c.to_string().into_bytes());
             }
@@ -279,6 +282,16 @@ scenarios! {
     paired_ink,
     paste_in_insert,
     picker_open_and_close,
+    place_alternate,
+    place_buffers,
+    place_edit,
+    place_files,
+    place_line,
+    place_next,
+    place_number,
+    place_panes,
+    place_previous,
+    place_reload,
     quit_with_unsaved_buffer,
     redo,
     resize,

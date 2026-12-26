@@ -52,6 +52,8 @@ pub struct Document {
     /// screen after an event, or once it is edited; while it stands and
     /// nothing holds the document, the collection's close releases it.
     pub(crate) loan: Option<strop_core::id::BufferRevision>,
+    /// The last pane to leave this buffer supplies the fallback for a new pane.
+    pub(crate) last_view: Option<JumpRecord>,
 }
 
 impl Document {
@@ -136,6 +138,7 @@ impl Document {
             source: DocumentSource::File,
             external_change: false,
             loan: None,
+            last_view: None,
         }
     }
 
@@ -154,6 +157,7 @@ impl Document {
             source: DocumentSource::Scratch,
             external_change: false,
             loan: None,
+            last_view: None,
         }
     }
 
@@ -173,6 +177,7 @@ impl Document {
             })),
             external_change: false,
             loan: None,
+            last_view: None,
             indent_override: IndentOverride::default(),
             detection: None,
         }
@@ -195,6 +200,7 @@ impl Document {
             source: DocumentSource::Output { return_to: None },
             external_change: false,
             loan: None,
+            last_view: None,
         }
     }
 
@@ -473,6 +479,15 @@ impl Editor {
 
     /// Switch the active view to a document.
     pub fn switch_to(&mut self, id: strop_core::id::DocumentId) {
+        self.switch_document(id, true);
+    }
+
+    /// Line, search, jump and LSP landings supply their own position.
+    pub(crate) fn switch_to_target(&mut self, id: strop_core::id::DocumentId) {
+        self.switch_document(id, false);
+    }
+
+    fn switch_document(&mut self, id: strop_core::id::DocumentId, restore: bool) {
         let switching = self.current() != id;
         if switching {
             self.remember_directory_view();
@@ -482,15 +497,10 @@ impl Editor {
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
         self.focus_epoch += 1;
         if switching {
-            let view = self.view_mut();
-            view.sels = strop_core::selection::SelectionSet::default();
-            view.view_top = 0;
-            view.hscroll = strop_core::id::DisplayColumn::new(0);
-            view.desired_column = None;
-            view.terminal_input = false;
-        }
-        self.view_mut().doc = id;
-        if switching {
+            self.remember_place(true);
+            let doc = self.docs.get(id).filter(|_| restore);
+            self.panes[self.active_pane].bind(id, doc);
+            self.clamp_cursor();
             self.restore_terminal_view(id);
             self.note_file_visit(id);
         }

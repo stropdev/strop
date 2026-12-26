@@ -65,6 +65,7 @@ Every holder, as inventoried at `51adeb18` (the "today: moved at" column is that
 | Selections of every pane, in the current tab and in parked tabs | `editor/panes/mod.rs:34`, `editor/tabs/mod.rs:30` | `Point` per endpoint, then merge | in sync `:224-234`; also `cursor.rs:216`, `structural_indent.rs:451`, `collections/view_positions.rs:95` |
 | Marks `a` to `z` | `editor/mod.rs:210` | `Mark` | in sync `:195-208` |
 | Last Visual area (`gv`, `'<`, `'>`), last insert position (`gi`, `'^`) | `editor/mod.rs:218,220`; `visual/mod.rs:25`; `cursor.rs:12` | `LineMark` | in sync `:211-223`, only when the edited document is the current one |
+| Remembered buffer views (D-054): each pane's 64 most recently left documents and each document's last view | `Pane.seen`, `Document.last_view` | `Point` for the caret, anchor, extra selections and top line's start byte | `map_navigation_records`, including parked tabs |
 | Jump records: caret, anchor, extra selections, first visible line | `editor/jumps.rs:34` in `panes/mod.rs:43` | `Point` each (the visible line is stored as its start byte) | `jumps.rs:49-88` from sync `:141` |
 | Return points of surface, output, help, remote and folder documents | `editor/document/surfaces.rs`, `document/directory.rs:28` | `Point` each | same |
 | The search origin of the picker and of the retained search | `editor/picker/search.rs:20` | `Point` each | same |
@@ -86,6 +87,16 @@ Every holder, as inventoried at `51adeb18` (the "today: moved at" column is that
 | The prompt's origin pane; an occurrence session; a `:s///c` session; an open undo browser | `editor/cmdline/mod.rs:28`, `occurrence.rs`, `ex/substitute/confirm.rs`, `undo.rs:13` | `Dropped` on an edit they did not make | each checks a revision or is cancelled in `apply` (`transact.rs:53-59`) |
 
 The change list (`g;`, `g,`, `` `. ``) is not a holder: it is read from the history's nodes ([history.md](history.md)). **today:** it returns the recorded offsets unmoved by later steps (`history.rs:371-384`), and `` `. `` reads the oldest entry of a newest-first list (`cursor.rs:338`).
+
+## Switching buffers (D-054)
+
+A switch without a destination restores the pane's previous selection and scroll for the document, then the document's last view, then the beginning. The active view of a closing pane remains available to other panes. A same-buffer switch leaves its view alone. Explicit line, search, jump and language-server targets win. Directories and terminals retain their own view rules. Closing a document removes its places from all panes.
+
+| ID | Statement | Held by |
+|---|---|---|
+| `SEEN-1` | Every remembered offset stays within its buffer on a character boundary through edits and reloads | `test`: `editor::places::tests` |
+| `SEEN-2` | A switch back without an explicit target restores selection and scroll | `test`: `editor::places::tests`, conformance scenarios |
+| `SEEN-3` | An explicit destination overrides the remembered view | `test`: `:e +N`, jump and LSP navigation tests |
 
 ## Derived state
 

@@ -1,0 +1,12 @@
+# Switching back without a line restores this pane's last place (#1052).
+#! file alpha.txt "one\ntwo\nthree\nfour\nfive\n"
+#! file beta.txt "other\n"
+#! open alpha.txt
+#! expect "4:2"
+resize 100 20
+keys 4Gl:e beta.txt<cr>
+settle
+frame
+keys :b 1<cr>
+settle
+frame
