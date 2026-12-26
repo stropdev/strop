@@ -131,6 +131,18 @@ fn conflicts_are_their_own_section_and_staging_resolves() {
 }
 
 #[test]
+fn a_failed_conflict_read_is_not_an_absent_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let parent = dir.path().join("src");
+    let file = parent.join("ledger.rs");
+    assert_eq!(conflict_text(&file).unwrap(), None);
+    // ENOTDIR, even as root: the worktree parent changed shape.
+    std::fs::write(&parent, "not a directory").unwrap();
+    let error = conflict_text(&file).unwrap_err();
+    assert!(error.to_string().contains("src/ledger.rs"), "{error}");
+}
+
+#[test]
 fn only_two_sided_unmerged_regular_text_is_scanned() {
     let (dir, repo) = fixture();
     let root = dir.path();

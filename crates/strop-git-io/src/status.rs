@@ -68,6 +68,23 @@ fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|byte| *byte == 0)
 }
 
+/// A file can disappear before either operation. Treat both absences the
+/// same, but never mistake a failed observation for a resolved conflict.
+fn conflict_text(path: &Path) -> Result<Option<Vec<u8>>, GitError> {
+    let read = std::fs::symlink_metadata(path).and_then(|meta| {
+        if meta.is_file() {
+            std::fs::read(path).map(Some)
+        } else {
+            Ok(None)
+        }
+    });
+    match read {
+        Ok(bytes) => Ok(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(io("read", path, error)),
+    }
+}
+
 impl Repo {
     /// The git directory (`.git`, or a linked worktree's own).
     pub(crate) fn git_dir(&self) -> &Path {
@@ -81,17 +98,8 @@ impl Repo {
         if index.get_path(rel, 2).is_none() || index.get_path(rel, 3).is_none() {
             return Ok((None, 0));
         }
-        let path = self.workdir.join(rel);
-        match std::fs::symlink_metadata(&path) {
-            Ok(meta) if !meta.is_file() => return Ok((None, 0)),
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, 0)),
-            Err(error) => return Err(io("stat", &path, error)),
-        }
-        let bytes = match std::fs::read(&path) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, 0)),
-            Err(error) => return Err(io("read", &path, error)),
+        let Some(bytes) = conflict_text(&self.workdir.join(rel))? else {
+            return Ok((None, 0));
         };
         if is_binary(&bytes) {
             return Ok((None, 0));
