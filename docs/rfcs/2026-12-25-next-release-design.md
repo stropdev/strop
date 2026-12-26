@@ -17,7 +17,7 @@ blocked_on: []
 
 **Status: accepted.** The maintainer answered the open questions on 2026-12-25 and handed the work to a builder. Nothing here overrides an accepted RFC, an issue's accepted text or a spec. Where this document and one of those differ, they hold, and this document is wrong.
 
-**Scope amendment, 2026-12-26.** The maintainer chose to cut 0.83.0 after [#1088](https://github.com/stropdev/strop/pull/1088) and [#1091](https://github.com/stropdev/strop/pull/1091). This supersedes the cutoff in D and F1, not the design or release gates. Unfinished work continues in [0.84.0](https://github.com/stropdev/strop/milestone/101); [the 0.83 milestone](https://github.com/stropdev/strop/milestone/99) records the cut.
+**Scope amendment, 2026-12-26.** The maintainer chose to cut 0.83.0 after [#1088](https://github.com/stropdev/strop/pull/1088) and [#1091](https://github.com/stropdev/strop/pull/1091). This supersedes the cutoff in D and F1, not the design or release gates. Unfinished work continues in [0.84.0](https://github.com/stropdev/strop/milestone/101); [the 0.83 milestone](https://github.com/stropdev/strop/milestone/99) records the cut. The maintainer chose to ship the Linux and WSL terminal visuals first. The optional Windows zip and its clean-machine check move together to the next release ([#382](https://github.com/stropdev/strop/issues/382), D-066).
 
 ## What this is
 
