@@ -16,7 +16,7 @@ pub struct Grid {
 impl Grid {
     /// The editor's colours, or the compiled-in fallback until it has sent a theme.
     pub fn palette(&self) -> Palette {
-        Palette::from_theme(self.facts.theme.map(|t| (t.base, t.text, t.cursor)))
+        Palette::from_theme(self.facts.theme)
     }
     /// The run that covers (x, y).
     pub fn run_at(&self, x: u16, y: u16) -> Option<&Run> {
@@ -100,14 +100,27 @@ mod tests {
     fn the_palette_follows_the_theme_fact_and_falls_back_without_it() {
         let mut grid = Grid::default();
         assert_eq!(grid.palette(), Palette::FALLBACK);
-        grid.facts.theme = Some(strop_bridge::Theme {
+        // Distinct inks so the test observes every field of the fact.
+        let theme = strop_bridge::Theme {
             base: 0xf8f8f3,
             text: 0x20362d,
             accent: 0x1a6650,
-            cursor: 0x20362d,
+            cursor: 0x593463,
+        };
+        grid.facts.theme = Some(theme);
+        assert_eq!(
+            grid.palette(),
+            Palette {
+                base: theme.base,
+                text: theme.text,
+                cursor: theme.cursor,
+            }
+        );
+        grid.facts.theme = Some(strop_bridge::Theme {
+            cursor: theme.base,
+            ..theme
         });
-        let palette = grid.palette();
-        assert_eq!((palette.base, palette.cursor), (0xf8f8f3, 0x20362d));
+        assert_eq!(grid.palette().cursor, theme.accent);
     }
 
     fn run(n: u16, glyph: &str, skip: bool) -> Run {

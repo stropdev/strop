@@ -1,5 +1,5 @@
-//! The window is a separate workspace. Check its contrast-test inputs against
-//! the editor's live registry without linking the window into the editor (#994).
+//! Check the window's contrast-test inputs and startup colours against the live
+//! registry without linking its separate workspace into the editor (#994, #1031).
 
 use std::collections::BTreeSet;
 
@@ -8,7 +8,6 @@ use strop_core::theme::{Rgb, ThemeId};
 const PALETTE: &str = include_str!("../../strop-gui/src/palette.rs");
 
 // Keep the declaration and every nonblank line up to the closing delimiter.
-// This also works for `pub const FALLBACK:` and `};` when #1031 updates it.
 fn palette_block(prefix: &str, end: &str) -> (&'static str, Vec<(usize, &'static str)>) {
     let mut lines = (1..).zip(PALETTE.lines().map(str::trim));
     let (_, header) = lines
@@ -101,4 +100,34 @@ fn gui_themes_match_the_core_registry() {
         "strop-gui/src/palette.rs THEMES:\n{}",
         errors.join("\n")
     );
+}
+
+#[test]
+fn gui_fallback_matches_the_core_default() {
+    let (header, rows) = palette_block("pub const FALLBACK:", "};");
+    assert_eq!(header, "pub const FALLBACK: Palette = Palette {");
+    let id = ThemeId::default();
+    let theme = id.palette();
+    let expected = [
+        ("base", theme.bg.base),
+        ("text", theme.fg.text),
+        ("cursor", theme.fg.text),
+    ];
+    assert_eq!(rows.len(), expected.len(), "unexpected FALLBACK: {rows:?}");
+    for (field, rgb) in expected {
+        let actual = rows.iter().find_map(|(_, line)| {
+            let (key, value) = line.strip_suffix(',')?.split_once(':')?;
+            (key == field).then_some(value)
+        });
+        let value = actual.and_then(parse_rgb).unwrap_or_else(|| {
+            panic!("palette.rs: missing or malformed FALLBACK {field}: {rows:?}")
+        });
+        let expected = packed(rgb);
+        assert_eq!(
+            value,
+            expected,
+            "FALLBACK {field}: GUI 0x{value:06x}, core {} 0x{expected:06x}",
+            id.name()
+        );
+    }
 }

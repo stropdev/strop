@@ -3,6 +3,8 @@
 //! Pure and free of gpui, so the contrast rules are unit-tested without a window. The theme
 //! arrives as `Facts.theme` behind `Capability::Theme` (bridge spec, "Facts"; #443).
 
+use strop_bridge::Theme;
+
 /// The colours the window paints with, as `0xRRGGBB`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
@@ -15,21 +17,28 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Used before the first frame that carries facts, and when the editor did not agree
-    /// `theme`. It is the editor's Hone theme.
+    /// The editor's default, Copper, before the first theme fact or without `theme`.
     pub const FALLBACK: Palette = Palette {
-        base: 0x15171c,
-        text: 0xe6e1d6,
-        cursor: 0xe6e1d6,
+        base: 0x201e1c,
+        text: 0xefebe3,
+        cursor: 0xefebe3,
     };
 
-    /// The editor's colours (`base`, `text`, `cursor`), or the fallback without them.
-    pub fn from_theme(theme: Option<(u32, u32, u32)>) -> Self {
-        theme.map_or(Self::FALLBACK, |(base, text, cursor)| Palette {
+    pub fn from_theme(theme: Option<Theme>) -> Self {
+        let Some(Theme {
             base,
             text,
-            cursor: legible(cursor, base),
-        })
+            accent,
+            cursor,
+        }) = theme
+        else {
+            return Self::FALLBACK;
+        };
+        Self {
+            base,
+            text,
+            cursor: legible(cursor, accent, base),
+        }
     }
 
     /// The notice strip: the base nudged toward the text so it reads as a raised bar.
@@ -46,11 +55,14 @@ impl Palette {
 /// The cursor must stand out from the base by at least this ratio (#443).
 const CURSOR_CONTRAST: f64 = 3.;
 
-/// `cursor` if it meets `CURSOR_CONTRAST` on `base`, else black or white, whichever stands out more.
-fn legible(cursor: u32, base: u32) -> u32 {
-    if contrast(cursor, base) >= CURSOR_CONTRAST {
-        cursor
-    } else if contrast(0x000000, base) >= contrast(0xffffff, base) {
+/// Prefer the server's cursor, then its accent, before resorting to black or white.
+fn legible(cursor: u32, accent: u32, base: u32) -> u32 {
+    for ink in [cursor, accent] {
+        if contrast(ink, base) >= CURSOR_CONTRAST {
+            return ink;
+        }
+    }
+    if contrast(0x000000, base) >= contrast(0xffffff, base) {
         0x000000
     } else {
         0xffffff
@@ -103,6 +115,15 @@ mod tests {
         ("carbide", 0x0b0c0f, 0xf4f2ec),
     ];
 
+    fn with_text_cursor(base: u32, text: u32) -> Palette {
+        Palette::from_theme(Some(Theme {
+            base,
+            text,
+            accent: base, // No rescue ink: the theme's text must stand on its own.
+            cursor: text,
+        }))
+    }
+
     #[test]
     fn dark_channels_use_the_linear_segment_and_light_ones_the_power_curve() {
         // 10/255 is under 0.04045: its luminance is c / 12.92, so black against
@@ -124,7 +145,8 @@ mod tests {
     #[test]
     fn the_cursor_and_the_glyph_under_it_clear_three_to_one_on_every_theme() {
         for (name, base, text) in THEMES {
-            let palette = Palette::from_theme(Some((base, text, text)));
+            let palette = with_text_cursor(base, text);
+            assert_eq!(palette.cursor, text, "{name}: the text cursor must survive");
             // The cursor against the cells around it, and the glyph (drawn in `base`)
             // against the cursor.
             let ratio = contrast(palette.cursor, palette.base);
@@ -135,7 +157,7 @@ mod tests {
     #[test]
     fn the_notice_strip_keeps_its_text_readable_on_every_theme() {
         for (name, base, text) in THEMES {
-            let palette = Palette::from_theme(Some((base, text, text)));
+            let palette = with_text_cursor(base, text);
             assert_ne!(palette.strip(), base, "{name}: the strip is visible");
             let body = contrast(palette.text, palette.strip());
             assert!(body >= 4.5, "{name}: strip text {body:.2}:1");
@@ -145,19 +167,20 @@ mod tests {
     }
 
     #[test]
-    fn a_cursor_that_would_vanish_is_replaced() {
-        let faint = Palette::from_theme(Some((0xf8f8f3, 0x20362d, 0xe8a848)));
-        assert_eq!(faint.cursor, 0x000000);
-        let dark = Palette::from_theme(Some((0x15171c, 0x20362d, 0x15171d)));
-        assert_eq!(dark.cursor, 0xffffff);
-        let fine = Palette::from_theme(Some((0x15171c, 0xe6e1d6, 0xe8a848)));
-        assert_eq!(fine.cursor, 0xe8a848);
+    fn cursor_and_accent_must_each_clear_three_to_one() {
+        // Neighbouring greys on either side of 3:1 against black.
+        let faint = 0x595959;
+        let clear = 0x5a5a5a;
+        assert_eq!(legible(clear, 0xffaa00, 0), clear);
+        assert_eq!(legible(faint, clear, 0), clear);
+        assert_eq!(legible(0, faint, 0), 0xffffff);
+        assert_eq!(legible(0xeeeeee, 0xdddddd, 0xffffff), 0x000000);
     }
 
     #[test]
-    fn paper_gives_light_margins_and_the_default_stays_dark() {
-        let paper = Palette::from_theme(Some((0xf8f8f3, 0x20362d, 0x20362d)));
-        assert!(luminance(paper.base) > 0.9);
+    fn light_margins_follow_the_theme_and_the_default_stays_dark() {
+        let light = with_text_cursor(0xf8f8f3, 0x20362d);
+        assert!(luminance(light.base) > 0.9);
         assert!(luminance(Palette::from_theme(None).base) < 0.05);
     }
 

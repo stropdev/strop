@@ -347,7 +347,9 @@ impl Title {
 pub struct Theme {
     pub base: u32,
     pub text: u32,
+    /// Required by protocol 2. The window tries this ink if `cursor` misses 3:1 on `base`.
     pub accent: u32,
+    /// The editor uses `text` for the cursor; a block draws its glyph in `base`.
     pub cursor: u32,
 }
 

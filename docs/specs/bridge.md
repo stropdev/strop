@@ -102,7 +102,11 @@ The client paints the grid at the size the frame says, which after a resize can 
 
 **Cell codes (D-056).** `strop_bridge::cell` owns the numeric meanings, independent of the painter. `Color` uses 0 for the default, 1–16 for the ANSI names in order, 256–511 for indexed colours 0–255, and `0x01rrggbb` for RGB. Other numbers decode to `None`. `Style` uses the existing `Run` field (`u16`): bold 1, dim 2, italic 4, single underline 8, slow blink 16, rapid blink 32, reverse 64, hidden 128, crossed out 256. Bits combine independently; readers ignore unknown bits. The separate underline colour is a colour code, not an enable flag. Changing a host library's flag layout cannot change a recorded run.
 
-**Facts.** **today:** the editor fills the three and sends them behind their capabilities (`ui_stdio/mod.rs::facts`); the window advertises all three. It sets its title from the first, paints its margin, default cells, root fill, notice strip and cursor from the second (`strop-gui/src/palette.rs`; the compiled-in palette is only the fallback before the first frame with facts and for an editor that did not agree `theme`), and sends mouse input only while the third is true. The cursor colour is the text colour; a block cursor draws its glyph in `base`. The session fills them at each frame: the title and the theme from the view, mouse capture from the last host outputs. The window sets its title, paints its margin and cursor from the theme, and sends mouse input only while `mouse_capture` is true.
+**Facts.** The session fills the title and theme from the view and mouse capture from the last host outputs at each frame (`strop-server/src/ui_stdio/mod.rs::facts`). The window advertises all three capabilities, sets its title from `title` and sends mouse input only while `mouse_capture` is true.
+
+**Window colours (D-061).** Before the first `theme` fact, or when `theme` was not agreed, the window uses the editor's default, Copper. The fact supplies `base` for the margin, root fill and default background, and `text` for the default foreground. The notice strip uses both. The editor has no separate cursor ink: it sends `text` as `cursor`. A block cursor draws its glyph in `base`.
+
+Protocol 2 requires all four colours: removing `accent` would change the message shape. The window uses `cursor` if it reaches 3:1 against `base`, otherwise `accent` if it reaches 3:1, otherwise whichever of black and white contrasts more with `base`. The cells already carry their own accent colours.
 
 **Resize.** `Resize` with a zero side or more than 131,072 cells ends the session. Only the latest resize counts. The next frame after it is full.
 
@@ -215,6 +219,7 @@ The tests that hold these in code are `crates/strop/tests/session.rs` (the real 
 | `BRIDGE-19` | Painting and input go on during a transfer | `test`: `ui_stdio.rs::frames_and_input_go_on_while_a_reply_is_stalled`, `::a_chunked_copy_interleaves_with_frames` |
 | `BRIDGE-16` | Input keeps every field across the wire | `test`: `crates/strop/src/ui_stdio/input.rs::input_preserves_variant_and_every_field` |
 | `BRIDGE-20` | Colour and style codes round-trip without coupling to painter flags; the window decodes through `strop_bridge::cell` | `test`: `strop-bridge/src/cell.rs::tests`, `strop-server/src/frame_capture.rs::tests`, `strop-gui/src/paint.rs::tests`, `.github/scripts/test_mock_compare.py`; `gate`: `.github/scripts/gui-lints.py` rejects raw modifier masks |
+| `BRIDGE-21` | The window starts in the default theme and honours the four theme colours with a cursor contrast floor of 3:1 | `test`: `crates/strop/tests/gui_palette.rs::gui_fallback_matches_the_core_default`, `ui_stdio.rs::facts_arrive_with_the_frame_for_each_agreed_capability`, `strop-gui/src/grid.rs::tests::the_palette_follows_the_theme_fact_and_falls_back_without_it`, `strop-gui/src/palette.rs::tests` |
 
 ## Errors
 
