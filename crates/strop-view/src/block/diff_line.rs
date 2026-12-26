@@ -103,7 +103,7 @@ mod tests {
             old_count: 6,
             lines: Vec::new(),
         };
-        let t = Tokens::new(strop_core::theme::ThemeId::Hone);
+        let t = Tokens::new(strop_core::theme::ThemeId::Copper);
         let spans = hunk_header(&t, &hunk);
         let joined: String = spans.iter().map(|s| s.content.as_ref()).collect();
         // the buffer row IS Hunk::header(): byte equality keeps the
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn a_status_line_is_its_prefix_and_text() {
-        let t = Tokens::new(strop_core::theme::ThemeId::Vellum);
+        let t = Tokens::new(strop_core::theme::ThemeId::CopperLight);
         let line = DiffLine {
             origin: LineOrigin::Deletion,
             old_lineno: Some(2),

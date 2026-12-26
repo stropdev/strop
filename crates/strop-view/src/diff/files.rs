@@ -223,7 +223,7 @@ mod tests {
     }
 
     fn tokens() -> Tokens {
-        Tokens::new(strop_core::theme::ThemeId::Hone)
+        Tokens::new(strop_core::theme::ThemeId::Copper)
     }
 
     fn file(path: &str, added: usize) -> ChangedFile {

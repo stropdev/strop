@@ -39,16 +39,16 @@
 ~                                                                                                                                           
   NORMAL    main  .git/COMMIT_EDITMSG ●                                                                                          10%   1:1  
 
-  0: 1:#9c968d/#262422+b 4:#1f130b/#e08a52+b 1:#e08a52/#262422 72:#efebe3/#262422+b 8:#e0b04e/#262422+b 53:#262422/#262422 1:reset/reset
-  1: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 133:reset/#201e1c 1:reset/reset
-  2: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 62:#9c968d/#201e1c+i 71:reset/#201e1c 1:reset/reset
-  3: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 26:#9c968d/#201e1c+i 107:reset/#201e1c 1:reset/reset
-  4: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#9c968d/#201e1c+i 132:reset/#201e1c 1:reset/reset
-  5: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 16:#9c968d/#201e1c+i 117:reset/#201e1c 1:reset/reset
-  6: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 26:#9c968d/#201e1c+i 107:reset/#201e1c 1:reset/reset
-  7: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 17:#9c968d/#201e1c+i 116:reset/#201e1c 1:reset/reset
-  8: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 1:#9c968d/#201e1c+i 132:reset/#201e1c 1:reset/reset
-  9: 1:#9c968d/#201e1c+b 5:#9c968d/#201e1c 46:#9c968d/#201e1c+i 87:reset/#201e1c 1:reset/reset
+  0: 1:#968f85/#262422+b 4:#1f130b/#e8985f+b 1:#e8985f/#262422 72:#efebe3/#262422+b 8:#eeb480/#262422+b 53:#262422/#262422 1:reset/reset
+  1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 133:reset/#201e1c 1:reset/reset
+  2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 62:#968f85/#201e1c+i 71:reset/#201e1c 1:reset/reset
+  3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 26:#968f85/#201e1c+i 107:reset/#201e1c 1:reset/reset
+  4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#968f85/#201e1c+i 132:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 16:#968f85/#201e1c+i 117:reset/#201e1c 1:reset/reset
+  6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 26:#968f85/#201e1c+i 107:reset/#201e1c 1:reset/reset
+  7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 17:#968f85/#201e1c+i 116:reset/#201e1c 1:reset/reset
+  8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#968f85/#201e1c+i 132:reset/#201e1c 1:reset/reset
+  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 46:#968f85/#201e1c+i 87:reset/#201e1c 1:reset/reset
  10: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
  11: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
  12: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
@@ -78,4 +78,4 @@
  36: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
  37: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
  38: 1:#625d57/#201e1c 138:reset/#201e1c 1:reset/reset
- 39: 10:#1f130b/#e08a52+b 2:reset/#2a2826 4:#9c968d/#2a2826 2:reset/#2a2826 5:#c3bdb3/#2a2826 14:#efebe3/#2a2826 2:#e0b04e/#2a2826 89:reset/#2a2826 4:#9c968d/#2a2826 1:reset/#2a2826 7:#1f130b/#e08a52+b
+ 39: 10:#1f130b/#e8985f+b 2:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 5:#d0cabf/#2a2826 14:#efebe3/#2a2826 2:#eeb480/#2a2826 89:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826 7:#1f130b/#e8985f+b

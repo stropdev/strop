@@ -11,15 +11,15 @@
   15          ╰  tab  next ──────────────────╯  
  COMMAND    :'q,$d▏                mark not set 
 
-  0: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 6:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 24:reset/#f7f4ed 1:reset/reset
-  1: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 4:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
-  2: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 1:#1d2320/#f7f4ed 5:#2f6f83/#f7f4ed 1:#565e57/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
-  3: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#565e57/#f7f4ed 40:reset/#f7f4ed 1:#f7f4ed/#636b64
-  4: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 41:reset/#f7f4ed 1:#f7f4ed/#636b64
-  5: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 4:#57448a/#f7f4ed 1:#1d2320/#f7f4ed 8:#2f6f83/#f7f4ed 1:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 26:reset/#f7f4ed 1:#f7f4ed/#636b64
-  6: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#57448a/#f7f4ed 2:#1d2320/#f7f4ed 1:#636b64/#efebe1 10:#1d2320/#efebe1+b 21:#636b64/#efebe1 1:#464d47/#f7f4ed 1:#f7f4ed/#636b64
-  7: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#636b64/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#636b64/#efebe1 14:#1d2320/#efebe1 1:#636b64/#efebe1 1:#2f6548/#f7f4ed 1:#f7f4ed/#636b64
-  8: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#636b64/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#636b64/#efebe1 14:#1d2320/#efebe1 1:#636b64/#efebe1 1:#565e57/#f7f4ed 1:#f7f4ed/#636b64
-  9: 1:#636b64/#f7f4ed+b 5:#636b64/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#565e57/#f7f4ed 3:reset/#f7f4ed 1:#636b64/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#636b64/#efebe1 14:#1d2320/#efebe1 1:#636b64/#efebe1 1:reset/#f7f4ed 1:#f7f4ed/#636b64
- 10: 1:#636b64/#f1ede4+b 5:#9a4a1e/#f1ede4 8:#f1ede4/#f1ede4 2:#636b64/#efebe1 5:#9a4a1e/#e2ddd1+b 25:#636b64/#efebe1 1:#f1ede4/#f1ede4 1:reset/reset
- 11: 10:#ffffff/#2f6548+b 2:reset/#efebe1 1:#9a4a1e/#efebe1 5:#1d2320/#efebe1 1:#9a4a1e/#efebe1 16:reset/#efebe1 12:#b5443a/#efebe1 1:reset/#efebe1
+  0: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 6:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 24:reset/#f7f4ed 1:reset/reset
+  1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 8:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 4:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
+  2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 7:#1d2320/#f7f4ed 1:#424943/#f7f4ed 1:#1d2320/#f7f4ed 5:#0d5c74/#f7f4ed 1:#424943/#f7f4ed 25:reset/#f7f4ed 1:reset/reset
+  3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#424943/#f7f4ed 40:reset/#f7f4ed 1:#f7f4ed/#4e5448
+  4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 41:reset/#f7f4ed 1:#f7f4ed/#4e5448
+  5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 4:#064f6e/#f7f4ed 1:#1d2320/#f7f4ed 8:#0d5c74/#f7f4ed 1:#1d2320/#f7f4ed 1:#424943/#f7f4ed 26:reset/#f7f4ed 1:#f7f4ed/#4e5448
+  6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 2:#064f6e/#f7f4ed 2:#1d2320/#f7f4ed 1:#4e5448/#efebe1 10:#1d2320/#efebe1+b 21:#4e5448/#efebe1 1:#424943/#f7f4ed 1:#f7f4ed/#4e5448
+  7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#4e5448/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:#4e5448/#efebe1 1:#3d5626/#f7f4ed 1:#f7f4ed/#4e5448
+  8: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#4e5448/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:#4e5448/#efebe1 1:#424943/#f7f4ed 1:#f7f4ed/#4e5448
+  9: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 1:#d9d5ca/#f7f4ed 3:#1d2320/#f7f4ed 1:#424943/#f7f4ed 3:reset/#f7f4ed 1:#4e5448/#efebe1 1:#9a4a1e/#efebe1 1:#1d2320/#efebe1 1:#9a4a1e/#efebe1+b 7:#1d2320/#efebe1 6:#4e5448/#efebe1 14:#1d2320/#efebe1 1:#4e5448/#efebe1 1:reset/#f7f4ed 1:#f7f4ed/#4e5448
+ 10: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 8:#f1ede4/#f1ede4 2:#4e5448/#efebe1 5:#9a4a1e/#e2ddd1+b 25:#4e5448/#efebe1 1:#f1ede4/#f1ede4 1:reset/reset
+ 11: 10:#ffffff/#28583f+b 2:reset/#efebe1 1:#9a4a1e/#efebe1 5:#1d2320/#efebe1 1:#9a4a1e/#efebe1 16:reset/#efebe1 12:#8f2e25/#efebe1 1:reset/#efebe1

@@ -23,27 +23,27 @@
     gg                         top of file                                      
   NORMAL    help [RO]  Move                                          0%    1:2  
 
-  0: 2:reset/#201e1c 6:#1f130b/#e08a52+b 59:#9c968d/#201e1c 12:reset/#201e1c 1:#201e1c/#9c968d
-  1: 2:reset/#201e1c 1:#efebe3/#201e1c 12:#efebe3/#201e1c+b 3:#9c968d/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 11:#9c968d/#201e1c 5:#93bcd7/#201e1c+b 8:#9c968d/#201e1c 1:#e08a52/#201e1c+b 10:#9c968d/#201e1c 1:#e08a52/#201e1c+b 6:#9c968d/#201e1c 14:reset/#201e1c 1:reset/reset
+  0: 2:reset/#201e1c 6:#1f130b/#e8985f+b 59:#968f85/#201e1c 12:reset/#201e1c 1:#201e1c/#968f85
+  1: 2:reset/#201e1c 1:#efebe3/#201e1c 12:#efebe3/#201e1c+b 3:#968f85/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 11:#968f85/#201e1c 5:#a9c3cf/#201e1c+b 8:#968f85/#201e1c 1:#e8985f/#201e1c+b 10:#968f85/#201e1c 1:#e8985f/#201e1c+b 6:#968f85/#201e1c 14:reset/#201e1c 1:reset/reset
   2: 79:reset/#201e1c 1:reset/reset
-  3: 2:reset/#201e1c 2:#625d57/#201e1c 4:#e08a52/#201e1c+b 71:#625d57/#201e1c 1:reset/reset
+  3: 2:reset/#201e1c 2:#625d57/#201e1c 4:#e8985f/#201e1c+b 71:#625d57/#201e1c 1:reset/reset
   4: 79:reset/#201e1c 1:reset/reset
   5: 2:reset/#201e1c 2:#625d57/#201e1c 6:#efebe3/#201e1c+b 69:#625d57/#201e1c 1:reset/reset
-  6: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 45:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
-  7: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 35:#efebe3/#201e1c 29:reset/#201e1c 1:reset/reset
-  8: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 52:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
-  9: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 52:#efebe3/#201e1c 18:reset/#201e1c 1:reset/reset
- 10: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 50:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
- 11: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 50:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
- 12: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 51:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
- 13: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 62:#efebe3/#201e1c 10:reset/#201e1c 1:reset/reset
- 14: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 47:#efebe3/#201e1c 25:reset/#201e1c 1:reset/reset
- 15: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 52:#efebe3/#201e1c 12:reset/#201e1c 1:reset/reset
- 16: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 51:#efebe3/#201e1c 19:reset/#201e1c 1:reset/reset
- 17: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 54:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
+  6: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 45:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
+  7: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 35:#efebe3/#201e1c 29:reset/#201e1c 1:reset/reset
+  8: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 52:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
+  9: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 52:#efebe3/#201e1c 18:reset/#201e1c 1:reset/reset
+ 10: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 50:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
+ 11: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 50:#efebe3/#201e1c 23:reset/#201e1c 1:reset/reset
+ 12: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 51:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
+ 13: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 62:#efebe3/#201e1c 10:reset/#201e1c 1:reset/reset
+ 14: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 47:#efebe3/#201e1c 25:reset/#201e1c 1:reset/reset
+ 15: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 52:#efebe3/#201e1c 12:reset/#201e1c 1:reset/reset
+ 16: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 51:#efebe3/#201e1c 19:reset/#201e1c 1:reset/reset
+ 17: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 54:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
  18: 2:reset/#201e1c 48:#efebe3/#201e1c 29:reset/#201e1c 1:reset/reset
- 19: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 1:#efebe3/#201e1c 2:#e08a52/#201e1c+b 66:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
+ 19: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 66:#efebe3/#201e1c 4:reset/#201e1c 1:reset/reset
  20: 2:reset/#201e1c 49:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
- 21: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 1:#efebe3/#201e1c 1:#e08a52/#201e1c+b 40:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
- 22: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e08a52/#201e1c+b 36:#efebe3/#201e1c 37:reset/#201e1c 1:reset/reset
- 23: 10:#1f130b/#e08a52+b 2:reset/#2a2826 4:#efebe3/#2a2826 5:#e0b04e/#2a2826 2:reset/#2a2826 4:#c3bdb3/#2a2826 40:reset/#2a2826 4:#9c968d/#2a2826 2:reset/#2a2826 7:#c3bdb3/#2a2826
+ 21: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 40:#efebe3/#201e1c 28:reset/#201e1c 1:reset/reset
+ 22: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 36:#efebe3/#201e1c 37:reset/#201e1c 1:reset/reset
+ 23: 10:#1f130b/#e8985f+b 2:reset/#2a2826 4:#efebe3/#2a2826 5:#eeb480/#2a2826 2:reset/#2a2826 4:#d0cabf/#2a2826 40:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 7:#d0cabf/#2a2826

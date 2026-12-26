@@ -131,11 +131,7 @@ fn the_tonal_ladder_has_visible_steps() {
 fn selection_is_visible_and_overlays_keep_their_order() {
     for id in ThemeId::ALL {
         let bg = id.palette().bg;
-        let floor = match id {
-            ThemeId::Slate => 1.49,
-            _ if id.is_light() => 1.45,
-            _ => 1.55,
-        };
+        let floor = if id.is_light() { 1.45 } else { 1.55 };
         assert_at_least(id, "selection", bg.selection, bg.base, floor);
         assert_ne!(bg.diff_add, bg.diff_del, "{}", id.name());
         for (role, weak, strong) in [
@@ -205,29 +201,13 @@ fn registry_names_round_trip_and_the_default_is_copper() {
     assert_eq!(ThemeId::from_name("nord"), None);
     assert_eq!(ThemeId::from_name("catppuccin-mocha"), None);
     assert_eq!(ThemeId::from_name("dark"), None);
-    assert_eq!(
-        ThemeId::choices(),
-        "copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"
-    );
+    assert_eq!(ThemeId::choices(), "copper, copper-light, alder, carbide");
 }
 
 #[test]
 fn every_palette_has_its_own_label_and_description() {
     let labels: Vec<_> = ThemeId::ALL.iter().map(|id| id.label()).collect();
-    assert_eq!(
-        labels,
-        [
-            "Copper",
-            "Copper Light",
-            "Hone",
-            "Kiln",
-            "Slate",
-            "Carbide",
-            "Vellum",
-            "Paper",
-            "Paper Dark"
-        ]
-    );
+    assert_eq!(labels, ["Copper", "Copper Light", "Alder", "Carbide",]);
     let mut seen = std::collections::HashSet::new();
     for id in ThemeId::ALL {
         let text = id.description();
@@ -238,4 +218,49 @@ fn every_palette_has_its_own_label_and_description() {
         ThemeId::Copper.description(),
         "Warm charcoal, ivory and copper; the default"
     );
+}
+
+#[test]
+fn text_clears_the_floor_on_each_painted_plane() {
+    for id in ThemeId::ALL {
+        let theme = id.palette();
+        let bg = &theme.bg;
+        for plane in [
+            bg.base,
+            bg.surface,
+            bg.cursorline,
+            bg.selection,
+            bg.pair,
+            bg.preview,
+            bg.raised,
+            bg.flash,
+        ] {
+            for (role, ink) in syntax_inks(&theme.syn).into_iter().chain([
+                ("muted", theme.fg.muted),
+                ("accent", theme.accent),
+                ("secondary", theme.fg.secondary),
+            ]) {
+                let painted = theme.readable(ink, plane);
+                assert_at_least(id, role, painted, plane, 4.5);
+                if contrast(ink, plane) >= 4.5 {
+                    assert_eq!(painted, ink, "{} {role}", id.name());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn literals_use_leaf_green_and_copper_keeps_its_quiet_comment() {
+    for theme in [COPPER, COPPER_LIGHT, ALDER] {
+        let literal = theme.syn.string;
+        assert!(literal.g > literal.r && literal.g > literal.b);
+        assert_eq!(
+            [theme.syn.number, theme.syn.constant, theme.syn.code],
+            [literal; 3]
+        );
+        assert_ne!(literal, theme.diag.warning);
+    }
+    assert_eq!(COPPER.syn.comment, hex(0x968f85));
+    assert_eq!(COPPER.fg.muted, COPPER.syn.comment);
 }

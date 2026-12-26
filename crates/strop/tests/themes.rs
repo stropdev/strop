@@ -102,10 +102,10 @@ fn every_registered_palette_renders_from_config_and_cli_override() {
             // With a flag, deliberately disagree with it in the config.
             let configured = if flag.is_none() {
                 id
-            } else if id == ThemeId::Vellum {
-                ThemeId::Hone
+            } else if id == ThemeId::CopperLight {
+                ThemeId::Copper
             } else {
-                ThemeId::Vellum
+                ThemeId::CopperLight
             };
             configure(dir.path(), configured.name());
             let (_, frames) = capture(dir.path(), SOURCE, flag);
@@ -134,13 +134,13 @@ fn every_registered_palette_renders_from_config_and_cli_override() {
 #[test]
 fn live_selector_accept_cancel_and_invalid_choice_preserve_session_ownership() {
     let dir = tempfile::tempdir().unwrap();
-    configure(dir.path(), "slate");
+    configure(dir.path(), "carbide");
     let script = format!(
-        "{SOURCE}keys :theme<cr>\nsettle 5000\nkeys vellum\nsettle 5000\nkeys <esc><esc>\nframe\n\
+        "{SOURCE}keys :theme<cr>\nsettle 5000\nkeys copper-light\nsettle 5000\nkeys <esc><esc>\nframe\n\
          keys :theme<cr>\nsettle 5000\nkeys carbide\nsettle 5000\nkeys <cr>\nframe\n\
          keys :theme nonexistent-palette<cr>\nframe\nstate\n"
     );
-    let (output, frames) = capture(dir.path(), &script, Some("paper-dark"));
+    let (output, frames) = capture(dir.path(), &script, Some("alder"));
     assert!(output.contains("nonexistent-palette"));
     let final_frame = frames.last().unwrap();
     assert_eq!(
@@ -150,10 +150,10 @@ fn live_selector_accept_cancel_and_invalid_choice_preserve_session_ownership() {
     // Opening/filtering/cancelling is not an uncommitted live preview.
     assert!(!frames
         .iter()
-        .any(|frame| cell(frame, 40, 5)[3] == color(ThemeId::Vellum.palette().bg.base)));
+        .any(|frame| cell(frame, 40, 5)[3] == color(ThemeId::CopperLight.palette().bg.base)));
     assert_eq!(
         std::fs::read_to_string(dir.path().join("config/strop/config.toml")).unwrap(),
-        "theme = \"slate\"\n"
+        "theme = \"carbide\"\n"
     );
 
     // Replay must restore the effective CLI theme, not re-read config or
@@ -171,22 +171,22 @@ fn live_selector_accept_cancel_and_invalid_choice_preserve_session_ownership() {
 }
 
 #[test]
-fn paper_variants_switch_through_picker_and_replay() {
+fn light_and_green_switch_through_picker_and_replay() {
     let dir = tempfile::tempdir().unwrap();
-    configure(dir.path(), "slate");
+    configure(dir.path(), "carbide");
     let script = format!(
-        "{SOURCE}keys :theme<cr>\nsettle 5000\nkeys paper\nsettle 5000\nkeys <cr>\nframe\n\
-         keys :theme<cr>\nsettle 5000\nkeys paper-dark\nsettle 5000\nkeys <cr>\nframe\n\
-         keys :theme hone<cr>\nframe\n\
-         keys :theme<cr>\nsettle 5000\nkeys paper-dark\nsettle 5000\nkeys <cr>\nframe\nstate\n"
+        "{SOURCE}keys :theme<cr>\nsettle 5000\nkeys copper-light\nsettle 5000\nkeys <cr>\nframe\n\
+         keys :theme<cr>\nsettle 5000\nkeys alder\nsettle 5000\nkeys <cr>\nframe\n\
+         keys :theme copper<cr>\nframe\n\
+         keys :theme<cr>\nsettle 5000\nkeys alder\nsettle 5000\nkeys <cr>\nframe\nstate\n"
     );
-    let (_, frames) = capture(dir.path(), &script, Some("hone"));
+    let (_, frames) = capture(dir.path(), &script, Some("copper"));
     let expected = [
-        ThemeId::Hone,
-        ThemeId::Paper,
-        ThemeId::PaperDark,
-        ThemeId::Hone,
-        ThemeId::PaperDark,
+        ThemeId::Copper,
+        ThemeId::CopperLight,
+        ThemeId::Alder,
+        ThemeId::Copper,
+        ThemeId::Alder,
     ];
     let mut observed: Vec<_> = frames
         .iter()
@@ -201,7 +201,7 @@ fn paper_variants_switch_through_picker_and_replay() {
     assert_eq!(observed, expected);
     assert_eq!(
         std::fs::read_to_string(dir.path().join("config/strop/config.toml")).unwrap(),
-        "theme = \"slate\"\n"
+        "theme = \"carbide\"\n"
     );
 
     let replay = successful(
@@ -214,7 +214,7 @@ fn paper_variants_switch_through_picker_and_replay() {
     );
     let state: Value = serde_json::from_str(&replay).unwrap();
     assert_eq!(state["mode"], "NORMAL");
-    assert_eq!(state["message"], "theme: paper-dark palette");
+    assert_eq!(state["message"], "theme: alder palette");
 }
 
 #[test]
@@ -222,16 +222,15 @@ fn human_labels_and_canonical_names_choose_the_typed_registry_entry() {
     for (query, expected) in [
         ("Copper Light", ThemeId::CopperLight),
         ("copper", ThemeId::Copper),
-        ("Paper Dark", ThemeId::PaperDark),
+        ("Alder", ThemeId::Alder),
         ("carbide", ThemeId::Carbide),
-        ("vellum", ThemeId::Vellum),
-        ("Slate", ThemeId::Slate),
+        ("copper-light", ThemeId::CopperLight),
     ] {
         let dir = tempfile::tempdir().unwrap();
-        configure(dir.path(), "paper");
+        configure(dir.path(), "copper-light");
         let script =
             format!("{SOURCE}keys :theme<cr>\nsettle 5000\nkeys {query}<cr>\nsettle 5000\nframe\n");
-        let (_, frames) = capture(dir.path(), &script, Some("hone"));
+        let (_, frames) = capture(dir.path(), &script, Some("copper"));
         assert_eq!(
             cell(frames.last().unwrap(), 40, 5)[3],
             color(expected.palette().bg.base),
@@ -261,9 +260,7 @@ fn invalid_launch_theme_refuses_before_editing_and_invalid_config_stays_usable()
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains(
-            "copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"
-        ),
+        stderr.contains("copper, copper-light, alder, carbide"),
         "{stderr}"
     );
     assert_eq!(

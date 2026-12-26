@@ -83,7 +83,8 @@ use crate::editor::{Document, Editor, Pane};
 // replacement previews change recorded frame cells (#958).
 // Version 43: a recorded letter key with Caps Lock on types its other case (#433).
 // Version 44: implicit buffer switches restore each pane's remembered place (#1052).
-const SEMANTIC_VERSION: u32 = 44;
+// Version 45: four palettes and contrast on the painted background (#1035).
+const SEMANTIC_VERSION: u32 = 45;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

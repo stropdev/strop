@@ -207,11 +207,14 @@ impl Config {
             }
         };
         match Self::parse(&text) {
-            Ok((config, rejected)) => {
-                let message = (!rejected.is_empty()).then(|| {
-                    format!(
-                        "config {}: {} — the default is used for {}; every other setting applies",
-                        path.display(),
+            Ok((config, rejected, replacement)) => {
+                let mut warnings = Vec::new();
+                if let Some(message) = replacement {
+                    warnings.push(message);
+                }
+                if !rejected.is_empty() {
+                    warnings.push(format!(
+                        "{} — the default is used for {}; every other setting applies",
                         rejected
                             .iter()
                             .map(|(_, error)| error.as_str())
@@ -222,8 +225,10 @@ impl Config {
                             .map(|(key, _)| key.as_str())
                             .collect::<Vec<_>>()
                             .join(", "),
-                    )
-                });
+                    ));
+                }
+                let message = (!warnings.is_empty())
+                    .then(|| format!("config {}: {}", path.display(), warnings.join("; ")));
                 (config, message)
             }
             Err(e) => (
@@ -249,7 +254,19 @@ impl Config {
         };
         let mut kept = toml::Table::new();
         let mut rejected = Vec::new();
+        let mut migration = None;
         for (key, value) in table {
+            if key == "theme" {
+                if let Some(replacement) = value
+                    .as_str()
+                    .and_then(strop_core::theme::ThemeId::replacement)
+                {
+                    let name = replacement.name();
+                    migration = Some(format!("theme {value} was removed; using {name}"));
+                    kept.insert(key, toml::Value::String(name.into()));
+                    continue;
+                }
+            }
             let mut trial = kept.clone();
             trial.insert(key.clone(), value.clone());
             match (accepts(&trial), value) {
@@ -279,7 +296,7 @@ impl Config {
                 (Err(error), _) => rejected.push((key, error.trim().to_string())),
             }
         }
-        Ok((accepts(&kept)?, rejected))
+        Ok((accepts(&kept)?, rejected, migration))
     }
 
     /// `tab_size` outside the supported range (0051 R08): refused
@@ -305,8 +322,8 @@ impl Config {
 }
 
 /// One parsed file: the config, and the keys it named but could not use,
-/// each with the reason.
-type ParsedConfig = (Config, Vec<(String, String)>);
+/// each with the reason, and a notice for a migrated theme.
+type ParsedConfig = (Config, Vec<(String, String)>, Option<String>);
 
 fn config_path() -> Option<std::path::PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
@@ -353,7 +370,7 @@ mod tests {
     #[test]
     fn a_bad_value_is_dropped_on_its_own() {
         for source in ["tab_size = \"oops\"", "tab_size = 99"] {
-            let (config, rejected) = Config::parse(source).unwrap();
+            let (config, rejected, _) = Config::parse(source).unwrap();
             assert_eq!(config.tab_size, Config::default().tab_size, "{source}");
             assert_eq!(rejected.len(), 1, "{source}");
             assert_eq!(rejected[0].0, "tab_size", "{source}");
@@ -362,6 +379,30 @@ mod tests {
             Config::parse("tab_size = ").is_err(),
             "a syntax error still rejects the layer"
         );
+    }
+
+    #[test]
+    fn removed_theme_warns_once_and_keeps_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        for (name, fallback) in [
+            ("hone", "copper"),
+            ("kiln", "copper"),
+            ("slate", "copper"),
+            ("paper-dark", "copper"),
+            ("paper", "copper-light"),
+            ("vellum", "copper-light"),
+        ] {
+            let source = format!("theme = {name:?}\ntab_size = 8\n");
+            std::fs::write(&path, &source).unwrap();
+            let (config, message) = Config::load_from(&path);
+            assert_eq!(config.theme.name(), fallback);
+            assert_eq!(config.tab_size, 8);
+            let warning = message.unwrap();
+            assert_eq!(warning.matches(name).count(), 1, "{warning}");
+            assert!(warning.contains(fallback), "{warning}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+        }
     }
 
     #[test]
@@ -432,7 +473,7 @@ mod tests {
         const CHILD: &str = "STROP_CONFIG_COLUMNS_TEST_CHILD";
         if std::env::var_os(CHILD).is_some() {
             let config = Config {
-                theme: strop_core::theme::ThemeId::PaperDark,
+                theme: strop_core::theme::ThemeId::CopperLight,
                 ..Config::default()
             };
             println!();
@@ -457,7 +498,7 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         let stdout = String::from_utf8(output.stdout).unwrap();
-        assert!(stdout.contains("paper-dark"), "{stdout}");
+        assert!(stdout.contains("copper-light"), "{stdout}");
 
         let mut description_column = None;
         for knob in KNOBS {

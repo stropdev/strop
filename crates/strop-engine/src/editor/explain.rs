@@ -591,8 +591,8 @@ mod tests {
     #[test]
     fn explain_reports_selected_session_theme() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.config.theme = strop_core::theme::ThemeId::Hone;
-        e.feed_text(":theme slate\r");
+        e.config.theme = strop_core::theme::ThemeId::Copper;
+        e.feed_text(":theme alder\r");
         e.feed_text(":explain\r");
         let text = e.buf().text().to_string();
         let theme_row = text
@@ -600,7 +600,7 @@ mod tests {
             .find(|line| line.trim_start().starts_with("theme = "))
             .unwrap_or_else(|| panic!("missing theme row:\n{text}"));
         assert!(
-            theme_row.trim_start().starts_with("theme = slate"),
+            theme_row.trim_start().starts_with("theme = alder"),
             ":explain must report the selected session palette:\n{text}"
         );
         assert!(

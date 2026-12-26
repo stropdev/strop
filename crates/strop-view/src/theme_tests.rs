@@ -175,19 +175,19 @@ fn theme_picker_exposes_full_detail_at_48_and_degrades_at_24() {
 
     editor.feed(Key::Down);
     assert!(editor.picker_open());
-    editor.paste_bracketed(ThemeId::PaperDark.name());
+    editor.paste_bracketed(ThemeId::Alder.name());
     editor.wait_picker();
     editor.feed(Key::Enter);
     assert!(!editor.picker_open());
-    assert_eq!(editor.theme(), ThemeId::PaperDark);
+    assert_eq!(editor.theme(), ThemeId::Alder);
 
     editor.feed_text(":theme\r");
-    editor.paste_bracketed(ThemeId::Vellum.name());
+    editor.paste_bracketed(ThemeId::CopperLight.name());
     editor.wait_picker();
     editor.feed(Key::Esc);
     editor.feed(Key::Esc);
     assert!(!editor.picker_open());
-    assert_eq!(editor.theme(), ThemeId::PaperDark);
+    assert_eq!(editor.theme(), ThemeId::Alder);
 }
 
 /// `:theme NAME` with an unknown name keeps the session palette and
@@ -199,7 +199,7 @@ fn unknown_theme_names_keep_the_palette_and_list_the_choices() {
     assert_eq!(editor.theme(), ThemeId::default());
     assert!(editor
         .message()
-        .contains("copper, copper-light, hone, kiln, slate, carbide, vellum, paper, paper-dark"));
+        .contains("copper, copper-light, alder, carbide"));
     assert!(editor.message().contains("nord"));
 }
 
@@ -238,5 +238,30 @@ fn the_scrollbar_thumb_is_visible_on_every_theme() {
             "{}: thumb {ratio:.2}:1 on the base",
             id.name()
         );
+    }
+}
+
+/// A search match inside a Visual range is a real cell on the selection
+/// plane, not the base. Check the final paint, after the hit has supplied ink.
+#[test]
+fn selected_search_hits_remain_legible_on_every_theme() {
+    for id in ThemeId::ALL {
+        let mut editor = Editor::new(Buffer::from_text("before\nfind me\nafter\n"));
+        editor.set_theme(id);
+        editor.feed_text("/find<cr>V");
+        editor.wait_analysis();
+        let grid = crate::golden_tests::frame(
+            &mut editor,
+            &mut crate::golden_tests::settle_analysis(),
+            (100, 30),
+        );
+        let t = Tokens::new(id);
+        let hit = grid
+            .content
+            .iter()
+            .find(|cell| cell.bg == t.selection && cell.symbol() == "f")
+            .unwrap();
+        assert!(hit.modifier.contains(ratatui::style::Modifier::BOLD));
+        assert!(contrast(hit.fg, hit.bg) >= 4.5, "{}: {hit:?}", id.name());
     }
 }

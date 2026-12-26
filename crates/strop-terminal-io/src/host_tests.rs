@@ -61,7 +61,7 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         &next(&*session, &woken, "the child's first output"),
         "READY",
     ) {}
-    for theme in [ThemeId::Vellum, ThemeId::Carbide, ThemeId::Slate] {
+    for theme in [ThemeId::CopperLight, ThemeId::Carbide, ThemeId::Alder] {
         session.set_theme(theme).unwrap();
         let selected = Palette::for_theme(theme);
         loop {
@@ -99,8 +99,8 @@ fn appearance_publication_does_not_consume_the_child_input_sequence() {
         })
         .unwrap();
     while next(&*session, &woken, "ordered resize").acknowledged_input < 2 {}
-    session.set_theme(ThemeId::Slate).unwrap();
-    let ink = Palette::for_theme(ThemeId::Slate);
+    session.set_theme(ThemeId::Alder).unwrap();
+    let ink = Palette::for_theme(ThemeId::Alder);
     loop {
         let update = next(&*session, &woken, "appearance after resize");
         assert_eq!(update.acknowledged_input, 2);

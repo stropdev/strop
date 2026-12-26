@@ -178,7 +178,7 @@ mod tests {
     /// §9: each gutter paints exactly its width.
     #[test]
     fn every_gutter_paints_its_width() {
-        let t = Tokens::new(strop_core::theme::ThemeId::Hone);
+        let t = Tokens::new(strop_core::theme::ThemeId::Copper);
         for sign in [Sign::Blank, Sign::Cursor, Sign::Rail] {
             assert_eq!(width(list(&t, sign)), strop_paint::geometry::LIST_GUTTER);
         }

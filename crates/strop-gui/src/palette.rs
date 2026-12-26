@@ -96,16 +96,11 @@ mod tests {
     /// (`bg.base`, `fg.text`). The editor sends the text colour as the cursor
     /// (`strop-server/src/ui_stdio/mod.rs::facts`). This crate is its own workspace and
     /// cannot read them, so a new or changed theme needs a row here.
-    const THEMES: [(&str, u32, u32); 9] = [
+    const THEMES: [(&str, u32, u32); 4] = [
         ("copper", 0x201e1c, 0xefebe3),
         ("copper-light", 0xf7f4ed, 0x1d2320),
-        ("hone", 0x15171c, 0xe6e1d6),
-        ("kiln", 0x141312, 0xf2eee6),
-        ("slate", 0x1a1c20, 0xdcd9d2),
+        ("alder", 0x1a2019, 0xece9dc),
         ("carbide", 0x0b0c0f, 0xf4f2ec),
-        ("vellum", 0xf6f2e9, 0x262a30),
-        ("paper", 0xf8f8f3, 0x20362d),
-        ("paper-dark", 0x151d19, 0xe3e9dd),
     ];
 
     #[test]

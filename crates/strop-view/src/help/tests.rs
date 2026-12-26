@@ -3,7 +3,7 @@ use crate::editor::help::Tab;
 use crate::editor::Editor;
 
 fn tokens() -> Tokens {
-    Tokens::new(strop_core::theme::ThemeId::Hone)
+    Tokens::new(strop_core::theme::ThemeId::Copper)
 }
 
 fn joined(spans: &[Span<'static>]) -> String {

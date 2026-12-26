@@ -248,13 +248,13 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
         editor.launch_terminal(command, false);
         let second = editor.current();
         // Queue while the services can still be starting; both must receive it.
-        editor.set_terminal_themes(ThemeId::Paper).unwrap();
-        let paper = Palette::for_theme(ThemeId::Paper);
+        editor.set_terminal_themes(ThemeId::CopperLight).unwrap();
+        let copper_light = Palette::for_theme(ThemeId::CopperLight);
         settle_until(&mut editor, |editor| {
             [first, second].iter().all(|document| {
                 editor.terminal_frame(*document).is_some_and(|frame| {
                     frame.projection.to_string().starts_with("ITD")
-                        && frame.palette.colors[3] == paper.colors[3]
+                        && frame.palette.colors[3] == copper_light.colors[3]
                         && frame.palette.background
                             == Rgb {
                                 red: 0x34,
@@ -272,13 +272,13 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
             .iter()
             .map(|document| editor.terminal_frame(*document).unwrap().clone())
             .collect();
-        editor.set_terminal_themes(ThemeId::PaperDark).unwrap();
-        let paper_dark = Palette::for_theme(ThemeId::PaperDark);
+        editor.set_terminal_themes(ThemeId::Alder).unwrap();
+        let alder = Palette::for_theme(ThemeId::Alder);
         settle_until(&mut editor, |editor| {
             [first, second].iter().all(|document| {
                 editor
                     .terminal_frame(*document)
-                    .is_some_and(|frame| frame.palette.colors[3] == paper_dark.colors[3])
+                    .is_some_and(|frame| frame.palette.colors[3] == alder.colors[3])
             })
         });
         for (document, old) in [first, second].iter().zip(before) {
@@ -303,7 +303,7 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
                 blue: 3
             })
         );
-        assert_eq!(palette.colors[3], paper_dark.colors[3]);
+        assert_eq!(palette.colors[3], alder.colors[3]);
         assert_eq!(
             palette.colors[1],
             Rgb {
@@ -331,8 +331,8 @@ fn idle_sessions_retheme_during_startup_and_frozen_inspection() {
         assert_eq!(editor.terminal_capture_enabled(), capture);
         assert_eq!(editor.private_terminal_view(), !capture);
 
-        editor.set_terminal_themes(ThemeId::Hone).unwrap();
-        let dark = Palette::for_theme(ThemeId::Hone);
+        editor.set_terminal_themes(ThemeId::Copper).unwrap();
+        let dark = Palette::for_theme(ThemeId::Copper);
         settle_until(&mut editor, |editor| {
             [first, second].iter().all(|document| {
                 editor

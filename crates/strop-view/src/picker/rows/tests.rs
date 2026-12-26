@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use strop_picker::{Item, Payload};
 
 fn t() -> Tokens {
-    Tokens::new(strop_core::theme::ThemeId::Hone)
+    Tokens::new(strop_core::theme::ThemeId::Copper)
 }
 
 fn sym(name: &str, container: &str, line: usize, kind: &str) -> Item {
@@ -362,15 +362,15 @@ fn theme_rows_use_registry_labels_six_swatches_and_the_applied_mark() {
 
 #[test]
 fn theme_selection_band_is_independent_of_applied_mark() {
-    let t = t(); // the Hone tokens: Hone is applied
-    let selected = theme_row(&t, strop_core::theme::ThemeId::Slate, &[], 48, true);
+    let t = t(); // the Copper tokens: Copper is applied
+    let selected = theme_row(&t, strop_core::theme::ThemeId::Alder, &[], 48, true);
     assert!(!line_text(&selected).contains('●'));
     assert!(selected
         .spans
         .iter()
         .all(|span| span.style.bg == Some(t.raised)));
 
-    let applied = theme_row(&t, strop_core::theme::ThemeId::Hone, &[], 48, false);
+    let applied = theme_row(&t, strop_core::theme::ThemeId::Copper, &[], 48, false);
     assert!(line_text(&applied).contains('●'));
     assert!(applied
         .spans
@@ -381,7 +381,7 @@ fn theme_selection_band_is_independent_of_applied_mark() {
 #[test]
 fn hidden_theme_matches_never_leak_onto_human_labels() {
     let t = t();
-    let id = strop_core::theme::ThemeId::PaperDark;
+    let id = strop_core::theme::ThemeId::CopperLight;
     let canonical_start = id.label().chars().count() + " — ".chars().count();
     let canonical = (canonical_start..canonical_start + id.name().chars().count())
         .map(|column| column as u32)
@@ -409,17 +409,17 @@ fn hidden_theme_matches_never_leak_onto_human_labels() {
         })
         .map(|span| span.content.as_ref())
         .collect::<String>();
-    assert_eq!(highlighted, "Pape");
+    assert_eq!(highlighted, "Copp");
 }
 
 #[test]
 fn tiny_theme_rows_drop_swatches_before_identity() {
-    let t = Tokens::new(strop_core::theme::ThemeId::PaperDark);
-    let id = strop_core::theme::ThemeId::PaperDark;
+    let t = Tokens::new(strop_core::theme::ThemeId::CopperLight);
+    let id = strop_core::theme::ThemeId::CopperLight;
     let narrow = theme_row(&t, id, &[], 17, true);
     let text = line_text(&narrow);
     assert!(text.contains('●'), "applied mark: {text:?}");
-    assert!(text.contains("Paper"), "label prefix: {text:?}");
+    assert!(text.contains("Copper"), "label prefix: {text:?}");
     assert!(!text.contains('■'), "decoration must yield: {text:?}");
     for width in 0..24 {
         assert!(theme_row(&t, id, &[], width, true).width() <= width as usize);
