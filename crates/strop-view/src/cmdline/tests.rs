@@ -148,7 +148,7 @@ fn substitute_invalid() {
     });
 }
 
-/// A range from Visual: its lines wear the accent, the right side names them.
+/// A range from Visual: its lines are bold, the right side names them.
 #[test]
 fn range() {
     each("range", |editor| editor.feed_text("4GVjj:d"));
@@ -194,8 +194,9 @@ fn the_line_is_the_bottom_row_and_owns_the_caret() {
     terminal.backend_mut().assert_cursor_position((16, 23));
     // the menu stands on the line, its names under the typed word
     let above = row_text(&grid, 22);
-    let at = above.find('╰').map(|byte| above[..byte].chars().count());
-    assert_eq!(at, Some(10), "{above:?}");
+    assert_eq!(above.find("tab"), Some(12), "{above:?}");
+    assert_eq!(grid[(10, 22)].bg, crate::tokens().surface);
+    assert_eq!(grid[(10, 22)].symbol(), " ");
     let first = row_text(&grid, 21);
     let at = first
         .find("write")

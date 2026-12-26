@@ -3,29 +3,29 @@
    3  //! Every width is a display cell, never a character.                                         
    4                                                                                                
    5  use std::path::Path;                                                                          
-   6        ╭ g ──────────────────────────────────────────────────────────────────────╮             
-   7  /// Ga│   ;  older change (changelist)         ri  implementation (LSP)         │             
-   8  pub st│   ,  newer change (changelist)       m<a>  set mark at cursor (Vim's m… │             
-   9  │   ch│   e  word end back                      i  insert at last insert        │             
-  10  │   di│   E  WORD end back                      b  select next occurrence of w… │             
-  11  │   li│   _  last non-blank                     B  select all occurrences in b… │             
-  12  }     │   0  line start                         U  uppercase                    │             
-  13        │   ^  first non-blank                    u  lowercase                    │             
-  14  impl M│   $  line end                           ~  toggle case                  │             
-  15  │   fn│   j  screen line down                   ?  rot13                        │             
-  16  │   │ │   k  screen line up                     c  comment                      │             
-  17  │   │ │   n  select next match                  J  join lines as they are, wit… │             
-  18  │   │ │   N  select previous match              p  paste after, cursor after    │             
-  19  │   } │   g  top of file                        P  paste before, cursor after   │             
-  20  }     │   I  implementation, as gri             &  repeat the last :s on every… │             
-~           │   y  type definition (LSP)              v  reselect last visual         │             
-~           │   D  declaration (LSP)                  *  word forward, inside words   │             
-~           │   d  goto definition (LSP)              #  word back, inside words      │             
-~           │   s  switch source/header (clang…       t  next tab page                │             
-~           │  rr  references (LSP)                   T  previous tab page            │             
-~           │  rn  rename the symbol under the…     tab  the tab page used before th… │             
-~           │  ra  actions here, as space a (c…                                       │             
-~           ╰─────────────────────────────────────────────────────────────────────────╯             
+   6         g                                                                                      
+   7  /// Ga    ;  older change (changelist)         ri  implementation (LSP)                       
+   8  pub st    ,  newer change (changelist)       m<a>  set mark at cursor (Vim's m…               
+   9  │   ch    e  word end back                      i  insert at last insert                      
+  10  │   di    E  WORD end back                      b  select next occurrence of w…               
+  11  │   li    _  last non-blank                     B  select all occurrences in b…               
+  12  }         0  line start                         U  uppercase                                  
+  13            ^  first non-blank                    u  lowercase                                  
+  14  impl M    $  line end                           ~  toggle case                                
+  15  │   fn    j  screen line down                   ?  rot13                                      
+  16  │   │     k  screen line up                     c  comment                                    
+  17  │   │     n  select next match                  J  join lines as they are, wit…               
+  18  │   │     N  select previous match              p  paste after, cursor after                  
+  19  │   }     g  top of file                        P  paste before, cursor after                 
+  20  }         I  implementation, as gri             &  repeat the last :s on every…               
+~               y  type definition (LSP)              v  reselect last visual                       
+~               D  declaration (LSP)                  *  word forward, inside words                 
+~               d  goto definition (LSP)              #  word back, inside words                    
+~               s  switch source/header (clang…       t  next tab page                              
+~              rr  references (LSP)                   T  previous tab page                          
+~              rn  rename the symbol under the…     tab  the tab page used before th…               
+~              ra  actions here, as space a (c…                                                     
+~                                                                                                   
 ~                                                                                                   
  PENDING    src/render/statusline.rs                                          g           5%   1:1  
 
@@ -34,28 +34,28 @@
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 53:#968f85/#201e1c+i 40:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 93:reset/#201e1c 1:reset/reset
   4: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 3:#b5decc/#201e1c 2:#d0cabf/#201e1c 4:#efebe3/#201e1c 2:#d0cabf/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 73:reset/#201e1c 1:reset/reset
-  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:reset/#201e1c 1:#968f85/#2a2826 3:#efebe3/#2a2826+b 71:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
-  6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:#968f85/#201e1c+i 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 26:#efebe3/#2a2826 6:reset/#2a2826 6:#e8985f/#35322f+b 21:#efebe3/#2a2826 9:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
-  7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 2:#a9c3cf/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 26:#efebe3/#2a2826 6:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
-  8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 14:#efebe3/#2a2826 18:reset/#2a2826 6:#e8985f/#35322f+b 22:#efebe3/#2a2826 8:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
-  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 14:#efebe3/#2a2826 18:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 15:#efebe3/#2a2826 17:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 11: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 5:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 11:#efebe3/#2a2826 21:reset/#2a2826 6:#e8985f/#35322f+b 10:#efebe3/#2a2826 20:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 12: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 16:#efebe3/#2a2826 16:reset/#2a2826 6:#e8985f/#35322f+b 10:#efebe3/#2a2826 20:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 13: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#a9c3cf/#201e1c 1:#efebe3/#201e1c 1:#b5decc/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 9:#efebe3/#2a2826 23:reset/#2a2826 6:#e8985f/#35322f+b 12:#efebe3/#2a2826 18:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 14: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 2:#a9c3cf/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 17:#efebe3/#2a2826 15:reset/#2a2826 6:#e8985f/#35322f+b 6:#efebe3/#2a2826 24:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 15: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 15:#efebe3/#2a2826 17:reset/#2a2826 6:#e8985f/#35322f+b 8:#efebe3/#2a2826 22:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 16: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 18:#efebe3/#2a2826 14:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 17: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#e8985f/#35322f+b 26:#efebe3/#2a2826 4:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 18: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 12:#efebe3/#2a2826 20:reset/#2a2826 6:#e8985f/#35322f+b 27:#efebe3/#2a2826 3:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 19: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 5:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 23:#efebe3/#2a2826 9:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 20: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#e8985f/#35322f+b 21:#efebe3/#2a2826 9:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 21: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 18:#efebe3/#2a2826 14:reset/#2a2826 6:#e8985f/#35322f+b 27:#efebe3/#2a2826 3:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 22: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#e8985f/#35322f+b 24:#efebe3/#2a2826 6:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 23: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 29:#efebe3/#2a2826 3:reset/#2a2826 6:#e8985f/#35322f+b 14:#efebe3/#2a2826 16:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 24: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 17:#efebe3/#2a2826 15:reset/#2a2826 6:#e8985f/#35322f+b 18:#efebe3/#2a2826 12:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 25: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 29:#efebe3/#2a2826 3:reset/#2a2826 6:#e8985f/#35322f+b 29:#efebe3/#2a2826 1:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 26: 1:#625d57/#201e1c 11:reset/#201e1c 1:#968f85/#2a2826 1:reset/#2a2826 4:#e8985f/#35322f+b 29:#efebe3/#2a2826 39:reset/#2a2826 1:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
- 27: 1:#625d57/#201e1c 11:reset/#201e1c 75:#968f85/#2a2826 12:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:reset/#201e1c 3:#efebe3/#2a2826+b 72:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+  6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:#968f85/#201e1c+i 2:reset/#2a2826 4:#efebe3/#35322f+b 26:#efebe3/#2a2826 6:reset/#2a2826 6:#efebe3/#35322f+b 21:#efebe3/#2a2826 10:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+  7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 3:#a9c3cf/#201e1c 1:#efebe3/#201e1c 2:#a9c3cf/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 26:#efebe3/#2a2826 6:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+  8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 14:#efebe3/#2a2826 18:reset/#2a2826 6:#efebe3/#35322f+b 22:#efebe3/#2a2826 9:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+  9: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 14:#efebe3/#2a2826 18:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 10: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 5:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 15:#efebe3/#2a2826 17:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 11: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 5:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 11:#efebe3/#2a2826 21:reset/#2a2826 6:#efebe3/#35322f+b 10:#efebe3/#2a2826 21:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 12: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 6:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 16:#efebe3/#2a2826 16:reset/#2a2826 6:#efebe3/#35322f+b 10:#efebe3/#2a2826 21:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 13: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 4:#a9c3cf/#201e1c 1:#efebe3/#201e1c 1:#b5decc/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 9:#efebe3/#2a2826 23:reset/#2a2826 6:#efebe3/#35322f+b 12:#efebe3/#2a2826 19:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 14: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 2:#a9c3cf/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 17:#efebe3/#2a2826 15:reset/#2a2826 6:#efebe3/#35322f+b 6:#efebe3/#2a2826 25:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 15: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 15:#efebe3/#2a2826 17:reset/#2a2826 6:#efebe3/#35322f+b 8:#efebe3/#2a2826 23:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 16: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 18:#efebe3/#2a2826 14:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 17: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#403d39/#201e1c 1:#efebe3/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#efebe3/#35322f+b 26:#efebe3/#2a2826 5:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 18: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 3:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 12:#efebe3/#2a2826 20:reset/#2a2826 6:#efebe3/#35322f+b 27:#efebe3/#2a2826 4:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 19: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 5:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 23:#efebe3/#2a2826 9:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 20: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#efebe3/#35322f+b 21:#efebe3/#2a2826 10:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 21: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 18:#efebe3/#2a2826 14:reset/#2a2826 6:#efebe3/#35322f+b 27:#efebe3/#2a2826 4:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 22: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 22:#efebe3/#2a2826 10:reset/#2a2826 6:#efebe3/#35322f+b 24:#efebe3/#2a2826 7:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 23: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 29:#efebe3/#2a2826 3:reset/#2a2826 6:#efebe3/#35322f+b 14:#efebe3/#2a2826 17:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 24: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 17:#efebe3/#2a2826 15:reset/#2a2826 6:#efebe3/#35322f+b 18:#efebe3/#2a2826 13:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 25: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 29:#efebe3/#2a2826 3:reset/#2a2826 6:#efebe3/#35322f+b 29:#efebe3/#2a2826 2:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 26: 1:#625d57/#201e1c 11:reset/#201e1c 2:reset/#2a2826 4:#efebe3/#35322f+b 29:#efebe3/#2a2826 40:reset/#2a2826 12:reset/#201e1c 1:reset/reset
+ 27: 1:#625d57/#201e1c 11:reset/#201e1c 75:reset/#2a2826 12:reset/#201e1c 1:reset/reset
  28: 1:#625d57/#201e1c 98:reset/#201e1c 1:reset/reset
- 29: 10:#1f130b/#eeb480+b 2:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826 42:reset/#2a2826 1:#e8985f/#2a2826 9:reset/#2a2826 4:#968f85/#2a2826 1:reset/#2a2826 7:#1f130b/#e8985f+b
+ 29: 10:#1f130b/#eeb480+b 2:reset/#2a2826 11:#d0cabf/#2a2826 13:#efebe3/#2a2826 42:reset/#2a2826 1:#efebe3/#2a2826+b 9:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 6:#e8985f/#2a2826+b

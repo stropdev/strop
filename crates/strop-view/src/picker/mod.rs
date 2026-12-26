@@ -167,7 +167,7 @@ pub(crate) fn render_picker(
         .note(Some(&note))
         .hints(&hints)
         .render(frame, card, t);
-    // The engine's inner geometry — 1-cell border + 1-cell padding (0001
+    // The engine's inner geometry — 2-cell side padding (0001
     // §4: floating panes breathe) — is the card primitive's too; paint
     // reads the engine's so it agrees with preparation to the cell.
     let inner = super::from_cells(strop_paint::geometry::picker_inner(super::to_cells(card)));
@@ -393,8 +393,7 @@ pub(crate) fn render_picker(
             .unwrap_or(0);
         let thumb = u16::try_from(thumb).unwrap_or(u16::MAX);
         let cell = &mut frame.buffer_mut()[(track_x, results.y.saturating_add(thumb))];
-        cell.set_symbol("▮");
-        cell.set_fg(t.muted);
+        cell.set_symbol("▐").set_fg(t.scrollbar_thumb());
     }
     if let Some((area, id)) = theme_detail {
         let applied = id == glue.applied_theme;
@@ -403,7 +402,7 @@ pub(crate) fn render_picker(
             Style::default().fg(t.text).add_modifier(Modifier::BOLD),
         )];
         if applied {
-            heading.push(Span::styled(" ● applied", Style::default().fg(t.accent)));
+            heading.push(Span::styled(" ● applied", Style::default().fg(t.text)));
         }
         frame.render_widget(
             Paragraph::new(vec![

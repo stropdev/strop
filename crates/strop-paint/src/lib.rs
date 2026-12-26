@@ -219,7 +219,7 @@ pub struct Chip {
 /// The colour family of a chip; the painter maps it to a token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChipTone {
-    Accent,
+    Normal,
     Insert,
     Terminal,
     Pending,

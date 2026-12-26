@@ -74,7 +74,7 @@ fn each_token_wears_its_role() {
     let spans = row("space w 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9");
     assert_eq!(span(&spans, "space").style.fg, Some(t.syn.link));
     assert!(bold(span(&spans, "space")));
-    assert_eq!(span(&spans, "w").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, "w").style.fg, Some(t.text));
     assert!(bold(span(&spans, "w")));
     assert_eq!(span(&spans, "/").style.fg, Some(t.muted));
     assert_eq!(spans.last().map(|span| span.style.fg), Some(Some(t.text)));
@@ -88,15 +88,15 @@ fn each_token_wears_its_role() {
     assert!(!bold(span(&spans, "<c>")));
 
     let spans = row(":bd[elete][!] [number]");
-    assert_eq!(span(&spans, ":bd").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, ":bd").style.fg, Some(t.text));
     assert!(bold(span(&spans, ":bd")));
-    assert_eq!(span(&spans, "elete").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, "elete").style.fg, Some(t.text));
     assert!(!bold(span(&spans, "elete")));
     assert_eq!(span(&spans, "[").style.fg, Some(t.muted));
     assert_eq!(span(&spans, "number").style.fg, Some(t.syn.string));
 
     let spans = row("language:rust");
-    assert_eq!(span(&spans, "language:").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, "language:").style.fg, Some(t.text));
     assert_eq!(span(&spans, "rust").style.fg, Some(t.syn.string));
 
     let spans = row("detection");
@@ -109,7 +109,7 @@ fn headings_and_hints_wear_theirs() {
     let (page, lines) = help();
     let move_heading = page.tabs[0].heading;
     let spans = line_spans(&t, &page, move_heading, &lines[move_heading], 80, 0);
-    assert_eq!(span(&spans, "Move").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, "Move").style.fg, Some(t.text));
     assert_eq!(spans[0].style.fg, Some(t.faint));
     assert_eq!(
         joined(&spans).chars().count(),
@@ -125,7 +125,7 @@ fn headings_and_hints_wear_theirs() {
     let spans = line_spans(&t, &page, 1, &lines[1], 80, 0);
     let version = format!("strop {}", env!("CARGO_PKG_VERSION"));
     assert_eq!(span(&spans, &version).style.fg, Some(t.text));
-    assert_eq!(span(&spans, "]]").style.fg, Some(t.accent));
+    assert_eq!(span(&spans, "]]").style.fg, Some(t.text));
     assert_eq!(span(&spans, "enter").style.fg, Some(t.syn.link));
     assert_eq!(span(&spans, " section · ").style.fg, Some(t.muted));
 }
@@ -143,15 +143,21 @@ fn the_active_tab_is_the_chip() {
     assert_eq!(page.tab_at(0, 0), 0);
     let spans = line_spans(&t, &page, 0, &lines[0], 80, git);
     let chip = span(&spans, " Git ");
-    assert_eq!(chip.style.fg, Some(t.on_accent));
-    assert_eq!(chip.style.bg, Some(t.accent));
+    assert_eq!(
+        chip.style.fg,
+        t.here(crate::style::AccentRole::ActiveTab).fg
+    );
+    assert_eq!(chip.style.bg, None);
     assert_eq!(
         span(&spans, &lines[0][..name.start - 1]).style.fg,
         Some(t.muted)
     );
     let last = page.tabs.len() - 1;
     let spans = line_spans(&t, &page, 0, &lines[0], 80, last);
-    assert_eq!(span(&spans, " More ").style.bg, Some(t.accent));
+    assert_eq!(
+        span(&spans, " More ").style.fg,
+        t.here(crate::style::AccentRole::ActiveTab).fg
+    );
 }
 
 #[test]

@@ -50,7 +50,10 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
     assert_eq!(buffer[(0, 0)].symbol(), "●", "diagnostic gutter sign");
     assert_eq!(buffer[(0, 0)].fg, error);
     assert_eq!(buffer[(0, 0)].bg, crate::tokens().cursorline);
-    assert_eq!(buffer[(3, 0)].bg, crate::tokens().accent);
+    assert_eq!(
+        buffer[(3, 0)].bg,
+        crate::style::color(crate::tokens().id.palette().accent)
+    );
     let note = (0..60)
         .map(|x| &buffer[(x, 0)])
         .find(|cell| cell.symbol() == "▍")

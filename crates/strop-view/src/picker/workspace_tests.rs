@@ -49,17 +49,11 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
 
     let grid = draw(&mut editor, 100, 30);
     // near-full-frame card: columns − 4 at 100 columns and up (rule 9)
-    assert_eq!(grid[(2, 0)].symbol(), "╭", "card starts two cells in");
-    assert_eq!(
-        grid[(97, 0)].symbol(),
-        "╮",
-        "card spans to the right margin"
-    );
-    assert_eq!(
-        grid[(2, 28)].symbol(),
-        "╰",
-        "card keeps the status row free"
-    );
+    for at in [(2, 0), (97, 0), (2, 28)] {
+        assert_eq!(grid[at].bg, crate::tokens().surface);
+        assert_eq!(grid[at].symbol(), " ");
+    }
+    assert_eq!(grid[(1, 0)].bg, crate::tokens().base);
     let (band_edge, band_row) = selected_band(&grid, 100, 30);
     let prepared = editor.prepared_view().picker.expect("prepared files");
     let list = prepared.results.expect("file results");
@@ -104,8 +98,8 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
         facts: Default::default(),
     }]);
     let grid = draw(&mut editor, 100, 30);
-    assert_eq!(grid[(2, 0)].symbol(), "╭");
-    assert_eq!(grid[(97, 0)].symbol(), "╮");
+    assert_eq!(grid[(2, 0)].bg, crate::tokens().surface);
+    assert_eq!(grid[(97, 0)].bg, crate::tokens().surface);
     let (band_edge, band_row) = selected_band(&grid, 100, 30);
     let prepared = editor.prepared_view().picker.expect("prepared symbols");
     let list = prepared.results.expect("symbol results");
@@ -118,8 +112,8 @@ fn find_file_and_symbols_share_the_full_frame_workspace_with_a_wider_preview() {
     editor.open_remote_address();
     let grid = draw(&mut editor, 100, 30);
     assert_ne!(
-        grid[(2, 0)].symbol(),
-        "╭",
+        grid[(2, 0)].bg,
+        crate::tokens().surface,
         "transient pickers stay floating"
     );
 }
@@ -197,8 +191,12 @@ fn assert_track(
     let mut thumbs = Vec::new();
     for y in rows {
         let cell = &grid[(track_x, y)];
-        if cell.symbol() == "▮" {
-            assert_eq!(cell.fg, crate::tokens().muted, "thumb paints muted");
+        if cell.symbol() == "▐" {
+            assert_eq!(
+                cell.fg,
+                crate::tokens().scrollbar_thumb(),
+                "quiet half-cell thumb"
+            );
             thumbs.push(y);
         } else {
             assert_eq!(cell.symbol(), " ", "no track: blank cell at row {y}");
@@ -227,7 +225,7 @@ fn symbol_fixture(path: &std::path::Path, n: usize) -> strop_picker::Item {
 fn workspace_symbols_scrollbar_paints_track_thumb_and_moves_with_selection() {
     // 0064 §3: golden cell-grid pin for the picker scrollbar — the
     // reserved column is carved before the text budget, the quiet track
-    // and accent thumb paint on a scrollable workspace list, and the
+    // and half-cell thumb paint on a scrollable workspace list, and the
     // thumb follows the selection through the list.
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("container.rs");
@@ -346,7 +344,7 @@ fn short_lists_keep_the_reserved_column_empty_when_text_overflows() {
 #[test]
 fn floating_card_picker_uses_the_same_scrollbar_vocabulary() {
     // 0064 §3: the vocabulary is not workspace-only — the floating card
-    // paints the same reserved column, quiet track and accent thumb,
+    // paints the same reserved column, quiet track and half-cell thumb,
     // and the thumb moves with the selection.
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
     editor.open_picker(strop_picker::Listing::Buffers);

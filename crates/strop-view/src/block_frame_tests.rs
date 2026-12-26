@@ -188,14 +188,10 @@ fn check(editor: &Editor, grid: &Buffer, accent_only_marks: bool, what: &str) {
         if accent_only_marks {
             for x in 0..=last {
                 let cell = &grid[(x as u16, y)];
-                if cell.fg == t.accent && cell.symbol() != " " {
+                if cell.fg == crate::style::color(t.id.palette().accent) && cell.symbol() != " " {
                     let row_text = cells(grid, y, 0, last + 1);
                     let mark = x == first && cell.symbol() == "▌";
-                    // the branch you are on: the status's `Head:`, the
-                    // log's `HEAD -> main`
-                    let branch =
-                        row_text.trim_start().starts_with("Head:") || row_text.contains("HEAD -> ");
-                    assert!(mark || branch, "{what}: accent at {x},{row}: {row_text:?}");
+                    assert!(mark, "{what}: accent at {x},{row}: {row_text:?}");
                 }
             }
         }

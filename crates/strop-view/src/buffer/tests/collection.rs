@@ -91,8 +91,8 @@ fn collection_bodies_project_syntax_and_paint_hits() {
     let hit_at = row2.find("send_request").unwrap();
     let hit = &grid[(hit_at as u16, 3)];
     assert_eq!(
-        hit.fg,
-        crate::tokens().accent,
-        "the query match paints amber in the excerpt"
+        hit.bg,
+        crate::tokens().warning,
+        "the current query match is filled in the excerpt"
     );
 }

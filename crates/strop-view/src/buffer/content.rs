@@ -144,8 +144,8 @@ pub(super) fn paint_content(
             if selected {
                 cell = cell.bg(t.selection);
             }
-            // search hits light up (accent bold); the match under the
-            // cursor — the "current" one n/N walks — wears an underline
+            // A selection keeps its own plane. Otherwise n/N moves the
+            // strong fill between hits on the quieter pair plane.
             let hit_index = style
                 .search_hits
                 .partition_point(|hit| hit.end.get() <= pos);
@@ -154,10 +154,15 @@ pub(super) fn paint_content(
                 .get(hit_index)
                 .filter(|hit| hit.start.get() < pos + grapheme.len() && pos < hit.end.get())
             {
-                cell = cell.fg(t.accent).add_modifier(Modifier::BOLD);
-                if hit.start.get() <= view.cursor && view.cursor < hit.end.get() {
-                    cell = cell.add_modifier(Modifier::UNDERLINED);
-                }
+                cell = if selected {
+                    cell.fg(t.text).add_modifier(Modifier::BOLD)
+                } else if hit.start.get() <= view.cursor && view.cursor < hit.end.get() {
+                    cell.fg(t.on_accent)
+                        .bg(t.warning)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    cell.fg(t.text).bg(t.pair).remove_modifier(Modifier::BOLD)
+                };
             }
             // matching delimiters (0051 §7 R09): a quiet slate wash on
             // both endpoints — under find/preview/flash, over the
@@ -166,14 +171,14 @@ pub(super) fn paint_content(
                 cell = cell.bg(t.pair).add_modifier(Modifier::BOLD);
             }
             if let Some(find) = style.find {
-                // leap-style: candidates bold-accent on the pending side
+                // leap-style: candidates bold on the pending side
                 let ahead = if find.backward {
                     pos < view.cursor
                 } else {
                     pos > view.cursor
                 };
                 if row == cur_line && ahead && !grapheme.chars().all(|c| c.is_whitespace()) {
-                    cell = cell.fg(t.accent).add_modifier(Modifier::BOLD);
+                    cell = cell.fg(t.text).add_modifier(Modifier::BOLD);
                 }
             }
             if style
@@ -181,7 +186,7 @@ pub(super) fn paint_content(
                 .iter()
                 .any(|r| r.start.get() < pos + grapheme.len() && pos < r.end.get())
             {
-                cell = cell.fg(t.accent).bg(t.preview);
+                cell = cell.fg(t.text).bg(t.preview);
             }
             if style
                 .flash

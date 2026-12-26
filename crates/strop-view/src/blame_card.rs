@@ -61,8 +61,8 @@ pub(crate) fn render_blame_card(card: Option<&BlameView>, t: &Tokens, frame: &mu
             Span::styled(
                 format!(" {} ", card.short_sha),
                 Style::default()
-                    .fg(t.on_accent)
-                    .bg(t.accent)
+                    .fg(t.text)
+                    .bg(t.raised)
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(format!("  {author_age}"), Style::default().fg(t.muted)),

@@ -226,7 +226,7 @@ fn list_blank(t: &Tokens, cursor: bool) -> Painted<'static> {
 fn review_inks(t: &Tokens, row: ReviewRow) -> (Option<Color>, Option<Color>) {
     use strop_git::LineOrigin;
     match row {
-        ReviewRow::Heading | ReviewRow::File => (Some(t.accent), None),
+        ReviewRow::Heading | ReviewRow::File => (Some(t.text), None),
         ReviewRow::Hunk => (Some(t.muted), Some(t.surface)),
         ReviewRow::Removed => (
             Some(t.diff_del),
@@ -244,50 +244,47 @@ fn review_inks(t: &Tokens, row: ReviewRow) -> (Option<Color>, Option<Color>) {
 /// The lines gutter: the sign column, then the line number.
 fn numbered(t: &Tokens, view: &PaneView, row: &Row<'_>, width: usize) -> gutter::Cells {
     let line = row.line;
-    // the lines a range being typed names wear the accent (0110 §3.2)
+    // the lines a range being typed names wear bold text (0110 §3.2)
     let named = view.overlays
         && view
             .body
             .rows
             .named_lines()
             .is_some_and(|(first, last)| (first..=last).contains(&line));
-    let cursor = named || row.cursor_line == line;
-    gutter::numbered(t, sign(t, view, line), Some(line + 1), cursor, width)
+    let cursor = row.cursor_line == line;
+    gutter::numbered(t, sign(t, view, line), Some(line + 1), cursor, named, width)
 }
 
 /// The sign column: diagnostics win over git signs (merged gutter,
 /// 0009), and only the pane's own buffer shows them.
-fn sign(t: &Tokens, view: &PaneView, line: usize) -> gutter::Mark {
-    let (symbol, color) = mark(t, view, line);
-    gutter::Mark {
+fn sign(t: &Tokens, view: &PaneView, line_idx: usize) -> gutter::Mark {
+    let painted = |symbol, style: Style| gutter::Mark {
         symbol,
-        style: Style::default().fg(color).add_modifier(Modifier::BOLD),
-    }
-}
-
-fn mark(t: &Tokens, view: &PaneView, line_idx: usize) -> (&'static str, Color) {
+        style: style.add_modifier(Modifier::BOLD),
+    };
+    let mark = |symbol, color| painted(symbol, Style::default().fg(color));
     if let Some(directory) = view.body.directory {
         if directory.failed(line_idx) {
-            return ("!", t.diff_del);
+            return mark("!", t.diff_del);
         }
         if view.overlays && view.body.buffer.line_of(view.cursor) == line_idx {
-            return ("▌", t.accent);
+            return painted("▌", t.here(crate::style::AccentRole::SelectedRowBar));
         }
     }
     if let Some(sev) = view.marks.severity(view.doc, line_idx + 1) {
         // severity dot (VSCode/gitui lesson: color reads faster than
         // letters) — the cursor line's EOL note carries the words
-        return ("●", t.severity(sev));
+        return mark("●", t.severity(sev));
     }
     // git signs: add, change, deletion after (only for the working
     // buffer — surfaces have no path, so no leak)
     // the four states in one column: unstaged sign wins; staged-only
     // lines get the committed-adjacent tint (0014 wave 4)
     if let Some(sign) = view.marks.sign(view.doc, line_idx + 1) {
-        return ("▎", t.git_sign(sign));
+        return mark("▎", t.git_sign(sign));
     }
     if view.marks.staged(view.doc, line_idx + 1) {
-        return ("▎", t.dim(t.diff_add));
+        return mark("▎", t.dim(t.diff_add));
     }
-    (" ", t.muted)
+    mark(" ", t.muted)
 }

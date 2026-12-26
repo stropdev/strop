@@ -30,6 +30,30 @@ pub(crate) struct SyntaxInks {
     pub code: Color,
 }
 
+/// The only places the editor marks with its accent (A6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AccentRole {
+    CurrentLineNumber,
+    BlockBracket,
+    Caret,
+    SelectedRowBar,
+    ActiveTab,
+    PositionText,
+    ActivePaneBar,
+}
+
+impl AccentRole {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::CurrentLineNumber,
+        Self::BlockBracket,
+        Self::Caret,
+        Self::SelectedRowBar,
+        Self::ActiveTab,
+        Self::PositionText,
+        Self::ActivePaneBar,
+    ];
+}
+
 /// The token set as toolkit colours.
 #[derive(Clone, Copy)]
 pub(crate) struct Tokens {
@@ -54,7 +78,8 @@ pub(crate) struct Tokens {
     pub faint: Color,
     pub guide: Color,
     pub on_accent: Color,
-    pub accent: Color,
+    accent: Color,
+    scrollbar: Color,
     pub mode_insert: Color,
     pub mode_visual: Color,
     pub mode_pending: Color,
@@ -95,6 +120,7 @@ impl Tokens {
             guide: color(fg.guide),
             on_accent: color(fg.on_accent),
             accent: color(theme.accent),
+            scrollbar: color(fg.scrollbar),
             mode_insert: color(theme.mode.insert),
             mode_visual: color(theme.mode.visual),
             mode_pending: color(theme.mode.pending),
@@ -127,12 +153,27 @@ impl Tokens {
         }
     }
 
-    /// The current number and its position at the foot of the screen.
-    pub(crate) fn source_position(&self) -> Style {
-        Style::default()
-            .fg(self.on_accent)
-            .bg(self.accent)
-            .add_modifier(Modifier::BOLD)
+    pub(crate) fn here(&self, role: AccentRole) -> Style {
+        debug_assert!(AccentRole::ALL.contains(&role));
+        let ink = Style::default().fg(self.accent);
+        match role {
+            AccentRole::PositionText | AccentRole::ActiveTab => ink.add_modifier(Modifier::BOLD),
+            AccentRole::CurrentLineNumber
+            | AccentRole::BlockBracket
+            | AccentRole::Caret
+            | AccentRole::SelectedRowBar
+            | AccentRole::ActivePaneBar => ink,
+        }
+    }
+
+    /// Only the active source pane fills the number, not its position below.
+    pub(crate) fn filled_line_number(&self) -> Style {
+        Style {
+            fg: Some(self.on_accent),
+            bg: self.here(AccentRole::CurrentLineNumber).fg,
+            ..Style::default()
+        }
+        .add_modifier(Modifier::BOLD)
     }
 
     /// Diagnostic severity → ink; one source for the gutter sign, the
@@ -161,10 +202,9 @@ impl Tokens {
         }
     }
 
-    /// The scrollbar thumb's cell background: one plane that stands out
-    /// from the base by at least 3:1 on every theme (`theme_tests`).
+    /// The same half-cell thumb on a pane or a card.
     pub(crate) fn scrollbar_thumb(&self) -> Color {
-        self.muted
+        self.scrollbar
     }
 
     /// Syntax class → ink (one projection; `:theme` swaps the palette).

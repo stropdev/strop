@@ -32,19 +32,19 @@
 ~                                                                                                                       
 ~                                                                                                                       
 ~                                                                                                                       
-~              ╭ commands ─────────────────────────────────────────── 3 ╮                                               
-~              │  delete    d     delete lines (into register x)        │                                               
-~              │  delmarks  delm  delete marks (! every lowercase mark) │                                               
-~              │  display   di    list the registers                    │                                               
-~              ╰  tab  next   s-tab  previous   ctrl-e  dismiss ────────╯                                               
+~               commands                                               3                                                
+~                 delete    d     delete lines (into register x)                                                        
+~                 delmarks  delm  delete marks (! every lowercase mark)                                                 
+~                 display   di    list the registers                                                                    
+~                tab  next   s-tab  previous   ctrl-e  dismiss                                                          
  COMMAND    :'<,'>d▏                                                                                      4–6 · 3 lines 
 
   0: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 51:#968f85/#201e1c+i 62:reset/#201e1c 1:reset/reset
   1: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 113:reset/#201e1c 1:reset/reset
   2: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 19:#968f85/#201e1c+i 94:reset/#201e1c 1:reset/reset
   3: 1:#968f85/#262422+b 5:#e8985f/#262422 3:#a9c3cf/#262422 1:#efebe3/#262422 6:#a9c3cf/#262422 1:#efebe3/#262422 8:#efebe3/#262422+b 1:#efebe3/#262422 1:#d0cabf/#262422 92:#262422/#262422 1:reset/reset
-  4: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 96:reset/#201e1c 1:reset/reset
-  5: 1:#968f85/#201e1c+b 5:#e8985f/#201e1c 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 97:reset/#201e1c 1:reset/reset
+  4: 1:#968f85/#201e1c+b 5:#efebe3/#201e1c+b 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c 1:#d0cabf/#201e1c 96:reset/#201e1c 1:reset/reset
+  5: 1:#968f85/#201e1c+b 5:#efebe3/#201e1c+b 1:#403d39/#201e1c 8:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 4:#b5decc/#201e1c 1:#d0cabf/#201e1c 97:reset/#201e1c 1:reset/reset
   6: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#403d39/#201e1c 7:#efebe3/#201e1c 1:#d0cabf/#201e1c 1:#efebe3/#201e1c 5:#b5decc/#201e1c 1:#d0cabf/#201e1c 97:reset/#201e1c 1:reset/reset
   7: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 1:#d0cabf/#201e1c 112:reset/#201e1c 1:reset/reset
   8: 1:#968f85/#201e1c+b 5:#968f85/#201e1c 113:reset/#201e1c 1:reset/reset
@@ -73,9 +73,9 @@
  31: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
  32: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
  33: 1:#625d57/#201e1c 118:reset/#201e1c 1:reset/reset
- 34: 1:#625d57/#201e1c 14:reset/#201e1c 1:#968f85/#2a2826 10:#efebe3/#2a2826+b 47:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
- 35: 1:#625d57/#201e1c 14:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 32:#d0cabf/#2a2826 8:#efebe3/#2a2826 1:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
- 36: 1:#625d57/#201e1c 14:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 39:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
- 37: 1:#625d57/#201e1c 14:reset/#201e1c 1:#968f85/#2a2826 1:#e8985f/#2a2826 1:#efebe3/#2a2826 1:#e8985f/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 20:#d0cabf/#2a2826 20:#efebe3/#2a2826 1:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
- 38: 1:#625d57/#201e1c 14:reset/#201e1c 2:#968f85/#2a2826 5:#e8985f/#35322f+b 7:#968f85/#2a2826 7:#e8985f/#35322f+b 11:#968f85/#2a2826 8:#e8985f/#35322f+b 18:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
- 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 1:#e8985f/#2a2826 6:#efebe3/#2a2826 1:#e8985f/#2a2826 86:reset/#2a2826 13:#968f85/#2a2826 1:reset/#2a2826
+ 34: 1:#625d57/#201e1c 14:reset/#201e1c 10:#efebe3/#2a2826+b 45:reset/#2a2826 3:#968f85/#2a2826 46:reset/#201e1c 1:reset/reset
+ 35: 1:#625d57/#201e1c 14:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 32:#d0cabf/#2a2826 8:#efebe3/#2a2826 1:reset/#2a2826 46:reset/#201e1c 1:reset/reset
+ 36: 1:#625d57/#201e1c 14:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 39:#d0cabf/#2a2826 1:#efebe3/#2a2826 1:reset/#2a2826 46:reset/#201e1c 1:reset/reset
+ 37: 1:#625d57/#201e1c 14:reset/#201e1c 1:reset/#2a2826 2:#efebe3/#2a2826 1:#efebe3/#2a2826+b 7:#efebe3/#2a2826 6:#968f85/#2a2826 20:#d0cabf/#2a2826 20:#efebe3/#2a2826 1:reset/#2a2826 46:reset/#201e1c 1:reset/reset
+ 38: 1:#625d57/#201e1c 14:reset/#201e1c 1:reset/#2a2826 5:#efebe3/#35322f+b 5:#968f85/#2a2826 2:reset/#2a2826 7:#efebe3/#35322f+b 9:#968f85/#2a2826 2:reset/#2a2826 8:#efebe3/#35322f+b 8:#968f85/#2a2826 11:reset/#2a2826 46:reset/#201e1c 1:reset/reset
+ 39: 10:#1f130b/#b5decc+b 2:reset/#2a2826 7:#efebe3/#2a2826 1:#e8985f/#2a2826 86:reset/#2a2826 13:#968f85/#2a2826 1:reset/#2a2826

@@ -51,11 +51,13 @@ fn selected_word_cells_keep_prefix_hierarchy_and_real_unicode_anchor() {
     // Tab placement comes from the real caret; the bounded keyword has two
     // wide glyphs and two ASCII cells, not eight Unicode scalar/byte columns.
     let anchor = caret.x - 6;
-    assert_eq!(grid[(anchor, caret.y + 1)].symbol(), "╭");
+    assert_eq!(grid[(anchor, caret.y + 1)].symbol(), " ");
+    assert_eq!(grid[(anchor, caret.y + 1)].bg, t().surface);
     let row = caret.y + 2;
     assert_eq!(grid[(anchor + 1, row)].symbol(), "▌");
     let card_right = (anchor + 1..100)
-        .find(|&x| grid[(x, caret.y + 1)].symbol() == "╮")
+        .take_while(|&x| grid[(x, caret.y + 1)].bg == t().surface)
+        .last()
         .unwrap();
     let mut column = anchor + 1;
     while column < card_right {
@@ -70,7 +72,7 @@ fn selected_word_cells_keep_prefix_hierarchy_and_real_unicode_anchor() {
     assert_eq!(grid[(label + 4, row)].symbol(), "r");
     assert_eq!(grid[(label + 5, row)].symbol(), "e");
     for column in [label, label + 2, label + 4, label + 5] {
-        assert_eq!(grid[(column, row)].fg, t().accent);
+        assert_eq!(grid[(column, row)].fg, t().text);
         assert!(grid[(column, row)].modifier.contains(Modifier::BOLD));
     }
     assert_eq!(grid[(label + 6, row)].fg, t().text);
@@ -178,7 +180,8 @@ fn documentation_uses_shared_syntax_styles_and_never_reclaims_the_caret_row() {
     assert_eq!(grid[(2, 1)].symbol(), "f");
     assert_eq!(grid[(2, 1)].fg, t().class(strop_syntax::Class::Keyword));
     assert_eq!(grid[(5, 1)].fg, t().text);
-    assert_eq!(grid[(0, 1)].fg, t().faint, "unfocused card border");
+    assert_eq!(grid[(0, 1)].bg, t().surface);
+    assert_eq!(grid[(0, 1)].symbol(), " ", "no card border");
 }
 
 /// The card paints from a hand-built `CompletionView`: no `Editor`.

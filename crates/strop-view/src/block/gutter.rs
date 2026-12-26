@@ -65,7 +65,7 @@ pub(crate) fn list_mark(t: &Tokens, sign: Sign) -> Mark {
         },
         Sign::Cursor => Mark {
             symbol: "▌",
-            style: Style::default().fg(t.accent),
+            style: t.here(crate::style::AccentRole::SelectedRowBar),
         },
         Sign::Rail => Mark {
             symbol: "│",
@@ -82,13 +82,22 @@ pub(crate) fn numbered(
     mark: Mark,
     number: Option<usize>,
     cursor: bool,
+    named: bool,
     width: usize,
 ) -> Cells {
     Cells::Numbered {
         mark,
         number,
         digits: width.saturating_sub(1 + NUMBER_GAP),
-        ink: Style::default().fg(if cursor { t.accent } else { t.muted }),
+        ink: if cursor {
+            t.here(crate::style::AccentRole::CurrentLineNumber)
+        } else if named {
+            Style::default()
+                .fg(t.text)
+                .add_modifier(ratatui::style::Modifier::BOLD)
+        } else {
+            Style::default().fg(t.muted)
+        },
     }
 }
 
@@ -144,7 +153,11 @@ pub(crate) fn pair(t: &Tokens, line: &DiffLine, cursor: bool, width: usize) -> V
         LineOrigin::Deletion => ("▎", t.diff_del),
         LineOrigin::Context => (" ", t.muted),
     };
-    let number_ink = Style::default().fg(if cursor { t.accent } else { t.muted });
+    let number_ink = if cursor {
+        t.here(crate::style::AccentRole::CurrentLineNumber)
+    } else {
+        Style::default().fg(t.muted)
+    };
     let number = |n: Option<usize>| match n {
         Some(n) => Span::styled(format!("{n:>digits$}"), number_ink),
         None => Span::raw(" ".repeat(digits)),
@@ -189,7 +202,7 @@ mod tests {
                     symbol: " ",
                     style: Style::default(),
                 };
-                assert_eq!(width(numbered(&t, sign, number, true, cells)), cells);
+                assert_eq!(width(numbered(&t, sign, number, true, false, cells)), cells);
             }
             let jumps = |columns: &[usize]| Cells::Spans(jump(&t, cells, columns));
             assert_eq!(width(jumps(&source_jump(cells))), cells);

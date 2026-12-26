@@ -45,7 +45,7 @@ fn the_gap_stays_blank_and_only_its_first_cell_joins_the_position() {
         let bg = if x == text - 1 {
             t.cursorline
         } else {
-            t.accent
+            crate::style::color(t.id.palette().accent)
         };
         assert_eq!(grid[(x, 0)].bg, bg, "cursor-line gap cell {x}");
         assert_eq!(grid[(x, 1)].symbol(), " ", "gap cell {x}, row 2");

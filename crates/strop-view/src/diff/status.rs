@@ -104,7 +104,7 @@ pub(crate) fn painted<'a>(
             Span::styled("Head: ", quiet),
             Span::styled(
                 view.tree.head.clone().unwrap_or("(no branch)".into()),
-                Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+                Style::default().fg(t.text).add_modifier(Modifier::BOLD),
             ),
         ]),
         StatusRow::Tracking => {

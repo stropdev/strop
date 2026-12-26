@@ -3,7 +3,7 @@
 //! beside it never jumps and no label touches the chip's edge. The colour is the mode token; the
 //! label says which surface owns the keys.
 
-use ratatui::style::Color;
+use ratatui::style::{Modifier, Style};
 use strop_paint::{Chip, ChipTone};
 
 use crate::style::Tokens;
@@ -14,15 +14,16 @@ pub(super) const WIDTH: usize = 10;
 const LABEL: usize = WIDTH - 2;
 
 /// The chip text (padded to [`WIDTH`]) and its colour.
-pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Color) {
-    let color = match chip.tone {
-        ChipTone::Accent => t.accent,
-        ChipTone::Insert => t.mode_insert,
-        ChipTone::Terminal => t.mode_terminal,
-        ChipTone::Pending => t.mode_pending,
-        ChipTone::Visual => t.mode_visual,
+pub(crate) fn chip(chip: &Chip, t: &Tokens) -> (String, Style) {
+    let filled = |color| Style::default().fg(t.on_accent).bg(color);
+    let style = match chip.tone {
+        ChipTone::Normal => Style::default().fg(t.secondary),
+        ChipTone::Insert => filled(t.mode_insert),
+        ChipTone::Terminal => filled(t.mode_terminal),
+        ChipTone::Pending => filled(t.mode_pending),
+        ChipTone::Visual => filled(t.mode_visual),
     };
-    (pad(chip.label), color)
+    (pad(chip.label), style.add_modifier(Modifier::BOLD))
 }
 
 /// Centre a label in the chip's cells, the odd cell on the right; a

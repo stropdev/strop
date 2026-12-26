@@ -49,7 +49,7 @@ fn fields_and_rows_isolate_the_same_edit_and_leave_the_preview_alone() {
             let field = 1 + offset;
             let y = first + offset;
             let ink = if contrast(fg, bg) >= 4.5 { fg } else { t.text };
-            assert_eq!(grid[(x, y)].fg, t.accent);
+            assert_eq!(grid[(x, y)].fg, crate::style::color(t.id.palette().accent));
             assert_eq!(grid[(x + 6, field)].bg, t.surface);
             assert_eq!(grid[(x + 7 + len, field)].bg, t.surface);
             for start in 0..len {
@@ -117,7 +117,7 @@ fn wide_and_combining_edits_keep_whole_cells_and_the_query_keeps_its_roles() {
         assert_eq!(grid[(col + 1, row)].bg, t.diff_add_bg);
     }
     assert_eq!(grid[(x + 10, 1)].bg, t.surface);
-    assert_eq!(grid[(x + 11, 1)].fg, t.accent, "qualifier key");
+    assert_eq!(grid[(x + 11, 1)].fg, t.text, "qualifier key");
     assert_eq!(grid[(x + 16, 1)].fg, t.text, "glob value");
     assert_eq!(grid[(x + 10, 2)].symbol(), "▏");
     for row in [y, y + 1] {

@@ -1,81 +1,81 @@
-  ╭ search ──────────────────────────────────────────────────────────────────────────────────────────────────────────── 5 hits · 2 files ╮  
-  │ ❯ Find modeline▏                                                                                                                     │  
-  │                                                                                                                                      │  
-  │  docs/remote.md ─────────────────────────────────────────────────────────── 2  │ docs/remote.md:3                                    │  
-  │ ▌    3  The modeline identifies the endpoint.                                  │   1  # Remote                                       │  
-  │      5  The modeline names the fixed root.                                     │   2                                                 │  
-  │  src/render/statusline.rs ───────────────────────────────────────────────── 3  │▌  3  The modeline identifies the endpoint.          │  
-  │      1  //! The modeline: one quiet row at the bottom edge.                    │   4                                                 │  
-  │      8  pub struct Modeline {                                                  │   5  The modeline names the fixed root.             │  
-  │     14  impl Modeline {                                                        │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  │                                                                                │                                                     │  
-  ╰  enter  open   ctrl-t  replace   ctrl-x  drop hit   ctrl-d  drop file   ctrl-o  collect   ctrl-space  filters   esc  close ──────────╯  
+   search                                                                                                                5 hits · 2 files   
+    ❯ Find modeline▏                                                                                                                        
+                                                                                                                                            
+     docs/remote.md ─────────────────────────────────────────────────────────── 2  │ docs/remote.md:3                                       
+    ▌    3  The modeline identifies the endpoint.                                  │   1  # Remote                                          
+         5  The modeline names the fixed root.                                     │   2                                                    
+     src/render/statusline.rs ───────────────────────────────────────────────── 3  │▌  3  The modeline identifies the endpoint.             
+         1  //! The modeline: one quiet row at the bottom edge.                    │   4                                                    
+         8  pub struct Modeline {                                                  │   5  The modeline names the fixed root.                
+        14  impl Modeline {                                                        │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+                                                                                   │                                                        
+    enter  open   ctrl-t  replace   ctrl-x  drop hit   ctrl-d  drop file   ctrl-o  collect   ctrl-space  filters   esc  close               
   SEARCH    src/render/statusline.rs                                                                                              5%   1:1  
 
-  0: 2:reset/#f7f4ed 1:#4e5448/#efebe1 8:#1d2320/#efebe1+b 127:#4e5448/#efebe1 2:reset/#f7f4ed
-  1: 2:reset/#f7f4ed 1:#4e5448/#efebe1 1:reset/#efebe1 7:#9a4a1e/#efebe1 8:#1d2320/#efebe1 1:#9a4a1e/#efebe1 117:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  2: 2:reset/#f7f4ed 1:#4e5448/#efebe1 134:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  3: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 61:#a39f96/#efebe1 1:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 3:#424943/#efebe1 35:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  4: 2:reset/#f7f4ed 1:#4e5448/#efebe1 1:reset/#efebe1 1:#9a4a1e/#e2ddd1 7:#424943/#e2ddd1 4:#1d2320/#e2ddd1 8:#9a4a1e/#e2ddd1+b 25:#1d2320/#e2ddd1 33:reset/#e2ddd1 1:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 39:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  5: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 4:#1d2320/#efebe1 8:#9a4a1e/#efebe1+b 22:#1d2320/#efebe1 37:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 47:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  6: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 51:#a39f96/#efebe1 1:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:#9a4a1e/#e2ddd1 5:#1d2320/#e2ddd1+b 4:#1d2320/#e2ddd1 8:#9a4a1e/#e2ddd1+b 25:#1d2320/#e2ddd1 10:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  7: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 8:#1d2320/#efebe1 8:#9a4a1e/#efebe1+b 35:#1d2320/#efebe1 20:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 47:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  8: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 11:#1d2320/#efebe1 8:#9a4a1e/#efebe1+b 2:#1d2320/#efebe1 50:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 34:#1d2320/#efebe1 13:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
-  9: 2:reset/#f7f4ed 1:#4e5448/#efebe1 2:reset/#efebe1 7:#424943/#efebe1 5:#1d2320/#efebe1 8:#9a4a1e/#efebe1+b 2:#1d2320/#efebe1 56:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 10: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 11: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 12: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 13: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 14: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 15: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 16: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 17: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 18: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 19: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 20: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 21: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 22: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 23: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 24: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 25: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 26: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 27: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 28: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 29: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 30: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 31: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 32: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 33: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 34: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 35: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 36: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 37: 2:reset/#f7f4ed 1:#4e5448/#efebe1 80:reset/#efebe1 1:#a39f96/#efebe1 53:reset/#efebe1 1:#4e5448/#efebe1 2:reset/#f7f4ed
- 38: 2:reset/#f7f4ed 2:#4e5448/#efebe1 7:#9a4a1e/#e2ddd1+b 7:#4e5448/#efebe1 8:#9a4a1e/#e2ddd1+b 10:#4e5448/#efebe1 8:#9a4a1e/#e2ddd1+b 11:#4e5448/#efebe1 8:#9a4a1e/#e2ddd1+b 12:#4e5448/#efebe1 8:#9a4a1e/#e2ddd1+b 10:#4e5448/#efebe1 12:#9a4a1e/#e2ddd1+b 10:#4e5448/#efebe1 5:#9a4a1e/#e2ddd1+b 18:#4e5448/#efebe1 2:reset/#f7f4ed
- 39: 10:#f9f8f4/#99ad9e+b 2:reset/#f2efe7 11:#a4a6a0/#f2efe7 13:#949590/#f2efe7 92:reset/#f2efe7 4:#aaaba2/#f2efe7 2:reset/#f2efe7 6:#a4a6a0/#f2efe7
+  0: 2:reset/#f7f4ed 8:#1d2320/#efebe1+b 110:reset/#efebe1 18:#4e5448/#efebe1 2:reset/#f7f4ed
+  1: 2:reset/#f7f4ed 2:reset/#efebe1 15:#1d2320/#efebe1 1:#9a4a1e/#efebe1 118:reset/#efebe1 2:reset/#f7f4ed
+  2: 2:reset/#f7f4ed 136:reset/#efebe1 2:reset/#f7f4ed
+  3: 2:reset/#f7f4ed 3:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 61:#a39f96/#efebe1 1:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#424943/#efebe1 9:#1d2320/#efebe1+b 3:#424943/#efebe1 36:reset/#efebe1 2:reset/#f7f4ed
+  4: 2:reset/#f7f4ed 2:reset/#efebe1 1:#9a4a1e/#e2ddd1 7:#424943/#e2ddd1 4:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 25:#1d2320/#e2ddd1 33:reset/#e2ddd1 1:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 8:#1d2320/#efebe1 40:reset/#efebe1 2:reset/#f7f4ed
+  5: 2:reset/#f7f4ed 3:reset/#efebe1 7:#424943/#efebe1 4:#1d2320/#efebe1 8:#1d2320/#efebe1+b 22:#1d2320/#efebe1 37:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 48:reset/#efebe1 2:reset/#f7f4ed
+  6: 2:reset/#f7f4ed 3:reset/#efebe1 11:#424943/#efebe1 13:#1d2320/#efebe1+b 51:#a39f96/#efebe1 1:#424943/#efebe1 2:reset/#efebe1 1:#a39f96/#efebe1 1:#9a4a1e/#e2ddd1 5:#1d2320/#e2ddd1+b 4:#1d2320/#e2ddd1 8:#1d2320/#e2ddd1+b 25:#1d2320/#e2ddd1 11:reset/#efebe1 2:reset/#f7f4ed
+  7: 2:reset/#f7f4ed 3:reset/#efebe1 7:#424943/#efebe1 8:#1d2320/#efebe1 8:#1d2320/#efebe1+b 35:#1d2320/#efebe1 20:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 48:reset/#efebe1 2:reset/#f7f4ed
+  8: 2:reset/#f7f4ed 3:reset/#efebe1 7:#424943/#efebe1 11:#1d2320/#efebe1 8:#1d2320/#efebe1+b 2:#1d2320/#efebe1 50:reset/#efebe1 1:#a39f96/#efebe1 1:reset/#efebe1 5:#4e5448/#efebe1 34:#1d2320/#efebe1 14:reset/#efebe1 2:reset/#f7f4ed
+  9: 2:reset/#f7f4ed 3:reset/#efebe1 7:#424943/#efebe1 5:#1d2320/#efebe1 8:#1d2320/#efebe1+b 2:#1d2320/#efebe1 56:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 10: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 11: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 12: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 13: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 14: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 15: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 16: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 17: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 18: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 19: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 20: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 21: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 22: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 23: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 24: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 25: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 26: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 27: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 28: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 29: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 30: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 31: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 32: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 33: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 34: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 35: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 36: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 37: 2:reset/#f7f4ed 81:reset/#efebe1 1:#a39f96/#efebe1 54:reset/#efebe1 2:reset/#f7f4ed
+ 38: 2:reset/#f7f4ed 1:reset/#efebe1 7:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#e2ddd1+b 8:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#e2ddd1+b 9:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#e2ddd1+b 10:#4e5448/#efebe1 2:reset/#efebe1 8:#1d2320/#e2ddd1+b 8:#4e5448/#efebe1 2:reset/#efebe1 12:#1d2320/#e2ddd1+b 8:#4e5448/#efebe1 2:reset/#efebe1 5:#1d2320/#e2ddd1+b 6:#4e5448/#efebe1 13:reset/#efebe1 2:reset/#f7f4ed
+ 39: 10:#f9f8f4/#99ad9e+b 2:reset/#f2efe7 11:#a4a6a0/#f2efe7 13:#949590/#f2efe7 92:reset/#f2efe7 4:#aaaba2/#f2efe7 2:reset/#f2efe7 6:#cca78f/#f2efe7+b

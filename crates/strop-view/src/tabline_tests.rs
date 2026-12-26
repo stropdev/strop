@@ -161,7 +161,7 @@ fn paint(editor: &mut Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffe
 }
 
 /// The current label is the only thing on the row on the text
-/// background; `●` is the warning ink; nothing has the accent.
+/// background; `●` is the warning ink; only the active name has the accent.
 #[test]
 fn the_current_label_sits_on_the_text_background() {
     let t = crate::tokens();
@@ -182,7 +182,11 @@ fn the_current_label_sits_on_the_text_background() {
             if on_current { t.base } else { t.surface },
             "cell {x}"
         );
-        assert_ne!(cell.fg, t.accent, "cell {x}");
+        assert_eq!(
+            cell.fg == crate::style::color(t.id.palette().accent),
+            on_current && (current + 3..current + 12).contains(&usize::from(x)),
+            "cell {x}"
+        );
         if cell.symbol() == "●" {
             assert_eq!(cell.fg, t.warning, "cell {x}");
         }

@@ -70,20 +70,20 @@ Lean 4 files (`.lean`) have built-in syntax highlighting for declarations,
 proofs, literals and nested comments. It works without Lean or a language
 server. The colours describe the source text, not whether a proof checks.
 
-The accent colour marks where you are and what will happen next: the mode
-chip, the current line number, a pending operator, the cursor in an input
-field, and the characters a search matched. In a list, the selected row has
-a `▌` at its left. `●` marks the theme in use and buffers with unsaved
-changes. Pickers, the key hints, completion, hover and the `:` line are all
-drawn the same way: a rounded box with its title at the top left and its
-keys along the bottom edge.
+The accent colour marks where you are: the current line number, the
+bracket tracing your block in the indentation, the caret in an input
+field, the `▌` at the left of the selected row, the active tab and the
+position on the status line. In the active file the line number is filled;
+the position is bold accent text. Normal has no fill. Other modes keep
+their colours.
 
-In the active file, the current line number and the position on the
-status line share a background. A bracket in the indentation traces the
-block around the cursor without shifting the text or covering Git signs.
+In a buffer, search matches have the same background as matching brackets.
+The match under the cursor stands out with a stronger fill and bold text.
+In a list, matched letters are bold. Pickers and cards have no enclosing
+border. `●` marks the theme in use and buffers with unsaved changes.
 
 The right-hand column of a pane is a scrollbar and a map of your changes
-in one. The grey bar is the scrollbar: its length is the part of the file
+in one. The half-width bar `▐` is the scrollbar: its length is the part of the file
 you can see and its place is where you are. A coloured `▎` is a changed
 span of the file against Git (the sign colours of the gutter: added, changed,
 deleted), placed by its position in the whole file, and drawn on top of the
@@ -118,7 +118,7 @@ and does not mark a save as done. `:messages` lists the last 50 messages.
 `:theme` opens a list of the themes; Enter applies the selected one and
 Escape leaves the current theme as it is (once goes to the picker's Normal
 mode; twice closes it). `:theme alder` switches directly. Each row shows
-the theme's label, six swatches (background, panel, text, accent, keyword,
+the theme's label, six swatches (background, panel, text, secondary text, keyword,
 string) and `●` on the theme in use. Below the list you see the selected
 theme's name, as you would type it, and its description. In a small
 terminal the swatches and the description go first; the names and the
@@ -199,7 +199,7 @@ repeats); `Enter` on a name in the top line opens that section, and
 `:help query language`, or a command by any of its names (`:help :w`).
 The status line names the section the cursor is in.
 
-Keys are coloured by what they are: plain keys in the accent, `space` and
+Keys are styled by what they are: plain keys in bold text, `space` and
 the other named keys in one colour, `ctrl-` and `alt-` chords in another,
 placeholders such as `<c>` and `{reg}` in a third, and the `/` between
 alternatives muted. Descriptions wrap at 76 columns, so nothing is cut

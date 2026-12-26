@@ -15,7 +15,7 @@
 ~                                               
   NORMAL    git log · src/lib.rs [RO]      1:1  
 
-  0: 1:#9a4a1e/#f1ede4 1:reset/#f1ede4 1:#3d5626/#f1ede4+b 3:#1d2320/#f1ede4 7:#424943/#f1ede4 2:#1d2320/#f1ede4 9:#424943/#f1ede4+b 4:#9a4a1e/#f1ede4+b 2:#424943/#f1ede4+b 13:#1d2320/#f1ede4 4:#4e5448/#f1ede4 1:reset/reset
+  0: 1:#9a4a1e/#f1ede4 1:reset/#f1ede4 1:#3d5626/#f1ede4+b 3:#1d2320/#f1ede4 7:#424943/#f1ede4 2:#1d2320/#f1ede4 9:#424943/#f1ede4+b 4:#1d2320/#f1ede4+b 2:#424943/#f1ede4+b 13:#1d2320/#f1ede4 4:#4e5448/#f1ede4 1:reset/reset
   1: 2:reset/#f7f4ed 1:#3d5626/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#424943/#f7f4ed 30:#1d2320/#f7f4ed 4:#4e5448/#f7f4ed 1:reset/reset
   2: 2:reset/#f7f4ed 1:#3d5626/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#424943/#f7f4ed 30:#1d2320/#f7f4ed 4:#4e5448/#f7f4ed 1:reset/reset
   3: 2:reset/#f7f4ed 1:#3d5626/#f7f4ed+b 3:#1d2320/#f7f4ed 7:#424943/#f7f4ed 30:#1d2320/#f7f4ed 4:#4e5448/#f7f4ed 1:reset/reset
@@ -30,4 +30,4 @@
  12: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  13: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
  14: 1:#a39f96/#f7f4ed 46:reset/#f7f4ed 1:reset/reset
- 15: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 20:#1d2320/#efebe1 5:#60470c/#efebe1 5:reset/#efebe1 6:#424943/#efebe1
+ 15: 10:#424943/#efebe1+b 2:reset/#efebe1 20:#1d2320/#efebe1 5:#60470c/#efebe1 5:reset/#efebe1 6:#9a4a1e/#efebe1+b

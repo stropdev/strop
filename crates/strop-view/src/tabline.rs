@@ -1,7 +1,7 @@
 //! The tab line (plans/0113 §5): row 0 of the screen, only while there are
 //! two or more tab pages. A band on the modeline's plane (`bg.surface`);
 //! the current label alone sits on the text background, the label of the
-//! panes below it (0103 §4.3). No accent, no close mark, nothing on the
+//! panes below it (0103 §4.3). The active name is accented; no close mark, nothing on the
 //! right. What the row says, and where each label is, is decided by
 //! `strop_paint::tabline`, which the mouse reads too.
 
@@ -27,6 +27,7 @@ pub(super) fn render(line: &TabLine, t: &Tokens, frame: &mut Frame, area: Rect) 
             let ink = if here { t.text } else { t.muted };
             let style = match part {
                 Part::Plain => Style::default().fg(ink),
+                Part::Name if here => t.here(crate::style::AccentRole::ActiveTab),
                 Part::Name => Style::default().fg(ink).add_modifier(Modifier::BOLD),
                 Part::Unsaved => Style::default().fg(t.warning),
                 Part::More => Style::default().fg(t.faint),

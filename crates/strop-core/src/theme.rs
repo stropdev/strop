@@ -54,7 +54,7 @@ pub struct Backgrounds {
     pub diff_del_strong: Rgb,
 }
 
-/// The four greys plus the two non-text inks (0088 §2 rule 8).
+/// Text inks and the structural inks used for guides and scrollbars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Foregrounds {
     pub text: Rgb,
@@ -63,12 +63,14 @@ pub struct Foregrounds {
     /// Borders, indent guides, inactive panes.
     pub faint: Rgb,
     pub guide: Rgb,
-    /// Text painted over the accent (the mode chip).
+    /// Half-cell thumb, at least 3:1 on the base, panel and raised planes.
+    pub scrollbar: Rgb,
+    /// Text on the filled current number, mode chips and current hit.
     pub on_accent: Rgb,
 }
 
 /// Mode colours are their own tokens, never syntax slots (rule 2).
-/// Normal is the accent itself.
+/// Normal is unfilled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Modes {
     pub insert: Rgb,

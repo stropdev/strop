@@ -90,7 +90,8 @@ pub(super) fn paint(
             if cell.symbol() != " " {
                 return None;
             }
-            cell.set_symbol(symbol).set_fg(t.accent);
+            cell.set_symbol(symbol)
+                .set_style(t.here(crate::style::AccentRole::BlockBracket));
             Some(b.rail)
         });
         for &column in columns(y) {

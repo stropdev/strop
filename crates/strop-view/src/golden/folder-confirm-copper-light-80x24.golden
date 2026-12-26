@@ -23,14 +23,14 @@
  › 4 changes — y applies, q cancels                                             
   NORMAL    changes in docs/ [RO]                                     12%  1:1  
 
-  0: 1:#4e5448/#f1ede4+b 22:#9a4a1e/#f1ede4 56:#f1ede4/#f1ede4 1:reset/reset
+  0: 1:#4e5448/#f1ede4+b 5:#9a4a1e/#f1ede4 17:#1d2320/#f1ede4 56:#f1ede4/#f1ede4 1:reset/reset
   1: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
   2: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 36:#28583f/#e0ebdf 37:#e0ebdf/#e0ebdf 1:reset/reset
   3: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 37:#28583f/#e0ebdf 36:#e0ebdf/#e0ebdf 1:reset/reset
   4: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 14:#28583f/#e0ebdf 59:#e0ebdf/#e0ebdf 1:reset/reset
   5: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 19:#8f2e25/#f4dfda 54:#f4dfda/#f4dfda 1:reset/reset
   6: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 73:reset/#f7f4ed 1:reset/reset
-  7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 18:#9a4a1e/#f7f4ed 55:reset/#f7f4ed 1:reset/reset
+  7: 1:#4e5448/#f7f4ed+b 5:#4e5448/#f7f4ed 18:#1d2320/#f7f4ed 55:reset/#f7f4ed 1:reset/reset
   8: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
   9: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
  10: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
@@ -46,4 +46,4 @@
  20: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
  21: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
  22: 3:#1d2320/#efebe1+b 32:#1d2320/#efebe1 45:reset/#efebe1
- 23: 10:#ffffff/#9a4a1e+b 2:reset/#efebe1 16:#1d2320/#efebe1 5:#60470c/#efebe1 36:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#424943/#efebe1
+ 23: 10:#424943/#efebe1+b 2:reset/#efebe1 16:#1d2320/#efebe1 5:#60470c/#efebe1 36:reset/#efebe1 4:#4e5448/#efebe1 2:reset/#efebe1 5:#9a4a1e/#efebe1+b

@@ -99,7 +99,7 @@ fn render_rows(frame: &mut Frame, t: &Tokens, title: &str, rows: &[Row], echo_ro
         // nothing legible fits; a hard-clipped card would lie (0068 C1)
         return;
     }
-    // borders (2) + the statusline + the empty row that parts the card
+    // title and footer (2) + the statusline + the empty row that parts the card
     // from it (0098 §3.4) + echo rows
     let reserved = 3u16.saturating_add(MARGIN).saturating_add(echo_rows);
     let body_budget = usize::from(area.height.saturating_sub(reserved)).max(1);
@@ -374,10 +374,10 @@ mod tests {
         let hints = crate::keymap::children_of(" ", crate::editor::Mode::Normal).len();
         let body = frame
             .lines()
-            .filter(|line| line.contains("│") && !line.contains("╭"))
+            .filter(|line| !line.trim_start_matches(['~', ' ']).is_empty())
             .count();
         assert!(
-            body < hints,
+            body > 0 && body < hints,
             "two columns: {body} rows for {hints} hints\n{frame}"
         );
         let files = frame
@@ -427,33 +427,37 @@ mod tests {
         assert!(frame.contains("more"), "overflow footer: {frame}");
     }
 
-    /// 0098 §3.4: the card and the statusline share a plane, so one
-    /// empty row parts them — above the echo rows when a message is live.
+    // Measure the painted plane, not border glyphs. The last row of the
+    // card is now blank and still needs a gap before the statusline.
+    fn card_grid(e: &mut Editor, columns: u16, rows: u16) -> ratatui::buffer::Buffer {
+        let mut term =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(columns, rows)).unwrap();
+        term.draw(|frame| crate::paint_editor(e, frame)).unwrap();
+        term.backend().buffer().clone()
+    }
+
     #[test]
     fn the_card_hangs_one_row_above_the_statusline() {
-        let border = |line: &str| line.contains('╰') || line.contains('│');
         for (columns, rows) in [(80, 24), (140, 40), (60, 8), (44, 12)] {
             let mut e = Editor::new(Buffer::from_text("x\n"));
             e.feed_text(" ");
-            let frame = crate::frame_string(&mut e, columns, rows).unwrap();
-            let lines: Vec<&str> = frame.lines().collect();
-            let last = lines.len() - 1;
-            assert!(lines[last].contains("PENDING"), "{frame}");
-            assert!(!border(lines[last - 1]), "{columns}x{rows}: {frame}");
-            assert!(lines[last - 2].contains('╰'), "{columns}x{rows}: {frame}");
+            let grid = card_grid(&mut e, columns, rows);
+            let middle = columns / 2;
+            let t = crate::tokens();
+            assert_eq!(grid[(middle, rows - 1)].bg, t.surface);
+            assert_ne!(grid[(middle, rows - 2)].bg, t.surface);
+            assert_eq!(grid[(middle, rows - 3)].bg, t.surface);
+            assert_eq!(grid[(middle, rows - 3)].symbol(), " ");
         }
         let mut e = Editor::new(Buffer::from_text("x\n"));
-        e.set_message("a live message");
         e.feed_text(" ");
-        let frame = crate::frame_string(&mut e, 80, 24).unwrap();
-        if let Some(echo) = frame
-            .lines()
-            .position(|line| line.contains("a live message"))
-        {
-            let lines: Vec<&str> = frame.lines().collect();
-            assert!(!border(lines[echo - 1]), "{frame}");
-            assert!(lines[echo - 2].contains('╰'), "{frame}");
-        }
+        e.set_message("a live message");
+        let grid = card_grid(&mut e, 80, 24);
+        assert!(crate::row_symbols(&grid, 22)
+            .collect::<String>()
+            .contains("a live message"));
+        assert_ne!(grid[(40, 21)].bg, crate::tokens().surface);
+        assert_eq!(grid[(40, 20)].bg, crate::tokens().surface);
     }
 
     /// 0098 §3.4: the overflow footer starts in the key column.
@@ -468,9 +472,7 @@ mod tests {
         let plus = cells(lines[footer], lines[footer].find('+').unwrap());
         let key = lines[footer - 1]
             .char_indices()
-            .skip_while(|(_, ch)| *ch != '│')
-            .skip(1)
-            .find(|(_, ch)| *ch != ' ')
+            .find(|(_, ch)| !matches!(ch, ' ' | '~'))
             .map(|(at, _)| cells(lines[footer - 1], at))
             .unwrap();
         assert_eq!(plus, key, "{frame}");
@@ -482,18 +484,17 @@ mod tests {
     fn the_card_centers_horizontally() {
         let mut e = Editor::new(Buffer::from_text("x\n"));
         e.feed_text(" g");
-        let frame = crate::frame_string(&mut e, 100, 24).unwrap();
-        let title_row = frame
-            .lines()
-            .find(|line| line.contains("space g"))
+        let grid = card_grid(&mut e, 100, 24);
+        let y = (0..23)
+            .find(|&y| {
+                crate::row_symbols(&grid, y)
+                    .collect::<String>()
+                    .contains("space g")
+            })
             .expect("the card title row");
-        let left = title_row.chars().position(|c| c == '╭').unwrap();
-        let right = title_row
-            .char_indices()
-            .rev()
-            .find(|(_, c)| *c == '╮')
-            .map(|(index, _)| title_row[..index].chars().count())
-            .unwrap();
+        let mut band = (0..100).filter(|&x| grid[(x, y)].bg == crate::tokens().surface);
+        let left = usize::from(band.next().unwrap());
+        let right = usize::from(band.next_back().unwrap());
         let right_margin = 100usize.saturating_sub(right + 1);
         assert!(
             left.abs_diff(right_margin) <= 2,

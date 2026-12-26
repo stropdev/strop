@@ -134,7 +134,7 @@ fn printable(text: String) -> String {
 pub fn chip(editor: &Editor) -> Chip {
     let typing = |normal: bool| {
         if normal {
-            ChipTone::Accent
+            ChipTone::Normal
         } else {
             ChipTone::Insert
         }
@@ -164,7 +164,7 @@ pub fn chip(editor: &Editor) -> Chip {
         (
             editor.mode().chip(),
             match editor.mode() {
-                Mode::Normal => ChipTone::Accent,
+                Mode::Normal => ChipTone::Normal,
                 Mode::Insert => ChipTone::Insert,
                 Mode::Visual | Mode::VisualLine | Mode::VisualBlock => ChipTone::Visual,
             },

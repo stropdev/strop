@@ -18,7 +18,7 @@ pub(super) fn print(name: &str) -> Result<(), String> {
     add("accent", theme.accent);
     group!(bg: base, surface, raised, cursorline, selection, preview, flash, pair,
         diff_add, diff_del, diff_add_strong, diff_del_strong);
-    group!(fg: text, secondary, muted, faint, guide, on_accent);
+    group!(fg: text, secondary, muted, faint, guide, scrollbar, on_accent);
     group!(mode: insert, visual, replace, pending, terminal);
     group!(diag: error, warning, info, hint);
     group!(diff: add, del, change);

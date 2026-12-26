@@ -119,7 +119,7 @@ pub(crate) fn render_panes(
                 .status
                 .as_ref()
                 .filter(|status| active && status.source_position)
-                .map(|_| t.source_position());
+                .map(|_| t.filled_line_number());
             render_pane(t, scratch, frame, text_rect, &pane_view, position);
             scrollbar::render(t, frame, rect, pane, &pane_view);
             if active {

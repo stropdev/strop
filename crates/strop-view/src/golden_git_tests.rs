@@ -184,7 +184,7 @@ fn status_rail_aligns_both_sides_and_keeps_the_tint_off_code() {
         let t = Tokens::new(id);
         let grid = frame(&mut editor, &mut settle_analysis(), (100, 24));
         assert_eq!(cells(&grid, 3, 14), "▌ M src/lib.rs");
-        assert_eq!(grid[(0, 3)].fg, t.accent);
+        assert_eq!(grid[(0, 3)].fg, crate::style::color(t.id.palette().accent));
         assert!(grid[(8, 3)].modifier.contains(Modifier::BOLD));
         assert!((0..99).all(|x| grid[(x, 3)].bg == t.preview));
         assert_eq!(cells(&grid, 4, 4), "│ @@");

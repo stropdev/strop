@@ -77,10 +77,9 @@ fn the_chip_is_ten_cells_with_padding_in_every_mode() {
     let chip = |e: &Editor| -> String {
         let grid = grid(e, 80, 4);
         let bg = grid[(0, 3)].bg;
-        (0..80)
-            .take_while(|&x| grid[(x, 3)].bg == bg)
-            .map(|x| grid[(x, 3)].symbol())
-            .collect()
+        assert!((0..10).all(|x| grid[(x, 3)].bg == bg));
+        assert_eq!(bg == grid[(10, 3)].bg, grid[(2, 3)].symbol() == "N");
+        (0..10).map(|x| grid[(x, 3)].symbol()).collect()
     };
     assert_eq!(chip(&e), "  NORMAL  ");
     e.feed_text("i");
@@ -432,7 +431,7 @@ fn the_pending_spec_takes_the_right_side_in_the_accent() {
         .find('d')
         .filter(|&at| at > 20)
         .expect("pending spec on the right");
-    assert_eq!(grid[(spec as u16, 3)].fg, tokens().accent, "{text:?}");
+    assert_eq!(grid[(spec as u16, 3)].fg, tokens().text, "{text:?}");
     assert!(text.contains("PENDING"), "{text:?}");
 }
 
@@ -615,7 +614,7 @@ fn the_row_paints_from_a_value_without_an_editor() {
     let status = StatusLine {
         mode_chip: Chip {
             label: "NORMAL",
-            tone: ChipTone::Accent,
+            tone: ChipTone::Normal,
         },
         rec: String::new(),
         git_context: "main".to_owned(),

@@ -298,11 +298,10 @@ fn clipped_graphemes_keep_overlay_ranges_and_precedence() {
     // carries every overlay it intersects (block, search, …)
     assert_eq!(grid[(0, 0)].bg, crate::tokens().selection);
     let t = crate::tokens();
-    assert_eq!(grid[(0, 0)].fg, t.readable(t.accent, t.selection));
+    assert_eq!(grid[(0, 0)].fg, t.text);
     assert_eq!(grid[(1, 0)].bg, t.preview);
-    // The current ordinary search hit retains its underline now that
-    // diagnostics no longer participate in source-cell underlining.
-    assert!(grid[(1, 0)]
+    // The preview owns the plane and no search underline survives it.
+    assert!(!grid[(1, 0)]
         .modifier
         .contains(ratatui::style::Modifier::UNDERLINED));
     assert_eq!(grid[(2, 0)].bg, crate::tokens().flash);
@@ -388,8 +387,9 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     // row is the status line); the thumb sits at the top while the
     // viewport is at line 0, painted over the track.
     let thumb = crate::tokens().scrollbar_thumb();
-    assert_eq!(grid[(39, 0)].bg, thumb, "the thumb is a cell background");
-    assert_eq!(grid[(39, 0)].symbol(), " ");
+    assert_eq!(grid[(39, 0)].fg, thumb);
+    assert_eq!(grid[(39, 0)].bg, crate::tokens().base);
+    assert_eq!(grid[(39, 0)].symbol(), "▐");
     // no track (rule 4): the rest of the column is blank, on the base plane
     assert!((1..9).all(|y| grid[(39, y)].symbol() == " "));
     assert!((1..9).all(|y| grid[(39, y)].bg != thumb));
@@ -431,14 +431,14 @@ fn pane_scrollbar_carries_track_thumb_and_git_overview() {
     e.set_head(99 * 5); // start of line 100 in the 5-byte-lines fixture
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let grid = terminal.backend().buffer();
-    let thumb_row = (0..10).find(|&y| grid[(39, y)].bg == thumb).unwrap();
+    let thumb_row = (0..10).find(|&y| grid[(39, y)].fg == thumb).unwrap();
     assert!(
         (2..=4).contains(&thumb_row),
         "half-scrolled thumb rides the travel space: row {thumb_row}"
     );
     // and it is a THUMB, not a dot: with a 1-cell minimum it stays one
     // cell here, but it never paints outside the track.
-    assert!((0..9).filter(|&y| grid[(39, y)].bg == thumb).count() >= 1);
+    assert!((0..9).filter(|&y| grid[(39, y)].fg == thumb).count() >= 1);
     // no `▮` glyph anywhere: a glyph shorter than the cell breaks the bar
     assert!((0..10).all(|y| grid[(39, y)].symbol() != "\u{25ae}"));
 }
@@ -480,7 +480,7 @@ fn a_git_mark_under_the_thumb_stays_visible() {
         tokens.base,
         "the mark is a notch in the bar"
     );
-    let rows: Vec<u16> = (0..29).filter(|&y| grid[(39, y)].bg == thumb).collect();
+    let rows: Vec<u16> = (0..29).filter(|&y| grid[(39, y)].fg == thumb).collect();
     assert!(rows.len() >= 3, "the thumb is several rows: {rows:?}");
     assert!(
         rows.windows(2).all(|pair| pair[1] == pair[0] + 1),

@@ -179,6 +179,7 @@ pub(super) fn painted(
                 sign,
                 body.rows.collection_source_lineno(view.doc, line),
                 cursor,
+                false,
                 gutter_cells,
             ),
             ..Default::default()

@@ -12,12 +12,16 @@ fn cells(row: &str) -> Vec<char> {
     row.chars().collect()
 }
 
-/// The column of the first cell painted in the accent as text: the
-/// pending keys.
+/// The pending d, d2 or d2i starts at the same column.
 fn pending_column(editor: &Editor, columns: u16) -> u16 {
     let grid = grid(editor, columns, 4);
     (0..columns)
-        .find(|&x| grid[(x, 3)].fg == tokens().accent && grid[(x, 3)].symbol() != " ")
+        .find(|&x| {
+            grid[(x, 3)].symbol() == "d"
+                && grid[(x, 3)]
+                    .modifier
+                    .contains(ratatui::style::Modifier::BOLD)
+        })
         .expect("pending keys on the row")
 }
 

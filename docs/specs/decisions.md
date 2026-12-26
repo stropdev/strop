@@ -92,3 +92,4 @@ All taken by the maintainer on 2026-12-09 (RFC, "Decisions").
 - **D-061** (2026-12-26) The Windows client starts in Copper. The editor sends text ink for the cursor; keep protocol 2's required `accent` as the next choice if the cursor misses 3:1 on the base, then use the more legible of black and white. [Bridge](bridge.md#rules) (#1031)
 - **D-062** (2026-12-26) Status refuses to stage an unmerged file with markers once; `cc` is refused while Conflicts is not empty. An accidental `s` must not turn markers into a resolution. [Git status](git-status.md) (#1053)
 - **D-063** (2026-12-26) A watcher read that races a [store receipt](fs.md#rules) never publishes before it. Reobserve after settlement so an own rename cannot invent an edit or hide an external change. (#1085)
+- **D-064** (2026-12-26) The [accent](accent.md) marks only where you are: `AccentRole::ALL` lists the roles. Keep the 3:1 scrollbar floor with a half-cell thumb. (#1036)

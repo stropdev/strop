@@ -5,7 +5,7 @@
                                focus pane 1-9                                   
     ctrl-o / ctrl-i            jump back / forward (jumplist; tab is ctrl-i)    
     ctrl-w h / j / k / l / w / W / p                                            
-                               window: left / down / up / right / next /        
+                               window: left / down / up / right / next /       ▐
                                previous / last used (ctrl-w ctrl-{key} is the   
                                same)                                            
     ctrl-w s / v / n           window: split below / split right / new empty    
@@ -23,27 +23,27 @@
     space g                    git…                                             
   NORMAL    help [RO]  Windows                                      31%  217:1  
 
-  0: 2:reset/#201e1c 2:#625d57/#201e1c 7:#e8985f/#201e1c+b 68:#625d57/#201e1c 1:reset/reset
+  0: 2:reset/#201e1c 2:#625d57/#201e1c 7:#efebe3/#201e1c+b 68:#625d57/#201e1c 1:reset/reset
   1: 79:reset/#201e1c 1:reset/reset
-  2: 2:reset/#201e1c 2:#efebe3/#201e1c 3:#e8985f/#201e1c+b 1:#efebe3/#201e1c 3:#e8985f/#201e1c+b 47:#efebe3/#201e1c 21:reset/#201e1c 1:reset/reset
-  3: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 34:reset/#201e1c 1:reset/reset
+  2: 2:reset/#201e1c 2:#efebe3/#201e1c 3:#efebe3/#201e1c+b 1:#efebe3/#201e1c 3:#efebe3/#201e1c+b 47:#efebe3/#201e1c 21:reset/#201e1c 1:reset/reset
+  3: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 34:reset/#201e1c 1:reset/reset
   4: 2:reset/#201e1c 43:#efebe3/#201e1c 34:reset/#201e1c 1:reset/reset
   5: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 6:#b5decc/#201e1c+b 57:#efebe3/#201e1c 3:reset/#201e1c 1:reset/reset
-  6: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 43:reset/#201e1c 1:reset/reset
-  7: 2:reset/#201e1c 70:#efebe3/#201e1c 7:reset/#201e1c 1:#201e1c/#968f85
+  6: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 43:reset/#201e1c 1:reset/reset
+  7: 2:reset/#201e1c 70:#efebe3/#201e1c 7:reset/#201e1c 1:#807b75/#201e1c
   8: 2:reset/#201e1c 75:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
   9: 2:reset/#201e1c 34:#efebe3/#201e1c 43:reset/#201e1c 1:reset/reset
- 10: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 56:#efebe3/#201e1c 3:reset/#201e1c 1:reset/reset
+ 10: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 56:#efebe3/#201e1c 3:reset/#201e1c 1:reset/reset
  11: 2:reset/#201e1c 41:#efebe3/#201e1c 36:reset/#201e1c 1:reset/reset
- 12: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 57:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
- 13: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 57:#efebe3/#201e1c 10:reset/#201e1c 1:reset/reset
- 14: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#e8985f/#201e1c+b 1:#efebe3/#201e1c 2:#e8985f/#201e1c+b 68:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
+ 12: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 1:#968f85/#201e1c 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 57:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
+ 13: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 57:#efebe3/#201e1c 10:reset/#201e1c 1:reset/reset
+ 14: 2:reset/#201e1c 2:#efebe3/#201e1c 2:#efebe3/#201e1c+b 1:#efebe3/#201e1c 2:#efebe3/#201e1c+b 68:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
  15: 2:reset/#201e1c 46:#efebe3/#201e1c 31:reset/#201e1c 1:reset/reset
- 16: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#e8985f/#201e1c+b 1:#efebe3/#201e1c 3:#a9c3cf/#201e1c+b 55:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
- 17: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 59:#efebe3/#201e1c 8:reset/#201e1c 1:reset/reset
+ 16: 2:reset/#201e1c 2:#efebe3/#201e1c 1:#efebe3/#201e1c+b 1:#efebe3/#201e1c 3:#a9c3cf/#201e1c+b 55:#efebe3/#201e1c 15:reset/#201e1c 1:reset/reset
+ 17: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 59:#efebe3/#201e1c 8:reset/#201e1c 1:reset/reset
  18: 2:reset/#201e1c 2:#efebe3/#201e1c 6:#b5decc/#201e1c+b 67:#efebe3/#201e1c 2:reset/#201e1c 1:reset/reset
  19: 79:reset/#201e1c 1:reset/reset
- 20: 2:reset/#201e1c 2:#625d57/#201e1c 3:#e8985f/#201e1c+b 72:#625d57/#201e1c 1:reset/reset
+ 20: 2:reset/#201e1c 2:#625d57/#201e1c 3:#efebe3/#201e1c+b 72:#625d57/#201e1c 1:reset/reset
  21: 79:reset/#201e1c 1:reset/reset
- 22: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#e8985f/#201e1c+b 24:#efebe3/#201e1c 44:reset/#201e1c 1:reset/reset
- 23: 10:#1f130b/#e8985f+b 2:reset/#2a2826 4:#efebe3/#2a2826 5:#eeb480/#2a2826 2:reset/#2a2826 7:#d0cabf/#2a2826 37:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 7:#d0cabf/#2a2826
+ 22: 2:reset/#201e1c 2:#efebe3/#201e1c 5:#a9c3cf/#201e1c+b 1:#efebe3/#201e1c 1:#efebe3/#201e1c+b 24:#efebe3/#201e1c 44:reset/#201e1c 1:reset/reset
+ 23: 10:#d0cabf/#2a2826+b 2:reset/#2a2826 4:#efebe3/#2a2826 5:#eeb480/#2a2826 2:reset/#2a2826 7:#d0cabf/#2a2826 37:reset/#2a2826 4:#968f85/#2a2826 2:reset/#2a2826 7:#e8985f/#2a2826+b
