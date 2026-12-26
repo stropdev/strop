@@ -510,6 +510,10 @@ Python docstrings. A code block you forgot to close ends with its comment.
 In Rust doc comments a block with no language is treated as Rust. HTML
 highlights the JavaScript and CSS inside it.
 
+Function and type definitions are bold. A call uses the same text colour
+as its definition, without the bold. A type used in a signature keeps its
+usual type colour.
+
 Highlighting, indent guides and the search match count are worked out in
 the background. They are never shown for an older version of the text.
 Very long lines stay fast to scroll sideways and to type in. Tabs and wide

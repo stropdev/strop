@@ -44,7 +44,9 @@ pub const PARSE_LIMIT: usize = 12 * 1024 * 1024;
 pub enum Class {
     Keyword,
     Function,
+    FunctionDefinition,
     Type,
+    TypeDefinition,
     String,
     Comment,
     Number,
@@ -78,6 +80,8 @@ impl Class {
         }
         let head = name.split('.').next().unwrap_or(name);
         match head {
+            "function" if name.ends_with(".definition") => Class::FunctionDefinition,
+            "type" if name.ends_with(".definition") => Class::TypeDefinition,
             "keyword" => Class::Keyword,
             "function" | "constructor" => Class::Function,
             "type" | "namespace" | "label" => Class::Type,

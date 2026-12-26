@@ -1,0 +1,11 @@
+; Strop additions, after the upstream highlights.
+(def name: (identifier) @function.definition)
+(theorem name: (identifier) @function.definition)
+(abbrev name: (identifier) @function.definition)
+(opaque name: (identifier) @function.definition)
+(constant name: (identifier) @function.definition)
+(axiom name: (identifier) @function.definition)
+(instance name: (identifier) @function.definition)
+(structure name: (identifier) @type.definition)
+(inductive name: (identifier) @type.definition)
+(app fn: (identifier) @function)

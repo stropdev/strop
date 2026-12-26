@@ -172,7 +172,7 @@ impl Tokens {
         use strop_syntax::Class as C;
         match class {
             C::Keyword => self.syn.keyword,
-            C::Function => self.syn.function,
+            C::Function | C::FunctionDefinition | C::TypeDefinition => self.text,
             C::Type => self.syn.r#type,
             C::String => self.syn.string,
             C::Comment | C::Quote => self.syn.comment,
@@ -192,7 +192,8 @@ impl Tokens {
     /// compose later. Comments are italic by contract (rule 7).
     pub(crate) fn syntax(&self, span: &strop_syntax::Span) -> Style {
         let mut style = Style::default().fg(self.class(span.class));
-        if span.emphasis.bold {
+        use strop_syntax::Class::{FunctionDefinition, TypeDefinition};
+        if span.emphasis.bold || matches!(span.class, FunctionDefinition | TypeDefinition) {
             style = style.add_modifier(Modifier::BOLD);
         }
         if span.emphasis.italic || matches!(span.class, strop_syntax::Class::Comment) {
@@ -280,5 +281,32 @@ impl Tokens {
             u8::try_from(share(a, 45).saturating_add(share(b, 55))).unwrap_or(u8::MAX)
         };
         Color::Rgb(m(r, base.r), m(g, base.g), m(b, base.b))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strop_syntax::{Class, Emphasis, Span};
+
+    #[test]
+    fn definitions_and_calls_share_ink_not_weight() {
+        for id in ThemeId::ALL {
+            let t = Tokens::new(id);
+            let style = |class| {
+                t.syntax(&Span {
+                    start: 0,
+                    end: 4,
+                    class,
+                    emphasis: Emphasis::default(),
+                })
+            };
+            let plain = Style::default().fg(t.text);
+            assert_eq!(style(Class::Function), plain);
+            for definition in [Class::FunctionDefinition, Class::TypeDefinition] {
+                assert_eq!(style(definition), plain.add_modifier(Modifier::BOLD));
+            }
+            assert_eq!(style(Class::Type), Style::default().fg(t.syn.r#type));
+        }
     }
 }

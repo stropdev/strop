@@ -1,6 +1,7 @@
 use super::*;
 use strop_core::{Buffer, Range};
 
+mod definitions;
 mod documentation;
 
 fn clean_spans(path: &std::path::Path, rope: &Rope) -> Vec<Span> {
@@ -384,7 +385,10 @@ fn capture_at<'a>(spans: &'a [Span], source: &str, token: &str) -> &'a Span {
 fn rust_function_name_beats_the_generic_identifier_capture() {
     let source = "fn push() {}\n";
     let spans = clean_spans(std::path::Path::new("lib.rs"), &Rope::from_str(source));
-    assert_eq!(capture_at(&spans, source, "push").class, Class::Function);
+    assert_eq!(
+        capture_at(&spans, source, "push").class,
+        Class::FunctionDefinition
+    );
 }
 
 #[test]
