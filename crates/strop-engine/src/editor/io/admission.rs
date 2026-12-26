@@ -354,14 +354,15 @@ impl Editor {
             // build counts down and assembles when its sources land.
             OpenIntent::CollectionSource { owner } => self.collection_source_ready(owner),
             intent => {
-                self.switch_to(document);
+                if matches!(intent, OpenIntent::AtLine { .. } | OpenIntent::Grep { .. }) {
+                    self.switch_to_target(document);
+                } else {
+                    self.switch_to(document);
+                }
                 if self.doc(document).directory_metadata_ref().is_some()
                     && !self.doc(document).buf().is_dirty()
                 {
                     self.restore_directory_view(document);
-                } else if self.doc(document).directory_metadata_ref().is_none() {
-                    self.set_head(0);
-                    self.view_mut().view_top = 0;
                 }
                 if matches!(
                     intent,

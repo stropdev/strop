@@ -122,7 +122,7 @@ pub(crate) fn ex_buffer_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResu
         editor.delete_buffer(call.bang);
         return Ok(());
     }
-    let pane = editor.view().clone();
+    let mut pane = editor.view().clone();
     editor.switch_to(target);
     editor.delete_buffer(call.bang);
     if editor.should_quit || editor.docs.get(pane.doc).is_none() {
@@ -132,6 +132,9 @@ pub(crate) fn ex_buffer_delete(editor: &mut Editor, call: &ExCall<'_>) -> ExResu
     let message = std::mem::take(&mut editor.message);
     editor.switch_to(pane.doc);
     let active = editor.active_pane;
+    if !refused {
+        pane.forget(target);
+    }
     editor.panes[active] = pane;
     if refused {
         // Say why, and leave the user looking at their own buffer.

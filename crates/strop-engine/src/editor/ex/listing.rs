@@ -78,10 +78,19 @@ pub(crate) fn buffer_listing(editor: &Editor, all: bool) -> String {
             if document.buf().is_dirty() { '+' } else { ' ' },
             document.label(&editor.cwd),
         );
-        // A buffer no window shows has no cursor: Vim says line 0.
-        let line = pane.map_or(0, |pane| {
-            document.buf().line_of(pane.sels.primary().head) + 1
-        });
+        // Zero means no window has ever shown this buffer.
+        let line = pane
+            .map(|p| p.sels.primary().head)
+            .or_else(|| {
+                editor
+                    .view()
+                    .seen
+                    .iter()
+                    .find(|r| r.document == id)
+                    .map(|r| r.offset)
+            })
+            .or_else(|| document.last_view.as_ref().map(|r| r.offset))
+            .map_or(0, |offset| document.buf().line_of(offset).saturating_add(1));
         let width = row.chars().count();
         text.push_str(&row);
         text.push_str(&" ".repeat(40usize.saturating_sub(width).max(1)));

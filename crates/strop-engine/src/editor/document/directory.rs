@@ -279,6 +279,7 @@ impl Document {
             source: DocumentSource::Directory(Box::new(source)),
             external_change: false,
             loan: None,
+            last_view: None,
         }
     }
     pub fn directory_metadata_ref(&self) -> Option<&Directory> {

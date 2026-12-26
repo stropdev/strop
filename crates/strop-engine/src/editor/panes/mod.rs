@@ -6,10 +6,10 @@
 //! pane OWNS them — no sync_to/from_pane copy-back, the active pane's state
 //! is the editor's).
 
-use strop_core::id::DisplayColumn;
+use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::selection::SelectionSet;
 
-use super::Editor;
+use super::{document::DocumentSource, Editor};
 
 mod focus;
 mod layout;
@@ -41,6 +41,9 @@ pub struct Pane {
     /// Vim jump history belongs to this window, not the document or editor.
     #[serde(default)]
     pub jumps: super::jumps::JumpList,
+    /// Last place in each hidden document, oldest first. Independent of jump history.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) seen: Vec<super::JumpRecord>,
     /// When this pane last had focus (the editor's focus epoch): `ctrl-w p`
     /// returns to the most recent other one. View-local, never persisted.
     #[serde(skip)]
@@ -70,6 +73,7 @@ impl Pane {
             hscroll: DisplayColumn::new(0),
             desired_column: None,
             jumps,
+            seen: Vec::new(),
             focused: 0,
             id: next_id(),
         }
@@ -91,6 +95,32 @@ impl Pane {
 }
 
 impl Editor {
+    /// A focus change leaves the original pane alive, so only the document
+    /// needs a copy. A buffer switch replaces the pane's live view as well.
+    pub(super) fn remember_place(&mut self, leaving_buffer: bool) {
+        let id = self.current();
+        if !self.docs.get(id).is_some_and(|d| {
+            matches!(
+                d.source,
+                DocumentSource::File | DocumentSource::Scratch | DocumentSource::Remote(_)
+            )
+        }) {
+            return;
+        }
+        let record = self.jump_record();
+        if leaving_buffer {
+            self.view_mut().remember(record.clone());
+        }
+        if let Some(doc) = self.docs.get_mut(id) {
+            doc.last_view = Some(record);
+        }
+    }
+
+    pub(super) fn pane_for_document(&self, id: DocumentId) -> Pane {
+        let mut pane = Pane::fresh(id, self.view().jumps.clone());
+        pane.bind(id, self.docs.get(id));
+        pane
+    }
     /// The active pane — the editor's selections/scroll ARE its state.
     #[inline]
     pub fn view(&self) -> &Pane {
@@ -130,6 +160,7 @@ impl Editor {
 
     /// The new pane opens after the active one along `axis` and takes focus.
     fn insert_pane(&mut self, axis: Axis, pane: Pane) {
+        self.remember_place(false);
         self.tabs.layout.split(self.active_pane, axis);
         self.panes.insert(self.active_pane + 1, pane);
         self.panes[self.active_pane].focused = self.focus_epoch;
@@ -141,6 +172,7 @@ impl Editor {
     /// Close the active pane (two or more); its neighbour takes its cells
     /// and the focus.
     fn remove_active_pane(&mut self) {
+        self.remember_place(false);
         let focus = self.tabs.layout.remove(self.active_pane);
         self.panes.remove(self.active_pane);
         self.active_pane = focus;
@@ -177,17 +209,16 @@ impl Editor {
         // splitting away cancels it (R7) before any view state moves
         self.cancel_cmdline();
         self.cancel_open(strop_core::worker::CancelReason::Superseded);
-        let view = self.view().clone();
-        // a same-document split keeps the whole view (hscroll included);
-        // a different document starts from a zero origin
-        let pane = if doc == view.doc {
+        // A split copies the live view, not the old pane's private buffer history.
+        let pane = if doc == self.current() {
             // a split makes a new window: it copies the view, not the identity
             Pane {
                 id: next_id(),
-                ..view
+                seen: Vec::new(),
+                ..self.view().clone()
             }
         } else {
-            Pane::fresh(doc, view.jumps)
+            self.pane_for_document(doc)
         };
         self.insert_pane(if vertical { Axis::Row } else { Axis::Column }, pane);
         self.discover_git();

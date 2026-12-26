@@ -51,11 +51,27 @@ impl Editor {
         document: DocumentId,
         map: impl Fn(usize) -> usize,
     ) {
+        let remap = |record: &mut JumpRecord| {
+            record.offset = map(record.offset);
+            record.anchor = map(record.anchor);
+            record.view_top = map(record.view_top);
+            for selection in &mut record.extras {
+                selection.anchor = map(selection.anchor);
+                selection.head = map(selection.head);
+            }
+        };
+        if let Some(record) = self
+            .docs
+            .get_mut(document)
+            .and_then(|d| d.last_view.as_mut())
+        {
+            remap(record);
+        }
         for record in self
             .panes
             .iter_mut()
             .chain(self.tabs.panes_mut())
-            .flat_map(|pane| pane.jumps.entries.iter_mut())
+            .flat_map(|pane| pane.jumps.entries.iter_mut().chain(pane.seen.iter_mut()))
             .chain(
                 self.docs
                     .values_mut()
@@ -76,13 +92,7 @@ impl Editor {
             )
         {
             if record.document == document {
-                record.offset = map(record.offset);
-                record.anchor = map(record.anchor);
-                record.view_top = map(record.view_top);
-                for selection in &mut record.extras {
-                    selection.anchor = map(selection.anchor);
-                    selection.head = map(selection.head);
-                }
+                remap(record);
             }
         }
     }
@@ -200,27 +210,19 @@ impl Editor {
             "jump_to: dead entry"
         );
         if record.document != self.current() {
-            self.switch_to(record.document);
+            self.switch_to_target(record.document);
             self.discover_git();
         }
-        let len = self.buf().len_bytes();
-        let head = self.buf().clamp_boundary(record.offset.min(len));
-        let anchor = self.buf().clamp_boundary(record.anchor.min(len));
-        self.sels_mut().stretch_primary(anchor, head);
-        let extras: Vec<_> = record
-            .extras
-            .into_iter()
-            .map(|selection| strop_core::selection::Selection {
-                anchor: self.buf().clamp_boundary(selection.anchor.min(len)),
-                head: self.buf().clamp_boundary(selection.head.min(len)),
-            })
-            .collect();
-        self.sels_mut().set_extra_selections(extras);
+        if let (Some(pane), Some(doc)) = (
+            self.panes.get_mut(self.active_pane),
+            self.docs.get(record.document),
+        ) {
+            pane.restore_record(doc.buf(), &record);
+        }
         self.clamp_cursor();
         // The recorded view comes back; a view that no longer shows
         // the caret (edits or a resize hollowed it out) is no longer
         // meaningful — fall back to centering the target (0051 §7).
-        self.view_mut().hscroll = record.hscroll;
         let rows = self.view_rows();
         if rows > 0 {
             // same clamp `zz` uses: never scroll past the content end
@@ -243,7 +245,7 @@ impl Editor {
     pub(crate) fn jump_land(&mut self, document: DocumentId, offset: usize) {
         debug_assert!(self.docs.get(document).is_some(), "jump_land: dead entry");
         if document != self.current() {
-            self.switch_to(document);
+            self.switch_to_target(document);
             self.discover_git();
         }
         self.set_head(
@@ -558,15 +560,18 @@ mod tests {
             .unwrap();
         e.switch_to(b);
         e.push_jump(); // (docB, 0) — dead after the close below
-        e.close_buffer(true); // back to docA, cursor at its default first line
-        assert_eq!(e.buf().line_of(e.head()), 0);
+        e.close_buffer(true); // back to docA, cursor where the pane left it
+        assert_eq!(e.buf().line_of(e.head()), 2);
         e.jump_back();
         // the dead entry is skipped; the LIVE docA entry is the landing
         assert_eq!(e.buf().line_of(e.head()), 1);
         e.jump_forward();
-        assert_eq!(e.buf().line_of(e.head()), 0, "forward skips the dead entry");
+        assert_eq!(e.buf().line_of(e.head()), 2, "forward skips the dead entry");
         e.jump_back();
         assert_eq!(e.buf().line_of(e.head()), 1);
+        e.jump_back();
+        // Returning on line 3 no longer deduplicates the initial line-1 origin.
+        assert_eq!(e.buf().line_of(e.head()), 0);
         e.jump_back();
         assert_eq!(e.message, "no jumps");
     }

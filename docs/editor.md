@@ -379,7 +379,10 @@ Commands take their Vim abbreviations (`:s`, `:g`, `:norm`, `:d`, `:m`,
 - **Substitute**: see [search.md](search.md#substitute-s).
 - **Buffers**: `:b N` or `:b name` (a fragment that matches one buffer),
   `:bn`, `:bp`, `:bd [N]`; `:ls`, `:reg [names]` and `:marks` open their
-  listing as a read-only buffer.
+  listing as a read-only buffer. Switching back with `Ctrl-^`, `:b`, `:e`
+  or a picker restores this pane's selection and scroll, or the last pane's
+  place if this pane has none. A destination such as `:e +12 file` wins.
+  `:ls` shows the remembered line for hidden buffers, or 0 if never shown.
 - **Files**: `:w`, `:up` (only if modified), `:wa` (every modified file; it
   says how many, and names the count of modified buffers that have no file
   name), `:wq`, `:x`, `:wqa` / `:xa`, `:e`, `:enew`, `:new`, `:vnew`,

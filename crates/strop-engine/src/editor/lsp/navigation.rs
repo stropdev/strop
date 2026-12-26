@@ -90,7 +90,7 @@ impl Editor {
             .get();
         self.push_jump();
         self.lsp_state.navigation = None;
-        self.switch_to(target);
+        self.switch_to_target(target);
         if outside && !self.buf().readonly {
             self.set_readonly(strop_core::ReadonlyReason::OutsideWorkspace);
             self.message = "readonly — outside workspace (:set noro to edit)".into();

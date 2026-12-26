@@ -327,7 +327,7 @@ impl Editor {
             Some((buf, offset)) if self.docs.get(buf).is_some() => {
                 self.push_jump();
                 if buf != self.current() {
-                    self.switch_to(buf);
+                    self.switch_to_target(buf);
                     self.discover_git();
                 }
                 let mut at = self

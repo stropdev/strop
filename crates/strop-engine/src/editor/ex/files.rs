@@ -93,7 +93,7 @@ pub(crate) fn quit_after_writes(editor: &mut Editor) {
     editor.quit_all(false);
 }
 
-/// `:e[!] [file]`
+/// `:e[!] [+N] [file]`
 pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
     if editor.buf().is_dirty() && !call.bang {
         return Err("unsaved changes — :e! to force".into());
@@ -107,7 +107,27 @@ pub(crate) fn ex_edit(editor: &mut Editor, call: &ExCall<'_>) -> ExResult {
             return Err("no file or directory to reload".into());
         }
     } else {
-        editor.request_user_open(call.arg, OpenIntent::Switch { readonly: false });
+        // Only a numeric prefix separated from the path is a destination.
+        // Leave the path itself intact (including spaces and literal pluses).
+        let destination = call
+            .arg
+            .strip_prefix('+')
+            .and_then(|arg| arg.split_once(char::is_whitespace))
+            .filter(|(number, _)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+        if let Some((number, path)) = destination {
+            let line = number
+                .parse::<usize>()
+                .map_err(|error| format!("invalid line number: {error}"))?;
+            editor.request_user_open(
+                path.trim_start(),
+                OpenIntent::AtLine {
+                    line: strop_core::id::LineIndex::new(line.saturating_sub(1)),
+                    readonly: false,
+                },
+            );
+        } else {
+            editor.request_user_open(call.arg, OpenIntent::Switch { readonly: false });
+        }
     }
     Ok(())
 }

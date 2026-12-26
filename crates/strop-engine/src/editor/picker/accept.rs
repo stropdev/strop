@@ -54,8 +54,6 @@ impl Editor {
                 if i != self.current() && self.docs.get(i).is_some() {
                     self.push_jump();
                     self.switch_to(i);
-                    self.set_head(0);
-                    self.view_mut().view_top = 0;
                 }
             }
             Payload::Symbol { .. } => {

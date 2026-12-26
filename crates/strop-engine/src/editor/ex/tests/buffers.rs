@@ -14,7 +14,7 @@ fn ls_lists_number_flags_name_and_line_in_vims_columns() {
     assert_eq!(
         buffer_listing(&e, false),
         concat!(
-            "  1 #h   \"a.txt\"                        line 0\n",
+            "  1 #h   \"a.txt\"                        line 1\n",
             "  2 %a + \"b.txt\"                        line 2\n",
             "  3  h   \"src/lib.rs\"                   line 0\n",
         )
