@@ -2,6 +2,8 @@
 //! file walk, grep, the project catalog and the symbol scan. strop-picker
 //! states what the engine may ask for (`PickerIo`); this crate answers it with
 //! the real file system, and the presentation installs it at startup.
+#![deny(unreachable_pub)]
+
 mod cache;
 mod catalog;
 mod grep;

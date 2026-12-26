@@ -24,13 +24,13 @@ const WARM_LIMIT: usize = 256;
 const WARM_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Default)]
-pub struct ProjectCatalog {
+pub(crate) struct ProjectCatalog {
     scope: PathBuf,
     projects: Vec<Project>,
     /// Each observed directory's proved owner. Sorted once, allocation-free
     /// lookup for every hit; unvisited/ignored directories have no answer.
     directories: Vec<(PathBuf, usize)>,
-    pub truncated: bool,
+    pub(crate) truncated: bool,
     payload_bytes: usize,
 }
 
@@ -52,15 +52,10 @@ impl ProjectCatalog {
             + size_of::<Self>()
     }
 
-    #[cfg(test)]
-    pub fn discover(scope: &Path, cancelled: &impl Fn() -> bool) -> Self {
-        Self::scan(scope, cancelled).0
-    }
-
     /// Re-observe a single actual regular file or directory with the same
     /// ignore/protected-path walk and deepest-boundary decision as a catalog.
     /// An ignored file in an observed directory is not an observed file.
-    pub fn observe_target(
+    pub(crate) fn observe_target(
         scope: &Path,
         target: &Path,
         cancelled: &impl Fn() -> bool,
@@ -395,7 +390,7 @@ mod tests {
         ] {
             fs::write(scope.join(marker), "").unwrap();
         }
-        let catalog = ProjectCatalog::discover(scope, &|| false);
+        let (catalog, _) = ProjectCatalog::scan(scope, &|| false);
         assert!(!catalog.truncated);
         assert_eq!(
             owner(&catalog, "team-a/service/main.cpp"),
@@ -458,7 +453,7 @@ mod tests {
             fs::create_dir(scope.join(name)).unwrap();
             fs::write(scope.join(name).join("go.mod"), "").unwrap();
         }
-        let catalog = ProjectCatalog::discover(scope, &|| false);
+        let (catalog, _) = ProjectCatalog::scan(scope, &|| false);
         for bytes in [b"p\xff\n", b"p\xfe\n"] {
             let path = Path::new(OsStr::from_bytes(bytes));
             assert_eq!(catalog.project_for(&path.join("n")).unwrap().root, path);
@@ -478,17 +473,17 @@ mod tests {
             fs::create_dir_all(scope.join(dir)).unwrap();
         }
         fs::write(scope.join("one/src/deep/go.mod"), "").unwrap();
-        let before = ProjectCatalog::discover(scope, &|| false);
+        let (before, _) = ProjectCatalog::scan(scope, &|| false);
         fs::rename(
             scope.join("one/src/deep/go.mod"),
             scope.join("two/src/deep/go.mod"),
         )
         .unwrap();
-        let after = ProjectCatalog::discover(scope, &|| false);
+        let (after, _) = ProjectCatalog::scan(scope, &|| false);
         assert_eq!(owner(&before, "one/src/deep/f"), Path::new("one/src/deep"));
         assert_eq!(owner(&after, "one/src/deep/f"), Path::new(""));
         assert_eq!(owner(&after, "two/src/deep/f"), Path::new("two/src/deep"));
-        let cancelled = ProjectCatalog::discover(scope, &|| true);
+        let (cancelled, _) = ProjectCatalog::scan(scope, &|| true);
         assert!(cancelled.truncated);
         assert_eq!(
             cancelled.repo_matches(Path::new("two/src/deep/f"), "deep"),
