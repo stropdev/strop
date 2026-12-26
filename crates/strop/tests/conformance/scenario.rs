@@ -10,6 +10,8 @@
 //! - `#! staged` puts those files in the index of a new Git repository.
 //! - `#! open PATH` is the file the editor starts on.
 //! - `#! expect JSON_STRING` must appear in the text of the last `frame`.
+//! - `#! expect-terminal JSON_STRING` and `#! expect-no-terminal JSON_STRING` do
+//!   the same for the build with and without the embedded terminal, respectively.
 //! - `#! reply JSON_STRING` is what a client answers when the editor reads its clipboard.
 //! - `#! clipboard JSON_STRING` is the last text the editor asks the host to copy:
 //!   checked on the bridge and the terminal (headless has no host clipboard).
@@ -194,6 +196,12 @@ impl Scenario {
                     "staged" => me.staged = true,
                     "open" => me.open = Some(rest.trim().to_owned()),
                     "expect" => me.expect.push(json_string(rest, name)),
+                    "expect-terminal" | "expect-no-terminal" => {
+                        let text = json_string(rest, name);
+                        if (word == "expect-terminal") == cfg!(feature = "terminal") {
+                            me.expect.push(text);
+                        }
+                    }
                     "reply" => me.reply = Some(json_string(rest, name)),
                     "clipboard" => me.clipboard = Some(json_string(rest, name)),
                     "exits" => me.exits = true,
