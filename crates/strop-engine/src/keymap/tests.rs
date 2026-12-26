@@ -512,82 +512,71 @@ fn the_compatibility_page_is_the_generated_report() {
     );
 }
 
-/// The ids the old `run_row` allowlist let through on a readonly buffer
-/// (besides `git` rows). The column must reproduce it exactly.
-const READONLY_LEAF_IDS: &[&str] = &[
-    "alternate-buffer",
-    "buffers",
-    "clip-yank",
-    "code-actions",
-    "code-actions-key",
-    "collection-file-next",
-    "collection-file-prev",
-    "declaration",
-    "diagnostic-next",
-    "diagnostic-prev",
-    "diagnostics",
-    "directory-reveal",
-    "document-symbols",
-    "enter",
-    "files",
-    "goto-definition",
-    "help",
-    "hover",
-    "hunk-next",
-    "hunk-prev",
-    "implementation",
-    "jump-forward",
-    "jumplist",
-    "jumplist-picker",
-    "pane-close",
-    "pane-nav",
-    "pane-split",
-    "quickfix-next",
-    "quickfix-prev",
-    "redraw",
-    "references",
-    "remote-open",
-    "replace-global",
-    "scroll-lines",
-    "scroll-pages",
-    "search",
-    "search-next",
-    "search-prev",
-    "switch-source-header",
-    "tab-previous",
-    "tab-step",
-    "type-definition",
-    "undo-tree",
-    "view-place",
-    "visible-jumps",
-    "visual-block",
-    "visual-enter",
-    "window-close",
-    "window-equal",
-    "window-focus",
-    "window-split",
-    "window-to-tab",
-    "word-search",
-];
-
-/// Alias rows (the typed operation is checked when it runs) and the
-/// find and mark absorbers ran on readonly buffers; so did every `git`
-/// leaf and the ids above; nothing else.
+/// A new refusal is a user-visible change, independent of the handler type.
 #[test]
-fn the_readonly_column_matches_the_old_allowlist() {
-    use crate::keymap::AbsorbKind;
-    for b in BINDINGS {
-        let old = match b.handler {
-            Handler::Alias(_) => true,
-            Handler::Leaf(_) => b.sections.contains(&"git") || READONLY_LEAF_IDS.contains(&b.id),
-            Handler::AbsorbChar(
-                AbsorbKind::Find
-                | AbsorbKind::MarkSet
-                | AbsorbKind::MarkJump
-                | AbsorbKind::MarkLine,
-            ) => true,
-            _ => false,
-        };
-        assert_eq!(b.readonly, old, "{} ({})", b.id, b.keys);
-    }
+fn readonly_refusals_are_pinned_by_id() {
+    let mut refused: Vec<_> = BINDINGS
+        .iter()
+        .filter(|row| !row.readonly)
+        .map(|row| row.id)
+        .collect();
+    refused.sort_unstable();
+    assert_eq!(
+        refused,
+        [
+            "completion-accept",
+            "filter-operator",
+            "insert-at-last",
+            "insert-bs",
+            "insert-closers",
+            "insert-enter",
+            "insert-entries",
+            "insert-tab",
+            "join",
+            "join-raw",
+            "number-add",
+            "number-subtract",
+            "paste",
+            "paste-after",
+            "paste-indent-after",
+            "paste-indent-before",
+            "pipe-shell",
+            "read-command",
+            "redo",
+            "repeat",
+            "replace-char",
+            "replace-mode",
+            "substitute-again",
+            "substitute-again-all",
+            "surround-add",
+            "surround-delete",
+            "surround-replace",
+            "toggle-case",
+            "undo-redo",
+            "visual-add",
+            "visual-append",
+            "visual-change",
+            "visual-change-lines",
+            "visual-comment",
+            "visual-comment-operator",
+            "visual-dedent",
+            "visual-delete",
+            "visual-delete-lines",
+            "visual-filter",
+            "visual-indent",
+            "visual-insert",
+            "visual-join",
+            "visual-join-raw",
+            "visual-lower",
+            "visual-pipe-shell",
+            "visual-put",
+            "visual-put-keep",
+            "visual-replace",
+            "visual-rot13",
+            "visual-subtract",
+            "visual-surround",
+            "visual-toggle-case",
+            "visual-upper",
+        ]
+    );
 }

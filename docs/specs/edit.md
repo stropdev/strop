@@ -85,6 +85,8 @@ impl Editor {
 8. Remap: every position holder of the document moves through the journal (`settle`, [positions.md](positions.md)).
 9. Notify, in this fixed order: collections (a source edit refreshes its views; a view edit is written to its sources), analysis, completion. The list is closed; it is not a registration interface. An observer may transact on another document and never on this one.
 
+**Read-only dispatch (D-059).** `Binding::readonly` permits dispatch on a read-only current buffer. A row that directly edits that buffer or enters an editing mode requires write access. Navigation, selections, terminal launches, opening a picker and commands acting on other documents do not. Mixed grammar rows, aliases and macro playback defer to the operation they resolve or replay. A picker grants no write access: an action checks the actual target. Project replace may change writable targets from a read-only document.
+
 **What an origin decides.** One row per variant; no flag outside this table changes how an edit is applied.
 
 | Origin | Read-only document | History | Sets `dirty` | Typical base |
@@ -119,6 +121,7 @@ impl Editor {
 | `EDIT-10` | When `transact` returns, every holder of the document is at the new revision: no code observes new text with old positions | `test`: `transact/tests.rs::a_holder_is_moved_by_the_time_apply_returns` and the holders of `editor/holders.rs` (`POS-2`); `type` once `EDIT-2` holds |
 | `EDIT-11` | `User`, `Service` and `History` changes on a read-only document are refused, read-only before stale; `Generated` and `Reload` never set `dirty` or record history | `test`: `transaction_conformance/traces.rs::readonly_delivery_refused_before_freshness` and `editor/tests/undo_tests.rs::readonly_buffers_refuse_undo` for the refusals; the rest planned #497 step 4 |
 | `EDIT-12` | Every edit family (typing, operators and puts, ex commands, service and generated edits, history moves) is driven by the conformance model | `test`: the model drives every origin (`transaction_conformance/spine.rs`: batch, undo, redo, jump, generate, snapshot, snapshot as user) and every family (`transaction_conformance/families.rs`: typing, operators, ex commands and service edits against a plain-text oracle, undo and redo round trips, and a replay of the real journal, `a_key_scripts_real_journal_replays_to_the_text_it_left`) |
+| `EDIT-13` | Read-only dispatch admits non-editing commands without granting write access to a read-only target | `test`: `keymap/tests.rs::readonly_refusals_are_pinned_by_id`, `editor/tests/keybinds_tests.rs`, `editor/changes/tests.rs::readonly_code_action_is_refused_at_apply`, `editor/picker/replace.rs::readonly_origin_allows_replace_in_another_file`, conformance `terminal-readonly` |
 
 `EDIT-6` to `EDIT-8` are the sentences #510 proves. Its fourth statement, that the recorded undo restores the removed bytes, is `HIST-3` in [history.md](history.md).
 

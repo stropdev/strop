@@ -8,7 +8,7 @@ pub(super) const ROWS: &[Binding] = &[
         labels: &[],
         sections: &["panes"],
         live: true,
-        readonly: false,
+        readonly: true,
         id: "ex-split",
         handler: Handler::TextLine,
     },

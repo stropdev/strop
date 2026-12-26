@@ -15,7 +15,7 @@ pub(super) const ROWS: &[Binding] = &[
         labels: &[],
         sections: &["insert"],
         live: true,
-        readonly: false,
+        readonly: true,
         id: "insert-esc",
         handler: Handler::Prefix,
     },

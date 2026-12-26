@@ -403,3 +403,92 @@ fn a_mark_inside_a_deleted_word_collapses_to_its_start_and_is_not_removed() {
     e.feed_text("gg`ax");
     assert_eq!(e.buf().text().to_string(), "eta\ngamma\n");
 }
+
+#[test]
+fn readonly_terminal_split() {
+    let mut e = Editor::new(Buffer::from_text("source\n"));
+    e.fixture_readonly(true);
+    let source = e.current();
+    e.feed_text(" t");
+    assert_eq!(e.panes.len(), 2);
+    assert_ne!(e.current(), source);
+    assert!(e.terminal_document(e.current()).is_some());
+    assert!(e.terminal_input_active());
+    assert!(e.doc(source).buf().readonly);
+    assert_eq!(e.doc(source).buf().text(), "source\n");
+}
+
+#[test]
+fn readonly_workspace_symbols() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut e = Editor::new_in(
+        Buffer::from_text("source\n"),
+        directory.path().to_path_buf(),
+    );
+    e.fixture_readonly(true);
+    e.feed_text(" S");
+    e.wait_picker();
+    assert_eq!(
+        e.picker().map(|glue| glue.picker.kind),
+        Some(strop_picker::Kind::WorkspaceSymbols)
+    );
+    assert!(e.buf().readonly);
+    assert_eq!(e.buf().text(), "source\n");
+}
+
+#[test]
+fn readonly_selection_drop() {
+    let mut e = Editor::new(Buffer::from_text("one two\n"));
+    e.fixture_readonly(true);
+    e.sels_mut().plant_extra(4);
+    assert_eq!(e.sels().count(), 2);
+    e.feed_text(" mx");
+    assert_eq!(e.sels().count(), 1);
+    assert_eq!(e.head(), 4);
+    assert_eq!(e.buf().text(), "one two\n");
+    assert!(!e.buf().is_dirty());
+}
+
+#[test]
+fn readonly_occurrences_can_be_selected_but_not_deleted() {
+    let mut e = Editor::new(Buffer::from_text("foo foo foo\n"));
+    e.fixture_readonly(true);
+    e.feed_text("gbgb");
+    assert_eq!(e.mode, Mode::Visual);
+    assert_eq!(e.sels().count(), 2);
+    e.feed_text(" mx");
+    assert_eq!(e.sels().count(), 1);
+    e.feed_text("gB");
+    assert_eq!(e.sels().count(), 2);
+    e.feed_text("d");
+    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert_eq!(e.buf().text(), "foo foo foo\n");
+    assert!(!e.buf().is_dirty());
+}
+
+#[test]
+fn readonly_navigation_and_replayed_edits_check_the_resolved_operation() {
+    let mut e = Editor::new(Buffer::from_text("xaxax\n"));
+    e.fixture_readonly(true);
+    e.feed_text("fa;");
+    assert_eq!(e.head(), 3);
+    e.feed_text(",");
+    assert_eq!(e.head(), 1);
+    e.feed_text("0\"ayl");
+    e.feed_text("@a");
+    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert_eq!(e.buf().text(), "xaxax\n");
+    assert!(!e.buf().is_dirty());
+}
+
+#[test]
+fn readonly_write_quit_refuses_a_dirty_buffer() {
+    let mut e = Editor::new(Buffer::from_text("old\n"));
+    e.feed_text("Inew <esc>");
+    assert!(e.buf().is_dirty());
+    e.fixture_readonly(true);
+    e.feed_text("ZZ");
+    assert!(!e.should_quit);
+    assert!(e.message.contains("readonly"), "{}", e.message);
+    assert_eq!(e.buf().text(), "new old\n");
+}

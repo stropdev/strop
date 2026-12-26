@@ -212,6 +212,10 @@ impl Editor {
     /// dirty; a failed save keeps everything open).
     pub(crate) fn write_quit(&mut self) {
         if self.buf().is_dirty() {
+            if self.buf().readonly {
+                self.refuse_readonly();
+                return;
+            }
             self.request_save(None, false, true);
             return;
         }
