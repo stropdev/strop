@@ -349,6 +349,7 @@ impl Editor {
                     Outcome::Cancelled(_) => Err("write cancelled".into()),
                 };
                 self.finish_save_feedback(request, key.document, result);
+                self.notify_save_settled(key.document);
             }
             IoEvent::Session { request, outcome } => self.handle_session(request, outcome),
             IoEvent::LspRetired { request, outcome } => {

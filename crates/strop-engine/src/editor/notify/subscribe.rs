@@ -37,8 +37,8 @@ pub(crate) struct NotifyState {
     actor: Option<strop_core::worker::CancelHandle>,
     pub(super) reloads: HashMap<strop_core::worker::WorkerId, ReloadKey>,
     pub(super) reloading: HashMap<DocumentId, strop_core::worker::WorkerId>,
-    /// Hints arrived while a reload was in flight: one re-observation
-    /// owed at completion so a raced write is never stranded.
+    /// A hint raced a reload, or the reload beat the store receipt.
+    /// One fresh observation is owed when the last of them settles.
     pub(super) reload_again: HashSet<DocumentId>,
 }
 
