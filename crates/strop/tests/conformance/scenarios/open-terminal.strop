@@ -1,0 +1,24 @@
+# A terminal found by name in Files beats a matching project file (#1054).
+#! file note.txt "original note\n"
+#! file cat.txt "project file\n"
+#! open note.txt
+#! text-only
+#! expect "NORMAL"
+#! expect "cat in work"
+resize 120 30
+keys :terminal cat<cr>
+settle
+frame
+#! expect-frame "cat in work"
+keys <c-\><c-n><c-^>
+settle
+frame
+#! expect-frame "original note"
+keys <space>fcat
+settle
+frame
+#! expect-frame "FILES"
+#! expect-frame "cat.txt"
+keys <cr>
+settle
+frame

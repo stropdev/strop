@@ -184,7 +184,10 @@ impl Editor {
             Payload::Buffer(id) => {
                 return Some(PreviewPlan {
                     resource: None,
-                    preview: document(*id, None),
+                    preview: self
+                        .docs
+                        .get(*id)
+                        .and_then(|_| document(*id, Some(self.buffer_landing(*id)))),
                 })
             }
             Payload::Jump {

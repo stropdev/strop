@@ -1,0 +1,24 @@
+# Ctrl-X refuses a hidden edit; Enter still opens it with the change intact (#1054).
+#! file docs/search.md "search notes\n"
+#! file other.txt "other file\n"
+#! open docs/search.md
+#! expect "NORMAL"
+#! expect "!search notes"
+resize 120 30
+keys I!<esc>:e other.txt<cr>
+settle
+frame
+#! expect-frame "other file"
+keys <space>b
+settle
+frame
+#! expect-frame "●"
+keys <c-x>
+settle
+frame
+#! expect-frame "BUFFERS"
+#! expect-frame "docs/search.md has unsaved changes, so it stays open"
+#! expect-frame "enter open it, then :w"
+keys <cr>
+settle
+frame

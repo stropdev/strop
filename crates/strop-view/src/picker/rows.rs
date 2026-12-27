@@ -14,7 +14,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 use super::super::card::{band, row_marker};
-use super::super::file_name::{self, Label, Role};
+use super::super::file_name::{Label, Role};
 use super::super::style::Tokens;
 use strop_paint::clip;
 
@@ -96,7 +96,10 @@ pub(super) fn render_results(
         )));
         lines.push(quiet(t, " edit query"));
     }
-    let name_column = if picker.kind == strop_picker::Kind::Files {
+    let name_column = if matches!(
+        picker.kind,
+        strop_picker::Kind::Files | strop_picker::Kind::Buffers
+    ) {
         file_name_column(picker)
     } else {
         0
@@ -154,21 +157,19 @@ pub(super) fn render_results(
                 strop_picker::Kind::Symbols | strop_picker::Kind::WorkspaceSymbols => {
                     symbol_row(t, item, match_cols, area.width, active)
                 }
-                strop_picker::Kind::Files => {
-                    let open = picker.priors.open_file(item).map(|mut file| {
-                        file.last &= picker.input.text().is_empty();
-                        file
-                    });
-                    file_row(
-                        t,
-                        PlaceRow::file(&item.text, open),
-                        match_cols,
-                        name_column,
-                        area.width,
-                        active,
-                    )
-                }
-                strop_picker::Kind::Buffers => buffer_row(t, item, match_cols, area.width, active),
+                strop_picker::Kind::Files | strop_picker::Kind::Buffers => file_row(
+                    t,
+                    PlaceRow::new(
+                        &item.text,
+                        picker.open_row(item),
+                        picker.kind,
+                        picker.input.text().is_empty(),
+                    ),
+                    match_cols,
+                    name_column,
+                    area.width,
+                    active,
+                ),
                 strop_picker::Kind::Diagnostics => {
                     diagnostic_row(t, item, root, area.width, active)
                 }
@@ -435,60 +436,6 @@ fn split_match_cols(match_cols: &[u32], dir_chars: usize, name_off: usize) -> (V
     (dir_cols, name_cols)
 }
 
-// ---- buffers --------------------------------------------------------------
-
-/// ` crates/strop/src/render/card.rs` — the open file in the row idiom
-/// (directory secondary, name text; a remote file behind its `ssh:host`
-/// authority), the rest of the label (a terminal's ` · phase`) in
-/// muted. A terminal's `term://` name is one identity, never split.
-fn buffer_row(
-    t: &Tokens,
-    item: &strop_picker::Item,
-    match_cols: &[u32],
-    width: u16,
-    active: bool,
-) -> Line<'static> {
-    let text = clip::clip_end(&item.text, usize::from(width.saturating_sub(2)));
-    let (path, rest) = text.split_once(" · ").unwrap_or((&text, ""));
-    let label = if item.badge.is_some() {
-        Label::local(path)
-    } else {
-        Label::parse(path)
-    };
-    let (dir, name) = if item.badge.is_some() {
-        ("", path)
-    } else {
-        file_name::split(&label.path)
-    };
-    // query matches are char columns of the item text; a parsed remote
-    // label is re-spelt (`ssh:host /path`), so its matches no longer map
-    let match_cols: &[u32] = if label.authority.is_some() {
-        &[]
-    } else {
-        match_cols
-    };
-    let dir_chars = dir.chars().count();
-    let (dir_cols, name_cols) = split_match_cols(match_cols, dir_chars, dir_chars);
-    let mut spans = vec![row_marker(active, t), plain(" ", Style::default())];
-    if let Some(authority) = &label.authority {
-        spans.push(plain(
-            format!("{authority} "),
-            file_name::authority_style(t),
-        ));
-    }
-    spans.extend(emphasis(t, dir, &dir_cols, file_name::dir_style(t)));
-    spans.extend(emphasis(
-        t,
-        name,
-        &name_cols,
-        file_name::name_style(Role::Row, t),
-    ));
-    if !rest.is_empty() {
-        spans.push(plain(format!(" · {rest}"), Style::default().fg(t.muted)));
-    }
-    finish(t, spans, width, active)
-}
-
 // ---- themes ---------------------------------------------------------------
 
 /// Selection and application are separate: the band marks the cursor and
@@ -612,7 +559,7 @@ fn diagnostic_row(
     finish(t, spans, width, active)
 }
 
-// ---- generic rows (buffers, jumps, remote, locations) -------------------------
+// ---- generic rows (jumps, remote, locations) -------------------------
 
 fn generic_row(
     t: &Tokens,

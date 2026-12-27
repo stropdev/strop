@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::Frame;
+use strop_picker::Kind;
 
 #[cfg(test)]
 mod covered_tests;
@@ -64,7 +65,7 @@ fn count_note(picker: &strop_picker::Picker, streaming: bool) -> String {
     let total = picker.items.len();
     let shown = picker.rows.len();
     let tail = if streaming { "…" } else { "" };
-    if picker.kind == strop_picker::Kind::Search {
+    if picker.kind == Kind::Search {
         let excluded = picker.excluded_count();
         let included = total.saturating_sub(excluded);
         let files = picker.included_file_count();
@@ -83,11 +84,53 @@ fn count_note(picker: &strop_picker::Picker, streaming: bool) -> String {
         note.push_str(tail);
         return note;
     }
+    if matches!(picker.kind, Kind::Files | Kind::Buffers) {
+        if !picker.input.text().is_empty() {
+            return format!("{} of {}{tail}", grouped(shown), grouped(total));
+        }
+        if picker.kind == Kind::Buffers {
+            return format!("{} open{tail}", grouped(total));
+        }
+        let extra = picker.extra_open();
+        if extra > 0 {
+            return format!(
+                "{} + {} open{tail}",
+                grouped(total.saturating_sub(extra)),
+                grouped(extra)
+            );
+        }
+    }
     if shown != total {
         format!("{} of {}{tail}", grouped(shown), grouped(total))
     } else {
         format!("{}{tail}", grouped(total))
     }
+}
+
+fn buffers_miss(frame: &mut Frame, area: Rect, t: &Tokens, query: &str) {
+    let mut lines = vec![Line::from(Span::styled(
+        "  no open buffer matches",
+        Style::default().fg(t.secondary),
+    ))];
+    if area.height >= 3 {
+        lines.push(Line::default());
+    }
+    let fixed = "  enter  look for  in all files".len();
+    let query = strop_paint::clip::clip_end(query, usize::from(area.width).saturating_sub(fixed));
+    let hint = if query.is_empty() {
+        "  search all files".to_owned()
+    } else {
+        format!("  look for {query} in all files")
+    };
+    lines.push(Line::from(vec![
+        Span::raw("  "),
+        Span::styled(
+            "enter",
+            Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(hint, Style::default().fg(t.secondary)),
+    ]));
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 /// `   ^^^^ unknown kind: fnc — did you mean kind:fn?`: carets under the
@@ -147,7 +190,7 @@ pub(crate) fn render_picker(
     if results.is_empty() {
         return;
     }
-    if kind == strop_picker::Kind::RemoteAddress {
+    if kind == Kind::RemoteAddress {
         frame.render_widget(
             Paragraph::new(vec![
                 Line::from("host or user@host[:port]"),
@@ -157,6 +200,8 @@ pub(crate) fn render_picker(
             .style(Style::default().fg(t.muted)),
             results,
         );
+    } else if glue.search_all_files {
+        buffers_miss(frame, results, t, p.input.text());
     } else if glue.streaming && p.rows.is_empty() && !p.input.text().is_empty() {
         frame.render_widget(
             Paragraph::new(" preparing results…").style(Style::default().fg(t.muted)),
@@ -225,7 +270,13 @@ pub(crate) fn render_picker(
         );
     }
     if let Some(preview) = glue.preview.as_ref() {
-        preview::render_preview(preview, t, frame, layout);
+        let open = p
+            .current()
+            .and_then(|item| p.open_row(item).map(|row| (item.text.as_str(), row)));
+        preview::render_preview(preview, open, t, frame, layout);
+    }
+    if let Some(notice) = &view.echo {
+        super::echo::render_picker(notice, t, frame, area);
     }
     // Suggestions open upwards from a short dock; neither orientation
     // may overwrite the input or the key row.

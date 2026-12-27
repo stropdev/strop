@@ -167,42 +167,6 @@ fn remote_file_headers_lead_with_the_authority_and_clip_the_path_first() {
 }
 
 #[test]
-fn buffer_rows_split_the_directory_from_the_name_and_keep_terminals_whole() {
-    let t = t();
-    let mut arena: strop_core::id::Arena<strop_core::id::DocumentKind, ()> =
-        strop_core::id::Arena::default();
-    let file = Item {
-        badge: None,
-        text: "crates/strop/src/render/card.rs".into(),
-        payload: Payload::Buffer(arena.try_insert(()).unwrap()),
-        facts: Default::default(),
-    };
-    let line = buffer_row(&t, &file, &[], 60, false);
-    assert_eq!(
-        line_text(&line).trim_end(),
-        "  crates/strop/src/render/card.rs"
-    );
-    let dir = &line.spans[2];
-    let name = &line.spans[3];
-    assert_eq!(dir.content, "crates/strop/src/render/");
-    assert_eq!(dir.style.fg, Some(t.secondary));
-    assert_eq!(name.content, "card.rs");
-    assert_eq!(name.style.fg, Some(t.text));
-    assert!(!name.style.add_modifier.contains(Modifier::BOLD));
-    let terminal = Item {
-        badge: Some("!".into()),
-        text: "term:///w//1:sh · running".into(),
-        payload: Payload::Buffer(arena.try_insert(()).unwrap()),
-        facts: Default::default(),
-    };
-    let line = buffer_row(&t, &terminal, &[], 60, false);
-    assert_eq!(line.spans[2].content, "term:///w//1:sh");
-    assert_eq!(line.spans[2].style.fg, Some(t.text));
-    assert_eq!(line.spans[3].content, " · running");
-    assert_eq!(line.spans[3].style.fg, Some(t.muted));
-}
-
-#[test]
 fn excluded_hits_keep_the_source_and_a_right_aligned_label_instead_of_an_edit() {
     let item = grep_item(
         "tests/request-tests.rs",
@@ -445,6 +409,19 @@ fn diagnostic_rows_show_severity_message_and_location() {
     assert!(lines[0].contains("first source line"), "{short}");
     assert!(lines[7].starts_with("─ diagnostics "), "{short}");
     assert!(lines[8].starts_with("▌ ● cannot find function"), "{short}");
+
+    // A short dock shows suggestions above the field, not over the result.
+    editor.feed(strop_core::frontend_input::Key::CtrlSpace);
+    let short = crate::frame_string(&mut editor, 80, 10).unwrap();
+    let lines: Vec<_> = short.lines().collect();
+    assert!(
+        lines[..7].iter().any(|line| line.contains("suggest")),
+        "{short}"
+    );
+    assert!(lines[7].contains("❯ ▏"), "{short}");
+    assert!(lines[8].contains("cannot find function"), "{short}");
+    assert!(lines[9].contains("dismiss"), "{short}");
+    editor.feed(strop_core::frontend_input::Key::Esc);
 
     // A flat exact needle ranks the whole row, including the path. In a
     // Boolean expression both content atoms must match the message (0109).

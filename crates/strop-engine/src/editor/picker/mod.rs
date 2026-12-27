@@ -12,6 +12,7 @@ use strop_picker::{Item, Kind, Payload, Picker};
 use super::{io::OpenDestination, Editor};
 
 mod accept;
+mod close;
 mod drain;
 #[cfg(test)]
 mod find_tests;
@@ -176,6 +177,15 @@ impl PickerGlue {
         self.picker.kind == Kind::Search
             && self.picker.replacement_visible
             && self.picker.field == strop_picker::Field::Replace
+    }
+
+    pub(crate) fn search_all_files(&self) -> bool {
+        self.picker.kind == Kind::Buffers
+            && self.picker.current().is_none()
+            && !self.picker.input.text().is_empty()
+            && self.picker.error.is_none()
+            && !self.query_diagnosed()
+            && self.rank_pending.is_none()
     }
 
     pub(crate) fn can_accept_row(&self) -> bool {
@@ -475,6 +485,15 @@ impl Editor {
             self.prepare_search_review();
             return;
         }
+        if glue.search_all_files() {
+            let query = glue.picker.input.text().to_owned();
+            self.open_picker(strop_picker::Listing::Files);
+            if let Some(glue) = self.picker.as_mut() {
+                glue.picker.input.set_text(query);
+                self.picker_input_changed();
+            }
+            return;
+        }
         let payload = glue.picker.current().map(|item| item.payload.clone());
         // RemoteHosts: the pinned "Add a host…" row keeps one meaning —
         // open the address box. Typed filter text comes along as the
@@ -559,7 +578,7 @@ impl Editor {
                 return;
             }
         }
-        if glue.picker.kind == Kind::Files {
+        if glue.picker.kind == Kind::Files && !matches!(payload, Payload::Buffer(_)) {
             let Payload::File(path) = payload else {
                 self.message = "no matching files".into();
                 return;

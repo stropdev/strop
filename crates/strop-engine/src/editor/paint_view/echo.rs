@@ -18,12 +18,16 @@ const EXPLAIN: &[KeyHint] = &[KeyHint {
     rank: 0,
 }];
 
-/// The echo of `editor`; `None` while the picker owns the frame, a terminal
-/// owns the keys, or nothing is live.
+/// Files and Buffers can report the outcome of closing a row. A picker
+/// never inherits the document's feedback, diagnostics or I/O status.
 pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
-    // the picker owns the frame, and in terminal input the child owns
-    // every pane row — its own last line must stay visible
-    if editor.picker_open() || editor.terminal_input_active() {
+    if let Some(glue) = editor.picker() {
+        if !matches!(glue.picker.kind, strop_picker::Kind::Files | strop_picker::Kind::Buffers)
+            || editor.message().is_empty()
+        {
+            return None;
+        }
+    } else if editor.terminal_input_active() {
         return None;
     }
     if !editor.message().is_empty() {

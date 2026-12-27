@@ -16,8 +16,9 @@ const SIZE: (u16, u16) = (100, 30);
 
 fn frame(editor: &mut Editor, kind: Kind) -> Grid {
     match kind {
-        // the palette selector builds its own items
+        // these selectors build their own items
         Kind::Theme => editor.feed_text(":theme<cr>"),
+        Kind::TabSize => editor.feed_text(":tab-size<cr>"),
         kind => editor.open_picker(
             Listing::ALL
                 .into_iter()
@@ -77,6 +78,7 @@ fn above_statusline(grid: &Grid) -> Vec<&ratatui::buffer::Cell> {
 fn an_owning_picker_shows_nothing_of_the_panes_under_it() {
     for kind in [
         Kind::Files,
+        Kind::Buffers,
         Kind::Search,
         Kind::Symbols,
         Kind::WorkspaceSymbols,
@@ -94,7 +96,7 @@ fn an_owning_picker_shows_nothing_of_the_panes_under_it() {
 
 #[test]
 fn a_docked_picker_keeps_the_panes_above_its_title() {
-    for kind in [Kind::Buffers, Kind::Theme] {
+    for kind in [Kind::TabSize, Kind::Theme] {
         let (_root, mut editor) = scene(false);
         let grid = frame(&mut editor, kind);
         let prepared = editor.prepared_view().picker.unwrap();

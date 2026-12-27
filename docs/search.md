@@ -19,14 +19,20 @@ says exactly which.
 - **Spaces separate terms; every term must match.** `core.c sched` finds
   `kernel/sched/core.c`. A term containing `/` is matched against the path.
 - **It remembers what you use.** With nothing typed, the list starts with
-  your other open files (most recent first), then files you use often in
-  this project, then the rest of the file walk. The previous open file is
+  your other open files (most recent first), including ignored files and
+  files outside the project. Scratch buffers and terminals follow, then
+  frequent and recent files and the rest of the project. Type a terminal's
+  program name to find it, not its folder or status. The previous open file is
   marked `open · last`, the others `open`. The current file comes after
   the alternatives but is still searchable. When you type, a file you use
   often wins among equally good matches.
-- **`Space b`** lists buffers most recent first with the bar on the
-  previous buffer, so `Space b` `Enter` switches back. Enter on the current
-  buffer just closes the list: the caret, viewport and jump history stay put.
+- **`Space b`** shows just the open buffers. `Enter` switches back to the
+  previous buffer, even a terminal. The current buffer comes last, marked
+  `here`; opening it leaves the caret, viewport and jump history alone.
+  If nothing open matches, press `Enter` to try the same query in Files.
+- In both lists, `:95` is the line you'll return to and `●` means unsaved
+  changes. **`Ctrl-X`** closes the selected open buffer and stays in the list.
+  Like `:bd`, it refuses unsaved changes and running programs.
 
 ## Opening and closing lists
 

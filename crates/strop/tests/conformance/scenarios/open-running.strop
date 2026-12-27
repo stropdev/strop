@@ -1,0 +1,23 @@
+# A live cat waits for input; without terminal support the failed launch can close (#1054).
+#! file note.txt "original note\n"
+#! open note.txt
+#! text-only
+#! expect "BUFFERS"
+#! expect-terminal "cat is running"
+#! expect-no-terminal "closed cat"
+resize 120 30
+keys :terminal cat<cr>
+settle
+frame
+#! expect-frame "cat in work"
+keys <c-\><c-n><c-^>
+settle
+frame
+#! expect-frame "original note"
+keys <space>b
+settle
+frame
+#! expect-frame "cat"
+keys <c-x>
+settle
+frame

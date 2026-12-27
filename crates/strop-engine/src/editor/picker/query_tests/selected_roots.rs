@@ -68,21 +68,21 @@ fn file_marks_belong_to_the_walk_root_not_a_namesake_in_the_cwd() {
             let item = &picker.items[row.item];
             (
                 item.text.as_str(),
-                picker
-                    .priors
-                    .open_file(item)
-                    .map(|file| (file.last, file.dirty)),
+                picker.open_row(item).map(|file| (file.last, file.dirty)),
             )
         })
         .collect();
+    let outside = cwd.join("shared.rs");
     assert_eq!(
         marks,
         [
             ("last.rs", Some((true, true))),
+            (outside.to_str().unwrap(), Some((false, false))),
             ("shared.rs", None),
             ("here.rs", Some((false, false)))
         ]
     );
+    editor.feed(Key::Down);
     editor.feed(Key::Down);
     editor.feed(Key::Alt('v'));
     editor.wait_io().unwrap();
@@ -122,9 +122,16 @@ fn selecting_another_root_cannot_retarget_an_open_files_surface() {
         Some(&owner)
     );
     editor.wait_picker();
-    assert!(editor.picker.as_ref().unwrap().picker.items.iter().all(
-        |item| matches!(&item.payload, Payload::File(path) if path == &PathBuf::from("second.txt"))
-    ));
+    let picker = &editor.picker.as_ref().unwrap().picker;
+    assert_eq!(picker.items.len(), 1);
+    let item = picker.current().unwrap();
+    assert_eq!(item.text, "second.txt");
+    assert!(matches!(item.payload, Payload::Buffer(id) if id == editor.current()));
+    assert_eq!(
+        picker.extra_open(),
+        0,
+        "the original inventory joined the live document"
+    );
 }
 
 #[test]

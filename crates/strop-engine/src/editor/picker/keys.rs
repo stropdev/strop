@@ -131,6 +131,9 @@ impl Editor {
                     self.message = "no source match selected".into();
                 }
             }
+            Key::CtrlX if matches!(glue.picker.kind, Kind::Files | Kind::Buffers) => {
+                super::close::selected(self);
+            }
             Key::CtrlD | Key::CtrlX => {}
             Key::Backspace => {
                 if glue.picker.input_normal() {

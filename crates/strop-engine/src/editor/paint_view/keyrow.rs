@@ -303,6 +303,16 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
     let ready = p.error.is_none() && !glue.query_diagnosed() && !glue.partial_coverage;
     let included = p.rows.len() > p.excluded_count();
     let mut hints = Vec::new();
+    if glue.search_all_files() {
+        return Some(keys(
+            chip(editor),
+            vec![
+                hint("enter", "search all files", 0),
+                chord("ctrl-u", "^u", "clear", 1),
+                hint("esc", if normal { "close" } else { "keys" }, 0),
+            ],
+        ));
+    }
     let can_open = glue.can_accept_row();
     let (enter, accepts) = match p.kind {
         Kind::RemoteAddress => (
@@ -361,6 +371,10 @@ fn picker(editor: &Editor) -> Option<KeyRow> {
                 chord("ctrl-d", "^d", "toggle file", 3),
             ]);
         }
+    } else if matches!(p.kind, Kind::Files | Kind::Buffers)
+        && p.current().and_then(|item| p.open_row(item)).is_some()
+    {
+        hints.push(chord("ctrl-x", "^x", "close", 1));
     } else if p.rows.len() > 1 {
         hints.push(hint("↑↓", "move", 2));
     }

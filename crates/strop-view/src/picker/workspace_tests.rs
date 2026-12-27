@@ -1,4 +1,5 @@
 //! Prepared picker geometry as painted: source, scrollbar and list.
+mod open;
 mod paired_ink;
 
 use crate::editor::Editor;
@@ -64,11 +65,11 @@ fn file_preview_moves_below_the_list_and_uses_every_body_row() {
             assert_eq!(list.width, width);
             assert_eq!(list.height, 2);
             assert_eq!(preview.y, 6);
-            assert!(row(5).starts_with("─ source.txt ─"), "{}", row(5));
+            assert!(row(5).starts_with("─ source.txt:1 ─"), "{}", row(5));
         } else {
             assert_eq!(preview.x, list.width + 1);
             assert_eq!(grid[(list.width, list.y)].symbol(), "│");
-            assert!(row(list.y).contains("│ source.txt"));
+            assert!(row(list.y).contains("│ source.txt:1"));
         }
     }
 }
@@ -102,7 +103,7 @@ fn empty_search_uses_the_full_width_for_both_help_lines() {
 }
 
 #[test]
-fn a_short_dock_shows_suggestions_above_its_editable_prompt() {
+fn buffers_shows_suggestions_below_its_editable_prompt() {
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
     editor.open_picker(strop_picker::Listing::Buffers);
     editor.wait_picker();
@@ -110,9 +111,9 @@ fn a_short_dock_shows_suggestions_above_its_editable_prompt() {
     let grid = draw(&mut editor, 80, 24);
     let layout = editor.prepared_view().picker.unwrap().layout;
     let row = |y| (0..80).map(|x| grid[(x, y)].symbol()).collect::<String>();
-    assert!((0..layout.head.y).any(|y| row(y).contains("suggest")));
-    assert!(row(layout.head.y).contains("❯ ▏"));
-    assert!(row(layout.list.y).contains("scratch"));
+    assert!(row(layout.head.y).starts_with(" buffers "));
+    assert!(row(layout.head.y + 1).contains("❯ ▏"));
+    assert!(row(layout.list.y).contains("suggest"));
     assert!(row(23).contains("dismiss"));
 }
 
@@ -266,6 +267,7 @@ fn file_picker_thumb_reaches_both_endpoints_and_disappears_without_matches() {
         std::fs::write(root.path().join(format!("file{n:02}")), "text\n").unwrap();
     }
     let mut editor = Editor::new_in(Buffer::from_text(""), root.path().to_path_buf());
+    editor.open_fixture(&root.path().join("file00")).unwrap();
     editor.feed_text(" f");
     editor.wait_picker();
     assert_eq!(editor.picker().unwrap().picker.rows.len(), 40);
@@ -337,14 +339,15 @@ fn docked_picker_uses_the_same_scrollbar_vocabulary() {
     // paints the same reserved column, quiet track and half-cell thumb,
     // and the thumb moves with the selection.
     let mut editor = Editor::new(Buffer::from_text("scratch\n"));
-    editor.open_picker(strop_picker::Listing::Buffers);
-    let scratch = editor.mru()[0];
+    editor.feed_text(":tab-size<cr>");
+    editor.wait_picker();
+    editor.picker_reset_fixture();
     editor.picker_items_fixture(
-        (0..30)
+        (1..=30)
             .map(|n| strop_picker::Item {
                 badge: None,
-                text: format!("buffer_{n}.rs"),
-                payload: strop_picker::Payload::Buffer(scratch),
+                text: format!("width: {n}"),
+                payload: strop_picker::Payload::IndentChoice(strop_picker::IndentChoice::Width(n)),
                 facts: Default::default(),
             })
             .collect(),

@@ -59,7 +59,6 @@ fn no_preview_kinds_dock_without_blank_rows() {
         Kind::Branches,
         Kind::Theme,
         Kind::Actions,
-        Kind::Buffers,
         Kind::TabSize,
         Kind::RemoteHosts,
     ] {

@@ -182,7 +182,7 @@ pub(super) fn render(
             Paragraph::new(status.into_owned()).style(Style::default().fg(t.muted)),
             area,
         );
-    } else if p.kind != Kind::Files
+    } else if !matches!(p.kind, Kind::Files | Kind::Buffers)
         && p.input.text().is_empty()
         && !p.rows.is_empty()
         && !p.kind.schema().is_plain()

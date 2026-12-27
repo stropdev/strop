@@ -16,6 +16,7 @@ use super::super::style::Tokens;
 
 pub(super) fn render_preview(
     preview: &PreviewView,
+    open: Option<(&str, &strop_picker::OpenRow)>,
     t: &Tokens,
     frame: &mut Frame,
     layout: ListLayout,
@@ -26,6 +27,7 @@ pub(super) fn render_preview(
     let body = crate::from_cells(body);
     let pane = crate::from_cells(pane);
     let width = usize::from(body.width);
+    let phase = open.and_then(|(_, row)| row.phase.as_deref());
     let focus_line = preview.focus_line;
     let lines: Vec<Line> = match &preview.body {
         PreviewBody::Absent => return,
@@ -43,8 +45,11 @@ pub(super) fn render_preview(
         } => highlight_lines_owned(
             t,
             rope,
-            Some(spans.as_slice()),
-            focus_line,
+            spans,
+            // An open row already has the bar. Its position labels the
+            // header, but it is not a search hit or jump destination.
+            focus_line.filter(|_| open.is_none()),
+            phase.is_some(),
             window.clone(),
             width,
             *tab,
@@ -54,13 +59,20 @@ pub(super) fn render_preview(
 
     // the authority stays whole and the path clips from its start, so
     // the name survives (0088 §2 "File names")
-    let label = file_name::Label {
-        authority: preview.authority.clone().map(Into::into),
-        path: preview.path.clone().into(),
+    let path = match open {
+        Some((name, row)) if row.detail.is_some() => name,
+        _ => &preview.path,
     };
-    let line = focus_line
-        .map(|line| format!(":{line}"))
-        .unwrap_or_default();
+    let label = file_name::Label {
+        authority: preview.authority.as_deref().map(Into::into),
+        path: path.into(),
+    };
+    let line = match phase {
+        Some(phase) => format!(" · {phase}"),
+        None => focus_line
+            .map(|line| format!(":{line}"))
+            .unwrap_or_default(),
+    };
     let title = match side {
         Side::Below => {
             let Some(rule) = layout.preview_rule.map(crate::from_cells) else {
@@ -86,7 +98,8 @@ pub(super) fn render_preview(
             }
         }
     };
-    let budget = usize::from(title.width.saturating_sub(2)).saturating_sub(line.len());
+    let budget =
+        usize::from(title.width.saturating_sub(2)).saturating_sub(strop_paint::clip::width(&line));
     let mut header = vec![Span::raw(" ")];
     header.extend(label.clipped(budget).spans(Role::Heading, t));
     header.push(Span::styled(
@@ -106,15 +119,15 @@ use strop_paint::geometry::{number_gutter, preview_source_lines, NUMBER_GAP};
 fn highlight_lines_owned(
     t: &Tokens,
     rope: &ropey::Rope,
-    spans: Option<&[strop_syntax::Span]>,
+    spans: &[strop_syntax::Span],
     focus_line: Option<usize>,
+    terminal: bool,
     window: std::ops::Range<usize>,
     width: usize,
     tab: usize,
     matched: Option<strop_core::Range>,
 ) -> Vec<Line<'static>> {
     use strop_core::layout::{clip, printable_grapheme, RopeGraphemes};
-    let spans = spans.unwrap_or_default();
     let mut out = Vec::with_capacity(window.len());
     // the full gutter is the buffer's (0105 §8.3): a preview row is the
     // row the buffer draws after `Enter`
@@ -126,7 +139,9 @@ fn highlight_lines_owned(
         .unwrap_or(0)
         .saturating_add(1);
     let numbered = digits.saturating_add(2);
-    let gutter = if width > full {
+    let gutter = if terminal {
+        width.saturating_sub(1).min(2)
+    } else if width > full {
         full
     } else if width > numbered {
         numbered
@@ -156,7 +171,11 @@ fn highlight_lines_owned(
             // the focused line wears the one selected-row idiom (rule 5)
             spans_out.push(super::super::card::row_marker(focused, t));
         }
-        if gutter == full {
+        if terminal {
+            if gutter == 2 {
+                spans_out.push(Span::raw(" "));
+            }
+        } else if gutter == full {
             spans_out.push(Span::styled(
                 format!("{:>full_digits$}{:NUMBER_GAP$}", line.saturating_add(1), ""),
                 number_style,
@@ -404,8 +423,17 @@ mod tests {
         for width in 0..16 {
             let window = preview_window(&rope, Some(1), 10);
             assert_eq!(window, 0..1);
-            let lines =
-                highlight_lines_owned(&tokens(), &rope, None, Some(1), window, width, 4, None);
+            let lines = highlight_lines_owned(
+                &tokens(),
+                &rope,
+                &[],
+                Some(1),
+                false,
+                window,
+                width,
+                4,
+                None,
+            );
             assert_eq!(lines.len(), 1);
             assert!(lines[0].width() <= width);
         }

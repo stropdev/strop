@@ -56,6 +56,7 @@ fn paint(preview: Option<PreviewView>) -> String {
         picker: Some(PickerView {
             picker: &picker,
             streaming: false,
+            search_all_files: false,
             query_highlights: &[],
             query_diagnosed: false,
             status_row: "",
