@@ -27,7 +27,6 @@ use strop_git::{GitContext, GitError, RepoTarget};
 /// surface check and the publish never fight over a borrow.
 enum DiveLanding {
     LogSurface,
-    HunkPreview(super::HunkOrigin),
     Files {
         sha: String,
         files: super::PreparedFiles,
@@ -623,28 +622,11 @@ impl Editor {
             trace::services::rejected("git", "dive request superseded");
             return None;
         };
-        // A replay rebuilds the preview's line maps, whose identity is
-        // allocation-local. Match its unique ticket and keep the live maps.
-        let matches = match (&owner.get().key.target, &ticket.key.target) {
-            (DiveTarget::HunkPreview { .. }, DiveTarget::HunkPreview { .. }) => {
-                owner.get().request == ticket.request
-            }
-            _ => owner.get() == ticket,
-        };
-        if !matches {
+        if owner.get() != ticket {
             trace::services::rejected("git", "dive request superseded");
             return None;
         }
-        let key = owner.remove().key;
-        if matches!(&key.target, DiveTarget::HunkPreview { .. })
-            && (self.take_hunk_command(ticket.request).is_none()
-                || !matches!(&self.hunk_load, Load::Ready(key) if self.hunk_key_current(key)))
-        {
-            self.clear_hunk_loading();
-            trace::services::rejected("git", "hunk preview target changed");
-            return None;
-        }
-        Some(key)
+        Some(owner.remove().key)
     }
 
     pub(crate) fn handle_dive_completion(&mut self, completion: Completion<DiveKey, DiveData>) {
@@ -669,11 +651,6 @@ impl Editor {
             .get(doc)
             .map_or(DiveLanding::Mismatch, |document| {
                 match (&key.target, document.surface_payload()) {
-                    (DiveTarget::HunkPreview { origin, .. }, _)
-                        if origin.buffer == doc && origin.revision == document.buf().revision() =>
-                    {
-                        DiveLanding::HunkPreview(origin.clone())
-                    }
                     (DiveTarget::CommitFiles { .. }, Some(Surface::CommitLog { .. })) => {
                         DiveLanding::LogSurface
                     }
@@ -688,10 +665,6 @@ impl Editor {
                 }
             });
         match (landing, outcome) {
-            (DiveLanding::HunkPreview(origin), Outcome::Success(DiveData::Delta(diff))) => {
-                self.message.clear();
-                self.open_delta("git hunk", diff, Some(origin), None);
-            }
             (DiveLanding::LogSurface, Outcome::Success(DiveData::Files(files))) => {
                 let text = files.text();
                 let first = files.first_file_row();

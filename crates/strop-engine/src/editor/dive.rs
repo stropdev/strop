@@ -100,7 +100,6 @@ impl Editor {
                 "repository":if ticket.key.repo.is_remote() { "remote" } else { "local" },
                 "document":{"slot":doc.index(),"generation":doc.generation()},
                 "target":match &ticket.key.target {
-                    DiveTarget::HunkPreview { .. } => "hunk".into(),
                     DiveTarget::CommitFiles { sha } => format!("files@{sha}"),
                     DiveTarget::FileDelta { sha, path } => {
                         format!("delta@{sha}:{}", path.display())
@@ -111,15 +110,6 @@ impl Editor {
         let args = (ticket.clone(),);
         let repo = ticket.key.repo.clone();
         let target = ticket.key.target.clone();
-        let captured_hunks = self.hunks().clone();
-        // a hunk preview is named for its file (0100 §4.5): the heading
-        // says which file, and the path gives the preview its syntax
-        let hunk_label = match &target {
-            DiveTarget::HunkPreview { origin, .. } => {
-                strop_core::layout::printable_text(origin.rel.to_string_lossy()).into_owned()
-            }
-            _ => String::new(),
-        };
         let client = self.remote_client();
         let git = self.git_service();
         self.launch_git_job(
@@ -133,16 +123,6 @@ impl Editor {
                     return Outcome::Cancelled(CancelReason::Superseded);
                 }
                 match &target {
-                    DiveTarget::HunkPreview { index, .. } => match captured_hunks.get(*index) {
-                        Some(hunk) => Outcome::Success(DiveData::Delta(PreparedDiff::new(
-                            hunk_label.clone(),
-                            vec![hunk.as_ref().clone()],
-                        ))),
-                        None => Outcome::failed(
-                            strop_core::worker::FailureKind::InvalidInput,
-                            "hunk snapshot no longer contains the selected hunk",
-                        ),
-                    },
                     DiveTarget::CommitFiles { sha } => {
                         // numstat is one bounded run on either backend
                         let host = super::git_memory::repo_host(&client, &repo, &cancel);

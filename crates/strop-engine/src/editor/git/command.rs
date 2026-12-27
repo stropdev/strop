@@ -5,6 +5,12 @@ use strop_core::worker::{Load, WorkerId};
 
 use super::{Editor, HunkData};
 
+pub(super) struct SelectedHunk<'a> {
+    pub(super) data: &'a HunkData,
+    pub(super) index: usize,
+    pub(super) staged: bool,
+}
+
 pub(super) enum HunkCommand {
     Preview,
     Stage,
@@ -52,7 +58,7 @@ impl AfterDiff {
 }
 
 impl HunkCommand {
-    pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<(&HunkData, usize)> {
+    pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<SelectedHunk<'_>> {
         if editor.git.is_none() {
             editor.message = if matches!(editor.git_discovery, Load::Running(_)) {
                 "still looking for the repository — try again"
@@ -84,14 +90,47 @@ impl HunkCommand {
         );
         let data = editor.hunk_snapshot.as_ref()?;
         let line = editor.buf().line_of(editor.head()).saturating_add(1);
-        let (hunks, miss) = match self {
-            Self::Unstage => (&data.staged, "no staged hunk here"),
-            Self::Preview | Self::Stage | Self::Discard => (&data.unstaged, "no hunk here"),
-        };
-        let Some(index) = hunks.at_line(line) else {
-            editor.message = miss.into();
-            return None;
-        };
-        Some((data, index))
+        match self {
+            Self::Unstage => match data.staged.at_line(line) {
+                Some(index) => Some(SelectedHunk {
+                    data,
+                    index,
+                    staged: true,
+                }),
+                None => {
+                    editor.message = "no staged hunk here".into();
+                    None
+                }
+            },
+            Self::Stage | Self::Discard => match data.unstaged.at_line(line) {
+                Some(index) => Some(SelectedHunk {
+                    data,
+                    index,
+                    staged: false,
+                }),
+                None => {
+                    editor.message = "no hunk here".into();
+                    None
+                }
+            },
+            Self::Preview => {
+                if let Some(index) = data.unstaged.at_line(line) {
+                    Some(SelectedHunk {
+                        data,
+                        index,
+                        staged: false,
+                    })
+                } else if let Some(index) = data.staged.at_line(line) {
+                    Some(SelectedHunk {
+                        data,
+                        index,
+                        staged: true,
+                    })
+                } else {
+                    editor.message = "no hunk here".into();
+                    None
+                }
+            }
+        }
     }
 }

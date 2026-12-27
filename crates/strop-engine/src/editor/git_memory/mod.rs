@@ -75,6 +75,9 @@ pub struct HunkOrigin {
     /// The origin was untracked when captured: undo refuses (there is
     /// no HEAD content to restore from).
     pub untracked: bool,
+    /// True when captured from the staged (HEAD → index) hunk set.
+    #[serde(default)]
+    pub staged: bool,
     /// The origin's line maps at that revision: a permalink from the
     /// preview names HEAD lines (#290).
     pub maps: LineMaps,

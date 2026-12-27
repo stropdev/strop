@@ -287,10 +287,6 @@ pub struct CardKey {
 /// file's delta at a commit.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DiveTarget {
-    HunkPreview {
-        origin: super::HunkOrigin,
-        index: usize,
-    },
     CommitFiles {
         sha: String,
     },

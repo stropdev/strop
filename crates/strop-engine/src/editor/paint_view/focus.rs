@@ -14,6 +14,7 @@ pub fn text_input(editor: &Editor) -> bool {
         InputOwner::Document => editor.mode() == Mode::Insert,
         InputOwner::SubstituteConfirm
         | InputOwner::HoverCard
+        | InputOwner::HunkCard
         | InputOwner::BlameCard
         | InputOwner::RecoveryOffer
         | InputOwner::UndoBrowser => false,

@@ -18,6 +18,8 @@ pub enum InputOwner {
     SubstituteConfirm,
     /// The LSP hover card — a transient overlay.
     HoverCard,
+    /// The Git hunk preview card — a transient under-line overlay (#1057).
+    HunkCard,
     /// The blame card or its in-flight request — a transient overlay.
     BlameCard,
     /// An open picker (its fields are their own modal input).
@@ -39,7 +41,7 @@ impl InputOwner {
     /// keystroke (Esc most painfully) must still land. Everywhere else
     /// overlays consume the key that dismisses them.
     fn forwards_in_insert(self) -> bool {
-        matches!(self, Self::HoverCard | Self::BlameCard)
+        matches!(self, Self::HoverCard | Self::HunkCard | Self::BlameCard)
     }
 }
 
@@ -63,6 +65,9 @@ impl Editor {
         }
         if self.hover_card.is_some() {
             return InputOwner::HoverCard;
+        }
+        if self.git_work.hunk_card.is_some() {
+            return InputOwner::HunkCard;
         }
         if self.blame_card.is_some() || self.card_request.is_some() {
             return InputOwner::BlameCard;
@@ -99,6 +104,7 @@ impl Editor {
                     self.hover_card = None;
                 }
             }
+            InputOwner::HunkCard => super::git::feed_hunk_card(self, key),
             InputOwner::BlameCard => {
                 // Only a visible card consumes the key.
                 if let Some(card) = self.dismiss_card_authority() {
@@ -136,6 +142,7 @@ impl Editor {
     fn dismiss_overlay(&mut self, owner: InputOwner) {
         match owner {
             InputOwner::HoverCard => self.hover_card = None,
+            InputOwner::HunkCard => self.close_hunk_card(),
             InputOwner::BlameCard => {
                 let _ = self.dismiss_card_authority();
             }

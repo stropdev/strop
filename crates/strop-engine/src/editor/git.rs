@@ -3,11 +3,13 @@
 //! nav and the hunk verbs. No native git work runs on the input or
 //! render path — discovery, diffs and index mutations are worker jobs
 //! with terminal, ticket-owned results.
+mod card;
 mod command;
 mod context;
 
+pub(super) use card::{feed_hunk_card, HunkCard};
 pub(super) use command::PendingHunk;
-use command::{AfterDiff, HunkCommand};
+use command::{AfterDiff, HunkCommand, SelectedHunk};
 
 use std::sync::Arc;
 use strop_core::worker::{CancelReason, Load, Outcome, WorkerId};
@@ -19,24 +21,25 @@ use crate::files::FileTarget;
 use super::git_memory::{self, GitMutation, HunkData, HunkKey, MutationKey, MutationOp};
 use super::Editor;
 
-const LOADING_HUNK: &str = "loading hunk…";
-
-/// What a hunk verb (`Space g X`/`g s`) targets from the current view.
-enum HunkTarget<'a> {
-    /// Not on a hunk surface: act on the cursor's own buffer.
+/// What a hunk verb (`Space g X`/`g s`/`g u`) targets from the current view.
+enum HunkTarget {
+    /// Not on a hunk card or hunk surface: act on the cursor's own buffer.
     NotASurface,
-    /// A hunk preview whose origin buffer still matches the revision
-    /// it was captured at.
+    /// A hunk card or hunk surface whose origin still matches.
     Fresh {
         buffer: strop_core::id::DocumentId,
         hunk: Arc<Hunk>,
-        rel: &'a std::path::Path,
+        rel: std::path::PathBuf,
         /// The origin buffer was untracked when captured: undo refuses.
         untracked: bool,
+        /// True when the previewed hunk came from the staged (HEAD → index) edge.
+        staged: bool,
+        /// True when triggered from an open under-line card (active buffer).
+        from_card: bool,
     },
-    /// The origin buffer changed since the preview opened — applying
-    /// the stored region would cut the wrong lines.
-    Stale,
+    /// The origin buffer or Git view changed since the preview opened —
+    /// applying the stored region would cut or stage the wrong lines.
+    Stale { message: &'static str },
 }
 
 /// Files inside `.git/` or named `COMMIT_EDITMSG` are Git metadata rather
@@ -270,26 +273,26 @@ impl Editor {
     }
 
     pub(super) fn cancel_hunk_command(&mut self) {
-        let Some(pending) = self.git_work.pending_hunk.take() else {
-            return;
-        };
-        // Only a preview's private read can be cancelled. The shared diff
-        // still owes the gutter its signs; writes never occupy this slot.
-        if self
-            .dive_requests
-            .get(&pending.document)
-            .is_some_and(|t| t.request == pending.request)
-        {
-            self.dive_requests.remove(&pending.document);
-            self.cancel_git_worker(pending.request, CancelReason::Dismissed);
-            self.clear_hunk_loading();
-        }
+        self.git_work.pending_hunk = None;
     }
 
-    pub(super) fn clear_hunk_loading(&mut self) {
-        if self.message == LOADING_HUNK {
-            self.message.clear();
-        }
+    pub(super) fn close_hunk_card(&mut self) {
+        self.git_work.hunk_card = None;
+    }
+
+    fn say_hunk_discarded(&mut self) {
+        self.say(super::feedback::Notice {
+            kind: strop_paint::EchoKind::Message,
+            text: "hunk discarded".into(),
+            hints: vec![strop_paint::KeyHint {
+                keys: "u",
+                label: "brings it back".into(),
+                short: None,
+                rank: 0,
+            }],
+            right: None,
+            second: None,
+        });
     }
 
     /// Sparse iteration of the live document's changed lines with
@@ -508,11 +511,12 @@ impl Editor {
     }
 
     /// `Space g X`: discard a hunk — back to HEAD's content. From the hunk
-    /// surface it restores the origin buffer's hunk (0010 §2). A
-    /// remote origin refuses: the snapshot is readonly and the remote
+    /// card or surface it restores the origin buffer's hunk (0010 §2, #1057).
+    /// A remote origin refuses: the snapshot is readonly and the remote
     /// repository has no writable index to restore from (RW4).
     pub(crate) fn discard_hunk(&mut self) {
         if self.remote_endpoint().is_some() {
+            self.close_hunk_card();
             self.message = "remote Git mutations are not supported".into();
             return;
         }
@@ -523,22 +527,32 @@ impl Editor {
             )
             .then(|| "remote snapshots are read-only — hunk discard refused".to_string())
         };
-        match self.hunk_surface_target() {
+        match self.take_hunk_target() {
+            HunkTarget::Fresh { staged: true, .. } => {
+                self.message = "hunk is staged — unstage first".into();
+            }
             HunkTarget::Fresh {
                 buffer,
                 hunk,
                 untracked,
+                from_card,
                 ..
             } => {
                 if let Some(message) = remote_refusal(self, buffer) {
                     self.message = message;
                 } else if self.restore_hunk_in(buffer, &hunk, untracked) {
-                    self.message = "hunk discarded".into();
+                    if from_card || buffer == self.current() {
+                        self.say_hunk_discarded();
+                    } else {
+                        self.message = "hunk discarded".into();
+                    }
                 }
             }
-            HunkTarget::Stale => self.message = "buffer changed — reopen the hunk preview".into(),
+            HunkTarget::Stale { message } => self.message = message.into(),
             HunkTarget::NotASurface => {
-                let Some((data, index)) = HunkCommand::Discard.under_cursor(self) else {
+                let Some(SelectedHunk { data, index, .. }) =
+                    HunkCommand::Discard.under_cursor(self)
+                else {
                     return;
                 };
                 let hunk = data.unstaged[index].clone();
@@ -548,7 +562,7 @@ impl Editor {
                     return;
                 }
                 if self.restore_hunk_in(self.current(), &hunk, untracked) {
-                    self.message = "hunk discarded".into();
+                    self.say_hunk_discarded();
                 }
             }
         }
@@ -561,16 +575,21 @@ impl Editor {
     /// index write, and nothing ever falls back to a local one.
     pub(crate) fn stage_hunk(&mut self) {
         if self.remote_endpoint().is_some() {
+            self.close_hunk_card();
             self.message = "remote Git mutations are not supported".into();
             return;
         }
-        match self.hunk_surface_target() {
+        match self.take_hunk_target() {
+            HunkTarget::Fresh { staged: true, .. } => {
+                self.message = "hunk is already staged".into();
+            }
             HunkTarget::Fresh {
                 buffer, hunk, rel, ..
-            } => self.stage_hunk_in(buffer, hunk, rel.to_owned()),
-            HunkTarget::Stale => self.message = "buffer changed — reopen the hunk preview".into(),
+            } => self.stage_hunk_in(buffer, hunk, rel),
+            HunkTarget::Stale { message } => self.message = message.into(),
             HunkTarget::NotASurface => {
-                let Some((data, index)) = HunkCommand::Stage.under_cursor(self) else {
+                let Some(SelectedHunk { data, index, .. }) = HunkCommand::Stage.under_cursor(self)
+                else {
                     return;
                 };
                 let hunk = data.unstaged[index].clone();
@@ -620,18 +639,45 @@ impl Editor {
     /// index exists to write, and the local one is never touched.
     pub(crate) fn unstage_hunk(&mut self) {
         if self.remote_endpoint().is_some() {
+            self.close_hunk_card();
             self.message = "remote Git mutations are not supported".into();
             return;
         }
-        if self.buf().is_dirty() {
+        match self.take_hunk_target() {
+            HunkTarget::Fresh { staged: false, .. } => {
+                self.message = "hunk is unstaged".into();
+            }
+            HunkTarget::Fresh {
+                buffer, hunk, rel, ..
+            } => self.unstage_hunk_in(buffer, hunk, rel),
+            HunkTarget::Stale { message } => self.message = message.into(),
+            HunkTarget::NotASurface => {
+                if self.buf().is_dirty() {
+                    self.message = "unsaved changes — :w first".into();
+                    return;
+                }
+                let Some(SelectedHunk { data, index, .. }) =
+                    HunkCommand::Unstage.under_cursor(self)
+                else {
+                    return;
+                };
+                let hunk = data.staged[index].clone();
+                let rel = data.rel.clone();
+                self.unstage_hunk_in(self.current(), hunk, rel);
+            }
+        }
+    }
+
+    fn unstage_hunk_in(
+        &mut self,
+        idx: strop_core::id::DocumentId,
+        hunk: Arc<Hunk>,
+        rel: std::path::PathBuf,
+    ) {
+        if self.doc(idx).buf().is_dirty() {
             self.message = "unsaved changes — :w first".into();
             return;
         }
-        let Some((data, index)) = HunkCommand::Unstage.under_cursor(self) else {
-            return;
-        };
-        let hunk = data.staged[index].clone();
-        let rel = data.rel.clone();
         let Some(context) = self.git.clone() else {
             self.message = "not a git repo".into();
             return;
@@ -642,8 +688,8 @@ impl Editor {
         }
         let op = MutationOp::Unstage { hunk };
         let key = MutationKey {
-            document: self.current(),
-            revision: self.buf().revision(),
+            document: idx,
+            revision: self.doc(idx).buf().revision(),
             kind: op.kind(),
             rel,
             repo: context.repo.clone(),
@@ -653,43 +699,89 @@ impl Editor {
         self.pump_git_mutations();
     }
 
-    /// `Space g p`: preview the hunk under the cursor as a diff surface
-    /// (0010 §2) — a readonly buffer you can move in; `q` closes,
-    /// `Space g X`/`g s` still act on the file.
+    /// `Space g p`: open an A5 under-line hunk preview card (#1057) for the
+    /// unstaged hunk on the cursor line, or the staged hunk when only staged
+    /// changes touch it. `Esc` closes; `Enter` promotes to the full read-only
+    /// `git hunk` buffer. Not offered in Insert mode.
     pub(crate) fn preview_hunk(&mut self) {
-        let Some((data, index)) = HunkCommand::Preview.under_cursor(self) else {
+        if self.mode == super::Mode::Insert {
+            return;
+        }
+        self.close_hunk_card();
+        let Some(SelectedHunk {
+            data,
+            index,
+            staged,
+        }) = HunkCommand::Preview.under_cursor(self)
+        else {
             return;
         };
+        let set = if staged { &data.staged } else { &data.unstaged };
+        let Some(hunk) = set.get(index).cloned() else {
+            return;
+        };
+        let total = set.len();
+        let (added, deleted) = super::git_memory::hunk_stats(std::slice::from_ref(hunk.as_ref()));
         let rel = data.rel.clone();
         let untracked = data.untracked;
         let maps = super::git_memory::LineMaps::of(data);
+        let Some(repo) = self.git_context().map(|context| context.repo.clone()) else {
+            return;
+        };
         let origin = super::git_memory::HunkOrigin {
             rel,
             buffer: self.current(),
             revision: self.cur().buf().revision(),
             untracked,
+            staged,
             maps,
         };
-        let Some(context) = self.git_context() else {
-            return;
-        };
-        let key = super::git_memory::DiveKey {
-            document: self.current(),
-            repo: context.repo.clone(),
-            target: super::git_memory::DiveTarget::HunkPreview { origin, index },
-        };
-        self.message = LOADING_HUNK.into();
-        self.register_dive(key);
-        if let Some(ticket) = self.dive_requests.get(&self.current()) {
-            let request = ticket.request;
-            AfterDiff::UnderCursor(HunkCommand::Preview).hold(self, request);
-        }
+        self.git_work.hunk_card = Some(HunkCard {
+            origin,
+            repo,
+            git_view: self.git_view,
+            hunk,
+            staged,
+            index: index.saturating_add(1),
+            total,
+            added,
+            deleted,
+        });
     }
 
-    /// What a `Space g X`/`g s` from the current buffer should act on:
-    /// the hunk surface's origin when fresh, a refusal when the origin
-    /// buffer has moved on, and the cursor's own hunk otherwise.
-    fn hunk_surface_target(&self) -> HunkTarget<'_> {
+    /// What `Space g X`/`g s`/`g u` should act on: an open hunk card first
+    /// (consuming it), else a full `git hunk` surface's origin, else the
+    /// cursor's own buffer.
+    fn take_hunk_target(&mut self) -> HunkTarget {
+        if let Some(card) = self.git_work.hunk_card.take() {
+            let same_doc = card.origin.buffer == self.current()
+                && self
+                    .docs
+                    .get(card.origin.buffer)
+                    .is_some_and(|d| d.buf().revision() == card.origin.revision);
+            if !same_doc {
+                return HunkTarget::Stale {
+                    message: "buffer changed — reopen the hunk preview",
+                };
+            }
+            let same_git = self
+                .git_context()
+                .is_some_and(|context| context.repo == card.repo)
+                && self.git_view == card.git_view;
+            if !same_git {
+                return HunkTarget::Stale {
+                    message: "git state changed — reopen the hunk preview",
+                };
+            }
+            return HunkTarget::Fresh {
+                buffer: card.origin.buffer,
+                hunk: card.hunk,
+                rel: card.origin.rel,
+                untracked: card.origin.untracked,
+                staged: card.staged,
+                from_card: true,
+            };
+        }
         let Some(super::Surface::Diff { hunks, origin, .. }) = self.surface() else {
             return HunkTarget::NotASurface;
         };
@@ -699,14 +791,23 @@ impl Editor {
         let Some(hunk) = hunks.first() else {
             return HunkTarget::NotASurface;
         };
-        match self.docs.get(origin.buffer) {
-            Some(d) if d.buf().revision() == origin.revision => HunkTarget::Fresh {
+        if self
+            .docs
+            .get(origin.buffer)
+            .is_some_and(|d| d.buf().revision() == origin.revision)
+        {
+            HunkTarget::Fresh {
                 buffer: origin.buffer,
                 hunk: hunk.clone(),
+                rel: origin.rel.clone(),
                 untracked: origin.untracked,
-                rel: &origin.rel,
-            },
-            _ => HunkTarget::Stale,
+                staged: origin.staged,
+                from_card: false,
+            }
+        } else {
+            HunkTarget::Stale {
+                message: "buffer changed — reopen the hunk preview",
+            }
         }
     }
 }

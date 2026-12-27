@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Place a borderless overlay next to the line it explains without moving text or hiding that line. Insert completion uses one such overlay for the list and its documentation ([A5](../rfcs/2026-12-25-next-release-design/shared.md#a5-a-card-under-a-line), [#1042](../rfcs/2026-12-25-next-release-design/cards-round-one.md#1042-completion)).
+Place a borderless overlay next to the line it explains without moving text or hiding that line. Insert completion, hover (`Space k`), and Git hunk preview (`Space g p`) share this placement ([A5](../rfcs/2026-12-25-next-release-design/shared.md#a5-a-card-under-a-line), [#1042](../rfcs/2026-12-25-next-release-design/cards-round-one.md#1042-completion), [#1057](../rfcs/2026-12-25-next-release-design/cards-round-two.md#1057-hunk-preview-under-its-line)).
 
 ## Code and interface
 
@@ -22,6 +22,14 @@ Place a borderless overlay next to the line it explains without moving text or h
 - The shared documentation worker highlights tagged fences and projects supported Markdown (headings, lists, inline code, emphasis) to bounded text and byte spans. Plain text and HTML remain literal; an unknown language has no invented syntax. Painting only wraps prepared text. Leading fenced signatures are separated from a nonempty body by a rule; no body means no rule. Reflow on resize without asking the server again.
 - The overlay uses the active text area, aligned with the source and shifted left for short lines of available space. Keep the normal modeline and fit whole actions and the omitted display-row count on the card's own last row. Count hidden wrapped lines, not source lines. A bounded source cut is labelled separately.
 
+## Hunk preview (`Space g p`)
+
+- Uses `under_line` inside the active pane's text budget, aligned with the code column (after the gutter) to the right edge of the text area, covering rows below (or above when fewer than four rows remain below) without pushing buffer lines down.
+- Title rule names the edge, 1-based hunk number and count (`unstaged · hunk N of M` or `staged · hunk N of M`) and non-zero line counts (`+N`, `-M`, or `+N -M`).
+- Body draws the hunk's diff rows with leading and trailing context trimmed to at most one line each, add/del row grounds, bold signs, and intra-line emphasis, clipped to the available height.
+- Footer fits whole key hints on the card's last row without replacing the modeline: `space g s stage   space g X discard   esc close` for an unstaged hunk, or `space g u unstage   esc close` for a staged hunk. When rows are clipped, include `enter full view` and the omitted row count; `Enter` opens the full read-only `git hunk` buffer whenever pressed.
+- Registered as `InputOwner::HunkCard` right after `InputOwner::HoverCard`: never takes input from modal fields, forwards in Insert mode, and closes on `Esc`, `q`, or any cursor motion, edit, or pane switch.
+
 ## Invariants
 
 | ID | Statement | Held by |
@@ -29,6 +37,7 @@ Place a borderless overlay next to the line it explains without moving text or h
 | UNDER-1 | The overlay stays within the pane, never overlaps its own line and never exceeds half the pane height. | `test`: `strop-paint/src/geometry/under_line.rs::tests::{contained_and_off_the_line, four_rows_below_is_the_threshold}` |
 | UNDER-2 | Late documentation cannot steal input or resurrect an obsolete hover. | `test`: `editor/dispatch.rs`, `editor/lsp/tests.rs` and `lsp/tests/hover.rs` |
 | UNDER-3 | Supported markup is projected off the input path, without displaying fence or inline delimiters. | `test`: shared documentation tests and hover grids above and below the source |
+| UNDER-4 | A hunk card aligns with the active pane's code column, stays within `under_line` bounds, clips long hunks with `enter full view`, and never steals modal input. | `test`: `strop-view/src/hunk_card.rs`, `strop-view/src/golden_git_tests.rs`, `editor/dispatch.rs` |
 | COMPLETE-VIEW-1 | The bar, name, signature and kind distinguish an offered item from an explicit choice without showing its source. | `test`: `strop-view/src/completion/tests.rs::offered_and_chosen_rows` |
 | COMPLETE-VIEW-2 | Documentation keeps its syntax styles and counts hidden wrapped rows without displacing candidates. | `test`: `strop-view/src/completion/tests.rs::documentation_yields_to_the_list_and_counts_wrapped_rows` |
 | COMPLETE-VIEW-3 | A refusal or an empty provider failure remains visible. | `test`: `strop-view/src/completion/tests.rs::unsupported_and_provider_failures_remain_visible` |

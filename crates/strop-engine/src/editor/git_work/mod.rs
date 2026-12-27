@@ -89,8 +89,10 @@ pub(crate) struct GitWork {
     commit: Option<porcelain::CommitSession>,
     porcelain: Option<Ticket<PorcelainKey>>,
     branches: Option<Ticket<BranchKey>>,
-    /// A cursor command waiting for the gutter or its preview.
+    /// A cursor command waiting for the gutter.
     pub(super) pending_hunk: Option<super::git::PendingHunk>,
+    /// The open under-line hunk preview card (#1057).
+    pub(super) hunk_card: Option<super::git::HunkCard>,
     /// Only a hint to report pending conflict lookup, never edit authority.
     pub(super) unmerged_hint: Option<std::path::PathBuf>,
     /// A line history waiting for its buffer's hunk snapshot.
@@ -484,6 +486,14 @@ impl Editor {
             .is_some_and(|pending| pending.document == document)
         {
             self.git_work.pending = None;
+        }
+        if self
+            .git_work
+            .hunk_card
+            .as_ref()
+            .is_some_and(|card| card.origin.buffer == document)
+        {
+            self.git_work.hunk_card = None;
         }
         self.commit_document_closing(document);
     }

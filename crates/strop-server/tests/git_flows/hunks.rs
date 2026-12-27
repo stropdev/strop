@@ -81,16 +81,20 @@ fn space_g_namespace_dispatches() {
     e.feed(Key::Esc);
     pump_hunks(&mut e);
     e.feed_text(" gp"); // Space, g, p
-    settle(&mut e, |e| e.seam_dives_idle());
+    assert!(
+        e.hunk_card().is_some() && e.surface().is_none(),
+        "Space g p opens the under-line hunk card"
+    );
+    e.feed(Key::Enter);
     assert!(
         matches!(e.surface(), Some(Surface::Diff { .. })),
-        "Space g p opens the hunk surface (buffer: {})",
+        "Enter promotes the card to the full hunk surface (buffer: {})",
         e.buf().text()
     );
 }
 
 /// The hunk surface is a real readonly buffer you can move in, and
-/// ` g u` from it restores the origin buffer (0010 §2).
+/// ` gX` from it restores the origin buffer (0010 §2).
 #[test]
 fn hunk_surface_moves_and_undoes() {
     crate::real_git();
@@ -100,8 +104,7 @@ fn hunk_surface_moves_and_undoes() {
     e.feed_text("<esc>");
     pump_hunks(&mut e);
     e.feed_text("]c"); // like the tape: jump onto the hunk first
-    e.feed_text(" gp");
-    settle(&mut e, |e| e.seam_dives_idle());
+    e.feed_text(" gp<cr>");
     assert!(e.buf().readonly);
     assert!(e.buf().text().to_string().contains("fn c() {}"));
     // motions work on the hunk surface
@@ -162,8 +165,7 @@ fn stale_hunk_surface_refuses() {
     e.feed_text("fn c() {}");
     e.feed_text("<esc>");
     pump_hunks(&mut e);
-    e.feed_text("gg]c gp");
-    settle(&mut e, |e| e.seam_dives_idle());
+    e.feed_text("gg]c gp<cr>");
     // edit the origin document: the revision moves, the preview goes stale
     // (the active pane's document IS the current one — the surface —
     // so point a second pane at the file for the cursor-keep branch)
@@ -488,8 +490,15 @@ fn first_hunk_command_after_save() {
         });
         match keys {
             " gp" => {
-                assert!(matches!(e.surface(), Some(Surface::Diff { .. })));
-                let preview = e.buf().text().to_string();
+                let card = e.hunk_card().expect("under-line hunk card opened");
+                assert!(!card.staged);
+                assert_eq!((card.index, card.total), (2, 2));
+                let preview: String = card
+                    .hunk
+                    .lines
+                    .iter()
+                    .map(|l| format!("{}\n", l.text_str()))
+                    .collect();
                 assert!(preview.contains("thirty-two\nx\n"), "{preview}");
                 assert!(!preview.contains("eighteen"));
             }
@@ -543,7 +552,7 @@ fn input_drops_a_pending_hunk_command() {
         settle(&mut e, |e| {
             !e.seam_hunk_loading() && e.seam_dives_idle() && e.seam_git_mutation_idle()
         });
-        assert!(e.surface().is_none());
+        assert!(e.surface().is_none() && e.hunk_card().is_none());
         assert_eq!(index_note(&repo), NOTE.as_bytes());
         assert_eq!(e.buf().text(), "one\nTWO\nthree\n");
         assert_eq!(caret_row(&e), 2, "{keys}");
@@ -557,4 +566,154 @@ fn input_drops_a_pending_hunk_command() {
     settle(&mut e, |e| e.seam_git_mutation_idle());
     assert_eq!(index_note(&repo), b"one\nTWO\nthree\n");
     assert_eq!(caret_row(&e), 3);
+}
+
+#[test]
+fn hunk_card_esc_cursor_move_and_enter_full_view() {
+    crate::real_git();
+    let (_d, mut e, _repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2G");
+    e.feed_text(" gp");
+    let card = e.hunk_card().expect("card opens on changed row");
+    assert!(!card.staged);
+    assert_eq!((card.index, card.total), (1, 1));
+    assert_eq!((card.added, card.deleted), (1, 1));
+    assert!(e.surface().is_none(), "stays in the source buffer");
+
+    // Esc closes without moving the cursor.
+    e.feed(Key::Esc);
+    assert!(e.hunk_card().is_none());
+    assert_eq!(caret_row(&e), 2);
+
+    // Moving the cursor closes the card and executes the motion.
+    e.feed_text(" gp");
+    assert!(e.hunk_card().is_some());
+    e.feed_text("j");
+    assert!(e.hunk_card().is_none());
+    assert_eq!(caret_row(&e), 3);
+
+    // Enter promotes the card to the full read-only hunk buffer.
+    e.feed_text("k gp<cr>");
+    assert!(e.hunk_card().is_none());
+    assert!(matches!(e.surface(), Some(Surface::Diff { .. })));
+    assert!(e.buf().readonly);
+    e.feed_text("q");
+    assert_eq!(e.current(), e.first_doc());
+}
+
+#[test]
+fn hunk_card_discards_with_undo_notice_and_stages() {
+    crate::real_git();
+    let (_d, mut e, repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2G gp gX");
+    assert!(e.hunk_card().is_none());
+    assert_eq!(e.buf().text().to_string(), NOTE);
+    assert_eq!(e.message(), "hunk discarded");
+    let echo = strop_engine::editor::paint_view::echo_view(&e).expect("discard notice");
+    assert_eq!(echo.text, "hunk discarded");
+    assert_eq!(echo.hints.len(), 1);
+    assert_eq!(echo.hints[0].keys, "u");
+    assert_eq!(echo.hints[0].label, "brings it back");
+
+    // u brings the discarded edit back.
+    e.feed_text("u");
+    assert_eq!(e.buf().text().to_string(), "one\nTWO\nthree\n");
+    pump_hunks(&mut e);
+
+    // Save, open card, and stage directly from the card.
+    e.feed_text(":w<cr>");
+    settle(&mut e, |e| !e.buf().is_dirty());
+    pump_hunks(&mut e);
+    e.feed_text("2G gp");
+    assert!(e.hunk_card().is_some());
+    e.feed_text(" gs");
+    assert!(e.hunk_card().is_none());
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert_eq!(e.message(), "hunk staged");
+    assert_eq!(index_note(&repo), b"one\nTWO\nthree\n");
+}
+
+#[test]
+fn staged_hunk_card_labels_edge_refuses_mismatch_and_unstages() {
+    crate::real_git();
+    let (_d, mut e, repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2G");
+    assert_eq!(mutate(&mut e, " gs"), "hunk staged");
+    pump_hunks(&mut e);
+    e.feed_text(" gp");
+    let card = e.hunk_card().expect("staged hunk card opens");
+    assert!(card.staged);
+    assert_eq!((card.index, card.total), (1, 1));
+
+    // Unstaged verbs refuse cleanly on a staged card.
+    e.feed_text(" gs");
+    assert!(e.hunk_card().is_none());
+    assert!(e.message().contains("already staged"), "{}", e.message());
+
+    e.feed_text(" gp gX");
+    assert!(e.hunk_card().is_none());
+    assert!(e.message().contains("unstage first"), "{}", e.message());
+    assert_eq!(e.buf().text().to_string(), "one\nTWO\nthree\n");
+
+    // Space g u unstages the pinned staged hunk from the card.
+    e.feed_text(" gp gu");
+    assert!(e.hunk_card().is_none());
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert_eq!(e.message(), "hunk unstaged");
+    assert_eq!(index_note(&repo), NOTE.as_bytes());
+}
+
+#[test]
+fn hunk_card_pins_its_hunk_when_gutter_moves_and_refuses_stale() {
+    crate::real_git();
+    let (_d, mut e, _repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2G gp");
+    assert!(e.hunk_card().is_some());
+
+    // Even if the live gutter snapshot moves away, the card still acts on
+    // the exact hunk it pinned.
+    e.fixture_set_hunks(
+        strop_engine::editor::git_memory::hunk_set::HunkSet::from_parts(Vec::new(), 3),
+    );
+    e.feed_text(" gX");
+    assert_eq!(e.buf().text().to_string(), NOTE);
+    assert_eq!(e.message(), "hunk discarded");
+
+    // Bring edit back and test stale revision refusal.
+    e.feed_text("u");
+    pump_hunks(&mut e);
+    e.feed_text("2G gp");
+    assert!(e.hunk_card().is_some());
+    e.seam_touch_first_doc("edited\n");
+    let edited = e.buf().text().to_string();
+    e.feed_text(" gX");
+    assert!(e.hunk_card().is_none());
+    assert!(
+        e.message().contains("buffer changed"),
+        "stale card refuses: {}",
+        e.message()
+    );
+    assert_eq!(e.buf().text().to_string(), edited);
+
+    // Git view invalidation also refuses cleanly instead of acting silently.
+    pump_hunks(&mut e);
+    e.feed_text("1G gp");
+    assert!(e.hunk_card().is_some());
+    e.seam_invalidate_git_view();
+    e.feed_text(" gs");
+    assert!(e.hunk_card().is_none());
+    assert!(
+        e.message().contains("git state changed"),
+        "invalidated git view refuses: {}",
+        e.message()
+    );
+}
+
+#[test]
+fn hunk_card_not_offered_in_insert_mode() {
+    crate::real_git();
+    let (_d, mut e, _repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2Gi gp<esc>");
+    assert!(e.hunk_card().is_none());
+    assert!(e.buf().text().to_string().contains(" gp"));
 }

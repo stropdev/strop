@@ -28,11 +28,17 @@ impl Editor {
         let document_insert = self.mode == Mode::Insert
             && matches!(
                 self.input_owner(),
-                InputOwner::Document | InputOwner::HoverCard | InputOwner::BlameCard
+                InputOwner::Document
+                    | InputOwner::HoverCard
+                    | InputOwner::HunkCard
+                    | InputOwner::BlameCard
             );
         // Normal and Visual in a document: Ctrl-E / Ctrl-Y scroll.
         let document_keys = self.mode != Mode::Insert
-            && matches!(self.input_owner(), InputOwner::Document)
+            && matches!(
+                self.input_owner(),
+                InputOwner::Document | InputOwner::HunkCard
+            )
             && matches!(key, Key::CtrlE | Key::CtrlY);
         // The command line binds every one of them itself (0110 §3.2).
         let cmdline = matches!(self.input_owner(), InputOwner::Cmdline);

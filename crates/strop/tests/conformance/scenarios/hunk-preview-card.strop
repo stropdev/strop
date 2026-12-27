@@ -1,0 +1,42 @@
+# Hunk preview opens under its line; Esc and movement close it; discard emits undo notice (#1057).
+#! file note.txt "alpha\nbeta\ngamma\ndelta\n"
+#! staged
+#! open note.txt
+resize 100 30
+settle
+frame
+keys 2GccBETA<esc>0
+settle
+keys <space>gp
+settle
+frame
+#! expect-frame "unstaged · hunk 1 of 1"
+#! expect-frame "-beta"
+#! expect-frame "+BETA"
+#! expect-frame "space g s stage"
+#! expect-frame "esc close"
+keys <esc>
+settle
+frame
+#! expect-frame "2:1"
+keys <space>gp
+settle
+frame
+#! expect-frame "unstaged · hunk 1 of 1"
+keys j
+settle
+frame
+#! expect-frame "3:1"
+keys k<space>gp
+settle
+frame
+#! expect-frame "unstaged · hunk 1 of 1"
+keys <space>gX
+settle
+frame
+#! expect-frame "hunk discarded"
+#! expect-frame "brings it back"
+keys u
+settle
+frame
+#! expect "BETA"

@@ -146,11 +146,15 @@ changes are kept and marked as changed on disk.
 ## Hunks in a file
 
 The gutter marks the lines that differ from what is staged. `]c` / `[c` move between
-hunks, `Space g p` previews one, `Space g s` stages it, `Space g u` unstages
-the staged hunk under the cursor, and `Space g X` discards it in the buffer
-(an ordinary edit: `u` undoes it). Staging reads the file on disk, so save
-first. Opening a local file through a directory symlink uses the same index
-entry as opening it through its physical directory. Git still treats a
+hunks, `Space g p` opens a preview card under the cursor line (for the unstaged hunk
+there, or the staged hunk when the line has only staged changes), `Space g s` stages
+a hunk, `Space g u` unstages the staged hunk under the cursor, and `Space g X` discards
+an unstaged hunk in the buffer (an ordinary edit: the notice `hunk discarded` reminds
+you that `u` brings it back). In the preview card, `Esc` (or `q`, or moving the cursor)
+closes it, `Enter` opens the full read-only `git hunk` buffer, and `Space g s`,
+`Space g X` or `Space g u` acts on the exact hunk the card shows. Staging reads the
+file on disk, so save first. Opening a local file through a directory symlink uses the
+same index entry as opening it through its physical directory. Git still treats a
 symlink in the final filename as its own entry.
 
 ## Log, history, blame

@@ -304,8 +304,7 @@ fn the_diff_and_the_hunk_keep_their_promises_at_every_width() {
         let (root, mut editor) = history();
         editor.feed_text("30Gcclet thirty = compute(30);<esc>");
         pump_hunks(&mut editor);
-        editor.feed_text(" gp");
-        settle_dives(&mut editor);
+        editor.feed_text(" gp<cr>");
         (root, editor)
     });
 }

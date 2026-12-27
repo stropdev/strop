@@ -66,6 +66,7 @@ pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     if editor.cmdline.is_open()
         || editor.completion_menu().is_some()
         || editor.hover_card().is_some()
+        || editor.hunk_card().is_some()
         || editor.recovery_offer().is_some()
     {
         return;

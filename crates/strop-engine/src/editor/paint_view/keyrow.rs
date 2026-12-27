@@ -100,6 +100,7 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
         InputOwner::Cmdline
         | InputOwner::RecoveryOffer
         | InputOwner::HoverCard
+        | InputOwner::HunkCard
         | InputOwner::BlameCard => None,
     }
 }

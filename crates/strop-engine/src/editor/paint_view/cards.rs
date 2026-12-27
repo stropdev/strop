@@ -25,6 +25,9 @@ pub fn cards(editor: &Editor) -> Cards {
         under: (owner == InputOwner::HoverCard)
             .then(|| editor.hover_card.as_ref().map(|card| card.under.clone()))
             .flatten(),
+        hunk: (owner == InputOwner::HunkCard)
+            .then(|| editor.hunk_card())
+            .flatten(),
         welcome: editor.welcome_shown().then(|| welcome_view(editor)),
     }
 }
