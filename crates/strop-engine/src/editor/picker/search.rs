@@ -136,47 +136,14 @@ impl Editor {
             .find(|context| context.stamp.session == session)
             .map(|context| context.stamp)
     }
-    pub(super) fn open_search_hit(&mut self, payload: Payload, destination: OpenDestination) {
-        let Payload::Grep {
-            location,
-            line,
-            col,
-            match_len,
-            line_text,
-        } = payload
-        else {
-            self.message = "Search result has no supported source witness".into();
+    pub(super) fn open_search_hit(&mut self, destination: OpenDestination) {
+        let Some(glue) = self.picker.as_mut() else {
             return;
         };
-        let Some(scope) = self.search_scope() else {
-            self.message = "Search has no captured workspace scope".into();
-            return;
-        };
-        if location.filesystem != scope.root.filesystem
-            || !location.path.starts_with(&scope.root.path)
-        {
-            self.message = "Search result escaped its captured namespace/root".into();
-            return;
+        match walk::Walk::accept(glue) {
+            Ok(visit) => visit.open(self, destination),
+            Err(message) => self.message = message,
         }
-        let target = match crate::files::FileTarget::from_location(&location) {
-            Ok(target) => target,
-            Err(error) => {
-                self.message = error.to_string();
-                return;
-            }
-        };
-        let hit = ReplacementHit {
-            line,
-            col,
-            match_len,
-            text: line_text,
-        };
-        self.close_picker();
-        self.request_target_in(
-            target,
-            super::super::io::OpenIntent::SearchHit(hit),
-            destination,
-        );
     }
 
     pub(super) fn new_search_context(

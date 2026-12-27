@@ -1,12 +1,13 @@
-//! The search query (0031 R5): a Vim-magic pattern compiled for Rust's
-//! regex engine (`regex-cursor` over the rope's chunks, #320).
+//! The search query (0031 R5): a Vim-magic pattern or a project-search
+//! atom compiled for Rust's regex engine (`regex-cursor` over the rope's
+//! chunks, #320).
 //!
 //! One `CompiledQuery` serves every consumer — the resolver, `n`/`N`,
 //! incsearch, the render highlight — so filtering (whole-word) and
 //! semantics live in exactly one place. Unsupported constructs are a
 //! typed [`QueryError`], never a silent literal reading.
 //!
-//! The dialect is Vim's default magic mode (plus `\v` very magic),
+//! The prompt dialect is Vim's default magic mode (plus `\v` very magic),
 //! pinned against real vim by `corpora/vim-query-corpus.txt` (buffer
 //! semantics: `.` and `[...]` never cross a line break, `\n` consumes
 //! one whole line break — `\r\n` counts as one in CRLF buffers).
@@ -18,11 +19,14 @@
 mod codec;
 pub(crate) mod cursor;
 mod parse;
+use std::hash::Hash;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
 };
 
+use regex_cursor::engines::meta::Regex;
+use regex_cursor::regex_automata::util::syntax;
 use strop_core::id::ByteOffset;
 use strop_core::Buffer;
 
@@ -72,6 +76,8 @@ pub enum QueryError {
     BadCharCode { at: usize },
     /// The pattern ends in a lone backslash.
     TrailingBackslash { at: usize },
+    /// A project atom is not valid Rust regex syntax.
+    InvalidProjectPattern(String),
     /// The pattern is too large to compile (nesting or repetition past
     /// the engine's size limits) — too expensive, not wrong.
     TooComplex,
@@ -92,6 +98,9 @@ impl std::fmt::Display for QueryError {
             QueryError::BadClass { at } => ("malformed [...]", Some(*at)),
             QueryError::BadCharCode { at } => ("malformed character code", Some(*at)),
             QueryError::TrailingBackslash { at } => ("trailing backslash", Some(*at)),
+            QueryError::InvalidProjectPattern(error) => {
+                return write!(f, "invalid project pattern: {error}")
+            }
             QueryError::Cancelled => return f.write_str("query cancelled"),
             QueryError::TooComplex => return f.write_str("query too large to compile"),
         };
@@ -104,31 +113,97 @@ impl std::fmt::Display for QueryError {
 
 impl std::error::Error for QueryError {}
 
-/// A compiled search: everything about the query — the source text,
-/// the whole-word flag (`*`/`#` fold it in here, so no consumer
-/// re-filters), the case mode (`\c`/`\C`), and the program.
-///
-/// Deterministic compilation makes equality source-level: two queries
-/// with the same text and whole-word flag are the same query.
+/// The complete replay and cache key. The displayed project term is not
+/// necessarily the escaped or word-wrapped pattern the picker ran.
+#[derive(Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+struct QuerySpec {
+    source: String,
+    #[serde(flatten)]
+    origin: Origin,
+}
+
+#[derive(Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+enum Origin {
+    // Keep the original {source, whole_word} recording for Vim queries.
+    #[serde(rename = "whole_word")]
+    Vim(bool),
+    #[serde(rename = "project")]
+    Project {
+        pattern: String,
+        case_insensitive: bool,
+    },
+}
+
+struct Checked {
+    spec: QuerySpec,
+    prog: Program,
+}
+
+/// A checked search, shared by motions, highlights and capture walks.
 #[derive(Clone)]
 pub struct CompiledQuery {
-    source: Arc<str>,
-    whole_word: bool,
-    prog: Arc<Program>,
+    checked: Arc<Checked>,
     cancel: Option<Arc<AtomicBool>>,
+}
+
+/// Continue one project-search atom. `source` is the term as typed;
+/// `pattern` is the picker's exact Rust regex, including any literal
+/// escaping or word boundaries. Inline flags override the builder's case.
+pub fn compile_project(
+    source: &str,
+    pattern: &str,
+    case_insensitive: bool,
+) -> Result<CompiledQuery, QueryError> {
+    QuerySpec {
+        source: source.to_owned(),
+        origin: Origin::Project {
+            pattern: pattern.to_owned(),
+            case_insensitive,
+        },
+    }
+    .compile()
+}
+
+impl QuerySpec {
+    fn compile(self) -> Result<CompiledQuery, QueryError> {
+        let prog = match &self.origin {
+            Origin::Vim(whole_word) => parse::compile(&self.source, *whole_word)?,
+            Origin::Project {
+                pattern,
+                case_insensitive,
+            } => {
+                let regex = Regex::builder()
+                    .syntax(syntax::Config::new().case_insensitive(*case_insensitive))
+                    .build(pattern)
+                    .map_err(|error| match error.syntax_error() {
+                        Some(syntax) => QueryError::InvalidProjectPattern(syntax.to_string()),
+                        None => QueryError::TooComplex,
+                    })?;
+                Program {
+                    groups: regex.captures_len().saturating_sub(1),
+                    regex,
+                    zs: None,
+                    ze: None,
+                    dollar: None,
+                }
+            }
+        };
+        Ok(CompiledQuery {
+            checked: Arc::new(Checked { spec: self, prog }),
+            cancel: None,
+        })
+    }
 }
 
 impl CompiledQuery {
     /// Compile `pattern` in Vim magic syntax. `whole_word` flanks the
     /// match with word-boundary assertions (the `*`/`#` search shape).
     pub fn compile(pattern: &str, whole_word: bool) -> Result<Self, QueryError> {
-        let prog = parse::compile(pattern, whole_word)?;
-        Ok(Self {
-            source: Arc::from(pattern),
-            whole_word,
-            prog: Arc::new(prog),
-            cancel: None,
-        })
+        QuerySpec {
+            source: pattern.to_owned(),
+            origin: Origin::Vim(whole_word),
+        }
+        .compile()
     }
 
     /// Attach only a work owner's cooperative stop flag. It changes no query
@@ -149,35 +224,45 @@ impl CompiledQuery {
 
     /// The pattern as typed (spec footers, `/` line echo, `n` replay).
     pub fn source(&self) -> &str {
-        &self.source
+        &self.checked.spec.source
     }
 
-    /// Whether matches are flanked to whole words (render and `n`/`N`
-    /// ask this instead of re-implementing the filter).
+    /// The Vim `*`/`#` flag. Project word boundaries are already in the regex.
     pub fn whole_word(&self) -> bool {
-        self.whole_word
+        matches!(self.checked.spec.origin, Origin::Vim(true))
+    }
+
+    /// A project term must not be reinterpreted as a Vim pattern on reuse.
+    pub fn is_project(&self) -> bool {
+        matches!(self.checked.spec.origin, Origin::Project { .. })
     }
 
     pub(super) fn program(&self) -> &Program {
-        &self.prog
+        &self.checked.prog
     }
 }
 
 impl std::fmt::Debug for CompiledQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CompiledQuery")
-            .field("source", &self.source)
-            .field("whole_word", &self.whole_word)
+            .field("source", &self.source())
+            .field("origin", &self.checked.spec.origin)
             .finish()
     }
 }
 
 impl PartialEq for CompiledQuery {
     fn eq(&self, other: &Self) -> bool {
-        self.source == other.source && self.whole_word == other.whole_word
+        self.checked.spec == other.checked.spec
     }
 }
 impl Eq for CompiledQuery {}
+
+impl Hash for CompiledQuery {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.checked.spec.hash(state);
+    }
+}
 
 /// First match starting at/after `from` (clamped up to a char
 /// boundary). Errors only when a work owner cancels the search.
@@ -199,9 +284,9 @@ pub fn search_backward(
     super::resolve::search::backward(buf, from, query)
 }
 
-/// Non-overlapping matches from the start of the buffer; an empty
-/// match advances one char (the historical `match_indices` contract,
-/// and vim's `cpo+=c` walk). The highlight range source.
+/// Non-overlapping matches from the start of the buffer. Vim uses its
+/// `cpo+=c` walk; project search uses Rust regex iteration per physical
+/// line, including empty matches at line end. The highlight range source.
 pub fn search_all(buf: &Buffer, query: &CompiledQuery) -> Result<Vec<SearchMatch>, QueryError> {
     super::resolve::search::all(buf, query)
 }

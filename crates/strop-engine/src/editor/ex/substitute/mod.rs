@@ -1,8 +1,9 @@
 //! `:substitute`: one parsed specification and one pure plan for preview,
 //! apply and confirm.
 //!
-//! Patterns use the buffer-search Vim-magic grammar and `/`'s case policy
-//! (`\c` / `\C` and the `i` / `I` flags override it).
+//! Typed patterns use the buffer-search Vim-magic grammar and `/`'s case policy
+//! (`\c` / `\C` and the `i` / `I` flags override it). Reusing a project
+//! search keeps its compiled matcher and case mode.
 //! The replacement is Vim's (`replace.rs`): `&`, `\1`, `~`, `\r`, `\u`….
 
 mod confirm;
@@ -16,6 +17,7 @@ mod tests;
 use strop_core::{Buffer, Range, Replacement};
 use strop_grammar::{CompiledQuery, SearchMatch};
 
+use super::range::ExPattern;
 use crate::editor::ex::*;
 use crate::editor::resolution::ResolutionPurpose;
 use crate::editor::Editor;
@@ -78,7 +80,7 @@ pub(crate) struct SubstituteSpec {
 /// What `:&`, `&`, `g&` and `~` repeat.
 #[derive(Debug, Clone)]
 pub(crate) struct LastSubstitute {
-    pub pattern: String,
+    pattern: ExPattern,
     pub replacement: String,
     pub flags: Flags,
 }
@@ -178,7 +180,9 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
     // not the text above it
     strop_grammar::search_visit_captures(buf, &spec.query, start, |hit: SearchMatch, groups| {
         let hit_start = hit.start.get();
-        if hit_start > end {
+        // A project anchor may sit between the CR and LF on the last
+        // addressed line. Include it in the same safety check as earlier lines.
+        if hit_start > end && (!spec.query.is_project() || buf.line_of(hit_start) > last) {
             return std::ops::ControlFlow::Break(());
         }
         // A match belongs to the line it starts on (Vim): one that starts
@@ -215,6 +219,11 @@ pub(crate) fn plan(buf: &Buffer, spec: &SubstituteSpec) -> Result<SubstitutionPl
     .map_err(|error| error.to_string())?;
     for edit in &edits {
         let first = buf.line_of(edit.range.start);
+        // Project matching strips LF alone; the Ex preview treats CRLF as
+        // one line ending and cannot represent an edit between the two.
+        if spec.query.is_project() && edit.range.end.get() > buf.line_end(first) {
+            return Err("project match splits a CRLF line ending; type a Vim pattern".into());
+        }
         let end = if edit.range.is_empty() {
             edit.range.end.get()
         } else {
@@ -340,13 +349,6 @@ pub(crate) fn ex_substitute(editor: &mut Editor, call: &super::ExCall<'_>) -> su
         return Err("the c flag cannot ask inside :g or :normal".into());
     }
     remember_substitute(editor, &spec);
-    // Vim: the substitute pattern is the search pattern from here on.
-    if let Ok(query) = CompiledQuery::compile(&spec.pattern, false) {
-        editor.repeat.last_search = Some(crate::editor::LastSearch {
-            query,
-            backward: false,
-        });
-    }
     let cursors = editor.all_cursors();
     // A compound command (`:g`, `:normal`) and a confirmation need the
     // answer now; a lone `:s` on a large buffer resolves off the input

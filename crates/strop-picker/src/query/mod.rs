@@ -20,7 +20,9 @@ pub use facts::{ItemFacts, RowFacts, SymbolRow};
 pub use highlight::{HighlightSpan, Role};
 pub use modes::SearchModes;
 pub use parser::{CaseMode, ContentExpr, QueryDiagnostic, QueryState, SearchQuery};
-pub use plan::{Admission, ContentPlan, Evidence, FileSelectionPlan, ReplacementTarget};
+pub use plan::{
+    Admission, ContentPlan, ContinuingTerm, Evidence, FileSelectionPlan, ReplacementTarget,
+};
 pub use schema::{Bare, Field, Schema};
 
 /// Parse for the widest surface (Search, no toggles): the grammar's own

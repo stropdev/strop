@@ -145,7 +145,16 @@ impl Editor {
         );
     }
 
-    /// `]q` / `[q`, `:cnext` / `:cprev`. In the collection: the hit after
+    /// Only the bracket keys share a walk with uncollected Search results.
+    pub(crate) fn step_hit(&mut self, forward: bool) {
+        if self.collections.contains_key(&self.current()) {
+            self.quickfix_step(forward);
+        } else {
+            super::super::picker::walk::Walk::step(self, forward);
+        }
+    }
+
+    /// `:cnext` / `:cprev`. In the collection: the hit after
     /// or before the cursor. Anywhere else: the hit after or before the
     /// current one, in its file.
     pub(crate) fn quickfix_step(&mut self, forward: bool) {
@@ -236,6 +245,7 @@ impl Editor {
             .rposition(|hit| hit.view <= line_end)
             .unwrap_or(0);
         self.changes.quickfix = Some(list);
+        self.changes.walk = None;
         self.set_current_hit(list, current);
         self.push_jump();
         self.jump_land(source, at);

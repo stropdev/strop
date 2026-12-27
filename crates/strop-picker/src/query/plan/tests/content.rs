@@ -479,6 +479,94 @@ fn replacement_targets_are_single_positive_atoms_only() {
 }
 
 #[test]
+fn continuing_term_is_the_single_replacement_target_not_the_provider_pattern() {
+    for (input, source, pattern, case_insensitive) in [
+        ("path:src kind:function a.b", "a.b", r"a\.b", true),
+        ("NOT Ignore AND NOT (NOT a.b)", "a.b", r"a\.b", true),
+        ("path:src AND Needle NOT vendor", "Needle", "Needle", false),
+        ("case:ignore Needle NOT vendor", "Needle", "Needle", true),
+        ("case:sensitive needle", "needle", "needle", false),
+        (
+            r#"regex:"\brequest_(id|name)\S" NOT Test"#,
+            r"\brequest_(id|name)\S",
+            r"\brequest_(id|name)\S",
+            true,
+        ),
+    ] {
+        let plan = content_plan(input);
+        assert_eq!(
+            plan.continuing_term(),
+            Some(ContinuingTerm {
+                source,
+                pattern,
+                case_insensitive
+            }),
+            "{input}"
+        );
+        let ReplacementTarget::Single(regex) = plan.replacement_target() else {
+            panic!("expected single target for {input}");
+        };
+        assert_eq!(regex.as_str(), pattern, "{input}");
+    }
+    for input in ["path:src AND NOT needle", "a OR b", "needle AND needle"] {
+        assert_eq!(content_plan(input).continuing_term(), None, "{input}");
+    }
+    assert!(matches!(
+        content_plan("needle AND needle").replacement_target(),
+        ReplacementTarget::Ambiguous(2)
+    ));
+}
+
+#[test]
+fn whole_word_continues_with_the_unwrapped_source_and_exact_pattern() {
+    use crate::query::{schema, SearchModes};
+    let modes = SearchModes {
+        whole_word: true,
+        match_case: true,
+        ..Default::default()
+    };
+    for (input, source, pattern, case_insensitive) in [
+        ("a.b", "a.b", r"\b(?:a\.b)\b", false),
+        (
+            "case:ignore NOT skip AND regex:a.b",
+            "a.b",
+            r"\b(?:a.b)\b",
+            true,
+        ),
+    ] {
+        let query = SearchQuery::parse(input, &schema::SEARCH, modes);
+        let plan = ContentPlan::compile(&query).unwrap().unwrap();
+        assert_eq!(
+            plan.continuing_term(),
+            Some(ContinuingTerm {
+                source,
+                pattern,
+                case_insensitive
+            }),
+            "{input}"
+        );
+        assert_eq!(plan.nearest_positive("xa.b a.b", 0), Some(5));
+    }
+}
+
+#[test]
+fn nearest_positive_uses_all_atoms_without_readmitting_the_changed_line() {
+    let plan = content_plan("path:src AND bar AND foo NOT skip");
+    // The later atom wins the tie because its match starts earlier. The
+    // multibyte prefix counts as two bytes, not one character.
+    assert_eq!(plan.nearest_positive("éfoo bar", 4), Some(2));
+    assert_eq!(plan.nearest_positive("éfoo bar", 5), Some(6));
+    assert_eq!(plan.nearest_positive("skip FOO foo", 0), Some(5));
+    assert_eq!(plan.nearest_positive("skip FOO foo", usize::MAX), Some(9));
+    assert_eq!(plan.nearest_positive("skip", 0), None);
+    assert_eq!(content_plan("NOT skip").nearest_positive("skip", 0), None);
+    let overlap = content_plan("foobar OR Bar");
+    assert_eq!(overlap.nearest_positive("fooBar", 3), Some(3));
+    assert_eq!(overlap.nearest_positive("foobar", 3), Some(0));
+    assert_eq!(content_plan("regex:$").nearest_positive("é", 0), Some(2));
+}
+
+#[test]
 fn wsymbols_probe_carries_only_bare_content_text() {
     let probe = |input: &str| crate::query::parse_search(input).wsymbols_probe();
     // A flat literal crosses as itself — today's behavior.

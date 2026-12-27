@@ -8,19 +8,22 @@ mod content;
 mod file;
 
 pub use admission::{Admission, Evidence};
-pub use content::{ContentPlan, ReplacementTarget};
+pub use content::{ContentPlan, ContinuingTerm, ReplacementTarget};
 pub use file::FileSelectionPlan;
 
 use super::parser::{CaseMode, QueryDiagnostic};
 
-fn build_regex(pattern: &str, case: CaseMode) -> Result<regex::Regex, QueryDiagnostic> {
-    let insensitive = match case {
+fn case_insensitive(pattern: &str, case: CaseMode) -> bool {
+    match case {
         CaseMode::Ignore => true,
         CaseMode::Smart => !has_capital(pattern),
         CaseMode::Sensitive => false,
-    };
+    }
+}
+
+fn build_regex(pattern: &str, case: CaseMode) -> Result<regex::Regex, QueryDiagnostic> {
     regex::RegexBuilder::new(pattern)
-        .case_insensitive(insensitive)
+        .case_insensitive(case_insensitive(pattern, case))
         .build()
         .map_err(|error| QueryDiagnostic {
             range: 0..0,

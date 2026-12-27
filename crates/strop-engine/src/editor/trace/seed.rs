@@ -97,7 +97,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 56: a runnable deferred input launches a `grammar.resume` ticket (#499).
 // Version 57: Start records whether to launch the `notify.start` ticket (#499).
 // Version 58: message rows clear inherited styles and fit whole action hints (#501).
-const SEMANTIC_VERSION: u32 = 58;
+// Version 59: project-search landings arm n and the hit walk (#1040).
+const SEMANTIC_VERSION: u32 = 59;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

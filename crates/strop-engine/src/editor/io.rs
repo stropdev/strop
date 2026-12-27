@@ -196,6 +196,11 @@ impl strop_core::shutdown::ShutdownSender<IoEvent> for IoTx {
     }
 }
 
+struct Navigation {
+    request: WorkerId,
+    visit: Option<super::picker::walk::Visit>,
+}
+
 pub(crate) struct IoState {
     pub tx: IoTx,
     /// The trace's name for each document: what `trace_state` has already recorded.
@@ -204,7 +209,7 @@ pub(crate) struct IoState {
     /// (`Editor::set_host_env`).
     pub host_env: crate::effect::HostEnv,
     pub open: HashMap<WorkerId, OpenKey>,
-    navigation: Option<WorkerId>,
+    navigation: Option<Navigation>,
     /// Frozen unconfirmed document stores (0058 WK09): a document with an
     /// entry here verifies on its next `:w` before any rewrite.
     store_attempts: HashMap<DocumentId, StoreAttempt>,

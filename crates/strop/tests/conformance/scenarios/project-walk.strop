@@ -1,0 +1,23 @@
+# The bracket keys cross files without a Ctrl-O collection.
+#! file a.txt "needle here\n"
+#! file b.txt "next needle\n"
+#! open a.txt
+#! expect "hit 2 of 2"
+#! expect "]q next"
+#! expect "next needle"
+resize 100 20
+keys <space>/needle
+settle
+frame
+keys <cr>
+settle
+frame
+keys ]q
+settle
+frame
+keys [q
+settle
+frame
+keys ]q
+settle
+frame

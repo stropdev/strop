@@ -2,7 +2,7 @@
 //! `:&&`, `:~`) into one [`SubstituteSpec`]. Preview and execution both
 //! come through here.
 
-use super::super::range::{compile_pattern, split_pattern, unescape_delimiter, LineRange};
+use super::super::range::{split_pattern, unescape_delimiter, ExPattern, LineRange};
 use super::replace::expand_tilde;
 use super::{Flags, LastSubstitute, SubstituteError, SubstituteSpec};
 use crate::editor::ex::*;
@@ -70,12 +70,8 @@ fn parse_flags(text: &str, previous: Flags) -> Result<(Flags, Option<usize>), Su
 }
 
 /// The pattern an empty `//` stands for: the last search.
-fn last_pattern(editor: &Editor) -> Result<String, SubstituteError> {
-    editor
-        .repeat
-        .last_search
-        .as_ref()
-        .map(|search| search.query.source().to_owned())
+fn last_pattern(editor: &Editor) -> Result<ExPattern, SubstituteError> {
+    ExPattern::last_search(editor)
         .ok_or_else(|| SubstituteError::Invalid("no previous regular expression".into()))
 }
 
@@ -110,7 +106,7 @@ pub(crate) fn parse_substitute(
             let pattern = if raw_pattern.is_empty() {
                 last_pattern(editor)?
             } else {
-                unescape_delimiter(raw_pattern, delimiter)
+                ExPattern::Vim(unescape_delimiter(raw_pattern, delimiter))
             };
             let replacement = expand_tilde(
                 &unescape_delimiter(raw_replacement, delimiter),
@@ -158,7 +154,13 @@ pub(crate) fn parse_substitute(
         first = last;
         last = (first + count - 1).min(editor.buf().last_content_line());
     }
-    let query = compile_pattern(&pattern, flags.case).map_err(SubstituteError::Invalid)?;
+    let query = pattern
+        .compile(flags.case)
+        .map_err(SubstituteError::Invalid)?;
+    let pattern = match pattern {
+        ExPattern::Vim(source) => source,
+        ExPattern::Project(query) => query.source().to_owned(),
+    };
     Ok(SubstituteSpec {
         range: (first, last),
         query,
@@ -188,8 +190,16 @@ pub(crate) fn parse_substitute_line(
 }
 
 pub(crate) fn remember_substitute(editor: &mut Editor, spec: &SubstituteSpec) {
+    // Vim remembers the pattern without the substitute's i/I override.
+    let pattern = ExPattern::from_query(&spec.query, &spec.pattern);
+    if let Ok(query) = pattern.compile(None) {
+        editor.repeat.last_search = Some(crate::editor::LastSearch {
+            query,
+            backward: false,
+        });
+    }
     editor.cmdline.ex.last_substitute = Some(LastSubstitute {
-        pattern: spec.pattern.clone(),
+        pattern,
         replacement: spec.replacement.clone(),
         flags: spec.flags,
     });

@@ -35,17 +35,14 @@ impl Editor {
             modes,
         ));
         glue.query = Some(query.clone());
-        glue.replace_target = (kind == Kind::Search)
+        glue.content_plan = (kind == Kind::Search)
             .then(|| {
                 strop_picker::query::ContentPlan::compile(&query)
                     .ok()
                     .flatten()
             })
             .flatten()
-            .and_then(|plan| match plan.replacement_target() {
-                strop_picker::query::ReplacementTarget::Single(regex) => Some(regex),
-                _ => None,
-            });
+            .map(Arc::new);
         glue.query_highlights = query.highlights.clone();
         let root = glue
             .search

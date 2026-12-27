@@ -8,7 +8,8 @@ impl Editor {
         if self
             .io
             .navigation
-            .and_then(|request| self.io.open.get(&request))
+            .as_ref()
+            .and_then(|nav| self.io.open.get(&nav.request))
             .is_some_and(|key| {
                 matches!(&key.intent, OpenIntent::LspLocation { context, .. }
                 if context.stamp.document == document)
@@ -65,7 +66,7 @@ impl Editor {
     }
     /// Revoke before signalling; queued success can no longer own navigation.
     pub(crate) fn cancel_open(&mut self, reason: CancelReason) -> bool {
-        let Some(request) = self.io.navigation.take() else {
+        let Some(super::Navigation { request, .. }) = self.io.navigation.take() else {
             return false;
         };
         self.io.open.remove(&request);

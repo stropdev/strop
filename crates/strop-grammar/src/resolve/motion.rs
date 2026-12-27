@@ -326,10 +326,13 @@ pub(crate) fn moved(
                 let hit = if backward {
                     match search_backward(buf, target, query)? {
                         Some(hit) => Some(hit),
-                        None => search_backward(buf, buf.len_bytes(), query)?,
+                        // Project rows can have a zero-width hit at EOF.
+                        None => search_backward(buf, buf.len_bytes().saturating_add(1), query)?,
                     }
                 } else {
-                    match search_forward(buf, buf.ceil_boundary(target.saturating_add(1)), query)? {
+                    // Let the matcher clamp the start: a project search
+                    // strictly past EOF must wrap instead of finding EOF again.
+                    match search_forward(buf, target.saturating_add(1), query)? {
                         Some(hit) => Some(hit),
                         None => search_forward(buf, 0, query)?,
                     }

@@ -87,6 +87,100 @@ fn query_metacharacters_and_non_global_line_semantics_are_not_literal() {
 }
 
 #[test]
+fn project_captures_and_case_survive_preview_apply_and_substitute_repeats() {
+    let pattern = r"request_(id|name)";
+    let query = strop_grammar::compile_project(pattern, pattern, true).unwrap();
+    let mut editor = Editor::new(Buffer::from_text(
+        "skip\nrequest_x REQUEST_ID request_name\nrequest_id REQUEST_NAME\nrequest_name\n",
+    ));
+    editor.repeat.last_search = Some(crate::editor::LastSearch {
+        query: query.clone(),
+        backward: false,
+    });
+    editor.feed_text(r":2s//[\1]/g");
+    assert_eq!(previewed(&ready(&editor), 1), "request_x [ID] [name]");
+    editor.feed(Key::Enter);
+    assert_eq!(editor.buf().line_text(1), "request_x [ID] [name]");
+    assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+
+    // :~ takes the last search. :&& and :& must keep the substitute's
+    // matcher even if the search register is subsequently overwritten.
+    editor.feed_text(":4~<cr>/skip<cr>:3&&<cr>");
+    assert_eq!(editor.buf().line_text(3), "[name]");
+    assert_eq!(editor.buf().line_text(2), "[id] REQUEST_NAME");
+    editor.feed_text(":3&<cr>");
+    assert_eq!(editor.buf().line_text(2), "[id] [NAME]");
+    assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+}
+
+#[test]
+fn project_case_overrides_are_refused_before_edits_or_history_changes() {
+    let query = strop_grammar::compile_project("a.b", r"a\.b", false).unwrap();
+    let mut editor = Editor::new(Buffer::from_text("seed seed a.b axb\n"));
+    editor.feed_text(":s/seed/old/i<cr>");
+    editor.repeat.last_search = Some(crate::editor::LastSearch {
+        query: query.clone(),
+        backward: false,
+    });
+    let revision = editor.buf().revision();
+    for keys in [":s//X/i", ":s//X/I", ":s//X/&", ":~i"] {
+        editor.feed_text(keys);
+        assert!(
+            matches!(
+                editor.substitute_preview(),
+                Some(SubstitutePreviewState::Invalid(reason)) if reason.contains("omit i/I")
+            ),
+            "{keys}"
+        );
+        editor.feed(Key::Enter);
+        assert!(editor.message_failed(), "{keys}");
+        assert!(editor.message().contains("omit i/I"), "{keys}");
+        assert_eq!(editor.buf().revision(), revision);
+        assert_eq!(editor.repeat.last_search.as_ref().unwrap().query, query);
+    }
+    editor.feed_text(":&<cr>");
+    assert_eq!(editor.buf().line_text(0), "old old a.b axb");
+    editor.feed_text(":s/a.b/X/gI<cr>");
+    assert_eq!(editor.buf().line_text(0), "old old X X");
+}
+
+#[test]
+fn global_and_its_substitutes_reuse_one_literal_up_to_the_crlf_boundary() {
+    let mut editor = Editor::new(Buffer::from_text("axb A.B\r\naxb\r\na.b\r\n"));
+    editor.repeat.last_search = Some(crate::editor::LastSearch {
+        query: strop_grammar::compile_project("a.b", r"a\.b", true).unwrap(),
+        backward: false,
+    });
+    editor.feed_text(":g//s//X/g<cr>");
+    assert_eq!(editor.buf().text(), "axb X\r\naxb\r\nX\r\n");
+}
+
+#[test]
+fn a_project_match_splitting_crlf_refuses_the_whole_plan() {
+    let original = "ok\nsafe\r\n";
+    for pattern in [r"ok|\r", r"ok|\z"] {
+        let mut editor = Editor::new(Buffer::from_text(original));
+        editor.repeat.last_search = Some(crate::editor::LastSearch {
+            query: strop_grammar::compile_project(pattern, pattern, false).unwrap(),
+            backward: false,
+        });
+        editor.feed_text(":%s//X/g");
+        assert!(
+            matches!(
+                editor.substitute_preview(),
+                Some(SubstitutePreviewState::Unavailable(reason)) if reason.contains("CRLF")
+            ),
+            "{pattern}"
+        );
+        editor.feed(Key::Enter);
+        assert!(editor.message_failed());
+        assert!(editor.message().contains("CRLF"), "{pattern}");
+        assert_eq!(editor.buf().text(), original);
+        assert!(!editor.buf().is_dirty());
+    }
+}
+
+#[test]
 fn the_replacement_is_vims_and_the_preview_shows_the_same_text() {
     let mut editor = Editor::new(Buffer::from_text("a/b key=value\n"));
     // an escaped delimiter and an escaped backslash are themselves
