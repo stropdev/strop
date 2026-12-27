@@ -3,13 +3,6 @@
 ~                                                                               
 ~                                                                               
 ~                                                                               
-~      theme                                                           4        
-~       ❯ ▏                                                                     
-~                                                                               
-~       ▌ Copper ●                 ■■■■■■                                       
-~         Copper Light             ■■■■■■                                       
-~         Alder                    ■■■■■■                                       
-~         Carbide                  ■■■■■■                                       
 ~                                                                               
 ~                                                                               
 ~                                                                               
@@ -17,11 +10,18 @@
 ~                                                                               
 ~                                                                               
 ~                                                                               
-~       copper ● applied                                                        
-~       Warm charcoal, ivory and copper;                                        
-~       the default                                                             
 ~                                                                               
 ~                                                                               
 ~                                                                               
 ~                                                                               
-  THEME     enter apply   ↑↓ move   esc keys                                    
+~                                                                               
+~                                                                               
+─ theme  ❯ ▏ ─────────────────────────────────────────────────────────────── 4  
+▌ Copper ●                                                              ■■■■■■  
+  Copper Light                                                          ■■■■■■  
+  Alder                                                                 ■■■■■■  
+  Carbide                                                               ■■■■■■  
+copper ● applied                                                                
+Warm charcoal, ivory and copper; the default                                    
+                                                                                
+  THEME     enter apply   ↑↓ move   ctrl-c close   esc keys                     
