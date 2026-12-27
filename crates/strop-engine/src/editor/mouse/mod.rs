@@ -54,6 +54,9 @@ pub(crate) fn handle(editor: &mut Editor, event: MouseEvent) {
 
 /// One report, its turn come.
 pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
+    if matches!(event.kind, MouseKind::Press(_) | MouseKind::Drag(_)) {
+        editor.cancel_hunk_command();
+    }
     // a prompt, a picker or a menu owns the screen: nothing behind it is
     // clicked
     if editor.picker_open() {

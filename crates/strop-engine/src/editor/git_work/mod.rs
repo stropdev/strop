@@ -89,6 +89,8 @@ pub(crate) struct GitWork {
     commit: Option<porcelain::CommitSession>,
     porcelain: Option<Ticket<PorcelainKey>>,
     branches: Option<Ticket<BranchKey>>,
+    /// A cursor command waiting for the gutter or its preview.
+    pub(super) pending_hunk: Option<super::git::PendingHunk>,
     /// A line history waiting for its buffer's hunk snapshot.
     pub(crate) held: Option<super::git_memory::HeldLines>,
     /// The gutter's worker, owning its kept bases (#315); started by the

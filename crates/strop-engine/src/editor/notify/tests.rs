@@ -625,3 +625,61 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
         .collect();
     assert_eq!(marked, vec![root.join("open7.txt")]);
 }
+
+#[test]
+fn save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it() {
+    use crate::editor::test_support::git::{fake_fixture, settle};
+    let (_dir, mut e) = fake_fixture();
+    let subscription = Subscription {
+        id: 1,
+        generation: 1,
+    };
+    e.notify.subscription = Some(subscription);
+    e.feed_text("Gox<esc>:w<cr>");
+    e.wait_resolution();
+    e.wait_io().unwrap();
+    assert!(!e.buf().is_dirty());
+    let geometry = strop_paint::ViewGeometry {
+        columns: 80,
+        rows: 24,
+    };
+    e.prepare_view(geometry);
+    e.feed_text(" gp");
+    assert!(e.seam_hunk_loading());
+    let admitted = e.admission_probe().hunks;
+    e.notify
+        .queue
+        .push_hints(subscription, vec![modified("f.rs")]);
+    e.drain_notify();
+    assert!(e.notify.reloading_any(), "the disk still gets checked");
+    e.wait_io().unwrap();
+    e.prepare_view(geometry);
+    assert_eq!(
+        e.admission_probe().hunks,
+        admitted,
+        "save echo did not restart the diff"
+    );
+    settle(&mut e, |e| !e.seam_hunk_loading());
+    assert_eq!(
+        e.message(),
+        "no hunk here",
+        "the empty fake diff answered the command"
+    );
+
+    // A rescan, then an index hint while the replacement diff is still
+    // running. No cursor or revision change can rescue a stale frame stamp.
+    e.prepare_view(geometry);
+    e.notify_rescan();
+    e.prepare_view(geometry);
+    assert!(e.seam_hunk_loading());
+    e.feed_text(" gp");
+    e.notify
+        .queue
+        .push_hints(subscription, vec![modified(".git/index")]);
+    e.drain_notify();
+    e.prepare_view(geometry);
+    assert_eq!(e.admission_probe().hunks, admitted + 2);
+    settle(&mut e, |e| !e.seam_hunk_loading());
+    assert_eq!(e.seam_hunk_revision(), Some(e.buf().revision()));
+    assert_ne!(e.message(), "no hunk here", "the old command was revoked");
+}

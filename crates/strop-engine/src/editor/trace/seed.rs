@@ -90,7 +90,8 @@ use crate::editor::{Document, Editor, Pane};
 // Version 49: Git status records conflict markers and guards staging (#1053).
 // Version 50: a watcher read that beats the save receipt is repeated after it (#1085).
 // Version 51: accent roles, search fills and borderless cards change painted cells (#1036).
-const SEMANTIC_VERSION: u32 = 51;
+// Version 52: hunk commands wait for the current diff instead of reporting a miss (#1058).
+const SEMANTIC_VERSION: u32 = 52;
 
 /// One seeded document: its buffer plus whether it came from a file.
 /// Surfaces (diff/log/output) are job-owned content, never startup state.

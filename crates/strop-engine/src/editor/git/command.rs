@@ -1,0 +1,89 @@
+//! A cursor command can wait for the shared gutter job, then (for a preview)
+//! for a private dive. Neither wait takes ownership of the next key.
+use strop_core::id::DocumentId;
+use strop_core::worker::{Load, WorkerId};
+
+use super::{Editor, HunkData};
+
+pub(super) enum HunkCommand {
+    Preview,
+    Stage,
+    Discard,
+    Unstage,
+}
+
+pub(in crate::editor) struct PendingHunk {
+    command: HunkCommand,
+    pub(super) request: WorkerId,
+    pub(super) document: DocumentId,
+    pub(super) focus: u64,
+    pub(super) head: usize,
+}
+
+impl PendingHunk {
+    /// Re-enter the normal command with a ready diff: the remote, dirty
+    /// buffer and surface guards still apply at the time of execution.
+    pub(in crate::editor) fn resume(self, editor: &mut Editor) {
+        match self.command {
+            HunkCommand::Preview => editor.preview_hunk(),
+            HunkCommand::Stage => editor.stage_hunk(),
+            HunkCommand::Discard => editor.discard_hunk(),
+            HunkCommand::Unstage => editor.unstage_hunk(),
+        }
+    }
+}
+
+impl HunkCommand {
+    pub(super) fn hold(self, editor: &mut Editor, request: WorkerId) {
+        editor.git_work.pending_hunk = Some(PendingHunk {
+            command: self,
+            request,
+            document: editor.current(),
+            focus: editor.focus_epoch,
+            head: editor.head(),
+        });
+    }
+
+    pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<(&HunkData, usize)> {
+        if editor.git.is_none() {
+            editor.message = if matches!(editor.git_discovery, Load::Running(_)) {
+                "still looking for the repository — try again"
+            } else {
+                "not a git repository"
+            }
+            .into();
+            return None;
+        }
+        editor.hunk_load.retry_failed();
+        editor.refresh_hunks();
+        match &editor.hunk_load {
+            Load::Running(ticket) => {
+                let request = ticket.request;
+                self.hold(editor, request);
+                return None;
+            }
+            Load::Ready(_) => {}
+            _ => {
+                if editor.message.is_empty() {
+                    editor.message = "no diff for this buffer".into();
+                }
+                return None;
+            }
+        }
+        debug_assert!(
+            editor.hunk_snapshot.is_some(),
+            "a ready diff owns its snapshot"
+        );
+        let data = editor.hunk_snapshot.as_ref()?;
+        let line = editor.buf().line_of(editor.head()) + 1;
+        let (hunks, miss) = match self {
+            Self::Unstage => (&data.staged, "no staged hunk here"),
+            _ => (&data.unstaged, "no hunk here"),
+        };
+        let Some(index) = hunks.at_line(line) else {
+            editor.message = miss.into();
+            return None;
+        };
+        Some((data, index))
+    }
+}

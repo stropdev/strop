@@ -278,15 +278,7 @@ impl Editor {
     /// old owner cancelled, both hunk vectors cleared honestly for the
     /// one frame the recompute takes.
     pub(crate) fn invalidate_git_view(&mut self) {
-        let running = match &self.hunk_load {
-            Load::Running(ticket) => Some(ticket.request),
-            _ => None,
-        };
-        if let Some(request) = running {
-            self.cancel_git_worker(request, CancelReason::Superseded);
-        }
-        self.hunk_load = Load::Idle;
-        self.hunk_snapshot = None;
+        self.cancel_hunk_owner();
         if let Ok(view) = self.scheduler.ids.allocate() {
             self.git_view = view;
         }
@@ -338,17 +330,11 @@ impl Editor {
 
     // ---- hunks ----------------------------------------------------------------
 
-    pub(crate) fn handle_hunk_completion(&mut self, completion: Completion<HunkKey, HunkData>) {
-        if !self.hunk_load.owns(&completion.ticket) {
-            trace::services::rejected("git", "hunk request no longer owns the view");
-            return;
-        }
-        self.hunk_load = Load::Idle;
-        let key = completion.ticket.key;
+    fn hunk_key_current(&self, key: &HunkKey) -> bool {
         // the snapshot applies only to the document that asked, at
         // that revision, in that git view, still showing the same file
         // identity — local path or remote file — nothing else
-        let valid = !self.docs.is_empty()
+        !self.docs.is_empty()
             && self.current() == key.document
             && self.docs.get(key.document).is_some_and(|d| {
                 d.buf().revision() == key.revision
@@ -361,8 +347,18 @@ impl Editor {
                     }
                     && self.git.as_ref().is_some_and(|c| c.repo == key.repo)
             })
-            && self.git_view == key.git_view;
-        if !valid {
+            && self.git_view == key.git_view
+    }
+
+    pub(crate) fn handle_hunk_completion(&mut self, completion: Completion<HunkKey, HunkData>) {
+        if !self.hunk_load.owns(&completion.ticket) {
+            trace::services::rejected("git", "hunk request no longer owns the view");
+            return;
+        }
+        self.hunk_load = Load::Idle;
+        let key = completion.ticket.key;
+        let pending = self.take_hunk_command(completion.ticket.request);
+        if !self.hunk_key_current(&key) {
             trace::services::rejected("git", "hunk document, revision or repository changed");
             self.release_held_lines();
             return;
@@ -371,6 +367,9 @@ impl Editor {
             Outcome::Success(data) => {
                 self.hunk_snapshot = Some(data);
                 self.hunk_load = Load::Ready(key);
+                if let Some(command) = pending {
+                    command.resume(self);
+                }
             }
             Outcome::Failed { failure, .. } => {
                 self.message = format!("git diff failed: {}", failure.message);
@@ -611,14 +610,43 @@ impl Editor {
 
     // ---- dive --------------------------------------------------------------------
 
-    pub(crate) fn handle_dive_completion(&mut self, completion: Completion<DiveKey, DiveData>) {
-        let doc = completion.ticket.key.document;
-        if self.dive_requests.get(&doc) != Some(&completion.ticket) {
+    /// Consume the registered target only for the worker that owns it.
+    fn take_dive_target(&mut self, ticket: &Ticket<DiveKey>) -> Option<DiveKey> {
+        use std::collections::hash_map::Entry;
+        let doc = ticket.key.document;
+        let Entry::Occupied(owner) = self.dive_requests.entry(doc) else {
             trace::services::rejected("git", "dive request superseded");
-            return;
+            return None;
+        };
+        // A replay rebuilds the preview's line maps, whose identity is
+        // allocation-local. Match its unique ticket and keep the live maps.
+        let matches = match (&owner.get().key.target, &ticket.key.target) {
+            (DiveTarget::HunkPreview { .. }, DiveTarget::HunkPreview { .. }) => {
+                owner.get().request == ticket.request
+            }
+            _ => owner.get() == ticket,
+        };
+        if !matches {
+            trace::services::rejected("git", "dive request superseded");
+            return None;
         }
-        let key = completion.ticket.key;
-        self.dive_requests.remove(&doc);
+        let key = owner.remove().key;
+        if matches!(&key.target, DiveTarget::HunkPreview { .. })
+            && (self.take_hunk_command(ticket.request).is_none()
+                || !matches!(&self.hunk_load, Load::Ready(key) if self.hunk_key_current(key)))
+        {
+            self.clear_hunk_loading();
+            trace::services::rejected("git", "hunk preview target changed");
+            return None;
+        }
+        Some(key)
+    }
+
+    pub(crate) fn handle_dive_completion(&mut self, completion: Completion<DiveKey, DiveData>) {
+        let Some(key) = self.take_dive_target(&completion.ticket) else {
+            return;
+        };
+        let doc = key.document;
         let outcome = completion.outcome;
         // read the surface NOW, copy out what the landing needs, then
         // drop the borrow before any editor mutation
