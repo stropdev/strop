@@ -30,6 +30,8 @@ fn window_key(key: Key) -> Option<Key> {
         Key::CtrlO => 'o',
         Key::CtrlN => 'n',
         Key::CtrlL => 'l',
+        Key::CtrlQ => 'q',
+        Key::CtrlS => 's',
         Key::Backspace | Key::Left => 'h',
         Key::Enter | Key::Down => 'j',
         Key::Up => 'k',
@@ -416,7 +418,7 @@ impl Walker {
         } else {
             key
         };
-        if matches!(key, Key::Esc | Key::Backspace) {
+        if matches!(key, Key::Esc | Key::Backspace) || (key == Key::CtrlC && !self.is_ground()) {
             self.clear();
             return Action::Pending;
         }
@@ -705,6 +707,8 @@ fn key_token(key: Key) -> String {
         Key::CtrlV => "ctrl-v".into(),
         Key::CtrlL => "ctrl-l".into(),
         Key::CtrlT => "ctrl-t".into(),
+        Key::CtrlQ => "ctrl-q".into(),
+        Key::CtrlS => "ctrl-s".into(),
         Key::Alt(letter) => format!("alt-{letter}"),
     }
 }

@@ -98,6 +98,30 @@ pub(crate) struct GitWork {
     /// The gutter's worker, owning its kept bases (#315); started by the
     /// first hunk refresh.
     pub(crate) gutter: Option<super::git_memory::gutter::Gutter>,
+    /// Latest working-tree summary for the welcome screen (`2 changed, 1 new`).
+    pub(crate) summary: Option<String>,
+}
+
+/// Compact working-tree summary for the welcome screen (`2 changed, 1 new`).
+pub(crate) fn working_tree_summary(tree: &strop_git::WorkingTree) -> Option<String> {
+    let mut changed = std::collections::HashSet::new();
+    let mut new = 0usize;
+    for entry in &tree.entries {
+        match entry.section {
+            strop_git::Section::Untracked => new = new.saturating_add(1),
+            strop_git::Section::Conflicts
+            | strop_git::Section::Staged
+            | strop_git::Section::Unstaged => {
+                changed.insert(&entry.rel);
+            }
+        }
+    }
+    match (changed.len(), new) {
+        (0, 0) => None,
+        (c, 0) => Some(format!("{c} changed")),
+        (0, n) => Some(format!("{n} new")),
+        (c, n) => Some(format!("{c} changed, {n} new")),
+    }
 }
 
 impl GitWork {
@@ -401,6 +425,7 @@ impl Editor {
         } else {
             0
         };
+        let summary = working_tree_summary(&data.tree);
         let Some(view) = self.status_view_mut(document) else {
             return;
         };
@@ -415,6 +440,7 @@ impl Editor {
         } else {
             anchor.land(view)
         };
+        self.git_work.summary = summary;
         if let Err(error) = self.replace_system(document, &text) {
             trace::services::rejected("git", "status publish failed");
             self.message = format!("git status publish failed: {error}");

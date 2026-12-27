@@ -363,6 +363,8 @@ impl Editor {
             | Key::CtrlP
             | Key::CtrlY
             | Key::CtrlE
+            | Key::CtrlQ
+            | Key::CtrlS
             | Key::Backtab
             // only a picker binds an Alt chord; none reaches a document
             | Key::Alt(_) => {}

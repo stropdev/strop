@@ -51,6 +51,26 @@ impl Editor {
         if self.walker.is_ground() && key == Key::Char('-') && self.directory_key(key) {
             return;
         }
+        // Welcome screen: Enter opens "Last here" when present and does nothing
+        // when absent (#451).
+        if self.walker.is_ground() && key == Key::Enter && self.welcome_shown() {
+            if let Some(last) = self.places.last_here.clone() {
+                let path = if last.path.is_absolute() {
+                    last.path
+                } else {
+                    self.cwd.join(last.path)
+                };
+                let line = strop_core::id::LineIndex::new(last.line.saturating_sub(1));
+                self.request_open(
+                    path,
+                    super::io::OpenIntent::AtLine {
+                        line,
+                        readonly: false,
+                    },
+                );
+            }
+            return;
+        }
         // every other key event walks the one machine (0016)
         self.feed_command(key);
     }
@@ -58,6 +78,12 @@ impl Editor {
     /// Shared Walker dispatch: normal mode, readonly surfaces, and any
     /// surface mid-composition all reduce typed actions here.
     pub(crate) fn feed_command(&mut self, key: Key) {
+        if self.walker.is_ground() {
+            if let Some(notice) = super::feedback::Notice::newcomer_exit(key) {
+                self.say(notice);
+                return;
+            }
+        }
         let action = self.walker.feed(key);
         match action {
             super::input::Action::Pending => {}

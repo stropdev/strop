@@ -91,6 +91,7 @@ pub(super) fn remap(
                 undo_browser: _,
                 selecting: _,
                 change_idx: _,
+                last_here: _,
             },
         panes,
         tabs,

@@ -131,6 +131,10 @@ fn base_key(key: KeyEvent, shift: bool, control: bool) -> Option<Key> {
         KeyCode::Char('j') if control => Key::Enter,
         KeyCode::Char('a') if control => Key::CtrlA,
         KeyCode::Char('\x01') => Key::CtrlA,
+        KeyCode::Char('q') if control => Key::CtrlQ,
+        KeyCode::Char('\x11') => Key::CtrlQ,
+        KeyCode::Char('s') if control => Key::CtrlS,
+        KeyCode::Char('\x13') => Key::CtrlS,
         // Any other Ctrl + letter means nothing here. It must not fall
         // through as the bare letter (Ctrl-K typing `k`, Ctrl-G moving).
         KeyCode::Char(ch) if control && ch.is_ascii_lowercase() => return None,
@@ -195,6 +199,8 @@ mod tests {
             CtrlV,
             CtrlL,
             CtrlT,
+            CtrlQ,
+            CtrlS,
         ];
         for key in keys {
             assert_eq!(editor_key(key.event(), None), [Some(key), None], "{key:?}");

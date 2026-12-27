@@ -1,49 +1,49 @@
-   1                                                                            
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~          strop                                                                
-~          Vim's keys. Nothing to configure.                                    
-~                                                                               
-~           space  everything    space ?  keybindings    :w  save               
-~                                                                               
-~          space f finds a file · space / searches the project                  
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                       strop <version>                                             
+                       Vim's keys. Nothing to configure.                        
+                                                                                
+                                                                                
+                       space f     find a file                                  
+                       space /     search the project                           
+                       space e     browse this folder                           
+                       space g g   git status                                   
+                       space ?     every key                                    
+                                                                                
+                       :w          save                                         
+                       :q          quit                                         
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
   NORMAL   [scratch]                                                       1:1  
 
-  0: 1:#4e5448/#f1ede4+b 4:#ffffff/#9a4a1e+b 1:#9a4a1e/#f1ede4 73:#f1ede4/#f1ede4 1:reset/reset
-  1: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
-  2: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
-  3: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
-  4: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
-  5: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 61:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
-  6: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 61:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
-  7: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 2:reset/#efebe1 5:#1d2320/#efebe1+b 54:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
-  8: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 2:reset/#efebe1 33:#424943/#efebe1 26:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
-  9: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 61:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
- 10: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 2:reset/#efebe1 7:#1d2320/#e2ddd1+b 11:#4e5448/#efebe1 3:reset/#efebe1 9:#1d2320/#e2ddd1+b 12:#4e5448/#efebe1 3:reset/#efebe1 4:#1d2320/#e2ddd1+b 5:#4e5448/#efebe1 5:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
- 11: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 61:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
- 12: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 2:reset/#efebe1 51:#4e5448/#efebe1 8:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
- 13: 1:#a39f96/#f7f4ed 8:reset/#f7f4ed 61:reset/#efebe1 9:reset/#f7f4ed 1:reset/reset
- 14: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 15: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 16: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 17: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 18: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 19: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 20: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 21: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
- 22: 1:#a39f96/#f7f4ed 78:reset/#f7f4ed 1:reset/reset
+  0: 80:reset/#f7f4ed
+  1: 80:reset/#f7f4ed
+  2: 80:reset/#f7f4ed
+  3: 80:reset/#f7f4ed
+  4: 80:reset/#f7f4ed
+  5: 23:reset/#f7f4ed 5:#1d2320/#f7f4ed+b 1:reset/#f7f4ed 6:#4e5448/#f7f4ed 45:reset/#f7f4ed
+  6: 23:reset/#f7f4ed 33:#424943/#f7f4ed 24:reset/#f7f4ed
+  7: 80:reset/#f7f4ed
+  8: 80:reset/#f7f4ed
+  9: 23:reset/#f7f4ed 7:#1d2320/#f7f4ed+b 5:reset/#f7f4ed 11:#424943/#f7f4ed 34:reset/#f7f4ed
+ 10: 23:reset/#f7f4ed 7:#1d2320/#f7f4ed+b 5:reset/#f7f4ed 18:#424943/#f7f4ed 27:reset/#f7f4ed
+ 11: 23:reset/#f7f4ed 7:#1d2320/#f7f4ed+b 5:reset/#f7f4ed 18:#424943/#f7f4ed 27:reset/#f7f4ed
+ 12: 23:reset/#f7f4ed 9:#1d2320/#f7f4ed+b 3:reset/#f7f4ed 10:#424943/#f7f4ed 35:reset/#f7f4ed
+ 13: 23:reset/#f7f4ed 7:#1d2320/#f7f4ed+b 5:reset/#f7f4ed 9:#424943/#f7f4ed 36:reset/#f7f4ed
+ 14: 80:reset/#f7f4ed
+ 15: 23:reset/#f7f4ed 2:#1d2320/#f7f4ed+b 10:reset/#f7f4ed 4:#424943/#f7f4ed 41:reset/#f7f4ed
+ 16: 23:reset/#f7f4ed 2:#1d2320/#f7f4ed+b 10:reset/#f7f4ed 4:#424943/#f7f4ed 41:reset/#f7f4ed
+ 17: 80:reset/#f7f4ed
+ 18: 80:reset/#f7f4ed
+ 19: 80:reset/#f7f4ed
+ 20: 80:reset/#f7f4ed
+ 21: 80:reset/#f7f4ed
+ 22: 80:reset/#f7f4ed
  23: 10:#424943/#efebe1+b 1:reset/#efebe1 9:#1d2320/#efebe1+b 55:reset/#efebe1 5:#9a4a1e/#efebe1+b

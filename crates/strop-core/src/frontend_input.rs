@@ -56,6 +56,10 @@ pub enum Key {
     CtrlL,
     /// Search: toggle the With field (ctrl-r stays vim's register key).
     CtrlT,
+    /// Unbound in Vim; idle Normal mode answers with a `:q` hint (#451).
+    CtrlQ,
+    /// Unbound in Vim; idle Normal mode answers with a `:w` hint (#451).
+    CtrlS,
     /// Alt with a letter, where the focused surface binds that chord: a
     /// picker's search toggles (0093 §3.7). Everywhere else Alt keeps its
     /// terminal meaning — Escape, then the letter.
@@ -275,6 +279,8 @@ impl Key {
             Self::CtrlV => control('v'),
             Self::CtrlL => control('l'),
             Self::CtrlT => control('t'),
+            Self::CtrlQ => control('q'),
+            Self::CtrlS => control('s'),
             Self::Alt(c) => {
                 let mut event = KeyEvent::press(KeyCode::Char(c));
                 event.modifiers.alt = true;

@@ -82,7 +82,7 @@
         "codec:serde_json": "1.0.157",
         "item:crates/strop-bridge/src/lib.rs::Run": "2e7b43a6b0fe9dc7",
         "item:crates/strop-core/src/frontend_input.rs::Input": "49b948dc356a2a77",
-        "item:crates/strop-core/src/frontend_input.rs::Key": "f71f83950bb5b154",
+        "item:crates/strop-core/src/frontend_input.rs::Key": "76224a06da7e3426",
         "item:crates/strop-core/src/frontend_input.rs::KeyCode": "b4da2ba523243324",
         "item:crates/strop-core/src/frontend_input.rs::KeyEvent": "fe8a93eedc948ec4",
         "item:crates/strop-core/src/frontend_input.rs::KeyKind": "b9381fe37edd2763",
@@ -207,6 +207,14 @@
             "crates/strop/tests/tapes.rs",
             "crates/strop-engine/src/editor/notify/tests/start.rs"
           ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "9423c8cbf9d58bb8",
+          "moved": [
+            "item:crates/strop-core/src/frontend_input.rs::Key"
+          ],
+          "reason": "Add Key::CtrlQ and Key::CtrlS for idle Normal-mode newcomer hints (#451) alongside tape semantic version 75"
         }
       ]
     }

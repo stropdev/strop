@@ -75,6 +75,14 @@ impl RecentFiles {
         self.entries.is_empty()
     }
 
+    /// The most recently visited file path, if any.
+    pub(crate) fn latest(&self) -> Option<&str> {
+        self.entries
+            .iter()
+            .max_by_key(|entry| entry.last)
+            .map(|entry| entry.path.as_str())
+    }
+
     /// A stored value is data from disk: reject one this code could not
     /// have written rather than rank by it.
     pub(crate) fn validate(&self) -> Result<(), String> {

@@ -328,7 +328,31 @@ pub struct Cards {
     /// Prepared overlay for the current line, shared across relayouts.
     pub under: Option<std::sync::Arc<UnderCard>>,
     /// First launch on an empty scratch buffer.
-    pub welcome: bool,
+    pub welcome: Option<WelcomeView>,
+}
+
+/// First launch on an empty scratch buffer: borderless, no tildes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WelcomeView {
+    /// Editor version shown beside the brand.
+    pub version: &'static str,
+    /// Optional working-tree summary shown beside `space g g` (e.g. `2 changed, 1 new`).
+    pub git_summary: Option<String>,
+    /// Optional previous place opened by pressing `enter`.
+    pub last_here: Option<WelcomeLastHere>,
+}
+
+/// The "Last here" entry on the welcome screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WelcomeLastHere {
+    /// Directory prefix ending with `/` if present, painted muted.
+    pub dir: String,
+    /// File name, painted in main text ink.
+    pub name: String,
+    /// One-based line number.
+    pub line: usize,
+    /// Additional buffers beyond the active one.
+    pub more_buffers: usize,
 }
 
 /// An optional leading signature and prose, with byte offsets into the
