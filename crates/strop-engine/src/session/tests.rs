@@ -638,3 +638,77 @@ fn hidden_buffer_place_survives_a_session_and_clamps_to_changed_disk_text() {
         assert_eq!(restored.view_top(), top);
     }
 }
+
+#[test]
+fn old_session_without_revision_timestamps_loads_cleanly_with_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let file = root.join("a.rs");
+    std::fs::write(&file, "fn a() {}\n").unwrap();
+    let mut e = Editor::new(crate::editor::test_support::open_buffer(&file).unwrap());
+    e.cwd = root.to_path_buf();
+    e.state_dir = Some(root.join("state"));
+    let mut tick = e.tape().now();
+    tick.unix_seconds = 1_700_000_500;
+    e.tape().set_tick(tick).unwrap();
+    e.feed_text("o// note");
+    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed_text(":w\r");
+    e.wait_io().unwrap();
+    save(&e);
+
+    // Strip `at` from persisted revisions to match a pre-#1067 session file.
+    let path = session_path(e.state_dir.as_deref(), root).unwrap();
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    for rev in json["buffers"][0]["undo"]["revisions"]
+        .as_array_mut()
+        .unwrap()
+    {
+        rev.as_object_mut().unwrap().remove("at");
+    }
+    std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+
+    let mut restored = Editor::new(Buffer::from_text(""));
+    restored.cwd = root.to_path_buf();
+    restored.state_dir = Some(root.join("state"));
+    assert!(restore(&mut restored).unwrap());
+    let rows = restored.buf().history().tree_rows(restored.buf().text());
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].at, None);
+    // Browser shows distance only, with no timestamp separator
+    restored.feed_text(" u");
+    assert!(!restored.buf().line_text(0).contains('·'));
+    restored.feed_text("qu");
+    assert_eq!(restored.buf().text().to_string(), "fn a() {}\n");
+}
+
+#[test]
+fn undo_hash_does_not_depend_on_revision_timestamps() {
+    let capture_at = |unix_seconds: i64| -> (u64, Option<u64>) {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.rs");
+        std::fs::write(&file, "fn a() {}\n").unwrap();
+        let mut e = Editor::new(crate::editor::test_support::open_buffer(&file).unwrap());
+        e.cwd = dir.path().to_path_buf();
+        let mut tick = e.tape().now();
+        tick.unix_seconds = unix_seconds;
+        e.tape().set_tick(tick).unwrap();
+        e.feed_text("o// note");
+        e.feed(strop_core::frontend_input::Key::Esc);
+        let mut session = capture(&e).unwrap();
+        session.finish_capture();
+        let at = session.buffers[0]
+            .undo
+            .as_ref()
+            .unwrap()
+            .tree_rows(e.buf().text())[0]
+            .at;
+        (session.buffers[0].undo_hash, at)
+    };
+    let (hash_a, at_a) = capture_at(1_700_000_100);
+    let (hash_b, at_b) = capture_at(1_700_999_999);
+    assert_eq!(at_a, Some(1_700_000_100));
+    assert_eq!(at_b, Some(1_700_999_999));
+    assert_eq!(hash_a, hash_b, "undo_hash must cover buffer text only");
+}

@@ -19,7 +19,7 @@ fn text(b: &Buffer) -> String {
 fn step_edit(b: &mut Buffer, at: usize, insert: &str) {
     let step = b.open_step();
     b.edit().insert(at, insert).unwrap();
-    b.close_step(step);
+    b.close_step(step, None);
 }
 
 #[test]
@@ -192,15 +192,15 @@ fn an_open_undo_group_stays_open_when_the_caller_holds_it() {
         .unwrap();
     assert!(b.history().open());
     assert_eq!(b.history().depth(), 1);
-    b.settle_group();
+    b.settle_group(None);
     assert!(!b.history().open());
     assert_eq!(b.history().depth(), 2);
     // a held step keeps settling from committing
     let step = b.open_step();
     b.edit().insert(0, "q").unwrap();
-    b.settle_group();
+    b.settle_group(None);
     assert_eq!(b.history().depth(), 2);
-    b.close_step(step);
+    b.close_step(step, None);
     assert_eq!(b.history().depth(), 3);
 }
 

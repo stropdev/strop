@@ -62,6 +62,9 @@ pub(crate) fn apply(editor: &mut Editor, event: MouseEvent) {
     if editor.picker_open() {
         return picker::apply(editor, event);
     }
+    if editor.mouse_undo_browser(event) {
+        return;
+    }
     // (a card that owns input does the same)
     if editor.cmdline.is_open()
         || editor.completion_menu().is_some()

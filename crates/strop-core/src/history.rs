@@ -5,8 +5,10 @@
 //! branch; the tree keeps the old one (0001 pillar 4: Neovim users
 //! expect branches).
 
+mod rows;
 mod validate;
 use crate::selection::SelectionSet;
+pub use rows::{age, Distance, RevisionRow};
 pub use validate::HistoryError;
 /// One buffer mutation as seen by history. Both directions are stored so
 /// redo replays exactly what undo undid — no re-derivation.
@@ -50,6 +52,10 @@ struct Revision {
     undo: Vec<Edit>,
     /// Applied in order on redo.
     redo: Vec<Edit>,
+    /// Wall-clock unix seconds when this revision was committed; `None`
+    /// for the root sentinel or older session files without timestamps.
+    #[serde(default)]
+    at: Option<u64>,
     /// The selections the step began from and those it left, kept when
     /// either had several (many-selections RFC §2): `u` restores the first,
     /// `Ctrl-R` the second. Not persisted: a restored history has no
@@ -90,6 +96,7 @@ impl Default for History {
                 last_child: None,
                 undo: vec![],
                 redo: vec![],
+                at: None,
                 selections: None,
             }],
             current: 0,
@@ -97,21 +104,6 @@ impl Default for History {
             steps: 0,
         }
     }
-}
-
-/// One row of the undo-tree browser (`Space u`).
-#[derive(Debug, Clone)]
-pub struct RevisionRow {
-    pub index: usize,
-    pub parent: usize,
-    /// Depth in the tree (root = 0) — the browser indents by it.
-    pub depth: usize,
-    /// Short description of the change, e.g. `+ "foo"` / `- "bar"`.
-    pub summary: String,
-    pub is_current: bool,
-    /// True when the revision's parent isn't depth-1 above it in display
-    /// order — the browser draws a branch marker.
-    pub branches: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -174,7 +166,7 @@ impl History {
     }
 
     pub(crate) fn navigate(&mut self, action: HistoryAction) -> Option<Vec<Edit>> {
-        self.commit_pending();
+        self.commit_pending(None);
         match action {
             HistoryAction::Undo => self.undo_ops(),
             HistoryAction::Redo => self.redo_ops(),
@@ -184,54 +176,6 @@ impl History {
 }
 
 impl History {
-    /// The revision tree, newest-first, for the undo-tree browser.
-    pub fn tree_rows(&self) -> Vec<RevisionRow> {
-        let mut depths = vec![0usize; self.revisions.len()];
-        for i in 1..self.revisions.len() {
-            depths[i] = depths[self.revisions[i].parent] + 1;
-        }
-        let mut out: Vec<RevisionRow> = (1..self.revisions.len())
-            .rev()
-            .map(|i| {
-                let rev = &self.revisions[i];
-                let first = rev.redo.first();
-                let summary = match first {
-                    Some(e) => {
-                        let sign = match e.kind {
-                            EditKind::Insert => "+",
-                            EditKind::Delete => "-",
-                        };
-                        let text: String = e
-                            .text
-                            .chars()
-                            .take(24)
-                            .map(|c| if c == '\n' { '↵' } else { c })
-                            .collect();
-                        let more = if e.text.chars().count() > 24 {
-                            "…"
-                        } else {
-                            ""
-                        };
-                        format!("{sign} \"{text}{more}\"")
-                    }
-                    None => "(empty)".into(),
-                };
-                RevisionRow {
-                    index: i,
-                    parent: rev.parent,
-                    depth: depths[i],
-                    summary,
-                    is_current: i == self.current,
-                    // a sibling (the root sentinel is not one) with the same parent exists →
-                    // this revision forked off a branch
-                    branches: self.revisions[1..i].iter().any(|r| r.parent == rev.parent),
-                }
-            })
-            .collect();
-        out.sort_by_key(|r| std::cmp::Reverse(r.index));
-        out
-    }
-
     /// Edits that move the buffer from `current` to `target`: undo up to
     /// the fork, redo down the target's branch. None when target is
     /// unknown. `current` is updated; the caller applies the ops.
@@ -317,14 +261,15 @@ impl History {
         Step(())
     }
 
-    /// Close `step`. Only the outermost close commits.
-    pub fn close_step(&mut self, step: Step) -> Closed {
+    /// Close `step`. Only the outermost close commits, recording `at`
+    /// (wall-clock unix seconds from the action's tick) on the new node.
+    pub fn close_step(&mut self, step: Step, at: Option<u64>) -> Closed {
         let Step(()) = step;
         self.steps = self.steps.saturating_sub(1);
         if self.steps > 0 {
             return Closed::Joined;
         }
-        match self.commit_pending() {
+        match self.commit_pending(at) {
             Some(index) => Closed::Committed(RevisionId(index)),
             None => Closed::Empty,
         }
@@ -339,13 +284,13 @@ impl History {
     }
 
     /// Commit the open group unless a step holds it open.
-    pub(crate) fn commit_unless_stepping(&mut self) {
+    pub(crate) fn commit_unless_stepping(&mut self, at: Option<u64>) {
         if self.steps == 0 {
-            self.commit_pending();
+            self.commit_pending(at);
         }
     }
 
-    fn commit_pending(&mut self) -> Option<usize> {
+    fn commit_pending(&mut self, at: Option<u64>) -> Option<usize> {
         let (undo, redo) = self.pending.take()?;
         if undo.is_empty() {
             return None;
@@ -355,6 +300,7 @@ impl History {
             last_child: None,
             undo,
             redo,
+            at,
             selections: None,
         };
         self.revisions.push(rev);
@@ -517,7 +463,7 @@ impl History {
     pub fn snapshot(&self, revisions: usize, text_bytes: usize) -> Self {
         let mut chain = Vec::new();
         let mut bytes = 0usize;
-        let mut retain = |undo: &Vec<Edit>, redo: &Vec<Edit>| {
+        let mut retain = |undo: &Vec<Edit>, redo: &Vec<Edit>, at: Option<u64>| {
             let size = undo
                 .iter()
                 .chain(redo)
@@ -529,24 +475,24 @@ impl History {
                 return false;
             }
             bytes = next;
-            chain.push((undo.clone(), redo.clone()));
+            chain.push((undo.clone(), redo.clone(), at));
             true
         };
         if let Some((undo, redo)) = &self.pending {
-            if !undo.is_empty() && !retain(undo, redo) {
+            if !undo.is_empty() && !retain(undo, redo, None) {
                 return Self::default();
             }
         }
         let mut at = self.current;
         while at != 0 {
             let revision = &self.revisions[at];
-            if !retain(&revision.undo, &revision.redo) {
+            if !retain(&revision.undo, &revision.redo, revision.at) {
                 break;
             }
             at = revision.parent;
         }
         let mut snapshot = Self::default();
-        for (undo, redo) in chain.into_iter().rev() {
+        for (undo, redo, at) in chain.into_iter().rev() {
             let parent = snapshot.current;
             let index = snapshot.revisions.len();
             snapshot.revisions[parent].last_child = Some(index);
@@ -555,6 +501,7 @@ impl History {
                 last_child: None,
                 undo,
                 redo,
+                at,
                 selections: None,
             });
             snapshot.current = index;
@@ -583,7 +530,7 @@ mod tests {
             edit(0, "", EditKind::Delete),
             edit(0, "x", EditKind::Insert),
         );
-        let _ = h.close_step(step);
+        let _ = h.close_step(step, None);
         assert!(h.can_undo());
         let ops = h.undo_ops().unwrap();
         assert_eq!(ops, vec![edit(0, "", EditKind::Delete)]);
@@ -603,14 +550,14 @@ mod tests {
             edit(0, "", EditKind::Delete),
             edit(0, "a", EditKind::Insert),
         );
-        let _ = h.close_step(step);
+        let _ = h.close_step(step, None);
         h.undo_ops();
         let step = h.open_step();
         h.record(
             edit(0, "", EditKind::Delete),
             edit(0, "b", EditKind::Insert),
         );
-        let _ = h.close_step(step);
+        let _ = h.close_step(step, None);
         // the branch through "a" is still reachable: redo from root picks
         // the last-visited child
         assert!(h.depth() >= 2);
@@ -622,21 +569,21 @@ mod tests {
             edit(0, text, EditKind::Delete),
             edit(0, text, EditKind::Insert),
         );
-        let _ = h.close_step(step);
+        let _ = h.close_step(step, None);
     }
 
     fn summary_of(text: &str) -> String {
         let mut h = History::default();
         insert_step(&mut h, text);
-        h.tree_rows().remove(0).summary
+        h.tree_rows(&ropey::Rope::from_str(text)).remove(0).summary
     }
 
     #[test]
-    fn the_browser_truncates_a_summary_after_24_characters_and_marks_it() {
-        let exactly = "é".repeat(24);
+    fn the_browser_truncates_a_summary_after_40_cells_and_marks_it() {
+        let exactly = "é".repeat(40);
         assert_eq!(summary_of(&exactly), format!("+ \"{exactly}\""));
-        let over = "é".repeat(25);
-        assert_eq!(summary_of(&over), format!("+ \"{}…\"", "é".repeat(24)));
+        let over = "é".repeat(41);
+        assert_eq!(summary_of(&over), format!("+ \"{}…\"", "é".repeat(39)));
         assert_eq!(summary_of("a\nb"), "+ \"a↵b\"");
         let mut h = History::default();
         let step = h.open_step();
@@ -644,8 +591,11 @@ mod tests {
             edit(0, "gone", EditKind::Insert),
             edit(0, "gone", EditKind::Delete),
         );
-        let _ = h.close_step(step);
-        assert_eq!(h.tree_rows()[0].summary, "- \"gone\"");
+        let _ = h.close_step(step, None);
+        assert_eq!(
+            h.tree_rows(&ropey::Rope::from_str(""))[0].summary,
+            "- \"gone\""
+        );
     }
 
     /// Revisions: 1 "a" (root child), 2 "b" (child of 1), 3 "c" (child of 1, a branch).
@@ -661,7 +611,7 @@ mod tests {
     #[test]
     fn the_tree_rows_describe_depth_branches_and_the_current_revision() {
         let h = forked();
-        let rows = h.tree_rows();
+        let rows = h.tree_rows(&ropey::Rope::from_str("ca"));
         let facts: Vec<_> = rows
             .iter()
             .map(|r| (r.index, r.parent, r.depth, r.is_current, r.branches))
@@ -687,7 +637,7 @@ mod tests {
                 edit(0, "b", EditKind::Insert)
             ]
         );
-        assert!(h.tree_rows()[1].is_current);
+        assert!(h.tree_rows(&ropey::Rope::from_str("ba"))[1].is_current);
         // the walk leaves redo pointing down the branch just visited
         h.undo_ops();
         assert_eq!(h.undone(), Some(2));
@@ -708,10 +658,11 @@ mod tests {
     #[test]
     fn jumping_to_the_current_or_an_unknown_revision_changes_nothing() {
         let mut h = forked();
+        let text = ropey::Rope::from_str("ca");
         assert_eq!(h.ops_to(3).unwrap(), vec![]);
-        assert!(h.tree_rows()[0].is_current);
+        assert!(h.tree_rows(&text)[0].is_current);
         assert!(h.ops_to(4).is_none());
-        assert!(h.tree_rows()[0].is_current);
+        assert!(h.tree_rows(&text)[0].is_current);
     }
 
     #[test]

@@ -568,6 +568,8 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
+file = "src/ledger.rs"
+script = "undo-1.strop"
 # four changes with one side branch, `Space u`, `j`
 
 [remote-1]

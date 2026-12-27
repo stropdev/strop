@@ -687,8 +687,8 @@ impl BufferMeta<'_> {
     ) {
         self.0.relocate_file_binding(canonical, stamp);
     }
-    pub(crate) fn settle_group(&mut self) {
-        self.0.settle_group();
+    pub(crate) fn settle_group(&mut self, at: Option<u64>) {
+        self.0.settle_group(at);
     }
     pub(crate) fn detach_file_binding(&mut self) {
         self.0.detach_file_binding();
@@ -714,8 +714,9 @@ impl BufferMeta<'_> {
     pub(crate) fn close_step(
         &mut self,
         step: strop_core::history::Step,
+        at: Option<u64>,
     ) -> strop_core::history::Closed {
-        self.0.close_step(step)
+        self.0.close_step(step, at)
     }
     pub(crate) fn keep_selections(
         &mut self,

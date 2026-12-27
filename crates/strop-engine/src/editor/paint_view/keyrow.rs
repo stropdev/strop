@@ -81,16 +81,13 @@ fn key_row(editor: &Editor) -> Option<KeyRow> {
                 .is_some_and(|u| u.browser == editor.current()) =>
         {
             let browser = editor.places.undo_browser.as_ref()?;
-            let mut hints = Vec::new();
-            if browser
-                .row_rev
-                .get(editor.buf().line_of(editor.head()))
-                .is_some_and(Option::is_some)
-            {
-                hints.push(hint("enter", "restore", 0));
-            }
             if editor.mode() != Mode::Normal || !editor.walker().idle() {
                 return None;
+            }
+            let mut hints = Vec::new();
+            let line = editor.buf().line_of(editor.head());
+            if browser.rows.get(line).is_some() {
+                hints.push(hint("enter", "restore", 0));
             }
             hints.extend([hint("j k", "move", 1), hint("q", "close", 0)]);
             Some(surface("UNDO", hints))
@@ -743,12 +740,16 @@ mod tests {
     }
 
     #[test]
-    fn undo_header_is_not_a_revision_and_cards_do_not_take_the_row() {
+    fn undo_browser_shows_its_keys_and_cards_do_not_take_the_row() {
         let mut e = Editor::new_in(Buffer::from_text("one\n"), "/project".into());
-        e.feed_text("A!<esc> ugg");
+        e.feed_text("A!<esc>A?<esc> u");
         assert_eq!(
             hints(&e, "UNDO"),
-            [("j k", "move".into()), ("q", "close".into())]
+            [
+                ("enter", "restore".into()),
+                ("j k", "move".into()),
+                ("q", "close".into())
+            ]
         );
         e.feed_text("j");
         assert!(hints(&e, "UNDO").contains(&("enter", "restore".into())));

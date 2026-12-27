@@ -437,9 +437,10 @@ impl Editor {
         for step in held {
             self.close_step(step);
         }
+        let at = u64::try_from(self.tape.now().unix_seconds).ok();
         for source in self.collection_source_documents(document) {
             if let Some(doc) = self.docs.get_mut(source) {
-                doc.meta().settle_group();
+                doc.meta().settle_group(at);
             }
         }
         self.collection_command_boundary(document);

@@ -129,7 +129,7 @@ While detached, the loop keeps running turns, so completions, language servers a
 
 **Control socket (D-049, D-052).** When `stop` or `stop --force` ends the session, the server waits for the reply to be written and flushed before exit, up to 250 ms. A failed write also releases the wait.
 
-**Project snapshots (D-054).** Every saved file retains the last cursor line, byte column and viewport top, not just the current file. Restore clamps each to the reopened text. The existing `BufferState` fields suffice; the project format stays at 1.
+**Project snapshots (D-054).** Every saved file retains the last cursor line, byte column and viewport top, not just the current file. Restore clamps each to the reopened text. Persisted revision history retains each step's optional wall-clock commit second (`at: Option<u64>`, `#[serde(default)]`), so older session files without timestamps load with `at: None`. `undo_hash` hashes the buffer text only and does not cover `at`. The existing `BufferState` fields suffice; the project format stays at 1.
 
 **Drivers.** Headless turns script directives into requests and implements `settle` as "run turns until `Engine::pending()` is false". Replay starts a session whose scheduler has no ports and feeds it the recorded actions. The benchmark drives turns without a tape. None of them has its own event channel or its own shutdown order.
 

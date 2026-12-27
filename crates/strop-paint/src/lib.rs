@@ -23,10 +23,12 @@ pub mod rows;
 pub mod source;
 pub mod surface;
 pub mod tabline;
+pub mod undo;
 
 pub use keyrow::{BottomRow, KeyHint, KeyRow};
 pub use pane::{ConflictRow, FolderHead, PaneBody, PanePaint, PaneTitle};
 pub use picker::{PickerView, PreviewBody, PreviewView, SuggestionsView, TabWidths};
+pub use undo::{UndoDiffKind, UndoDiffLine, UndoDiffPreview, UndoView};
 
 use strop_core::theme::ThemeId;
 
@@ -152,6 +154,8 @@ pub struct View<'a> {
     pub now: i64,
     /// The open picker, borrowed.
     pub picker: Option<PickerView<'a>>,
+    /// The open undo tree browser, when active in the focused pane.
+    pub undo: Option<UndoView>,
     /// The prepared panes, one per window, in layout order.
     pub panes: Vec<PanePaint<'a>>,
 }

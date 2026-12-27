@@ -38,7 +38,7 @@ fn edits_snapshots_and_history_are_recorded_with_their_bytes_and_text() {
         buffer.replace_rope(ropey::Rope::from_str("xyz")).unwrap();
         let step = buffer.open_step();
         buffer.edit().insert(0usize, "Z").unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.undo().unwrap();
     });
     let kinds: Vec<_> = events
@@ -84,7 +84,7 @@ fn without_content_capture_only_sizes_are_recorded() {
         buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
         let step = buffer.open_step();
         buffer.edit().insert(0usize, &big()).unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.undo().unwrap();
     });
     assert_eq!(events.len(), 5);
@@ -108,7 +108,7 @@ fn with_content_capture_a_long_text_is_cut_and_marked() {
         buffer.replace_rope(ropey::Rope::from_str(&big())).unwrap();
         let step = buffer.open_step();
         buffer.edit().insert(0usize, &big()).unwrap();
-        let _ = buffer.close_step(step);
+        let _ = buffer.close_step(step, None);
         buffer.undo().unwrap();
     });
     assert_eq!(events.len(), 5);

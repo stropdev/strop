@@ -97,7 +97,7 @@ fn the_saved_state_follows_the_marks_and_the_revision_counts_edits() {
     assert_eq!(b.revision(), before);
     let step = b.open_step();
     b.edit().insert(0, "x").unwrap();
-    b.close_step(step);
+    b.close_step(step, None);
     assert!(b.is_dirty());
     assert_ne!(b.revision(), before);
     b.mark_clean();

@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Undo tree and revision timestamps** ([#1049](https://github.com/stropdev/strop/issues/1049), [#1067](https://github.com/stropdev/strop/issues/1067)). Each edit stores when it was committed from the action's tick (keeping old sessions compatible). `Space u` renders readable distance (`here`, `1 undo`, `side branch`), relative age, edit summary, line number, a live diff preview of restoring the selected revision, and the `UNDO` bottom row.
 - **Hunk preview card** ([#1057](https://github.com/stropdev/strop/issues/1057)). `Space g p` previews the hunk under the cursor line with `unstaged`/`staged · hunk N of M`, inline diff rows, `Space g s` stage / `Space g X` discard / `Space g u` unstage / `Enter` full view, and `Esc` or cursor movement to close. Discarding shows `hunk discarded` with `u brings it back`.
 - **Remote hosts** ([#1060](https://github.com/stropdev/strop/issues/1060)). Typing a host or `ssh://` address in `Space o` offers `Connect to ssh://…` as the first row without duplicating configured hosts, and rejected SSH config entries are counted in `:explain` instead of replacing the picker title.
 - **Welcome screen and newcomer exits** ([#451](https://github.com/stropdev/strop/issues/451)). The welcome screen is borderless with no filler tildes, lists `:w` and `:q`, and supports returning to the last place with `Enter`. Idle Normal `Ctrl-C`, `Ctrl-Q`, and `Ctrl-S` explain `:q` and `:w` without binding those keys.

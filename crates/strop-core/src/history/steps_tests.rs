@@ -16,7 +16,7 @@ fn begin(history: &mut History) {
 }
 
 fn commit(history: &mut History) {
-    history.commit_unless_stepping();
+    history.commit_unless_stepping(None);
 }
 
 /// One committed step of `texts.len()` edits, the first at `at`.
@@ -141,27 +141,27 @@ fn a_step_commits_only_when_the_outermost_one_closes() {
         edit(1, "b", EditKind::Delete),
         edit(1, "b", EditKind::Insert),
     );
-    assert_eq!(h.close_step(inner), Closed::Joined);
+    assert_eq!(h.close_step(inner, None), Closed::Joined);
     assert!(h.stepping());
     // the outer step is still open: nothing is committed
     assert_eq!((h.depth(), h.open(), h.can_undo()), (1, true, false));
     commit(&mut h);
     assert_eq!(h.depth(), 1);
-    assert!(matches!(h.close_step(outer), Closed::Committed(_)));
+    assert!(matches!(h.close_step(outer, None), Closed::Committed(_)));
     assert!(!h.stepping());
     assert_eq!((h.depth(), h.open(), h.can_undo()), (2, false, true));
     // one node with both edits
     assert_eq!(h.undo_ops().unwrap().len(), 2);
     // closing a step that recorded nothing leaves no node
     let empty = h.open_step();
-    assert_eq!(h.close_step(empty), Closed::Empty);
+    assert_eq!(h.close_step(empty, None), Closed::Empty);
     assert_eq!(h.depth(), 2);
     let step = h.open_step();
     h.record(
         edit(0, "c", EditKind::Delete),
         edit(0, "c", EditKind::Insert),
     );
-    assert!(matches!(h.close_step(step), Closed::Committed(r) if r.index() == 2));
+    assert!(matches!(h.close_step(step, None), Closed::Committed(r) if r.index() == 2));
     assert_eq!(h.depth(), 3);
 }
 
@@ -290,7 +290,7 @@ fn the_change_list_tracks_newer_insertions_and_deletions_in_bytes() {
         edit(4, "b", EditKind::Insert),
         edit(4, "b", EditKind::Delete),
     );
-    assert!(matches!(h.close_step(remove), Closed::Committed(_)));
+    assert!(matches!(h.close_step(remove, None), Closed::Committed(_)));
     assert_eq!(h.change_positions(), [4, 1, 6]);
     h.undo_ops();
     assert_eq!(h.change_positions(), [1, 7]);

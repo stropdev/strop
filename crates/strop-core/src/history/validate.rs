@@ -72,7 +72,10 @@ fn boundary(text: &Rope, byte: usize) -> bool {
     byte <= text.len_bytes() && text.char_to_byte(text.byte_to_char(byte)) == byte
 }
 
-fn apply<'a>(text: &mut Rope, edits: impl Iterator<Item = &'a Edit>) -> Result<(), HistoryError> {
+pub(super) fn apply<'a>(
+    text: &mut Rope,
+    edits: impl Iterator<Item = &'a Edit>,
+) -> Result<(), HistoryError> {
     for edit in edits {
         if !boundary(text, edit.at) {
             return Err(HistoryError::Range);
@@ -128,6 +131,7 @@ mod tests {
             last_child,
             undo: vec![undo],
             redo: vec![redo],
+            at: None,
             selections: None,
         }
     }

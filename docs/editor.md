@@ -610,8 +610,13 @@ many places remain. `Space j` or `:jumps` opens the list, newest first.
 `2 ahead` means `2 Ctrl-I`. Enter opens the selected place. A closed file
 is reopened if it is still available.
 
-`Space u` opens the undo history as a tree: Enter goes to that
-state of the text, `q` closes.
+`Space u` opens the undo history as a readable tree: each row shows its
+distance from the current state (`here`, `1 undo`, `2 undos`, `1 redo`,
+`side branch`), how long ago the change was made when recorded, a short
+summary of what changed (`+ "text"` / `- "text"`), and the line number.
+Below the list (or beside it on wide windows) is a diff of what restoring
+the selected row would change. `j` and `k` move through the history,
+`Enter` restores that state of the text, and `q` closes.
 
 Files on SSH hosts, terminals and buffers with no file are not reopened
 from a saved session. Connect again and open them.
