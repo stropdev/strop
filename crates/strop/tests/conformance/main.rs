@@ -33,6 +33,7 @@ scenarios! {
     hover_diagnostics,
     hover_page,
     hunk_first,
+    hunk_preview_card,
     hunk_rail,
     hunk_scrollbar,
     jump_count,

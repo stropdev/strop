@@ -373,3 +373,119 @@ fn conflict_buffer_and_actions() {
     let actions = frame(&mut editor, &mut settle_analysis(), (100, 30));
     assert_golden("conflict-actions-copper-100x30", &actions);
 }
+
+/// #1057: `Space g p` opens an A5 under-line card matching `hunk-1` (100×30),
+/// keeping its line visible and preserving contrast on every palette.
+#[test]
+fn hunk_card_under_line() {
+    use crate::style::Tokens;
+    use strop_core::theme::ThemeId;
+
+    let (root, _) = work_fixture();
+    let ledger = root.path().join("src/ledger.rs");
+    let base = concat!(
+        "use std::collections::BTreeMap;\n\n",
+        "/// One dated line of the ledger. Amounts are whole cents.\n",
+        "#[derive(Debug, Clone, PartialEq, Eq)]\n",
+        "pub struct Entry {\n",
+        "    pub date: String,\n",
+        "    pub account: String,\n",
+        "    pub cents: i64,\n",
+        "}\n\n",
+        "#[derive(Debug, Default)]\n",
+        "pub struct Ledger {\n",
+        "    entries: Vec<Entry>,\n",
+        "}\n\n",
+        "impl Ledger {\n",
+        "    pub fn push(&mut self, entry: Entry) {\n",
+        "        self.entries.push(entry);\n",
+        "    }\n\n",
+        "    pub fn entries(&self) -> &[Entry] {\n",
+        "        &self.entries\n",
+        "    }\n\n",
+        "    /// The sum of every entry.\n",
+        "    pub fn total_cents(&self) -> i64 {\n",
+        "        self.entries.iter().map(|entry| entry.cents).sum()\n",
+        "    }\n\n",
+        "    /// The sum per account, in account order.\n",
+        "    pub fn by_account(&self) -> BTreeMap<&str, i64> {\n",
+        "        let mut totals = BTreeMap::new();\n",
+        "        for entry in &self.entries {\n",
+        "            *totals.entry(entry.account.as_str()).or_insert(0) += entry.cents;\n",
+        "        }\n",
+        "        totals\n",
+        "    }\n",
+        "}\n",
+    );
+    let edited = base
+        .replace(
+            "        self.entries.push(entry);\n",
+            "        debug_assert!(entry.cents != 0);\n        self.entries.push(entry);\n",
+        )
+        .replace(
+            "    /// The sum of every entry.\n",
+            "    pub fn is_empty(&self) -> bool {\n        self.entries.is_empty()\n    }\n\n    /// The sum of every entry, in cents.\n",
+        )
+        .replace(
+            "        totals\n    }\n}\n",
+            "        totals\n    }\n\n    pub fn len(&self) -> usize {\n        self.entries.len()\n    }\n}\n",
+        );
+    std::fs::write(&ledger, base).unwrap();
+    git(root.path(), &["add", "src/ledger.rs"]);
+    git(root.path(), &["commit", "-qm", "ledger"]);
+    std::fs::write(&ledger, edited).unwrap();
+
+    let mut editor = crate::git_fixtures::editor_in(root.path(), "src/ledger.rs");
+    crate::git_fixtures::pump_hunks(&mut editor);
+    editor.feed_text("14Gzt18G0 gp");
+    assert!(editor.hunk_card().is_some());
+
+    let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    assert!(cells(&grid, 4, 60).contains("debug_assert!(entry.cents != 0);"));
+    assert!(cells(&grid, 5, 99).contains("unstaged · hunk 1 of 3"));
+    assert!(cells(&grid, 5, 99).trim_end().ends_with("+1 ──"));
+    assert!(cells(&grid, 7, 60).contains("+        debug_assert!(entry.cents != 0);"));
+    assert!(cells(&grid, 9, 99).contains("space g s stage   space g X discard   esc close"));
+    assert!(cells(&grid, 29, 20).contains("NORMAL"));
+    assert_golden("hunk-card-copper-100x30", &grid);
+
+    for id in ThemeId::ALL {
+        editor.set_theme(id);
+        let t = Tokens::new(id);
+        let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+        assert_eq!(grid[(6, 7)].bg, t.diff_add_bg);
+        for y in 5..=9 {
+            for x in 6..99 {
+                let cell = &grid[(x, y)];
+                if cell.symbol() != " " && cell.symbol() != "─" {
+                    let ratio = crate::theme_tests::contrast(cell.fg, cell.bg);
+                    assert!(ratio >= 4.5, "{} {x},{y}: {ratio}", id.name());
+                }
+            }
+        }
+    }
+}
+
+/// #1057: a hunk taller than the under-line budget clips cleanly and adds
+/// `enter full view` plus the omitted display row count on the footer.
+#[test]
+fn hunk_card_long_truncates_with_full_view_hint() {
+    let (root, _) = work_fixture();
+    let path = root.path().join("src/lib.rs");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let extra: String = (1..=20).map(|n| format!("added line {n}\n")).collect();
+    std::fs::write(&path, before.replace("line 2\n", &extra)).unwrap();
+    let mut editor = crate::git_fixtures::editor_in(root.path(), "src/lib.rs");
+    crate::git_fixtures::pump_hunks(&mut editor);
+    editor.feed_text("2G gp");
+    assert!(editor.hunk_card().is_some());
+
+    let grid = frame(&mut editor, &mut settle_analysis(), (100, 30));
+    let text = crate::grid_text(&grid, 30);
+    assert!(text.contains("unstaged · hunk 1 of 1"), "{text}");
+    assert!(text.contains("+20 -1 ──"), "{text}");
+    assert!(text.contains("enter full view"), "{text}");
+    assert!(text.contains("more rows"), "{text}");
+    assert!(cells(&grid, 1, 40).contains("added line 1"));
+    assert_golden("hunk-card-long-copper-100x30", &grid);
+}

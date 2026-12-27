@@ -62,6 +62,7 @@ mod golden_tabs_tests;
 mod golden_tests;
 mod help;
 mod hover_card;
+mod hunk_card;
 mod menu;
 #[path = "picker/mod.rs"]
 mod picker;
@@ -174,6 +175,7 @@ pub(crate) fn render(
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
     hover_card::render(view.cards.under.as_deref(), &t, frame, pane_area, caret);
+    hunk_card::render(view.cards.hunk.as_deref(), &t, frame, pane_area, caret);
     completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
     which_key::render_which_key(
         view.which_key.as_ref(),

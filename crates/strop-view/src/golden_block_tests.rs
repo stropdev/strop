@@ -264,14 +264,13 @@ fn binary_diff() {
     });
 }
 
-/// `Space g p` on a changed line: the hunk, named for its file.
+/// `Space g p` then `Enter` on a changed line: the full hunk view, named for its file.
 #[test]
 fn hunk_preview() {
     each("git-hunk", |_, editor| {
         editor.feed_text("30Gcclet thirty = compute(30);<esc>");
         pump_hunks(editor);
-        editor.feed_text(" gp");
-        settle_dives(editor);
+        editor.feed_text(" gp<cr>");
         settle_analysis()
     });
 }

@@ -319,7 +319,7 @@ pub enum EchoKind {
     Io,
 }
 
-/// The recovery, blame, hover and welcome cards.
+/// The recovery, blame, hover, hunk and welcome cards.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Cards {
     /// The offer of an unsaved draft; it owns input until answered.
@@ -327,6 +327,8 @@ pub struct Cards {
     pub blame: Option<BlameView>,
     /// Prepared overlay for the current line, shared across relayouts.
     pub under: Option<std::sync::Arc<UnderCard>>,
+    /// Under-line Git hunk preview overlay (#1057).
+    pub hunk: Option<std::sync::Arc<HunkCard>>,
     /// First launch on an empty scratch buffer.
     pub welcome: Option<WelcomeView>,
 }
@@ -361,6 +363,23 @@ pub struct WelcomeLastHere {
 pub struct UnderCard {
     pub content: DocumentationView,
     pub signature_end: Option<usize>,
+}
+
+/// Under-line preview of one Git hunk (A5, #1057): title facts, diff lines
+/// and display alignment. Placement and clipping happen through
+/// [`geometry::under_line`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HunkCard {
+    pub staged: bool,
+    pub index: usize,
+    pub total: usize,
+    pub added: usize,
+    pub deleted: usize,
+    pub hunk: std::sync::Arc<strop_git::Hunk>,
+    /// Active pane left inset in display cells (gutter + optional blame).
+    pub inset: usize,
+    /// Document tab width for expanding tabs inside diff rows.
+    pub tab: usize,
 }
 
 /// The commit card for the cursor line.

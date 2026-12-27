@@ -44,6 +44,7 @@ impl Editor {
         }
         if index != self.active_pane {
             self.cancel_cmdline();
+            self.close_hunk_card();
             self.remember_place(false);
             self.panes[self.active_pane].focused = self.focus_epoch;
         }

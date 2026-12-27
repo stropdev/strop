@@ -10,14 +10,26 @@ and the pane. [D-070](decisions.md)
 
 ## Rules
 
-- `Space g p`, `Space g s` and `Space g X` use the unstaged signs; `Space g u`
-  uses the staged signs mapped to buffer rows. An explicit command retries a
-  failed load. If the matching diff is running, including one the command just
-  started, hold the command for that ticket without blocking input.
+- `Space g s` and `Space g X` use the unstaged signs; `Space g u` uses the
+  staged signs mapped to buffer rows. `Space g p` uses the unstaged hunk on
+  the cursor row, or the staged hunk when the row has no unstaged change; in
+  Insert mode it is not offered. An explicit command retries a failed load.
+  If the matching diff is running, including one the command just started,
+  hold the command for that ticket without blocking input.
 - Only a successful result for the same document, revision, file, repository
   and Git view can answer. Another key drops the command, not the gutter job.
-  The same focus and cursor must still hold, including when a preview returns.
-  Once admitted, an index write follows the normal mutation queue.
+  The same focus and cursor must still hold when it resumes. Once admitted,
+  an index write follows the normal mutation queue.
+- `Space g p` opens an [under-line card](under-line.md) that pins its hunk,
+  edge (`unstaged` or `staged`), origin document, revision, repository and Git
+  view. `Esc` and `q` close the card; `Enter` opens the full read-only
+  `git hunk` buffer for that pinned hunk; `Space g s`, `Space g X` and
+  `Space g u` act on that pinned hunk even if the gutter refreshed, or refuse
+  cleanly if the buffer revision or Git view changed or the edge does not
+  match. Any other key (moving, editing, switching panes, entering Insert)
+  closes the card and forwards the key.
+- Discarding a hunk in the active buffer (directly or from the card) emits a
+  [notice](notices.md) `hunk discarded` with hint `u` (`brings it back`).
 - A file hint still triggers guarded disk reconciliation. The echo of `:w`
   does not invalidate a live-buffer diff. A reload that changes the revision
   changes the key. A `.git` hint or rescan clears the signs and requires a new
@@ -56,6 +68,7 @@ and the pane. [D-070](decisions.md)
 | HUNK-3 | File hints preserve an unchanged diff; repository hints invalidate it even without cursor movement. | `test`: `editor/notify/tests.rs::save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it` |
 | HUNK-4 | Only a current, two-sided unmerged file supplies blocks to the pane and the ordered walk. | `test`: `strop-server/tests/git_flows/conflicts.rs`, `editor/actions/tests/conflicts.rs` |
 | HUNK-5 | A Keep action edits its original block once or refuses stale or read-only input without an edit. | `test`: `editor/actions/tests/conflicts.rs`, `strop-server/tests/git_flows/conflicts.rs` |
+| HUNK-6 | An open hunk card pins its exact hunk and origin; `Esc` and cursor motion close it; stale or mismatched-edge actions refuse cleanly; discard emits `u brings it back`. | `test`: `strop-server/tests/git_flows/hunks.rs`, `editor/git_memory/tests/ownership.rs`, `conformance/scenarios/hunk-preview-card.strop` |
 
 ## Errors
 

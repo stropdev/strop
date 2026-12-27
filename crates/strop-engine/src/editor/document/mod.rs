@@ -499,6 +499,7 @@ impl Editor {
     fn switch_document(&mut self, id: strop_core::id::DocumentId, restore: bool) {
         let switching = self.current() != id;
         if switching {
+            self.close_hunk_card();
             self.remember_directory_view();
             self.remember_terminal_view();
         }

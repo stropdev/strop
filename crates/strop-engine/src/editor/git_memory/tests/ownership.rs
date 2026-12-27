@@ -729,35 +729,63 @@ fn a_failed_hunk_command_reports_the_error_not_a_miss() {
 }
 
 #[test]
-fn a_replayed_hunk_preview_needs_the_live_request_and_cursor() {
-    use crate::editor::git_memory::{DiveData, PreparedDiff};
-    for change in ["none", "key", "movement", "revision", "view"] {
+fn a_pending_hunk_preview_needs_the_live_request_and_cursor() {
+    for change in ["none", "key", "movement", "revision", "view", "insert"] {
         let (_dir, mut e) = editor_with_context();
         let view = e.git_view;
         let ticket = install_running_hunk(&mut e, view);
         e.feed_text(" gp");
-        inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
-        let dive = GitJob::Dive(Completion {
-            ticket: e.dive_requests[&e.current()].clone(),
-            outcome: Outcome::Success(DiveData::Delta(PreparedDiff::new(
-                "f.rs".into(),
-                vec![all_add_hunk()],
-            ))),
+        let job = GitJob::Hunks(Completion {
+            ticket,
+            outcome: Outcome::Success(first_row_added()),
         });
-        let bytes = serde_json::to_vec(&dive).unwrap();
+        let bytes = serde_json::to_vec(&job).unwrap();
         match change {
             "key" => e.feed_text("<esc>"),
             "movement" => e.set_head(1usize),
             "revision" => e.seam_touch_first_doc("new\n"),
             "view" => e.invalidate_git_view(),
+            "insert" => e.mode = crate::editor::Mode::Insert,
             _ => {}
         }
         e.handle_git_job(serde_json::from_slice(&bytes).unwrap());
-        assert_ne!(e.message(), "loading hunk…", "{change}");
-        assert_eq!(
-            matches!(e.surface(), Some(Surface::Diff { .. })),
-            change == "none",
-            "{change}"
-        );
+        assert_eq!(e.hunk_card().is_some(), change == "none", "{change}");
+        assert!(e.surface().is_none(), "{change}");
     }
+}
+
+#[test]
+fn hunk_card_sits_after_hover_and_forwards_in_insert() {
+    use crate::editor::dispatch::InputOwner;
+    let (_dir, mut e) = editor_with_context();
+    let view = e.git_view;
+    let ticket = install_running_hunk(&mut e, view);
+    inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
+
+    // Insert mode never offers a hunk card even if preview_hunk is invoked.
+    e.feed_text("i");
+    e.preview_hunk();
+    assert!(e.hunk_card().is_none());
+    e.feed(strop_core::frontend_input::Key::Esc);
+
+    // Normal mode opens the card and assigns InputOwner::HunkCard.
+    e.feed_text(" gp");
+    assert_eq!(e.input_owner(), InputOwner::HunkCard);
+
+    // HoverCard takes precedence over HunkCard; modal Picker takes precedence over both.
+    e.fixture_set_hover_card(Some("docs".into())).unwrap();
+    assert_eq!(e.input_owner(), InputOwner::HoverCard);
+    e.hover_card = None;
+    assert_eq!(e.input_owner(), InputOwner::HunkCard);
+    e.open_remote_address();
+    assert_eq!(e.input_owner(), InputOwner::Picker);
+    e.feed(strop_core::frontend_input::Key::Esc);
+    e.feed(strop_core::frontend_input::Key::Esc);
+    assert_eq!(e.input_owner(), InputOwner::HunkCard);
+
+    // Entering Insert while a card is up dismisses the card and forwards the key.
+    e.mode = crate::editor::Mode::Insert;
+    e.feed(strop_core::frontend_input::Key::Esc);
+    assert_eq!(e.mode, crate::editor::Mode::Normal);
+    assert!(e.hunk_card().is_none());
 }

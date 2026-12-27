@@ -132,6 +132,13 @@ impl Editor {
         self.hover_card.as_ref().map(|card| card.page.as_str())
     }
 
+    /// The Git hunk preview card under the cursor line, when one is up (readonly; AR02).
+    pub fn hunk_card(&self) -> Option<std::sync::Arc<strop_paint::HunkCard>> {
+        let card = self.git_work.hunk_card.as_ref()?;
+        (card.origin.buffer == self.current())
+            .then(|| card.paint(self.left_inset(self.current()), self.cur().indent.tab))
+    }
+
     /// The statusline message (readonly; AR02).
     pub fn message(&self) -> &str {
         &self.message
