@@ -34,7 +34,8 @@ def fake_cargo(run_status, listings, writes_outcomes=False):
         if writes_outcomes:
             out = os.path.join(cmd[cmd.index("--output") + 1], "mutants.out")
             os.makedirs(out, exist_ok=True)
-            json.dump(OUTCOMES, open(os.path.join(out, "outcomes.json"), "w"))
+            with open(os.path.join(out, "outcomes.json"), "w") as stream:
+                json.dump(OUTCOMES, stream)
         return subprocess.CompletedProcess(cmd, run_status)
     run.calls = calls
     return run
@@ -82,6 +83,44 @@ def timeout_outcome(function, mutation):
     return {"scenario": {"Mutant": {"package": "c", "file": "src/a.rs", "function": {"function_name": function},
                                     "name": f"src/a.rs:1:1: {mutation}"}},
             "summary": "Timeout", "phase_results": []}
+
+
+class CappedTimeouts(unittest.TestCase):
+    allocation = b"memory allocation of 1024 bytes failed\n"
+    abort = (b"  process didn't exit successfully: `/tmp/c/capped-runner.sh /target/test` "
+             b"(signal: 6, SIGABRT: process abort signal)\n")
+
+    def account(self, log, kind="timeout"):
+        outcome = dict(timeout_outcome("f", "replace += with *= in f"),
+                       summary="CaughtMutant", log_path="case.log")
+        key = mutants.key_of(outcome["scenario"])
+        listed = {key: {"kind": kind, "count": 1, "reason": "no progress"}} if kind else {}
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "case.log"), "wb") as stream:
+                stream.write(log)
+            result = list(mutants.account_capped_timeouts([outcome], listed, tmp))
+        self.assertEqual(outcome["summary"], "CaughtMutant")
+        return result, listed
+
+    def test_cap_exhaustion_keeps_the_timeout_but_still_enforces_its_count(self):
+        result, listed = self.account(self.allocation + self.abort)
+        self.assertEqual(mutants.judge("c", "strict", result, 1, listed, True)[1], [])
+        self.assertEqual(list(mutants.survivors(result).values()), [("timeout", 1)])
+        problems = mutants.judge("c", "strict", result * 2, 1, listed, True)[1]
+        self.assertIn("beyond its listed count", problems[0])
+
+    def test_only_a_confirmed_capped_allocation_abort_can_keep_the_entry(self):
+        for log in (self.abort, self.allocation, b"test failed\n",
+                    self.allocation + self.abort.replace(b"capped-runner.sh ", b"")):
+            with self.subTest(log=log):
+                result, listed = self.account(log)
+                self.assertFalse(mutants.survivors(result))
+                self.assertIn("stale list entry", mutants.judge("c", "strict", result, 1, listed, True)[1][0])
+
+    def test_does_not_promote_other_caught_mutants_to_survivors(self):
+        for kind in (None, "debt", "equivalent"):
+            result, _ = self.account(self.allocation + self.abort, kind)
+            self.assertFalse(mutants.survivors(result))
 
 
 class SettleTimeouts(unittest.TestCase):

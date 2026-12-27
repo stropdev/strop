@@ -217,7 +217,8 @@ def run_crate(name, paths, args, outdir, only=None, timeout=None, label=None,
         return [], seconds
     if status not in (0, 2, 3) or not os.path.exists(outcomes):
         fail(f"{name}: cargo-mutants exited {status}; the run does not count")
-    return json.load(open(outcomes))["outcomes"], seconds
+    with open(outcomes) as stream:
+        return json.load(stream)["outcomes"], seconds
 
 
 def baseline_test_seconds(outcomes):
@@ -261,6 +262,30 @@ def settle_timeouts(name, paths, args, outdir, outcomes, listed):
     by_name = {o["scenario"]["Mutant"]["name"]: o for o in again if o["scenario"] != "Baseline"}
     return [by_name.get(o["scenario"]["Mutant"]["name"], o) if unlisted(o) else o
             for o in outcomes], seconds
+
+
+def account_capped_timeouts(outcomes, listed, log_root):
+    """A listed runaway can hit the test's address-space cap before its deadline
+    (#934, #987). Charge that abort against the same timeout allowance. Never
+    infer this from a crash alone: an assertion that catches it retires the debt.
+    Unlisted crashes are still caught, and a new timeout still fails the run.
+    """
+    allocation = re.compile(rb"(?m)^memory allocation of [0-9]+ bytes failed$")
+    abort = re.compile(rb"(?m)^  process didn't exit successfully: `[^`\n]*/capped-runner\.sh "
+                       rb"[^`\n]+` \(signal: 6, SIGABRT:")
+    for outcome in outcomes:
+        scenario = outcome["scenario"]
+        if outcome["summary"] != "CaughtMutant" or scenario == "Baseline":
+            yield outcome
+            continue
+        entry = listed.get(key_of(scenario))
+        if entry and entry["kind"] == "timeout":
+            with open(os.path.join(log_root, outcome["log_path"]), "rb") as log:
+                data = log.read()
+            if allocation.search(data) and abort.search(data):
+                print(f"mutants: listed timeout hit the memory cap: {scenario['Mutant']['name']}")
+                outcome = dict(outcome, summary="Timeout")
+        yield outcome
 
 
 def survivors(outcomes):
@@ -421,6 +446,8 @@ def main():
         outcomes, seconds = run_crate(name, paths, args, args.out, timeout=args.timeout)
         outcomes, extra = settle_timeouts(name, paths, args, args.out, outcomes, listed)
         seconds += extra
+        log_root = os.path.join(args.out, name, "mutants.out")
+        outcomes = list(account_capped_timeouts(outcomes, listed, log_root))
         runs[name] = survivors(outcomes)
         line, problems = judge(name, policy, outcomes, seconds, listed, full)
         print(line)
