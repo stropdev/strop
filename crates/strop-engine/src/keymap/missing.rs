@@ -219,6 +219,11 @@ pub(crate) struct Difference {
 
 pub(crate) const DIFFERENCES: &[Difference] = &[
     Difference {
+        keys: ":e file",
+        neovim: "with nohidden, refuses to abandon a modified buffer",
+        strop: "keeps the modified buffer open, as Space f does; :e without a path still means reload",
+    },
+    Difference {
         keys: "y",
         neovim: "yanks into the unnamed register only",
         strop: "also copies to the system clipboard (not `d`, `c`, `x` or a named register; a yank over 1 MB stays in strop)",

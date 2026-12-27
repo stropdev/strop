@@ -1,0 +1,23 @@
+# Named :e leaves the original place and undo history intact.
+#! file a.txt "first\nsecond\n"
+#! file b.txt "other\n"
+#! open a.txt
+#! expect "+other"
+resize 100 20
+keys jI!<esc>:e b.txt<cr>
+settle
+frame
+#! expect-frame "other"
+keys I+<esc><c-^>
+settle
+frame
+#! expect-frame "!second"
+#! expect-frame "2:1"
+keys u
+settle
+frame
+#! expect-frame "second"
+#! expect-frame "first"
+keys <c-^>
+settle
+frame

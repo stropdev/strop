@@ -693,7 +693,8 @@ fn close_with_an_unsaved_buffer_is_refused_and_keeps_it() {
     peer.chars("iEDITED ");
     peer.until(|rows| contains(rows, "EDITED note body"));
     peer.send(Client::Close);
-    peer.until(|rows| contains(rows, "unsaved"));
+    peer.until(|rows| contains(rows, "note.txt has unsaved changes."));
+    assert!(contains(&peer.rows, ":wqa"));
     assert!(contains(&peer.rows, "EDITED note body"));
     // still serving: a key reaches the editor, and the session is not over
     peer.key(KeyCode::Escape);

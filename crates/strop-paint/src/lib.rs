@@ -64,13 +64,20 @@ impl From<ViewGeometry> for CellRect {
     }
 }
 
+/// Line edits taking the opened file to the draft, not a net length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DraftComparison {
+    Pending,
+    Unavailable,
+    Lines { added: usize, removed: usize },
+}
+
 /// What the frontend paints on the offer card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryOffer {
     pub path: String,
-    pub revision: u64,
-    pub bytes: u64,
-    pub captured_ms: u64,
+    pub saved: String,
+    pub comparison: DraftComparison,
     /// The file changed on disk after the draft was checkpointed.
     pub source_changed: bool,
 }

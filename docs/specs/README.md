@@ -33,6 +33,7 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [key-cards.md](key-cards.md) | Grouped pending keys, short labels and layout | #1044 |
 | [under-line.md](under-line.md) | Completion and hover card placement, preparation and layout | #1042, #1043 |
 | [inline-diagnostics.md](inline-diagnostics.md) | Cursor-line diagnostic placement and echo fallback | #1043 |
+| [unsaved.md](unsaved.md) | Leaving, switching and comparing recovery drafts | #1045 |
 | [notices.md](notices.md) | Message text, hints and retained feedback | #501 |
 | [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039, #1043 |
 | [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |

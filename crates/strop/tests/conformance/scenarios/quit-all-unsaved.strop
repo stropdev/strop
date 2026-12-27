@@ -1,0 +1,26 @@
+# :qa refuses both the visible and hidden work, then :wqa saves both.
+#! file alpha.txt "alpha source\n"
+#! file beta.txt "beta source\n"
+#! open alpha.txt
+#! expect "!beta source"
+#! exits
+resize 110 20
+keys I+<esc>:e beta.txt<cr>
+settle
+frame
+keys I!<esc>:qa<cr>
+settle
+frame
+#! expect-frame "alpha.txt and beta.txt have unsaved changes."
+#! expect-frame ":wqa save and quit"
+#! expect-frame ":qa! discard"
+#! expect-frame "!beta source"
+keys <c-^>
+settle
+frame
+#! expect-frame "+alpha source"
+keys <c-^>
+settle
+frame
+keys :wqa<cr>
+settle

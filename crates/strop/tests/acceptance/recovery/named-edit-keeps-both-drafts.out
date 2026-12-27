@@ -1,0 +1,29 @@
+─── frame 100×12
+   1  first                                                                                         
+   2  !second                                                                                       
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+ ▲ one.txt has unsaved changes.                                     :wq save and quit   :q! discard 
+  NORMAL   one.txt ●                                                                           2:1  
+─── frame 100×12
+   1  +other                                                                                        
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+~                                                                                                   
+ ▲ one.txt and two.txt have unsaved changes.                      :wqa save and quit   :qa! discard 
+  NORMAL   two.txt ●                                                                           1:1  
+─── text "first\n!second  \n"
+─── text "first\nsecond  \n"
+─── text "+other\n"

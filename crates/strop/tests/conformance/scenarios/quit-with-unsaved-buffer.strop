@@ -1,7 +1,10 @@
 # `:q` refuses while the buffer is modified; `:q!` quits with status 0.
 #! file file "keep\n"
 #! open file
-#! expect "keep"
+#! expect "xkeep"
+#! expect "file has unsaved changes."
+#! expect ":wq save and quit"
+#! expect ":q! discard"
 #! exits
 resize 120 30
 keys ix<Esc>:q<CR>

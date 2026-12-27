@@ -340,7 +340,8 @@ exact_rows = []
 mask = []
 differences = []
 matched = false
-# `x`, `:q` Enter
+file = "src/ledger.rs"
+script = "quit-new.strop"
 
 [open-1]
 mock = "docs/rfcs/2026-12-25-flow-by-flow-round-two/open-1.svg"

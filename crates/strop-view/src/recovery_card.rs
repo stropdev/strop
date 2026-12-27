@@ -9,42 +9,62 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use strop_paint::RecoveryOffer;
+use strop_paint::clip::{clip_end, clip_start, width};
+use strop_paint::{DraftComparison, RecoveryOffer};
 
-use super::card::{card_width, keycap, Card, Hint};
+use super::block::heading;
+use super::card::{card_width, keycap, Card};
 use super::file_name;
 use super::style::Tokens;
-use strop_paint::clip::{clip_start, width};
 
-const CHOICES: [(&str, &str); 4] = [
-    ("r", "recover the draft into this buffer"),
-    ("o", "open the file read-only"),
-    ("d", "delete the draft"),
-    ("e", "edit the file anyway"),
+const CHOICES: [(&str, &str, &str); 4] = [
+    ("r", "recover the draft into this buffer", "recover draft"),
+    ("o", "open the file read-only", "read-only"),
+    ("d", "delete the draft", "delete draft"),
+    ("e esc", "edit anyway", "edit"),
 ];
+const CHANGED: &str = "▲ the file changed on disk since the draft";
 
-const HINTS: &[Hint<'static>] = &[Hint {
-    key: "esc",
-    desc: "edit anyway",
-}];
+fn comparison_line(comparison: DraftComparison, cells: usize, t: &Tokens) -> Line<'static> {
+    let secondary = Style::default().fg(t.secondary);
+    let status = |full: &'static str, short: &'static str| {
+        let label = if width(full) <= cells { full } else { short };
+        Line::from(Span::styled(clip_end(label, cells), secondary))
+    };
+    match comparison {
+        DraftComparison::Pending => status("comparison pending", "pending"),
+        DraftComparison::Unavailable => status("comparison unavailable", "unavailable"),
+        DraftComparison::Lines { added, removed } => {
+            let mut stats = heading::stats(t, added, removed);
+            let count_cells = stats.iter().map(Span::width).sum::<usize>();
+            // Drop context before a count. A partial number would misstate the diff.
+            let Some(label) = ["lines vs file: ", "vs file: ", ""]
+                .into_iter()
+                .find(|label| width(label).saturating_add(count_cells) <= cells)
+            else {
+                return status("counts too wide", "too wide");
+            };
+            stats.insert(0, Span::styled(label, secondary));
+            Line::from(stats)
+        }
+    }
+}
 
 pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Frame) {
     let Some(offer) = offer else {
         return;
     };
     let area = frame.area();
-    let summary = "an earlier session left an unsaved draft";
-    let note = format!("r{} · {} B", offer.revision, offer.bytes);
-    let changed = "the file changed on disk since the draft";
+    let saved = format!("saved {}", offer.saved);
     let choices = CHOICES
         .iter()
-        .map(|(key, desc)| width(key).saturating_add(4).saturating_add(width(desc)))
+        .map(|(key, desc, _)| width(key).saturating_add(4).saturating_add(width(desc)))
         .max()
         .unwrap_or(0);
-    let content = width(summary)
+    let content = width(&saved)
         .max(width(&offer.path))
         .max(if offer.source_changed {
-            width(changed).saturating_add(2)
+            width(CHANGED)
         } else {
             0
         })
@@ -56,7 +76,7 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
         .saturating_add(CHOICES.len());
     let height = u16::try_from(body)
         .unwrap_or(u16::MAX)
-        .saturating_add(2)
+        .saturating_add(3)
         .min(area.height.saturating_sub(2));
     if card_w < 12 || height < 5 {
         return;
@@ -75,34 +95,46 @@ pub(super) fn render(offer: Option<&RecoveryOffer>, t: &Tokens, frame: &mut Fram
         width: card_w,
         height,
     };
-    let inner = Card::new("recovery draft")
-        .note(Some(&note))
-        .hints(HINTS)
-        .render(frame, rect, t);
+    let inner = Card::new("recovery draft").render(frame, rect, t);
     let cells = usize::from(inner.width);
     // the card's subject in the heading idiom (0088 §2 "File names")
     let path = clip_start(&offer.path, cells);
     let mut lines = vec![
         Line::from(file_name::spans(&path, file_name::Role::Heading, t).to_vec()),
         Line::from(Span::styled(
-            strop_paint::clip::clip_end(summary, cells).into_owned(),
+            clip_end(&saved, cells).into_owned(),
             Style::default().fg(t.secondary),
         )),
+        comparison_line(offer.comparison, cells, t),
     ];
     if offer.source_changed {
-        lines.push(Line::from(vec![
-            Span::styled("▲ ", Style::default().fg(t.warning)),
-            Span::styled(
-                strop_paint::clip::clip_end(changed, cells.saturating_sub(2)).into_owned(),
-                Style::default().fg(t.warning),
-            ),
-        ]));
+        let warning = [CHANGED, "▲ file changed on disk"]
+            .into_iter()
+            .find(|label| width(label) <= cells)
+            .unwrap_or("▲ changed on disk");
+        lines.push(Line::from(Span::styled(
+            clip_end(warning, cells),
+            Style::default().fg(t.warning),
+        )));
     }
-    lines.push(Line::from(""));
-    for (key, desc) in CHOICES {
+    if usize::from(inner.height) > body {
+        lines.push(Line::from(""));
+    }
+    for (key, desc, short) in CHOICES {
+        let cap = keycap(key, t);
+        let room = cells.saturating_sub(cap.width());
+        let label = if width(desc) <= room { desc } else { short };
+        let gap = if width(label).saturating_add(2) <= room {
+            "  "
+        } else {
+            ""
+        };
         lines.push(Line::from(vec![
-            keycap(key, t),
-            Span::styled(format!("  {desc}"), Style::default().fg(t.text)),
+            cap,
+            Span::styled(
+                format!("{gap}{}", clip_end(label, room)),
+                Style::default().fg(t.text),
+            ),
         ]));
     }
     frame.render_widget(Paragraph::new(lines), inner);

@@ -7,6 +7,7 @@ mod confirm;
 mod directory;
 mod global;
 mod tabs;
+mod unsaved;
 
 use std::path::Path;
 

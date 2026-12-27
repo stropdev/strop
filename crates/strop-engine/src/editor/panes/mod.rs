@@ -9,7 +9,7 @@
 use strop_core::id::{DisplayColumn, DocumentId};
 use strop_core::selection::SelectionSet;
 
-use super::{document::DocumentSource, Editor};
+use super::{document::DocumentSource, feedback::Notice, Editor};
 
 mod focus;
 mod layout;
@@ -23,6 +23,14 @@ pub(crate) enum Closing {
     Buffer,
     Pane,
     TabPage,
+}
+
+/// Only a quit leaves the user on the refused document. `:bd N` can
+/// return to a different document, where `:q!` would discard the wrong work.
+#[derive(Clone, Copy)]
+pub(super) enum CloseIntent {
+    Quit,
+    Release,
 }
 
 /// One pane: the document it shows plus its own view state.
@@ -278,7 +286,7 @@ impl Editor {
                 super::tabs::close_current(self);
             }
             Closing::Buffer => {
-                self.close_buffer(force);
+                self.close_buffer_with_intent(force, CloseIntent::Quit);
             }
         }
     }
@@ -311,9 +319,8 @@ impl Editor {
             return;
         }
         if !force {
-            let dirty = self.docs.iter().filter(|(_, d)| d.buf().is_dirty()).count();
-            if dirty > 0 {
-                self.message = format!("{dirty} unsaved buffer(s) — :qa! to discard");
+            if let Some(warning) = Notice::unsaved_session(self) {
+                self.say(warning);
                 return;
             }
         }

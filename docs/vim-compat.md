@@ -514,6 +514,7 @@ Neovim binds these; strop uses the key for something else.
 
 Strop behaves differently here on purpose, with the same keys.
 
+- `:e file` — Neovim: with nohidden, refuses to abandon a modified buffer. strop: keeps the modified buffer open, as Space f does; :e without a path still means reload.
 - `y` — Neovim: yanks into the unnamed register only. strop: also copies to the system clipboard (not `d`, `c`, `x` or a named register; a yank over 1 MB stays in strop).
 - `gb gB` — Neovim: unbound. strop: select the next occurrence of the word or selection, or all of them.
 

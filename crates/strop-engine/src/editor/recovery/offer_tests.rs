@@ -79,6 +79,13 @@ fn opening_a_file_with_a_draft_offers_it_and_recover_is_one_undo() {
     let offer = editor.recovery_offer().unwrap();
     assert!(offer.path.ends_with("a.txt"), "{offer:?}");
     assert!(!offer.source_changed, "{offer:?}");
+    assert_eq!(
+        offer.comparison,
+        strop_paint::DraftComparison::Lines {
+            added: 1,
+            removed: 1
+        }
+    );
     // keys other than the four answers never reach the file
     editor.feed_text("x");
     assert_eq!(editor.buf().text().to_string(), "alpha\n");
@@ -166,6 +173,150 @@ fn read_only_keeps_the_draft_and_a_changed_file_is_flagged() {
     assert_eq!(editor.buf().text().to_string(), "changed elsewhere\n");
     editor.wait_io().unwrap();
     assert_eq!(fixture.stored_labels().len(), 1, "the draft is kept");
+}
+
+#[test]
+fn a_revision_change_invalidates_both_the_counts_and_the_recover_choice() {
+    let fixture = fixture();
+    let path = fixture.write("a.txt", "original\n");
+    let mut e = Editor::new_in(Buffer::from_text(""), fixture.cwd.clone());
+    let id = e.open_fixture(&path).unwrap();
+    e.fixture_recovery_draft(&path, "draft\n");
+    e.recovery_offer_for(id);
+    // A change from outside the offer's key stream lands before the result.
+    e.step(id, |editor, _| {
+        editor.apply_here(vec![strop_core::Replacement::new(
+            strop_core::Range::charwise(0, 0),
+            "new ",
+        )]);
+    });
+    e.wait_io().unwrap();
+    assert_eq!(
+        e.recovery_offer().unwrap().comparison,
+        strop_paint::DraftComparison::Unavailable
+    );
+    e.feed_text("r");
+    assert_eq!(e.buf().text(), "new original\n");
+    assert!(e.recovery_offer().is_none());
+    assert_eq!(e.recovery.prior[0].text.as_ref().unwrap(), "draft\n");
+    assert!(e.message().contains("draft is kept"));
+}
+
+#[test]
+fn a_queued_comparison_cannot_answer_a_later_offer() {
+    use strop_paint::DraftComparison;
+    let fixture = fixture();
+    let file = fixture.write("one.txt", "old\n");
+    let mut e = Editor::new_in(Buffer::from_text(""), fixture.cwd.clone());
+    let id = e.open_fixture(&file).unwrap();
+    e.fixture_recovery_draft(&file, "new\nextra\n");
+    e.fixture_recovery_draft(&file, "old\nsecond\n");
+    e.recovery_offer_for(id);
+    let queued = e.scheduler.recv_matching(std::time::Duration::from_secs(10), |delivery| {
+        matches!(delivery, crate::effect::Delivery::Engine(event) if event.is_recovery())
+    }).unwrap();
+    assert_eq!(
+        e.recovery_offer().unwrap().comparison,
+        DraftComparison::Pending
+    );
+    e.feed_text("<esc>");
+    assert!(e.recovery_offer().is_none());
+    e.recovery_offer_for(id);
+    e.handle_delivery(queued);
+    assert_eq!(
+        e.recovery_offer().unwrap().comparison,
+        DraftComparison::Pending
+    );
+    e.wait_io().unwrap();
+    assert_eq!(
+        e.recovery_offer().unwrap().comparison,
+        DraftComparison::Lines {
+            added: 1,
+            removed: 0
+        }
+    );
+    e.feed_text("r");
+    assert_eq!(e.buf().text(), "old\nsecond\n");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "old\n");
+}
+
+#[test]
+fn offer_age_and_comparison_replay_after_the_checkpoint_is_gone() {
+    use crate::editor::events::Completion;
+    use crate::editor::trace::{drive::Action, seed::Seed, tests::replay_nodes};
+    use strop_core::worker::Outcome;
+    use strop_trace::replay::{Tape, Tick};
+    let fixture = fixture();
+    let file = fixture.crashed_draft();
+    let stored = store::load(&store::checkpoint_path(&fixture.state, &fixture.cwd))
+        .unwrap()
+        .unwrap();
+    let mut source = Buffer::from_text("alpha\n");
+    source.path = Some(file);
+    let mut e = Editor::new_in(source, fixture.cwd.clone());
+    e.state_dir = Some(fixture.state.clone());
+    e.tape = std::rc::Rc::new(Tape::fixture(|operation, _| match operation {
+        "analysis.start" => Ok(serde_json::json!({"Ok":null})),
+        _ => Err(std::io::Error::other(format!(
+            "unexpected observation: {operation}"
+        ))),
+    }));
+    e.tape.seed(&Seed::capture(&e).unwrap()).unwrap();
+    let tick = Tick {
+        monotonic_ms: 1,
+        unix_seconds: i64::try_from(stored.header.captured_ms / 1000).unwrap() + 180,
+    };
+    e.recorded_action(
+        Action::Start {
+            open: None,
+            watch: false,
+        },
+        tick,
+    )
+    .unwrap();
+    let deliver = |request, result| {
+        Action::Event(
+            Completion::Recovery(Box::new(super::RecoveryDone {
+                request,
+                outcome: Outcome::Success(result),
+            }))
+            .into(),
+        )
+    };
+    let request = e.recovery.loading.unwrap();
+    e.recorded_action(
+        deliver(
+            request,
+            super::RecoveryReport::Loaded(Some(Box::new(stored))),
+        ),
+        tick,
+    )
+    .unwrap();
+    let request = e.recovery.offer.unwrap().comparison.request().unwrap();
+    let counts = super::difference::count(
+        e.buf().text(),
+        e.recovery.prior[0].text.as_ref().unwrap(),
+        || false,
+    );
+    e.recorded_action(
+        deliver(request, super::RecoveryReport::Compared(counts)),
+        tick,
+    )
+    .unwrap();
+    let offered = e.recovery_offer().unwrap();
+    assert_eq!(offered.saved, "3m ago");
+    assert_eq!(
+        offered.comparison,
+        strop_paint::DraftComparison::Lines {
+            added: 1,
+            removed: 1
+        }
+    );
+    e.tape.finish().unwrap();
+    let nodes = e.tape.fixture_nodes();
+    drop(fixture);
+    let replay = replay_nodes(nodes).unwrap();
+    assert_eq!(replay.recovery_offer(), Some(offered));
 }
 
 /// `:q` before the startup read lands: the read finishes against an

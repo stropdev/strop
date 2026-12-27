@@ -8,9 +8,12 @@
 
 use std::path::Path;
 
-use super::record::{DraftOrigin, DraftRecord, Snapshot};
+use super::record::{DraftOrigin, DraftRecord};
 use super::StoredCohort;
+use strop_core::id::BufferRevision;
 use strop_core::id::DocumentId;
+use strop_core::worker::WorkerId;
+use strop_paint::DraftComparison;
 
 /// One draft inherited from an earlier session.
 pub(crate) struct Inherited {
@@ -68,6 +71,8 @@ impl Inherited {
 pub(crate) struct Offer {
     pub(crate) document: DocumentId,
     pub(crate) draft: usize,
+    pub(super) revision: BufferRevision,
+    pub(super) comparison: Comparison,
     /// The opened file differs from what the draft's session observed.
     pub(crate) source_changed: bool,
 }
@@ -95,10 +100,18 @@ impl Choice {
     }
 }
 
-pub(crate) fn captured_len(record: &DraftRecord) -> u64 {
-    match record.snapshot {
-        Snapshot::Captured { text_len } => text_len,
-        Snapshot::OverBound { bytes } => bytes,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Comparison {
+    Pending(WorkerId),
+    Ready(DraftComparison),
+}
+
+impl Comparison {
+    pub(super) fn request(self) -> Option<WorkerId> {
+        match self {
+            Self::Pending(id) => Some(id),
+            Self::Ready(_) => None,
+        }
     }
 }
 
@@ -115,7 +128,7 @@ pub(crate) fn fixture_inherited(path: &Path, text: &str, document: DocumentId) -
             revision: strop_core::id::BufferRevision::new(7),
             document,
             source: None,
-            snapshot: Snapshot::Captured {
+            snapshot: super::record::Snapshot::Captured {
                 text_len: text.len() as u64,
             },
         },

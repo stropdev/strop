@@ -4,7 +4,9 @@
 
 use strop_core::id::DocumentId;
 
+use super::super::feedback::Notice;
 use super::super::jumps::JumpRecord;
+use super::super::panes::CloseIntent;
 use super::super::Editor;
 
 /// What a teardown hands back to the close that asked for it.
@@ -99,6 +101,14 @@ impl Editor {
     /// Returns false when unsaved changes block the close. Generational
     /// ids mean no reindexing anywhere (0014 wave 2).
     pub(crate) fn close_buffer(&mut self, force: bool) -> bool {
+        self.close_buffer_with_intent(force, CloseIntent::Release)
+    }
+
+    pub(in crate::editor) fn close_buffer_with_intent(
+        &mut self,
+        force: bool,
+        intent: CloseIntent,
+    ) -> bool {
         self.remember_directory_view();
         // `:q` on a running terminal hides it (Neovim: the job keeps
         // running, `Space b` returns to it); `:bd!` is the kill (0090 §4).
@@ -136,7 +146,7 @@ impl Editor {
         // sources hold the real unsaved edits — the view always closes.
         let view_only = self.collections.contains_key(&self.current());
         if self.buf().is_dirty() && !force && !view_only {
-            self.message = "unsaved changes — :q! to force".into();
+            self.say(Notice::unsaved_buffer(self, intent));
             return false;
         }
         self.cancel_cmdline();
