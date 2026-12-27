@@ -2,6 +2,8 @@
 use super::{Editor, Entry};
 use strop_core::Buffer;
 
+mod conflicts;
+
 fn titles(editor: &Editor) -> Vec<String> {
     editor
         .picker

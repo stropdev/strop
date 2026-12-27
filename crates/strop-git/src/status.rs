@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
+use crate::conflict::InProgress;
 use crate::diff::Hunk;
 
 /// Where a changed path sits, in the order the status buffer lists them.
@@ -103,6 +104,7 @@ pub struct WorkingTree {
     /// Branch short name; a detached HEAD gives the abbreviated sha and
     /// an unborn one the branch it will create.
     pub head: Option<String>,
+    pub in_progress: Option<InProgress>,
     pub tracking: Option<Tracking>,
     pub entries: Vec<StatusEntry>,
 }

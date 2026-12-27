@@ -4,7 +4,9 @@
 
 The gutter and commands under the cursor use one diff of HEAD, the index
 and the live buffer. `strop-engine::editor::git` requests it;
-`git_memory::jobs` admits the result by ticket and `HunkKey`. [D-070](decisions.md)
+`git_memory::jobs` admits the result by ticket and `HunkKey`. The same
+snapshot supplies live conflict blocks to navigation, `editor::actions`
+and the pane. [D-070](decisions.md)
 
 ## Rules
 
@@ -21,6 +23,30 @@ and the live buffer. `strop-engine::editor::git` requests it;
   changes the key. A `.git` hint or rescan clears the signs and requires a new
   diff at the next preparation even if the buffer did not change.
 
+## Conflict blocks
+
+- The cached local index records native paths with both Git stages 2 and
+  3, independently of stage 0. Only for those paths does the gutter worker
+  [scan](git-status.md) the live text of the requested revision. No scan in
+  paint, no repository read at a key. A revision change (including undo),
+  new file or Git invalidation retires the old answer immediately.
+- `PaneBody::conflict_row(line)` borrows the prepared block for a zero-based
+  row of the current document. The opener and closer carry the marker's
+  side name. Resolve `HEAD` to its actual branch or detached commit. During
+  rebase, ours is still Git's first side and theirs the replayed change.
+- `]c` and `[c` wait on the same ticket and cursor guards as hunk commands.
+  In an unmerged document, stop at each hunk's first signed row outside a
+  block and each complete block's opening marker, in order, without duplicate
+  stops. Ordinary documents keep the changed-line walk.
+- On any row of a complete block, `Space a` adds Keep ours, Keep theirs,
+  Keep both (ours then theirs) under `conflict N of M`, without displacing
+  other action owners. An incomplete block offers nothing. A pending read
+  may report that conflicts are loading, never offer stale edits.
+- Acceptance rechecks focus, document, cursor, revision, file and exact Git
+  snapshot. Replace just that block, removing the markers and any diff3 base,
+  with the chosen side bytes in one [edit](edit.md); land at its start.
+  No write or stage. `u` restores the whole block.
+
 ## Invariants
 
 | ID | Statement | Held by |
@@ -28,6 +54,8 @@ and the live buffer. `strop-engine::editor::git` requests it;
 | HUNK-1 | The first command on a marked row finds its hunk; only a settled diff can report a miss. | `test`: `strop-server/tests/git_flows/hunks.rs::first_hunk_command_after_save`, `::a_miss_waits_for_the_diff` |
 | HUNK-2 | A superseded command never acts on a later target. | `test`: `git_flows/hunks.rs::input_drops_a_pending_hunk_command`, `git_memory/tests/ownership.rs::a_moved_target_cannot_resume_a_hunk_command` |
 | HUNK-3 | File hints preserve an unchanged diff; repository hints invalidate it even without cursor movement. | `test`: `editor/notify/tests.rs::save_echo_keeps_a_pending_hunk_but_git_changes_refresh_it` |
+| HUNK-4 | Only a current, two-sided unmerged file supplies blocks to the pane and the ordered walk. | `test`: `strop-server/tests/git_flows/conflicts.rs`, `editor/actions/tests/conflicts.rs` |
+| HUNK-5 | A Keep action edits its original block once or refuses stale or read-only input without an edit. | `test`: `editor/actions/tests/conflicts.rs`, `strop-server/tests/git_flows/conflicts.rs` |
 
 ## Errors
 

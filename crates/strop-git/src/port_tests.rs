@@ -190,12 +190,19 @@ fn an_object_id_is_exactly_twenty_bytes() {
 #[test]
 fn an_index_snapshot_finds_the_blob_of_each_exact_path() {
     let id = |n: u8| BlobId::from_bytes(&[n; 20]).unwrap();
-    let snapshot = IndexSnapshot::new([
-        (b"src/b.rs".as_slice(), id(2)),
-        (b"README".as_slice(), id(1)),
-        (b"src/a.rs".as_slice(), id(3)),
-        (b"zed".as_slice(), id(4)),
-    ]);
+    let snapshot = IndexSnapshot::new(
+        [
+            (b"src/b.rs".as_slice(), id(2)),
+            (b"README".as_slice(), id(1)),
+            (b"src/a.rs".as_slice(), id(3)),
+            (b"zed".as_slice(), id(4)),
+        ],
+        [PathBuf::from("conflicted")].into(),
+    );
+    assert!(snapshot.unmerged(Path::new("conflicted")));
+    assert_eq!(snapshot.blob(Path::new("conflicted")), None);
+    assert!(!snapshot.unmerged(Path::new("README")));
+    assert!(!snapshot.unmerged(Path::new("Conflicted")));
     assert_eq!(snapshot.blob(Path::new("README")), Some(id(1)));
     assert_eq!(snapshot.blob(Path::new("src/a.rs")), Some(id(3)));
     assert_eq!(snapshot.blob(Path::new("src/b.rs")), Some(id(2)));
@@ -203,7 +210,10 @@ fn an_index_snapshot_finds_the_blob_of_each_exact_path() {
     assert_eq!(snapshot.blob(Path::new("src")), None);
     assert_eq!(snapshot.blob(Path::new("src/a.rs/x")), None);
     assert_eq!(snapshot.blob(Path::new("readme")), None);
-    assert_eq!(IndexSnapshot::new([]).blob(Path::new("README")), None);
+    assert_eq!(
+        IndexSnapshot::new([], Default::default()).blob(Path::new("README")),
+        None
+    );
 }
 
 #[test]

@@ -125,6 +125,16 @@ impl HunkSet {
     pub(crate) fn at_line(&self, line: usize) -> Option<usize> {
         self.0.signs.get(&line).map(|(index, _)| *index)
     }
+    /// First reachable changed row of each hunk, without diff context.
+    pub(super) fn first_signs(&self) -> impl Iterator<Item = usize> + '_ {
+        let mut previous = None;
+        self.0
+            .signs
+            .iter()
+            .filter(move |&(_, &(index, _))| previous.replace(index) != Some(index))
+            .map(|(&line, _)| line.saturating_sub(1))
+    }
+
     pub(crate) fn next_line(&self, current: usize, forward: bool) -> Option<usize> {
         use std::ops::Bound::{Excluded, Unbounded};
         if forward {

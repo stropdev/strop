@@ -140,6 +140,7 @@ fn selection_is_visible_and_overlays_keep_their_order() {
         let floor = if id.is_light() { 1.45 } else { 1.55 };
         assert_at_least(id, "selection", bg.selection, bg.base, floor);
         assert_ne!(bg.diff_add, bg.diff_del, "{}", id.name());
+        assert_ne!(bg.pair, bg.diff_add, "{} conflict sides", id.name());
         for (role, weak, strong) in [
             ("addition", bg.diff_add, bg.diff_add_strong),
             ("deletion", bg.diff_del, bg.diff_del_strong),
@@ -256,12 +257,14 @@ fn text_clears_the_floor_on_each_painted_plane() {
             bg.cursorline,
             bg.selection,
             bg.pair,
+            bg.diff_add,
             bg.preview,
             bg.raised,
             bg.flash,
         ] {
             for (role, ink) in syntax_inks(&theme.syn).into_iter().chain([
                 ("muted", theme.fg.muted),
+                ("warning", theme.diag.warning),
                 ("accent", theme.accent),
                 ("secondary", theme.fg.secondary),
             ]) {

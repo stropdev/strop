@@ -6,6 +6,7 @@
 //! cached context for one machine can never satisfy a request owned by
 //! another.
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use strop_core::id::{BufferRevision, DocumentId};
 use strop_core::worker::{Completion, WorkerId};
@@ -54,6 +55,8 @@ pub struct HunkData {
     /// map them to.
     pub staged: super::HunkSet,
     pub untracked: bool,
+    /// The allocation is also an action's exact snapshot witness.
+    pub(crate) unmerged: Option<Arc<super::Unmerged>>,
 }
 
 impl HunkData {
@@ -72,6 +75,7 @@ impl HunkData {
             unstaged,
             staged,
             untracked,
+            unmerged: None,
         }
     }
 }
@@ -84,6 +88,7 @@ struct HunkDataWire {
     unstaged: super::HunkSet,
     staged: super::HunkSet,
     untracked: bool,
+    unmerged: Option<Arc<super::Unmerged>>,
 }
 
 impl From<HunkDataWire> for HunkData {
@@ -94,6 +99,7 @@ impl From<HunkDataWire> for HunkData {
             unstaged: wire.unstaged,
             staged,
             untracked: wire.untracked,
+            unmerged: wire.unmerged,
         }
     }
 }

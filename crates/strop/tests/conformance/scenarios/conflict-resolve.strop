@@ -1,0 +1,54 @@
+# Resolving a merge conflict from Space a and restoring with u (#1056).
+#! file c.txt "a\n"
+#! conflict c.txt
+#! open c.txt
+resize 100 30
+settle
+frame
+#! expect-frame "<<<<<<< HEAD"
+#! expect-frame "ours: main"
+#! expect-frame "theirs"
+keys <space>a
+settle
+frame
+#! expect-frame "conflict 1 of 1"
+#! expect-frame "Keep ours"
+#! expect-frame "Keep theirs"
+#! expect-frame "Keep both"
+keys <cr>
+settle
+frame
+#! expect-frame "ours"
+keys u
+settle
+frame
+#! expect-frame "<<<<<<< HEAD"
+keys <space>a
+settle
+frame
+#! expect-frame "conflict 1 of 1"
+keys <down><cr>
+settle
+frame
+#! expect-frame "theirs"
+keys u
+settle
+frame
+#! expect-frame "<<<<<<< HEAD"
+keys <space>a
+settle
+frame
+#! expect-frame "conflict 1 of 1"
+keys <down><down><cr>
+settle
+frame
+#! expect-frame "ours"
+#! expect-frame "theirs"
+keys u
+settle
+frame
+#! expect-frame "<<<<<<< HEAD"
+keys <space>gg
+settle
+frame
+#! expect "Merging side into main · 1 file to resolve"

@@ -176,17 +176,23 @@ impl<'a> Owner<'a> {
                 }
                 painted
             }
-            Owner::File { commit_message } => Painted {
-                gutter: numbered(t, view, row, cells.gutter),
-                text: commit_message
-                    .then(|| commit_message::spans(t, line, &row.text.to_string()))
-                    .flatten()
-                    .unwrap_or_default(),
-                // the cursor line is painted in file buffers (0088 rule 1);
-                // selection, search and flash still override per cell
-                row_bg: row.cursor.then_some(t.cursorline),
-                ..Default::default()
-            },
+            Owner::File { commit_message } => {
+                let mut painted = Painted {
+                    gutter: numbered(t, view, row, cells.gutter),
+                    text: commit_message
+                        .then(|| commit_message::spans(t, line, &row.text.to_string()))
+                        .flatten()
+                        .unwrap_or_default(),
+                    // the cursor line is painted in file buffers (0088 rule 1);
+                    // selection, search and flash still override per cell
+                    row_bg: row.cursor.then_some(t.cursorline),
+                    ..Default::default()
+                };
+                if let Some(conflict) = view.body.conflict_row(line) {
+                    super::conflict::apply(t, conflict, row, &mut painted);
+                }
+                painted
+            }
         }
     }
 

@@ -5,6 +5,7 @@
 //! helpers of `strop_engine::editor::test_support`.
 
 mod bases;
+mod conflicts;
 mod gutter;
 mod head_lines;
 mod hunks;

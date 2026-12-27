@@ -73,11 +73,20 @@ the file or staging a hunk always uses the original name.
   file or directory, or reverts one unstaged hunk in the working file. It
   refuses on a staged or conflicted row — unstage first — so one key never
   throws away two layers of work. A buffer open on a discarded file reloads.
-- **Conflicts** get their own section at the top. Save your resolution, then
-  press `s` on the file row to stage it. If the file still has a complete
-  conflict block, status shows the count and `s` tells you the first line
-  instead of staging. To stage the markers deliberately, press `s` again
-  immediately on that same file row. Any other key cancels the override.
+- **Conflicts** get their own section at the top. During a merge, rebase,
+  cherry-pick or revert, the status head names the in-progress operation and
+  how many conflicted files remain. Opening an unmerged file tints the two
+  sides, labels the opening and closing markers (`ours`, `theirs` and any
+  diff3 `base`), and includes each conflict's opening marker in the `]c` /
+  `[c` walk alongside hunks. On any line of a complete block, `Space a`
+  offers **Keep ours**, **Keep theirs** and **Keep both** (under
+  `conflict N of M`): applying one removes the markers in a single edit
+  that `u` reverses without writing or staging the file. Save your
+  resolution, then press `s` on the file row to stage it. If the file still
+  has a complete conflict block, status shows the count and `s` tells you
+  the first line instead of staging. To stage the markers deliberately,
+  press `s` again immediately on that same file row. Any other key cancels
+  the override.
 - When you stage a section, a Visual selection (`V`, motions, `s`) or all
   files (`S`), status skips marked files and names the first one. Neither
   a batch nor `-` can override the warning. Only files Git lists as unmerged

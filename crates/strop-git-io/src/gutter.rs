@@ -4,6 +4,8 @@
 //! changed. What may be served from a kept copy is the caller's to
 //! decide (the engine asks the proved cache); this module only reads.
 
+use std::collections::HashSet;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
@@ -43,14 +45,24 @@ impl Repo {
         let mut index = self.inner.index().map_err(|e| native("open index", e))?;
         index.read(true).map_err(|e| native("reload index", e))?;
         let mut entries = Vec::with_capacity(index.len());
+        let mut unmerged = HashSet::new();
         for entry in index.iter() {
-            if (entry.flags >> STAGE_SHIFT) & STAGE_MASK != 0 {
-                continue; // a conflict's sides: no staged blob
+            match (entry.flags >> STAGE_SHIFT) & STAGE_MASK {
+                0 => entries.push((entry.path, blob_id(entry.id)?)),
+                2 => {
+                    // A modify/delete has only one side, even when the
+                    // surviving file happens to contain example markers.
+                    let rel = Path::new(std::ffi::OsStr::from_bytes(&entry.path));
+                    if index.get_path(rel, 3).is_some() {
+                        unmerged.insert(rel.to_owned());
+                    }
+                }
+                _ => {}
             }
-            entries.push((entry.path, blob_id(entry.id)?));
         }
         Ok(IndexSnapshot::new(
             entries.iter().map(|(path, id)| (path.as_slice(), *id)),
+            unmerged,
         ))
     }
 

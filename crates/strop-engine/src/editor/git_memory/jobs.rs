@@ -330,7 +330,7 @@ impl Editor {
 
     // ---- hunks ----------------------------------------------------------------
 
-    fn hunk_key_current(&self, key: &HunkKey) -> bool {
+    pub(in crate::editor) fn hunk_key_current(&self, key: &HunkKey) -> bool {
         // the snapshot applies only to the document that asked, at
         // that revision, in that git view, still showing the same file
         // identity — local path or remote file — nothing else
@@ -365,6 +365,8 @@ impl Editor {
         }
         match completion.outcome {
             Outcome::Success(data) => {
+                self.git_work.unmerged_hint =
+                    data.unmerged.as_ref().and_then(|_| self.buf().path.clone());
                 self.hunk_snapshot = Some(data);
                 self.hunk_load = Load::Ready(key);
                 if let Some(command) = pending {

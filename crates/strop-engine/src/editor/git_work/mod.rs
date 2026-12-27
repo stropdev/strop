@@ -91,6 +91,8 @@ pub(crate) struct GitWork {
     branches: Option<Ticket<BranchKey>>,
     /// A cursor command waiting for the gutter or its preview.
     pub(super) pending_hunk: Option<super::git::PendingHunk>,
+    /// Only a hint to report pending conflict lookup, never edit authority.
+    pub(super) unmerged_hint: Option<std::path::PathBuf>,
     /// A line history waiting for its buffer's hunk snapshot.
     pub(crate) held: Option<super::git_memory::HeldLines>,
     /// The gutter's worker, owning its kept bases (#315); started by the
@@ -564,8 +566,11 @@ impl Editor {
                     },
                     None => OpenIntent::Switch { readonly: false },
                 };
+                let path = repo.workdir().join(&entry.rel);
+                self.git_work.unmerged_hint =
+                    (entry.section == strop_git::Section::Conflicts).then(|| path.clone());
                 self.push_jump();
-                self.request_open(repo.workdir().join(&entry.rel), intent);
+                self.request_open(path, intent);
             }
         }
         true

@@ -10,6 +10,11 @@ pub(super) fn picker_view(editor: &Editor) -> Option<PickerView<'_>> {
     let prepared = editor.prepared_view().picker;
     Some(PickerView {
         picker: &glue.picker,
+        title: glue
+            .actions
+            .as_ref()
+            .and_then(|owner| owner.title.as_deref())
+            .unwrap_or_else(|| glue.picker.kind.title().trim()),
         streaming: glue.picker.streaming || glue.rank_pending.is_some(),
         query_highlights: glue.query_highlights.as_slice(),
         query_diagnosed: glue.query_diagnosed(),

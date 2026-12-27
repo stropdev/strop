@@ -69,6 +69,7 @@ fn stale_hunk_results_never_clear_the_newer_owner() {
         unstaged: Default::default(),
         staged: Default::default(),
         untracked: false,
+        unmerged: None,
     };
     inject_hunks(&mut e, stale.clone(), Outcome::Success(data()));
     inject_hunks(
@@ -93,6 +94,7 @@ fn stale_hunk_results_never_clear_the_newer_owner() {
             unstaged: crate::editor::git_memory::HunkSet::new(vec![all_add_hunk()], 3),
             staged: Default::default(),
             untracked: false,
+            unmerged: None,
         }),
     );
     assert_eq!(
@@ -152,6 +154,7 @@ fn hunk_failures_are_terminal_and_retry_gets_a_new_request() {
             unstaged: Default::default(),
             staged: Default::default(),
             untracked: false,
+            unmerged: None,
         }),
     );
     assert!(matches!(&e.hunk_load, Load::Ready(key) if key == &ticket.key));
@@ -202,6 +205,7 @@ fn mutation_success_invalidates_view_and_rejects_preindex_results() {
             unstaged: crate::editor::git_memory::HunkSet::new(vec![all_add_hunk()], 3),
             staged: Default::default(),
             untracked: true,
+            unmerged: None,
         }),
     );
     assert!(e.hunk_snapshot.is_none(), "pre-index hunks refused");
@@ -671,6 +675,20 @@ fn all_add_hunk() -> strop_git::Hunk {
 
 fn first_row_added() -> HunkData {
     HunkData::new("f.rs".into(), vec![all_add_hunk()], vec![], 2, false)
+}
+
+#[test]
+fn a_known_unmerged_file_reports_a_pending_check_and_never_uses_old_blocks() {
+    let (_directory, mut e) = editor_with_context();
+    let view = e.git_view;
+    let ticket = install_running_hunk(&mut e, view);
+    e.git_work.unmerged_hint = e.buf().path.clone();
+    e.feed_text(" a");
+    assert!(e.picker().is_none());
+    assert!(e.message().contains("checking conflicts"));
+    assert!(e.hunk_load.owns(&ticket));
+    inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
+    assert!(e.git_work.unmerged_hint.is_none());
 }
 
 #[test]

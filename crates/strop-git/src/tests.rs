@@ -157,6 +157,7 @@ fn only_a_trailing_slash_makes_an_entry_a_directory() {
 fn a_section_lists_only_its_own_entries() {
     let tree = WorkingTree {
         head: Some("main".into()),
+        in_progress: None,
         tracking: None,
         entries: vec![
             entry(Section::Staged, Change::Added, "a"),

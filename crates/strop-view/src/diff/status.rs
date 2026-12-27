@@ -68,6 +68,8 @@ pub(crate) fn painted<'a>(
     };
     let mut painted = match row {
         StatusRow::Blank => list(Vec::new()),
+        // No replacement spans: draw the operation line from the buffer.
+        StatusRow::Head if view.tree.in_progress.is_some() => list(Vec::new()),
         StatusRow::Head => list(vec![
             Span::styled("Head: ", quiet),
             Span::styled(

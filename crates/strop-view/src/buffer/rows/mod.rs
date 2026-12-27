@@ -11,6 +11,7 @@ use super::*;
 
 mod collection;
 mod commit_message;
+mod conflict;
 mod guides;
 mod overlays;
 mod owner;
@@ -182,8 +183,11 @@ pub(super) fn render_pane(
                 continue;
             }
             // the band under a directory row or the cursor line covers
-            // the margins and the gutter too
-            let band = painted.row_bg.filter(|_| owner.band_covers_gutter(cursor));
+            // the margins and the gutter too; conflict grounds stay in
+            // the text column so the gutter edge stays clean.
+            let band = painted.row_bg.filter(|_| {
+                owner.band_covers_gutter(cursor) && view.body.conflict_row(line_idx).is_none()
+            });
             out.band(band);
             margins.paint(&mut out, scratch, t, line_idx);
             out.band(band.or(painted.gutter_bg));

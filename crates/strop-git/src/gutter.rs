@@ -4,6 +4,7 @@
 //! copy is the caller's to decide (the engine asks the proved cache); the I/O crate
 //! only reads.
 
+use std::collections::HashSet;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -49,23 +50,28 @@ pub struct IndexStamp {
     pub ctime: (i64, i64),
 }
 
-/// One whole read of the index: each stage-0 path and its blob, owned
-/// (libgit2's index handle may not cross threads), sorted by path bytes.
+/// One whole read of the index: each stage-0 path and its blob, plus
+/// paths with both conflict sides. No libgit2 handle crosses threads.
 pub struct IndexSnapshot {
     /// Every path, back to back.
     paths: Vec<u8>,
     /// `(start, end)` of the path in `paths`, and its blob.
     entries: Vec<(usize, usize, BlobId)>,
+    unmerged: HashSet<PathBuf>,
 }
 
 impl IndexSnapshot {
     /// A snapshot of `entries` (stage-0 paths as native bytes, with their blobs), in
     /// any order: libgit2 sorts case-folded under `core.ignorecase`, and the lookup is
     /// by exact bytes.
-    pub fn new<'a>(entries: impl IntoIterator<Item = (&'a [u8], BlobId)>) -> Self {
+    pub fn new<'a>(
+        entries: impl IntoIterator<Item = (&'a [u8], BlobId)>,
+        unmerged: HashSet<PathBuf>,
+    ) -> Self {
         let mut snapshot = Self {
             paths: Vec::new(),
             entries: Vec::new(),
+            unmerged,
         };
         for (path, id) in entries {
             let start = snapshot.paths.len();
@@ -83,6 +89,11 @@ impl IndexSnapshot {
 
     fn path(&self, entry: &(usize, usize, BlobId)) -> &[u8] {
         self.paths.get(entry.0..entry.1).unwrap_or_default()
+    }
+
+    /// Both stage 2 and stage 3 exist: a live file can have Git markers.
+    pub fn unmerged(&self, rel: &Path) -> bool {
+        self.unmerged.contains(rel)
     }
 
     /// The blob staged for `rel` (stage 0: a conflicted path has none).

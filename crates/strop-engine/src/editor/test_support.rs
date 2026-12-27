@@ -739,7 +739,7 @@ pub mod git {
             Ok(None)
         }
         fn read_index(&self) -> Result<strop_git::IndexSnapshot, strop_git::GitError> {
-            Ok(strop_git::IndexSnapshot::new([]))
+            Ok(strop_git::IndexSnapshot::new([], Default::default()))
         }
         fn head_blob(
             &self,

@@ -12,8 +12,13 @@ pub(super) enum HunkCommand {
     Unstage,
 }
 
+pub(super) enum AfterDiff {
+    UnderCursor(HunkCommand),
+    Jump { forward: bool },
+}
+
 pub(in crate::editor) struct PendingHunk {
-    command: HunkCommand,
+    command: AfterDiff,
     pub(super) request: WorkerId,
     pub(super) document: DocumentId,
     pub(super) focus: u64,
@@ -25,15 +30,16 @@ impl PendingHunk {
     /// buffer and surface guards still apply at the time of execution.
     pub(in crate::editor) fn resume(self, editor: &mut Editor) {
         match self.command {
-            HunkCommand::Preview => editor.preview_hunk(),
-            HunkCommand::Stage => editor.stage_hunk(),
-            HunkCommand::Discard => editor.discard_hunk(),
-            HunkCommand::Unstage => editor.unstage_hunk(),
+            AfterDiff::UnderCursor(HunkCommand::Preview) => editor.preview_hunk(),
+            AfterDiff::UnderCursor(HunkCommand::Stage) => editor.stage_hunk(),
+            AfterDiff::UnderCursor(HunkCommand::Discard) => editor.discard_hunk(),
+            AfterDiff::UnderCursor(HunkCommand::Unstage) => editor.unstage_hunk(),
+            AfterDiff::Jump { forward } => editor.jump_hunk(forward),
         }
     }
 }
 
-impl HunkCommand {
+impl AfterDiff {
     pub(super) fn hold(self, editor: &mut Editor, request: WorkerId) {
         editor.git_work.pending_hunk = Some(PendingHunk {
             command: self,
@@ -43,7 +49,9 @@ impl HunkCommand {
             head: editor.head(),
         });
     }
+}
 
+impl HunkCommand {
     pub(super) fn under_cursor(self, editor: &mut Editor) -> Option<(&HunkData, usize)> {
         if editor.git.is_none() {
             editor.message = if matches!(editor.git_discovery, Load::Running(_)) {
@@ -59,7 +67,7 @@ impl HunkCommand {
         match &editor.hunk_load {
             Load::Running(ticket) => {
                 let request = ticket.request;
-                self.hold(editor, request);
+                AfterDiff::UnderCursor(self).hold(editor, request);
                 return None;
             }
             Load::Ready(_) => {}
