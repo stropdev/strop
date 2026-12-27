@@ -206,7 +206,7 @@ impl Editor {
                     Some(doc) => match &mut doc.source {
                         DocumentSource::Remote(source) if source.file == key.file => {
                             source.stamp = stamp;
-                            doc.external_change = false;
+                            doc.external_change = None;
                             let current = doc.meta().acknowledge_saved_revision(key.revision);
                             doc.redetect_syntax();
                             current

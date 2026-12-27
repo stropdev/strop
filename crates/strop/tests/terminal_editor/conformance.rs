@@ -274,6 +274,7 @@ macro_rules! scenarios {
 scenarios! {
     bottom_row,
     bracketed_paste_in_normal,
+    changed_on_disk,
     clipboard_put,
     clipboard_yank,
     completion_trigger,

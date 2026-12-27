@@ -19,6 +19,14 @@ pub use surfaces::{DiffRow, DocumentSource, Surface};
 
 use super::Editor;
 
+/// How a document's file on disk diverged from the buffer's baseline
+/// underneath open edits (or vanished under a clean buffer).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ExternalChange {
+    Changed,
+    Deleted,
+}
+
 /// One document: the text buffer plus everything that used to live in
 /// parallel vectors keyed by buffer index (0014 wave 2). One struct,
 /// one arena — the alignment invariant is the type system now.
@@ -42,11 +50,12 @@ pub struct Document {
     /// What backs this document (0021 §4): the surface payload lives in
     /// the source variant; readonly derives from it at construction.
     pub source: DocumentSource,
-    /// A notification hint observed the file change underneath a dirty
-    /// (or vanished-from-under) buffer (0058 §2): the buffer is preserved
-    /// untouched, the save path's disk-baseline check keeps its refusal,
-    /// and only a fresh observation (guarded reload, save) clears this.
-    pub external_change: bool,
+    /// A notification hint or refused `:w` observed the file change or
+    /// disappear underneath this buffer (0058 §2, #1063): the buffer is
+    /// preserved untouched, the save path's disk-baseline check keeps its
+    /// refusal, and only a fresh observation (guarded reload, save) clears
+    /// this.
+    pub external_change: Option<ExternalChange>,
     /// Loaded in the background by a collection build (0101 §6.1): the
     /// buffer revision at load. Cleared for good once the document is on
     /// screen after an event, or once it is edited; while it stands and
@@ -136,7 +145,7 @@ impl Document {
             indent_override: IndentOverride::default(),
             detection,
             source: DocumentSource::File,
-            external_change: false,
+            external_change: None,
             loan: None,
             last_view: None,
         }
@@ -155,7 +164,7 @@ impl Document {
             indent_override: IndentOverride::default(),
             detection,
             source: DocumentSource::Scratch,
-            external_change: false,
+            external_change: None,
             loan: None,
             last_view: None,
         }
@@ -175,7 +184,7 @@ impl Document {
                 context,
                 content: surface,
             })),
-            external_change: false,
+            external_change: None,
             loan: None,
             last_view: None,
             indent_override: IndentOverride::default(),
@@ -198,7 +207,7 @@ impl Document {
             indent_override: IndentOverride::default(),
             detection: None,
             source: DocumentSource::Output { return_to: None },
-            external_change: false,
+            external_change: None,
             loan: None,
             last_view: None,
         }

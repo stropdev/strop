@@ -302,7 +302,7 @@ impl Editor {
             // A confirmed save IS the fresh observation: external-change
             // state clears only here or on a guarded reload, never on a
             // stale one.
-            document.external_change = false;
+            document.external_change = None;
         }
         let renamed = previous_path != document.buf().path;
         if saved {
@@ -382,6 +382,118 @@ impl Editor {
         }
     }
 
+    /// Reconcile a settled local save completion against its admitted ticket.
+    pub(super) fn handle_save_completion(&mut self, completion: Completion<SaveKey, SaveOutcome>) {
+        let request = completion.ticket.request;
+        if !self.end_engine_ticket(request, &completion.outcome) {
+            return;
+        }
+        if self.io.saves.get(&completion.ticket.key.document) != Some(&completion.ticket) {
+            return;
+        }
+        let key = completion.ticket.key;
+        self.io.saves.remove(&key.document);
+        let result = match completion.outcome {
+            Outcome::Success(SaveOutcome::Written(receipt)) => {
+                self.accept_store_receipt(&key, receipt);
+                Ok(())
+            }
+            Outcome::Success(SaveOutcome::Conflict { change, detail }) => {
+                let reason = format!("write failed: {detail}");
+                if let Some(doc) = self.docs.get_mut(key.document) {
+                    doc.external_change = Some(change);
+                }
+                self.note_save_failure(
+                    key.document,
+                    false,
+                    key.revision,
+                    key.target.clone(),
+                    key.force,
+                    key.close,
+                    true,
+                    reason.clone(),
+                );
+                self.finish_save_conflict(request, key.document, change, &reason);
+                self.notify_save_settled(key.document);
+                return;
+            }
+            Outcome::Success(SaveOutcome::Unconfirmed { detail, attempt }) => {
+                // Frozen evidence, dirty text preserved; the next
+                // :w verifies against fresh evidence (0058 WK09).
+                let revision = attempt.revision;
+                self.io.store_attempts.insert(key.document, *attempt);
+                let reason =
+                    format!("write outcome unconfirmed: {detail}; :w verifies before any rewrite");
+                self.note_unconfirmed_save(key.document, revision, reason.clone());
+                Err(reason)
+            }
+            Outcome::Success(SaveOutcome::Verified { attempt, verified }) => {
+                self.store_verified(&key, *attempt, verified)
+            }
+            Outcome::Failed { failure, .. } => {
+                let reason = format!("write failed: {}", failure.message);
+                if let Some(revision) = self
+                    .io
+                    .store_attempt(key.document)
+                    .map(|attempt| attempt.revision)
+                {
+                    self.note_unconfirmed_save(
+                        key.document,
+                        revision,
+                        format!(
+                            "verification failed: {}; the original write remains unconfirmed",
+                            failure.message
+                        ),
+                    );
+                } else {
+                    self.note_save_failure(
+                        key.document,
+                        false,
+                        key.revision,
+                        key.target.clone(),
+                        key.force,
+                        key.close,
+                        true,
+                        reason.clone(),
+                    );
+                }
+                Err(reason)
+            }
+            Outcome::Cancelled(_) => Err("write cancelled".into()),
+        };
+        self.finish_save_feedback(request, key.document, result);
+        self.notify_save_settled(key.document);
+    }
+
+    /// A plain `:w` refused because the file diverged on disk: emit the typed
+    /// warning notice with both ways out (preserving any batch summary or format
+    /// warning).
+    fn finish_save_conflict(
+        &mut self,
+        request: WorkerId,
+        document: DocumentId,
+        change: crate::editor::document::ExternalChange,
+        reason: &str,
+    ) {
+        let warning = self.io.format_warnings.remove(&document);
+        if self.finish_batch_write(request, Some(reason)) {
+            return;
+        }
+        let Some(doc) = self.docs.get(document) else {
+            self.message = reason.to_owned();
+            return;
+        };
+        let label = doc.label(&self.cwd).into_owned();
+        let current = !self.docs.is_empty() && self.current() == document;
+        let mut notice = crate::editor::feedback::Notice::disk_change(&label, change, current);
+        if let Some(warning) = warning {
+            notice
+                .text
+                .push_str(&format!(" — format warning: {warning}"));
+        }
+        self.say(notice);
+    }
+
     /// Preserve the formatting stage alongside the actual persistence outcome.
     pub(crate) fn finish_save_feedback(
         &mut self,
@@ -414,8 +526,9 @@ fn store_intent(
     use strop_workspace::operation::{OperationIntent, OperationKind, StorePolicy};
     let (baseline, baseline_object) = super::open::store_baseline(plan.baseline);
     // the object is the buffer's own file: a save to another name has no
-    // claim on whatever is already there
-    let baseline_object = baseline_object.filter(|_| !plan.new_name);
+    // claim on whatever is already there, and `:w!` explicitly overrides
+    // disk divergence (including replaced inodes and deleted files).
+    let baseline_object = baseline_object.filter(|_| !plan.new_name && !plan.force);
     OperationIntent {
         kind: OperationKind::Store,
         source: None,
@@ -437,6 +550,26 @@ fn store_intent(
             displayed: None,
         }),
     }
+}
+
+fn disk_conflict(
+    plan: &strop_core::SavePlan,
+    failure: &strop_workspace::operation::FsFailure,
+) -> Option<SaveOutcome> {
+    use crate::editor::document::ExternalChange;
+    use strop_workspace::operation::FsFailureKind;
+    if plan.new_name || plan.force || failure.kind != FsFailureKind::Conflict {
+        return None;
+    }
+    let change = if failure.detail == "stored baseline file disappeared" {
+        ExternalChange::Deleted
+    } else {
+        ExternalChange::Changed
+    };
+    Some(SaveOutcome::Conflict {
+        change,
+        detail: failure.to_string(),
+    })
 }
 
 /// One local document save: prepare the Store intent, apply the frozen
@@ -471,7 +604,12 @@ fn store_document(
         Err(error) if error.kind == FsFailureKind::Cancelled => {
             return Outcome::Cancelled(worker::CancelReason::Dismissed);
         }
-        Err(error) => return Outcome::failed(FailureKind::Io, error.to_string()),
+        Err(error) => {
+            if let Some(conflict) = disk_conflict(&plan, &error) {
+                return Outcome::Success(conflict);
+            }
+            return Outcome::failed(FailureKind::Io, error.to_string());
+        }
     };
     let attempt = |receipt: strop_workspace::operation::StepReceipt| {
         Box::new(StoreAttempt {
@@ -516,7 +654,13 @@ fn store_document(
                 stamp,
             )))
         }
-        StepOutcome::Refused(failure) => Outcome::failed(FailureKind::Io, failure.to_string()),
+        StepOutcome::Refused(failure) => {
+            if let Some(conflict) = disk_conflict(&plan, failure) {
+                Outcome::Success(conflict)
+            } else {
+                Outcome::failed(FailureKind::Io, failure.to_string())
+            }
+        }
         StepOutcome::Cancelled { .. } => Outcome::Cancelled(worker::CancelReason::Dismissed),
         StepOutcome::Unconfirmed { detail, .. } => Outcome::Success(SaveOutcome::Unconfirmed {
             detail: detail.clone(),

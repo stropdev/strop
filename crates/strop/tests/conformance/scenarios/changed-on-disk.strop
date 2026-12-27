@@ -1,0 +1,49 @@
+# Changed on disk with unsaved edits names both ways out (#1063):
+# refused :w repeats the notice after an unrelated message, :e! takes disk, :w! keeps buffer.
+#! file note.txt "original\n"
+#! open note.txt
+#! expect "ours"
+#! expect "theirs"
+#! expect "file refreshed"
+resize 100 30
+keys Omine<esc>
+keys :!echo theirs > note.txt<cr>
+settle
+frame
+#! expect-frame "sh: completed (exit 0) — q closes"
+keys q:w<cr>
+settle
+frame
+#! expect-frame "note.txt changed on disk; your edits are kept"
+#! expect-frame ":e! take the disk"
+#! expect-frame ":w! keep yours"
+keys :set mouse=a<cr>
+frame
+#! expect-frame "mouse on"
+keys :w<cr>
+settle
+frame
+#! expect-frame "note.txt changed on disk; your edits are kept"
+#! expect-frame ":e! take the disk"
+#! expect-frame ":w! keep yours"
+keys :e!<cr>
+settle
+frame
+#! expect-frame "theirs"
+#! expect-frame "file refreshed"
+keys Oours<esc>
+keys :!echo other > note.txt<cr>
+settle
+frame
+#! expect-frame "sh: completed (exit 0) — q closes"
+keys q:w<cr>
+settle
+frame
+#! expect-frame "note.txt changed on disk; your edits are kept"
+keys :w!<cr>
+settle
+frame
+#! expect-frame "written"
+keys :e!<cr>
+settle
+frame

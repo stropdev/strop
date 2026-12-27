@@ -5,12 +5,13 @@
 //! buffers are never clobbered, stale generations never act, overflow
 //! is a conservative rescan, close retires the subscription.
 use super::*;
-use crate::editor::Editor;
+use crate::editor::{Editor, ExternalChange};
 use std::time::{Duration, Instant};
 use strop_core::worker::Outcome;
 use strop_core::Buffer;
 use strop_fs::notify::{Event, NotifyHint, NotifyKind, Subscription};
 
+mod disk_notice;
 mod start;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -123,7 +124,10 @@ fn observation_during_save_is_repeated_so_a_real_change_is_seen() {
             if edit { "mine one\n" } else { "outside\n" }
         );
         assert_eq!(editor.buf().is_dirty(), edit);
-        assert_eq!(editor.cur().external_change, edit);
+        assert_eq!(
+            editor.cur().external_change,
+            edit.then_some(ExternalChange::Changed)
+        );
     }
 }
 
@@ -143,7 +147,7 @@ fn a_refused_save_still_rechecks_the_outside_write() {
     assert!(!editor.should_quit);
     assert_eq!(editor.buf().text(), "mine one\n");
     assert!(editor.buf().is_dirty());
-    assert!(editor.cur().external_change);
+    assert_eq!(editor.cur().external_change, Some(ExternalChange::Changed));
     assert_eq!(std::fs::read_to_string(path).unwrap(), "outside\n");
 }
 
@@ -161,7 +165,8 @@ fn a_hint_reloads_a_clean_buffer() {
     std::fs::write(&path, "two\n").unwrap();
     pump_until(&mut editor, |e| e.buf().text() == "two\n");
     assert!(!editor.buf().is_dirty());
-    assert!(!editor.cur().external_change);
+    assert_eq!(editor.cur().external_change, None);
+    assert_eq!(editor.message, "note.txt: reloaded — changed on disk");
 }
 
 /// A dirty buffer is never clobbered: the hint sets external-change
@@ -176,7 +181,9 @@ fn a_hint_preserves_a_dirty_buffer_with_external_change_state() {
     editor.feed_text("imine <esc>");
     assert!(editor.buf().is_dirty());
     std::fs::write(&path, "theirs\n").unwrap();
-    pump_until(&mut editor, |e| e.cur().external_change);
+    pump_until(&mut editor, |e| {
+        e.cur().external_change == Some(ExternalChange::Changed)
+    });
     assert_eq!(editor.buf().text(), "mine one\n");
     assert!(editor.buf().is_dirty(), "edits are preserved");
 }
@@ -205,7 +212,7 @@ fn the_echo_of_our_own_write_is_not_an_external_change() {
         .push_hints(subscription, vec![modified("note.txt")]);
     editor.drain_notify();
     settle_observations(&mut editor);
-    assert!(!editor.cur().external_change, "{}", editor.message);
+    assert_eq!(editor.cur().external_change, None, "{}", editor.message);
     assert!(
         !editor.message.contains("changed on disk"),
         "{}",
@@ -243,7 +250,7 @@ fn overflow_rescans_conservatively() {
     pump_until(&mut editor, |e| {
         e.notify.reloads.is_empty()
             && e.doc(clean_doc).buf().text() == "clean-two\n"
-            && e.doc(dirty_doc).external_change
+            && e.doc(dirty_doc).external_change == Some(ExternalChange::Changed)
     });
     assert_eq!(
         editor.doc(dirty_doc).buf().text(),
@@ -287,7 +294,7 @@ fn a_dead_generation_never_acts() {
         "no reload was spawned for the stale generation"
     );
     assert_eq!(editor.buf().text(), "one\n", "stale events never act");
-    assert!(!editor.cur().external_change);
+    assert_eq!(editor.cur().external_change, None);
 }
 
 /// A hint against an open Directory buffer reobserves the listing
@@ -323,12 +330,18 @@ fn a_removed_file_preserves_the_buffer() {
     let event = hint(&editor, "note.txt", NotifyKind::Removed);
     editor.notify.queue.push_event(event);
     editor.handle_notify();
-    pump_until(&mut editor, |e| e.cur().external_change);
+    pump_until(&mut editor, |e| {
+        e.cur().external_change == Some(ExternalChange::Deleted)
+    });
     assert_eq!(editor.buf().text(), "one\n", "content preserved");
     assert_eq!(
         editor.buf().path.as_deref(),
         Some(path.as_path()),
         "the binding never relocated"
+    );
+    assert_eq!(
+        editor.message,
+        "note.txt was deleted on disk; your buffer is kept"
     );
 }
 
@@ -525,7 +538,7 @@ fn a_dirty_file_warns_again_after_a_forced_refresh() {
         settle_observations(editor);
     };
 
-    let warning = "note.txt: changed on disk; the buffer keeps your edits (:w! forces)";
+    let warning = "note.txt changed on disk; your edits are kept";
     editor.feed_text("imine <esc>");
     rewrite(&mut editor, "first rewrite\n", 1);
     assert_eq!(editor.message, warning);
@@ -543,11 +556,7 @@ fn a_dirty_file_warns_again_after_a_forced_refresh() {
 
     editor.feed_text(":w<cr>");
     editor.wait_io().unwrap();
-    assert!(
-        editor.message.contains("file changed on disk"),
-        "{}",
-        editor.message
-    );
+    assert_eq!(editor.message, warning);
     assert!(editor.buf().is_dirty());
     assert_eq!(std::fs::read_to_string(path).unwrap(), "second rewrite\n");
 }
@@ -576,8 +585,9 @@ fn hints_match_through_the_resolved_root_without_resolving_each_hint() {
         .queue
         .push_hints(subscription, vec![modified("alias")]);
     editor.drain_notify();
-    assert!(
-        !editor.cur().external_change,
+    assert_eq!(
+        editor.cur().external_change,
+        None,
         "the link changed, not the file"
     );
     std::fs::write(real.join("note.txt"), "changed under us\n").unwrap();
@@ -587,7 +597,7 @@ fn hints_match_through_the_resolved_root_without_resolving_each_hint() {
         .push_hints(subscription, vec![modified("note.txt")]);
     editor.drain_notify();
     settle_observations(&mut editor);
-    assert!(editor.cur().external_change);
+    assert_eq!(editor.cur().external_change, Some(ExternalChange::Changed));
 }
 
 /// A checkout's worth of hints against many open documents is one index
@@ -619,7 +629,7 @@ fn a_flood_of_hints_finds_the_one_open_document_it_names() {
     let marked: Vec<_> = editor
         .docs
         .iter()
-        .filter(|(_, document)| document.external_change)
+        .filter(|(_, document)| document.external_change == Some(ExternalChange::Changed))
         .filter_map(|(_, document)| document.buf().path.clone())
         .collect();
     assert_eq!(marked, vec![root.join("open7.txt")]);

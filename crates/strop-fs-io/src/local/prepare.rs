@@ -116,10 +116,12 @@ pub fn prepare(
             if policy.baseline_object.is_some()
                 && observed.and_then(|value| value.identity) != policy.baseline_object
             {
-                return Err(failure(
-                    FsFailureKind::Conflict,
-                    "stored file identity changed since edit admission",
-                ));
+                let detail = if observed.is_none() {
+                    "stored baseline file disappeared"
+                } else {
+                    "stored file identity changed since edit admission"
+                };
+                return Err(failure(FsFailureKind::Conflict, detail));
             }
             if policy.baseline_attributes.is_some()
                 && observed.and_then(|value| value.attributes) != policy.baseline_attributes
@@ -148,6 +150,11 @@ pub fn prepare(
                             "file exists — :w! to overwrite",
                         ));
                     }
+                } else if observed.is_none() && policy.baseline.is_some() {
+                    return Err(failure(
+                        FsFailureKind::Conflict,
+                        "stored baseline file disappeared",
+                    ));
                 } else if observed.and_then(|value| value.modified) != policy.baseline {
                     return Err(failure(
                         FsFailureKind::Conflict,

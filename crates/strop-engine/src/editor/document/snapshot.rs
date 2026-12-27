@@ -112,7 +112,7 @@ impl Editor {
             doc.buf.name = replacement.buf.name;
             doc.buf.readonly = replacement.buf.readonly;
             doc.buf.mark_clean();
-            doc.external_change = false;
+            doc.external_change = None;
             doc.redetect_syntax();
             doc.redetect_indent();
             let revision = doc.buf.revision();
@@ -122,6 +122,10 @@ impl Editor {
             {
                 draft.revision = revision;
             }
+        }
+        if self.io.store_attempt(document).is_none() {
+            let remote = matches!(self.doc(document).source, super::DocumentSource::Remote(_));
+            self.resolve_save_feedback(document, remote);
         }
         self.resolve_indent_for(document);
         for (index, old_top) in views {

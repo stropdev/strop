@@ -181,6 +181,7 @@ fn echo_row_wraps() {
     });
 }
 
+mod disk;
 mod jumps;
 mod open;
 mod terminal;
