@@ -23,6 +23,7 @@ scenarios! {
     edit_and_undo,
     edit_insert,
     frame_near_8_mib,
+    hunk_first,
     hunk_rail,
     mouse_capture_off,
     mouse_click,

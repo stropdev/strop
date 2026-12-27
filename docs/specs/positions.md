@@ -100,7 +100,7 @@ A switch without a destination restores the pane's previous selection and scroll
 
 ## Derived state
 
-These hold positions computed from one revision of the text. They are keyed by that revision and dropped or rebuilt when it changes; they are not remapped and are not holders: diagnostics (`editor/diagnostics.rs:48,75`), blame gutters, the hunk snapshot, held Git line maps, completion targets, change plans and pending code actions, resolution keys, the analysis cache, the bracket-pair match, the symbol store, language-server request stamps, collection build hits, the retained search's rows. The line-layout cache keeps the lines before an edit and drops the rest (`strop-core/src/buffer/layout_cache.rs:89`). The syntax tree is edited through the same entries (`strop-syntax/src/lib.rs:209-238`) and dropped on a revision gap.
+These hold positions computed from one revision of the text. They are keyed by that revision and dropped or rebuilt when it changes; they are not remapped and are not holders: diagnostics (`editor/diagnostics.rs:48,75`), blame gutters, the hunk snapshot and [pending hunk command](git-hunks.md), held Git line maps, completion targets, change plans and pending code actions, resolution keys, the analysis cache, the bracket-pair match, the symbol store, language-server request stamps, collection build hits, the retained search's rows. The line-layout cache keeps the lines before an edit and drops the rest (`strop-core/src/buffer/layout_cache.rs:89`). The syntax tree is edited through the same entries (`strop-syntax/src/lib.rs:209-238`) and dropped on a revision gap.
 
 A new cache follows this pattern. Remapping is for places the user chose.
 

@@ -463,3 +463,98 @@ fn unstage_finds_the_staged_hunk_below_unstaged_inserts() {
     assert_eq!(mutate(&mut e, " gu"), "hunk unstaged");
     assert_eq!(index_note(&repo), TEN.as_bytes());
 }
+
+/// #1058: the edit moves the diff key. Hold Git delivery until after the
+/// first command, regardless of how fast either worker runs.
+#[test]
+fn first_hunk_command_after_save() {
+    crate::real_git();
+    let base: String = (1..=100).map(|n| format!("{n}\n")).collect();
+    let other = base.replace("18\n", "eighteen\n");
+    let worktree = other.replace("32\n", "thirty-two\n");
+    let staged = base.replace("32\n", "thirty-two\nx\n");
+    for keys in [" gp", " gX", " gs"] {
+        let (_dir, mut e, repo) = note_fixture(&base, &worktree);
+        e.feed_text("32Gox<esc>:w<cr>");
+        e.wait_resolution();
+        e.wait_io().unwrap();
+        assert!(!e.buf().is_dirty(), "{}", e.message());
+        assert_eq!(caret_row(&e), 33);
+        e.feed_text(keys);
+        assert!(e.seam_hunk_loading(), "{keys}: {}", e.message());
+        assert_ne!(e.message(), "no hunk here");
+        settle(&mut e, |e| {
+            !e.seam_hunk_loading() && e.seam_dives_idle() && e.seam_git_mutation_idle()
+        });
+        match keys {
+            " gp" => {
+                assert!(matches!(e.surface(), Some(Surface::Diff { .. })));
+                let preview = e.buf().text().to_string();
+                assert!(preview.contains("thirty-two\nx\n"), "{preview}");
+                assert!(!preview.contains("eighteen"));
+            }
+            " gX" => {
+                assert_eq!(e.message(), "hunk discarded");
+                assert_eq!(e.buf().text(), other.as_str());
+                assert_eq!(index_note(&repo), base.as_bytes());
+            }
+            _ => {
+                assert_eq!(e.message(), "hunk staged");
+                assert_eq!(index_note(&repo), staged.as_bytes());
+                // Staging invalidated both edges. Join the next frame's
+                // load, without first pumping it to completion.
+                e.seam_refresh_hunks();
+                e.feed_text(" gu");
+                assert_ne!(e.message(), "no staged hunk here");
+                settle(&mut e, |e| {
+                    !e.seam_hunk_loading() && e.seam_git_mutation_idle()
+                });
+                assert_eq!(e.message(), "hunk unstaged");
+                assert_eq!(index_note(&repo), base.as_bytes());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_miss_waits_for_the_diff() {
+    crate::real_git();
+    let (_dir, mut e, _repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    for (keys, miss) in [(" gp", "no hunk here"), (" gu", "no staged hunk here")] {
+        e.seam_invalidate_git_view();
+        e.feed_text(keys);
+        assert!(e.seam_hunk_loading());
+        assert_ne!(e.message(), miss);
+        settle(&mut e, |e| !e.seam_hunk_loading());
+        assert_eq!(e.message(), miss);
+    }
+}
+
+#[test]
+fn input_drops_a_pending_hunk_command() {
+    crate::real_git();
+    let (_dir, mut e, repo) = note_fixture(NOTE, "one\nTWO\nthree\n");
+    e.feed_text("2G");
+    for keys in [" gs<esc>", " gXjk", " gp<esc>"] {
+        e.seam_invalidate_git_view();
+        e.seam_refresh_hunks();
+        e.feed_text(keys);
+        assert!(e.seam_hunk_loading());
+        settle(&mut e, |e| {
+            !e.seam_hunk_loading() && e.seam_dives_idle() && e.seam_git_mutation_idle()
+        });
+        assert!(e.surface().is_none());
+        assert_eq!(index_note(&repo), NOTE.as_bytes());
+        assert_eq!(e.buf().text(), "one\nTWO\nthree\n");
+        assert_eq!(caret_row(&e), 2, "{keys}");
+        assert_eq!(e.sign_at(2), Some(Sign::Change), "the gutter still lands");
+    }
+
+    // Input after the lookup must not cancel an already accepted write.
+    e.feed_text(" gs");
+    assert!(!e.seam_git_mutation_idle());
+    e.feed_text("j");
+    settle(&mut e, |e| e.seam_git_mutation_idle());
+    assert_eq!(index_note(&repo), b"one\nTWO\nthree\n");
+    assert_eq!(caret_row(&e), 3);
+}

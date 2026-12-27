@@ -3,10 +3,14 @@
 //! nav and the hunk verbs. No native git work runs on the input or
 //! render path — discovery, diffs and index mutations are worker jobs
 //! with terminal, ticket-owned results.
+mod command;
 mod context;
 
+use command::HunkCommand;
+pub(super) use command::PendingHunk;
+
 use std::sync::Arc;
-use strop_core::worker::{CancelReason, Load, Outcome};
+use strop_core::worker::{CancelReason, Load, Outcome, WorkerId};
 use strop_git::Hunk;
 use strop_paint::hunks::Sign;
 
@@ -14,6 +18,8 @@ use crate::files::FileTarget;
 
 use super::git_memory::{self, GitMutation, HunkData, HunkKey, MutationKey, MutationOp};
 use super::Editor;
+
+const LOADING_HUNK: &str = "loading hunk…";
 
 /// What a hunk verb (`Space g X`/`g s`) targets from the current view.
 enum HunkTarget<'a> {
@@ -59,13 +65,13 @@ impl Editor {
                 Some(path) => FileTarget::Local(std::path::PathBuf::from(path)),
                 // a scratch buffer has no git identity: no owner, no vectors
                 None => {
-                    self.clear_hunk_view();
+                    self.cancel_hunk_owner();
                     return;
                 }
             },
             // surfaces and output buffers have no git identity either
             _ => {
-                self.clear_hunk_view();
+                self.cancel_hunk_owner();
                 return;
             }
         };
@@ -81,7 +87,7 @@ impl Editor {
             }
             (FileTarget::Local(_), strop_git::RepoTarget::Local { .. }) => None,
             _ => {
-                self.clear_hunk_view();
+                self.cancel_hunk_owner();
                 return;
             }
         };
@@ -107,9 +113,6 @@ impl Editor {
         };
         self.hunk_load = Load::Running(ticket.clone());
         self.scheduler.admitted.hunks += 1;
-        // stale signs paint WRONG lines after an edit — clear honestly
-        // for the frames the diff takes, never lie
-        self.hunk_snapshot = None;
         strop_trace_io::record_with(strop_trace::EventKind::JobStarted, || {
             serde_json::json!({
                 "service":"git","request":"hunks",
@@ -218,15 +221,6 @@ impl Editor {
         );
     }
 
-    /// Revoke the hunk owner and clear both cached vectors — the
-    /// honest state whenever the current buffer cannot take part in a
-    /// gutter diff (scratch, surface, mismatched repository or partial
-    /// remote window).
-    fn clear_hunk_view(&mut self) {
-        self.cancel_hunk_owner();
-        self.hunk_snapshot = None;
-    }
-
     /// Revoke the running hunk owner (if any) and return to Idle. The
     /// worker's late result — success, failure or the synthetic
     /// `Cancelled` — is rejected: it no longer owns the view.
@@ -238,7 +232,48 @@ impl Editor {
         if let Some(request) = running {
             self.cancel_git_worker(request, CancelReason::Superseded);
         }
+        self.cancel_hunk_command();
         self.hunk_load = Load::Idle;
+        self.hunk_snapshot = None;
+        // A watcher can revoke even an empty or in-flight diff without
+        // changing any stamped input. Preparation owes the gutter a retry.
+        self.view.frame_stamp = None;
+    }
+
+    pub(super) fn take_hunk_command(&mut self, request: WorkerId) -> Option<PendingHunk> {
+        let pending = self
+            .git_work
+            .pending_hunk
+            .take_if(|p| p.request == request)?;
+        (self.view_is_live()
+            && !self.docs.is_empty()
+            && self.current() == pending.document
+            && self.focus_epoch == pending.focus
+            && self.head() == pending.head)
+            .then_some(pending)
+    }
+
+    pub(super) fn cancel_hunk_command(&mut self) {
+        let Some(pending) = self.git_work.pending_hunk.take() else {
+            return;
+        };
+        // Only a preview's private read can be cancelled. The shared diff
+        // still owes the gutter its signs; writes never occupy this slot.
+        if self
+            .dive_requests
+            .get(&pending.document)
+            .is_some_and(|t| t.request == pending.request)
+        {
+            self.dive_requests.remove(&pending.document);
+            self.cancel_git_worker(pending.request, CancelReason::Dismissed);
+            self.clear_hunk_loading();
+        }
+    }
+
+    pub(super) fn clear_hunk_loading(&mut self) {
+        if self.message == LOADING_HUNK {
+            self.message.clear();
+        }
     }
 
     /// Sparse iteration of the live document's changed lines with
@@ -345,15 +380,6 @@ impl Editor {
             }
             None => self.message = "no more hunks".into(),
         }
-    }
-
-    /// The hunk under the cursor, if any.
-    fn hunk_under_cursor(&mut self) -> Option<(&HunkData, usize)> {
-        self.hunk_load.retry_failed();
-        self.refresh_hunks();
-        let line = self.buf().line_of(self.head()) + 1;
-        let data = self.hunk_snapshot.as_ref()?;
-        Some((data, data.unstaged.at_line(line)?))
     }
 
     /// Apply `hunk`'s reverse to buffer `idx`: pure deletions reinsert,
@@ -474,8 +500,7 @@ impl Editor {
             }
             HunkTarget::Stale => self.message = "buffer changed — reopen the hunk preview".into(),
             HunkTarget::NotASurface => {
-                let Some((data, index)) = self.hunk_under_cursor() else {
-                    self.message = "no hunk here".into();
+                let Some((data, index)) = HunkCommand::Discard.under_cursor(self) else {
                     return;
                 };
                 let hunk = data.unstaged[index].clone();
@@ -507,8 +532,7 @@ impl Editor {
             } => self.stage_hunk_in(buffer, hunk, rel.to_owned()),
             HunkTarget::Stale => self.message = "buffer changed — reopen the hunk preview".into(),
             HunkTarget::NotASurface => {
-                let Some((data, index)) = self.hunk_under_cursor() else {
-                    self.message = "no hunk here".into();
+                let Some((data, index)) = HunkCommand::Stage.under_cursor(self) else {
                     return;
                 };
                 let hunk = data.unstaged[index].clone();
@@ -565,13 +589,7 @@ impl Editor {
             self.message = "unsaved changes — :w first".into();
             return;
         }
-        let line = self.buf().line_of(self.head()) + 1;
-        let Some((data, index)) = self
-            .hunk_snapshot
-            .as_ref()
-            .and_then(|data| Some((data, data.staged.at_line(line)?)))
-        else {
-            self.message = "no staged hunk here".into();
+        let Some((data, index)) = HunkCommand::Unstage.under_cursor(self) else {
             return;
         };
         let hunk = data.staged[index].clone();
@@ -601,8 +619,7 @@ impl Editor {
     /// (0010 §2) — a readonly buffer you can move in; `q` closes,
     /// `Space g X`/`g s` still act on the file.
     pub(crate) fn preview_hunk(&mut self) {
-        let Some((data, index)) = self.hunk_under_cursor() else {
-            self.message = "no hunk here".into();
+        let Some((data, index)) = HunkCommand::Preview.under_cursor(self) else {
             return;
         };
         let rel = data.rel.clone();
@@ -623,8 +640,12 @@ impl Editor {
             repo: context.repo.clone(),
             target: super::git_memory::DiveTarget::HunkPreview { origin, index },
         };
-        self.message = "loading hunk…".into();
+        self.message = LOADING_HUNK.into();
         self.register_dive(key);
+        if let Some(ticket) = self.dive_requests.get(&self.current()) {
+            let request = ticket.request;
+            HunkCommand::Preview.hold(self, request);
+        }
     }
 
     /// What a `Space g X`/`g s` from the current buffer should act on:

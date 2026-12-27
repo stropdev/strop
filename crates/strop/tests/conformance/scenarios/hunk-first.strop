@@ -1,0 +1,12 @@
+# Ask for the preview once, without waiting for a live frame after the edit (#1058).
+#! file note.txt "keep me\nold value\n"
+#! staged
+#! open note.txt
+#! expect "old value"
+#! expect "new value"
+resize 100 30
+settle
+frame
+keys Gccnew<space>value<esc><space>gp
+settle
+frame

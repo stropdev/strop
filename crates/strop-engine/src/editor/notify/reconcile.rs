@@ -156,7 +156,6 @@ impl Editor {
     /// index of the open documents.
     fn apply_notify_hints(&mut self, hints: Vec<NotifyHint>) {
         use std::os::unix::ffi::OsStrExt;
-        let current = self.current();
         // Every name an open local document or directory answers to.
         let mut files: HashMap<&Path, Vec<DocumentId>> = HashMap::new();
         let mut directories: HashMap<&Path, DocumentId> = HashMap::new();
@@ -205,9 +204,6 @@ impl Editor {
                 .filter_map(|name| files.get(name))
                 .flatten();
             for &id in bound {
-                if id == current {
-                    git_touched = true;
-                }
                 if self
                     .docs
                     .get(id)
@@ -245,6 +241,8 @@ impl Editor {
         for id in directories {
             let _ = self.start_directory_task(id, DirectoryTask::Reload, None);
         }
+        // A file hint (including our own :w) cannot by itself change the
+        // HEAD/index ↔ live buffer diff. A real reload re-keys by revision.
         if git_touched {
             self.cancel_hunk_owner();
         }

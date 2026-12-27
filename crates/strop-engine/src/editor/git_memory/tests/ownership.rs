@@ -668,3 +668,78 @@ fn all_add_hunk() -> strop_git::Hunk {
         }],
     )
 }
+
+fn first_row_added() -> HunkData {
+    HunkData::new("f.rs".into(), vec![all_add_hunk()], vec![], 2, false)
+}
+
+#[test]
+fn a_moved_target_cannot_resume_a_hunk_command() {
+    for change in ["column", "focus", "revision", "view", "shutdown"] {
+        let (_dir, mut e) = editor_with_context();
+        let view = e.git_view;
+        let ticket = install_running_hunk(&mut e, view);
+        e.feed_text(" gX");
+        match change {
+            "column" => e.set_head(1usize), // still on the marked row
+            "focus" => e.focus_epoch += 1,
+            "revision" => e.seam_touch_first_doc("new\n"),
+            "view" => e.invalidate_git_view(),
+            _ => e.finishing = true,
+        }
+        let before = e.buf().snapshot();
+        inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
+        assert_eq!(e.buf().text(), &before, "{change}");
+    }
+}
+
+#[test]
+fn a_failed_hunk_command_reports_the_error_not_a_miss() {
+    let (_dir, mut e) = editor_with_context();
+    let view = e.git_view;
+    let ticket = install_running_hunk(&mut e, view);
+    e.feed_text(" gX");
+    inject_hunks(
+        &mut e,
+        ticket,
+        Outcome::failed(FailureKind::Exit, "index unreadable"),
+    );
+    assert_eq!(e.message(), "git diff failed: index unreadable");
+    let retry = install_running_hunk(&mut e, view);
+    inject_hunks(&mut e, retry, Outcome::Success(first_row_added()));
+    assert_eq!(e.buf().text(), "one\ntwo\n", "no delayed discard");
+}
+
+#[test]
+fn a_replayed_hunk_preview_needs_the_live_request_and_cursor() {
+    use crate::editor::git_memory::{DiveData, PreparedDiff};
+    for change in ["none", "key", "movement", "revision", "view"] {
+        let (_dir, mut e) = editor_with_context();
+        let view = e.git_view;
+        let ticket = install_running_hunk(&mut e, view);
+        e.feed_text(" gp");
+        inject_hunks(&mut e, ticket, Outcome::Success(first_row_added()));
+        let dive = GitJob::Dive(Completion {
+            ticket: e.dive_requests[&e.current()].clone(),
+            outcome: Outcome::Success(DiveData::Delta(PreparedDiff::new(
+                "f.rs".into(),
+                vec![all_add_hunk()],
+            ))),
+        });
+        let bytes = serde_json::to_vec(&dive).unwrap();
+        match change {
+            "key" => e.feed_text("<esc>"),
+            "movement" => e.set_head(1usize),
+            "revision" => e.seam_touch_first_doc("new\n"),
+            "view" => e.invalidate_git_view(),
+            _ => {}
+        }
+        e.handle_git_job(serde_json::from_slice(&bytes).unwrap());
+        assert_ne!(e.message(), "loading hunk…", "{change}");
+        assert_eq!(
+            matches!(e.surface(), Some(Surface::Diff { .. })),
+            change == "none",
+            "{change}"
+        );
+    }
+}
