@@ -1,146 +1,171 @@
-//! Hover card (`Space k`): the server's hover text as a floating card.
-//! Any key dismisses.
-
+//! Hover uses completion's prepared spans and line placement, but does not
+//! take the modeline. The card's last row explains its own keys.
+use crate::card::{hint_spans, Hint};
+use crate::documentation::{styled_line, wrapped};
+use crate::style::Tokens;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Clear;
 use ratatui::Frame;
+use std::ops::Range;
+use strop_paint::clip::width;
+use strop_paint::geometry::{text_budget, under_line};
+use strop_paint::{UnderCard, ViewGeometry};
 
-use super::card::{card_width, Card, Hint};
-use super::style::Tokens;
+#[cfg(test)]
+mod tests;
 
 const HINTS: &[Hint<'static>] = &[
     Hint {
         key: "enter",
-        desc: "full documentation",
+        desc: "open as a page",
     },
     Hint {
         key: "any key",
-        desc: "dismiss",
+        desc: "close",
     },
 ];
 
-pub(crate) fn render_hover_card(text: Option<&str>, t: &Tokens, frame: &mut Frame) {
-    let Some(text) = text else {
+struct Rows {
+    visible: Vec<Range<usize>>,
+    rule: Option<usize>,
+    hidden: usize,
+}
+
+impl Rows {
+    fn layout(card: &UnderCard, cells: usize, capacity: usize) -> Self {
+        let text = &card.content.text;
+        let (head, body) = card
+            .signature_end
+            .and_then(|end| text.split_at_checked(end))
+            .unwrap_or(("", text));
+        let offset = head
+            .len()
+            .saturating_sub(head.trim_start_matches(['\n', '\r']).len());
+        let head = head.trim_matches(['\n', '\r']);
+        let body = body.trim_start_matches(['\n', '\r']);
+        let body_start = text.len().saturating_sub(body.len());
+        let mut visible = Vec::new();
+        let mut hidden = 0usize;
+        wrapped(head, offset, cells, |range| {
+            if visible.len() < capacity {
+                visible.push(range);
+            } else {
+                hidden = hidden.saturating_add(1);
+            }
+        });
+        // A divider with no room for the first body row explains nothing.
+        let rule = (!visible.is_empty()
+            && !body.trim().is_empty()
+            && visible.len().saturating_add(2) <= capacity)
+            .then_some(visible.len());
+        let budget = capacity.saturating_sub(usize::from(rule.is_some()));
+        wrapped(
+            body.trim_end_matches(['\n', '\r']),
+            body_start,
+            cells,
+            |range| {
+                if visible.len() < budget && (head.is_empty() || rule.is_some()) {
+                    visible.push(range);
+                } else {
+                    hidden = hidden.saturating_add(1);
+                }
+            },
+        );
+        Self {
+            visible,
+            rule,
+            hidden,
+        }
+    }
+}
+
+pub(super) fn render(
+    card: Option<&UnderCard>,
+    t: &Tokens,
+    frame: &mut Frame,
+    pane: Rect,
+    caret: Option<(u16, u16)>,
+) {
+    let (Some(card), Some((x, y))) = (card, caret) else {
         return;
     };
-    let area = frame.area();
-    let longest = text
-        .lines()
-        .map(strop_paint::clip::width)
-        .max()
-        .unwrap_or(0);
-    let width =
-        card_width(longest.saturating_add(4), area.width).max(40.min(area.width.saturating_sub(4)));
-    // 0068 C3: size from the WRAPPED row count — counting source lines
-    // while Wrap is on silently cut wrapped content at the bottom border.
-    let inner_width = width.saturating_sub(4).max(1);
-    let lines = u16::try_from(wrapped_rows(text, inner_width)).unwrap_or(u16::MAX);
-    let height = lines
-        .saturating_add(2)
-        .max(5)
-        .min(area.height.saturating_sub(4));
-    let card = Rect {
-        x: area.width.saturating_sub(width).checked_div(2).unwrap_or(0),
-        y: area
-            .height
-            .checked_div(4)
-            .unwrap_or(0)
-            .min(area.height.saturating_sub(height)),
-        width,
-        height,
-    };
-    let inner = Card::new("hover").hints(HINTS).render(frame, card, t);
-    frame.render_widget(
-        Paragraph::new(text)
-            .style(Style::default().fg(t.text))
-            .wrap(Wrap { trim: false }),
-        inner,
+    let bounds = text_budget(crate::to_cells(pane));
+    let column = x
+        .saturating_sub(2)
+        .min(bounds.x.saturating_add(bounds.width.saturating_sub(42)));
+    let place = |rows| under_line(y, column, ViewGeometry { columns: 66, rows }, bounds);
+    let available = place(u16::MAX);
+    if available.height < 2 || available.width < 12 {
+        return;
+    }
+    let rows = Rows::layout(
+        card,
+        usize::from(available.width.saturating_sub(3)),
+        usize::from(available.height.saturating_sub(1)),
     );
-}
-
-/// Rows `text` occupies under ratatui's `Wrap { trim: false }` at
-/// `width` cells: greedy fill, breaking at the last space when one
-/// exists, hard-breaking words longer than the width — never an
-/// undercount (an over-tall card clamps at the area bound; a cut
-/// loses content).
-fn wrapped_rows(text: &str, width: u16) -> usize {
-    let width = usize::from(width).max(1);
-    text.lines()
-        .map(|line| {
-            let mut rows = 1usize;
-            let mut used = 0usize;
-            let mut last_space = 0usize; // `used` before the last space
-            for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(line, true) {
-                let w = strop_paint::clip::width(grapheme);
-                if used.saturating_add(w) > width {
-                    rows = rows.saturating_add(1);
-                    if grapheme.trim().is_empty() {
-                        // the space stays trailing on the previous row
-                        used = 0;
-                    } else if last_space > 0 {
-                        // break at the space: the next row starts with
-                        // the content after it plus this grapheme
-                        used = used
-                            .saturating_sub(last_space)
-                            .saturating_sub(1)
-                            .saturating_add(w);
-                        last_space = 0;
-                    } else {
-                        used = w;
-                    }
-                    while used > width {
-                        rows = rows.saturating_add(1);
-                        used = used.saturating_sub(width);
-                    }
-                    continue;
-                }
-                if grapheme.trim().is_empty() {
-                    last_space = used;
-                }
-                used = used.saturating_add(w);
+    if rows.visible.is_empty() {
+        return;
+    }
+    let height = u16::try_from(rows.visible.len())
+        .unwrap_or(u16::MAX)
+        .saturating_add(u16::from(rows.rule.is_some()))
+        .saturating_add(1);
+    let area = crate::from_cells(place(height));
+    frame.render_widget(Clear, area);
+    frame
+        .buffer_mut()
+        .set_style(area, Style::default().bg(t.surface));
+    let mut top = area.y;
+    for (i, range) in rows.visible.into_iter().enumerate() {
+        if rows.rule == Some(i) {
+            for column in area.x..area.right() {
+                frame.buffer_mut()[(column, top)]
+                    .set_symbol("─")
+                    .set_fg(t.guide);
             }
-            rows
-        })
-        .sum()
-}
-
-#[cfg(test)]
-mod tests {
-    /// The estimator never undercounts vs the real widget: render the
-    /// text and compare against the last non-empty row in the buffer.
-    #[test]
-    fn wrapped_rows_never_undercounts_the_real_widget() {
-        use ratatui::backend::TestBackend;
-        use ratatui::widgets::{Paragraph, Wrap};
-        use ratatui::Terminal;
-        let samples = [
-            "short",
-            "a much longer hover line that must wrap at word boundaries instead of cutting mid-word",
-            "an_extremely_long_identifier_without_any_spaces_that_forces_a_hard_break_somewhere",
-            "mixed words an_extremely_long_identifier_token and more prose after it",
-            "line one\n\nline three after a blank",
-        ];
-        for sample in samples {
-            for width in [20u16, 37, 52] {
-                let mut terminal = Terminal::new(TestBackend::new(width, 60)).unwrap();
-                terminal
-                    .draw(|f| {
-                        f.render_widget(Paragraph::new(sample).wrap(Wrap { trim: false }), f.area())
-                    })
-                    .unwrap();
-                let buffer = terminal.backend().buffer();
-                let actual = buffer
-                    .content
-                    .chunks(width as usize)
-                    .take_while(|row| row.iter().any(|cell| cell.symbol() != " "))
-                    .count();
-                let estimate = super::wrapped_rows(sample, width);
-                assert!(
-                    estimate >= actual,
-                    "{sample:?} at {width}: estimate {estimate} < actual {actual}"
-                );
-            }
+            top = top.saturating_add(1);
         }
+        let ink = if card.signature_end.is_some_and(|end| range.start < end) {
+            t.text
+        } else {
+            t.secondary
+        };
+        let line = styled_line(&card.content, range, t).style(Style::default().fg(ink));
+        frame.render_widget(
+            line,
+            Rect::new(
+                area.x.saturating_add(2),
+                top,
+                area.width.saturating_sub(3),
+                1,
+            ),
+        );
+        top = top.saturating_add(1);
+    }
+    debug_assert_eq!(top.saturating_add(1), area.bottom());
+    let footer = Rect {
+        y: top,
+        height: 1,
+        ..area
+    };
+    let note = match (rows.hidden, card.content.truncated) {
+        (0, false) => String::new(),
+        (0, true) => "truncated ".into(),
+        (n, cut) => format!(
+            "{n} more row{}{} ",
+            if n == 1 { "" } else { "s" },
+            if cut { " · truncated" } else { "" }
+        ),
+    };
+    let cells = usize::from(footer.width);
+    let space = cells.saturating_sub(width(&note));
+    frame.render_widget(Line::from(hint_spans(HINTS, space, t)), footer);
+    if !note.is_empty() && width(&note) <= cells {
+        frame.render_widget(
+            Line::from(Span::styled(note, Style::default().fg(t.muted))).right_aligned(),
+            footer,
+        );
     }
 }

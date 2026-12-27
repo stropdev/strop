@@ -29,8 +29,16 @@ pub fn text_budget(rect: CellRect) -> CellRect {
 pub struct ListSpec {
     pub rows: usize,
     pub head_rows: u16,
-    pub preview: bool,
-    pub docked: bool,
+    pub mode: ListMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListMode {
+    Docked,
+    ListOnly,
+    Adaptive,
+    /// Diagnostics keep the full row for the message, even on wide screens.
+    BelowOrDock,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +49,7 @@ pub enum Side {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ListLayout {
+    pub docked: bool,
     pub head: CellRect,
     pub rule: Option<CellRect>,
     pub list: CellRect,
@@ -49,6 +58,11 @@ pub struct ListLayout {
 }
 
 impl ListLayout {
+    /// Pane paint can be skipped only when the list covers the whole layer.
+    pub fn cleared(self, area: CellRect) -> Option<CellRect> {
+        (!self.docked).then(|| above_keys(area))
+    }
+
     /// The stacked preview has a separate titled rule. At right the title
     /// and vertical divider come out of the preview itself.
     pub fn preview_body(self) -> Option<CellRect> {
@@ -74,35 +88,42 @@ fn take_top(area: &mut CellRect, rows: u16) -> CellRect {
     top
 }
 
-/// A2: `area` already excludes the bottom key row.
-pub fn list_layout(spec: ListSpec, mut area: CellRect) -> ListLayout {
-    let rows = u16::try_from(spec.rows).unwrap_or(u16::MAX);
-    if spec.docked {
-        let height = rows.min(area.height.div_euclid(2)).saturating_add(1);
-        let above = area.height.saturating_sub(height);
-        take_top(&mut area, above);
-        return ListLayout {
-            head: take_top(&mut area, 1),
-            rule: None,
-            list: area,
-            preview: None,
-            preview_rule: None,
-        };
+fn docked_layout(mut area: CellRect, rows: u16) -> ListLayout {
+    let height = rows.min(area.height.div_euclid(2)).saturating_add(1);
+    let above = area.height.saturating_sub(height);
+    take_top(&mut area, above);
+    ListLayout {
+        docked: true,
+        head: take_top(&mut area, 1),
+        rule: None,
+        list: area,
+        preview: None,
+        preview_rule: None,
     }
+}
+
+/// A2: `area` already excludes the bottom key row.
+pub fn list_layout(spec: ListSpec, frame: CellRect) -> ListLayout {
+    let rows = u16::try_from(spec.rows).unwrap_or(u16::MAX);
+    if spec.mode == ListMode::Docked {
+        return docked_layout(frame, rows);
+    }
+    let mut area = frame;
     let head = take_top(&mut area, spec.head_rows);
     let rule = (area.height > 0).then(|| take_top(&mut area, 1));
     let mut layout = ListLayout {
+        docked: false,
         head,
         rule,
         list: area,
         preview: None,
         preview_rule: None,
     };
-    if !spec.preview || area.width == 0 || area.height == 0 {
+    if spec.mode == ListMode::ListOnly {
         return layout;
     }
-    if area.width >= 130 {
-        if area.height == 1 {
+    if spec.mode == ListMode::Adaptive && area.width >= 130 {
+        if area.height <= 1 {
             return layout;
         }
         let width = u32::from(area.width)
@@ -124,8 +145,13 @@ pub fn list_layout(spec: ListSpec, mut area: CellRect) -> ListLayout {
     };
     let wanted = rows.saturating_add(1);
     let height = wanted.min(cap);
-    if available.saturating_sub(height) < 4 {
-        layout.list.height = wanted.min(area.height);
+    if area.width == 0 || available.saturating_sub(height) < 4 {
+        if spec.mode == ListMode::BelowOrDock {
+            return docked_layout(frame, rows);
+        }
+        if area.width > 0 {
+            layout.list.height = wanted.min(area.height);
+        }
     } else {
         layout.list = take_top(&mut area, height);
         layout.preview_rule = Some(take_top(&mut area, 1));
@@ -142,16 +168,30 @@ pub struct PreparedPicker {
     pub theme_detail: Option<CellRect>,
 }
 
-fn picker_owns_frame(kind: Kind) -> bool {
-    matches!(
-        kind,
+fn list_mode(picker: &Picker) -> ListMode {
+    match picker.kind {
+        Kind::Diagnostics if picker.current().is_some() => ListMode::BelowOrDock,
         Kind::Files
-            | Kind::Search
-            | Kind::Symbols
-            | Kind::WorkspaceSymbols
-            | Kind::Jumps
-            | Kind::Locations
-    )
+        | Kind::Search
+        | Kind::Symbols
+        | Kind::WorkspaceSymbols
+        | Kind::Jumps
+        | Kind::Locations => {
+            if picker.rows.is_empty() {
+                ListMode::ListOnly
+            } else {
+                ListMode::Adaptive
+            }
+        }
+        Kind::Diagnostics
+        | Kind::Buffers
+        | Kind::RemoteHosts
+        | Kind::RemoteAddress
+        | Kind::Actions
+        | Kind::TabSize
+        | Kind::Theme
+        | Kind::Branches => ListMode::Docked,
+    }
 }
 
 fn above_keys(area: CellRect) -> CellRect {
@@ -161,15 +201,9 @@ fn above_keys(area: CellRect) -> CellRect {
     }
 }
 
-/// Pane paint can be skipped when a workspace list covers its whole layer.
-pub fn picker_cleared(area: CellRect, kind: Kind) -> Option<CellRect> {
-    picker_owns_frame(kind).then(|| above_keys(area))
-}
-
 pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker {
     let area = above_keys(geometry.into());
-    let docked = !picker_owns_frame(picker.kind);
-    let preview = !docked && !picker.rows.is_empty();
+    let mode = list_mode(picker);
     let head_rows = if picker.replacement_visible { 3 } else { 2 };
     let rows = if picker.kind == Kind::RemoteAddress {
         3
@@ -193,8 +227,7 @@ pub fn prepare_picker(picker: &Picker, geometry: ViewGeometry) -> PreparedPicker
         ListSpec {
             rows: if detail { rows.saturating_add(3) } else { rows },
             head_rows,
-            preview,
-            docked,
+            mode,
         },
         area,
     );
@@ -320,8 +353,7 @@ mod tests {
         ListSpec {
             rows,
             head_rows,
-            preview: true,
-            docked: false,
+            mode: ListMode::Adaptive,
         }
     }
 
@@ -394,14 +426,18 @@ mod tests {
             for height in (0..=48).chain([u16::MAX - 3]) {
                 let area = CellRect::new(2, 3, width, height);
                 for rows in [0, 1, 7, 12, 100, usize::MAX] {
-                    for (preview, docked) in [(true, false), (false, true), (false, false)] {
+                    for mode in [
+                        ListMode::Adaptive,
+                        ListMode::Docked,
+                        ListMode::ListOnly,
+                        ListMode::BelowOrDock,
+                    ] {
                         for head_rows in [2, 3] {
                             let layout = list_layout(
                                 ListSpec {
                                     rows,
                                     head_rows,
-                                    preview,
-                                    docked,
+                                    mode,
                                 },
                                 area,
                             );
@@ -429,6 +465,9 @@ mod tests {
                                     );
                                 }
                             }
+                            let docked = mode == ListMode::Docked
+                                || (mode == ListMode::BelowOrDock && layout.preview.is_none());
+                            assert_eq!(layout.docked, docked);
                             if docked {
                                 assert_eq!(
                                     layout.list.height,

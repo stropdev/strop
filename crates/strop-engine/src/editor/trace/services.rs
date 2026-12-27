@@ -246,7 +246,7 @@ pub(crate) fn lsp(event: &strop_lsp::LspEvent) {
                 "service":"lsp","result":"code_actions","context":context,"count":actions.len(),
             }),
             LspEvent::HoverText { context, text } => json!({
-                "service":"lsp","result":"hover","context":context,"bytes":text.len(),
+                "service":"lsp","result":"hover","context":context,"bytes":text.page.len(),
             }),
             LspEvent::Note { context, text } => json!({
                 "service":"lsp","result":"note","context":context,"bytes":text.len(),

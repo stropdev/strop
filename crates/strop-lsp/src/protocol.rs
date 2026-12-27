@@ -397,6 +397,31 @@ pub struct DiagnosticContext {
     pub version: Option<WireVersion>,
 }
 
+/// The server's hover before any rendering. An empty source is a successful
+/// reply with no hover information, not a request failure.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HoverSource {
+    /// Text for Enter: the original markup or the legacy values joined by LF.
+    pub page: String,
+    /// Card source, with legacy code blocks fenced. `None` means literal text.
+    pub markdown: Option<String>,
+}
+
+impl From<String> for HoverSource {
+    fn from(page: String) -> Self {
+        Self {
+            page,
+            markdown: None,
+        }
+    }
+}
+
+impl From<&str> for HoverSource {
+    fn from(page: &str) -> Self {
+        page.to_owned().into()
+    }
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum LspEvent {
     Diagnostics {
@@ -433,7 +458,7 @@ pub enum LspEvent {
     },
     HoverText {
         context: ReplyContext,
-        text: String,
+        text: HoverSource,
     },
     GotoLocation {
         context: ReplyContext,

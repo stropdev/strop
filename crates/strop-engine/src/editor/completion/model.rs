@@ -3,6 +3,7 @@
 use super::acceptance::AcceptanceRefusal;
 use super::context::CompletionContext;
 use super::words::WordSuggestions;
+pub(crate) use crate::editor::documentation::PreparedDocumentation;
 use std::sync::Arc;
 use strop_core::worker::{Outcome, WorkerId};
 use strop_lsp::completion::{CompletionList, CompletionReply};
@@ -66,13 +67,6 @@ impl LanguageSuggestions {
                         .is_none_or(|mode| mode == strop_lsp::completion::InsertTextMode::AS_IS)
             })
     }
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub(super) struct PreparedDocumentation {
-    pub text: Arc<str>,
-    pub spans: Vec<strop_syntax::Span>,
-    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]

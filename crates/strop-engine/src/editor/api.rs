@@ -129,7 +129,7 @@ impl Editor {
 
     /// The LSP hover card text, when one is up (readonly; AR02).
     pub fn hover_card(&self) -> Option<&str> {
-        self.hover_card.as_deref()
+        self.hover_card.as_ref().map(|card| card.page.as_str())
     }
 
     /// The statusline message (readonly; AR02).
@@ -253,10 +253,10 @@ impl Editor {
         self.hunk_snapshot.get_or_insert_default().untracked = untracked;
     }
 
-    /// Fixture hook (tests only): plant an LSP hover card.
+    /// Supply Markdown to the real preparer for grid fixtures.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fixture_set_hover_card(&mut self, card: Option<String>) {
-        self.hover_card = card;
+    pub fn fixture_set_hover_card(&mut self, page: Option<String>) {
+        self.hover_card = page.map(|page| lsp::hover::fixture(self.analysis.queries.clone(), page));
     }
 
     /// The armed search, when `n`/`N` have something to replay

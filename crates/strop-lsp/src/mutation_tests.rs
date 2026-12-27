@@ -1,10 +1,10 @@
 use crate::protocol::{
-    Diag, LocKind, RequestId, RequestKind, ResolvedDiag, ServerColumn, ServerId, Severity,
-    WireVersion,
+    Diag, HoverSource, LocKind, RequestId, RequestKind, ResolvedDiag, ServerColumn, ServerId,
+    Severity, WireVersion,
 };
 use crate::{
-    checked_byte_offset, diag_from_lsp, hover_text, registry, PositionEncoding, ServerCaps,
-    ServerPosition, Workspace,
+    checked_byte_offset, diag_from_lsp, registry, PositionEncoding, ServerCaps, ServerPosition,
+    Workspace,
 };
 use async_lsp::lsp_types as lsp;
 use std::path::{Path, PathBuf};
@@ -104,35 +104,97 @@ fn the_encoding_is_utf16_unless_the_server_picks_utf8() {
     );
 }
 
-#[test]
-fn hover_contents_flatten_to_text() {
-    let hover = |contents| lsp::Hover {
+fn hover(contents: lsp::HoverContents) -> HoverSource {
+    lsp::Hover {
         contents,
         range: None,
+    }
+    .into()
+}
+
+fn code(language: &str, value: &str) -> lsp::MarkedString {
+    lsp::MarkedString::LanguageString(lsp::LanguageString {
+        language: language.into(),
+        value: value.into(),
+    })
+}
+
+#[test]
+fn hover_format_comes_from_the_server_not_the_text() {
+    let raw = "  # doc\r\n<b>café</b> `code`\n";
+    let markup = |kind| {
+        hover(lsp::HoverContents::Markup(lsp::MarkupContent {
+            kind,
+            value: raw.into(),
+        }))
     };
+    let plain = markup(lsp::MarkupKind::PlainText);
+    assert_eq!(plain.page, raw);
+    assert_eq!(plain.markdown, None);
+    assert_eq!(HoverSource::from(raw), plain);
+    assert_eq!(HoverSource::from(raw.to_owned()), plain);
+
+    let markdown = markup(lsp::MarkupKind::Markdown);
+    assert_eq!(markdown.page, raw);
+    assert_eq!(markdown.markdown.as_deref(), Some(raw));
     assert_eq!(
-        hover_text(&hover(lsp::HoverContents::Markup(lsp::MarkupContent {
-            kind: lsp::MarkupKind::Markdown,
-            value: "# doc".into()
-        }))),
-        "# doc"
-    );
-    assert_eq!(
-        hover_text(&hover(lsp::HoverContents::Scalar(
-            lsp::MarkedString::String("plain".into())
+        hover(lsp::HoverContents::Scalar(lsp::MarkedString::String(
+            raw.into()
         ))),
-        "plain"
+        markdown
+    );
+}
+
+#[test]
+fn legacy_hover_fences_only_the_card_and_keeps_array_order() {
+    let source = hover(lsp::HoverContents::Array(vec![
+        lsp::MarkedString::String("# Example".into()),
+        code("rust", "fn café() {}\n````\nend\n"),
+        lsp::MarkedString::String("then".into()),
+        code("c++", "int main();"),
+    ]));
+    assert_eq!(
+        source.page,
+        "# Example\nfn café() {}\n````\nend\n\nthen\nint main();"
     );
     assert_eq!(
-        hover_text(&hover(lsp::HoverContents::Array(vec![
-            lsp::MarkedString::String("one".into()),
-            lsp::MarkedString::LanguageString(lsp::LanguageString {
-                language: "rust".into(),
-                value: "two".into()
-            }),
-        ]))),
-        "one\ntwo"
+        source.markdown.as_deref(),
+        Some(
+            "# Example\n`````rust\nfn café() {}\n````\nend\n`````\nthen\n```c++\nint main();\n```"
+        )
     );
+}
+
+#[test]
+fn legacy_hover_language_cannot_inject_markdown() {
+    for label in [
+        "rust\n```\n# injected",
+        "rust`",
+        "rust html",
+        "rust\rpython",
+    ] {
+        let source = hover(lsp::HoverContents::Scalar(code(label, "value")));
+        assert_eq!(source.page, "value");
+        assert_eq!(source.markdown.as_deref(), Some("```\nvalue\n```"));
+    }
+}
+
+#[test]
+fn empty_hover_values_do_not_create_a_card_from_fences_or_separators() {
+    for contents in [
+        lsp::HoverContents::Array(vec![]),
+        lsp::HoverContents::Scalar(code("rust", "")),
+        lsp::HoverContents::Array(vec![
+            code("rust", ""),
+            lsp::MarkedString::String(" ".into()),
+        ]),
+        lsp::HoverContents::Markup(lsp::MarkupContent {
+            kind: lsp::MarkupKind::Markdown,
+            value: String::new(),
+        }),
+    ] {
+        assert_eq!(hover(contents), HoverSource::default());
+    }
 }
 
 #[test]

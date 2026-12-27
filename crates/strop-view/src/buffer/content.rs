@@ -232,14 +232,14 @@ pub(super) fn paint_content(
         }
     }
     if reached_end {
-        if let Some((note, cell)) = &style.note {
-            // virtual EOL annotation at the line's absolute end cell.
+        let mut expanded = String::new();
+        let annotation = if let Some((note, cell)) = &style.note {
+            // A row owner's virtual annotation starts at the absolute end cell.
             // Tabs expand against the line's absolute stops BEFORE
             // clipping — clip_end measures printable cells, not tab
             // stops, and a raw tab would emit as a replacement cell
             // (0068 B1).
             let budget = right.saturating_sub(end_cell.get());
-            let mut expanded = String::new();
             let mut at = end_cell.get();
             for grapheme in
                 unicode_segmentation::UnicodeSegmentation::graphemes(note.as_str(), true)
@@ -255,7 +255,13 @@ pub(super) fn paint_content(
                     at += strop_paint::clip::width(grapheme);
                 }
             }
-            let note = strop_paint::clip::clip_end(&expanded, budget);
+            Some((strop_paint::clip::clip_end(&expanded, budget), *cell))
+        } else {
+            style
+                .diagnostic
+                .map(|(note, cell)| (std::borrow::Cow::Borrowed(note), cell))
+        };
+        if let Some((note, cell)) = annotation {
             for (glyph, grapheme) in RopeGraphemes::new_at(note.as_ref().into(), tab, end_cell) {
                 if glyph.cell.get() >= right {
                     break;
@@ -271,10 +277,10 @@ pub(super) fn paint_content(
                         x0 + visible.x,
                         visible.width,
                         strop_core::layout::printable_grapheme(&grapheme),
-                        *cell,
+                        cell,
                     );
                 } else {
-                    out.blanks(x0 + visible.x, visible.width, *cell);
+                    out.blanks(x0 + visible.x, visible.width, cell);
                 }
                 used = visible.x + visible.width;
             }

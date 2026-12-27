@@ -541,11 +541,8 @@ fn theme_row(
 
 // ---- diagnostics ------------------------------------------------------------
 
-/// `▌ ● cannot find function …      editmap.rs:25` (U8): severity glyph
-/// in its colour, the message in text, the location in secondary at
-/// the right edge. The engine writes `{path}:{line} {E|W|I|H} {message}`
-/// and the message into the payload's `line_text`; the severity letter
-/// is read from the row text at the offset those fields pin.
+/// `▌ ● cannot find function …      editmap.rs:25` (U8). The badge and
+/// filter subject survive both local and remote paths with spaces.
 fn diagnostic_row(
     t: &Tokens,
     item: &strop_picker::Item,
@@ -553,17 +550,10 @@ fn diagnostic_row(
     width: u16,
     active: bool,
 ) -> Line<'static> {
-    let (location, line, message) = match &item.payload {
-        strop_picker::Payload::Grep {
-            location,
-            line,
-            line_text,
-            ..
-        } => (
-            Label::from_location(location, root),
-            *line,
-            line_text.to_string(),
-        ),
+    let (location, line) = match &item.payload {
+        strop_picker::Payload::Grep { location, line, .. } => {
+            (Label::from_location(location, root), *line)
+        }
         strop_picker::Payload::Remote {
             endpoint,
             path,
@@ -575,7 +565,6 @@ fn diagnostic_row(
                 root,
             ),
             *line,
-            item.text.clone(),
         ),
         strop_picker::Payload::File(_)
         | strop_picker::Payload::Buffer(_)
@@ -590,36 +579,36 @@ fn diagnostic_row(
         | strop_picker::Payload::ProjectStatus(_)
         | strop_picker::Payload::Branch(_) => return generic_row(t, item, &[], width, active),
     };
-    let severity = item
-        .text
-        .split(' ')
-        .nth(1)
-        .and_then(|word| word.chars().next());
-    let (glyph, color) = match severity {
-        Some('E') => ("●", t.error),
-        Some('W') => ("▲", t.warning),
-        Some('I') => ("ℹ", t.info),
+    let (glyph, color) = match item.badge.as_deref() {
+        Some("E") => ("●", t.error),
+        Some("W") => ("▲", t.warning),
+        Some("I") => ("ℹ", t.info),
         _ => ("·", t.hint),
     };
-    let line = format!(":{line}");
-    // marker + ` ● ` = 4 cells before the message
-    let budget = usize::from(width).saturating_sub(4);
-    let loc_w = location.width().saturating_add(clip::width(&line));
-    let message_budget = budget.saturating_sub(loc_w.saturating_add(2));
-    let message = message.replace('\n', " · ");
-    let message = clip::clip_end(&message, message_budget.max(4));
-    let used = clip::width(&message).saturating_add(4);
-    let pad = usize::from(width)
-        .saturating_sub(used.saturating_add(loc_w))
-        .max(1);
     let mut spans = vec![
         row_marker(active, t),
         plain(format!(" {glyph} "), Style::default().fg(color)),
-        plain(message.into_owned(), Style::default().fg(t.text)),
-        plain(" ".repeat(pad), Style::default()),
     ];
-    spans.extend(location.spans(Role::Row, t));
-    spans.push(plain(line, Style::default().fg(t.secondary)));
+    let message = item.facts().text.replace('\n', " · ");
+    let number = format!(":{line}");
+    // After the marker and severity, the message gets first claim on half
+    // the row. Clip the path from the left, never the authority or number.
+    let budget = usize::from(width).saturating_sub(4);
+    let reserve = clip::width(&message).min(budget.div_ceil(2));
+    let path_room = budget.saturating_sub(reserve.saturating_add(2).saturating_add(number.len()));
+    let place = location.clipped(path_room);
+    let place_width = place.width();
+    if place_width > path_room || (place.path == "…" && place.path != location.path) {
+        spans.push(plain(message, Style::default().fg(t.text)));
+        return finish(t, spans, width, active);
+    }
+    let left = budget.saturating_sub(place_width.saturating_add(number.len()));
+    let message = clip::clip_end(&message, left.saturating_sub(2));
+    let gap = left.saturating_sub(clip::width(&message));
+    spans.push(plain(message.into_owned(), Style::default().fg(t.text)));
+    spans.push(plain(" ".repeat(gap), Style::default()));
+    spans.extend(place.spans(Role::Row, t));
+    spans.push(plain(number, Style::default().fg(t.secondary)));
     finish(t, spans, width, active)
 }
 

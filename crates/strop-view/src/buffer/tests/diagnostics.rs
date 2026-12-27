@@ -1,10 +1,7 @@
 use super::*;
 
-#[test]
-fn cursor_line_shows_eol_diagnostic() {
-    let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
-    let rel = "strop-eol-diag-test.rs";
-    e.fixture_path(Some(rel.into()));
+fn diagnostic_editor(source: &str, message: &str) -> Editor {
+    let mut e = Editor::new(Buffer::from_text(source));
     e.fixture_insert_diagnostics(
         e.current(),
         crate::editor::DocumentDiagnostics {
@@ -14,34 +11,76 @@ fn cursor_line_shows_eol_diagnostic() {
                 col: strop_core::id::ByteColumn::new(4),
                 severity: strop_lsp::Severity::Error,
                 end_line: strop_core::id::LineIndex::new(0),
-                end_col: strop_core::id::ByteColumn::new(8),
-                message: "mismatched types".into(),
+                end_col: strop_core::id::ByteColumn::new(e.buf().line_end(0)),
+                message: message.into(),
             }],
         },
     );
-    let frame = crate::frame_string(&mut e, 60, 10).unwrap();
-    assert!(frame.contains("●"), "gutter sign: {frame}");
-    assert!(frame.contains("▍ mismatched types"), "eol note: {frame}");
+    e
+}
+
+#[test]
+fn cursor_line_shows_eol_diagnostic_only_in_the_driven_split_when_it_fits() {
+    let mut e = diagnostic_editor(
+        "let count: i32 = current.total_cents();\n",
+        "mismatched types",
+    );
+    e.split(true, None);
+    let narrow = crate::frame_string(&mut e, 80, 10).unwrap();
+    assert!(narrow.contains("› mismatched types"), "{narrow}");
+    assert!(!narrow.contains('▍'), "{narrow}");
+    let wide = crate::frame_string(&mut e, 160, 10).unwrap();
+    assert_eq!(wide.matches("▍ mismatched types").count(), 1, "{wide}");
+    assert!(!wide.contains("› mismatched types"), "{wide}");
+}
+
+#[test]
+fn golden_diagnostic_after_a_jump_moves_between_the_line_and_echo_on_resize() {
+    let mut e = diagnostic_editor(
+        "let count: i32 = current.total_cents();\n",
+        "mismatched types",
+    );
+    e.fixture_path(Some("ledger.rs".into()));
+    e.set_theme(strop_core::theme::ThemeId::Copper);
+    e.feed_text("]d");
+    for (columns, place) in [(80, "inline"), (48, "echo")] {
+        let grid = crate::golden_tests::frame(
+            &mut e,
+            &mut crate::golden_tests::settle_analysis(),
+            (columns, 8),
+        );
+        let text = crate::grid_text(&grid, 8);
+        assert_eq!(text.matches("mismatched types").count(), 1, "{text}");
+        assert_eq!(
+            text.contains("▍ mismatched types"),
+            place == "inline",
+            "{text}"
+        );
+        assert_eq!(
+            text.contains("› mismatched types"),
+            place == "echo",
+            "{text}"
+        );
+        crate::golden::assert_golden(&format!("diagnostic-{place}-copper-{columns}x8"), &grid);
+    }
+}
+
+#[test]
+fn the_first_wide_grapheme_and_ellipsis_need_three_free_cells_after_the_prefix() {
+    let mut e = diagnostic_editor("\t界e\u{301}\n", "語abc");
+    // Six gutter cells, seven source cells, the prefix and one track cell:
+    // at 20 columns just two cells remain, at 21 the wide glyph fits with ….
+    for columns in [20, 21, 20] {
+        let frame = crate::frame_string(&mut e, columns, 8).unwrap();
+        assert_eq!(frame.contains("▍ 語…"), columns == 21, "{frame}");
+        assert_eq!(frame.contains("› 語abc"), columns == 20, "{frame}");
+        assert_eq!(frame.contains('▍'), columns == 21, "{frame}");
+    }
 }
 
 #[test]
 fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
-    let mut e = Editor::new(Buffer::from_text("let x = 1;\n"));
-    e.fixture_path(Some("strop-quiet-diag-test.rs".into()));
-    e.fixture_insert_diagnostics(
-        e.current(),
-        crate::editor::DocumentDiagnostics {
-            revision: e.buf().revision(),
-            items: vec![strop_lsp::ResolvedDiag {
-                line: strop_core::id::LineIndex::new(0),
-                col: strop_core::id::ByteColumn::new(4),
-                severity: strop_lsp::Severity::Error,
-                end_line: strop_core::id::LineIndex::new(0),
-                end_col: strop_core::id::ByteColumn::new(8),
-                message: "mismatched types".into(),
-            }],
-        },
-    );
+    let mut e = diagnostic_editor("let x = 1;\n", "mismatched types");
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 10)).unwrap();
     terminal.draw(|f| crate::paint_editor(&mut e, f)).unwrap();
     let buffer = terminal.backend().buffer();
@@ -58,7 +97,8 @@ fn diagnostics_use_gutter_and_eol_without_underlining_source_cells() {
         .map(|x| &buffer[(x, 0)])
         .find(|cell| cell.symbol() == "▍")
         .expect("cursor-line diagnostic note");
-    assert_eq!(note.fg, crate::tokens().dim(error));
+    assert_eq!(note.fg, error);
+    assert_eq!(note.bg, crate::tokens().cursorline);
 
     let gutter = e.left_inset(e.current()) as u16;
     assert_eq!(gutter, 6, "sign, three digits, the number gap");

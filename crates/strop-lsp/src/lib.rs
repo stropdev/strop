@@ -17,7 +17,7 @@ pub mod protocol;
 pub mod registry;
 
 pub use caps::ServerCaps;
-pub use convert::{diag_from_lsp, hover_text};
+pub use convert::diag_from_lsp;
 pub use protocol::*;
 pub use target::Workspace;
 #[cfg(test)]

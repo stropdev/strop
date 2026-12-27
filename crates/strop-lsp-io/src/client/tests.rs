@@ -351,7 +351,7 @@ fn preinit_close_discards_old_open_and_queued_requests_and_converts_after_negoti
         let LspEvent::HoverText { context, text } = event(&rx).await else {
             panic!("hover")
         };
-        assert_eq!(text, "new incarnation");
+        assert_eq!(text.page, "new incarnation");
         assert_eq!(context.stamp, wanted);
         assert_eq!(context.encoding, PositionEncoding::Utf8);
         wire.stop().await;
@@ -471,7 +471,7 @@ fn live_close_reopen_sends_fresh_content_and_reordered_replies_keep_original_own
         else {
             panic!("hover")
         };
-        assert_eq!(text, "fresh");
+        assert_eq!(text.page, "fresh");
         assert_eq!(fresh.stamp, new_stamp);
         wire.answer(&old_request, "late").await;
         let LspEvent::HoverText {
@@ -481,7 +481,7 @@ fn live_close_reopen_sends_fresh_content_and_reordered_replies_keep_original_own
         else {
             panic!("hover")
         };
-        assert_eq!(text, "late");
+        assert_eq!(text.page, "late");
         assert_eq!(late.stamp, old_stamp);
         assert_ne!(fresh.stamp.document, late.stamp.document);
         assert_eq!(fresh.stamp.revision, late.stamp.revision);
@@ -685,7 +685,8 @@ fn content_modified_retries_once_and_keeps_the_original_context() {
         let LspEvent::HoverText { context, text } = event(&rx).await else {
             panic!("hover")
         };
-        assert_eq!(text, "after retry");
+        assert_eq!(text.page, "after retry");
+        assert_eq!(text.markdown.as_deref(), Some("after retry"));
         assert_eq!(context.stamp, wanted);
         wire.stop().await;
     });

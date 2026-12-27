@@ -14,6 +14,7 @@ use strop_workspace::{Filesystem, ResourceLocation};
 
 pub(crate) mod attach;
 mod events;
+pub(crate) mod hover;
 mod lifecycle;
 pub(crate) mod locations;
 mod navigation;
@@ -41,13 +42,14 @@ pub struct LspServer {
 
 impl Editor {
     pub(crate) fn open_hover_document(&mut self) {
-        let Some(text) = self.hover_card.take() else {
+        let Some(card) = self.hover_card.take() else {
             return;
         };
-        let mut document = super::Document::documentation(strop_core::Buffer::from_text(&text));
+        let mut document =
+            super::Document::documentation(strop_core::Buffer::from_text(&card.page));
         document.set_return_point(self.jump_record());
         let Ok(id) = self.docs.try_insert(document) else {
-            self.hover_card = Some(text);
+            self.hover_card = Some(card);
             self.message = "document identity space exhausted".into();
             return;
         };
@@ -251,14 +253,13 @@ impl Editor {
         let Some(d) = target else {
             return;
         };
-        let (line, col, msg) = (d.line.get(), d.col.get(), d.message.clone());
+        let (line, col) = (d.line.get(), d.col.get());
         let start = self
             .buf()
             .line_start(line.min(self.buf().len_lines().saturating_sub(1)));
         self.set_head(self.buf().clamp_boundary(start + col));
         self.clamp_cursor();
         self.scroll_to_cursor(self.view_rows());
-        self.message = msg;
     }
 
     pub(crate) fn open_diagnostics_picker(&mut self) {
@@ -281,64 +282,50 @@ impl Editor {
                 .unwrap_or(&doc.path)
                 .to_str()
                 .map(Into::into);
+            let endpoint = doc
+                .filesystem
+                .endpoint()
+                .map(ToString::to_string)
+                .unwrap_or_default();
             for d in diags {
-                let line = d.line.get() + 1;
-                let col = d.col.get() + 1;
-                let facts = |text: &str| strop_picker::ItemFacts {
-                    path: path.clone(),
-                    // content filters match the message
-                    subject: Some((text.len() - d.message.len()) as u32..text.len() as u32),
-                    ..Default::default()
+                let line = d.line.get().saturating_add(1);
+                let col = d.col.get().saturating_add(1);
+                let badge = d.severity_char().to_string();
+                // Flat needles rank the whole row. Paint and Boolean content
+                // atoms read just the message, even with spaces in the path.
+                let mut text = format!("{endpoint}{}:{line} {badge} ", doc.path.display());
+                let end = text.len().saturating_add(d.message.len());
+                let (Ok(start), Ok(end)) = (u32::try_from(text.len()), u32::try_from(end)) else {
+                    self.message = "diagnostic too long for picker".into();
+                    return;
                 };
-                match &doc.filesystem {
-                    Filesystem::Local => {
-                        let text = format!(
-                            "{}:{} {} {}",
-                            doc.path.display(),
-                            line,
-                            d.severity_char(),
-                            d.message
-                        );
-                        items.push(Item {
-                            badge: None,
-                            facts: facts(&text),
-                            text,
-                            payload: Payload::Grep {
-                                location: strop_workspace::ResourceLocation::local(
-                                    doc.path.clone(),
-                                ),
-                                line,
-                                col,
-                                match_len: 1,
-                                line_text: d.message.clone().into(),
-                            },
-                        })
-                    }
-                    // Remote diagnostics carry their endpoint: the
-                    // preview stays local-clean and acceptance opens
-                    // the remote target (0036).
-                    Filesystem::Remote(endpoint) => {
-                        let text = format!(
-                            "{}{}:{} {} {}",
-                            endpoint,
-                            doc.path.display(),
-                            line,
-                            d.severity_char(),
-                            d.message
-                        );
-                        items.push(Item {
-                            badge: None,
-                            facts: facts(&text),
-                            text,
-                            payload: Payload::Remote {
-                                endpoint: endpoint.clone(),
-                                path: doc.path.clone(),
-                                line,
-                                col,
-                            },
-                        })
-                    }
-                }
+                text.push_str(&d.message);
+                let payload = match &doc.filesystem {
+                    Filesystem::Local => Payload::Grep {
+                        location: doc.clone(),
+                        line,
+                        col,
+                        match_len: 1,
+                        line_text: d.message.clone().into(),
+                    },
+                    // Preview and acceptance both use this exact endpoint (0036).
+                    Filesystem::Remote(endpoint) => Payload::Remote {
+                        endpoint: endpoint.clone(),
+                        path: doc.path.clone(),
+                        line,
+                        col,
+                    },
+                };
+                items.push(Item {
+                    badge: Some(badge.into()),
+                    facts: strop_picker::ItemFacts {
+                        path: path.clone(),
+                        subject: Some(start..end),
+                        ..Default::default()
+                    },
+                    text,
+                    payload,
+                });
             }
         }
         if items.is_empty() {

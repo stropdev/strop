@@ -224,6 +224,51 @@ pub(crate) fn contrast(first: ratatui::style::Color, second: ratatui::style::Col
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
+#[test]
+fn inline_diagnostics_use_full_severity_ink_on_every_cursor_line() {
+    use strop_core::id::{ByteColumn, LineIndex};
+    use strop_lsp::{ResolvedDiag, Severity};
+    use strop_paint::rows::diagnostics::DiagnosticSeverity;
+
+    for id in ThemeId::ALL {
+        let t = Tokens::new(id);
+        let mut editor = Editor::new(Buffer::from_text("word\n"));
+        editor.set_theme(id);
+        for (severity, ink) in [
+            (Severity::Error, DiagnosticSeverity::Error),
+            (Severity::Warning, DiagnosticSeverity::Warning),
+            (Severity::Information, DiagnosticSeverity::Information),
+            (Severity::Hint, DiagnosticSeverity::Hint),
+        ] {
+            editor.fixture_insert_diagnostics(
+                editor.current(),
+                crate::editor::DocumentDiagnostics {
+                    revision: editor.buf().revision(),
+                    items: vec![ResolvedDiag {
+                        line: LineIndex::new(0),
+                        col: ByteColumn::new(0),
+                        end_line: LineIndex::new(0),
+                        end_col: ByteColumn::new(4),
+                        severity,
+                        message: "Check this".into(),
+                    }],
+                },
+            );
+            let grid = draw_at(&mut editor, 40, 6);
+            let text = (0..40)
+                .map(|x| &grid[(x, 0)])
+                .find(|cell| cell.symbol() == "C")
+                .unwrap();
+            assert_eq!(text.fg, t.severity(ink), "{id:?}: {severity:?}");
+            assert_eq!(text.bg, t.cursorline, "{id:?}: {severity:?}");
+            assert!(
+                contrast(text.fg, text.bg) >= 4.5,
+                "{id:?}: {severity:?}: {text:?}"
+            );
+        }
+    }
+}
+
 /// The right-margin thumb is a half cell, and it must read against
 /// the base plane (3:1) on every palette. A sign colour cannot also clear
 /// 3:1 against the thumb (both sit on the same side of the base), so a mark

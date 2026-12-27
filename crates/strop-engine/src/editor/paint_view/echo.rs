@@ -60,9 +60,13 @@ pub fn echo_view(editor: &Editor) -> Option<EchoView<'_>> {
             right: None,
         });
     }
-    editor.io_status().map(|status| EchoView {
-        kind: EchoKind::Io,
-        text: status,
+    let (kind, text) = match editor.io_status() {
+        Some(status) => (EchoKind::Io, status),
+        None => (EchoKind::Message, editor.diagnostic_echo()?),
+    };
+    Some(EchoView {
+        kind,
+        text,
         second: None,
         hints: &[],
         right: None,

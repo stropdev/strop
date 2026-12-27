@@ -1,4 +1,4 @@
-//! Scripted Rust member completions for a test's isolated XDG config.
+//! Scripted Rust member completions, hover and diagnostics for a test's isolated XDG config.
 use std::path::Path;
 
 pub fn install(config: &Path) {

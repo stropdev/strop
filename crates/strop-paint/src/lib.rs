@@ -310,10 +310,18 @@ pub struct Cards {
     /// The offer of an unsaved draft; it owns input until answered.
     pub recovery: Option<RecoveryOffer>,
     pub blame: Option<BlameView>,
-    /// The server's hover text.
-    pub hover: Option<String>,
+    /// Prepared overlay for the current line, shared across relayouts.
+    pub under: Option<std::sync::Arc<UnderCard>>,
     /// First launch on an empty scratch buffer.
     pub welcome: bool,
+}
+
+/// An optional leading signature and prose, with byte offsets into the
+/// same prepared text. Wrapping is a function of the active pane's width.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnderCard {
+    pub content: DocumentationView,
+    pub signature_end: Option<usize>,
 }
 
 /// The commit card for the cursor line.

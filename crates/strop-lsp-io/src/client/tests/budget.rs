@@ -82,7 +82,7 @@ async fn still_serves(
     let LspEvent::HoverText { text, .. } = event(rx).await else {
         panic!("the next request is answered")
     };
-    assert_eq!(text, "still here");
+    assert_eq!(text.page, "still here");
     while let Ok(event) = rx.try_recv() {
         assert!(
             !matches!(event, LspEvent::Failed { .. }),

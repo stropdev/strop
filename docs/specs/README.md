@@ -30,9 +30,10 @@ Status: adopted on 2026-12-09 with the foundation plan ([RFC](../rfcs/2026-12-09
 | [bottom-row.md](bottom-row.md) | Modeline and input-owner key rows | #1038 |
 | [completion-session.md](completion-session.md) | Trigger continuation and provider merging | #1042 |
 | [completion-focus.md](completion-focus.md) | Suggested and chosen completions | #1042 |
-| [under-line.md](under-line.md) | Completion card placement and layout | #1042 |
+| [under-line.md](under-line.md) | Completion and hover card placement, preparation and layout | #1042, #1043 |
+| [inline-diagnostics.md](inline-diagnostics.md) | Cursor-line diagnostic placement and echo fallback | #1043 |
 | [notices.md](notices.md) | Message text, hints and retained feedback | #501 |
-| [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039 |
+| [list-layout.md](list-layout.md) | List, prompt and preview geometry | #1039, #1043 |
 | [file-rows.md](file-rows.md) | File order and open-file marks | #1039 |
 | [list-actions.md](list-actions.md) | Opening in splits and leaving a list | #1039 |
 | [search-continuation.md](search-continuation.md) | Project search in the file and across hits | #1040 |

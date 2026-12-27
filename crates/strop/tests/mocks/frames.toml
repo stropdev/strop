@@ -284,7 +284,9 @@ exact_rows = []
 mask = []
 differences = [6]
 matched = false
-# `18G`, cursor on `push`, `K`
+file = "src/ledger.rs"
+completion_server = true
+script = "hover-new.strop"
 
 [keys-space-new]
 mock = "docs/rfcs/2026-12-24-flow-by-flow/keys-space-new.svg"

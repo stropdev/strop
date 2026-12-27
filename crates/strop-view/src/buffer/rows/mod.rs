@@ -198,11 +198,10 @@ pub(super) fn render_pane(
             };
             style.search_line = painted.search_line;
             style.ellipsis = painted.cut;
-            style.note = painted.note.or_else(|| {
-                cursor
-                    .then(|| overlays::cursor_note(t, view, line_idx))
-                    .flatten()
-            });
+            style.note = painted.note;
+            style.diagnostic = cursor
+                .then(|| overlays::cursor_note(t, view, line_idx))
+                .flatten();
             paint_content(
                 &mut out,
                 scratch,

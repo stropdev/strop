@@ -13,7 +13,7 @@ use strop_paint::clip::{clip_end, width};
 use strop_paint::DocumentationView;
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::Tokens;
+use crate::style::Tokens;
 
 pub(super) struct Documentation<'a> {
     lines: Vec<Line<'a>>,
@@ -27,25 +27,13 @@ impl<'a> Documentation<'a> {
         let limit = usize::from(rows.saturating_sub(1)); // rule
         let mut lines = Vec::new();
         let mut more = 0usize;
-        let mut byte = 0usize;
-        for raw in doc.text.split_inclusive('\n') {
-            let mut rest = raw.trim_end_matches(['\r', '\n']);
-            let end = byte.saturating_add(rest.len());
-            loop {
-                let start = end.saturating_sub(rest.len());
-                let split = row_end(rest, cells);
-                if lines.len() < limit {
-                    lines.push(styled_line(doc, start..start.saturating_add(split), t));
-                } else {
-                    more = more.saturating_add(1);
-                }
-                rest = rest.split_at(split).1.trim_start();
-                if rest.is_empty() {
-                    break;
-                }
+        wrapped(&doc.text, 0, cells, |range| {
+            if lines.len() < limit {
+                lines.push(styled_line(doc, range, t));
+            } else {
+                more = more.saturating_add(1);
             }
-            byte = byte.saturating_add(raw.len());
-        }
+        });
         Self {
             lines,
             more,
@@ -97,6 +85,29 @@ impl<'a> Documentation<'a> {
     }
 }
 
+/// Visit the exact ranges used by both overlays, including blank lines.
+pub(super) fn wrapped(
+    text: &str,
+    mut byte: usize,
+    cells: usize,
+    mut visit: impl FnMut(Range<usize>),
+) {
+    for raw in text.split_inclusive('\n') {
+        let mut rest = raw.trim_end_matches(['\r', '\n']);
+        let end = byte.saturating_add(rest.len());
+        loop {
+            let start = end.saturating_sub(rest.len());
+            let split = row_end(rest, cells);
+            visit(start..start.saturating_add(split));
+            rest = rest.split_at(split).1.trim_start();
+            if rest.is_empty() {
+                break;
+            }
+        }
+        byte = byte.saturating_add(raw.len());
+    }
+}
+
 /// Prefer a word boundary, but split long words between whole graphemes.
 fn row_end(text: &str, cells: usize) -> usize {
     let mut used = 0usize;
@@ -115,7 +126,11 @@ fn row_end(text: &str, cells: usize) -> usize {
     text.len()
 }
 
-fn styled_line<'a>(doc: &'a DocumentationView, range: Range<usize>, t: &Tokens) -> Line<'a> {
+pub(super) fn styled_line<'a>(
+    doc: &'a DocumentationView,
+    range: Range<usize>,
+    t: &Tokens,
+) -> Line<'a> {
     let mut spans = Vec::new();
     let piece = |start, end| {
         let text = doc.text.get(start..end);

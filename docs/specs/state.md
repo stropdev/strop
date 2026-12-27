@@ -116,7 +116,7 @@ Line numbers are in `editor/mod.rs` at `51adeb18`. A group is defined in the nex
 | `lsp_servers` | 303 | engine | `E-lsp` | server: each client and its receiver |
 | `diags` | 304 | engine | `E-lsp` | |
 | `pending_diags` | 308 | engine | `E-lsp` | |
-| `hover_card` | 309 | engine | `E-lsp` | an overlay |
+| `hover_card` | 309 | engine | `E-lsp` | original page and [prepared overlay](under-line.md); outstanding preparation belongs to `lsp_state` |
 | `terminals` | 246 | engine | `E-term` | server: the channel and each pty client |
 | `shell_focus` | 314 | engine | `E-term` | ticket slot |
 | `shell_requests` | 315 | engine | `E-term` | ticket slots with their intent |

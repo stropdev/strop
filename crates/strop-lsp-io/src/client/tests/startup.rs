@@ -103,7 +103,7 @@ fn startup_notifications_do_not_kill_the_client() {
         let LspEvent::HoverText { context, text } = event(&rx).await else {
             panic!("hover after startup notifications")
         };
-        assert_eq!(text, "alive");
+        assert_eq!(text.page, "alive");
         assert_eq!(context.stamp, wanted);
         wire.stop().await;
     });

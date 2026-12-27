@@ -283,6 +283,8 @@ scenarios! {
     edit_and_undo,
     edit_insert,
     frame_near_8_mib,
+    hover_diagnostics,
+    hover_page,
     hunk_first,
     hunk_rail,
     hunk_scrollbar,

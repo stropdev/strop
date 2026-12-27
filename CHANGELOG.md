@@ -6,6 +6,7 @@ Earlier releases cite designs by number; find the original decision and its deli
 
 ### Changed
 
+- **Hover and diagnostics** ([#1043](https://github.com/stropdev/strop/issues/1043)). `Space k` shows formatted documentation next to the current line. `Enter` opens the full page. Diagnostics use their severity color and move to the message area when the line is full. `Space d` shows the message first and previews the location below.
 - **Insert completion** ([#1042](https://github.com/stropdev/strop/issues/1042)). After a trigger such as `.`, suggestions stay open as you type. The first suggestion shows documentation without changing the text. `Ctrl-Y` accepts it, `Tab` chooses, and `Enter` still starts a line until you choose. Buffer words no longer repeat names from the language server.
 - **Replace across files** ([#1041](https://github.com/stropdev/strop/issues/1041), [#967](https://github.com/stropdev/strop/issues/967)). `Space R` previews each edit inline. Queries with several positive terms show matches without suggesting a replacement. Review the diff with `]c` and `[c`, then press `Enter` to write and return. `Space a` shows the diff or undoes the whole replacement if the files are unchanged.
 - **Project search** ([#1040](https://github.com/stropdev/strop/issues/1040)). Open a hit to repeat its term in the file with `n` and `N`. Use `]q` and `[q` to visit the other results without collecting them first. When the query has several positive terms, your previous search stays intact.

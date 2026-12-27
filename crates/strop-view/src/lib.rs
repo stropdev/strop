@@ -33,6 +33,7 @@ mod cards_tests;
 mod cmdline;
 mod completion;
 pub(crate) mod diff;
+mod documentation;
 mod echo;
 #[cfg(test)]
 mod echo_tests;
@@ -144,10 +145,16 @@ pub(crate) fn render(
     let pane_area = buffer::active_area(&view.focus.layout, area);
     // A picker that owns the frame clears every cell of the pane layer:
     // painting it would be erased unseen (RFC 2026-11-28 D8).
-    let covered = view.focus.picker.is_some_and(|kind| {
-        picker::cleared(area, kind)
-            .is_some_and(|cleared| covers(cleared, buffer::layer_bounds(&view.focus.layout, area)))
-    });
+    let covered = view
+        .picker
+        .as_ref()
+        .and_then(|glue| glue.prepared?.layout.cleared(to_cells(area)))
+        .is_some_and(|cleared| {
+            covers(
+                from_cells(cleared),
+                buffer::layer_bounds(&view.focus.layout, area),
+            )
+        });
     if !covered {
         // pane geometry (heights feed the vertical viewport, widths the
         // horizontal origin) is decided per pane inside render_panes —
@@ -168,7 +175,7 @@ pub(crate) fn render(
     picker::render_picker(view, &t, frame, &mut cursor);
     recovery_card::render(view.cards.recovery.as_ref(), &t, frame);
     blame_card::render_blame_card(view.cards.blame.as_ref(), &t, frame);
-    hover_card::render_hover_card(view.cards.hover.as_deref(), &t, frame);
+    hover_card::render(view.cards.under.as_deref(), &t, frame, pane_area, caret);
     completion::render(view.completion.as_ref(), &t, frame, pane_area, caret);
     which_key::render_which_key(view.which_key.as_ref(), view.echo.as_ref(), &t, frame);
     // The active key row is never part of a dimmed picker backdrop.

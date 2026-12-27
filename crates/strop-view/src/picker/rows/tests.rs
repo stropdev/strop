@@ -394,32 +394,104 @@ fn tiny_theme_rows_drop_swatches_before_identity() {
 /// U8: diagnostics rows read severity, message, then the location.
 #[test]
 fn diagnostic_rows_show_severity_message_and_location() {
+    use strop_core::id::{ByteColumn, LineIndex};
     let t = t();
-    let item = Item {
-        badge: None,
-        text: "/w/src/editmap.rs:25 E cannot find function `xyz` in this scope".into(),
-        payload: Payload::Grep {
-            location: strop_workspace::ResourceLocation::local(PathBuf::from("/w/src/editmap.rs")),
-            line: 25,
-            col: 4,
-            match_len: 1,
-            line_text: "cannot find function `xyz` in this scope".into(),
+    let mut buffer = strop_core::Buffer::from_text("first source line\nxyz();\n");
+    buffer.path = Some("/w/src folder/edit map.rs".into());
+    let mut editor = crate::editor::Editor::new_in(buffer, "/w".into());
+    editor.fixture_insert_diagnostics(
+        editor.current(),
+        crate::editor::DocumentDiagnostics {
+            revision: editor.buf().revision(),
+            items: vec![strop_lsp::ResolvedDiag {
+                line: LineIndex::new(1),
+                col: ByteColumn::new(0),
+                end_line: LineIndex::new(1),
+                end_col: ByteColumn::new(3),
+                severity: strop_lsp::Severity::Error,
+                message: "cannot find function `xyz` in this scope".into(),
+            }],
         },
-        facts: Default::default(),
-    };
-    let line = diagnostic_row(&t, &item, std::path::Path::new("/w"), 80, true);
+    );
+    editor.feed_text(" d");
+    editor.wait_picker();
+    let item = editor.picker().unwrap().picker.current().unwrap();
+    let line = diagnostic_row(&t, item, Path::new("/w"), 80, true);
     let text = line_text(&line);
     assert!(text.starts_with("▌ ● cannot find function"), "{text:?}");
-    assert!(text.trim_end().ends_with("src/editmap.rs:25"), "{text:?}");
+    assert!(text.ends_with("src folder/edit map.rs:2"), "{text:?}");
     assert!(!text.contains("/w/"), "{text:?}");
     let glyph = line.spans.iter().find(|s| s.content.contains('●')).unwrap();
     assert_eq!(glyph.style.fg, Some(t.error));
     assert_eq!(line.width(), 80);
+    let narrow = line_text(&diagnostic_row(&t, item, Path::new("/w"), 36, true));
+    assert!(narrow.starts_with("▌ ● cannot find fun…"), "{narrow}");
+    assert!(narrow.ends_with("…edit map.rs:2"), "{narrow}");
     for width in 0..40 {
-        assert!(
-            diagnostic_row(&t, &item, std::path::Path::new("/w"), width, false).width()
-                <= width as usize
-        );
+        assert!(diagnostic_row(&t, item, Path::new("/w"), width, false).width() <= width as usize);
+    }
+
+    let frame = crate::frame_string(&mut editor, 140, 30).unwrap();
+    let lines: Vec<_> = frame.lines().collect();
+    assert!(lines[3].starts_with("▌ ● cannot find function"), "{frame}");
+    assert!(
+        lines[3].trim_end().ends_with("src folder/edit map.rs:2"),
+        "{frame}"
+    );
+    assert!(lines[5].contains("src folder/edit map.rs:2"), "{frame}");
+    assert!(lines[7].contains("xyz();"), "{frame}");
+    let short = crate::frame_string(&mut editor, 80, 10).unwrap();
+    let lines: Vec<_> = short.lines().collect();
+    assert!(lines[0].contains("first source line"), "{short}");
+    assert!(lines[7].starts_with("─ diagnostics "), "{short}");
+    assert!(lines[8].starts_with("▌ ● cannot find function"), "{short}");
+
+    // A flat exact needle ranks the whole row, including the path. In a
+    // Boolean expression both content atoms must match the message (0109).
+    editor.paste_bracketed("text:folder");
+    editor.wait_picker();
+    let ranked = crate::frame_string(&mut editor, 100, 30).unwrap();
+    assert!(ranked.contains("▌ ● cannot find function"), "{ranked}");
+    editor.paste_bracketed(" AND text:xyz");
+    editor.wait_picker();
+    let filtered = crate::frame_string(&mut editor, 100, 30).unwrap();
+    assert!(filtered.contains("No diagnostics match"), "{filtered}");
+    assert!(editor.prepared_view().picker.unwrap().layout.docked);
+}
+
+#[test]
+fn remote_diagnostic_keeps_the_message_before_the_authority_and_clips_the_path_first() {
+    let t = t();
+    let message = "unused 界 variable";
+    let path = "/w/src directory with many words/edit map.rs";
+    let prefix = format!("ssh://dev@box{path}:12 W ");
+    let text = format!("{prefix}{message}");
+    let item = Item {
+        badge: Some("W".into()),
+        facts: strop_picker::ItemFacts {
+            subject: Some(u32::try_from(prefix.len()).unwrap()..u32::try_from(text.len()).unwrap()),
+            ..Default::default()
+        },
+        text,
+        payload: Payload::Remote {
+            endpoint: strop_workspace::RemoteEndpoint::parse("ssh://dev@box").unwrap(),
+            path: path.into(),
+            line: 12,
+            col: 3,
+        },
+    };
+    let row = |width| diagnostic_row(&t, &item, Path::new("/w"), width, true);
+    let wide = line_text(&row(100));
+    assert!(wide.starts_with("▌ ▲ unused 界 variable"), "{wide}");
+    assert!(wide.ends_with(&format!("ssh:box {path}:12")), "{wide}");
+    assert_eq!(wide.matches("ssh:").count(), 1);
+    let clipped = line_text(&row(48));
+    assert!(clipped.starts_with("▌ ▲ unused 界 variable"), "{clipped}");
+    assert!(clipped.contains("ssh:box /…"), "{clipped}");
+    assert!(clipped.ends_with("edit map.rs:12"), "{clipped}");
+    assert_eq!(line_text(&row(22)), "▌ ▲ unused 界 variable");
+    for width in 0..48 {
+        assert!(row(width).width() <= usize::from(width));
     }
 }
 

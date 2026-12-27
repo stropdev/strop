@@ -29,15 +29,20 @@ pub(super) fn pane_style<'a>(
     }
 }
 
-/// The cursor line's end-of-line diagnostic (scoped to the one line —
-/// you see what the dot means without leaving the buffer). The painter
-/// clips at the row's real width with an ellipsis (0068 B1).
-pub(super) fn cursor_note(t: &Tokens, view: &PaneView, line: usize) -> Option<(String, Style)> {
-    let (severity, message) = view.marks.message(view.doc, line + 1)?;
+/// Preparation has already fitted this note or sent it to the echo row.
+pub(super) fn cursor_note<'a>(
+    t: &Tokens,
+    view: &PaneView<'a>,
+    line: usize,
+) -> Option<(&'a str, Style)> {
+    let (severity, note) = view
+        .marks
+        .inline_diagnostic(view.doc, line.saturating_add(1))?;
     Some((
-        format!("  ▍ {}", message.replace('\n', " · ")),
+        note,
         Style::default()
-            .fg(t.dim(t.severity(severity)))
+            .fg(t.severity(severity))
+            .bg(t.cursorline)
             .add_modifier(Modifier::ITALIC),
     ))
 }
@@ -59,8 +64,12 @@ mod value_tests {
         fn severity(&self, _: DocumentId, line: usize) -> Option<DiagnosticSeverity> {
             (line == 3).then_some(DiagnosticSeverity::Error)
         }
-        fn message(&self, _: DocumentId, line: usize) -> Option<(DiagnosticSeverity, &str)> {
-            (line == 3).then_some((DiagnosticSeverity::Error, "expected `;`\nhere"))
+        fn inline_diagnostic(
+            &self,
+            _: DocumentId,
+            line: usize,
+        ) -> Option<(DiagnosticSeverity, &str)> {
+            (line == 3).then_some((DiagnosticSeverity::Error, "  ▍ expected `;` · here"))
         }
         fn sign(&self, _: DocumentId, _: usize) -> Option<Sign> {
             None
@@ -92,7 +101,7 @@ mod value_tests {
     }
 
     #[test]
-    fn the_note_joins_the_message_lines_and_only_shows_on_its_line() {
+    fn the_fitted_note_only_shows_on_its_line() {
         let marks = OneError;
         let over = strop_paint::overlays::Overlays::default();
         let buffer = strop_core::Buffer::from_text("");
